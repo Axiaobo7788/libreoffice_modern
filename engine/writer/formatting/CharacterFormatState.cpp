@@ -101,13 +101,46 @@ bool addCheckField(const QJsonObject &dialog, const char *controlId,
                    const char *valueKey, QVariantMap *result, QString *label) {
   const auto control = findControl(dialog, QString::fromLatin1(controlId));
   const auto checked = control.value("checked");
-  const auto nativeLabel =
+  auto nativeLabel =
       displayLabel(control.value("aria").toObject().value("label").toString());
+  if (nativeLabel.isEmpty())
+    nativeLabel = displayLabel(control.value("text").toString());
   if (control.value("type") != "checkbox" || !checked.isBool() ||
       nativeLabel.isEmpty())
     return false;
   result->insert(QString::fromLatin1(valueKey), checked.toBool());
   *label = nativeLabel;
+  return true;
+}
+
+bool addRadioField(const QJsonObject &dialog,
+                   const std::initializer_list<const char *> &controlIds,
+                   const char *labelsKey, const char *indexKey,
+                   QVariantMap *result) {
+  QStringList labels;
+  int selected = -1;
+  int index = 0;
+  for (const auto *controlId : controlIds) {
+    const auto control = findControl(dialog, QString::fromLatin1(controlId));
+    auto label =
+        displayLabel(control.value("aria").toObject().value("label").toString());
+    if (label.isEmpty())
+      label = displayLabel(control.value("text").toString());
+    if (control.value("type") != "radiobutton" ||
+        control.value("enabled") != true ||
+        !control.value("checked").isBool() || label.isEmpty() ||
+        labels.contains(label) ||
+        (control.value("checked").toBool() && selected >= 0))
+      return false;
+    if (control.value("checked").toBool())
+      selected = index;
+    labels.append(label);
+    ++index;
+  }
+  if (selected < 0)
+    return false;
+  result->insert(QString::fromLatin1(labelsKey), labels);
+  result->insert(QString::fromLatin1(indexKey), selected);
   return true;
 }
 
@@ -281,10 +314,47 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
                                  listLabel("label4"),
                                  listLabel("label5"),
                                  individualWordsLabel};
-  if (!listValid(tabLabels, 16) || !listValid(effectLabels, 16))
+  QString fitToLineLabel;
+  QString pairKerningLabel;
+  QString noHyphenationLabel;
+  if (!addRadioField(dialog, {"normal", "superscript", "subscript"},
+                     "positionModes", "positionModeIndex", &result) ||
+      !addRadioField(dialog, {"0deg", "90deg", "270deg"},
+                     "rotationModes", "rotationIndex", &result) ||
+      !addCheckField(dialog, "fittoline", "fitToLine", &result,
+                     &fitToLineLabel) ||
+      !addCheckField(dialog, "pairkerning", "pairKerning", &result,
+                     &pairKerningLabel) ||
+      !addCheckField(dialog, "nohyphenation", "noHyphenation", &result,
+                     &noHyphenationLabel))
+    return fail("LibreOffice omitted a Character Position control");
+
+  const auto scaleWidth = findControl(dialog, "scalewidthsb");
+  const auto characterSpacing = findControl(dialog, "kerningsb");
+  const auto scaleWidthText = displayLabel(scaleWidth.value("text").toString());
+  const auto characterSpacingText =
+      displayLabel(characterSpacing.value("text").toString());
+  if (scaleWidth.value("type") != "formattedfield" ||
+      scaleWidth.value("enabled") != true || scaleWidthText.isEmpty() ||
+      characterSpacing.value("type") != "formattedfield" ||
+      characterSpacing.value("enabled") != true ||
+      characterSpacingText.isEmpty())
+    return fail("LibreOffice omitted a Character Position value");
+
+  const QStringList positionLabels{
+      listLabel("label20"), listLabel("raiselower"),
+      listLabel("relativefontsize"), listLabel("rotateandscale"),
+      listLabel("label24"), fitToLineLabel, listLabel("label22"),
+      listLabel("label7"), pairKerningLabel, listLabel("label23"),
+      noHyphenationLabel};
+  if (!listValid(tabLabels, 16) || !listValid(effectLabels, 16) ||
+      !listValid(positionLabels, 16))
     return fail("LibreOffice returned invalid Character labels");
   result.insert("tabLabels", tabLabels);
   result.insert("effectLabels", effectLabels);
+  result.insert("positionLabels", positionLabels);
+  result.insert("scaleWidthText", scaleWidthText);
+  result.insert("characterSpacingText", characterSpacingText);
   if (!characterFormatDataValid(result))
     return fail("LibreOffice returned invalid Character values");
   if (error)
@@ -293,13 +363,28 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
 }
 
 bool characterFormatDataValid(const QVariantMap &data) {
-  if (data.size() != 30 ||
+  if (data.size() != 40 ||
       !listValid(data.value("tabLabels").toStringList(), 16) ||
       data.value("tabLabels").toStringList().size() != 6 ||
       !listValid(data.value("effectLabels").toStringList(), 16) ||
-      data.value("effectLabels").toStringList().size() != 9)
+      data.value("effectLabels").toStringList().size() != 9 ||
+      !listValid(data.value("positionLabels").toStringList(), 16) ||
+      data.value("positionLabels").toStringList().size() != 11 ||
+      !listValid(data.value("positionModes").toStringList(), 8) ||
+      data.value("positionModes").toStringList().size() != 3 ||
+      !listValid(data.value("rotationModes").toStringList(), 8) ||
+      data.value("rotationModes").toStringList().size() != 3 ||
+      data.value("positionModeIndex").toInt() < 0 ||
+      data.value("positionModeIndex").toInt() > 2 ||
+      data.value("rotationIndex").toInt() < 0 ||
+      data.value("rotationIndex").toInt() > 2 ||
+      data.value("scaleWidthText").toString().isEmpty() ||
+      !safeText(data.value("scaleWidthText").toString()) ||
+      data.value("characterSpacingText").toString().isEmpty() ||
+      !safeText(data.value("characterSpacingText").toString()))
     return false;
-  for (const auto key : {"outline", "shadow", "hidden", "individualWords"})
+  for (const auto key : {"outline", "shadow", "hidden", "individualWords",
+                         "fitToLine", "pairKerning", "noHyphenation"})
     if (data.value(QString::fromLatin1(key)).metaType() !=
         QMetaType::fromType<bool>())
       return false;
@@ -325,7 +410,10 @@ bool characterFormatCataloguesEqual(const QVariantMap &left,
          left.value("strikeouts") == right.value("strikeouts") &&
          left.value("underlines") == right.value("underlines") &&
          left.value("tabLabels") == right.value("tabLabels") &&
-         left.value("effectLabels") == right.value("effectLabels");
+         left.value("effectLabels") == right.value("effectLabels") &&
+         left.value("positionLabels") == right.value("positionLabels") &&
+         left.value("positionModes") == right.value("positionModes") &&
+         left.value("rotationModes") == right.value("rotationModes");
 }
 
 bool characterFormatValuesEqual(const QVariantMap &left,
@@ -334,7 +422,10 @@ bool characterFormatValuesEqual(const QVariantMap &left,
     return false;
   for (const auto key : {"fontName", "fontStyle", "fontSize", "caseEffect",
                          "relief", "overline", "strikeout", "underline",
-                         "outline", "shadow", "hidden", "individualWords"})
+                         "outline", "shadow", "hidden", "individualWords",
+                         "positionModeIndex", "rotationIndex", "fitToLine",
+                         "pairKerning", "noHyphenation", "scaleWidthText",
+                         "characterSpacingText"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
       return false;
@@ -379,9 +470,8 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
   for (const auto key : effectKeys)
     effectChanged |= expected.value(QString::fromLatin1(key)) !=
                      target.value(QString::fromLatin1(key));
-  if (!effectChanged)
-    return result;
-  result.append(action("tabcontrol", "tabcontrol", "selecttab", "1"));
+  if (effectChanged)
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "1"));
   const auto appendList = [&](const char *id, const char *valueKey,
                               const char *indexKey) {
     if (expected.value(QString::fromLatin1(valueKey)) ==
@@ -396,11 +486,12 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
                    target.value(QString::fromLatin1(valueKey)).toString())));
     return true;
   };
-  if (!appendList("effectslb", "caseEffect", "caseEffectIndex") ||
-      !appendList("relieflb", "relief", "reliefIndex") ||
-      !appendList("overlinelb", "overline", "overlineIndex") ||
-      !appendList("strikeoutlb", "strikeout", "strikeoutIndex") ||
-      !appendList("underlinelb", "underline", "underlineIndex"))
+  if (effectChanged &&
+      (!appendList("effectslb", "caseEffect", "caseEffectIndex") ||
+       !appendList("relieflb", "relief", "reliefIndex") ||
+       !appendList("overlinelb", "overline", "overlineIndex") ||
+       !appendList("strikeoutlb", "strikeout", "strikeoutIndex") ||
+       !appendList("underlinelb", "underline", "underlineIndex")))
     return {};
   const auto appendCheck = [&](const char *id, const char *key) {
     if (expected.value(QString::fromLatin1(key)) ==
@@ -411,10 +502,37 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
                              ? QStringLiteral("true")
                              : QStringLiteral("false")));
   };
-  appendCheck("outlinecb", "outline");
-  appendCheck("shadowcb", "shadow");
-  appendCheck("hiddencb", "hidden");
-  appendCheck("individualwordscb", "individualWords");
+  if (effectChanged) {
+    appendCheck("outlinecb", "outline");
+    appendCheck("shadowcb", "shadow");
+    appendCheck("hiddencb", "hidden");
+    appendCheck("individualwordscb", "individualWords");
+  }
+
+  const bool positionChanged =
+      expected.value("positionModeIndex") != target.value("positionModeIndex") ||
+      expected.value("rotationIndex") != target.value("rotationIndex") ||
+      expected.value("pairKerning") != target.value("pairKerning") ||
+      expected.value("noHyphenation") != target.value("noHyphenation");
+  if (positionChanged) {
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "2"));
+    const auto appendRadio = [&](const QStringList &ids, const char *key) {
+      if (expected.value(QString::fromLatin1(key)) ==
+          target.value(QString::fromLatin1(key)))
+        return true;
+      const int index = target.value(QString::fromLatin1(key)).toInt();
+      if (index < 0 || index >= ids.size())
+        return false;
+      result.append(action(ids.at(index), "radiobutton", "change", "true"));
+      return true;
+    };
+    if (!appendRadio({"normal", "superscript", "subscript"},
+                     "positionModeIndex") ||
+        !appendRadio({"0deg", "90deg", "270deg"}, "rotationIndex"))
+      return {};
+    appendCheck("pairkerning", "pairKerning");
+    appendCheck("nohyphenation", "noHyphenation");
+  }
   return result;
 }
 

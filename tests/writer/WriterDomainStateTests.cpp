@@ -800,6 +800,20 @@ private slots:
                          {"checked", checked},
                          {"aria", QJsonObject{{"label", label}}}};
     };
+    const auto radio = [](const QString &id, const QString &label,
+                          bool checked) {
+      return QJsonObject{{"id", id},
+                         {"type", "radiobutton"},
+                         {"enabled", true},
+                         {"checked", checked},
+                         {"aria", QJsonObject{{"label", label}}}};
+    };
+    const auto formatted = [](const QString &id, const QString &text) {
+      return QJsonObject{{"id", id},
+                         {"type", "formattedfield"},
+                         {"enabled", true},
+                         {"text", text}};
+    };
     const auto label = [](const QString &id, const QString &text) {
       return QJsonObject{
           {"id", id}, {"type", "fixedtext"}, {"enabled", true}, {"text", text}};
@@ -860,7 +874,26 @@ private slots:
              list("strikeoutlb", QJsonArray{"(Without)", "Single"}, 0),
              label("label5", "~Underlining:"),
              list("underlinelb", QJsonArray{"(Without)", "Single"}, 0),
-             check("individualwordscb", "Individual words", false, false)}}};
+             check("individualwordscb", "Individual words", false, false),
+             label("label20", "Position"),
+             radio("normal", "Normal", true),
+             radio("superscript", "Superscript", false),
+             radio("subscript", "Subscript", false),
+             label("raiselower", "Raise/lower by:"),
+             label("relativefontsize", "Relative font size:"),
+             label("rotateandscale", "Rotation / Scaling"),
+             radio("0deg", "0 degrees", true),
+             radio("90deg", "90 degrees", false),
+             radio("270deg", "270 degrees", false),
+             label("label24", "Scale width:"),
+             formatted("scalewidthsb", "100%"),
+             check("fittoline", "Fit to line", false, false),
+             label("label22", "Spacing"),
+             label("label7", "Character spacing:"),
+             formatted("kerningsb", "0.0 pt"),
+             check("pairkerning", "Pair kerning", false),
+             label("label23", "Hyphenation"),
+             check("nohyphenation", "Exclude from hyphenation", false)}}};
     QString error;
     const auto values = characterFormatDialogData(dialog, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -874,6 +907,10 @@ private slots:
     QCOMPARE(values.value("tabLabels").toStringList().size(), 6);
     QCOMPARE(values.value("effectLabels").toStringList().at(6),
              QStringLiteral("Strikethrough:"));
+    QCOMPARE(values.value("positionModeIndex").toInt(), 0);
+    QCOMPARE(values.value("rotationIndex").toInt(), 0);
+    QCOMPARE(values.value("positionLabels").toStringList().at(10),
+             QStringLiteral("Exclude from hyphenation"));
     auto effectsPageDialog = dialog;
     auto effectsPageChildren = effectsPageDialog.value("children").toArray();
     auto tabsOnEffects = effectsPageChildren.at(4).toObject();
@@ -925,6 +962,26 @@ private slots:
     QCOMPARE(
         QJsonDocument::fromJson(effectActions.at(3)).object().value("data"),
         QJsonValue("true"));
+
+    auto positionTarget = values;
+    positionTarget.insert("positionModeIndex", 1);
+    positionTarget.insert("rotationIndex", 2);
+    positionTarget.insert("pairKerning", true);
+    positionTarget.insert("noHyphenation", true);
+    QVERIFY(characterFormatDataValid(positionTarget));
+    const auto positionActions =
+        characterFormatDialogActions(values, positionTarget);
+    QCOMPARE(positionActions.size(), 5);
+    QCOMPARE(QJsonDocument::fromJson(positionActions.at(0)).object().value("data"),
+             QJsonValue("2"));
+    QCOMPARE(QJsonDocument::fromJson(positionActions.at(1)).object().value("id"),
+             QJsonValue("superscript"));
+    QCOMPARE(QJsonDocument::fromJson(positionActions.at(2)).object().value("id"),
+             QJsonValue("270deg"));
+    QCOMPARE(QJsonDocument::fromJson(positionActions.at(3)).object().value("id"),
+             QJsonValue("pairkerning"));
+    QCOMPARE(QJsonDocument::fromJson(positionActions.at(4)).object().value("id"),
+             QJsonValue("nohyphenation"));
 
     auto foreign = dialog;
     foreign.insert("dialogid", "ForeignDialog");

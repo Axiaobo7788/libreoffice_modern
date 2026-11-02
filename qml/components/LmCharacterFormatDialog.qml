@@ -55,6 +55,14 @@ LmDialog {
         shadow.checked = values.shadow
         hidden.checked = values.hidden
         individualWords.checked = values.individualWords
+        normalPosition.checked = values.positionModeIndex === 0
+        superscriptPosition.checked = values.positionModeIndex === 1
+        subscriptPosition.checked = values.positionModeIndex === 2
+        rotation0.checked = values.rotationIndex === 0
+        rotation90.checked = values.rotationIndex === 1
+        rotation270.checked = values.rotationIndex === 2
+        pairKerning.checked = values.pairKerning
+        noHyphenation.checked = values.noHyphenation
         pageTabs.currentIndex = 0
     }
     function valuesChanged() {
@@ -69,11 +77,40 @@ LmDialog {
                 outline.checked !== data.outline ||
                 shadow.checked !== data.shadow ||
                 hidden.checked !== data.hidden ||
-                individualWords.checked !== data.individualWords
+                individualWords.checked !== data.individualWords ||
+                positionModeIndex() !== data.positionModeIndex ||
+                rotationIndex() !== data.rotationIndex ||
+                pairKerning.checked !== data.pairKerning ||
+                noHyphenation.checked !== data.noHyphenation
     }
     function lineEffectsActive() {
         return overline.currentIndex > 0 || strikeout.currentIndex > 0 ||
                 underline.currentIndex > 0
+    }
+    function positionModeIndex() {
+        return superscriptPosition.checked ? 1 :
+               (subscriptPosition.checked ? 2 : 0)
+    }
+    function rotationIndex() {
+        return rotation90.checked ? 1 : (rotation270.checked ? 2 : 0)
+    }
+    function moveRadioFocus(from, to, reason) {
+        from.focus = false
+        to.focus = true
+        Qt.callLater(function() {
+            if (dialog.visible)
+                to.forceActiveFocus(reason)
+        })
+    }
+    function firstPageControl() {
+        return pageTabs.currentIndex === 0 ? fontName :
+               (pageTabs.currentIndex === 1 ? caseEffect : normalPosition)
+    }
+    function lastPageControl() {
+        if (pageTabs.currentIndex === 0) return fontSize
+        if (pageTabs.currentIndex === 1)
+            return individualWords.enabled ? individualWords : underline
+        return noHyphenation
     }
     function focusCurrentPage() {
         Qt.callLater(function() {
@@ -83,18 +120,30 @@ LmDialog {
                 fontName.forceActiveFocus(Qt.TabFocusReason)
             else if (pageTabs.currentIndex === 1)
                 caseEffect.forceActiveFocus(Qt.TabFocusReason)
+            else if (pageTabs.currentIndex === 2) {
+                normalPosition.focus = true
+                normalPosition.forceActiveFocus(Qt.TabFocusReason)
+                // GroupBox and ButtonGroup complete their focus restoration
+                // after the tab's first deferred callback.
+                Qt.callLater(function() {
+                    if (dialog.visible && pageTabs.currentIndex === 2)
+                        normalPosition.forceActiveFocus(Qt.TabFocusReason)
+                })
+            }
         })
     }
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
-        waiting = session.updateCharacterFormatWithEffects(
+        waiting = session.updateCharacterFormatWithPosition(
                     fontName.currentIndex, fontStyle.currentIndex,
                     fontSize.currentIndex, caseEffect.currentIndex,
                     relief.currentIndex, overline.currentIndex,
                     strikeout.currentIndex, underline.currentIndex,
                     outline.checked, shadow.checked, hidden.checked,
-                    individualWords.checked, requestEpoch,
+                    individualWords.checked, positionModeIndex(),
+                    rotationIndex(), pairKerning.checked,
+                    noHyphenation.checked, requestEpoch,
                     requestContextGeneration, preparationTicket)
         if (!waiting) problem = session.characterFormatError
     }
@@ -214,10 +263,11 @@ LmDialog {
                         required property string modelData
                         objectName: index === 0 ? "characterFormatTabFont" :
                                     index === 1 ? "characterFormatTabEffects" :
+                                    index === 2 ? "characterFormatTabPosition" :
                                                   "characterFormatTabUnavailable-" + index
                         width: implicitWidth
                         text: modelData
-                        enabled: index < 2 && !dialog.waiting
+                        enabled: index < 3 && !dialog.waiting
                         Accessible.name: text
                         onClicked: dialog.focusCurrentPage()
                     }
@@ -369,6 +419,202 @@ LmDialog {
                     Accessible.name: text
                 }
             }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.positionLabels ? dialog.data.positionLabels[0] : ""
+                    Accessible.name: title
+                    RowLayout {
+                        anchors.fill: parent
+                        RadioButton {
+                            id: normalPosition
+                            objectName: "characterFormatPositionNormal"
+                            text: dialog.data.positionModes ? dialog.data.positionModes[0] : ""
+                            ButtonGroup.group: positionModeGroup
+                            enabled: !dialog.waiting && dialog.preparationTicket > 0
+                            Accessible.name: text
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onRightPressed: function(event) {
+                                superscriptPosition.checked = true
+                                dialog.moveRadioFocus(normalPosition,
+                                                      superscriptPosition,
+                                                      Qt.TabFocusReason)
+                                event.accepted = true
+                            }
+                        }
+                        RadioButton {
+                            id: superscriptPosition
+                            objectName: "characterFormatPositionSuperscript"
+                            text: dialog.data.positionModes ? dialog.data.positionModes[1] : ""
+                            ButtonGroup.group: positionModeGroup
+                            enabled: normalPosition.enabled
+                            Accessible.name: text
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onLeftPressed: function(event) {
+                                normalPosition.checked = true
+                                dialog.moveRadioFocus(superscriptPosition,
+                                                      normalPosition,
+                                                      Qt.BacktabFocusReason)
+                                event.accepted = true
+                            }
+                            Keys.onRightPressed: function(event) {
+                                subscriptPosition.checked = true
+                                dialog.moveRadioFocus(superscriptPosition,
+                                                      subscriptPosition,
+                                                      Qt.TabFocusReason)
+                                event.accepted = true
+                            }
+                        }
+                        RadioButton {
+                            id: subscriptPosition
+                            objectName: "characterFormatPositionSubscript"
+                            text: dialog.data.positionModes ? dialog.data.positionModes[2] : ""
+                            ButtonGroup.group: positionModeGroup
+                            enabled: normalPosition.enabled
+                            Accessible.name: text
+                            Keys.priority: Keys.BeforeItem
+                            Keys.onLeftPressed: function(event) {
+                                superscriptPosition.checked = true
+                                dialog.moveRadioFocus(subscriptPosition,
+                                                      superscriptPosition,
+                                                      Qt.BacktabFocusReason)
+                                event.accepted = true
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+                ButtonGroup { id: positionModeGroup }
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.positionLabels ? dialog.data.positionLabels[3] : ""
+                    Accessible.name: title
+                    ColumnLayout {
+                        anchors.fill: parent
+                        RowLayout {
+                            RadioButton {
+                                id: rotation0
+                                objectName: "characterFormatRotation0"
+                                text: dialog.data.rotationModes ? dialog.data.rotationModes[0] : ""
+                                ButtonGroup.group: rotationGroup
+                                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                                Accessible.name: text
+                                Keys.priority: Keys.BeforeItem
+                                Keys.onRightPressed: function(event) {
+                                    rotation90.checked = true
+                                    dialog.moveRadioFocus(rotation0, rotation90,
+                                                          Qt.TabFocusReason)
+                                    event.accepted = true
+                                }
+                            }
+                            RadioButton {
+                                id: rotation90
+                                objectName: "characterFormatRotation90"
+                                text: dialog.data.rotationModes ? dialog.data.rotationModes[1] : ""
+                                ButtonGroup.group: rotationGroup
+                                enabled: rotation0.enabled
+                                Accessible.name: text
+                                Keys.priority: Keys.BeforeItem
+                                Keys.onLeftPressed: function(event) {
+                                    rotation0.checked = true
+                                    dialog.moveRadioFocus(rotation90, rotation0,
+                                                          Qt.BacktabFocusReason)
+                                    event.accepted = true
+                                }
+                                Keys.onRightPressed: function(event) {
+                                    rotation270.checked = true
+                                    dialog.moveRadioFocus(rotation90, rotation270,
+                                                          Qt.TabFocusReason)
+                                    event.accepted = true
+                                }
+                            }
+                            RadioButton {
+                                id: rotation270
+                                objectName: "characterFormatRotation270"
+                                text: dialog.data.rotationModes ? dialog.data.rotationModes[2] : ""
+                                ButtonGroup.group: rotationGroup
+                                enabled: rotation0.enabled
+                                Accessible.name: text
+                                Keys.priority: Keys.BeforeItem
+                                Keys.onLeftPressed: function(event) {
+                                    rotation90.checked = true
+                                    dialog.moveRadioFocus(rotation270, rotation90,
+                                                          Qt.BacktabFocusReason)
+                                    event.accepted = true
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                        RowLayout {
+                            Text {
+                                text: dialog.data.positionLabels ? dialog.data.positionLabels[4] : ""
+                                color: LmTheme.muted
+                            }
+                            TextField {
+                                objectName: "characterFormatScaleWidth"
+                                text: dialog.data.scaleWidthText || ""
+                                readOnly: true
+                                enabled: false
+                                Accessible.name: dialog.data.positionLabels ? dialog.data.positionLabels[4] : ""
+                            }
+                            CheckBox {
+                                text: dialog.data.positionLabels ? dialog.data.positionLabels[5] : ""
+                                checked: dialog.data.fitToLine || false
+                                enabled: false
+                                Accessible.name: text
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+                ButtonGroup { id: rotationGroup }
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.positionLabels ? dialog.data.positionLabels[6] : ""
+                    Accessible.name: title
+                    RowLayout {
+                        anchors.fill: parent
+                        Text {
+                            text: dialog.data.positionLabels ? dialog.data.positionLabels[7] : ""
+                            color: LmTheme.muted
+                        }
+                        TextField {
+                            objectName: "characterFormatCharacterSpacing"
+                            text: dialog.data.characterSpacingText || ""
+                            readOnly: true
+                            enabled: false
+                            Accessible.name: dialog.data.positionLabels ? dialog.data.positionLabels[7] : ""
+                        }
+                        CheckBox {
+                            id: pairKerning
+                            objectName: "characterFormatPairKerning"
+                            text: dialog.data.positionLabels ? dialog.data.positionLabels[8] : ""
+                            enabled: !dialog.waiting && dialog.preparationTicket > 0
+                            KeyNavigation.tab: noHyphenation
+                            KeyNavigation.backtab: rotation270
+                            Accessible.name: text
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.positionLabels ? dialog.data.positionLabels[9] : ""
+                    Accessible.name: title
+                    CheckBox {
+                        id: noHyphenation
+                        objectName: "characterFormatNoHyphenation"
+                        anchors.fill: parent
+                        text: dialog.data.positionLabels ? dialog.data.positionLabels[10] : ""
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        KeyNavigation.tab: applyButton
+                        KeyNavigation.backtab: pairKerning
+                        Accessible.name: text
+                    }
+                }
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -393,8 +639,7 @@ LmDialog {
                          dialog.session.characterFormatAvailable &&
                          dialog.valuesChanged()
                 KeyNavigation.tab: cancelButton
-                KeyNavigation.backtab: pageTabs.currentIndex === 0 ? fontSize :
-                                       (individualWords.enabled ? individualWords : underline)
+                KeyNavigation.backtab: dialog.lastPageControl()
                 Accessible.name: qsTr("Apply character format")
                 Accessible.description: qsTr("Apply these character values to the current text context")
                 onClicked: dialog.submit()
@@ -404,7 +649,7 @@ LmDialog {
                 objectName: "characterFormatCancel"
                 text: qsTr("Cancel")
                 enabled: !dialog.waiting
-                KeyNavigation.tab: pageTabs.currentIndex === 0 ? fontName : caseEffect
+                KeyNavigation.tab: dialog.firstPageControl()
                 KeyNavigation.backtab: applyButton
                 Accessible.name: text
                 onClicked: dialog.close()

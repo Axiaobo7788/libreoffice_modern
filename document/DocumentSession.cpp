@@ -9239,6 +9239,25 @@ bool DocumentSession::updateCharacterFormatWithEffects(
     int underlineIndex, bool outline, bool shadow, bool hidden,
     bool individualWords, quint64 expectedEpoch,
     quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  const auto &prepared = m_characterFormatState->preparedData;
+  return updateCharacterFormatWithPosition(
+      fontNameIndex, fontStyleIndex, fontSizeIndex, caseEffectIndex,
+      reliefIndex, overlineIndex, strikeoutIndex, underlineIndex, outline,
+      shadow, hidden, individualWords,
+      prepared.value("positionModeIndex", -1).toInt(),
+      prepared.value("rotationIndex", -1).toInt(),
+      prepared.value("pairKerning").toBool(),
+      prepared.value("noHyphenation").toBool(), expectedEpoch,
+      expectedContextGeneration, expectedPreparationTicket);
+}
+
+bool DocumentSession::updateCharacterFormatWithPosition(
+    int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+    int caseEffectIndex, int reliefIndex, int overlineIndex, int strikeoutIndex,
+    int underlineIndex, bool outline, bool shadow, bool hidden,
+    bool individualWords, int positionModeIndex, int rotationIndex,
+    bool pairKerning, bool noHyphenation, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_characterFormatState->error = m_error = reason;
     emit changed();
@@ -9280,6 +9299,14 @@ bool DocumentSession::updateCharacterFormatWithEffects(
   target.insert("shadow", shadow);
   target.insert("hidden", hidden);
   target.insert("individualWords", individualWords);
+  if (positionModeIndex < 0 || positionModeIndex > 2 || rotationIndex < 0 ||
+      rotationIndex > 2)
+    return reject(
+        tr("Character format selections are outside the native catalogue"));
+  target.insert("positionModeIndex", positionModeIndex);
+  target.insert("rotationIndex", rotationIndex);
+  target.insert("pairKerning", pairKerning);
+  target.insert("noHyphenation", noHyphenation);
   if (!characterFormatDataValid(target))
     return reject(
         tr("Character format selections are outside the native catalogue"));

@@ -46,13 +46,25 @@ def text_style_properties(path):
                     "{%s}text-line-through-style" % NS["style"], ""),
                 "line_through_type": properties.get(
                     "{%s}text-line-through-type" % NS["style"], ""),
+                "position": properties.get(
+                    "{%s}text-position" % NS["style"], ""),
+                "rotation_angle": properties.get(
+                    "{%s}text-rotation-angle" % NS["style"], ""),
+                "rotation_scale": properties.get(
+                    "{%s}text-rotation-scale" % NS["style"], ""),
+                "letter_kerning": properties.get(
+                    "{%s}letter-kerning" % NS["style"], ""),
+                "hyphenate": properties.get(
+                    "{%s}hyphenate" % NS["fo"], ""),
             }
             # The controlled fixture also contains a language-only automatic
             # span whose text starts with "Alpha". It is not a Character Font
             # result and must not be mistaken for a conflicting font run.
             if any(entry[key] for key in (
                     "family", "style", "size", "weight", "outline",
-                    "line_through_style", "line_through_type")):
+                    "line_through_style", "line_through_type", "position",
+                    "rotation_angle", "rotation_scale", "letter_kerning",
+                    "hyphenate")):
                 result.append(entry)
     return result
 
@@ -70,6 +82,11 @@ expected = {
     "outline": "true",
     "line_through_style": "solid",
     "line_through_type": "single",
+    "position": "super 58%",
+    "rotation_angle": "90",
+    "rotation_scale": "line-height",
+    "letter_kerning": "true",
+    "hyphenate": "false",
 }
 matches = [entry for entry in text_style_properties(args.document)
            if entry["text"] == expected["text"]]

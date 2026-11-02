@@ -11713,14 +11713,15 @@ private slots:
     const auto generation = session->textContextGeneration();
     const auto ticket = preparationTicket;
     const auto updateCount = updated.size();
-    QVERIFY(session->updateCharacterFormatWithEffects(
+    QVERIFY(session->updateCharacterFormatWithPosition(
         targetName, targetStyle, targetSize,
         initial.value("caseEffectIndex").toInt(),
         initial.value("reliefIndex").toInt(),
         initial.value("overlineIndex").toInt(), targetStrikeout,
         initial.value("underlineIndex").toInt(), true,
         initial.value("shadow").toBool(), initial.value("hidden").toBool(),
-        initial.value("individualWords").toBool(), epoch, generation, ticket));
+        initial.value("individualWords").toBool(), 1, 1, true, true, epoch,
+        generation, ticket));
     QVERIFY(session->characterFormatPending() && session->dirty() &&
             !session->characterFormatAvailable());
     QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
@@ -11738,6 +11739,10 @@ private slots:
     QCOMPARE(applied.value("fontSize").toString(), QStringLiteral("14 pt"));
     QCOMPARE(applied.value("strikeout").toString(), QStringLiteral("Single"));
     QVERIFY(applied.value("outline").toBool());
+    QCOMPARE(applied.value("positionModeIndex").toInt(), 1);
+    QCOMPARE(applied.value("rotationIndex").toInt(), 1);
+    QVERIFY(applied.value("pairKerning").toBool());
+    QVERIFY(applied.value("noHyphenation").toBool());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11760,6 +11765,10 @@ private slots:
     QCOMPARE(preparedData.value("strikeout").toString(),
              QStringLiteral("Single"));
     QVERIFY(preparedData.value("outline").toBool());
+    QCOMPARE(preparedData.value("positionModeIndex").toInt(), 1);
+    QCOMPARE(preparedData.value("rotationIndex").toInt(), 1);
+    QVERIFY(preparedData.value("pairKerning").toBool());
+    QVERIFY(preparedData.value("noHyphenation").toBool());
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11787,6 +11796,10 @@ private slots:
     QCOMPARE(preparedData.value("strikeout").toString(),
              QStringLiteral("Single"));
     QVERIFY(preparedData.value("outline").toBool());
+    QCOMPARE(preparedData.value("positionModeIndex").toInt(), 1);
+    QCOMPARE(preparedData.value("rotationIndex").toInt(), 1);
+    QVERIFY(preparedData.value("pairKerning").toBool());
+    QVERIFY(preparedData.value("noHyphenation").toBool());
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/character format readonly 中文.odt";
