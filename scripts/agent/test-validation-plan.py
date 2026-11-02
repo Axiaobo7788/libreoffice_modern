@@ -215,7 +215,7 @@ class PlannerTests(unittest.TestCase):
             'writer-formatting', 'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
-            'compiled-design-lab-smoke',
+            'compiled-default-writer-smoke', 'compiled-design-lab-smoke',
         })
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')
         self.assertEqual(registered['design-lab-fullscreen'],

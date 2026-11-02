@@ -16,7 +16,7 @@ BASE_CTEST = {'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
               'runtime-manifest-safety', 'architecture-runtime', 'foundation-safety',
               'render-hardening', 'logic-hardening', 'design-safety',
               'foundation-input', 'foundation-accessibility', 'compiled-app-smoke',
-              'compiled-design-lab-smoke'}
+              'compiled-default-writer-smoke', 'compiled-design-lab-smoke'}
 BASE_DESIGN = {'initTestCase()', 'fixtureBoundaryAndStates()', 'themesSizesAndContrast()',
                'popupKeyboardAndFocus()', 'classicReferenceStructureAndSizes()',
                'classicStandardIconStates()', 'classicToolbarSeparators()',

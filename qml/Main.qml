@@ -11,6 +11,14 @@ LmApplicationWindow {
     objectName: "validationShell"
     width: 1280; height: 820; minimumWidth: 360; minimumHeight: 500
     visible: true
+    // The production entry requests one untitled Writer document through the
+    // same guarded QML workflow as the visible New action. Tests, Design Lab,
+    // and explicit-file launches retain their own startup contract.
+    property bool automaticStartupDocument: false
+    Component.onCompleted: {
+        if (automaticStartupDocument)
+            requestNewDocument()
+    }
     title: documentSession.title.length > 0
         ? qsTr("%1 — LibreOffice Modern Writer").arg(documentSession.title)
         : qsTr("LibreOffice Modern Writer")
@@ -1265,8 +1273,10 @@ LmApplicationWindow {
                     documentSession.ready) {
                 root.pendingNewFocusEpoch = -1
                 Qt.callLater(function() {
-                    if (!root.designMode && !root.scaleMode && !unsaved.visible)
+                    if (!root.designMode && !root.scaleMode && !unsaved.visible) {
+                        root.requestActivate()
                         document.forceActiveFocus()
+                    }
                 })
             } else if (root.pendingNewFocusEpoch >= 0 &&
                        root.pendingNewFocusEpoch !== documentSession.documentEpoch) {

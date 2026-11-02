@@ -262,6 +262,10 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
    --timeout 40 -- $<TARGET_FILE:libreoffice-modern> --allow-system-runtime
    --smoke-output "${LM_TEST_ROOT}/compiled-app.png" "${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  set_tests_properties(compiled-app-smoke PROPERTIES TIMEOUT 70 FIXTURES_REQUIRED documents)
+ add_test(NAME compiled-default-writer-smoke COMMAND ${LM_GUI_ONLY_LAUNCHER}
+   --timeout 40 -- $<TARGET_FILE:libreoffice-modern> --allow-system-runtime
+   --smoke-output "${LM_TEST_ROOT}/compiled-default-writer.png")
+ set_tests_properties(compiled-default-writer-smoke PROPERTIES TIMEOUT 70 FIXTURES_REQUIRED documents)
  add_test(NAME compiled-design-lab-smoke COMMAND ${LM_OFFSCREEN_LAUNCHER}
    --timeout 25 -- $<TARGET_FILE:libreoffice-modern> --design-lab
    --smoke-output "${LM_TEST_ROOT}/compiled-design-lab.png")
@@ -274,7 +278,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  set(LM_GUI_ONLY_TESTS design-lab-fullscreen architecture-runtime foundation-safety image-wrap
      table-structure table-delete table-select table-split table-borders table-cell-background
      table-cell-vertical-alignment table-convert table-text-to-table-preflight table-text-to-table
-     foundation-accessibility compiled-app-smoke)
+     foundation-accessibility compiled-app-smoke compiled-default-writer-smoke)
  set_tests_properties(${LM_GUI_ONLY_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
      LABELS "MUST_SERIAL;gui-private-no-ime")

@@ -59,6 +59,7 @@ int main(int argc, char **argv) {
                     "image"});
   parser.addPositionalArgument("document", "Local ODT or DOCX");
   parser.process(app);
+  const auto documents = parser.positionalArguments();
   qmlRegisterType<lm::ModernDocumentView>("Lm.Native", 1, 0,
                                           "ModernDocumentView");
   qmlRegisterUncreatableType<lm::DocumentSession>(
@@ -96,9 +97,14 @@ int main(int argc, char **argv) {
   QObject::connect(
       &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
       [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+  engine.setInitialProperties({
+      {QStringLiteral("automaticStartupDocument"),
+       documents.isEmpty() && !parser.isSet("design-lab")},
+  });
   engine.loadFromModule("LibreOfficeModern", "Main");
   if (engine.rootObjects().isEmpty())
     return 1;
+  auto *rootObject = engine.rootObjects().first();
   if (qEnvironmentVariableIntValue("LM_RUNTIME_REQUIRE_MANIFEST") != 0 ||
       QFileInfo::exists(app.applicationDirPath() + "/package-manifest.json")) {
     if (const auto error = auditBundledQt(); !error.isEmpty()) {
@@ -107,8 +113,8 @@ int main(int argc, char **argv) {
     }
   }
   if (parser.isSet("design-lab")) {
-    engine.rootObjects().first()->setProperty("developmentToolsVisible", true);
-    engine.rootObjects().first()->setProperty("designMode", true);
+    rootObject->setProperty("developmentToolsVisible", true);
+    rootObject->setProperty("designMode", true);
   }
   if (parser.isSet("smoke-output")) {
     const auto output = parser.value("smoke-output");
@@ -134,8 +140,9 @@ int main(int argc, char **argv) {
         });
     QTimer::singleShot(30000, &app, [&] { app.exit(4); });
   }
-  if (!parser.positionalArguments().isEmpty())
+  if (!documents.isEmpty()) {
     session.open(QUrl::fromLocalFile(
-        QFileInfo(parser.positionalArguments().first()).absoluteFilePath()));
+        QFileInfo(documents.first()).absoluteFilePath()));
+  }
   return app.exec();
 }

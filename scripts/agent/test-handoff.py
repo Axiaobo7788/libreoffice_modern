@@ -24,9 +24,12 @@ class EvidenceTests(unittest.TestCase):
                      'designLabRuns': [], 'screenshots': []}
         # Header fixtures test evidence identity/geometry parsing, not image quality.
         png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 8 + struct.pack('>II', 1, 1)
-        self.data['ctest'] = self.record('ctest.txt', '\n'.join(
-            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
-            for i, name in enumerate(sorted(audit.BASE_CTEST), 1)) + '\n100% tests passed out of 13\n')
+        ctest_total = len(audit.BASE_CTEST)
+        self.data['ctest'] = dict(self.record('ctest.txt', '\n'.join(
+            f'{i}/{ctest_total} Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(sorted(audit.BASE_CTEST), 1)) +
+            f'\n100% tests passed out of {ctest_total}\n'), passed=ctest_total,
+            failed=0, total=ctest_total)
         for dpr in (1, 2):
             prefix = f'dpr-{dpr}/'
             (self.root / prefix).mkdir()
@@ -76,7 +79,8 @@ class EvidenceTests(unittest.TestCase):
             'targeted': {},
             'officialEvidence': {},
             'strongGate': {
-                'ctest': dict(ctest, passed=13, failed=0, total=13),
+                'ctest': dict(ctest, passed=len(audit.BASE_CTEST), failed=0,
+                              total=len(audit.BASE_CTEST)),
                 'dpr1': dict(runs[1]['report'], passed=runs[1]['passed'],
                              failed=0, captures=runs[1]['captures'],
                              qmlWarnings=0, log=runs[1]['log']),
@@ -541,15 +545,17 @@ class EvidenceTests(unittest.TestCase):
         data = self.schema_two()
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
+        total = len(names)
+        percent = round(100 * len(passed) / total)
         ctest = '\n'.join(
-            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            f'{i}/{total} Test #{i}: {name} .... Passed 1 sec'
             for i, name in enumerate(passed, 1))
-        ctest += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+        ctest += (f'\n{percent}% tests passed, 1 tests failed out of {total}\n\n'
                   'The following tests FAILED:\n'
                   '\t  1 - design-lab (Failed) CAN_PARALLEL offscreen-private\n')
         data['strongGate']['ctest'] = dict(
             self.record('schema-two-degraded-ctest.txt', ctest),
-            passed=12, failed=1, total=13)
+            passed=len(passed), failed=1, total=total)
         dpr1 = data['strongGate']['dpr1']
         log = '\n'.join('PASS : DesignLabTests::' + case for case in
                         sorted(audit.BASE_DESIGN) + ['classicKeyboardAndAccessibility()'])
@@ -677,13 +683,15 @@ class EvidenceTests(unittest.TestCase):
     def test_known_unrelated_failure_is_visible_without_blocking_feature_evidence(self):
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
+        total = len(names)
+        percent = round(100 * len(passed) / total)
         text = '\n'.join(
-            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            f'{i}/{total} Test #{i}: {name} .... Passed 1 sec'
             for i, name in enumerate(passed, 1))
-        text += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+        text += (f'\n{percent}% tests passed, 1 tests failed out of {total}\n\n'
                  'The following tests FAILED:\n\t  1 - design-lab (Failed)\n')
         self.data['ctest'] = dict(self.record('degraded-ctest.txt', text),
-                                  passed=12, failed=1, total=13)
+                                  passed=len(passed), failed=1, total=total)
         self.data['testResult'] = 'PASS_WITH_KNOWN_UNRELATED_FAILURE'
         self.data['repositoryHealth'] = 'DEGRADED'
         self.data['knownUnrelatedFailures'] = [{
@@ -700,14 +708,16 @@ class EvidenceTests(unittest.TestCase):
     def test_known_unrelated_failure_accepts_ctest_label_suffix(self):
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
+        total = len(names)
+        percent = round(100 * len(passed) / total)
         text = '\n'.join(
-            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            f'{i}/{total} Test #{i}: {name} .... Passed 1 sec'
             for i, name in enumerate(passed, 1))
-        text += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+        text += (f'\n{percent}% tests passed, 1 tests failed out of {total}\n\n'
                  'The following tests FAILED:\n'
                  '\t  1 - design-lab (Failed) CAN_PARALLEL offscreen-private\n')
         self.data['ctest'] = dict(self.record('degraded-ctest.txt', text),
-                                  passed=12, failed=1, total=13)
+                                  passed=len(passed), failed=1, total=total)
         self.data['testResult'] = 'PASS_WITH_KNOWN_UNRELATED_FAILURE'
         self.data['repositoryHealth'] = 'DEGRADED'
         self.data['knownUnrelatedFailures'] = [{
@@ -723,13 +733,15 @@ class EvidenceTests(unittest.TestCase):
     def test_degraded_evidence_rejects_wrong_failure_fingerprint(self):
         names = sorted(audit.BASE_CTEST)
         passed = [name for name in names if name != 'design-lab']
+        total = len(names)
+        percent = round(100 * len(passed) / total)
         text = '\n'.join(
-            f'{i}/13 Test #{i}: {name} .... Passed 1 sec'
+            f'{i}/{total} Test #{i}: {name} .... Passed 1 sec'
             for i, name in enumerate(passed, 1))
-        text += ('\n92% tests passed, 1 tests failed out of 13\n\n'
+        text += (f'\n{percent}% tests passed, 1 tests failed out of {total}\n\n'
                  'The following tests FAILED:\n\t  1 - design-lab (Failed)\n')
         self.data['ctest'] = dict(self.record('degraded-ctest.txt', text),
-                                  passed=12, failed=1, total=13)
+                                  passed=len(passed), failed=1, total=total)
         self.data['testResult'] = 'PASS_WITH_KNOWN_UNRELATED_FAILURE'
         self.data['repositoryHealth'] = 'DEGRADED'
         self.data['knownUnrelatedFailures'] = [{
