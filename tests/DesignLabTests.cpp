@@ -2885,11 +2885,11 @@ private slots:
                      "classic-menu-entry-.uno:SetLanguageSelectionMenu")) &&
                 selectionMenu->isVisible());
     pressRenderedButton(selectionMenu);
-    auto *entries = findItem("classicMenuEntries");
+    auto *entries = findItem("classicNestedMenuEntries");
     auto *englishEntry =
-        findItem("classic-menu-entry-language-Current-English-USA");
+        findItem("classic-nested-menu-entry-language-Current-English-USA");
     auto *frenchEntry =
-        findItem("classic-menu-entry-language-Current-French-France");
+        findItem("classic-nested-menu-entry-language-Current-French-France");
     QVERIFY(entries && englishEntry && frenchEntry && frenchEntry->isEnabled());
     auto *englishAccessible =
         QAccessible::queryAccessibleInterface(englishEntry);
@@ -2902,8 +2902,9 @@ private slots:
     QCOMPARE(frenchAccessible->text(QAccessible::Name),
              QString("French (France)"));
     capture("classic-language-selection-menu");
-    const auto items = scriptVariant(
-        findItem("classicChrome")->property("currentItems")).toList();
+    const auto items =
+        scriptVariant(findItem("classicChrome")->property("nestedCascadeItems"))
+            .toList();
     int frenchIndex = -1;
     for (int i = 0; i < items.size(); ++i)
       if (items[i].toMap().value("languageName").toString() ==
