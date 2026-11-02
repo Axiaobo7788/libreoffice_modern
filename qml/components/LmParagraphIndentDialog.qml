@@ -17,6 +17,7 @@ LmDialog {
     property var data: ({})
     property int alignmentIndex: -1
     property bool hyphenateAutomatically: false
+    property bool breakEnabled: false
     property bool allowSplitParagraph: false
     property bool keepWithNextParagraph: false
     property bool orphanControl: false
@@ -60,6 +61,11 @@ LmDialog {
         lineSpacing.currentIndex = values.lineSpacingIndex
         alignmentIndex = values.alignmentIndex
         hyphenateAutomatically = values.hyphenateAutomatically
+        breakEnabled = values.breakEnabled
+        breakType.model = values.breakTypes
+        breakType.currentIndex = values.breakTypeIndex
+        breakPosition.model = values.breakPositions
+        breakPosition.currentIndex = values.breakPositionIndex
         allowSplitParagraph = values.allowSplitParagraph
         keepWithNextParagraph = values.keepWithNextParagraph
         orphanControl = values.orphanControl
@@ -75,6 +81,9 @@ LmDialog {
                 lineSpacing.currentIndex !== data.lineSpacingIndex ||
                 alignmentIndex !== data.alignmentIndex ||
                 hyphenateAutomatically !== data.hyphenateAutomatically ||
+                breakEnabled !== data.breakEnabled ||
+                breakType.currentIndex !== data.breakTypeIndex ||
+                breakPosition.currentIndex !== data.breakPositionIndex ||
                 allowSplitParagraph !== data.allowSplitParagraph ||
                 keepWithNextParagraph !== data.keepWithNextParagraph ||
                 orphanControl !== data.orphanControl ||
@@ -92,6 +101,9 @@ LmDialog {
                     lineSpacing.currentIndex,
                     alignmentIndex,
                     hyphenateAutomatically,
+                    breakEnabled,
+                    breakType.currentIndex,
+                    breakPosition.currentIndex,
                     allowSplitParagraph,
                     keepWithNextParagraph,
                     orphanControl,
@@ -110,6 +122,9 @@ LmDialog {
         data = ({})
         alignmentIndex = -1
         hyphenateAutomatically = false
+        breakEnabled = false
+        breakType.model = []
+        breakPosition.model = []
         allowSplitParagraph = false
         keepWithNextParagraph = false
         orphanControl = false
@@ -404,9 +419,112 @@ LmDialog {
                 Accessible.name: (dialog.data.hyphenateAutomaticallyLabel || "")
                                  .replace(/~/g, "").replace(/&/g, "")
                 Accessible.description: qsTr("Paragraph text flow option")
-                KeyNavigation.tab: textFlowAllowSplit
+                KeyNavigation.tab: textFlowInsertBreak
                 KeyNavigation.backtab: cancelButton
                 onClicked: dialog.hyphenateAutomatically = checked
+            }
+            Label {
+                objectName: "paragraphBreaksLabel"
+                text: (dialog.data.breakSectionLabel || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                font.bold: true
+                Accessible.name: (dialog.data.breakSectionLabel || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+            }
+            CheckBox {
+                id: textFlowInsertBreak
+                objectName: "paragraphBreakInsert"
+                text: (dialog.data.breakInsertLabel || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.breakEnabled
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: (dialog.data.breakInsertLabel || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: dialog.breakEnabled
+                                   ? breakType : textFlowAllowSplit
+                KeyNavigation.backtab: hyphenateAutomaticallyControl
+                onClicked: dialog.breakEnabled = checked
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: LmTheme.pageMargin
+                rowSpacing: LmTheme.spacing
+
+                Label {
+                    text: (dialog.data.breakTypeLabel || "")
+                          .replace(/~/g, "").replace(/&/g, "&&")
+                    color: breakType.enabled ? LmTheme.text : LmTheme.muted
+                }
+                ComboBox {
+                    id: breakType
+                    objectName: "paragraphBreakType"
+                    Layout.fillWidth: true
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                             dialog.breakEnabled
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.role: Accessible.ComboBox
+                    Accessible.name: (dialog.data.breakTypeLabel || "")
+                                     .replace(/~/g, "").replace(/&/g, "")
+                    Accessible.description: qsTr("Paragraph text flow option")
+                    delegate: ItemDelegate {
+                        required property int index
+                        required property string modelData
+                        width: breakType.width
+                        text: modelData
+                        highlighted: breakType.highlightedIndex === index
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            textFlowInsertBreak.forceActiveFocus(Qt.BacktabFocusReason)
+                        else
+                            breakPosition.forceActiveFocus(Qt.TabFocusReason)
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: function(event) {
+                        textFlowInsertBreak.forceActiveFocus(Qt.BacktabFocusReason)
+                        event.accepted = true
+                    }
+                }
+                Label {
+                    text: (dialog.data.breakPositionLabel || "")
+                          .replace(/~/g, "").replace(/&/g, "&&")
+                    color: breakPosition.enabled ? LmTheme.text : LmTheme.muted
+                }
+                ComboBox {
+                    id: breakPosition
+                    objectName: "paragraphBreakPosition"
+                    Layout.fillWidth: true
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                             dialog.breakEnabled
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.role: Accessible.ComboBox
+                    Accessible.name: (dialog.data.breakPositionLabel || "")
+                                     .replace(/~/g, "").replace(/&/g, "")
+                    Accessible.description: qsTr("Paragraph text flow option")
+                    delegate: ItemDelegate {
+                        required property int index
+                        required property string modelData
+                        width: breakPosition.width
+                        text: modelData
+                        highlighted: breakPosition.highlightedIndex === index
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            breakType.forceActiveFocus(Qt.BacktabFocusReason)
+                        else
+                            textFlowAllowSplit.forceActiveFocus(Qt.TabFocusReason)
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: function(event) {
+                        breakType.forceActiveFocus(Qt.BacktabFocusReason)
+                        event.accepted = true
+                    }
+                }
             }
             Label {
                 objectName: "paragraphTextFlowOptionsLabel"
@@ -428,7 +546,8 @@ LmDialog {
                                  .replace(/~/g, "").replace(/&/g, "")
                 Accessible.description: qsTr("Paragraph text flow option")
                 KeyNavigation.tab: textFlowKeepNext
-                KeyNavigation.backtab: hyphenateAutomaticallyControl
+                KeyNavigation.backtab: dialog.breakEnabled
+                                       ? breakPosition : textFlowInsertBreak
                 onClicked: dialog.allowSplitParagraph = checked
             }
             CheckBox {

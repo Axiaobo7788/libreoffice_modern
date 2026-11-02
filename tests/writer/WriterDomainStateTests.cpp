@@ -723,6 +723,25 @@ private slots:
              QJsonObject{{"id", "checkAuto"}, {"type", "checkbox"},
                          {"text", "A~utomatically"},
                          {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "label3"}, {"type", "fixedtext"},
+                         {"text", "Breaks"}, {"enabled", true}},
+             QJsonObject{{"id", "checkInsert"}, {"type", "checkbox"},
+                         {"text", "~Insert"},
+                         {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "labelType"}, {"type", "fixedtext"},
+                         {"text", "~Type:"}, {"enabled", false},
+                         {"labelFor", "comboBreakType"}},
+             QJsonObject{{"id", "comboBreakType"}, {"type", "listbox"},
+                         {"enabled", false},
+                         {"entries", QJsonArray{"Page", "Column"}},
+                         {"selectedEntries", QJsonArray{"0"}}},
+             QJsonObject{{"id", "labelPosition"}, {"type", "fixedtext"},
+                         {"text", "Position:"}, {"enabled", false},
+                         {"labelFor", "comboBreakPosition"}},
+             QJsonObject{{"id", "comboBreakPosition"}, {"type", "listbox"},
+                         {"enabled", false},
+                         {"entries", QJsonArray{"Before", "After"}},
+                         {"selectedEntries", QJsonArray{"0"}}},
              QJsonObject{{"id", "labelOptions"}, {"type", "fixedtext"},
                          {"text", "Split Options"}, {"enabled", true}},
              QJsonObject{{"id", "checkSplitPara"}, {"type", "checkbox"},
@@ -760,6 +779,20 @@ private slots:
     QCOMPARE(values.value("hyphenateAutomaticallyLabel").toString(),
              QString("A~utomatically"));
     QVERIFY(!values.value("hyphenateAutomatically").toBool());
+    QCOMPARE(values.value("breakSectionLabel").toString(),
+             QString("Breaks"));
+    QCOMPARE(values.value("breakInsertLabel").toString(),
+             QString("~Insert"));
+    QVERIFY(!values.value("breakEnabled").toBool());
+    QCOMPARE(values.value("breakTypeLabel").toString(), QString("~Type:"));
+    QCOMPARE(values.value("breakTypes").toStringList(),
+             QStringList({"Page", "Column"}));
+    QCOMPARE(values.value("breakTypeIndex").toInt(), 0);
+    QCOMPARE(values.value("breakPositionLabel").toString(),
+             QString("Position:"));
+    QCOMPARE(values.value("breakPositions").toStringList(),
+             QStringList({"Before", "After"}));
+    QCOMPARE(values.value("breakPositionIndex").toInt(), 0);
     QCOMPARE(values.value("textFlowSectionLabel").toString(),
              QString("Split Options"));
     QCOMPARE(values.value("textFlowLabels").toStringList(),
@@ -811,6 +844,41 @@ private slots:
     QCOMPARE(alignmentAction.value("type"), QJsonValue("radiobutton"));
     QCOMPARE(alignmentAction.value("cmd"), QJsonValue("change"));
     QCOMPARE(alignmentAction.value("data"), QJsonValue("true"));
+
+    auto breakTarget = values;
+    breakTarget.insert("breakEnabled", true);
+    breakTarget.insert("breakTypeIndex", 1);
+    breakTarget.insert("breakPositionIndex", 1);
+    const auto breakActions =
+        paragraphIndentDialogActions(values, breakTarget);
+    QCOMPARE(breakActions.size(), 4);
+    const QStringList breakIds{"tabcontrol", "checkInsert",
+                               "comboBreakType", "comboBreakPosition"};
+    const QStringList breakTypes{"tabcontrol", "checkbox",
+                                 "combobox", "combobox"};
+    const QStringList breakCommands{"selecttab", "change",
+                                    "selected", "selected"};
+    const QStringList breakValues{"2", "true", "1;Column", "1;After"};
+    for (int index = 0; index < breakActions.size(); ++index) {
+      const auto breakAction =
+          QJsonDocument::fromJson(breakActions.at(index)).object();
+      QCOMPARE(breakAction.value("id"), QJsonValue(breakIds.at(index)));
+      QCOMPARE(breakAction.value("type"), QJsonValue(breakTypes.at(index)));
+      QCOMPARE(breakAction.value("cmd"),
+               QJsonValue(breakCommands.at(index)));
+      QCOMPARE(breakAction.value("data"), QJsonValue(breakValues.at(index)));
+    }
+    auto breakDisabled = breakTarget;
+    breakDisabled.insert("breakEnabled", false);
+    const auto disableBreakActions =
+        paragraphIndentDialogActions(breakTarget, breakDisabled);
+    QCOMPARE(disableBreakActions.size(), 2);
+    const auto disableBreak =
+        QJsonDocument::fromJson(disableBreakActions.at(1)).object();
+    QCOMPARE(disableBreak.value("id"), QJsonValue("checkInsert"));
+    QCOMPARE(disableBreak.value("type"), QJsonValue("checkbox"));
+    QCOMPARE(disableBreak.value("cmd"), QJsonValue("change"));
+    QCOMPARE(disableBreak.value("data"), QJsonValue("false"));
 
     auto textFlowTarget = values;
     textFlowTarget.insert("hyphenateAutomatically", true);

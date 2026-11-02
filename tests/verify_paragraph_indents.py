@@ -22,13 +22,14 @@ def inches(value: str) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) != 12:
+    if len(sys.argv) != 15:
         raise SystemExit(
             "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW "
-            "LINE_INDEX ALIGNMENT_INDEX HYPHENATE ALLOW_SPLIT KEEP_NEXT "
-            "ORPHAN WIDOW")
+            "LINE_INDEX ALIGNMENT_INDEX HYPHENATE BREAK_ENABLED BREAK_TYPE "
+            "BREAK_POSITION ALLOW_SPLIT KEEP_NEXT ORPHAN WIDOW")
     (document, left_text, above_text, below_text, line_index_text,
-     alignment_index_text, hyphenate_text, allow_split_text, keep_next_text,
+     alignment_index_text, hyphenate_text, break_enabled_text,
+     break_type_text, break_position_text, allow_split_text, keep_next_text,
      orphan_text, widow_text) = sys.argv[1:]
     expected_left = float(left_text)
     expected_above = float(above_text)
@@ -36,6 +37,13 @@ def main() -> None:
     line_index = int(line_index_text)
     alignment_index = int(alignment_index_text)
     hyphenate = hyphenate_text == "1"
+    break_enabled = break_enabled_text == "1"
+    break_type = int(break_type_text)
+    break_position = int(break_position_text)
+    if break_type not in (0, 1):
+        raise AssertionError(f"invalid break type index {break_type}")
+    if break_position not in (0, 1):
+        raise AssertionError(f"invalid break position index {break_position}")
     allow_split = allow_split_text == "1"
     keep_next = keep_next_text == "1"
     orphan = orphan_text == "1"
@@ -98,6 +106,25 @@ def main() -> None:
         raise AssertionError(
             f"saved hyphenation is {actual_hyphenate!r}, "
             f"expected {expected_hyphenate!r}")
+    expected_break_before = "auto"
+    expected_break_after = "auto"
+    if break_enabled:
+        expected_break = ("page", "column")[break_type]
+        if break_position == 0:
+            expected_break_before = expected_break
+        else:
+            expected_break_after = expected_break
+    actual_break_before = properties.get(
+        f"{{{NS['fo']}}}break-before", "auto")
+    actual_break_after = properties.get(
+        f"{{{NS['fo']}}}break-after", "auto")
+    if (actual_break_before, actual_break_after) != (
+            expected_break_before, expected_break_after):
+        raise AssertionError(
+            "saved paragraph breaks are "
+            f"before={actual_break_before!r} after={actual_break_after!r}, "
+            f"expected before={expected_break_before!r} "
+            f"after={expected_break_after!r}")
     expected_flow = {
         "keep-together": "auto" if allow_split else "always",
         "keep-with-next": "always" if keep_next else "auto",
@@ -116,7 +143,9 @@ def main() -> None:
         "PASS: saved Alpha paragraph has "
         f"left={actual_left}in top={actual_above}in bottom={actual_below}in "
         f"line-height={actual_line_height} alignment={actual_alignment} "
-        f"hyphenate={actual_hyphenate} text-flow={actual_flow}")
+        f"hyphenate={actual_hyphenate} "
+        f"break-before={actual_break_before} break-after={actual_break_after} "
+        f"text-flow={actual_flow}")
 
 
 if __name__ == "__main__":

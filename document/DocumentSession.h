@@ -1307,8 +1307,8 @@ public:
   Q_INVOKABLE bool updateParagraphIndentsAndSpacing(
       double beforeText, double afterText, double firstLine,
       double aboveParagraph, double belowParagraph, int lineSpacingIndex,
-      int alignmentIndex, bool hyphenateAutomatically,
-      bool allowSplitParagraph,
+      int alignmentIndex, bool hyphenateAutomatically, bool breakEnabled,
+      int breakTypeIndex, int breakPositionIndex, bool allowSplitParagraph,
       bool keepWithNextParagraph, bool orphanControl, bool widowControl,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
       quint64 expectedPreparationTicket);

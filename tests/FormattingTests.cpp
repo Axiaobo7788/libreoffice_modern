@@ -11514,6 +11514,10 @@ private slots:
     const int initialAlignment = initial.value("alignmentIndex").toInt();
     const bool initialHyphenate =
         initial.value("hyphenateAutomatically").toBool();
+    const bool initialBreakEnabled = initial.value("breakEnabled").toBool();
+    const int initialBreakType = initial.value("breakTypeIndex").toInt();
+    const int initialBreakPosition =
+        initial.value("breakPositionIndex").toInt();
     const bool initialAllowSplit =
         initial.value("allowSplitParagraph").toBool();
     const bool initialKeepNext =
@@ -11534,6 +11538,10 @@ private slots:
     const int targetLineSpacing = initialLineSpacing == 3 ? 0 : 3;
     const int targetAlignment = initialAlignment == 2 ? 0 : 2;
     const bool targetHyphenate = !initialHyphenate;
+    QVERIFY(!initialBreakEnabled);
+    const bool targetBreakEnabled = true;
+    const int targetBreakType = initialBreakType == 0 ? 1 : 0;
+    const int targetBreakPosition = initialBreakPosition == 0 ? 1 : 0;
     const bool targetAllowSplit = !initialAllowSplit;
     const bool targetKeepNext = !initialKeepNext;
     const bool targetOrphan = !initialOrphan;
@@ -11546,7 +11554,9 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetLineSpacing, targetAlignment, targetHyphenate,
+        targetBreakEnabled, targetBreakType, targetBreakPosition,
+        targetAllowSplit,
         targetKeepNext,
         targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket + 1));
@@ -11556,7 +11566,9 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetLineSpacing, targetAlignment, targetHyphenate,
+        targetBreakEnabled, targetBreakType, targetBreakPosition,
+        targetAllowSplit,
         targetKeepNext,
         targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket));
@@ -11570,7 +11582,9 @@ private slots:
     QVERIFY(session->updateParagraphIndentsAndSpacing(
         targetBefore, preparedData.value("afterText").toDouble(),
         preparedData.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetLineSpacing, targetAlignment, targetHyphenate,
+        targetBreakEnabled, targetBreakType, targetBreakPosition,
+        targetAllowSplit,
         targetKeepNext,
         targetOrphan, targetWidow, epoch, generation, ticket));
     QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
@@ -11596,6 +11610,10 @@ private slots:
     QCOMPARE(applied.value("alignmentIndex").toInt(), targetAlignment);
     QCOMPARE(applied.value("hyphenateAutomatically").toBool(),
              targetHyphenate);
+    QCOMPARE(applied.value("breakEnabled").toBool(), targetBreakEnabled);
+    QCOMPARE(applied.value("breakTypeIndex").toInt(), targetBreakType);
+    QCOMPARE(applied.value("breakPositionIndex").toInt(),
+             targetBreakPosition);
     QCOMPARE(applied.value("allowSplitParagraph").toBool(), targetAllowSplit);
     QCOMPARE(applied.value("keepWithNextParagraph").toBool(), targetKeepNext);
     QCOMPARE(applied.value("orphanControl").toBool(), targetOrphan);
@@ -11620,6 +11638,11 @@ private slots:
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), initialAlignment);
     QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
              initialHyphenate);
+    QCOMPARE(preparedData.value("breakEnabled").toBool(),
+             initialBreakEnabled);
+    QCOMPARE(preparedData.value("breakTypeIndex").toInt(), initialBreakType);
+    QCOMPARE(preparedData.value("breakPositionIndex").toInt(),
+             initialBreakPosition);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              initialAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
@@ -11642,6 +11665,10 @@ private slots:
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
     QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
              targetHyphenate);
+    QCOMPARE(preparedData.value("breakEnabled").toBool(), targetBreakEnabled);
+    QCOMPARE(preparedData.value("breakTypeIndex").toInt(), targetBreakType);
+    QCOMPARE(preparedData.value("breakPositionIndex").toInt(),
+             targetBreakPosition);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              targetAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
@@ -11662,6 +11689,8 @@ private slots:
          QString::number(targetBelow, 'f', 4),
          QString::number(targetLineSpacing),
          QString::number(targetAlignment), targetHyphenate ? "1" : "0",
+         targetBreakEnabled ? "1" : "0", QString::number(targetBreakType),
+         QString::number(targetBreakPosition),
          targetAllowSplit ? "1" : "0", targetKeepNext ? "1" : "0",
          targetOrphan ? "1" : "0", targetWidow ? "1" : "0"});
     QVERIFY2(odfOracle.waitForFinished(10000),
@@ -11684,6 +11713,10 @@ private slots:
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
     QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
              targetHyphenate);
+    QCOMPARE(preparedData.value("breakEnabled").toBool(), targetBreakEnabled);
+    QCOMPARE(preparedData.value("breakTypeIndex").toInt(), targetBreakType);
+    QCOMPARE(preparedData.value("breakPositionIndex").toInt(),
+             targetBreakPosition);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              targetAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),

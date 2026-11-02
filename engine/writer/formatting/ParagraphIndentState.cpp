@@ -194,6 +194,71 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   result.insert("hyphenateAutomatically",
                 hyphenateAutomatically.value("checked").toBool());
 
+  const auto breakSection = findControl(dialog, "label3");
+  const auto breakSectionLabel = breakSection.value("text").toString();
+  const auto breakInsert = findControl(dialog, "checkInsert");
+  const auto breakInsertLabel = breakInsert.value("text").toString();
+  const bool breakEnabled = breakInsert.value("checked").toBool();
+  const auto breakTypeLabelControl = findControl(dialog, "labelType");
+  const auto breakTypeLabel = breakTypeLabelControl.value("text").toString();
+  const auto breakType = findControl(dialog, "comboBreakType");
+  const auto breakTypes =
+      stringEntries(breakType.value("entries").toArray(), 4);
+  const auto breakTypeSelected = breakType.value("selectedEntries").toArray();
+  bool breakTypeOk = false;
+  const int breakTypeIndex =
+      breakTypeSelected.size() == 1 && breakTypeSelected.first().isString()
+          ? breakTypeSelected.first().toString().toInt(&breakTypeOk)
+          : -1;
+  const auto breakPositionLabelControl = findControl(dialog, "labelPosition");
+  const auto breakPositionLabel =
+      breakPositionLabelControl.value("text").toString();
+  const auto breakPosition = findControl(dialog, "comboBreakPosition");
+  const auto breakPositions =
+      stringEntries(breakPosition.value("entries").toArray(), 4);
+  const auto breakPositionSelected =
+      breakPosition.value("selectedEntries").toArray();
+  bool breakPositionOk = false;
+  const int breakPositionIndex =
+      breakPositionSelected.size() == 1 &&
+              breakPositionSelected.first().isString()
+          ? breakPositionSelected.first().toString().toInt(&breakPositionOk)
+          : -1;
+  if (breakSection.value("type") != "fixedtext" ||
+      breakSection.value("enabled") != true || !safeText(breakSectionLabel) ||
+      breakInsert.value("type") != "checkbox" ||
+      breakInsert.value("enabled") != true ||
+      !breakInsert.value("checked").isBool() || !safeText(breakInsertLabel) ||
+      breakTypeLabelControl.value("type") != "fixedtext" ||
+      breakTypeLabelControl.value("labelFor") != "comboBreakType" ||
+      !breakTypeLabelControl.value("enabled").isBool() ||
+      !safeText(breakTypeLabel) || breakType.value("type") != "listbox" ||
+      !breakType.value("enabled").isBool() || breakTypes.size() != 2 ||
+      !breakTypeOk || breakTypeIndex < 0 ||
+      breakTypeIndex >= breakTypes.size() ||
+      breakPositionLabelControl.value("type") != "fixedtext" ||
+      breakPositionLabelControl.value("labelFor") != "comboBreakPosition" ||
+      !breakPositionLabelControl.value("enabled").isBool() ||
+      !safeText(breakPositionLabel) ||
+      breakPosition.value("type") != "listbox" ||
+      !breakPosition.value("enabled").isBool() || breakPositions.size() != 2 ||
+      !breakPositionOk || breakPositionIndex < 0 ||
+      breakPositionIndex >= breakPositions.size() ||
+      breakTypeLabelControl.value("enabled").toBool() != breakEnabled ||
+      breakType.value("enabled").toBool() != breakEnabled ||
+      breakPositionLabelControl.value("enabled").toBool() != breakEnabled ||
+      breakPosition.value("enabled").toBool() != breakEnabled)
+    return fail("LibreOffice omitted the Paragraph break contract");
+  result.insert("breakSectionLabel", breakSectionLabel);
+  result.insert("breakInsertLabel", breakInsertLabel);
+  result.insert("breakEnabled", breakEnabled);
+  result.insert("breakTypeLabel", breakTypeLabel);
+  result.insert("breakTypes", breakTypes);
+  result.insert("breakTypeIndex", breakTypeIndex);
+  result.insert("breakPositionLabel", breakPositionLabel);
+  result.insert("breakPositions", breakPositions);
+  result.insert("breakPositionIndex", breakPositionIndex);
+
   static const QStringList textFlowIds{
       "checkSplitPara", "checkKeepPara", "checkOrphan", "checkWidow"};
   static const QStringList textFlowKeys{
@@ -250,11 +315,17 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 31 || data.value("unit") != QStringLiteral("in") ||
+  if (data.size() != 40 || data.value("unit") != QStringLiteral("in") ||
       !listValid(data.value("lineSpacings").toStringList(), 8) ||
       !listValid(data.value("alignmentLabels").toStringList(), 4) ||
       !safeText(data.value("hyphenationSectionLabel").toString()) ||
       !safeText(data.value("hyphenateAutomaticallyLabel").toString()) ||
+      !safeText(data.value("breakSectionLabel").toString()) ||
+      !safeText(data.value("breakInsertLabel").toString()) ||
+      !safeText(data.value("breakTypeLabel").toString()) ||
+      !listValid(data.value("breakTypes").toStringList(), 2) ||
+      !safeText(data.value("breakPositionLabel").toString()) ||
+      !listValid(data.value("breakPositions").toStringList(), 2) ||
       !listValid(data.value("textFlowLabels").toStringList(), 4) ||
       !safeText(data.value("textFlowSectionLabel").toString()) ||
       !listValid(data.value("tabLabels").toStringList(), 10))
@@ -289,7 +360,15 @@ bool paragraphIndentDataValid(const QVariantMap &data) {
   const int alignmentIndex = data.value("alignmentIndex").toInt(&alignmentOk);
   if (!alignmentOk || alignmentIndex < 0 || alignmentIndex >= 4)
     return false;
-  for (const auto key : {"hyphenateAutomatically", "allowSplitParagraph",
+  bool breakTypeOk = false, breakPositionOk = false;
+  const int breakTypeIndex = data.value("breakTypeIndex").toInt(&breakTypeOk);
+  const int breakPositionIndex =
+      data.value("breakPositionIndex").toInt(&breakPositionOk);
+  if (!breakTypeOk || breakTypeIndex < 0 || breakTypeIndex >= 2 ||
+      !breakPositionOk || breakPositionIndex < 0 || breakPositionIndex >= 2)
+    return false;
+  for (const auto key : {"hyphenateAutomatically", "breakEnabled",
+                         "allowSplitParagraph",
                          "keepWithNextParagraph", "orphanControl",
                          "widowControl"})
     if (data.value(QString::fromLatin1(key)).metaType().id() != QMetaType::Bool)
@@ -305,7 +384,9 @@ bool paragraphIndentCataloguesEqual(const QVariantMap &left,
                          "firstMin", "firstMax", "aboveMin", "aboveMax",
                          "belowMin", "belowMax", "lineSpacings",
                          "alignmentLabels", "hyphenationSectionLabel",
-                         "hyphenateAutomaticallyLabel", "textFlowLabels",
+                         "hyphenateAutomaticallyLabel", "breakSectionLabel",
+                         "breakInsertLabel", "breakTypeLabel", "breakTypes",
+                         "breakPositionLabel", "breakPositions", "textFlowLabels",
                          "textFlowSectionLabel", "tabLabels", "unit"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
@@ -325,6 +406,9 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
       left.value("alignmentIndex") == right.value("alignmentIndex") &&
       left.value("hyphenateAutomatically") ==
           right.value("hyphenateAutomatically") &&
+      left.value("breakEnabled") == right.value("breakEnabled") &&
+      left.value("breakTypeIndex") == right.value("breakTypeIndex") &&
+      left.value("breakPositionIndex") == right.value("breakPositionIndex") &&
       left.value("allowSplitParagraph") == right.value("allowSplitParagraph") &&
       left.value("keepWithNextParagraph") ==
           right.value("keepWithNextParagraph") &&
@@ -376,6 +460,12 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   const bool hyphenationChanged =
       expected.value("hyphenateAutomatically") !=
       target.value("hyphenateAutomatically");
+  const bool breakEnabledChanged =
+      expected.value("breakEnabled") != target.value("breakEnabled");
+  const bool breakTypeChanged = expected.value("breakTypeIndex") !=
+      target.value("breakTypeIndex");
+  const bool breakPositionChanged = expected.value("breakPositionIndex") !=
+      target.value("breakPositionIndex");
   const bool allowSplitChanged =
       expected.value("allowSplitParagraph") !=
       target.value("allowSplitParagraph");
@@ -387,7 +477,8 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                          target.value(QString::fromLatin1(key)).toBool()
                              ? "true" : "false"));
   };
-  const bool textFlowChanged = hyphenationChanged || allowSplitChanged ||
+  const bool textFlowChanged = hyphenationChanged || breakEnabledChanged ||
+      breakTypeChanged || breakPositionChanged || allowSplitChanged ||
       expected.value("keepWithNextParagraph") !=
           target.value("keepWithNextParagraph") ||
       expected.value("orphanControl") != target.value("orphanControl") ||
@@ -395,6 +486,27 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   if (textFlowChanged) {
     result.append(action("tabcontrol", "tabcontrol", "selecttab", "2"));
     appendTextFlow("checkAuto", "hyphenateAutomatically");
+    if (breakEnabledChanged && target.value("breakEnabled").toBool())
+      appendTextFlow("checkInsert", "breakEnabled");
+    if (target.value("breakEnabled").toBool()) {
+      const auto appendBreakChoice = [&](const char *id, const char *indexKey,
+                                         const char *valuesKey) {
+        if (expected.value(QString::fromLatin1(indexKey)) ==
+            target.value(QString::fromLatin1(indexKey)))
+          return;
+        const int index = target.value(QString::fromLatin1(indexKey)).toInt();
+        const auto values =
+            target.value(QString::fromLatin1(valuesKey)).toStringList();
+        result.append(
+            action(QString::fromLatin1(id), "combobox", "selected",
+                   QStringLiteral("%1;%2").arg(index).arg(values.at(index))));
+      };
+      appendBreakChoice("comboBreakType", "breakTypeIndex", "breakTypes");
+      appendBreakChoice("comboBreakPosition", "breakPositionIndex",
+                        "breakPositions");
+    }
+    if (breakEnabledChanged && !target.value("breakEnabled").toBool())
+      appendTextFlow("checkInsert", "breakEnabled");
     // LibreOffice disables orphan/widow controls while paragraph splitting is
     // off. Enable splitting before editing them, or disable it only after all
     // dependent changes have been applied.

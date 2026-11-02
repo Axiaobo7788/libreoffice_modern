@@ -9457,6 +9457,9 @@ bool DocumentSession::updateParagraphIndents(
       m_paragraphIndentState->preparedData.value("lineSpacingIndex").toInt(),
       m_paragraphIndentState->preparedData.value("alignmentIndex").toInt(),
       m_paragraphIndentState->preparedData.value("hyphenateAutomatically").toBool(),
+      m_paragraphIndentState->preparedData.value("breakEnabled").toBool(),
+      m_paragraphIndentState->preparedData.value("breakTypeIndex").toInt(),
+      m_paragraphIndentState->preparedData.value("breakPositionIndex").toInt(),
       m_paragraphIndentState->preparedData.value("allowSplitParagraph").toBool(),
       m_paragraphIndentState->preparedData.value("keepWithNextParagraph").toBool(),
       m_paragraphIndentState->preparedData.value("orphanControl").toBool(),
@@ -9466,8 +9469,8 @@ bool DocumentSession::updateParagraphIndents(
 bool DocumentSession::updateParagraphIndentsAndSpacing(
     double beforeText, double afterText, double firstLine,
     double aboveParagraph, double belowParagraph, int lineSpacingIndex,
-    int alignmentIndex, bool hyphenateAutomatically,
-    bool allowSplitParagraph,
+    int alignmentIndex, bool hyphenateAutomatically, bool breakEnabled,
+    int breakTypeIndex, int breakPositionIndex, bool allowSplitParagraph,
     bool keepWithNextParagraph, bool orphanControl, bool widowControl,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
     quint64 expectedPreparationTicket) {
@@ -9480,8 +9483,9 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
   if (!std::isfinite(beforeText) || !std::isfinite(afterText) ||
       !std::isfinite(firstLine) || !std::isfinite(aboveParagraph) ||
       !std::isfinite(belowParagraph) || lineSpacingIndex < 0 ||
-      alignmentIndex < 0 || alignmentIndex >= 4 ||
-      expectedEpoch != m_epoch ||
+      alignmentIndex < 0 || alignmentIndex >= 4 || breakTypeIndex < 0 ||
+      breakTypeIndex >= 2 || breakPositionIndex < 0 ||
+      breakPositionIndex >= 2 || expectedEpoch != m_epoch ||
       !expectedContextGeneration ||
       expectedContextGeneration != m_textContextGeneration ||
       !expectedPreparationTicket ||
@@ -9506,6 +9510,9 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
   target.insert("lineSpacing", lineSpacings.at(lineSpacingIndex));
   target.insert("alignmentIndex", alignmentIndex);
   target.insert("hyphenateAutomatically", hyphenateAutomatically);
+  target.insert("breakEnabled", breakEnabled);
+  target.insert("breakTypeIndex", breakTypeIndex);
+  target.insert("breakPositionIndex", breakPositionIndex);
   target.insert("allowSplitParagraph", allowSplitParagraph);
   target.insert("keepWithNextParagraph", keepWithNextParagraph);
   target.insert("orphanControl", orphanControl);

@@ -16882,6 +16882,10 @@ private slots:
     auto *hyphenationLabel = findItem("paragraphHyphenationLabel");
     auto *hyphenateAutomatically =
         findItem("paragraphHyphenateAutomatically");
+    auto *breaksLabel = findItem("paragraphBreaksLabel");
+    auto *breakInsert = findItem("paragraphBreakInsert");
+    auto *breakType = findItem("paragraphBreakType");
+    auto *breakPosition = findItem("paragraphBreakPosition");
     auto *textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
     auto *allowSplit = findItem("paragraphTextFlowAllowSplit");
     auto *keepNext = findItem("paragraphTextFlowKeepNext");
@@ -16892,6 +16896,7 @@ private slots:
     QVERIFY(dialog && before && after && first && above && below &&
             lineSpacing && tabsViewport && indentsTab && alignmentTab &&
             textFlowTab && hyphenationLabel && hyphenateAutomatically &&
+            breaksLabel && breakInsert && breakType && breakPosition &&
             textFlowOptions && allowSplit && keepNext &&
             orphan && widow &&
             alignLeft && alignRight && alignCenter && alignJustified &&
@@ -16969,12 +16974,19 @@ private slots:
     pressRenderedButton(textFlowTab);
     QTRY_VERIFY(hyphenationLabel->isVisible() &&
                 hyphenateAutomatically->isVisible() &&
+                breaksLabel->isVisible() && breakInsert->isVisible() &&
+                breakType->isVisible() && breakPosition->isVisible() &&
                 allowSplit->isVisible() && keepNext->isVisible() &&
                 orphan->isVisible() && widow->isVisible());
     QCOMPARE(hyphenationLabel->property("text").toString(),
              QString("Hyphenation"));
     QCOMPARE(hyphenateAutomatically->property("text").toString(),
              QString("Automatically"));
+    QCOMPARE(breaksLabel->property("text").toString(), QString("Breaks"));
+    QCOMPARE(breakInsert->property("text").toString(), QString("Insert"));
+    QCOMPARE(breakType->property("currentText").toString(), QString("Page"));
+    QCOMPARE(breakPosition->property("currentText").toString(),
+             QString("Before"));
     QCOMPARE(textFlowOptions->property("text").toString(),
              QString("Split Options"));
     QCOMPARE(allowSplit->property("text").toString(),
@@ -16987,12 +16999,28 @@ private slots:
              QString("No split at end of paragraph"));
     const bool initialHyphenate =
         hyphenateAutomatically->property("checked").toBool();
+    const bool initialBreakEnabled =
+        breakInsert->property("checked").toBool();
+    const int initialBreakType = breakType->property("currentIndex").toInt();
+    const int initialBreakPosition =
+        breakPosition->property("currentIndex").toInt();
     const bool initialAllowSplit = allowSplit->property("checked").toBool();
     const bool initialKeepNext = keepNext->property("checked").toBool();
     const bool initialOrphan = orphan->property("checked").toBool();
     const bool initialWidow = widow->property("checked").toBool();
-    QVERIFY(!initialHyphenate && initialAllowSplit && !initialKeepNext &&
+    QVERIFY(!initialHyphenate && !initialBreakEnabled &&
+            initialBreakType == 0 && initialBreakPosition == 0 &&
+            initialAllowSplit && !initialKeepNext &&
             !initialOrphan && !initialWidow);
+    QVERIFY(!breakType->isEnabled() && !breakPosition->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(breakType);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Type:"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Paragraph text flow option"));
+    accessible = QAccessible::queryAccessibleInterface(breakPosition);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Position:"));
     hyphenateAutomatically->forceActiveFocus();
     QTRY_VERIFY(hyphenateAutomatically->hasActiveFocus());
     accessible = QAccessible::queryAccessibleInterface(hyphenateAutomatically);
@@ -17002,6 +17030,12 @@ private slots:
              QString("Automatically"));
     QCOMPARE(accessible->text(QAccessible::Description),
              QString("Paragraph text flow option"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(breakInsert->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(breakInsert);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Insert"));
     QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(allowSplit->hasActiveFocus());
     capture("classic-paragraph-text-flow-dialog");
@@ -17042,6 +17076,10 @@ private slots:
     alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
     hyphenationLabel = findItem("paragraphHyphenationLabel");
     hyphenateAutomatically = findItem("paragraphHyphenateAutomatically");
+    breaksLabel = findItem("paragraphBreaksLabel");
+    breakInsert = findItem("paragraphBreakInsert");
+    breakType = findItem("paragraphBreakType");
+    breakPosition = findItem("paragraphBreakPosition");
     textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
     allowSplit = findItem("paragraphTextFlowAllowSplit");
     keepNext = findItem("paragraphTextFlowKeepNext");
@@ -17049,7 +17087,8 @@ private slots:
     widow = findItem("paragraphTextFlowWidow");
     QVERIFY(alignmentTab && alignLeft && alignRight && alignCenter &&
             alignJustified && alignmentOptions && textFlowTab &&
-            hyphenationLabel && hyphenateAutomatically && textFlowOptions &&
+            hyphenationLabel && hyphenateAutomatically && breaksLabel &&
+            breakInsert && breakType && breakPosition && textFlowOptions &&
             allowSplit && keepNext && orphan && widow);
     QTRY_VERIFY(before->hasActiveFocus());
     const int current = before->property("value").toInt();
@@ -17081,14 +17120,33 @@ private slots:
     pressRenderedButton(alignCenter);
     QVERIFY(alignCenter->property("checked").toBool());
     pressRenderedButton(textFlowTab);
-    QTRY_VERIFY(hyphenateAutomatically->isVisible() && allowSplit->isVisible());
+    QTRY_VERIFY(hyphenateAutomatically->isVisible() &&
+                breakInsert->isVisible() && breakType->isVisible() &&
+                breakPosition->isVisible() && allowSplit->isVisible());
     pressRenderedButton(hyphenateAutomatically);
+    pressRenderedButton(breakInsert);
+    QTRY_VERIFY(breakInsert->property("checked").toBool() &&
+                breakType->isEnabled() && breakPosition->isEnabled());
+    breakType->forceActiveFocus();
+    QTRY_VERIFY(breakType->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(breakType->property("currentIndex").toInt(), 1);
+    breakPosition->forceActiveFocus();
+    QTRY_VERIFY(breakPosition->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(breakPosition->property("currentIndex").toInt(), 1);
     pressRenderedButton(keepNext);
     pressRenderedButton(orphan);
     pressRenderedButton(widow);
     pressRenderedButton(allowSplit);
     QCOMPARE(hyphenateAutomatically->property("checked").toBool(),
              !initialHyphenate);
+    QCOMPARE(breakInsert->property("checked").toBool(),
+             !initialBreakEnabled);
+    QCOMPARE(breakType->property("currentIndex").toInt(),
+             initialBreakType == 0 ? 1 : 0);
+    QCOMPARE(breakPosition->property("currentIndex").toInt(),
+             initialBreakPosition == 0 ? 1 : 0);
     QCOMPARE(allowSplit->property("checked").toBool(), !initialAllowSplit);
     QCOMPARE(keepNext->property("checked").toBool(), !initialKeepNext);
     QCOMPARE(orphan->property("checked").toBool(), !initialOrphan);
@@ -17127,6 +17185,10 @@ private slots:
                  QString::fromUtf8("段落文本流选项"));
     accessible = QAccessible::queryAccessibleInterface(hyphenateAutomatically);
     QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("段落文本流选项"));
+    accessible = QAccessible::queryAccessibleInterface(breakType);
+    QVERIFY(accessible && !accessible->state().disabled);
     QTRY_COMPARE(accessible->text(QAccessible::Description),
                  QString::fromUtf8("段落文本流选项"));
     capture("classic-paragraph-indents-spacing-zh");
