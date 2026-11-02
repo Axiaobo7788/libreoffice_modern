@@ -3039,6 +3039,11 @@ private slots:
     QVERIFY(commands->trigger("edit.undo"));
     QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
     QTRY_VERIFY(!session->dirty());
+    // Undo publishes the restored language before the selection-action
+    // availability callback necessarily settles.  The menu is user-visible
+    // only after that native state is ready; keep the same enabled assertion
+    // below, but do not sample the transient disabled frame.
+    QTRY_VERIFY_WITH_TIMEOUT(session->languageSelectionAvailable(), 10000);
     capture("classic-language-status");
 
     // Exercise the original Tools > Language > For Selection hierarchy.  The
@@ -3402,8 +3407,13 @@ private slots:
             }
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
-    QTest::qWait(30);
-    click("classic-menu-1");
+    QQuickItem *editMenu = nullptr;
+    // The phone-to-desktop transition replaces ListView delegates. Resolve
+    // the currently rendered instance on every settle attempt instead of
+    // retaining the detached phone delegate.
+    QTRY_VERIFY((editMenu = findItem("classic-menu-1")) &&
+                editMenu->isVisible() && editMenu->isEnabled());
+    pressRenderedButton(editMenu);
     auto *menu = window->findChild<QObject *>("classicReferenceMenu");
     QVERIFY(menu);
     QTRY_VERIFY(menu->property("visible").toBool());
