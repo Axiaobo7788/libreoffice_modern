@@ -2900,8 +2900,17 @@ Writer domain **15/15**、Paragraph workflow **3/3**、DPR1/DPR2 生产 QML 各 
 Shared Core Smoke **11/11** 通过。首次 probe 验证 `selecttab` 为零基；首次 UI test 的过期 Repeater
 delegate pointer SIGSEGV 作为负证据保留，最终测试在 reopen 后重新取得 delegate。
 
+source `f97fa56` 再依据同版 `paradialog.ui` 页签定义与真实 native snapshot/action/readback 启用第三页
+Text Flow 的 Split Options：`checkSplitPara`、`checkKeepPara`、`checkOrphan`、`checkWidow`。页签、
+section 与四个 checkbox 均取自 LibreOffice runtime；Qt 只翻译 Modern-owned Accessible 说明。
+第一次真实 workflow 暴露关闭 paragraph splitting 后 orphan/widow 会 disabled，因此最终 action 在关闭
+父项前完成子项更改，readback 则保留 disabled checkbox 的 authoritative checked state。exact-source
+domain/native/QML 各 **3/3 PASS**，六张 PNG 无裁剪且 `qmlWarnings=[]`，Shared Core Smoke **11/11**；
+独立 ODF oracle 确认 `fo:keep-together`、`fo:keep-with-next`、`fo:orphans` 与 `fo:widows`。
+
 文本 selection/mixed state、高级行距第二值、Alignment 的 last-line/expand/grid/vertical/word-spacing 控件、
-其余 8 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续 **PARTIAL / REVIEW_PENDING**。
+Text Flow hyphenation/breaks、其余 7 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续
+**PARTIAL / REVIEW_PENDING**。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
 
