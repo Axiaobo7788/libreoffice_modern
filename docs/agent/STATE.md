@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `61a5b0bad274adf2f2ee609d35aa4599d83b0542` |
+| origin/main | `deb91e1aadbca0e1dd76cddc388936b056d508d0` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,47 +25,41 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Paragraph Text Flow Automatic Hyphenation bounded v1
+## 最新产品 checkpoint — Paragraph Text Flow Breaks bounded v1
 
-最新验证应用 source：`02fe8c9927385fa0a6523a396b92d0f5e4ffb244`；最新精确测试 source 同一提交。
-最新验证记录：`.local/paragraph-hyphenation-feature/checkpoint-02fe8c9/verification.json`。
-原官方 Format > Paragraph… 入口继续走 typed `writer.paragraphDialog`；固定 Writer 25.8.3.2 native
-`ParagraphPropertiesDialog` 现在除既有 Split Options 外，还从 `LabelHyphenation` / `checkAuto`
-读取官方 Hyphenation / Automatically label、checked 与 enabled 状态。Qt Text Flow 页真实显示并可修改
-Automatic Hyphenation；官方文字保留 LibreOffice provenance，Modern-owned Accessible 说明继续由 Qt
-translation pipeline 支持 en/zh_CN。高级最短词长、行首/行尾、连续行数与跨页/栏等 native 子项未被猜测。
+最新验证应用 source：`82be6adf141c60ca46ab110da71817e855bcb5ee`；最新精确测试 source 同一提交。最新验证记录：
+`.local/paragraph-breaks-feature/exact-82be6ad/verification.json`。原官方 Format > Paragraph… 入口继续走
+typed `writer.paragraphDialog`。固定 Writer 25.8.3.2 native `ParagraphPropertiesDialog` 的 Text Flow 页现在从
+`checkInsert`、`comboBreakType`、`comboBreakPosition` 读取真实 Insert、Page/Column、Before/After 状态、官方
+label 与 enabled dependency，并在已有 guarded native dialog transaction 内回放。远程动作使用同版本
+LibreOffice executor 所要求的 `combobox / selected / index;label`，没有猜通用 UNO 参数，也没有把 catalogue
+冒充 current state。Page Style 等高级 Break 选项未进入本 bounded v1。
 
-固定 runtime 的独立 QCore preflight 先证明 `checkAuto=false → true` 形成单一 Undo、Undo 回到 clean、Redo
-恢复 modified；保存包在受控段落自动样式的 `style:text-properties` 写出 `fo:hyphenate="true"`。产品沿用
-既有 document epoch、text-context generation、preparation ticket、native readback、readonly、history/dirty/
-save fence 与 helper lifecycle；generic raw Paragraph/formatting dispatch 继续 fail closed。
+产品继续复用 document epoch、text-context generation、preparation ticket、native readback、readonly、
+history/dirty/save fence 与 helper lifecycle。fixed-runtime QCore probes 已分别证明 Page/Column × Before/After、
+Insert on/off、单一 Undo、Undo→clean、Redo→modified 与保存后的 `fo:break-before` / `fo:break-after`；关闭 Insert
+保存为 `auto`。exact-source domain targeted **3/3 PASS**；真实 paragraph 主路径和 alignment/spacing/readonly
+相邻路径 **6/6 PASS**，覆盖 stale ticket/context、apply/readback、Undo/Redo、dirty、save/reopen、readonly 与
+helper restart，独立 ODF oracle PASS。production QML 在 DPR1/DPR2 各 **3/3 PASS**、各六张 PNG、零 runtime
+QML warning；实际图片检查未见 1440×900 或 800×800 裁剪/遮挡，并覆盖 mouse、keyboard、focus、Accessible
+与 en/zh_CN application-owned 说明。Shared Core Smoke **11/11 PASS**；production build/QML cache、source
+privacy 与 `diff --check` PASS。
 
-exact-source domain targeted **3/3 PASS**；真实 paragraph workflow PASS，覆盖错误 ticket、stale context、
-apply/readback、Undo/Redo、dirty、save/reopen、readonly 与 helper SIGKILL/restart，独立 ODF oracle PASS；
-相邻 readonly/Registry formatting workflow PASS。production QML 在 DPR1/DPR2 各 **3/3 PASS**，每轮六张
-PNG、零 runtime QML warning；直接图像审查未见裁剪、错位或 800×800 越界。Shared Core Smoke 子集
-**5/5 PASS**（fixture、完整 foundation-safety、logic-hardening、writer-domain-state、compiled Design Lab smoke），
-source privacy 与 production build/QML cache PASS。
-
-负证据继续保留：首次 ODF oracle 错从 `style:paragraph-properties` 读取 hyphenation 而失败；首次 QML
-workflow 的 checkbox id 与 property 同名导致 `not an lvalue`、控件缺失并在失败清理时 allocator abort；
-两者修正后才获得上述 PASS。证据位于 `.local/paragraph-hyphenation-preflight/auto-20261102-233719/`、
-`.local/isolated-gui/20261102-234531-f21515631e`、`.local/isolated-gui/20261102-235314-e70623de37`、
-`.local/isolated-gui/20261102-234622-19163b6571`、`.local/isolated-gui/20261102-235334-66159b97e4`、
-`.local/isolated-gui/20261103-000219-8372d020ef` 及 `.local/design-lab/hyphenation-*`。
-完整注册 CTest、完整 Design Lab DPR1/DPR2、native Fcitx 与 Human cross-toolkit acceptance 均 **NOT RUN /
-HUMAN-GATED**；所有本轮 QGui 都在 test-owned bus/XDG/HOME/profile 中运行，未启动/发现 Fcitx，host
-zero-interference 仍 **NOT VERIFIED**。
+负证据继续保留：首次 preflight 把 JSON `listbox` 错当远程 action type，Column 未生效；官方 executor source
+证明必须按 `weld::ComboBox` 发送后才获得真实 Column ODF。首次 production QML run 又使用不存在的
+`LmTheme.textMuted`，工作流虽通过但零 warning cleanup 正确失败，失败清理随后 SIGSEGV；修正为已有
+`LmTheme.muted` 后才获得上述 exact PASS。完整注册 CTest、完整 Design Lab DPR1/DPR2、native Fcitx 与 Human
+cross-toolkit acceptance 均 **NOT RUN / HUMAN-GATED**；所有 QGui 都在 test-owned bus/XDG/HOME/profile 中
+运行，未启动/发现 Fcitx，host zero-interference 仍 **NOT VERIFIED**。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Paragraph
-对话框的 Indents & Spacing、四种 common Alignment、Text Flow Automatic Hyphenation 与 Split Options 已形成
-bounded machine v1；Breaks、高级 hyphenation、Alignment advanced controls、高级行距、text selection/mixed
-state 及其余七页仍 PARTIAL/disabled。Paragraph Tabs bounded 试验为 **PARKED**：standalone probe 能新增
-1.00in tab stop，但产品 guarded transaction 在多次稳定 action/delay 组合后仍 readback 1.50in default，不能
-发布依赖焦点/时序的实现；`RESUME WHEN` 是获得稳定 native JSDIALOG action/readback contract 或有界 atomic
-domain transaction。固定 Reviewer 依 Product Batch cadence 为 **REVIEW_PENDING**。下一 GUI-first READY 是
-当前已可见 Text Flow 页的 Breaks bounded preflight，先验证 `checkInsert`、break type/position 的 native state、
-history 与 ODF contract；不从邻近 UNO/LOK inventory 扩展队列。
+对话框的 Indents & Spacing、四种 common Alignment、Text Flow Automatic Hyphenation、Breaks 与 Split Options
+已形成 bounded machine v1；高级 hyphenation、Page Style Break、Alignment advanced controls、高级行距、
+text selection/mixed state 及其余七页仍 PARTIAL/disabled。Paragraph Tabs 试验继续 **PARKED**：standalone
+probe 能新增 1.00in tab stop，但产品 guarded transaction 仍稳定 readback 1.50in default；`RESUME WHEN` 是
+获得稳定 native JSDIALOG action/readback contract 或有界 atomic domain transaction。固定 Reviewer 按 Product
+Batch cadence 为 **REVIEW_PENDING**。下一 READY 必须重新从正式可见 Classic 产品面做 GUI-first inventory，
+不得从相邻 UNO/LOK inventory 生成队列。
 
 ## 上一产品 checkpoint — Character Asian Layout dialog bounded v1
 

@@ -2915,12 +2915,26 @@ ticket/context、dirty、save/reopen、readonly、helper SIGKILL/restart。独�
 的 `style:text-properties` 含 `fo:hyphenate="true"`（不是 paragraph-properties）。DPR1/DPR2 实际 QML
 workflow 各 **3/3 PASS**、各六张 PNG、零 runtime QML warning；桌面与 800×800 未见裁剪或越界。
 
+source `82be6ad` 又从同一 native Text Flow snapshot 接入 Breaks：`checkInsert` 控制是否插入，
+`comboBreakType` 只暴露 runtime catalogue 的 Page / Column，`comboBreakPosition` 只暴露 Before / After。
+固定同版本 LibreOffice `vcl/jsdialog/executor.cxx` 证明 JSON `listbox` 在远程 action 层由
+`weld::ComboBox` 接收，因此产品发送 `combobox / selected / index;label`，不沿用首次无效 probe 的
+`listbox` 猜测。启用父 checkbox 后才设置两个 combo，关闭则最后关闭父项；所有结果都需重新打开原生
+对话框 readback 和 one-Undo history fence。QCore probes 分别证明 Page/Column × Before/After、Insert on/off、
+Undo/Redo/dirty 和 ODF `fo:break-before` / `fo:break-after`，关闭时为 `auto`。
+
+exact-source domain targeted **3/3 PASS**；真实 Paragraph 主路径及 alignment/spacing/readonly 相邻路径
+**6/6 PASS**；DPR1/DPR2 production QML 各 **3/3 PASS**、各六张 PNG、`qmlWarnings=[]`，覆盖 mouse、
+keyboard、focus、Accessible、中英 application-owned 说明和 800×800 边界；Shared Core Smoke **11/11**。
+首次错误 action type 的负 probe，以及首次 QML 使用不存在的 `LmTheme.textMuted` 而被零 warning gate
+拒绝并在失败清理时 SIGSEGV，均保留且不计入最终 PASS。完整 CTest 按 Feature budget **NOT RUN**。
+
 Paragraph Tabs 的 standalone probe 能用 `ED_TABPOS` 新增 1.00in tab stop，但产品 guarded transaction 在
 多轮 New/OK、单项限制和稳定 delay 后仍 readback 1.50in default。该切片因此 **PARKED**，不会发布焦点/
 时序启发式；`RESUME WHEN` 是稳定 native JSDIALOG action/readback contract 或有界 atomic transaction。
 
 文本 selection/mixed state、高级行距第二值、Alignment 的 last-line/expand/grid/vertical/word-spacing 控件、
-Text Flow advanced hyphenation/breaks、其余 7 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续
+Text Flow advanced hyphenation/Page Style break options、其余 7 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续
 **PARTIAL / REVIEW_PENDING**。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
