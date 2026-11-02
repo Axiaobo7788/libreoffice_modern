@@ -1508,6 +1508,7 @@ LmApplicationWindow {
             onFullScreenRequested: root.toggleClassicFullScreen()
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportPageWidthRequested: document.zoomToPageWidth()
+            onViewportZoomDialogRequested: statusBar.openZoomDialog()
             onFormattingCompleted: document.forceActiveFocus()
         }
         Rectangle {
@@ -1645,11 +1646,13 @@ LmApplicationWindow {
             }
         }
         LmStatusBar {
+            id: statusBar
             objectName: "statusBar"
             visible: root.classicStatusBarVisible && !root.classicFullScreen
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("Foundation validation")
             documentAvailable: documentSession.ready
+            writerSession: documentSession
             modified: documentSession.dirty
             modifiedStateUnknown: documentSession.dirtyStateUnknown
             saveEnabled: commandRegistry.get("file.save").enabled
@@ -1698,6 +1701,9 @@ LmApplicationWindow {
             }
             onZoomRequested: function(value) { document.zoom = value }
             onFitRequested: document.zoomToPageWidth()
+            onFocusRestoreRequested: if (documentSession.ready &&
+                    !root.designMode && !root.scaleMode)
+                document.forceActiveFocus()
         }
     }
     LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } } }

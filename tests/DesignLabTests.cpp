@@ -1939,6 +1939,9 @@ private slots:
     QVERIFY(document && popup && cascadePopup && chrome);
     document->setZoom(1.0);
     document->forceActiveFocus();
+    QTRY_VERIFY_WITH_TIMEOUT(session->viewLayoutKnown() &&
+                                 session->viewLayoutAvailable(),
+                             10000);
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
@@ -1986,7 +1989,7 @@ private slots:
     QVERIFY(page && pageWidth && optimal && percent50 && percent75 &&
             percent100 && percent150 && percent200 && zoomDialog);
     QVERIFY(!page->isEnabled() && pageWidth->isEnabled() &&
-            !optimal->isEnabled() && !zoomDialog->isEnabled());
+            !optimal->isEnabled() && zoomDialog->isEnabled());
     for (auto *entry : {percent50, percent75, percent100, percent150,
                         percent200}) {
       QVERIFY(entry->isEnabled());
@@ -1997,6 +2000,51 @@ private slots:
     QVERIFY(QAccessible::queryAccessibleInterface(percent100)->state().checked);
     QVERIFY(!QAccessible::queryAccessibleInterface(percent150)->state().checked);
     capture("classic-viewport-zoom-menu");
+
+    // Writer's original Zoom... menu entry and mandatory percentage status
+    // slot must both open the same bounded production dialog. The dialog is
+    // application-local view state: Cancel cannot mutate zoom/layout/history.
+    pressRenderedButton(zoomDialog);
+    auto *zoomDialogPopup =
+        window->findChild<QObject *>("statusZoomDialog");
+    QVERIFY(zoomDialogPopup);
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    auto *dialogOptimal = findItem("statusZoomDialogOptimal");
+    auto *dialogWholePage = findItem("statusZoomDialogWholePage");
+    auto *dialogPageWidth = findItem("statusZoomDialogPageWidth");
+    auto *dialogZoom100 = findItem("statusZoomDialog100");
+    auto *dialogCustom = findItem("statusZoomDialogCustom");
+    auto *dialogCustomPercent = findItem("statusZoomDialogCustomPercent");
+    auto *dialogAutomatic = findItem("statusZoomDialogLayoutAutomatic");
+    auto *dialogSingle = findItem("statusZoomDialogLayoutSingle");
+    auto *dialogColumns = findItem("statusZoomDialogLayoutColumns");
+    auto *dialogColumnsCount = findItem("statusZoomDialogColumnsCount");
+    auto *dialogBookMode = findItem("statusZoomDialogBookMode");
+    auto *dialogApply = findItem("statusZoomDialogApply");
+    auto *dialogCancel = findItem("statusZoomDialogCancel");
+    QVERIFY(dialogOptimal && dialogWholePage && dialogPageWidth &&
+            dialogZoom100 && dialogCustom && dialogCustomPercent &&
+            dialogAutomatic && dialogSingle && dialogColumns &&
+            dialogColumnsCount && dialogBookMode && dialogApply &&
+            dialogCancel);
+    QVERIFY(!dialogOptimal->isEnabled() && !dialogWholePage->isEnabled());
+    QVERIFY(!dialogColumnsCount->isEnabled() &&
+            !dialogBookMode->isEnabled());
+    const auto zoomBeforeCancel = document->zoom();
+    const auto layoutBeforeCancel = session->viewLayoutMode();
+    pressRenderedButton(dialogPageWidth);
+    pressRenderedButton(dialogSingle);
+    capture("classic-zoom-dialog-cancel");
+    pressRenderedButton(dialogCancel);
+    QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(document->zoom(), zoomBeforeCancel);
+    QCOMPARE(session->viewLayoutMode(), layoutBeforeCancel);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    openZoomMenu();
+    percent150 = findItem("classic-menu-entry-.uno:Zoom150Percent");
+    QVERIFY(percent150 && percent150->isEnabled());
     pressRenderedButton(percent150);
     QTRY_COMPARE(document->zoom(), 1.5);
     QTRY_VERIFY(document->hasActiveFocus());
@@ -2042,8 +2090,14 @@ private slots:
     QTRY_VERIFY(std::abs(slider->property("value").toDouble() -
                          document->zoom()) < 0.001);
     auto *sliderAccessible = QAccessible::queryAccessibleInterface(slider);
+    auto *zoomValueAccessible = QAccessible::queryAccessibleInterface(zoomValue);
     QVERIFY(sliderAccessible);
+    QVERIFY(zoomValueAccessible);
+    QVERIFY(!zoomValue->property("labelClipped").toBool());
     QCOMPARE(sliderAccessible->text(QAccessible::Name), QString("Zoom"));
+    QVERIFY(!zoomValueAccessible->state().disabled);
+    QCOMPARE(zoomValueAccessible->text(QAccessible::Description),
+             QString("Open Zoom & View Layout"));
     const auto beforeOut = document->zoom();
     pressRenderedButton(zoomOut);
     QTRY_VERIFY(document->zoom() < beforeOut);
@@ -2064,6 +2118,70 @@ private slots:
                                  zoomFrames.size() >= 2 &&
                                  document->visibleTileCount() > 0,
                              10000);
+
+    // The percentage slot supports mouse/keyboard focus and a custom zoom.
+    pressRenderedButton(zoomValue);
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    dialogCustom = findItem("statusZoomDialogCustom");
+    dialogCustomPercent = findItem("statusZoomDialogCustomPercent");
+    dialogApply = findItem("statusZoomDialogApply");
+    QVERIFY(dialogCustom && dialogCustomPercent && dialogApply);
+    pressRenderedButton(dialogCustom);
+    dialogCustomPercent->setProperty("value", 135);
+    QTRY_COMPARE(dialogCustomPercent->property("value").toInt(), 135);
+    capture("classic-zoom-dialog-custom");
+    pressRenderedButton(dialogApply);
+    QTRY_COMPARE(document->zoom(), 1.35);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    // Apply a supported layout and page-width zoom together. The layout
+    // request remains guarded by its existing epoch/ticket/native receipt.
+    pressRenderedButton(zoomValue);
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    dialogPageWidth = findItem("statusZoomDialogPageWidth");
+    dialogSingle = findItem("statusZoomDialogLayoutSingle");
+    dialogApply = findItem("statusZoomDialogApply");
+    QVERIFY(dialogPageWidth && dialogSingle && dialogApply);
+    pressRenderedButton(dialogPageWidth);
+    pressRenderedButton(dialogSingle);
+    capture("classic-zoom-dialog-page-width-single");
+    pressRenderedButton(dialogApply);
+    QTRY_VERIFY_WITH_TIMEOUT(session->viewLayoutKnown() &&
+                                 !session->viewLayoutPending() &&
+                                 session->viewLayoutMode() == "single",
+                             15000);
+    const auto expectedSinglePageWidth = std::clamp(
+        (document->width() - 32.0) * 15.0 /
+            session->documentSize().width(),
+        0.25, 3.0);
+    QTRY_VERIFY(std::abs(document->zoom() - expectedSinglePageWidth) < 0.001);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    // The official Columns + Book mode shape maps to the already-verified
+    // bounded two-page Book typed API; arbitrary column counts stay disabled.
+    pressRenderedButton(zoomValue);
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    dialogColumns = findItem("statusZoomDialogLayoutColumns");
+    dialogBookMode = findItem("statusZoomDialogBookMode");
+    dialogApply = findItem("statusZoomDialogApply");
+    QVERIFY(dialogColumns && dialogBookMode && dialogApply);
+    QVERIFY(!dialogBookMode->property("checked").toBool());
+    pressRenderedButton(dialogColumns);
+    QTRY_VERIFY(dialogBookMode->property("checked").toBool());
+    capture("classic-zoom-dialog-book");
+    pressRenderedButton(dialogApply);
+    QTRY_VERIFY_WITH_TIMEOUT(session->viewLayoutKnown() &&
+                                 !session->viewLayoutPending() &&
+                                 session->viewLayoutMode() == "book",
+                             15000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
 
     openZoomMenu();
     percent100 = findItem("classic-menu-entry-.uno:Zoom100Percent");
@@ -2101,6 +2219,45 @@ private slots:
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
+    zoomValue = findItem("statusZoomValue");
+    QVERIFY(zoomValue && zoomValue->isEnabled());
+    pressRenderedButton(zoomValue);
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    dialogZoom100 = findItem("statusZoomDialog100");
+    dialogApply = findItem("statusZoomDialogApply");
+    QVERIFY(dialogZoom100 && dialogApply);
+    pressRenderedButton(dialogZoom100);
+    pressRenderedButton(dialogApply);
+    QTRY_COMPARE(document->zoom(), 1.0);
+    QVERIFY(session->readOnly());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    // The same production entry must remain bounded on the minimum supported
+    // window, where the two official groups stack vertically.
+    window->resize(390, 760);
+    QTRY_COMPARE(window->width(), 390);
+    QTRY_COMPARE(window->height(), 760);
+    QTRY_COMPARE(qRound(window->contentItem()->width()), 390);
+    QTRY_COMPARE(qRound(window->contentItem()->height()), 760);
+    zoomValue = findItem("statusZoomValue");
+    QVERIFY(zoomValue && zoomValue->isVisible() && zoomValue->isEnabled());
+    // Desktop mouse activation is covered above. Invoke the public control
+    // action here so an asynchronous offscreen native-window resize cannot
+    // turn the phone geometry assertion into an out-of-window mouse event.
+    QVERIFY(QMetaObject::invokeMethod(zoomValue, "click"));
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    QTRY_VERIFY(zoomDialogPopup->property("width").toReal() <=
+                window->width() - 31.0);
+    QTRY_VERIFY(zoomDialogPopup->property("height").toReal() <=
+                window->height() - 31.0);
+    capture("classic-zoom-dialog-phone", true);
+    dialogCancel = findItem("statusZoomDialogCancel");
+    QVERIFY(dialogCancel);
+    pressRenderedButton(dialogCancel);
+    QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
+    window->resize(1440, 900);
+    QTRY_COMPARE(window->width(), 1440);
+    QTRY_COMPARE(window->height(), 900);
 
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(QAccessible::queryAccessibleInterface(slider)
@@ -2115,6 +2272,22 @@ private slots:
     QCOMPARE(QAccessible::queryAccessibleInterface(fitPageWidth)
                  ->text(QAccessible::Name),
              QString::fromUtf8("适合页宽"));
+    zoomValue = findItem("statusZoomValue");
+    QVERIFY(zoomValue);
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(zoomValue)
+                     ->text(QAccessible::Description),
+                 QString::fromUtf8("打开“缩放与视图布局”"));
+    QVERIFY(QMetaObject::invokeMethod(zoomValue, "click"));
+    QTRY_VERIFY(zoomDialogPopup->property("visible").toBool());
+    QTRY_COMPARE(zoomDialogPopup->property("title").toString(),
+                 QString::fromUtf8("缩放与视图布局"));
+    dialogPageWidth = findItem("statusZoomDialogPageWidth");
+    dialogCancel = findItem("statusZoomDialogCancel");
+    QVERIFY(dialogPageWidth && dialogCancel);
+    QCOMPARE(dialogPageWidth->property("text").toString(),
+             QString::fromUtf8("适合宽度"));
+    pressRenderedButton(dialogCancel);
+    QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
   }
   void classicViewVisibilityWorkflow() {
     configure(0, 1, false, false, "en");

@@ -245,6 +245,7 @@ Rectangle {
     signal fullScreenRequested()
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
+    signal viewportZoomDialogRequested()
     signal formattingCompleted()
     // The same-machine Writer reference puts the menu and the two Classic
     // toolbars on compact rows. Keep the 30 px Compact click target, but do
@@ -449,6 +450,12 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     viewportZoomMode: "page-width"}
+        if (entry.uno === ".uno:Zoom")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewportZoomDialog: true}
         if (entry.uno === ".uno:FullScreen")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -924,7 +931,7 @@ Rectangle {
         documentContextMenu = true
         referenceMenu.open()
     }
-    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
@@ -941,7 +948,9 @@ Rectangle {
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
-        if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width")
+        if (entry.viewportZoomValue !== undefined ||
+                entry.viewportZoomMode === "page-width" ||
+                entry.viewportZoomDialog === true)
             return viewportZoomAvailable
         return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
     }
@@ -1035,6 +1044,16 @@ Rectangle {
                     return
                 if (pageWidth) root.viewportPageWidthRequested()
                 else root.viewportZoomRequested(zoom)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.viewportZoomDialog === true) {
+            const epoch = documentSession.documentEpoch
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch &&
+                        root.viewportZoomAvailable)
+                    root.viewportZoomDialogRequested()
             }
             referenceMenu.close()
             return

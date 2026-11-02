@@ -24,6 +24,7 @@ Rectangle {
     property bool languagePending: false
     property bool documentAvailable: false
     property bool modified: false
+    property var writerSession: null
     property bool modifiedStateUnknown: false
     property bool saveEnabled: false
     property bool viewLayoutKnown: false
@@ -51,6 +52,7 @@ Rectangle {
     signal saveRequested()
     signal viewLayoutRequested(string mode)
     signal selectionModeRequested(int mode)
+    signal focusRestoreRequested()
     readonly property bool objectSizeUnitAvailable:
         measurementUnit === "cm" || measurementUnit === "\""
     readonly property string objectSizeUnitLabel:
@@ -79,6 +81,14 @@ Rectangle {
         selectionModePopup.close()
         selectionModeRequested(mode)
     }
+    function openZoomDialog() {
+        if (!documentAvailable)
+            return
+        zoomDialog.prepare(zoom, viewLayoutMode,
+                           viewLayoutEnabled && !viewLayoutPending)
+    }
+    onDocumentAvailableChanged: if (!documentAvailable && zoomDialog.visible)
+        zoomDialog.close()
     function clearModifiedFeedback() {
         if (!modified)
             modifiedFeedbackActive = false
@@ -488,7 +498,29 @@ Rectangle {
             onMoved: root.zoomRequested(value)
         }
         LmButton { objectName: "statusZoomIn"; text: "+"; flatWhenIdle: true; Layout.preferredHeight: root.statusControlHeight; Accessible.name: qsTr("Zoom in"); onClicked: root.zoomRequested(root.zoom + 0.1) }
-        Text { objectName: "statusZoomValue"; text: Math.round(root.zoom * 100) + "%"; color: LmTheme.text; font.pixelSize: LmTheme.smallSize; Accessible.name: qsTr("Zoom: %1%").arg(Math.round(root.zoom * 100)) }
+        LmButton {
+            objectName: "statusZoomValue"
+            text: Math.round(root.zoom * 100) + "%"
+            enabled: root.documentAvailable
+            flatWhenIdle: true
+            font.pixelSize: LmTheme.smallSize
+            horizontalPadding: 2
+            verticalPadding: 0
+            Layout.preferredWidth: LmTheme.density === 2 ? 48 : 35
+            Layout.minimumWidth: Layout.preferredWidth
+            Layout.maximumWidth: Layout.preferredWidth
+            Layout.preferredHeight: root.statusControlHeight
+            Accessible.name: qsTr("Zoom: %1%").arg(Math.round(root.zoom * 100))
+            Accessible.description: qsTr("Open Zoom & View Layout")
+            onClicked: root.openZoomDialog()
+        }
+    }
+    LmZoomDialog {
+        id: zoomDialog
+        session: root.writerSession
+        onZoomRequested: function(value) { root.zoomRequested(value) }
+        onPageWidthRequested: root.fitRequested()
+        onRestoreFocusRequested: root.focusRestoreRequested()
     }
     Popup {
         id: languagePopup
