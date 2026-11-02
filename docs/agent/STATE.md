@@ -49,6 +49,21 @@ Paragraph 与 Zoom 已形成一个有意义的 Classic Product Batch；固定 Re
 保持 **REVIEW_PENDING**。下一 READY 必须从正式可见 Classic 产品面重新按 GUI-first inventory 选择；不从
 相邻 UNO/LOK 能力生成队列。
 
+### 最新有界 preflight — Bullets and Numbering custom dialog PARKED
+
+官方 Format > Bullets and Numbering 的 `.uno:OutlineBullet` 在真实 enabled list context 可打开固定
+Writer 25.8.3.2 原生六页 `BulletsAndNumberingDialog`，Cancel 保持 dirty/history 不变；在另一个 native-disabled
+context 则正确 fail closed。预检没有升级成产品实现：preset 页只暴露无条目 identity 的 `drawingarea`，不能用
+像素坐标猜选项；更重要的是，仅打开/取消即把共享运行时 `share/gallery/bullets.sdv` 从 manifest hash
+`6536553…bbe4` 改成 `b11bb3…5103`。负证据与阶段结果位于
+`.local/bullets-numbering-dialog-preflight-2026-11-03/`；staged runtime 已从独立、hash 正确的证据副本以新
+inode 恢复，受影响的 hardlink 副本保留负证据。
+
+状态：**PARKED / NOT IMPLEMENTED**。**RESUME WHEN**：gallery 写入被重定向到 test-owned/profile-owned
+位置或能证明不可变安全，且目标 preset/control 有稳定语义 action/readback。已有 default bullets/numbering
+与 list continuity 不受影响。此 blocker 不改变 Active Milestone；下一 READY 继续从正式可见 Classic 产品面
+重新 inventory，不从相邻列表/UNO 能力横向扫描。
+
 ## 上一产品 checkpoint — Paragraph Text Flow Breaks bounded v1
 
 上一验证应用 source：`82be6adf141c60ca46ab110da71817e855bcb5ee`；上一精确测试 source 同一提交。上一验证记录：

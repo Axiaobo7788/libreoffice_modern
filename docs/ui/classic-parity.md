@@ -496,6 +496,30 @@ source `35291819eba500b9e73c975bcd09d5c98ade2b7f` 依据 Writer 25.8.3.2
 zero-interference **NOT VERIFIED**。完整 status bar、完整 Zoom parity 与 Human/固定 Reviewer 视觉验收继续
 **PARTIAL / REVIEW_PENDING**。
 
+### Bullets and Numbering dialog preflight（2026-11-03）
+
+Writer 25.8.3.2 的官方 Format 菜单把 `.uno:OutlineBullet` 连接到
+`BulletsAndNumberingDialog`；精确版本的 `txtnum.cxx` / `swriter.sdi` 表明 writable list context 会复用
+同一原生 handler，OK 应用、Remove 移除、Cancel 不应修改文档。受控 `mixed script formatting.odt`
+中的真实 native state 为 enabled，固定 public LOK 能打开原生六页对话框（Unordered、Ordered、Outline、
+Image、Position、Customize）；Cancel 后 dirty 与 Undo/Redo 均保持不变。另一个受控 formatting fixture 中
+同一命令为 disabled，产品必须尊重该 native availability，不能强制打开。
+
+该预检也暴露两个不能绕过的 blocker。四个 preset 页只向 public JSDIALOG 暴露没有条目 identity 的
+`drawingarea`，不能用像素坐标猜选项；而且仅打开再取消对话框就会写入运行时共享
+`share/gallery/bullets.sdv`。后者已由 manifest 期望 hash
+`65365530165a871772e21962a5d7dda107d8d010f329bf59c878eabc3465bbe4` 与变更后 hash
+`b11bb3e78931d10e339748d89ca60269021df5ca963d117d137a0b70b6195103` 证明。被污染文件及逐阶段结果保留在
+ignored `.local/bullets-numbering-dialog-preflight-2026-11-03/`；固定 staged runtime 已从另一份通过相同
+manifest 的只读证据副本以新 inode 恢复，未覆盖共享 hardlink 上的负证据。
+
+因此 custom list formatting 为 **PARKED / NOT IMPLEMENTED**。**REASON**：preset identity 无稳定语义，
+且当前 native dialog 会写共享运行时状态。**ATTEMPTED**：官方 source/SDI/UI、enabled/disabled context、
+六页/response/control snapshot、Cancel lifecycle 与运行时 manifest 前后比较。**RESUME WHEN**：运行时
+gallery 写入被重定向到 test-owned/profile-owned 路径或得到可验证的不可变行为，并且目标 preset/control
+提供稳定语义 action/readback。已有 `.uno:DefaultBullet` / `.uno:DefaultNumbering` 默认列表和 list continuity
+工作流不受本结论影响，继续是真实功能。
+
 ### Production Classic shell structure（2026-10-22）
 
 source `c8ed3bc1b686b42cbd78f623fce97d0c34cd21c2` 将普通 Writer 中三行非官方 prototype chrome
