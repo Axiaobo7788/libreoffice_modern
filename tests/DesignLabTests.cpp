@@ -17029,6 +17029,7 @@ private slots:
     auto *fontTab = findItem("characterFormatTabFont");
     auto *effectsTab = findItem("characterFormatTabEffects");
     auto *positionTab = findItem("characterFormatTabPosition");
+    auto *asianTab = findItem("characterFormatTabAsianLayout");
     auto *caseEffect = findItem("characterFormatCase");
     auto *strikeout = findItem("characterFormatStrikeout");
     auto *outline = findItem("characterFormatOutline");
@@ -17039,13 +17040,18 @@ private slots:
     auto *noHyphenation = findItem("characterFormatNoHyphenation");
     auto *scaleWidth = findItem("characterFormatScaleWidth");
     auto *characterSpacing = findItem("characterFormatCharacterSpacing");
+    auto *twoLines = findItem("characterFormatTwoLines");
+    auto *startBracket = findItem("characterFormatStartBracket");
+    auto *endBracket = findItem("characterFormatEndBracket");
+    auto *otherCharacters = findItem("characterFormatOtherCharacters");
     auto *apply = findItem("characterFormatApply");
     auto *cancel = findItem("characterFormatCancel");
     QVERIFY(dialog && fontName && fontStyle && fontSize && fontTab &&
-            effectsTab && positionTab && caseEffect && strikeout && outline &&
+            effectsTab && positionTab && asianTab && caseEffect && strikeout && outline &&
             positionNormal && positionSuperscript && rotation90 &&
             pairKerning && noHyphenation && scaleWidth && characterSpacing &&
-            apply && cancel);
+            twoLines && startBracket && endBracket && otherCharacters && apply &&
+            cancel);
     QTRY_VERIFY(dialog->property("visible").toBool());
     QTRY_VERIFY(fontName->hasActiveFocus());
     accessible = QAccessible::queryAccessibleInterface(fontName);
@@ -17084,6 +17090,20 @@ private slots:
     QTRY_VERIFY(positionNormal->hasActiveFocus());
     QTRY_VERIFY(positionNormal->property("checked").toBool());
     capture("classic-character-position-dialog");
+    pressRenderedButton(asianTab);
+    QTRY_VERIFY(twoLines->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(twoLines);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Write in double lines"));
+    QVERIFY(!startBracket->isEnabled() && !endBracket->isEnabled() &&
+            !otherCharacters->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(otherCharacters);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Other Characters..."));
+    capture("classic-character-asian-layout-dialog");
     pressRenderedButton(fontTab);
     QTRY_VERIFY(fontName->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
@@ -17109,22 +17129,34 @@ private slots:
     fontTab = findItem("characterFormatTabFont");
     effectsTab = findItem("characterFormatTabEffects");
     positionTab = findItem("characterFormatTabPosition");
+    asianTab = findItem("characterFormatTabAsianLayout");
     positionSuperscript = findItem("characterFormatPositionSuperscript");
     rotation90 = findItem("characterFormatRotation90");
     pairKerning = findItem("characterFormatPairKerning");
     noHyphenation = findItem("characterFormatNoHyphenation");
-    QVERIFY(fontTab && effectsTab && positionTab && positionSuperscript &&
-            rotation90 && pairKerning && noHyphenation && fontTab->isVisible() &&
-            effectsTab->isVisible() && positionTab->isVisible());
+    twoLines = findItem("characterFormatTwoLines");
+    startBracket = findItem("characterFormatStartBracket");
+    endBracket = findItem("characterFormatEndBracket");
+    otherCharacters = findItem("characterFormatOtherCharacters");
+    QVERIFY(fontTab && effectsTab && positionTab && asianTab &&
+            positionSuperscript && rotation90 && pairKerning &&
+            noHyphenation && twoLines && startBracket && endBracket &&
+            otherCharacters && fontTab->isVisible() && effectsTab->isVisible() &&
+            positionTab->isVisible() && asianTab->isVisible());
     const auto values = prepared.last()[3].toMap();
     const int targetSize = values.value("fontSizes").toStringList()
                                .indexOf("14 pt");
     const int targetStrikeout =
         values.value("strikeouts").toStringList().indexOf("Single");
+    const int targetStartBracket =
+        values.value("startBrackets").toStringList().indexOf("(");
+    const int targetEndBracket =
+        values.value("endBrackets").toStringList().indexOf(")");
     QVERIFY(targetSize >= 0 &&
             targetSize != values.value("fontSizeIndex").toInt() &&
             targetStrikeout >= 0 &&
-            targetStrikeout != values.value("strikeoutIndex").toInt());
+            targetStrikeout != values.value("strikeoutIndex").toInt() &&
+            targetStartBracket >= 0 && targetEndBracket >= 0);
     fontSize->setProperty("currentIndex", targetSize);
     pressRenderedButton(effectsTab);
     QTRY_VERIFY(caseEffect->hasActiveFocus());
@@ -17139,6 +17171,19 @@ private slots:
       pressRenderedButton(pairKerning);
     if (!noHyphenation->property("checked").toBool())
       pressRenderedButton(noHyphenation);
+    pressRenderedButton(asianTab);
+    QTRY_VERIFY(twoLines->hasActiveFocus());
+    if (!twoLines->property("checked").toBool())
+      pressRenderedButton(twoLines);
+    QTRY_VERIFY(startBracket->isEnabled() && endBracket->isEnabled());
+    startBracket->setProperty("currentIndex", targetStartBracket);
+    endBracket->setProperty("currentIndex", targetEndBracket);
+    startBracket->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(endBracket->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
+    QTRY_VERIFY(startBracket->hasActiveFocus());
+    capture("classic-character-asian-layout-selected");
     pressRenderedButton(fontTab);
     QTRY_VERIFY(fontName->hasActiveFocus());
     QVERIFY(apply->isEnabled());
@@ -17163,6 +17208,11 @@ private slots:
     QCOMPARE(updated.last()[3].toMap().value("rotationIndex").toInt(), 1);
     QVERIFY(updated.last()[3].toMap().value("pairKerning").toBool());
     QVERIFY(updated.last()[3].toMap().value("noHyphenation").toBool());
+    QVERIFY(updated.last()[3].toMap().value("twoLines").toBool());
+    QCOMPARE(updated.last()[3].toMap().value("startBracketIndex").toInt(),
+             targetStartBracket);
+    QCOMPARE(updated.last()[3].toMap().value("endBracketIndex").toInt(),
+             targetEndBracket);
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&

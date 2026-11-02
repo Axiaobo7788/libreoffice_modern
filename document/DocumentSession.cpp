@@ -9258,6 +9258,25 @@ bool DocumentSession::updateCharacterFormatWithPosition(
     bool individualWords, int positionModeIndex, int rotationIndex,
     bool pairKerning, bool noHyphenation, quint64 expectedEpoch,
     quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  const auto &prepared = m_characterFormatState->preparedData;
+  return updateCharacterFormatWithAsianLayout(
+      fontNameIndex, fontStyleIndex, fontSizeIndex, caseEffectIndex,
+      reliefIndex, overlineIndex, strikeoutIndex, underlineIndex, outline,
+      shadow, hidden, individualWords, positionModeIndex, rotationIndex,
+      pairKerning, noHyphenation, prepared.value("twoLines").toBool(),
+      prepared.value("startBracketIndex", -1).toInt(),
+      prepared.value("endBracketIndex", -1).toInt(), expectedEpoch,
+      expectedContextGeneration, expectedPreparationTicket);
+}
+
+bool DocumentSession::updateCharacterFormatWithAsianLayout(
+    int fontNameIndex, int fontStyleIndex, int fontSizeIndex,
+    int caseEffectIndex, int reliefIndex, int overlineIndex, int strikeoutIndex,
+    int underlineIndex, bool outline, bool shadow, bool hidden,
+    bool individualWords, int positionModeIndex, int rotationIndex,
+    bool pairKerning, bool noHyphenation, bool twoLines,
+    int startBracketIndex, int endBracketIndex, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_characterFormatState->error = m_error = reason;
     emit changed();
@@ -9307,6 +9326,15 @@ bool DocumentSession::updateCharacterFormatWithPosition(
   target.insert("rotationIndex", rotationIndex);
   target.insert("pairKerning", pairKerning);
   target.insert("noHyphenation", noHyphenation);
+  if (startBracketIndex < -1 || startBracketIndex > 4 ||
+      endBracketIndex < -1 || endBracketIndex > 4 ||
+      twoLines != (startBracketIndex >= 0) ||
+      twoLines != (endBracketIndex >= 0))
+    return reject(
+        tr("Character format selections are outside the native catalogue"));
+  target.insert("twoLines", twoLines);
+  target.insert("startBracketIndex", startBracketIndex);
+  target.insert("endBracketIndex", endBracketIndex);
   if (!characterFormatDataValid(target))
     return reject(
         tr("Character format selections are outside the native catalogue"));

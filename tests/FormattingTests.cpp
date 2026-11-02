@@ -11690,12 +11690,17 @@ private slots:
     const auto styles = initial.value("fontStyles").toStringList();
     const auto sizes = initial.value("fontSizes").toStringList();
     const auto strikeouts = initial.value("strikeouts").toStringList();
+    const auto startBrackets = initial.value("startBrackets").toStringList();
+    const auto endBrackets = initial.value("endBrackets").toStringList();
     const int targetName = names.indexOf("Liberation Mono");
     const int targetStyle = styles.indexOf("Bold");
     const int targetSize = sizes.indexOf("14 pt");
     const int targetStrikeout = strikeouts.indexOf("Single");
+    const int targetStartBracket = startBrackets.indexOf("(");
+    const int targetEndBracket = endBrackets.indexOf(")");
     QVERIFY2(targetName >= 0 && targetStyle >= 0 && targetSize >= 0 &&
-                 targetStrikeout >= 0,
+                 targetStrikeout >= 0 && targetStartBracket >= 0 &&
+                 targetEndBracket >= 0,
              "The pinned runtime omitted validated Character entries");
 
     QVERIFY(!session->updateCharacterFormat(
@@ -11713,15 +11718,15 @@ private slots:
     const auto generation = session->textContextGeneration();
     const auto ticket = preparationTicket;
     const auto updateCount = updated.size();
-    QVERIFY(session->updateCharacterFormatWithPosition(
+    QVERIFY(session->updateCharacterFormatWithAsianLayout(
         targetName, targetStyle, targetSize,
         initial.value("caseEffectIndex").toInt(),
         initial.value("reliefIndex").toInt(),
         initial.value("overlineIndex").toInt(), targetStrikeout,
         initial.value("underlineIndex").toInt(), true,
         initial.value("shadow").toBool(), initial.value("hidden").toBool(),
-        initial.value("individualWords").toBool(), 1, 1, true, true, epoch,
-        generation, ticket));
+        initial.value("individualWords").toBool(), 1, 1, true, true, true,
+        targetStartBracket, targetEndBracket, epoch, generation, ticket));
     QVERIFY(session->characterFormatPending() && session->dirty() &&
             !session->characterFormatAvailable());
     QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
@@ -11743,6 +11748,9 @@ private slots:
     QCOMPARE(applied.value("rotationIndex").toInt(), 1);
     QVERIFY(applied.value("pairKerning").toBool());
     QVERIFY(applied.value("noHyphenation").toBool());
+    QVERIFY(applied.value("twoLines").toBool());
+    QCOMPARE(applied.value("startBracketIndex").toInt(), targetStartBracket);
+    QCOMPARE(applied.value("endBracketIndex").toInt(), targetEndBracket);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
@@ -11769,6 +11777,11 @@ private slots:
     QCOMPARE(preparedData.value("rotationIndex").toInt(), 1);
     QVERIFY(preparedData.value("pairKerning").toBool());
     QVERIFY(preparedData.value("noHyphenation").toBool());
+    QVERIFY(preparedData.value("twoLines").toBool());
+    QCOMPARE(preparedData.value("startBracketIndex").toInt(),
+             targetStartBracket);
+    QCOMPARE(preparedData.value("endBracketIndex").toInt(),
+             targetEndBracket);
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11800,6 +11813,11 @@ private slots:
     QCOMPARE(preparedData.value("rotationIndex").toInt(), 1);
     QVERIFY(preparedData.value("pairKerning").toBool());
     QVERIFY(preparedData.value("noHyphenation").toBool());
+    QVERIFY(preparedData.value("twoLines").toBool());
+    QCOMPARE(preparedData.value("startBracketIndex").toInt(),
+             targetStartBracket);
+    QCOMPARE(preparedData.value("endBracketIndex").toInt(),
+             targetEndBracket);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     const auto readonly = work.path() + "/character format readonly 中文.odt";

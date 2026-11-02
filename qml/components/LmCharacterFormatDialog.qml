@@ -63,6 +63,11 @@ LmDialog {
         rotation270.checked = values.rotationIndex === 2
         pairKerning.checked = values.pairKerning
         noHyphenation.checked = values.noHyphenation
+        startBracket.model = values.startBrackets
+        endBracket.model = values.endBrackets
+        startBracket.currentIndex = values.startBracketIndex
+        endBracket.currentIndex = values.endBracketIndex
+        twoLines.checked = values.twoLines
         pageTabs.currentIndex = 0
     }
     function valuesChanged() {
@@ -81,7 +86,10 @@ LmDialog {
                 positionModeIndex() !== data.positionModeIndex ||
                 rotationIndex() !== data.rotationIndex ||
                 pairKerning.checked !== data.pairKerning ||
-                noHyphenation.checked !== data.noHyphenation
+                noHyphenation.checked !== data.noHyphenation ||
+                twoLines.checked !== data.twoLines ||
+                startBracket.currentIndex !== data.startBracketIndex ||
+                endBracket.currentIndex !== data.endBracketIndex
     }
     function lineEffectsActive() {
         return overline.currentIndex > 0 || strikeout.currentIndex > 0 ||
@@ -104,13 +112,15 @@ LmDialog {
     }
     function firstPageControl() {
         return pageTabs.currentIndex === 0 ? fontName :
-               (pageTabs.currentIndex === 1 ? caseEffect : normalPosition)
+               (pageTabs.currentIndex === 1 ? caseEffect :
+                (pageTabs.currentIndex === 2 ? normalPosition : twoLines))
     }
     function lastPageControl() {
         if (pageTabs.currentIndex === 0) return fontSize
         if (pageTabs.currentIndex === 1)
             return individualWords.enabled ? individualWords : underline
-        return noHyphenation
+        if (pageTabs.currentIndex === 2) return noHyphenation
+        return endBracket.enabled ? endBracket : twoLines
     }
     function focusCurrentPage() {
         Qt.callLater(function() {
@@ -129,13 +139,14 @@ LmDialog {
                     if (dialog.visible && pageTabs.currentIndex === 2)
                         normalPosition.forceActiveFocus(Qt.TabFocusReason)
                 })
-            }
+            } else if (pageTabs.currentIndex === 3)
+                twoLines.forceActiveFocus(Qt.TabFocusReason)
         })
     }
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
-        waiting = session.updateCharacterFormatWithPosition(
+        waiting = session.updateCharacterFormatWithAsianLayout(
                     fontName.currentIndex, fontStyle.currentIndex,
                     fontSize.currentIndex, caseEffect.currentIndex,
                     relief.currentIndex, overline.currentIndex,
@@ -143,7 +154,9 @@ LmDialog {
                     outline.checked, shadow.checked, hidden.checked,
                     individualWords.checked, positionModeIndex(),
                     rotationIndex(), pairKerning.checked,
-                    noHyphenation.checked, requestEpoch,
+                    noHyphenation.checked, twoLines.checked,
+                    startBracket.currentIndex, endBracket.currentIndex,
+                    requestEpoch,
                     requestContextGeneration, preparationTicket)
         if (!waiting) problem = session.characterFormatError
     }
@@ -173,6 +186,8 @@ LmDialog {
         overline.model = []
         strikeout.model = []
         underline.model = []
+        startBracket.model = []
+        endBracket.model = []
         pageTabs.currentIndex = 0
         problem = ""
         restoreFocusRequested()
@@ -264,10 +279,11 @@ LmDialog {
                         objectName: index === 0 ? "characterFormatTabFont" :
                                     index === 1 ? "characterFormatTabEffects" :
                                     index === 2 ? "characterFormatTabPosition" :
+                                    index === 3 ? "characterFormatTabAsianLayout" :
                                                   "characterFormatTabUnavailable-" + index
                         width: implicitWidth
                         text: modelData
-                        enabled: index < 3 && !dialog.waiting
+                        enabled: index < 4 && !dialog.waiting
                         Accessible.name: text
                         onClicked: dialog.focusCurrentPage()
                     }
@@ -614,6 +630,78 @@ LmDialog {
                         Accessible.name: text
                     }
                 }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: LmTheme.spacing
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.asianLabels ? dialog.data.asianLabels[0] : ""
+                    Accessible.name: title
+                    CheckBox {
+                        id: twoLines
+                        objectName: "characterFormatTwoLines"
+                        anchors.fill: parent
+                        text: dialog.data.asianLabels ? dialog.data.asianLabels[1] : ""
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        KeyNavigation.tab: checked ? startBracket : applyButton
+                        KeyNavigation.backtab: cancelButton
+                        Accessible.name: text
+                        onToggled: {
+                            if (checked) {
+                                if (startBracket.currentIndex < 0)
+                                    startBracket.currentIndex = 0
+                                if (endBracket.currentIndex < 0)
+                                    endBracket.currentIndex = 0
+                            } else {
+                                startBracket.currentIndex = -1
+                                endBracket.currentIndex = -1
+                            }
+                        }
+                    }
+                }
+                GroupBox {
+                    Layout.fillWidth: true
+                    title: dialog.data.asianLabels ? dialog.data.asianLabels[2] : ""
+                    Accessible.name: title
+                    GridLayout {
+                        anchors.fill: parent
+                        columns: 2
+                        columnSpacing: LmTheme.pageMargin
+                        rowSpacing: LmTheme.spacing
+                        Text {
+                            text: dialog.data.asianLabels ? dialog.data.asianLabels[3] : ""
+                            color: twoLines.checked ? LmTheme.text : LmTheme.muted
+                        }
+                        Text {
+                            text: dialog.data.asianLabels ? dialog.data.asianLabels[4] : ""
+                            color: twoLines.checked ? LmTheme.text : LmTheme.muted
+                        }
+                        FormatComboBox {
+                            id: startBracket
+                            objectName: "characterFormatStartBracket"
+                            enabled: twoLines.enabled && twoLines.checked
+                            Accessible.name: dialog.data.asianLabels ? dialog.data.asianLabels[3] : ""
+                            tabTarget: endBracket
+                            backtabTarget: twoLines
+                        }
+                        FormatComboBox {
+                            id: endBracket
+                            objectName: "characterFormatEndBracket"
+                            enabled: twoLines.enabled && twoLines.checked
+                            Accessible.name: dialog.data.asianLabels ? dialog.data.asianLabels[4] : ""
+                            tabTarget: applyButton
+                            backtabTarget: startBracket
+                        }
+                    }
+                }
+                LmButton {
+                    objectName: "characterFormatOtherCharacters"
+                    text: dialog.data.asianLabels ? dialog.data.asianLabels[5] : ""
+                    enabled: false
+                    Accessible.name: text
+                }
+                Item { Layout.fillHeight: true }
             }
         }
         Text {

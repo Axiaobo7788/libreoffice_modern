@@ -144,6 +144,43 @@ bool addRadioField(const QJsonObject &dialog,
   return true;
 }
 
+bool addTreeListField(const QJsonObject &dialog, const char *controlId,
+                      const char *listKey, const char *indexKey,
+                      bool expectedEnabled, QString *otherLabel,
+                      QVariantMap *result) {
+  const auto control = findControl(dialog, QString::fromLatin1(controlId));
+  const auto rows = control.value("entries").toArray();
+  if (control.value("type") != "treelistbox" ||
+      control.value("enabled").toBool() != expectedEnabled ||
+      rows.size() != 6)
+    return false;
+
+  QStringList entries;
+  QSet<QString> unique;
+  int selected = -1;
+  for (int row = 0; row < rows.size(); ++row) {
+    const auto entry = rows.at(row).toObject();
+    const auto text = displayLabel(entry.value("text").toString());
+    if (entry.value("row").toInt(-1) != row || text.isEmpty() ||
+        unique.contains(text) ||
+        (entry.value("selected").toBool() && selected >= 0))
+      return false;
+    if (entry.value("selected").toBool())
+      selected = row;
+    unique.insert(text);
+    if (row < 5)
+      entries.append(text);
+    else
+      *otherLabel = text;
+  }
+  if ((expectedEnabled && (selected < 0 || selected >= entries.size())) ||
+      (!expectedEnabled && selected >= 0) || otherLabel->isEmpty())
+    return false;
+  result->insert(QString::fromLatin1(listKey), entries);
+  result->insert(QString::fromLatin1(indexKey), selected);
+  return true;
+}
+
 bool listValid(const QStringList &values, int maximum) {
   if (values.isEmpty() || values.size() > maximum)
     return false;
@@ -350,9 +387,31 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
   if (!listValid(tabLabels, 16) || !listValid(effectLabels, 16) ||
       !listValid(positionLabels, 16))
     return fail("LibreOffice returned invalid Character labels");
+
+  QString twoLinesLabel;
+  if (!addCheckField(dialog, "twolines", "twoLines", &result,
+                     &twoLinesLabel))
+    return fail("LibreOffice omitted the Character Asian Layout toggle");
+  const bool twoLines = result.value("twoLines").toBool();
+  QString startOtherLabel;
+  QString endOtherLabel;
+  if (!addTreeListField(dialog, "startbracket", "startBrackets",
+                        "startBracketIndex", twoLines, &startOtherLabel,
+                        &result) ||
+      !addTreeListField(dialog, "endbracket", "endBrackets",
+                        "endBracketIndex", twoLines, &endOtherLabel,
+                        &result) ||
+      startOtherLabel != endOtherLabel)
+    return fail("LibreOffice returned an unsupported Asian Layout catalogue");
+  const QStringList asianLabels{listLabel("label2"), twoLinesLabel,
+                                listLabel("label28"), listLabel("label29"),
+                                listLabel("label30"), startOtherLabel};
+  if (!listValid(asianLabels, 8))
+    return fail("LibreOffice returned invalid Asian Layout labels");
   result.insert("tabLabels", tabLabels);
   result.insert("effectLabels", effectLabels);
   result.insert("positionLabels", positionLabels);
+  result.insert("asianLabels", asianLabels);
   result.insert("scaleWidthText", scaleWidthText);
   result.insert("characterSpacingText", characterSpacingText);
   if (!characterFormatDataValid(result))
@@ -363,13 +422,23 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
 }
 
 bool characterFormatDataValid(const QVariantMap &data) {
-  if (data.size() != 40 ||
+  if (data.size() != 46 ||
       !listValid(data.value("tabLabels").toStringList(), 16) ||
       data.value("tabLabels").toStringList().size() != 6 ||
       !listValid(data.value("effectLabels").toStringList(), 16) ||
       data.value("effectLabels").toStringList().size() != 9 ||
       !listValid(data.value("positionLabels").toStringList(), 16) ||
       data.value("positionLabels").toStringList().size() != 11 ||
+      !listValid(data.value("asianLabels").toStringList(), 8) ||
+      data.value("asianLabels").toStringList().size() != 6 ||
+      !listValid(data.value("startBrackets").toStringList(), 8) ||
+      data.value("startBrackets").toStringList().size() != 5 ||
+      !listValid(data.value("endBrackets").toStringList(), 8) ||
+      data.value("endBrackets").toStringList().size() != 5 ||
+      data.value("startBracketIndex").toInt() < -1 ||
+      data.value("startBracketIndex").toInt() > 4 ||
+      data.value("endBracketIndex").toInt() < -1 ||
+      data.value("endBracketIndex").toInt() > 4 ||
       !listValid(data.value("positionModes").toStringList(), 8) ||
       data.value("positionModes").toStringList().size() != 3 ||
       !listValid(data.value("rotationModes").toStringList(), 8) ||
@@ -384,10 +453,15 @@ bool characterFormatDataValid(const QVariantMap &data) {
       !safeText(data.value("characterSpacingText").toString()))
     return false;
   for (const auto key : {"outline", "shadow", "hidden", "individualWords",
-                         "fitToLine", "pairKerning", "noHyphenation"})
+                         "fitToLine", "pairKerning", "noHyphenation",
+                         "twoLines"})
     if (data.value(QString::fromLatin1(key)).metaType() !=
         QMetaType::fromType<bool>())
       return false;
+  const bool twoLines = data.value("twoLines").toBool();
+  if (twoLines != (data.value("startBracketIndex").toInt() >= 0) ||
+      twoLines != (data.value("endBracketIndex").toInt() >= 0))
+    return false;
   return fieldValid(data, "fontName", "fontNames", "fontNameIndex", 4096) &&
          fieldValid(data, "fontStyle", "fontStyles", "fontStyleIndex", 128) &&
          fieldValid(data, "fontSize", "fontSizes", "fontSizeIndex", 256) &&
@@ -413,7 +487,10 @@ bool characterFormatCataloguesEqual(const QVariantMap &left,
          left.value("effectLabels") == right.value("effectLabels") &&
          left.value("positionLabels") == right.value("positionLabels") &&
          left.value("positionModes") == right.value("positionModes") &&
-         left.value("rotationModes") == right.value("rotationModes");
+         left.value("rotationModes") == right.value("rotationModes") &&
+         left.value("asianLabels") == right.value("asianLabels") &&
+         left.value("startBrackets") == right.value("startBrackets") &&
+         left.value("endBrackets") == right.value("endBrackets");
 }
 
 bool characterFormatValuesEqual(const QVariantMap &left,
@@ -425,7 +502,8 @@ bool characterFormatValuesEqual(const QVariantMap &left,
                          "outline", "shadow", "hidden", "individualWords",
                          "positionModeIndex", "rotationIndex", "fitToLine",
                          "pairKerning", "noHyphenation", "scaleWidthText",
-                         "characterSpacingText"})
+                         "characterSpacingText", "twoLines",
+                         "startBracketIndex", "endBracketIndex"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
       return false;
@@ -532,6 +610,28 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
       return {};
     appendCheck("pairkerning", "pairKerning");
     appendCheck("nohyphenation", "noHyphenation");
+  }
+
+  const bool asianChanged =
+      expected.value("twoLines") != target.value("twoLines") ||
+      expected.value("startBracketIndex") !=
+          target.value("startBracketIndex") ||
+      expected.value("endBracketIndex") != target.value("endBracketIndex");
+  if (asianChanged) {
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "3"));
+    appendCheck("twolines", "twoLines");
+    if (target.value("twoLines").toBool()) {
+      const auto appendTree = [&](const char *id, const char *key) {
+        if (expected.value(QString::fromLatin1(key)) ==
+            target.value(QString::fromLatin1(key)))
+          return;
+        result.append(action(QString::fromLatin1(id), "treeview", "select",
+                             QString::number(target.value(
+                                 QString::fromLatin1(key)).toInt())));
+      };
+      appendTree("startbracket", "startBracketIndex");
+      appendTree("endbracket", "endBracketIndex");
+    }
   }
   return result;
 }

@@ -56,6 +56,12 @@ def text_style_properties(path):
                     "{%s}letter-kerning" % NS["style"], ""),
                 "hyphenate": properties.get(
                     "{%s}hyphenate" % NS["fo"], ""),
+                "text_combine": properties.get(
+                    "{%s}text-combine" % NS["style"], ""),
+                "text_combine_start": properties.get(
+                    "{%s}text-combine-start-char" % NS["style"], ""),
+                "text_combine_end": properties.get(
+                    "{%s}text-combine-end-char" % NS["style"], ""),
             }
             # The controlled fixture also contains a language-only automatic
             # span whose text starts with "Alpha". It is not a Character Font
@@ -64,7 +70,8 @@ def text_style_properties(path):
                     "family", "style", "size", "weight", "outline",
                     "line_through_style", "line_through_type", "position",
                     "rotation_angle", "rotation_scale", "letter_kerning",
-                    "hyphenate")):
+                    "hyphenate", "text_combine", "text_combine_start",
+                    "text_combine_end")):
                 result.append(entry)
     return result
 
@@ -87,6 +94,9 @@ expected = {
     "rotation_scale": "line-height",
     "letter_kerning": "true",
     "hyphenate": "false",
+    "text_combine": "lines",
+    "text_combine_start": "(",
+    "text_combine_end": ")",
 }
 matches = [entry for entry in text_style_properties(args.document)
            if entry["text"] == expected["text"]]

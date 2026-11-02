@@ -792,6 +792,20 @@ private slots:
           {"entries", entries},
           {"selectedEntries", QJsonArray{QString::number(selected)}}};
     };
+    const auto tree = [](const QString &id, const QStringList &texts,
+                         int selected, bool enabled) {
+      QJsonArray entries;
+      for (int row = 0; row < texts.size(); ++row) {
+        QJsonObject entry{{"row", row}, {"text", texts.at(row)}};
+        if (row == selected)
+          entry.insert("selected", true);
+        entries.append(entry);
+      }
+      return QJsonObject{{"id", id},
+                         {"type", "treelistbox"},
+                         {"enabled", enabled},
+                         {"entries", entries}};
+    };
     const auto check = [](const QString &id, const QString &label, bool checked,
                           bool enabled = true) {
       return QJsonObject{{"id", id},
@@ -893,7 +907,18 @@ private slots:
              formatted("kerningsb", "0.0 pt"),
              check("pairkerning", "Pair kerning", false),
              label("label23", "Hyphenation"),
-             check("nohyphenation", "Exclude from hyphenation", false)}}};
+             check("nohyphenation", "Exclude from hyphenation", false),
+             label("label2", "Double-lined"),
+             check("twolines", "Write in double lines", false),
+             label("label28", "Enclosing Characters"),
+             label("label29", "Initial character"),
+             label("label30", "Final character"),
+             tree("startbracket",
+                  {"(None)", "(", "[", "<", "{", "Other Characters..."},
+                  -1, false),
+             tree("endbracket",
+                  {"(None)", ")", "]", ">", "}", "Other Characters..."},
+                  -1, false)}}};
     QString error;
     const auto values = characterFormatDialogData(dialog, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
@@ -911,6 +936,11 @@ private slots:
     QCOMPARE(values.value("rotationIndex").toInt(), 0);
     QCOMPARE(values.value("positionLabels").toStringList().at(10),
              QStringLiteral("Exclude from hyphenation"));
+    QVERIFY(!values.value("twoLines").toBool());
+    QCOMPARE(values.value("startBracketIndex").toInt(), -1);
+    QCOMPARE(values.value("endBracketIndex").toInt(), -1);
+    QCOMPARE(values.value("asianLabels").toStringList().at(5),
+             QStringLiteral("Other Characters..."));
     auto effectsPageDialog = dialog;
     auto effectsPageChildren = effectsPageDialog.value("children").toArray();
     auto tabsOnEffects = effectsPageChildren.at(4).toObject();
@@ -982,6 +1012,44 @@ private slots:
              QJsonValue("pairkerning"));
     QCOMPARE(QJsonDocument::fromJson(positionActions.at(4)).object().value("id"),
              QJsonValue("nohyphenation"));
+
+    auto asianTarget = values;
+    asianTarget.insert("twoLines", true);
+    asianTarget.insert("startBracketIndex", 1);
+    asianTarget.insert("endBracketIndex", 1);
+    QVERIFY(characterFormatDataValid(asianTarget));
+    const auto asianActions =
+        characterFormatDialogActions(values, asianTarget);
+    QCOMPARE(asianActions.size(), 4);
+    QCOMPARE(QJsonDocument::fromJson(asianActions.at(0)).object().value("data"),
+             QJsonValue("3"));
+    QCOMPARE(QJsonDocument::fromJson(asianActions.at(1)).object().value("id"),
+             QJsonValue("twolines"));
+    QCOMPARE(QJsonDocument::fromJson(asianActions.at(2)).object().value("id"),
+             QJsonValue("startbracket"));
+    QCOMPARE(QJsonDocument::fromJson(asianActions.at(2)).object().value("data"),
+             QJsonValue("1"));
+    QCOMPARE(QJsonDocument::fromJson(asianActions.at(3)).object().value("id"),
+             QJsonValue("endbracket"));
+    auto asianDisabled = asianTarget;
+    asianDisabled.insert("twoLines", false);
+    asianDisabled.insert("startBracketIndex", -1);
+    asianDisabled.insert("endBracketIndex", -1);
+    QVERIFY(characterFormatDataValid(asianDisabled));
+    const auto asianDisableActions =
+        characterFormatDialogActions(asianTarget, asianDisabled);
+    QCOMPARE(asianDisableActions.size(), 2);
+    QCOMPARE(QJsonDocument::fromJson(asianDisableActions.at(0))
+                 .object()
+                 .value("data"),
+             QJsonValue("3"));
+    QCOMPARE(QJsonDocument::fromJson(asianDisableActions.at(1))
+                 .object()
+                 .value("data"),
+             QJsonValue("false"));
+    auto impossibleAsianTarget = values;
+    impossibleAsianTarget.insert("startBracketIndex", 1);
+    QVERIFY(!characterFormatDataValid(impossibleAsianTarget));
 
     auto foreign = dialog;
     foreign.insert("dialogid", "ForeignDialog");
