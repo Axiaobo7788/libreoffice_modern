@@ -25,44 +25,39 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Paragraph Indents & Spacing dialog bounded v1
+## 最新产品 checkpoint — Paragraph Alignment dialog bounded v1
 
-最新验证应用 source：`0f020532e420e0df65ebe987a0c9c3a72ec3be95`；最新精确测试 source 同一提交。原官方
-Format > Paragraph… 入口仍使用 typed `writer.paragraphDialog`，但不再以扁平
-`.uno:LeftRightParaMargin` 参数直接写入；worker 现在固定打开 Writer 25.8.3.2 的 native
-`ParagraphPropertiesDialog`，读取并校验官方 10 页 identity、缩进/段前段后范围及行距 catalogue，
-再通过原生 dialog actions 写入、接受、重新打开并精确读回。Session 继续绑定 document epoch、
-text-context generation、preparation ticket、readonly、history/dirty/save 和 helper lifecycle，raw UNO
-路径仍 fail closed。
+最新验证应用 source：`15142de9a4ed5e8982f4f8c7315db077ff7e51b4`；最新精确测试 source 同一提交。原官方
+Format > Paragraph… 入口继续使用 typed `writer.paragraphDialog`。固定 Writer 25.8.3.2 native
+`ParagraphPropertiesDialog` 为 Alignment 页提供 `radioBTN_LEFTALIGN`、`radioBTN_RIGHTALIGN`、
+`radioBTN_CENTERALIGN`、`radioBTN_JUSTIFYALIGN` 的官方 label 与唯一 checked state；apply 通过原生 dialog
+action 在同一 transaction 中完成，再重开原生对话框读回，没有根据可见文字或 UNO 名称猜参数。
+Session 继续绑定 document epoch、text-context generation、preparation ticket、readonly、history/dirty/save
+与 helper lifecycle，raw UNO 路径仍 fail closed。
 
-Qt 对话框显示完整 10 页官方顺序；Indents & Spacing 页真实提供 Before/After/First line、Above/Below
-paragraph 以及 Single / 1.15 Lines / 1.5 Lines / Double。其余 9 页可见但 disabled；Proportional、At least、
-Leading、Fixed 可显示并保留已有 native selection，但 v1 不允许新设，因为还需要第二个值控件。宽桌面
-920 logical px 可完整显示 10 页，窄屏保留横向 Flickable；官方 native label 保留 LibreOffice 本地化来源，
-Modern-owned 字段/Accessible/error 文本继续走 Qt translation pipeline。
+Qt 对话框现在启用官方第二页 Alignment，以 radio group 显示 Left/Right/Center/Justified。鼠标、
+键盘、focus 和 Accessible radio state 均走生产 QML；Modern-owned `Options`、说明与 Accessible 文本已经通过
+Qt translation pipeline 支持 en/zh_CN，LibreOffice-originated native label 仍保留 runtime provenance。Last line、Expand、
+Snap to text grid、vertical alignment/direction 与 word spacing 等 advanced controls 本 v1 未暴露，不伪装成完整 Alignment 页。
 
-完整 `writer-formatting` candidate **159/159 PASS**；exact-source paragraph workflow 加相邻 Column/Page
-Break guard **5/5 PASS**，Writer domain **15/15 PASS**，DPR1 / DPR2 production QML 各 **3/3 PASS**，
-Shared Core Smoke **11/11 PASS**。真实 apply/Undo/Redo/dirty/save/reopen/readonly/stale/helper crash 已验证；
-独立 ODF oracle 确认 `fo:margin-left`、`fo:margin-top`、`fo:margin-bottom` 与 `fo:line-height="200%"`。
-相邻 break guard 的首次失败来自测试直接打开带遗留 lock 的共享 fixture；最终改为复制到 test-owned
-temporary directory 并移动到受控 body caret，失败日志继续保留。完整注册 CTest 与 native Fcitx 本轮
-**NOT RUN / HUMAN-GATED**；所有 QGui 运行均使用 test-owned offscreen bus/XDG/HOME/profile，未启动或
-观察 Fcitx，host zero-interference 仍 **NOT VERIFIED**。
+同一 product patch 的完整 `writer-formatting` candidate **159/159 PASS**；exact-source paragraph workflow
+**3/3 PASS**，Writer domain **15/15 PASS**，DPR1 / DPR2 production QML 各 **3/3 PASS**，各五张 PNG、
+零 QML warning，Shared Core Smoke **11/11 PASS**。真实 center apply 导致 dirty `false → true`、Undo
+`0 → 1`；Undo 回到 clean 且 Redo 可再现，save/reopen/readonly/stale/helper crash 均已覆盖，独立 ODF
+oracle 确认 `fo:text-align="center"`。首次 native probe 暴露 `selecttab` 数据为零基；首次 Design Lab
+暴露关闭对话框后 Repeater delegate pointer 过期并 SIGSEGV，测试改为 reopen 后重新取得 delegate，两条负证据均保留。
 
-exact evidence：`.local/paragraph-spacing-exact-0f02053-dpr1/`、
-`.local/paragraph-spacing-exact-0f02053-dpr2/`、
-`.local/paragraph-spacing-exact-core-smoke-0f02053/report.json`；完整 Formatting evidence 位于
-`.local/isolated-gui/20261102-171254-02aa1b80a5/`。
-最新验证记录：`.local/paragraph-spacing-exact-0f02053/verification.json`。
+完整注册 CTest 与 native Fcitx 本轮 **NOT RUN / HUMAN-GATED**。所有 QGui 运行均通过 test-owned
+offscreen bus/XDG/HOME/profile，未启动、发现或观察 Fcitx；host zero-interference 仍 **NOT VERIFIED**。
+最新验证记录：`.local/paragraph-alignment-exact-15142de/verification.json`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Paragraph
-对话框仍不是完整 Writer 实现：Alignment、Text Flow、Asian Typography、Outline & List、Tabs、Drop Caps、
-Borders、Area、Transparency 均保持 disabled；text selection/mixed state 与高级行距编辑仍 PARTIAL。
+对话框仍不是完整 Writer 实现：Text Flow、Asian Typography、Outline & List、Tabs、Drop Caps、Borders、
+Area、Transparency 保持 disabled；Alignment advanced controls、text selection/mixed state 与高级行距编辑仍 PARTIAL。
 固定 Reviewer 按 Product Batch cadence 继续 **REVIEW_PENDING**，不控制 Human 正在使用的浏览器。
-下一 READY 需从当前正式可见且 disabled 的普通 Classic 工作流重新按 GUI-first 排序；当前首个候选是
-Paragraph Alignment 页的 bounded native contract preflight，但只有真实 control/state/action/validation
-路径成立后才可进入实现，不能从邻近 UNO inventory 扩展范围。
+下一 READY 必须从当前正式可见且 disabled 的普通 Classic 工作流按 GUI-first 重新排序；首个候选是
+Paragraph Text Flow 页的 bounded native contract preflight，只有真实 control/state/action/validation 路径成立后才可进入实现，
+不从邻近 UNO/LOK inventory 生成队列。
 
 ## 上一产品 checkpoint — Character Asian Layout dialog bounded v1
 

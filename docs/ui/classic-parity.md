@@ -2872,7 +2872,7 @@ mutation receipt 也可能 `success=false` / `wasModified=false`。因此 source
 UNO 参数猜当前 state，而是固定打开 native `ParagraphPropertiesDialog`，校验 catalogue/current values，
 通过 native dialog actions 写入、接受，再重新打开原生对话框精确 readback。
 
-Qt 对话框显示官方 10 页顺序；仅 Indents & Spacing 页启用，提供三项缩进、段前/段后，以及
+Qt 对话框显示官方 10 页顺序；source `0f02053` 首先启用 Indents & Spacing 页，提供三项缩进、段前/段后，以及
 Single、1.15 Lines、1.5 Lines、Double 四个自包含行距。Proportional、At least、Leading、Fixed 仍显示
 native current value，但由于需要第二个值控件只能保留既有 selection，不能在 v1 新设；其余 9 页可见
 disabled。桌面宽度依据实际 10 页内容扩到最多 920 logical px，窄屏仍用横向 Flickable，未改变 canvas
@@ -2890,8 +2890,18 @@ Writer domain **15/15 PASS**，Paragraph 加相邻 break guard **5/5 PASS**，Sh
 
 首次原生 action probe 因过严的即时 callback confirmation 失败；相邻 Column/Page Break guard 又因直接打开
 带遗留 lock 的共享 fixture 失败。最终 action 只由 native dialog readback + history fence 确认，break tests
-复制到 test-owned temporary directory；负证据均保留。文本 selection/mixed state、高级行距第二值、其余
-9 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续 **PARTIAL / REVIEW_PENDING**。
+复制到 test-owned temporary directory；负证据均保留。
+
+source `15142de` 又依据同版 `paragalignpage.ui` 和真实 native snapshot/action/readback 启用第二页
+Alignment。四个 radio 只使用 `radioBTN_LEFTALIGN`、`radioBTN_RIGHTALIGN`、
+`radioBTN_CENTERALIGN`、`radioBTN_JUSTIFYALIGN` 的官方 label 与 checked state；Center apply 使 dirty 与
+Undo 各增加一次，Undo 回到 clean，Redo/save/reopen 恢复 `fo:text-align="center"`。exact-source
+Writer domain **15/15**、Paragraph workflow **3/3**、DPR1/DPR2 生产 QML 各 **3/3** 和
+Shared Core Smoke **11/11** 通过。首次 probe 验证 `selecttab` 为零基；首次 UI test 的过期 Repeater
+delegate pointer SIGSEGV 作为负证据保留，最终测试在 reopen 后重新取得 delegate。
+
+文本 selection/mixed state、高级行距第二值、Alignment 的 last-line/expand/grid/vertical/word-spacing 控件、
+其余 8 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
 
