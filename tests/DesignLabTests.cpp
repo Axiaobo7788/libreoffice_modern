@@ -1977,17 +1977,19 @@ private slots:
     QVERIFY(menuFooter && !menuFooter->isVisible());
     QVERIFY2(cascadePopup->property("height").toReal() < 430.0,
              "The Zoom submenu must size to its official command rows");
-    auto *page = findItem("classic-menu-entry-.uno:ZoomPage");
-    auto *pageWidth = findItem("classic-menu-entry-.uno:ZoomPageWidth");
-    auto *optimal = findItem("classic-menu-entry-.uno:ZoomOptimal");
-    auto *percent50 = findItem("classic-menu-entry-.uno:Zoom50Percent");
-    auto *percent75 = findItem("classic-menu-entry-.uno:Zoom75Percent");
-    auto *percent100 = findItem("classic-menu-entry-.uno:Zoom100Percent");
-    auto *percent150 = findItem("classic-menu-entry-.uno:Zoom150Percent");
-    auto *percent200 = findItem("classic-menu-entry-.uno:Zoom200Percent");
-    auto *zoomDialog = findItem("classic-menu-entry-.uno:Zoom");
-    QVERIFY(page && pageWidth && optimal && percent50 && percent75 &&
-            percent100 && percent150 && percent200 && zoomDialog);
+    QQuickItem *page = nullptr, *pageWidth = nullptr, *optimal = nullptr,
+               *percent50 = nullptr, *percent75 = nullptr,
+               *percent100 = nullptr, *percent150 = nullptr,
+               *percent200 = nullptr, *zoomDialog = nullptr;
+    QTRY_VERIFY((page = findItem("classic-menu-entry-.uno:ZoomPage")) &&
+                (pageWidth = findItem("classic-menu-entry-.uno:ZoomPageWidth")) &&
+                (optimal = findItem("classic-menu-entry-.uno:ZoomOptimal")) &&
+                (percent50 = findItem("classic-menu-entry-.uno:Zoom50Percent")) &&
+                (percent75 = findItem("classic-menu-entry-.uno:Zoom75Percent")) &&
+                (percent100 = findItem("classic-menu-entry-.uno:Zoom100Percent")) &&
+                (percent150 = findItem("classic-menu-entry-.uno:Zoom150Percent")) &&
+                (percent200 = findItem("classic-menu-entry-.uno:Zoom200Percent")) &&
+                (zoomDialog = findItem("classic-menu-entry-.uno:Zoom")));
     QVERIFY(!page->isEnabled() && pageWidth->isEnabled() &&
             !optimal->isEnabled() && zoomDialog->isEnabled());
     for (auto *entry : {percent50, percent75, percent100, percent150,
