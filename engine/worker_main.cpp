@@ -1197,7 +1197,9 @@ int main(int argc, char **argv) {
               case Message::InsertTable:
                 worker->insertTable(data.value("rows").toInt(), data.value("columns").toInt(),
                                     data.value("text").toString(), data.value("cursor").toInt(),
-                                    e, data.value("intent").toULongLong());
+                                    e, data.value("intent").toULongLong(),
+                                    data.value("heading").toBool(),
+                                    data.value("dontSplit").toBool());
                 break;
               case Message::InsertBookmark:
                 worker->insertBookmark(data.value("name").toString(),

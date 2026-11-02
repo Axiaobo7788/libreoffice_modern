@@ -74,6 +74,44 @@ if args[:1]==['--readonly-copy']:
    for entry in z.infolist():output.writestr(entry,settings if entry.filename=='settings.xml' else z.read(entry.filename))
  print(json.dumps({'status':'PASS','scope':'Controlled readonly-copy fixture only; native readOnly must be tested separately'}))
  sys.exit(0)
+if args[:1]==['--options']:
+ source,*specs=args[1:];assert specs
+ original=body(source);expected=paragraphs(original);assert not original.findall('.//table:table',NS)
+ expectedOptions={
+  'heading-split':(True,False),
+  'heading-dontsplit':(True,True),
+  'no-heading-split':(False,False),
+  'no-heading-dontsplit':(False,True),
+ }
+ def option_state(path,expectedRows,expectedColumns):
+  with ZipFile(path) as archive:root=E.fromstring(archive.read('content.xml'))
+  text=root.find('office:body/office:text',NS);tables=text.findall('.//table:table',NS);assert len(tables)==1,(path,len(tables))
+  table=tables[0];rows=table.findall('.//table:table-row',NS);assert len(rows)==expectedRows,(path,len(rows),expectedRows)
+  assert all(len(row.findall('table:table-cell',NS))==expectedColumns for row in rows),(path,expectedColumns)
+  header=table.find('table:table-header-rows',NS) is not None
+  styleName=table.get('{'+NS['table']+'}style-name');assert styleName
+  styles=root.findall('.//style:style',NS)
+  matches=[style for style in styles if style.get('{'+NS['style']+'}family')=='table' and style.get('{'+NS['style']+'}name')==styleName]
+  assert len(matches)==1,(path,styleName,len(matches))
+  props=matches[0].find('style:table-properties',NS);assert props is not None
+  dontSplit=props.get('{'+NS['style']+'}may-break-between-rows')=='false'
+  return header,dontSplit
+ checks=[]
+ for spec in specs:
+  mode,path=spec.split('=',1);expectedRows,expectedColumns=4,2
+  if '@' in mode:
+   mode,dimensions=mode.split('@',1);expectedRows,expectedColumns=map(int,dimensions.split('x',1))
+  if mode=='undo':
+   node=body(path);assert not node.findall('.//table:table',NS),(path,'Undo retained table')
+   assert paragraphs(node)==expected,(path,paragraphs(node),expected)
+   state={'heading':False,'dontSplit':False,'tableCount':0}
+  else:
+   assert mode in expectedOptions,mode
+   heading,dontSplit=option_state(path,expectedRows,expectedColumns);assert (heading,dontSplit)==expectedOptions[mode],(path,heading,dontSplit,expectedOptions[mode])
+   assert paragraphs(body(path))==expected+[''],(path,paragraphs(body(path)),expected)
+   state={'heading':heading,'dontSplit':dontSplit,'tableCount':1,'rows':expectedRows,'columns':expectedColumns}
+  checks.append({'file':Path(path).name,'mode':mode,**state,'sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()})
+ print(json.dumps({'status':'PASS','scope':'Writer 25.8.3.2 typed InsertTable Heading and DontSplit Flags with semantic ODF header/may-break state; arbitrary repeated heading rows remain unavailable','checks':checks},ensure_ascii=False));sys.exit(0)
 if args[:1]==['--delete-input']:
  mode=args[1];assert mode in ('table','last-column')
  source,*saved=args[2:];assert len(saved)==5

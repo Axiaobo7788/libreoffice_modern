@@ -2695,9 +2695,19 @@ LmApplicationWindow {
                                                && tableRows.value * tableColumns.value <= 256
         title: qsTr("Insert Table")
         width: Math.min(480, root.width - 32); standardButtons: Dialog.NoButton
-        onOpened: tableColumns.forceActiveFocus()
+        onOpened: {
+            // Match the official initial controls: no heading row and page
+            // splitting allowed. Reset application-owned options on every
+            // fresh dialog transaction.
+            tableHeading.checked = false
+            tableDontSplit.checked = false
+            tableColumns.forceActiveFocus()
+        }
         onClosed: root.restoreSaveAsFocus()
-        onAccepted: documentSession.insertTable(tableRows.value, tableColumns.value, requestEpoch)
+        onAccepted: documentSession.insertTableWithOptions(
+                        tableRows.value, tableColumns.value,
+                        tableHeading.checked, tableDontSplit.checked,
+                        requestEpoch)
         // Native inserttable.ui makes Insert the default action. SpinBox live
         // values and acceptableInput prevent Return from dispatching old text.
         Shortcut {
@@ -2814,21 +2824,24 @@ LmApplicationWindow {
                 contentItem: ColumnLayout {
                     spacing: Math.max(2, LmTheme.spacing / 2)
                     CheckBox {
+                        id: tableHeading
                         objectName: "tableInsertionHeading"
                         //: Official Writer 25.8.3.2 inserttable.ui headercb, without the toolkit mnemonic marker.
                         text: qsTranslate("LibreOfficeInsertTableDialog", "Heading")
-                        enabled: false
+                        checked: false
                         Accessible.name: text
-                        Accessible.description: qsTr("This table option is not available in this version")
+                        Accessible.description: qsTr("Use the first row as a repeated heading row")
                     }
                     CheckBox {
+                        id: tableRepeatHeading
                         objectName: "tableInsertionRepeatHeading"
                         //: Official Writer 25.8.3.2 inserttable.ui repeatcb, without the toolkit mnemonic marker.
                         text: qsTranslate("LibreOfficeInsertTableDialog", "Repeat heading rows on new pages")
                         enabled: false
+                        checked: true
                         leftPadding: LmTheme.pageMargin
                         Accessible.name: text
-                        Accessible.description: qsTr("This table option is not available in this version")
+                        Accessible.description: qsTr("One heading row is repeated when Heading is selected")
                     }
                     RowLayout {
                         Layout.leftMargin: LmTheme.pageMargin * 2
@@ -2839,22 +2852,23 @@ LmApplicationWindow {
                             color: LmTheme.muted
                         }
                         SpinBox {
+                            id: tableHeadingRows
                             objectName: "tableInsertionHeadingRows"
                             from: 1; to: Math.max(1, tableRows.value - 1); value: 1
                             enabled: false
                             Layout.preferredWidth: 110
                             implicitHeight: LmTheme.controlHeight
                             Accessible.name: qsTranslate("LibreOfficeInsertTableDialog", "Heading rows")
-                            Accessible.description: qsTr("This table option is not available in this version")
+                            Accessible.description: qsTr("This version supports one repeated heading row")
                         }
                     }
                     CheckBox {
+                        id: tableDontSplit
                         objectName: "tableInsertionDontSplit"
                         //: Official Writer 25.8.3.2 inserttable.ui dontsplitcb, without the toolkit mnemonic marker.
                         text: qsTranslate("LibreOfficeInsertTableDialog", "Don’t split table over pages")
-                        enabled: false
                         Accessible.name: text
-                        Accessible.description: qsTr("This table option is not available in this version")
+                        Accessible.description: qsTr("Keep the table on one page when possible")
                     }
                 }
             }

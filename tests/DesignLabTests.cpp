@@ -5217,7 +5217,9 @@ private slots:
     QVERIFY(generalTitle && optionsTitle && name && heading && repeatHeading && headingRows && dontSplit && limit);
     QCOMPARE(generalTitle->property("text").toString(),QString("General"));
     QCOMPARE(optionsTitle->property("text").toString(),QString("Options"));
-    QVERIFY(!name->isEnabled() && !heading->isEnabled() && !repeatHeading->isEnabled() && !headingRows->isEnabled() && !dontSplit->isEnabled());
+    QVERIFY(!name->isEnabled() && heading->isEnabled() && !repeatHeading->isEnabled() && !headingRows->isEnabled() && dontSplit->isEnabled());
+    QCOMPARE(heading->property("checked").toBool(),false);QCOMPARE(repeatHeading->property("checked").toBool(),true);
+    QCOMPARE(headingRows->property("value").toInt(),1);QCOMPARE(dontSplit->property("checked").toBool(),false);
     auto *a11y=QAccessible::queryAccessibleInterface(columns);QVERIFY(a11y);QCOMPARE(a11y->text(QAccessible::Name),QString("Columns"));
     auto *nameA11y=QAccessible::queryAccessibleInterface(name);QVERIFY(nameA11y);QCOMPARE(nameA11y->text(QAccessible::Name),QString("Name"));
     auto *headingA11y=QAccessible::queryAccessibleInterface(heading);QVERIFY(headingA11y);QCOMPARE(headingA11y->text(QAccessible::Name),QString("Heading"));
@@ -5232,6 +5234,12 @@ private slots:
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(generalTitle->property("text").toString(),QString("General"));
     QTRY_COMPARE(a11y->text(QAccessible::Name),QString("Columns"));
+    heading->forceActiveFocus();QTRY_VERIFY(heading->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
+    QTRY_VERIFY(heading->property("checked").toBool());QCOMPARE(repeatHeading->property("checked").toBool(),true);
+    QVERIFY(headingA11y->state().checked);QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!heading->property("checked").toBool());
+    dontSplit->forceActiveFocus();QTRY_VERIFY(dontSplit->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);
+    QTRY_VERIFY(dontSplit->property("checked").toBool());auto *dontSplitA11y=QAccessible::queryAccessibleInterface(dontSplit);QVERIFY(dontSplitA11y && dontSplitA11y->state().checked);
+    QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(!dontSplit->property("checked").toBool());
     const auto before=results.size();setDimension(columns,"32");setDimension(rows,"32");QTRY_COMPARE(columns->property("value").toInt(),32);QTRY_COMPARE(rows->property("value").toInt(),32);
     QVERIFY(!accept->isEnabled());pressRenderedButton(accept);QVERIFY(dialog->property("visible").toBool() && !session->dirty());QCOMPARE(results.size(),before);QCOMPARE(bytes(source),original);capture("classic-table-limit");
     QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!dialog->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());QVERIFY(!session->dirty());
@@ -5251,6 +5259,8 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());
     document->forceActiveFocus();QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);QTRY_VERIFY(session->surroundingText()==QStringLiteral("Beta 字体测试。") && session->cursorPosition()==session->surroundingText().size());
     pressRenderedButton(tool);QTRY_VERIFY(dialog->property("visible").toBool());QCOMPARE(columns->property("value").toInt(),2);QCOMPARE(rows->property("value").toInt(),2);
+    QCOMPARE(heading->property("checked").toBool(),false);QCOMPARE(dontSplit->property("checked").toBool(),false);
+    dontSplit->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);QTRY_VERIFY(dontSplit->property("checked").toBool());
     auto *input=columns->property("contentItem").value<QQuickItem *>();QVERIFY(input);input->forceActiveFocus();
     for(int i=0;i<12 && !accept->hasActiveFocus();++i)QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(accept->hasActiveFocus());
     const auto from=results.size();QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable",from),10000);QTRY_VERIFY(!dialog->property("visible").toBool());
@@ -5282,7 +5292,8 @@ private slots:
     session->close();QTRY_VERIFY(!session->ready());session->open(QUrl::fromLocalFile(filled));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-table-reopened");
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),fixture,inserted,undo,redo,filled,reopened});QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
-    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,inserted,undo,redo,filled,reopened})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));QFile result(evidence+"/ui-odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());}
+    QProcess optionsOracle;optionsOracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--options",fixture,"no-heading-dontsplit@2x2="+inserted,"undo="+undo,"no-heading-dontsplit@2x2="+redo,"no-heading-dontsplit@2x2="+reopened});QVERIFY(optionsOracle.waitForFinished(10000));QVERIFY2(optionsOracle.exitCode()==0,optionsOracle.readAllStandardError().constData());
+    if(const auto evidence=qEnvironmentVariable("LM_TABLE_EVIDENCE");!evidence.isEmpty()) {QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,inserted,undo,redo,filled,reopened})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));QFile result(evidence+"/ui-odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());QFile optionsResult(evidence+"/ui-options-odf-check.json");QVERIFY(optionsResult.open(QIODevice::WriteOnly));optionsResult.write(optionsOracle.readAllStandardOutput());}
     struct Matrix { int skin,density,width;bool dark,contrast;const char *language; };
     int matrixIndex=0;
     for(const auto row:QList<Matrix>{{0,0,1440,false,false,"en"},{0,1,1280,true,false,"zh"},{0,2,390,false,true,"zh"},{1,0,800,true,false,"en"},{1,1,1440,false,false,"en"},{1,2,390,false,false,"zh"}}) {

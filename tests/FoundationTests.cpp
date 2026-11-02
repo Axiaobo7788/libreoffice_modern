@@ -1697,6 +1697,68 @@ private slots:
     owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);QVERIFY(!owned.dirty());
 #endif
   }
+  void tableInsertionOptionsWorkflow() {
+    const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture=dir.filePath("mixed script formatting.odt");
+    const auto receipt=[](const QSignalSpy &results,const QString &name,int from){
+      for(int i=from;i<results.size();++i)
+        if(QJsonDocument::fromJson(results[i][0].toByteArray()).object()["commandName"]==name)return true;
+      return false;
+    };
+    struct Option { const char *mode; bool heading; bool dontSplit; };
+    const QList<Option> options{{"heading-split",true,false},
+                                {"heading-dontsplit",true,true},
+                                {"no-heading-split",false,false},
+                                {"no-heading-dontsplit",false,true}};
+    QStringList oracle{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+                       "--options",fixture};
+    for(const auto &option:options) {
+      const QString mode=QString::fromLatin1(option.mode);
+      const auto source=work.path()+"/options "+mode+" source.odt";
+      QVERIFY(QFile::copy(fixture,source));
+      auto config=lm::RuntimeConfig::discover();
+      config.profile=work.path()+"/options "+mode+" profile";
+      lm::DocumentSession owned(config);
+      QSignalSpy results(&owned,&lm::DocumentSession::commandResult),saved(&owned,&lm::DocumentSession::saved);
+      owned.open(QUrl::fromLocalFile(source));
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),20000);
+      auto from=results.size();owned.command(".uno:GoToEndOfDoc");
+      QTRY_VERIFY(receipt(results,".uno:GoToEndOfDoc",from));
+      QTRY_VERIFY(owned.tableInsertionAvailable());
+      const auto epoch=owned.documentEpoch();
+      QVERIFY(!owned.insertTableWithOptions(4,2,option.heading,option.dontSplit,epoch-1));
+      QVERIFY(!owned.dirty());
+      from=results.size();
+      QVERIFY(owned.insertTableWithOptions(4,2,option.heading,option.dontSplit,epoch));
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(results,".uno:InsertTable",from),10000);
+      QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+      const auto applied=work.path()+"/options "+mode+" applied.odt";
+      auto saveCount=saved.size();owned.save(QUrl::fromLocalFile(applied));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveCount+1,10000);QVERIFY(saved.last()[0].toBool());
+      oracle << mode+"="+applied;
+      if(mode=="heading-dontsplit") {
+        const auto undone=work.path()+"/options undo.odt";
+        const auto redone=work.path()+"/options redo.odt";
+        const auto reopened=work.path()+"/options reopened.odt";
+        from=results.size();owned.command(".uno:Undo");QTRY_VERIFY(receipt(results,".uno:Undo",from));
+        saveCount=saved.size();owned.save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveCount+1,10000);QVERIFY(saved.last()[0].toBool());
+        from=results.size();owned.command(".uno:Redo");QTRY_VERIFY(receipt(results,".uno:Redo",from));
+        saveCount=saved.size();owned.save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveCount+1,10000);QVERIFY(saved.last()[0].toBool());
+        owned.close();QTRY_VERIFY(!owned.ready());owned.open(QUrl::fromLocalFile(redone));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
+        saveCount=saved.size();owned.save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saveCount+1,10000);QVERIFY(saved.last()[0].toBool());
+        oracle << "undo="+undone << mode+"="+redone << mode+"="+reopened;
+      }
+    }
+    QProcess check;check.start(QStringLiteral(LM_PYTHON_EXECUTABLE),oracle);
+    QVERIFY(check.waitForFinished(10000));QVERIFY2(check.exitCode()==0,check.readAllStandardError().constData());
+    const auto readonly=dir.filePath("readonly mixed script.odt");
+    QFile readonlyFile(readonly);QVERIFY(readonlyFile.open(QIODevice::ReadOnly));const auto original=readonlyFile.readAll();
+    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/options readonly profile";
+    lm::DocumentSession readOnly(config);readOnly.open(QUrl::fromLocalFile(readonly),true);
+    QTRY_VERIFY_WITH_TIMEOUT(readOnly.ready(),20000);QVERIFY(readOnly.readOnly());
+    QVERIFY(!readOnly.insertTableWithOptions(4,2,true,true,readOnly.documentEpoch()));
+    QVERIFY(!readOnly.dirty());QFile unchanged(readonly);QVERIFY(unchanged.open(QIODevice::ReadOnly));QCOMPARE(unchanged.readAll(),original);
+  }
   void documentInsertionApiWorkflow() {
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();

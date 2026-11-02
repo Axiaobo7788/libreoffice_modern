@@ -1191,6 +1191,9 @@ public:
   Q_INVOKABLE bool decreaseFontSize(quint64 expectedEpoch,
                                     quint64 expectedContextGeneration);
   Q_INVOKABLE bool insertTable(int rows, int columns, quint64 expectedEpoch);
+  Q_INVOKABLE bool insertTableWithOptions(int rows, int columns, bool heading,
+                                          bool dontSplit,
+                                          quint64 expectedEpoch);
   Q_INVOKABLE bool tableStructure(const QString &uno, quint64 expectedEpoch);
   bool tableStructureAvailable(const QString &uno) const;
   Q_INVOKABLE bool splitTableCell(int amount, bool horizontal,

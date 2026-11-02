@@ -11080,7 +11080,8 @@ void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected,
   d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
 }
 void LibreOfficeWorker::insertTable(int rows, int columns, const QString &expected,
-                                   int cursor, quint64 epoch, quint64 intent) {
+                                   int cursor, quint64 epoch, quint64 intent,
+                                   bool heading, bool dontSplit) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent, "Table request rejected before mutation");
     emit tableInsertionRejected(epoch, reason);
@@ -11093,11 +11094,15 @@ void LibreOfficeWorker::insertTable(int rows, int columns, const QString &expect
   if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
     reject(error); return;
   }
-  // Writer 25.8.3.2 swriter.sdi uses SfxUInt16Item; JsonToPropertyValues maps
-  // unsigned short to sal_uInt16. No native picker or guessed long arguments.
+  // Writer 25.8.3.2 swriter.sdi uses SfxUInt16Item for dimensions and
+  // SfxInt32Item Flags. itabenum.hxx fixes DefaultBorder=0x01,
+  // Headline=0x02 and SplitLayout=0x08. The direct handler owns exactly one
+  // repeated heading row; arbitrary repeat counts are not exposed here.
+  const int flags = 0x01 | (heading ? 0x02 : 0) | (dontSplit ? 0 : 0x08);
   const auto args = QJsonDocument(QJsonObject{
       {"Columns", QJsonObject{{"type", "unsigned short"}, {"value", columns}}},
-      {"Rows", QJsonObject{{"type", "unsigned short"}, {"value", rows}}}}).toJson(QJsonDocument::Compact);
+      {"Rows", QJsonObject{{"type", "unsigned short"}, {"value", rows}}},
+      {"Flags", QJsonObject{{"type", "long"}, {"value", flags}}}}).toJson(QJsonDocument::Compact);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:InsertTable", args.constData(), true);
   // Native Void success=false is NOT proof of failure or an unchanged document.
   // Existing ModifiedStatus and save/edit-generation protections remain authoritative.

@@ -11843,6 +11843,13 @@ bool DocumentSession::insertAutomaticContent(const QString &uno,
   return true;
 }
 bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) {
+  // Match the official dialog's initial controls and the existing private
+  // profile workflow: no heading row and rows allowed to split across pages.
+  return insertTableWithOptions(rows, columns, false, false, expectedEpoch);
+}
+bool DocumentSession::insertTableWithOptions(int rows, int columns,
+                                             bool heading, bool dontSplit,
+                                             quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
     m_error = reason; emit changed(); emit tableInsertionRejected(reason); return false;
   };
@@ -11855,8 +11862,10 @@ bool DocumentSession::insertTable(int rows, int columns, quint64 expectedEpoch) 
   const auto epoch = m_epoch, intent = markEdited();
   if (epoch != m_epoch) return reject("The document changed before table insertion");
   m_error.clear();
-  QMetaObject::invokeMethod(m_engine, [this, rows, columns, text, cursor, epoch, intent] {
-    m_engine->insertTable(rows, columns, text, cursor, epoch, intent);
+  QMetaObject::invokeMethod(m_engine, [this, rows, columns, heading, dontSplit,
+                                       text, cursor, epoch, intent] {
+    m_engine->insertTable(rows, columns, text, cursor, epoch, intent,
+                          heading, dontSplit);
   });
   return true;
 }

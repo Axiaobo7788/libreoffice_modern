@@ -1767,14 +1767,17 @@ void LibreOfficeEngine::setFormatPaintbrush(bool active, bool persistent,
         {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::insertTable(int rows, int columns, const QString &expectedText,
-                                   int cursor, quint64 epoch, quint64 intent) {
+                                   int cursor, quint64 epoch, quint64 intent,
+                                   bool heading, bool dontSplit) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent, "Table request rejected before mutation: stale document");
     emit tableInsertionRejected(epoch, "The document changed before table insertion");
     return;
   }
-  send(Message::InsertTable, {{"rows", rows}, {"columns", columns}, {"text", expectedText},
-                             {"cursor", cursor}, {"intent", QVariant::fromValue(intent)}});
+  send(Message::InsertTable, {{"rows", rows}, {"columns", columns},
+                             {"heading", heading}, {"dontSplit", dontSplit},
+                             {"text", expectedText}, {"cursor", cursor},
+                             {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::insertImage(const QString &path, const QString &expectedText,
                                    int cursor, quint64 epoch, quint64 intent) {
