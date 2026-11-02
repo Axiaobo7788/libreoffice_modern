@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior remains PARTIAL |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font-page dialog; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
@@ -20,6 +20,33 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 The first autonomous iteration uses a captured, running same-version official Writer and the published Qt baseline, rather than recollection of Writer's appearance. It fixes only Standard-toolbar icon identity. The evidence, unsuccessful attempts, regression results and proposed next step are recorded in [classic-iteration-01.md](classic-iteration-01.md). Extra prototype chrome, Formatting placeholders, ruler/status gaps and unimplemented features remain visible in that comparison. Architecture status remains **ACCEPT WITH CONDITIONS**.
 
 Current session/branch/permission state is indexed in [STATE](../agent/STATE.md). The icon report is a historical one-iteration snapshot: its no-push/stop statements describe that run, not a permanent project rule. Qt main integration and limited Chrome image communication are verified; the fixed Human-designated Reviewer is available and has reviewed controlled evidence; each review remains tied to its own source. See STATE for exact evidence and boundaries.
+
+### Character Font dialog bounded v1（2026-11-02）
+
+Application and exact test source `fd5230e` connects the existing Writer 25.8.3.2
+Format > Character… and ordinary text-context Character > Character… occurrences to
+`writer.characterDialog`. Preparation reads the pinned native `CharacterPropertiesDialog` Font
+page and exposes only its exact font-family, style and size catalogues/current values; acceptance
+sends the corresponding native control events as one dialog transaction, then reopens the native
+dialog to read back the exact result. The Qt dialog therefore does not derive the selection value
+from a font catalogue or guess a generic `.uno:FontDialog` argument contract.
+
+The exact workflow passes **3/3** with initial state, stale ticket/context, combined
+family/style/size application, one Undo/Redo boundary, dirty, save/reopen, readonly, save fence,
+helper termination, identity lock and fresh-copy recovery. An independent ODF oracle confirms
+`Liberation Mono / Bold / 14pt`; the first oracle failure caused by a second language-only style
+span remains preserved under `.local/isolated-gui/20261102-112815-b8ba8965da/`, and the corrected
+exact-source rerun is `.local/isolated-gui/20261102-114319-ff246ffcb7/`. Writer domain state is **15/15**,
+Shared Core Smoke is **11/11**, and production mouse/keyboard/focus/Accessible, readonly and
+`en/zh_CN` runtime-retranslation coverage passes at both DPR1 and DPR2. The exact reports and six
+inspected 1440×900 logical-viewport PNGs are indexed by
+`.local/character-format-exact-fd5230e/verification.json`.
+
+This is a bounded Font-page slice, not the complete Writer dialog. Effects, Position, Asian,
+Complex, Language and Features remain **PARTIAL / NOT IMPLEMENTED** until their native controls,
+state, history, save and failure contracts are independently established. Full registered CTest
+was **NOT RUN** for this Feature checkpoint; all GUI evidence used test-owned bus/XDG/HOME/profile,
+and no run started or observed Fcitx.
 
 ### Active document identity and Classic Full Screen shell（2026-10-30）
 

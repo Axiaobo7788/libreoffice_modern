@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `657d3d469c6fcb78e3fcb3280ec9202fae6c881e` |
+| origin/main | `b19f73cd70c0bd00a3fb20a6d891ea311f974aad` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,33 +25,42 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — LibreOfficeKit-compatible Sidebar Settings menu
+## 最新产品 checkpoint — Character Font dialog bounded v1
 
-最新验证应用 source：`4848b691b58fdba97ea73a5581480ab06a7a1c03`；最新精确测试 source：
-`4848b691b58fdba97ea73a5581480ab06a7a1c03`。Writer 25.8.3.2
-`sfx2/source/sidebar/TabBar.cxx` 的 `UpdateMenus()` 以当前 deck 列表、separator、Dock/Undock、
-Close Sidebar、Customization 组成 settings menu；LOK 分支明确隐藏 Dock/Undock 和 Customization。
-production 因此只显示官方 deck 列表与 Close Sidebar：已具备真实 deck 的项目可选，不完整 deck 保持可见
-disabled；选择 deck 会显示/展开同一 Sidebar，Close Sidebar 复用已验证的完整 child-window visibility
-语义。它不修改官方 deck 顺序、Registry、文档 epoch、dirty 或 history，也不猜测 toolkit-specific docking。
+最新验证应用 source：`fd5230e49868e82cda40e8fbc03f2effe0b23789`；最新精确测试 source 同一提交。
+原官方 Format > Character… / text-context Character > Character… 现已连接 `writer.characterDialog`，使用固定
+Writer 25.8.3.2 `CharacterPropertiesDialog` 的 Font 页原生 JSDIALOG 数据。Qt 对话框只暴露已精确读回的
+font family / style / size catalogue 和当前值；提交通过原生 control event 在一个官方对话框事务中完成，
+再重开原生对话框读回精确结果。Effects、Position、Asian、Complex、Language 和 Features 未被伪造，仍
+**PARTIAL / NOT IMPLEMENTED**。
 
-exact DPR1 / DPR2 相关矩阵各 **11/11 PASS**、各 25 张 PNG、`qmlWarnings=[]`，覆盖第一次 mouse/keyboard
-打开与右侧 rail 左侧定位、可用/disabled deck、LOK 隐藏项、mouse/keyboard/Escape/focus、Accessible、
-`en/zh_CN` 运行时重译、Navigator 选择与 Close Sidebar 的 1280 px canvas 回收。Shared Core Smoke
-**11/11 PASS**；构建、translation、privacy/i18n guard 与 `diff --check` PASS。实际 PNG 已在 DPR1/DPR2
-人工检查，无裁剪或越界。首次真实 PNG 发现 popup 落在窗口左上角；两个 `x/y + open()` 尝试和一次 lazy
-Overlay parent 首开失败均作为负证据保留，最终使用 scene 坐标 `popup(point)` 同时闭合首次 mouse 与 keyboard。
-full registered CTest **NOT RUN**；host zero-interference 仍 **NOT VERIFIED**。全部 GUI 运行使用 test-owned
-bus/XDG/HOME/profile；offscreen run 不启动 compositor/Fcitx，Smoke 使用 private KWin 且不启动/观察 Fcitx。
+exact `characterFormatDialogWorkflow` **3/3 PASS**，覆盖 initial state、stale preparation/ticket、组合字体/字形/字号更改、
+一次 Undo/Redo、dirty、save/reopen、readonly、save fence、helper SIGKILL、identity lock 隔离与 fresh-copy 恢复；
+`verify_character_format.py` 独立确认保存 ODF 中 `Alpha` 的 `Liberation Mono / Bold / 14pt`。第一次 oracle 运行
+暴露 fixture 中另有一个只承担语言属性的 Alpha span，负证据保留于
+`.local/isolated-gui/20261102-112815-b8ba8965da/`；最终 exact-source workflow PASS 为
+`.local/isolated-gui/20261102-114319-ff246ffcb7/`。Writer domain **15/15 PASS**；Character production UI
+mouse/keyboard/focus/Accessible、readonly、`en/zh_CN` runtime retranslation 在 DPR1 / DPR2 各 **1/1 PASS**、共六张
+1440×900 logical-viewport PNG，精确运行为 `.local/isolated-gui/20261102-114245-eda35d13e4/` 与
+`.local/isolated-gui/20261102-114300-7fda848e53/`。Shared Core Smoke **11/11 PASS**，记录于
+`.local/character-format-exact-fd5230e/core-smoke/report.json`。official reference **4/4**、translation build、privacy/i18n guard
+与 `diff --check` PASS。full registered CTest **NOT RUN**；host zero-interference 仍 **NOT VERIFIED**。全部 GUI 运行
+均使用 test-owned bus/XDG/HOME/profile，offscreen 不启动 compositor/Fcitx，Smoke 使用 private KWin 且不启动 Fcitx。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-rail 仍可见且 disabled 的 Quick Find 是下一项 GUI-first 候选：只有在官方 25.8.3.2 Sidebar 来源和既有 typed
-Find workflow 能形成 bounded production path 后才升级为 READY；否则记录 PARKED 并继续盘点正式 Classic
-可见面，不扫描隐藏 UNO/LOK 库存。Sidebar rail/visibility/settings 形成一个有意义的 Product Batch；固定
-Reviewer 因 Human 正在使用宿主桌面保持 **REVIEW_PENDING**，不阻塞下一独立 READY。完整 Sidebar、Classic
-与 Writer 仍 **PARTIAL**。
+最新验证记录：`.local/character-format-exact-fd5230e/verification.json`。
 
-最新验证记录：`.local/classic-sidebar-settings-checkpoint-4848b69/verification.json`。
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** Quick Find 已精确
+**PARKED**：官方 panel 需要分页、逐命中 snippet 和稳定 hit identity，当前 typed Find 只有 total/union geometry；
+**RESUME WHEN** 固定 public API 或最小版本锁定 LOK patch 提供该可见工作流的精确数据。下一最高可见 READY 是
+核对 Character 对话框官方 tab 结构与 Effects 页的 native control/state 契约；只有能在单个原生事务中保持
+history/dirty/save 语义才实现，否则 PARKED 并返回其他 Classic 可见面。固定 Reviewer 在 Human 工作期间保持
+**REVIEW_PENDING**，不阻塞该独立 READY。
+
+## 上一产品 checkpoint — LibreOfficeKit-compatible Sidebar Settings menu
+
+上一验证应用 source：`4848b691b58fdba97ea73a5581480ab06a7a1c03`；细节与证据位于
+`.local/classic-sidebar-settings-checkpoint-4848b69/verification.json`。official deck list/Close Sidebar、DPR1/DPR2 各
+**11/11 PASS** 和 Shared Core Smoke **11/11 PASS** 的限定结论保持；本段不再作为当前 READY 来源。
 
 ## 上一产品 checkpoint — 官方 View > Sidebar child-window 语义
 
