@@ -717,6 +717,12 @@ private slots:
              QJsonObject{{"id", "radioBTN_JUSTIFYALIGN"},
                          {"type", "radiobutton"}, {"text", "~Justified"},
                          {"enabled", true}, {"checked", false}},
+             QJsonObject{{"id", "LabelHyphenation"},
+                         {"type", "fixedtext"}, {"text", "Hyphenation"},
+                         {"enabled", true}},
+             QJsonObject{{"id", "checkAuto"}, {"type", "checkbox"},
+                         {"text", "A~utomatically"},
+                         {"enabled", true}, {"checked", false}},
              QJsonObject{{"id", "labelOptions"}, {"type", "fixedtext"},
                          {"text", "Split Options"}, {"enabled", true}},
              QJsonObject{{"id", "checkSplitPara"}, {"type", "checkbox"},
@@ -749,6 +755,11 @@ private slots:
              QStringList({"~Left/Top", "Righ~t/Bottom", "~Center",
                           "~Justified"}));
     QCOMPARE(values.value("alignmentIndex").toInt(), 0);
+    QCOMPARE(values.value("hyphenationSectionLabel").toString(),
+             QString("Hyphenation"));
+    QCOMPARE(values.value("hyphenateAutomaticallyLabel").toString(),
+             QString("A~utomatically"));
+    QVERIFY(!values.value("hyphenateAutomatically").toBool());
     QCOMPARE(values.value("textFlowSectionLabel").toString(),
              QString("Split Options"));
     QCOMPARE(values.value("textFlowLabels").toStringList(),
@@ -802,13 +813,14 @@ private slots:
     QCOMPARE(alignmentAction.value("data"), QJsonValue("true"));
 
     auto textFlowTarget = values;
+    textFlowTarget.insert("hyphenateAutomatically", true);
     textFlowTarget.insert("allowSplitParagraph", false);
     textFlowTarget.insert("keepWithNextParagraph", true);
     textFlowTarget.insert("orphanControl", true);
     textFlowTarget.insert("widowControl", true);
     const auto textFlowActions =
         paragraphIndentDialogActions(values, textFlowTarget);
-    QCOMPARE(textFlowActions.size(), 5);
+    QCOMPARE(textFlowActions.size(), 6);
     const auto textFlowTabAction =
         QJsonDocument::fromJson(textFlowActions.at(0)).object();
     QCOMPARE(textFlowTabAction.value("id"), QJsonValue("tabcontrol"));
@@ -816,8 +828,10 @@ private slots:
     QCOMPARE(textFlowTabAction.value("cmd"), QJsonValue("selecttab"));
     QCOMPARE(textFlowTabAction.value("data"), QJsonValue("2"));
     const QStringList textFlowIds{
-        "checkKeepPara", "checkOrphan", "checkWidow", "checkSplitPara"};
-    const QStringList textFlowValues{"true", "true", "true", "false"};
+        "checkAuto", "checkKeepPara", "checkOrphan", "checkWidow",
+        "checkSplitPara"};
+    const QStringList textFlowValues{
+        "true", "true", "true", "true", "false"};
     for (int index = 0; index < textFlowIds.size(); ++index) {
       const auto textFlowAction =
           QJsonDocument::fromJson(textFlowActions.at(index + 1)).object();

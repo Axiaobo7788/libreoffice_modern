@@ -175,6 +175,25 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   result.insert("alignmentLabels", alignmentLabels);
   result.insert("alignmentIndex", alignmentIndex);
 
+  const auto hyphenationSection = findControl(dialog, "LabelHyphenation");
+  const auto hyphenationSectionLabel =
+      hyphenationSection.value("text").toString();
+  const auto hyphenateAutomatically = findControl(dialog, "checkAuto");
+  const auto hyphenateAutomaticallyLabel =
+      hyphenateAutomatically.value("text").toString();
+  if (hyphenationSection.value("type") != "fixedtext" ||
+      hyphenationSection.value("enabled") != true ||
+      !safeText(hyphenationSectionLabel) ||
+      hyphenateAutomatically.value("type") != "checkbox" ||
+      hyphenateAutomatically.value("enabled") != true ||
+      !hyphenateAutomatically.value("checked").isBool() ||
+      !safeText(hyphenateAutomaticallyLabel))
+    return fail("LibreOffice omitted the Paragraph hyphenation contract");
+  result.insert("hyphenationSectionLabel", hyphenationSectionLabel);
+  result.insert("hyphenateAutomaticallyLabel", hyphenateAutomaticallyLabel);
+  result.insert("hyphenateAutomatically",
+                hyphenateAutomatically.value("checked").toBool());
+
   static const QStringList textFlowIds{
       "checkSplitPara", "checkKeepPara", "checkOrphan", "checkWidow"};
   static const QStringList textFlowKeys{
@@ -231,9 +250,11 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 28 || data.value("unit") != QStringLiteral("in") ||
+  if (data.size() != 31 || data.value("unit") != QStringLiteral("in") ||
       !listValid(data.value("lineSpacings").toStringList(), 8) ||
       !listValid(data.value("alignmentLabels").toStringList(), 4) ||
+      !safeText(data.value("hyphenationSectionLabel").toString()) ||
+      !safeText(data.value("hyphenateAutomaticallyLabel").toString()) ||
       !listValid(data.value("textFlowLabels").toStringList(), 4) ||
       !safeText(data.value("textFlowSectionLabel").toString()) ||
       !listValid(data.value("tabLabels").toStringList(), 10))
@@ -268,8 +289,9 @@ bool paragraphIndentDataValid(const QVariantMap &data) {
   const int alignmentIndex = data.value("alignmentIndex").toInt(&alignmentOk);
   if (!alignmentOk || alignmentIndex < 0 || alignmentIndex >= 4)
     return false;
-  for (const auto key : {"allowSplitParagraph", "keepWithNextParagraph",
-                         "orphanControl", "widowControl"})
+  for (const auto key : {"hyphenateAutomatically", "allowSplitParagraph",
+                         "keepWithNextParagraph", "orphanControl",
+                         "widowControl"})
     if (data.value(QString::fromLatin1(key)).metaType().id() != QMetaType::Bool)
       return false;
   return true;
@@ -282,7 +304,8 @@ bool paragraphIndentCataloguesEqual(const QVariantMap &left,
   for (const auto key : {"beforeMin", "beforeMax", "afterMin", "afterMax",
                          "firstMin", "firstMax", "aboveMin", "aboveMax",
                          "belowMin", "belowMax", "lineSpacings",
-                         "alignmentLabels", "textFlowLabels",
+                         "alignmentLabels", "hyphenationSectionLabel",
+                         "hyphenateAutomaticallyLabel", "textFlowLabels",
                          "textFlowSectionLabel", "tabLabels", "unit"})
     if (left.value(QString::fromLatin1(key)) !=
         right.value(QString::fromLatin1(key)))
@@ -300,6 +323,8 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
       return false;
   return left.value("lineSpacingIndex") == right.value("lineSpacingIndex") &&
       left.value("alignmentIndex") == right.value("alignmentIndex") &&
+      left.value("hyphenateAutomatically") ==
+          right.value("hyphenateAutomatically") &&
       left.value("allowSplitParagraph") == right.value("allowSplitParagraph") &&
       left.value("keepWithNextParagraph") ==
           right.value("keepWithNextParagraph") &&
@@ -348,6 +373,9 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
     result.append(action(alignmentIds.at(index), "radiobutton", "change",
                          "true"));
   }
+  const bool hyphenationChanged =
+      expected.value("hyphenateAutomatically") !=
+      target.value("hyphenateAutomatically");
   const bool allowSplitChanged =
       expected.value("allowSplitParagraph") !=
       target.value("allowSplitParagraph");
@@ -359,13 +387,14 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                          target.value(QString::fromLatin1(key)).toBool()
                              ? "true" : "false"));
   };
-  const bool textFlowChanged = allowSplitChanged ||
+  const bool textFlowChanged = hyphenationChanged || allowSplitChanged ||
       expected.value("keepWithNextParagraph") !=
           target.value("keepWithNextParagraph") ||
       expected.value("orphanControl") != target.value("orphanControl") ||
       expected.value("widowControl") != target.value("widowControl");
   if (textFlowChanged) {
     result.append(action("tabcontrol", "tabcontrol", "selecttab", "2"));
+    appendTextFlow("checkAuto", "hyphenateAutomatically");
     // LibreOffice disables orphan/widow controls while paragraph splitting is
     // off. Enable splitting before editing them, or disable it only after all
     // dependent changes have been applied.

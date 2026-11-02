@@ -9456,6 +9456,7 @@ bool DocumentSession::updateParagraphIndents(
       m_paragraphIndentState->preparedData.value("belowParagraph").toDouble(),
       m_paragraphIndentState->preparedData.value("lineSpacingIndex").toInt(),
       m_paragraphIndentState->preparedData.value("alignmentIndex").toInt(),
+      m_paragraphIndentState->preparedData.value("hyphenateAutomatically").toBool(),
       m_paragraphIndentState->preparedData.value("allowSplitParagraph").toBool(),
       m_paragraphIndentState->preparedData.value("keepWithNextParagraph").toBool(),
       m_paragraphIndentState->preparedData.value("orphanControl").toBool(),
@@ -9465,7 +9466,8 @@ bool DocumentSession::updateParagraphIndents(
 bool DocumentSession::updateParagraphIndentsAndSpacing(
     double beforeText, double afterText, double firstLine,
     double aboveParagraph, double belowParagraph, int lineSpacingIndex,
-    int alignmentIndex, bool allowSplitParagraph,
+    int alignmentIndex, bool hyphenateAutomatically,
+    bool allowSplitParagraph,
     bool keepWithNextParagraph, bool orphanControl, bool widowControl,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
     quint64 expectedPreparationTicket) {
@@ -9503,6 +9505,7 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
   target.insert("lineSpacingIndex", lineSpacingIndex);
   target.insert("lineSpacing", lineSpacings.at(lineSpacingIndex));
   target.insert("alignmentIndex", alignmentIndex);
+  target.insert("hyphenateAutomatically", hyphenateAutomatically);
   target.insert("allowSplitParagraph", allowSplitParagraph);
   target.insert("keepWithNextParagraph", keepWithNextParagraph);
   target.insert("orphanControl", orphanControl);

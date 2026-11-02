@@ -16,6 +16,7 @@ LmDialog {
     property bool waiting: false
     property var data: ({})
     property int alignmentIndex: -1
+    property bool hyphenateAutomatically: false
     property bool allowSplitParagraph: false
     property bool keepWithNextParagraph: false
     property bool orphanControl: false
@@ -58,6 +59,7 @@ LmDialog {
         lineSpacing.model = values.lineSpacings
         lineSpacing.currentIndex = values.lineSpacingIndex
         alignmentIndex = values.alignmentIndex
+        hyphenateAutomatically = values.hyphenateAutomatically
         allowSplitParagraph = values.allowSplitParagraph
         keepWithNextParagraph = values.keepWithNextParagraph
         orphanControl = values.orphanControl
@@ -72,6 +74,7 @@ LmDialog {
                 belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
                 lineSpacing.currentIndex !== data.lineSpacingIndex ||
                 alignmentIndex !== data.alignmentIndex ||
+                hyphenateAutomatically !== data.hyphenateAutomatically ||
                 allowSplitParagraph !== data.allowSplitParagraph ||
                 keepWithNextParagraph !== data.keepWithNextParagraph ||
                 orphanControl !== data.orphanControl ||
@@ -88,6 +91,7 @@ LmDialog {
                     belowParagraph.value / 100.0,
                     lineSpacing.currentIndex,
                     alignmentIndex,
+                    hyphenateAutomatically,
                     allowSplitParagraph,
                     keepWithNextParagraph,
                     orphanControl,
@@ -105,6 +109,7 @@ LmDialog {
         preparationTicket = 0
         data = ({})
         alignmentIndex = -1
+        hyphenateAutomatically = false
         allowSplitParagraph = false
         keepWithNextParagraph = false
         orphanControl = false
@@ -381,6 +386,29 @@ LmDialog {
             spacing: LmTheme.spacing
 
             Label {
+                objectName: "paragraphHyphenationLabel"
+                text: (dialog.data.hyphenationSectionLabel || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                font.bold: true
+                Accessible.name: (dialog.data.hyphenationSectionLabel || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+            }
+            CheckBox {
+                id: hyphenateAutomaticallyControl
+                objectName: "paragraphHyphenateAutomatically"
+                text: (dialog.data.hyphenateAutomaticallyLabel || "")
+                      .replace(/~/g, "").replace(/&/g, "&&")
+                checked: dialog.hyphenateAutomatically
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: (dialog.data.hyphenateAutomaticallyLabel || "")
+                                 .replace(/~/g, "").replace(/&/g, "")
+                Accessible.description: qsTr("Paragraph text flow option")
+                KeyNavigation.tab: textFlowAllowSplit
+                KeyNavigation.backtab: cancelButton
+                onClicked: dialog.hyphenateAutomatically = checked
+            }
+            Label {
                 objectName: "paragraphTextFlowOptionsLabel"
                 text: (dialog.data.textFlowSectionLabel || "")
                       .replace(/~/g, "").replace(/&/g, "&&")
@@ -400,7 +428,7 @@ LmDialog {
                                  .replace(/~/g, "").replace(/&/g, "")
                 Accessible.description: qsTr("Paragraph text flow option")
                 KeyNavigation.tab: textFlowKeepNext
-                KeyNavigation.backtab: cancelButton
+                KeyNavigation.backtab: hyphenateAutomaticallyControl
                 onClicked: dialog.allowSplitParagraph = checked
             }
             CheckBox {
@@ -490,7 +518,7 @@ LmDialog {
                 KeyNavigation.tab: pageTabs.currentIndex === 1
                                    ? alignmentRepeater.itemAt(0)
                                    : pageTabs.currentIndex === 2
-                                     ? textFlowAllowSplit : beforeText
+                                     ? hyphenateAutomaticallyControl : beforeText
                 KeyNavigation.backtab: applyButton
                 Accessible.name: text
                 onClicked: dialog.close()

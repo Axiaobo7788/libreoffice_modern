@@ -11512,6 +11512,8 @@ private slots:
     const double initialBelow = initial.value("belowParagraph").toDouble();
     const int initialLineSpacing = initial.value("lineSpacingIndex").toInt();
     const int initialAlignment = initial.value("alignmentIndex").toInt();
+    const bool initialHyphenate =
+        initial.value("hyphenateAutomatically").toBool();
     const bool initialAllowSplit =
         initial.value("allowSplitParagraph").toBool();
     const bool initialKeepNext =
@@ -11531,6 +11533,7 @@ private slots:
                                     initialBelow - 0.12);
     const int targetLineSpacing = initialLineSpacing == 3 ? 0 : 3;
     const int targetAlignment = initialAlignment == 2 ? 0 : 2;
+    const bool targetHyphenate = !initialHyphenate;
     const bool targetAllowSplit = !initialAllowSplit;
     const bool targetKeepNext = !initialKeepNext;
     const bool targetOrphan = !initialOrphan;
@@ -11543,7 +11546,8 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetKeepNext,
         targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket + 1));
     QVERIFY(!session->dirty());
@@ -11552,7 +11556,8 @@ private slots:
     QVERIFY(!session->updateParagraphIndentsAndSpacing(
         targetBefore, initial.value("afterText").toDouble(),
         initial.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetKeepNext,
         targetOrphan, targetWidow, session->documentEpoch(),
         session->textContextGeneration(), preparationTicket));
     QVERIFY(!session->dirty());
@@ -11565,7 +11570,8 @@ private slots:
     QVERIFY(session->updateParagraphIndentsAndSpacing(
         targetBefore, preparedData.value("afterText").toDouble(),
         preparedData.value("firstLine").toDouble(), targetAbove, targetBelow,
-        targetLineSpacing, targetAlignment, targetAllowSplit, targetKeepNext,
+        targetLineSpacing, targetAlignment, targetHyphenate, targetAllowSplit,
+        targetKeepNext,
         targetOrphan, targetWidow, epoch, generation, ticket));
     QVERIFY(session->paragraphIndentsPending() && session->dirty() &&
             !session->paragraphIndentsAvailable());
@@ -11588,6 +11594,8 @@ private slots:
             0.006);
     QCOMPARE(applied.value("lineSpacingIndex").toInt(), targetLineSpacing);
     QCOMPARE(applied.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(applied.value("hyphenateAutomatically").toBool(),
+             targetHyphenate);
     QCOMPARE(applied.value("allowSplitParagraph").toBool(), targetAllowSplit);
     QCOMPARE(applied.value("keepWithNextParagraph").toBool(), targetKeepNext);
     QCOMPARE(applied.value("orphanControl").toBool(), targetOrphan);
@@ -11610,6 +11618,8 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              initialLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), initialAlignment);
+    QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
+             initialHyphenate);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              initialAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
@@ -11630,6 +11640,8 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
+             targetHyphenate);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              targetAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),
@@ -11649,7 +11661,7 @@ private slots:
          QString::number(targetAbove, 'f', 4),
          QString::number(targetBelow, 'f', 4),
          QString::number(targetLineSpacing),
-         QString::number(targetAlignment),
+         QString::number(targetAlignment), targetHyphenate ? "1" : "0",
          targetAllowSplit ? "1" : "0", targetKeepNext ? "1" : "0",
          targetOrphan ? "1" : "0", targetWidow ? "1" : "0"});
     QVERIFY2(odfOracle.waitForFinished(10000),
@@ -11670,6 +11682,8 @@ private slots:
     QCOMPARE(preparedData.value("lineSpacingIndex").toInt(),
              targetLineSpacing);
     QCOMPARE(preparedData.value("alignmentIndex").toInt(), targetAlignment);
+    QCOMPARE(preparedData.value("hyphenateAutomatically").toBool(),
+             targetHyphenate);
     QCOMPARE(preparedData.value("allowSplitParagraph").toBool(),
              targetAllowSplit);
     QCOMPARE(preparedData.value("keepWithNextParagraph").toBool(),

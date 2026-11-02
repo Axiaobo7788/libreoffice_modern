@@ -22,18 +22,20 @@ def inches(value: str) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) != 11:
+    if len(sys.argv) != 12:
         raise SystemExit(
             "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW "
-            "LINE_INDEX ALIGNMENT_INDEX ALLOW_SPLIT KEEP_NEXT ORPHAN WIDOW")
+            "LINE_INDEX ALIGNMENT_INDEX HYPHENATE ALLOW_SPLIT KEEP_NEXT "
+            "ORPHAN WIDOW")
     (document, left_text, above_text, below_text, line_index_text,
-     alignment_index_text, allow_split_text, keep_next_text, orphan_text,
-     widow_text) = sys.argv[1:]
+     alignment_index_text, hyphenate_text, allow_split_text, keep_next_text,
+     orphan_text, widow_text) = sys.argv[1:]
     expected_left = float(left_text)
     expected_above = float(above_text)
     expected_below = float(below_text)
     line_index = int(line_index_text)
     alignment_index = int(alignment_index_text)
+    hyphenate = hyphenate_text == "1"
     allow_split = allow_split_text == "1"
     keep_next = keep_next_text == "1"
     orphan = orphan_text == "1"
@@ -62,6 +64,7 @@ def main() -> None:
     properties = style.find("style:paragraph-properties", NS)
     if properties is None:
         raise AssertionError("direct paragraph properties are missing")
+    text_properties = style.find("style:text-properties", NS)
     actual_left = inches(properties.get(f"{{{NS['fo']}}}margin-left", ""))
     actual_above = inches(properties.get(f"{{{NS['fo']}}}margin-top", ""))
     actual_below = inches(properties.get(f"{{{NS['fo']}}}margin-bottom", ""))
@@ -86,6 +89,15 @@ def main() -> None:
         raise AssertionError(
             f"saved alignment is {actual_alignment!r}, "
             f"expected {expected_alignment!r}")
+    actual_hyphenate = (
+        text_properties.get(f"{{{NS['fo']}}}hyphenate", "false")
+        if text_properties is not None else "false"
+    )
+    expected_hyphenate = "true" if hyphenate else "false"
+    if actual_hyphenate != expected_hyphenate:
+        raise AssertionError(
+            f"saved hyphenation is {actual_hyphenate!r}, "
+            f"expected {expected_hyphenate!r}")
     expected_flow = {
         "keep-together": "auto" if allow_split else "always",
         "keep-with-next": "always" if keep_next else "auto",
@@ -104,7 +116,7 @@ def main() -> None:
         "PASS: saved Alpha paragraph has "
         f"left={actual_left}in top={actual_above}in bottom={actual_below}in "
         f"line-height={actual_line_height} alignment={actual_alignment} "
-        f"text-flow={actual_flow}")
+        f"hyphenate={actual_hyphenate} text-flow={actual_flow}")
 
 
 if __name__ == "__main__":

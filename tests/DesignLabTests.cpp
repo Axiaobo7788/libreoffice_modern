@@ -16879,6 +16879,9 @@ private slots:
     auto *alignCenter = findItem("paragraphAlignmentCenter");
     auto *alignJustified = findItem("paragraphAlignmentJustified");
     auto *alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
+    auto *hyphenationLabel = findItem("paragraphHyphenationLabel");
+    auto *hyphenateAutomatically =
+        findItem("paragraphHyphenateAutomatically");
     auto *textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
     auto *allowSplit = findItem("paragraphTextFlowAllowSplit");
     auto *keepNext = findItem("paragraphTextFlowKeepNext");
@@ -16888,7 +16891,8 @@ private slots:
     auto *cancel = findItem("paragraphIndentCancel");
     QVERIFY(dialog && before && after && first && above && below &&
             lineSpacing && tabsViewport && indentsTab && alignmentTab &&
-            textFlowTab && textFlowOptions && allowSplit && keepNext &&
+            textFlowTab && hyphenationLabel && hyphenateAutomatically &&
+            textFlowOptions && allowSplit && keepNext &&
             orphan && widow &&
             alignLeft && alignRight && alignCenter && alignJustified &&
             alignmentOptions && apply && cancel);
@@ -16963,8 +16967,14 @@ private slots:
              QString("Paragraph alignment option"));
     capture("classic-paragraph-alignment-dialog");
     pressRenderedButton(textFlowTab);
-    QTRY_VERIFY(allowSplit->isVisible() && keepNext->isVisible() &&
+    QTRY_VERIFY(hyphenationLabel->isVisible() &&
+                hyphenateAutomatically->isVisible() &&
+                allowSplit->isVisible() && keepNext->isVisible() &&
                 orphan->isVisible() && widow->isVisible());
+    QCOMPARE(hyphenationLabel->property("text").toString(),
+             QString("Hyphenation"));
+    QCOMPARE(hyphenateAutomatically->property("text").toString(),
+             QString("Automatically"));
     QCOMPARE(textFlowOptions->property("text").toString(),
              QString("Split Options"));
     QCOMPARE(allowSplit->property("text").toString(),
@@ -16975,23 +16985,25 @@ private slots:
              QString("No split at beginning of paragraph"));
     QCOMPARE(widow->property("text").toString(),
              QString("No split at end of paragraph"));
+    const bool initialHyphenate =
+        hyphenateAutomatically->property("checked").toBool();
     const bool initialAllowSplit = allowSplit->property("checked").toBool();
     const bool initialKeepNext = keepNext->property("checked").toBool();
     const bool initialOrphan = orphan->property("checked").toBool();
     const bool initialWidow = widow->property("checked").toBool();
-    QVERIFY(initialAllowSplit && !initialKeepNext && !initialOrphan &&
-            !initialWidow);
-    allowSplit->forceActiveFocus();
-    QTRY_VERIFY(allowSplit->hasActiveFocus());
-    QTest::keyClick(window, Qt::Key_Tab);
-    QTRY_VERIFY(keepNext->hasActiveFocus());
-    accessible = QAccessible::queryAccessibleInterface(keepNext);
+    QVERIFY(!initialHyphenate && initialAllowSplit && !initialKeepNext &&
+            !initialOrphan && !initialWidow);
+    hyphenateAutomatically->forceActiveFocus();
+    QTRY_VERIFY(hyphenateAutomatically->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(hyphenateAutomatically);
     QVERIFY(accessible && accessible->state().focused &&
             !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name),
-             QString("Keep with next paragraph"));
+             QString("Automatically"));
     QCOMPARE(accessible->text(QAccessible::Description),
              QString("Paragraph text flow option"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(allowSplit->hasActiveFocus());
     capture("classic-paragraph-text-flow-dialog");
     window->resize(800, 800);
     QTRY_VERIFY(dialog->property("width").toReal() <= 768.5);
@@ -17028,6 +17040,8 @@ private slots:
     alignCenter = findItem("paragraphAlignmentCenter");
     alignJustified = findItem("paragraphAlignmentJustified");
     alignmentOptions = findItem("paragraphAlignmentOptionsLabel");
+    hyphenationLabel = findItem("paragraphHyphenationLabel");
+    hyphenateAutomatically = findItem("paragraphHyphenateAutomatically");
     textFlowOptions = findItem("paragraphTextFlowOptionsLabel");
     allowSplit = findItem("paragraphTextFlowAllowSplit");
     keepNext = findItem("paragraphTextFlowKeepNext");
@@ -17035,7 +17049,8 @@ private slots:
     widow = findItem("paragraphTextFlowWidow");
     QVERIFY(alignmentTab && alignLeft && alignRight && alignCenter &&
             alignJustified && alignmentOptions && textFlowTab &&
-            textFlowOptions && allowSplit && keepNext && orphan && widow);
+            hyphenationLabel && hyphenateAutomatically && textFlowOptions &&
+            allowSplit && keepNext && orphan && widow);
     QTRY_VERIFY(before->hasActiveFocus());
     const int current = before->property("value").toInt();
     const int minimum = before->property("from").toInt();
@@ -17066,11 +17081,14 @@ private slots:
     pressRenderedButton(alignCenter);
     QVERIFY(alignCenter->property("checked").toBool());
     pressRenderedButton(textFlowTab);
-    QTRY_VERIFY(allowSplit->isVisible());
+    QTRY_VERIFY(hyphenateAutomatically->isVisible() && allowSplit->isVisible());
+    pressRenderedButton(hyphenateAutomatically);
     pressRenderedButton(keepNext);
     pressRenderedButton(orphan);
     pressRenderedButton(widow);
     pressRenderedButton(allowSplit);
+    QCOMPARE(hyphenateAutomatically->property("checked").toBool(),
+             !initialHyphenate);
     QCOMPARE(allowSplit->property("checked").toBool(), !initialAllowSplit);
     QCOMPARE(keepNext->property("checked").toBool(), !initialKeepNext);
     QCOMPARE(orphan->property("checked").toBool(), !initialOrphan);
@@ -17104,6 +17122,10 @@ private slots:
     QTRY_COMPARE(accessible->text(QAccessible::Description),
                  QString::fromUtf8("段落对齐选项"));
     accessible = QAccessible::queryAccessibleInterface(keepNext);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("段落文本流选项"));
+    accessible = QAccessible::queryAccessibleInterface(hyphenateAutomatically);
     QVERIFY(accessible);
     QTRY_COMPARE(accessible->text(QAccessible::Description),
                  QString::fromUtf8("段落文本流选项"));
