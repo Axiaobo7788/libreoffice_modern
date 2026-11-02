@@ -728,8 +728,8 @@ private slots:
             comments->isEnabled());
     QVERIFY(!gallery->isEnabled() &&
             !page->isEnabled() && !inspector->isEnabled() &&
-            !accessibility->isEnabled() && !find->isEnabled() &&
-            !settings->isEnabled());
+            !accessibility->isEnabled() && !find->isEnabled());
+    QVERIFY(settings->isEnabled());
     auto *stylesAccessible = QAccessible::queryAccessibleInterface(styles);
     auto *galleryAccessible = QAccessible::queryAccessibleInterface(gallery);
     auto *navigatorAccessible =
@@ -1365,6 +1365,159 @@ private slots:
     QTRY_COMPARE(canvas->width(), 982.);
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
+  }
+  void classicSidebarSettingsMenuWorkflow_data() {
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("mouse") << false;
+    QTest::newRow("keyboard") << true;
+  }
+  void classicSidebarSettingsMenuWorkflow() {
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
+    window->setProperty("developmentToolsVisible", false);
+    const auto epochBefore = session->documentEpoch();
+    const bool dirtyBefore = session->dirty();
+    auto cleanup = qScopeGuard([&] {
+      if (auto *menu =
+              window->findChild<QObject *>("classicSidebarSettingsMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("classicSidebarVisible", true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    auto *settings = findItem("classicSidebarRail-Menu");
+    auto *sidebar = findItem("classicSidebar");
+    auto *rail = findItem("classicSidebarRail");
+    auto *canvas = findItem("documentCanvas");
+    auto *document = findItem("documentView");
+    QVERIFY(settings && sidebar && rail && canvas && document);
+    QVERIFY(settings->isEnabled() && rail->isVisible());
+    auto *settingsAccessible = QAccessible::queryAccessibleInterface(settings);
+    QVERIFY(settingsAccessible && !settingsAccessible->state().disabled);
+    QCOMPARE(settingsAccessible->text(QAccessible::Name),
+             QString("Sidebar Settings"));
+    QVERIFY(settingsAccessible->text(QAccessible::Description)
+                .contains("Open Sidebar settings"));
+
+    auto openMenu = [&] {
+      settings->forceActiveFocus();
+      QTRY_VERIFY(settings->hasActiveFocus());
+      if (keyboard)
+        QTest::keyClick(window, Qt::Key_Space);
+      else
+        pressRenderedButton(settings);
+    };
+    auto activate = [&](QQuickItem *item) {
+      QVERIFY(item && item->isVisible() && item->isEnabled());
+      if (keyboard) {
+        item->forceActiveFocus();
+        QTRY_VERIFY(item->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(item);
+      }
+    };
+
+    openMenu();
+    auto *menu =
+        window->findChild<QObject *>("classicSidebarSettingsMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    QTRY_VERIFY(menu->property("x").toDouble() > window->width() / 2.);
+    QVERIFY(menu->property("x").toDouble() +
+                menu->property("width").toDouble() <=
+            settings->mapToScene(QPointF()).x() + 1.);
+    QVERIFY(menu->property("y").toDouble() >=
+            settings->mapToScene(QPointF()).y() - 1.);
+    auto *properties =
+        findItem("classicSidebarSettingsDeck-PropertyDeck");
+    auto *styles = findItem("classicSidebarSettingsDeck-StyleListDeck");
+    auto *gallery = findItem("classicSidebarSettingsDeck-GalleryDeck");
+    auto *navigator =
+        findItem("classicSidebarSettingsDeck-NavigatorDeck");
+    auto *page = findItem("classicSidebarSettingsDeck-WriterPageDeck");
+    auto *changes =
+        findItem("classicSidebarSettingsDeck-SwManageChangesDeck");
+    auto *comments =
+        findItem("classicSidebarSettingsDeck-CommentsDeck");
+    auto *close = findItem("classicSidebarSettingsClose");
+    QVERIFY(properties && styles && gallery && navigator && page && changes &&
+            comments && close);
+    QVERIFY(properties->isEnabled() && styles->isEnabled() &&
+            navigator->isEnabled() && changes->isEnabled() &&
+            comments->isEnabled() && close->isEnabled());
+    QVERIFY(!gallery->isEnabled() && !page->isEnabled());
+    QVERIFY(!properties->property("checked").toBool());
+    auto *navigatorAccessible =
+        QAccessible::queryAccessibleInterface(navigator);
+    auto *galleryAccessible = QAccessible::queryAccessibleInterface(gallery);
+    auto *closeAccessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(navigatorAccessible && galleryAccessible && closeAccessible);
+    QCOMPARE(navigatorAccessible->text(QAccessible::Name),
+             QString("Navigator"));
+    QVERIFY(!navigatorAccessible->state().disabled);
+    QVERIFY(galleryAccessible->state().disabled);
+    QCOMPARE(closeAccessible->text(QAccessible::Name),
+             QString("Close Sidebar"));
+    QVERIFY(!window->findChild<QObject *>("classicSidebarSettingsDock"));
+    QVERIFY(!window->findChild<QObject *>("classicSidebarSettingsUndock"));
+    QVERIFY(!window->findChild<QObject *>("classicSidebarSettingsCustomize"));
+    capture(QString("classic-sidebar-settings-%1")
+                .arg(keyboard ? "keyboard" : "mouse"));
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(settings->property("text").toString(),
+                 QString::fromUtf8("侧边栏设置"));
+    QTRY_COMPARE(close->property("text").toString(),
+                 QString::fromUtf8("关闭侧边栏"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(close->property("text").toString(),
+                 QString("Close Sidebar"));
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(settings->hasActiveFocus());
+    openMenu();
+    menu = window->findChild<QObject *>("classicSidebarSettingsMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    navigator = findItem("classicSidebarSettingsDeck-NavigatorDeck");
+    QVERIFY(navigator);
+    activate(navigator);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QVERIFY(window->property("classicSidebarVisible").toBool());
+    QTRY_VERIFY(sidebar->isVisible());
+    QCOMPARE(sidebar->property("deck").toInt(), 3);
+    QTRY_COMPARE(canvas->width(), 982.);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), epochBefore);
+    QCOMPARE(session->dirty(), dirtyBefore);
+
+    openMenu();
+    menu = window->findChild<QObject *>("classicSidebarSettingsMenu");
+    QTRY_VERIFY(menu && menu->property("visible").toBool());
+    navigator = findItem("classicSidebarSettingsDeck-NavigatorDeck");
+    close = findItem("classicSidebarSettingsClose");
+    QVERIFY(navigator && close && navigator->property("checked").toBool());
+    activate(close);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_VERIFY(!window->property("classicSidebarVisible").toBool());
+    QTRY_VERIFY(!rail->isVisible());
+    QTRY_VERIFY(!sidebar->isVisible());
+    QTRY_COMPARE(canvas->width(), 1280.);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), epochBefore);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    capture(QString("classic-sidebar-settings-close-%1")
+                .arg(keyboard ? "keyboard" : "mouse"));
   }
   void classicNavigatorPageAndBookmarkWorkflow() {
     configure(0, 1, false, false, "en");

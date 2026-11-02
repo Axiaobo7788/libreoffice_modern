@@ -1225,9 +1225,14 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>查找</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicSidebarRail.qml" line="112"/>
-        <source>Sidebar settings</source>
+        <location filename="../qml/components/LmClassicSidebarRail.qml" line="118"/>
+        <source>Sidebar Settings</source>
         <translation>侧边栏设置</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicSidebarRail.qml" line="173"/>
+        <source>Close Sidebar</source>
+        <translation>关闭侧边栏</translation>
     </message>
 </context>
 <context>
@@ -1691,9 +1696,9 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmClassicSidebarRail</name>
     <message>
-        <location filename="../qml/components/LmClassicSidebarRail.qml" line="114"/>
-        <source>Sidebar settings — not implemented</source>
-        <translation>侧边栏设置 — 尚未实现</translation>
+        <location filename="../qml/components/LmClassicSidebarRail.qml" line="119"/>
+        <source>Open Sidebar settings</source>
+        <translation>打开侧边栏设置</translation>
     </message>
     <message>
         <location filename="../qml/components/LmClassicSidebarRail.qml" line="130"/>

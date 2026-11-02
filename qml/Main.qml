@@ -1594,6 +1594,16 @@ LmApplicationWindow {
                     root.inspectorOpen = true
                 }
                 onCollapseRequested: root.inspectorOpen = false
+                onSettingsDeckRequested: function(deck) {
+                    desktopSidebar.deck = deck
+                    root.classicSidebarVisible = true
+                    root.inspectorOpen = true
+                    Qt.callLater(document.forceActiveFocus)
+                }
+                onSettingsCloseRequested: {
+                    root.classicSidebarVisible = false
+                    Qt.callLater(document.forceActiveFocus)
+                }
             }
         }
         ScaleLab { id: scale; objectName: "scaleLab"; Layout.fillWidth: true; Layout.fillHeight: true; visible: root.scaleMode }

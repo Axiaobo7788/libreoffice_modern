@@ -16,6 +16,8 @@ Rectangle {
     property bool expanded: false
     signal deckRequested(int deck)
     signal collapseRequested()
+    signal settingsDeckRequested(int deck)
+    signal settingsCloseRequested()
 
     readonly property int buttonSize: LmTheme.density === 2 ? 52
                                                             : LmTheme.density === 1 ? 40 : 34
@@ -110,11 +112,87 @@ Rectangle {
         spacing: 0
 
         RailButton {
+            id: settingsButton
             objectName: "classicSidebarRail-Menu"
             iconName: SidebarData.menuIcon
-            text: qsTranslate("LibreOfficeSidebar", "Sidebar settings")
-            enabled: false
-            Accessible.description: qsTr("Sidebar settings — not implemented")
+            text: qsTranslate("LibreOfficeSidebar", "Sidebar Settings")
+            Accessible.description: qsTr("Open Sidebar settings")
+            onClicked: {
+                // The Overlay parent is created lazily.  Map to scene rather
+                // than through settingsMenu.parent so the first mouse open and
+                // later keyboard opens use the same stable coordinate space.
+                const anchor = settingsButton.mapToItem(null, 0, 0)
+                settingsMenu.popup(Qt.point(
+                    Math.max(4, anchor.x - settingsMenu.width),
+                    Math.max(4, anchor.y)))
+            }
+
+            Menu {
+                id: settingsMenu
+                objectName: "classicSidebarSettingsMenu"
+                parent: Overlay.overlay
+                width: 220
+                background: Rectangle {
+                    color: LmTheme.surface
+                    border.color: LmTheme.border
+                    radius: LmTheme.radius
+                }
+                onClosed: {
+                    if (root.visible && !settingsMenu.actionTaken)
+                        settingsButton.forceActiveFocus()
+                    settingsMenu.actionTaken = false
+                }
+                onAboutToShow: settingsMenu.actionTaken = false
+                property bool actionTaken: false
+
+                Repeater {
+                    model: SidebarData.decks
+                    delegate: MenuItem {
+                        required property var modelData
+                        readonly property int panelDeck:
+                            root.panelDeck(modelData.id)
+                        objectName: "classicSidebarSettingsDeck-" + modelData.id
+                        text: root.deckTitle(modelData.id)
+                        implicitHeight: LmTheme.rowHeight
+                        enabled: root.deckAvailable(modelData.id)
+                        checkable: true
+                        checked: root.expanded && panelDeck === root.currentDeck
+                        Accessible.name: text
+                        Accessible.description: enabled
+                            ? qsTr("Open %1 sidebar deck").arg(text)
+                            : qsTr("%1 sidebar deck — not implemented").arg(text)
+                        onTriggered: {
+                            settingsMenu.actionTaken = true
+                            root.settingsDeckRequested(panelDeck)
+                        }
+                        background: Rectangle {
+                            color: parent.highlighted || parent.checked
+                                ? LmTheme.selected : "transparent"
+                            radius: LmTheme.radius
+                        }
+                    }
+                }
+
+                MenuSeparator {
+                    objectName: "classicSidebarSettingsSeparator"
+                }
+
+                MenuItem {
+                    objectName: "classicSidebarSettingsClose"
+                    text: qsTranslate("LibreOfficeSidebar", "Close Sidebar")
+                    implicitHeight: LmTheme.rowHeight
+                    Accessible.name: text
+                    onTriggered: {
+                        settingsMenu.actionTaken = true
+                        root.settingsCloseRequested()
+                    }
+                    background: Rectangle {
+                        color: parent.highlighted ? LmTheme.selected
+                                                  : "transparent"
+                        radius: LmTheme.radius
+                    }
+                }
+            }
         }
 
         Repeater {
