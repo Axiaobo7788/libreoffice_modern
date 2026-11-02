@@ -1767,6 +1767,7 @@ private slots:
     auto *about = findItem("aboutButton");
     auto *appearanceButton = findItem("appearanceButton");
     auto *status = findItem("statusBarState");
+    auto *emptyDocumentMessage = findItem("emptyDocumentMessage");
     QQuickItem *classicFile = nullptr;
     auto *boldCommand = commands->get("writer.bold");
     const auto translatedBold = [&] {
@@ -1778,6 +1779,8 @@ private slots:
     QVERIFY2(appearanceButton,
              "appearanceButton must remain instantiated between UI tests");
     QVERIFY2(status, "statusBarState must remain instantiated between UI tests");
+    QVERIFY2(emptyDocumentMessage,
+             "emptyDocumentMessage must remain instantiated between UI tests");
     QTRY_VERIFY2((classicFile = findItem("classic-menu-0")),
                  "Classic File menu item must settle after a responsive resize");
     QVERIFY2(boldCommand, "writer.bold must remain registered");
@@ -1785,8 +1788,14 @@ private slots:
              "appearanceDialog must remain instantiated between UI tests");
     QCOMPARE(window->title(), QString("LibreOffice Modern Writer"));
     QCOMPARE(about->property("text").toString(), QString("About"));
-    QCOMPARE(status->property("text").toString(),
-             QString("Foundation validation"));
+    QCOMPARE(status->property("text").toString(), QString("No document open"));
+    QCOMPARE(emptyDocumentMessage->property("text").toString(),
+             QString("Create a new Writer document, or open an ODT or DOCX file."));
+    auto *emptyDocumentAccessible =
+        QAccessible::queryAccessibleInterface(emptyDocumentMessage);
+    QVERIFY(emptyDocumentAccessible);
+    QCOMPARE(emptyDocumentAccessible->text(QAccessible::Name),
+             emptyDocumentMessage->property("text").toString());
     auto *accessible = QAccessible::queryAccessibleInterface(appearanceButton);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Appearance"));
@@ -1808,7 +1817,11 @@ private slots:
     QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QTRY_COMPARE(status->property("text").toString(),
-                 QString::fromUtf8("基础验证"));
+                 QString::fromUtf8("未打开文档"));
+    QTRY_COMPARE(emptyDocumentMessage->property("text").toString(),
+                 QString::fromUtf8("新建 Writer 文档，或打开 ODT / DOCX 文件。"));
+    QTRY_COMPARE(emptyDocumentAccessible->text(QAccessible::Name),
+                 emptyDocumentMessage->property("text").toString());
     QTRY_COMPARE(appearance->property("title").toString(),
                  QString::fromUtf8("外观"));
     QTRY_COMPARE(languageButton->property("text").toString(),

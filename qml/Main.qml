@@ -1601,9 +1601,11 @@ LmApplicationWindow {
                             }
                         }
                         Text {
+                            objectName: "emptyDocumentMessage"
                             anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                            text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Open or drop an ODT / DOCX for real LibreOffice rendering."))
+                            text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Create a new Writer document, or open an ODT or DOCX file."))
                             color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
+                            Accessible.name: text
                         }
                     }
                 }
@@ -1650,7 +1652,7 @@ LmApplicationWindow {
             objectName: "statusBar"
             visible: root.classicStatusBarVisible && !root.classicFullScreen
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
-            status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("Foundation validation")
+            status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("No document open")
             documentAvailable: documentSession.ready
             writerSession: documentSession
             modified: documentSession.dirty

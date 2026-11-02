@@ -2979,9 +2979,9 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>外观</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1653"/>
-        <source>Foundation validation</source>
-        <translation>基础验证</translation>
+        <location filename="../qml/Main.qml" line="1655"/>
+        <source>No document open</source>
+        <translation>未打开文档</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1818"/>
@@ -3311,14 +3311,14 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>检查器</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1605"/>
+        <location filename="../qml/Main.qml" line="1606"/>
         <source>Opening document…</source>
         <translation>正在打开文档…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="1605"/>
-        <source>Open or drop an ODT / DOCX for real LibreOffice rendering.</source>
-        <translation>打开或拖入 ODT / DOCX 验证真实 LibreOffice 渲染。</translation>
+        <location filename="../qml/Main.qml" line="1606"/>
+        <source>Create a new Writer document, or open an ODT or DOCX file.</source>
+        <translation>新建 Writer 文档，或打开 ODT / DOCX 文件。</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="1653"/>
