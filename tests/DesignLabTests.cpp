@@ -711,10 +711,10 @@ private slots:
             page && inspector && changes && comments && accessibility && find && settings);
     QTRY_VERIFY(rail->isVisible());
     QTRY_VERIFY(ruler->isVisible());
-    QCOMPARE(rail->width(), 60.);
-    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
-    QTRY_COMPARE(canvas->width(), 1220.);
-    QTRY_COMPARE(ruler->width(), 1220.);
+    QCOMPARE(rail->width(), 38.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
+    QTRY_COMPARE(canvas->width(), 1242.);
+    QTRY_COMPARE(ruler->width(), 1242.);
     QCOMPARE(ruler->height(), 22.);
     QVERIFY(!ruler->property("stateAvailable").toBool());
     auto *rulerAccessible = QAccessible::queryAccessibleInterface(ruler);
@@ -749,10 +749,10 @@ private slots:
     auto *sidebar = findItem("classicSidebar");
     QVERIFY(sidebar && sidebar->isVisible());
     QCOMPARE(sidebar->property("deck").toInt(), 1);
-    QTRY_COMPARE(canvas->width(), 960.);
-    QTRY_COMPARE(ruler->width(), 960.);
-    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 960.);
-    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1220.);
+    QTRY_COMPARE(canvas->width(), 982.);
+    QTRY_COMPARE(ruler->width(), 982.);
+    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 982.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
     auto *titleBar = findItem("classicSidebarTitleBar");
     auto *title = findItem("classicSidebarDeckTitle");
     auto *close = findItem("classicSidebarClose");
@@ -822,21 +822,21 @@ private slots:
 
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1242.);
     QTRY_VERIFY(styles->hasActiveFocus());
 
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(canvas->width(), 982.);
     QTRY_COMPARE(title->property("text").toString(), QString("Styles"));
     QTRY_VERIFY(styles->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1242.);
 
     pressRenderedButton(comments);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(canvas->width(), 982.);
     QCOMPARE(sidebar->property("deck").toInt(), 4);
     QTRY_COMPARE(title->property("text").toString(), QString("Comments"));
     auto *commentList = findItem("classicCommentsList");
@@ -844,11 +844,11 @@ private slots:
     capture("classic-sidebar-comments-open");
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1242.);
 
     pressRenderedButton(properties);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(canvas->width(), 982.);
     QCOMPARE(sidebar->property("deck").toInt(), 0);
     QTRY_COMPARE(title->property("text").toString(), QString("Properties"));
     QTRY_COMPARE(titleBar->mapToScene(QPointF()).y(),
@@ -886,7 +886,19 @@ private slots:
     capture("classic-sidebar-properties-open");
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1242.);
+
+    // Density changes the button target and the rail follows the content;
+    // the Classic strip is no longer a density-independent 60 px column.
+    configure(0, 1, false, false, "en");
+    QTRY_COMPARE(rail->width(), 44.);
+    QTRY_COMPARE(canvas->width(), 1236.);
+    configure(0, 2, false, false, "en");
+    QTRY_COMPARE(rail->width(), 56.);
+    QTRY_COMPARE(canvas->width(), 1224.);
+    configure(0, 0, false, false, "en");
+    QTRY_COMPARE(rail->width(), 38.);
+    QTRY_COMPARE(canvas->width(), 1242.);
 
     // The official 25.8.3.2 reference was captured at 1024 logical px and
     // still retains the desktop ruler and collapsed Sidebar icon strip.
@@ -896,21 +908,21 @@ private slots:
     QTRY_VERIFY(ruler->isVisible());
     QCOMPARE(window->property("classicDesktopSurface").toBool(), true);
     QCOMPARE(window->property("desktopSidebarAvailable").toBool(), true);
-    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 964.);
-    QTRY_COMPARE(canvas->width(), 964.);
-    QTRY_COMPARE(ruler->width(), 964.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 986.);
+    QTRY_COMPARE(canvas->width(), 986.);
+    QTRY_COMPARE(ruler->width(), 986.);
     capture("classic-sidebar-collapsed-1024");
 
     pressRenderedButton(styles);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
     QTRY_VERIFY(sidebar->isVisible());
-    QTRY_COMPARE(canvas->width(), 704.);
-    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 704.);
-    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 964.);
+    QTRY_COMPARE(canvas->width(), 726.);
+    QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 726.);
+    QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 986.);
     capture("classic-sidebar-styles-open-1024");
     pressRenderedButton(close);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
-    QTRY_COMPARE(canvas->width(), 964.);
+    QTRY_COMPARE(canvas->width(), 986.);
 
     window->resize(800, 800);
     QTRY_VERIFY(!rail->isVisible());
@@ -1219,36 +1231,47 @@ private slots:
     sidebar->setProperty("deck", 3);
     QTRY_VERIFY(chrome->isVisible());
     QTRY_VERIFY(!chrome->property("narrow").toBool());
-    QVERIFY(chrome->property("sidebarAvailable").toBool());
+    QTRY_VERIFY(chrome->property("sidebarAvailable").toBool());
 
     auto openSidebarEntry = [&](QQuickItem *&entry, int &entryIndex) {
       QQuickItem *viewMenu = nullptr;
       QTRY_VERIFY((viewMenu = findItem("classic-menu-2")) &&
                   viewMenu->isVisible() && viewMenu->isEnabled());
-      pressRenderedButton(viewMenu);
+      // This workflow changes from the development shell to the production
+      // surface immediately before opening View.  Focus and activate the real
+      // menubar button by keyboard so a queued RowLayout pass cannot make a
+      // stale scene coordinate hit File instead.  The independent View
+      // visibility workflow covers the menubar mouse path; this test keeps its
+      // mouse/keyboard split on the Sidebar command row itself.
+      viewMenu->forceActiveFocus();
+      QTRY_VERIFY(viewMenu->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      QVERIFY(popup);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("View"));
       auto *menuList = findItem("classicMenuEntries");
       QTRY_VERIFY(menuList && menuList->isVisible());
       entry = nullptr;
       entryIndex = -1;
-      for (int index = 0; index < menuList->property("count").toInt(); ++index) {
-        menuList->setProperty("currentIndex", index);
-        QCoreApplication::processEvents();
-        auto *candidate = menuList->property("currentItem").value<QQuickItem *>();
-        if (candidate && candidate->objectName() ==
-                             "classic-menu-entry-.uno:Sidebar") {
-          entry = candidate;
-          entryIndex = index;
-          break;
-        }
-      }
-      QVERIFY(entry);
+      const auto sidebarIndex = [&] {
+        const auto items =
+            scriptVariant(chrome->property("currentItems")).toList();
+        for (int index = 0; index < items.size(); ++index)
+          if (scriptVariant(items[index]).toMap().value("uno").toString() ==
+              QStringLiteral(".uno:Sidebar"))
+            return index;
+        return -1;
+      };
+      QTRY_VERIFY_WITH_TIMEOUT((entryIndex = sidebarIndex()) >= 0, 2000);
+      menuList->setProperty("currentIndex", entryIndex);
       QVERIFY(QMetaObject::invokeMethod(
           menuList, "positionViewAtIndex", Q_ARG(int, entryIndex),
           Q_ARG(int, 0)));
-      menuList->setProperty("currentIndex", entryIndex);
       QTRY_VERIFY((entry = menuList->property("currentItem")
                               .value<QQuickItem *>()) &&
-                  entry->objectName() == "classic-menu-entry-.uno:Sidebar");
+                  entry->objectName() == "classic-menu-entry-.uno:Sidebar" &&
+                  entry->isVisible());
     };
     auto activate = [&](QQuickItem *entry) {
       QVERIFY(entry);
@@ -1280,7 +1303,7 @@ private slots:
     QTRY_VERIFY((viewMenu = findItem("classic-menu-2")) &&
                 viewMenu->hasActiveFocus());
     QCOMPARE(sidebar->property("deck").toInt(), 3);
-    QTRY_COMPARE(canvas->width(), 960.);
+    QTRY_COMPARE(canvas->width(), 982.);
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
     capture(QString("classic-view-sidebar-open-%1")
@@ -1295,7 +1318,7 @@ private slots:
     activate(entry);
     QTRY_VERIFY(!window->property("inspectorOpen").toBool());
     QCOMPARE(sidebar->property("deck").toInt(), 3);
-    QTRY_COMPARE(canvas->width(), 1220.);
+    QTRY_COMPARE(canvas->width(), 1242.);
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
 

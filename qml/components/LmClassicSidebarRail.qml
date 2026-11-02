@@ -5,7 +5,10 @@ import "../ClassicSidebar.js" as SidebarData
 Rectangle {
     id: root
     objectName: "classicSidebarRail"
-    implicitWidth: 60
+    // Writer's TabBar derives its preferred width from the vertical toolbar
+    // plus the 2 px border on both sides in tabbarcontents.ui.  Keep the
+    // Classic strip content-sized instead of reserving the old fixed 60 px.
+    implicitWidth: buttonSize + 4
     color: LmTheme.surface
     border.color: LmTheme.border
 
