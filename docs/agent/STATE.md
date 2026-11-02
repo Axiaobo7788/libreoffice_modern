@@ -25,9 +25,37 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic content-sized Sidebar rail
+## 最新产品 checkpoint — 官方 View > Sidebar child-window 语义
 
-最新验证应用 source：`344998e3eb2d253e97937ec776d69617d832850d`；最新精确测试 source：
+最新验证应用 source：`cbfcd69483054797e2aba7d937c962dc013bbb02`；最新精确测试 source：
+`cbfcd69483054797e2aba7d937c962dc013bbb02`。Writer 25.8.3.2 的
+`sfx2/source/view/viewfrm.cxx` 由 `ChildWindowExecute` 切换完整 `SID_SIDEBAR` child window，
+`ChildWindowState` 的 checked 状态来自 `HasChildWindow()`；deck 打开/折叠是另一层状态。production
+因此把整个 Sidebar 的 `classicSidebarVisible` 与 deck 的 `inspectorOpen` 分离：默认 collapsed rail
+可见且 View 命令 checked；关闭会同时移除 rail/deck 并释放 canvas 宽度；恢复保留当前 deck 与展开状态。
+Styles/Navigator 直达入口会显式重新显示 Sidebar，不改变任何 Writer/UNO 文档语义。
+
+exact DPR1 / DPR2 相关矩阵各 **9/9 PASS**，覆盖 real View menu mouse/keyboard/check/A11y、
+collapsed/hidden/expanded canvas 几何、Styles、Navigator、View status/ruler 与真实 controlled document；
+各 21 张 PNG、`qmlWarnings=[]`。Shared Core Smoke **11/11 PASS**，构建、privacy 与 `diff --check`
+均 PASS。ignored checkpoint 为
+`.local/classic-sidebar-visibility-checkpoint-cbfcd69/verification.json`。两次未设置 manifest-bound runtime
+的工作树运行、一次旧函数名调用，以及 private-KWin Full Screen 进入后 Exit 合成点击未退出的邻接失败
+均保留为负证据；后者发生在 Sidebar 已正确隐藏之后，未被归因成该 Feature PASS。full registered CTest
+**NOT RUN**；既有 Save As qualification 不冒充本轮结果。所有 GUI 运行使用 test-owned bus/XDG/HOME/profile，
+private-KWin Smoke/邻接运行未启动或观察 Fcitx；host zero-interference 仍 **NOT VERIFIED**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+下一 GUI-first 候选是 rail 顶部当前可见但 disabled 的官方 Sidebar settings 入口：先核对 25.8.3.2
+popup 的真实项目和 docking/close 边界，只实现 Qt 架构能可靠承载的最小普通路径；若只剩 toolkit-specific
+docking 或 Human 产品取舍，则 PARKED 后重新盘点正式 Classic 可见产品面。完整 Sidebar、Classic 与
+Human/固定 Reviewer 视觉验收仍 **PARTIAL / REVIEW_PENDING**。
+
+最新验证记录：`.local/classic-sidebar-visibility-checkpoint-cbfcd69/verification.json`。
+
+## 上一产品 checkpoint — Classic content-sized Sidebar rail
+
+上一验证应用 source：`344998e3eb2d253e97937ec776d69617d832850d`；上一精确测试 source：
 `344998e3eb2d253e97937ec776d69617d832850d`。Writer 25.8.3.2
 `sfx2/source/sidebar/TabBar.cxx` 从垂直 toolbar preferred size 得到 TabBar 默认宽度；
 `sfx2/uiconfig/ui/tabbarcontents.ui` 又在内层箱子两侧各保留 2 px border。production 因此不再
@@ -44,13 +72,7 @@ virtualized menu lookup、stale scene coordinate 命中 File 以及 800→1280 r
 未删除或放宽产品断言。所有 GUI 运行由 harness 拥有 bus/XDG/HOME/profile；Smoke 额外拥有
 private KWin，均未启动/观察 Fcitx。host zero-interference 仍 **NOT VERIFIED**。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-下一 GUI-first READY 先有界核实官方 `View > Sidebar` 在 collapsed rail 可见时的真实 show/hide
-语义，因为当前 Qt 入口只展开/折叠 deck 而 rail 始终可见。只有当 25.8.3.2 实际界面与源码
-同时支持该差异时才修正；若否则返回正式 Classic 可见产品面重新排序。完整 Sidebar/
-Classic 与 Human/固定 Reviewer 视觉验收仍为 **PARTIAL / REVIEW_PENDING**。
-
-最新验证记录：`.local/classic-sidebar-width/checkpoint-344998e/verification.json`。
+上一验证记录：`.local/classic-sidebar-width/checkpoint-344998e/verification.json`。
 
 ## 上一产品 checkpoint — 官方 Insert Table 对话框结构
 

@@ -519,6 +519,23 @@ compiled production smoke **PASS**，DPR2 代表路径 **4/4**、6 captures、�
 实现说明；具体 titlebar/close/Comments rail 证据见下一节。完整 deck-specific toolbar、其它 deck、窄屏
 parity 和 Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
+### Complete Sidebar visibility semantics successor（2026-11-02）
+
+source `cbfcd69483054797e2aba7d937c962dc013bbb02` 修正上述 v1 把 `.uno:Sidebar`
+误当作 deck expanded/collapsed 的历史实现。Writer 25.8.3.2 `SfxViewFrame::ChildWindowExecute`
+切换完整 `SID_SIDEBAR` child window，`ChildWindowState` 的 checked 值来自 `HasChildWindow()`；
+`SID_SIDEBAR_DECK` 另有独立 ShowDeck 路径。Qt 现在同样分离完整 Sidebar visibility 与当前 deck
+expanded state：默认 collapsed rail 存在时 View 项 checked；关闭同时隐藏 rail/deck 并把 1280 px
+canvas 从 1242/982 恢复到 1280；重新显示会保留 deck identity 与展开状态。Styles/Navigator 直达入口
+仍会显示 Sidebar 并展开目标 deck。document epoch、dirty/history 与 native command state不变。
+
+exact DPR1 / DPR2 相关矩阵各 **9/9 PASS**、各 21 captures、`qmlWarnings=[]`，包含 mouse/keyboard、
+Accessible checked、hidden/collapsed/expanded geometry、Styles、Navigator 与相邻 View 工作流；Shared Core
+Smoke **11/11 PASS**。缺少 runtime identity 的工作树打开超时、旧函数名拒绝和 private-KWin Full Screen
+Exit 点击邻接失败均保留；后者没有改变 Sidebar 进入 Full Screen 后正确隐藏的断言，但完整 Full Screen
+synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit pixel parity 与 Human/Reviewer
+验收继续 **PARTIAL / REVIEW_PENDING**。
+
 ### Official expanded Sidebar deck chrome bounded v1（2026-10-26）
 
 source `c1a9a598d297c79bb3eddf087a769abb71ac0e5a` 依据 pinned 25.8.3.2 `Sidebar.xcu`、
