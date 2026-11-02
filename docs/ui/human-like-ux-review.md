@@ -153,6 +153,25 @@ Close 后的 Open 仍为本轮 **NOT RUN**：KDE Open dialog 显示了受控文�
 AT-SPI 没有暴露可可靠匹配的 button identity，driver 在发送猜测坐标或 Tab 之前停止。因此它是
 external-dialog automation boundary，不被改写成产品 Open P1，也不引用历史 Open PASS 冒充本轮结果。
 
+### Classic holistic startup / save journey（2026-11-03）
+
+source `389326c10ef81cd284b1fcccef951155c58fd0df` 的 source-blind private-KWin journey
+`20261103-053613-59ff89d34d` 只通过 production 屏幕、鼠标和键盘连续完成 New、英文输入、文本选区、
+字体/字号、Bold、Undo/Redo、Center、Edit/Insert/Table 菜单、Insert Table、2×2 表格编辑、Save 与 Close。
+受控 ODT SHA256 为 `596da97aca27ba3dd361f5ac54e20e8ccaf2d3e72f828ddd6695c02541a764e0`；本轮没有用内部
+DocumentSession/UNO/LOK 或 Design Lab 捷径，也没有启动或观察 Fcitx。未观察到 P0/P1。
+
+观察封存后确认一个 P2：无文档启动状态仍显示 `Foundation validation`，中央提示使用开发者措辞。
+后继 source `7819e81c9e9c5a90a6f95516a84fd7dc9b05e157` 改为普通用户可理解的 no-document 状态和
+New/Open 行动提示。exact private-KWin production 截图
+`.local/startup-state-task/exact-production/20261103-055312-b23a0351e5/evidence/classic-production-startup.png`
+SHA256 为 `96954229bc840b9e873f1c647762b14bac513ac05d63c077f0d6a195fb8bf2d1`，并由 DPR1/DPR2
+runtime translation / Accessible workflow 各 **3/3 PASS** 支撑。
+
+Close 后的 Open 步骤因 external KDE dialog 没有暴露预期 AT-SPI button identity 而停止。该 driver 边界
+保留为负证据，不推翻历史 Open 产品验证，也不能冒充本轮 reopen/PDF PASS。完整八项 journey 与 Human/
+固定 Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |

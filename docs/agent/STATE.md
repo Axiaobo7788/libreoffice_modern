@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `1b61521d3b017b944aeb81f289fc51e21ea673ce` |
+| origin/main | `2f006aee1af2554069bb2cc6be71b6c9eb0e0db9` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,12 +25,34 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Insert Table Heading / Don't split bounded v1
+## 最新产品 checkpoint — Classic no-document startup copy
 
-最新验证应用 source：`389326c10ef81cd284b1fcccef951155c58fd0df`；测试同步 HEAD：
+最新验证应用 source：`7819e81c9e9c5a90a6f95516a84fd7dc9b05e157`；最新验证记录：
+`.local/startup-state-task/exact-7819e81/verification.json`。source-blind private-KWin production journey
+`20261103-053613-59ff89d34d` 从可见 GUI 连续完成 New、英文输入、字体/字号、Bold、Undo/Redo、Center、
+Edit/Insert/Table 菜单、2×2 表格编辑、Save 与 Close；未观察到 P0/P1。该 journey 同时发现 no-document
+启动页仍向普通用户显示内部阶段词 `Foundation validation`，并以“real LibreOffice rendering”开发说明作为
+中央提示。source `7819e81` 将它们改为 `No document open` 与可操作的“新建 Writer 文档或打开 ODT/DOCX”
+提示，使用正式 Qt `en/zh_CN` translation，并使 `Accessible.name` 跟随可见文本。
+
+exact-source runtime translation workflow 在 DPR1 / DPR2 各 **3/3 PASS**、各三张 PNG、
+`qmlWarnings=[]`；Shared Core Smoke **11/11 PASS**。private-KWin production 启动图
+`classic-production-startup.png` SHA256 为 `96954229…bf2d1`，未观察到裁剪、遮挡或 shell 几何回归。
+首次 targeted invocation 因输出目录缺失未执行，第二次因漏传 manifest-bound runtime 正确失败；负证据继续
+保留。完整注册 CTest **NOT RUN**（Feature blast radius）；native Fcitx **NOT RUN / HUMAN-GATED**，
+`hostZeroInterferenceVerified=false`。同一 source-blind journey 在 Close 后的 KDE Open 对话框因外部 AT-SPI
+button identity 不匹配而停止；这不作为产品 Open 回归，reopen/PDF 也未由本轮证明。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。** 本 Task
+只移除首次启动时用户可见的内部验证措辞，不改变 Writer 文档语义。下一 READY 必须重新从正式可见 Classic
+产品面按 GUI-first 排序；完整 Classic / Writer、Human visual acceptance 与固定 Reviewer 仍未完成。
+
+## 上一产品 checkpoint — Insert Table Heading / Don't split bounded v1
+
+上一验证应用 source：`389326c10ef81cd284b1fcccef951155c58fd0df`；测试同步 HEAD：
 `c3cd9391fa5ae30674b1d4aa0b77d5c83edb1fa0`（仅修复 Zoom 菜单虚拟 delegate 的有界等待，
 不改变应用源码）。
-最新验证记录：`.local/table-options-feature-2026-11-03/exact-389326c/verification.json`。固定 Writer 25.8.3.2
+上一验证记录：`.local/table-options-feature-2026-11-03/exact-389326c/verification.json`。固定 Writer 25.8.3.2
 `swriter.sdi` / `itabenum.hxx` / `instable.cxx` 证明 `.uno:InsertTable` 的 `Flags:long` 以
 `DefaultBorder=0x01` / `Headline=0x02` / `SplitLayout=0x08` 表达结构，且 LOK direct handler 只支持
 一行 repeated heading。production Insert Table 对话框现在使 Heading 和 Don't split 成为真实可用

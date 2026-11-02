@@ -344,6 +344,21 @@ Design Lab is **207/208**, Foundation **29/29**, Writer Formatting **159/159**, 
 suite passes. The first UI run's hard-coded 4-row oracle assumption is preserved as negative evidence;
 the oracle now binds expected dimensions explicitly instead of weakening the product assertion.
 
+### No-document startup copy（2026-11-03）
+
+A private-KWin source-blind production journey found a direct P2 Classic shell defect before any document was
+opened: the status bar exposed the internal phase label `Foundation validation`, while the central prompt described
+“real LibreOffice rendering” instead of an ordinary user action. Source
+`7819e81c9e9c5a90a6f95516a84fd7dc9b05e157` replaces those strings with `No document open` and a concise prompt
+to create a Writer document or open ODT/DOCX. The visible prompt and its Accessible name share the same translated
+text, and English / Simplified Chinese continue through the Qt translation catalogue rather than a bilingual helper.
+
+Exact-source DPR1 and DPR2 runtime-translation workflows each pass **3/3**, produce three PNGs and report
+`qmlWarnings=[]`; Shared Core Smoke passes **11/11**. The verified private-KWin production startup capture has
+SHA256 `96954229bc840b9e873f1c647762b14bac513ac05d63c077f0d6a195fb8bf2d1`. Full registered CTest, Human
+visual acceptance and native Fcitx remain **NOT RUN / HUMAN-GATED**. This bounded copy fix does not claim complete
+Classic parity or change document behavior.
+
 ### Horizontal ruler authoritative tab markers（2026-10-27）
 
 source `54d398aea379c3487db47aecc4fe3fe421469726` closes the observable gap where the
