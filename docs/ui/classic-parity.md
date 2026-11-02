@@ -2861,38 +2861,37 @@ ignored verification 位于
 Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
 Writer 继续 **PARTIAL**。
 
-### Paragraph direct indents — bounded collapsed-paragraph v1（2026-10-21）
+### Paragraph Indents & Spacing — bounded collapsed-paragraph v1（2026-11-02）
 
-固定 LibreOffice `libreoffice-25.8.3.2` 的 `svx.sdi`、`svxitems.sdi`、Writer text shell 与 paragraph
-dialog source 证明：`.uno:LeftRightParaMargin` 使用扁平 `LRSpace.TextLeftMargin`、
-`LRSpace.RightMargin`、`LRSpace.FirstLineIndent` 等 typed 成员；`.uno:ULSpacing` 使用
-`ULSpacing.TopMargin`、`ULSpacing.BottomMargin`、`ULSpacing.ContextMargin` 等成员，直接长度值以
-1/100 mm 进入 UNO boundary。manifest-bound runtime 的真实两段 Writer probe 将 1270/508/635 写成
-0.5/0.2/0.25in，将 423/635 写成 0.1665/0.25in，并由独立 ODF 与 Undo/Redo 复核。Core 对两个真实
-mutation 都回报 `success=false` / `wasModified=false`，因此回执不能单独判断成功。
+固定 LibreOffice `libreoffice-25.8.3.2` 的 `paradialog.ui`、`paraindentspacing.ui` 与 manifest-bound
+runtime 共同确认官方 Paragraph 对话框的 10 页顺序，以及 Indents & Spacing 页的
+`spinED_LEFTINDENT`、`spinED_RIGHTINDENT`、`spinED_FLINEINDENT`、`spinED_TOPDIST`、
+`spinED_BOTTOMDIST` 和 `comboLB_LINEDIST` identity。public LOK 的直接 state blocker 仍成立：
+`LeftRightParaMargin` state 陈旧，`ULSpacing` 不发布 current value，二者的 command-values 为空；Core
+mutation receipt 也可能 `success=false` / `wasModified=false`。因此 source `0f02053` 不再用 raw/typed
+UNO 参数猜当前 state，而是固定打开 native `ParagraphPropertiesDialog`，校验 catalogue/current values，
+通过 native dialog actions 写入、接受，再重新打开原生对话框精确 readback。
 
-原 public LOK state blocker 仍然成立：`LeftRightParaMargin` 只在初始化发布一次陈旧
-`0,0` structured state，`ULSpacing` 没有 state callback，两个 `getCommandValues()` 始终为空。新的决定性
-runtime 证据是：在 collapsed caret 的 ordinary paragraph 上，官方 native
-`ParagraphPropertiesDialog` JSDIALOG 可精确读出 `spinED_LEFTINDENT`、`spinED_RIGHTINDENT`和
-`spinED_FLINEINDENT`。Qt 因此只在这个可验证上下文打开有界对话框；worker 每次先打开并校验
-官方 dialog identity/controls，再以扁平 typed `LRSpace.*` 成员应用三项 indent，最后重新打开
-native dialog 完成精确 readback。
+Qt 对话框显示官方 10 页顺序；仅 Indents & Spacing 页启用，提供三项缩进、段前/段后，以及
+Single、1.15 Lines、1.5 Lines、Double 四个自包含行距。Proportional、At least、Leading、Fixed 仍显示
+native current value，但由于需要第二个值控件只能保留既有 selection，不能在 v1 新设；其余 9 页可见
+disabled。桌面宽度依据实际 10 页内容扩到最多 920 logical px，窄屏仍用横向 Flickable，未改变 canvas
+zoom 或 Writer 几何。官方页签文字保留 LibreOffice 本地化来源；Modern-owned 字段、error 与 Accessible
+文字继续走 Qt translation pipeline。
 
-Session/helper 双层拒绝 raw `.uno:ParagraphDialog` / `.uno:LeftRightParaMargin`，并绑定 document
-epoch、context generation、ticket、readonly、history 与 helper lifecycle。成功路径验证 Undo/Redo、
-dirty、save/reopen；独立 ODF oracle 确认受控 Alpha 段落的 `fo:margin-left`。selection 改变、
-stale/late result、disconnect/restart 与 timeout 全部 fail closed。原 `Format > Paragraph…` 入口已覆盖
-mouse、keyboard、focus、Accessible、readonly 以及中英 runtime retranslation；DPR1/DPR2 代表场景均
-**3/3** 且零 QML warning。
+Session/helper 双层拒绝 raw `.uno:ParagraphDialog` / `.uno:LeftRightParaMargin`，并绑定 document epoch、
+context generation、preparation ticket、readonly、history、dirty 与 helper lifecycle。成功路径验证一次
+Undo/Redo、save/reopen、stale/late、helper crash；独立 ODF oracle 确认 `fo:margin-left`、
+`fo:margin-top`、`fo:margin-bottom` 和 `fo:line-height="200%"`。exact-source production QML DPR1/DPR2
+各 **3/3 PASS**，覆盖 mouse/keyboard/focus/Accessible、readonly 和 en/zh_CN runtime retranslation；
+Writer domain **15/15 PASS**，Paragraph 加相邻 break guard **5/5 PASS**，Shared Core Smoke
+**11/11 PASS**。同一 working candidate 的完整 writer-formatting 为 **159/159 PASS**；提交后没有再
+重复支付 19 分钟完整 suite，不能将 candidate full-suite 结果冒充 exact-source full-suite。
 
-不安全推定 mixed state：任何文本 selection 目前都 fail closed，只接受 collapsed caret。段前/段后
-spacing（`.uno:ULSpacing`）、mixed values 和其它 Paragraph dialog 设置继续 **PARTIAL / PARKED**，不由本
-v1 冒充完成。应用 source `eb7f03a`的 writer-formatting 完整 suite **PASS 1090.56s**；registered
-strong gate 合并结论为 **29/30**，唯一失败是长期 `PARKED/HUMAN` 的 Qt Quick Save As picker。
-Shared Core Smoke **11/11**，隔离 launcher 证明宿主 Fcitx service/PID/current IM 前后不变。最初
-1080 秒 watchdog 于已完成所有 test function 后超时的负证据保留；只将注册的 process timeout
-上调到 1200 秒，没有改变产品 request deadline 或其它 CTest 语义。
+首次原生 action probe 因过严的即时 callback confirmation 失败；相邻 Column/Page Break guard 又因直接打开
+带遗留 lock 的共享 fixture 失败。最终 action 只由 native dialog readback + history fence 确认，break tests
+复制到 test-owned temporary directory；负证据均保留。文本 selection/mixed state、高级行距第二值、其余
+9 页、完整 cross-toolkit visual parity 与 Reviewer/Human acceptance 继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Paste Unformatted Text — bounded clipboard v1（2026-10-17）
 
