@@ -33,6 +33,9 @@ Rectangle {
     property bool documentContextMenu: false
     property bool returnToDocument: false
     property var afterMenuClose: null
+    // Invalidates a deferred focus-loss close when the same Popup instance is
+    // reused for a newer menubar/context-menu open.
+    property int menuOpenGeneration: 0
     property Item tableQuickAnchor
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
@@ -912,7 +915,11 @@ Rectangle {
         currentItems = resolveEntries(items); rootMenuItems = currentItems
         menuTitle = title; rootMenuTitle = title; ancestors = []
         cascadeAncestors = []; menuAnchor = anchor; cascadeAnchor = null
-        referenceMenu.open()
+        ++menuOpenGeneration
+        if (referenceMenu.visible)
+            resetMenuViewport(true)
+        else
+            referenceMenu.open()
     }
     function openTextContextMenu(anchor, position) {
         if (!anchor || !Official.data.textContext) return
@@ -929,7 +936,11 @@ Rectangle {
         cascadeAnchor = null
         menuPosition = mapped
         documentContextMenu = true
-        referenceMenu.open()
+        ++menuOpenGeneration
+        if (referenceMenu.visible)
+            resetMenuViewport(true)
+        else
+            referenceMenu.open()
     }
     function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
@@ -1599,6 +1610,10 @@ Rectangle {
         readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
         property bool restoreAnchorOnClose: true
+        // A newly shown Popup can report a transient focus loss before its
+        // ListView receives focus. Only auto-close a generation that really
+        // owned active focus, otherwise the menu can close on its first frame.
+        property int focusedGeneration: -1
         readonly property var displayItems: cascadeMenu.visible
             ? root.rootMenuItems : root.currentItems
         readonly property bool menuHeaderVisible: !toolbarPresentation
@@ -1655,12 +1670,19 @@ Rectangle {
         onOpened: {
             restoreAnchorOnClose = true
             root.resetMenuViewport(true)
+            if (activeFocus)
+                focusedGeneration = root.menuOpenGeneration
         }
         onActiveFocusChanged: {
-            if (visible && !activeFocus && !cascadeMenu.visible) {
+            if (activeFocus) {
+                focusedGeneration = root.menuOpenGeneration
+            } else if (visible && !cascadeMenu.visible &&
+                       focusedGeneration === root.menuOpenGeneration) {
+                const generation = root.menuOpenGeneration
                 Qt.callLater(() => {
                     if (referenceMenu.visible && !referenceMenu.activeFocus
-                            && !cascadeMenu.visible) {
+                            && !cascadeMenu.visible
+                            && root.menuOpenGeneration === generation) {
                         referenceMenu.restoreAnchorOnClose = false
                         referenceMenu.close()
                     }
@@ -1686,6 +1708,7 @@ Rectangle {
             else if (restoreAnchorOnClose && root.menuAnchor)
                 root.menuAnchor.forceActiveFocus()
             restoreAnchorOnClose = true
+            focusedGeneration = -1
             root.returnToDocument = false
             root.documentContextMenu = false
             if (action) Qt.callLater(action)

@@ -3063,12 +3063,18 @@ private slots:
                      "classic-menu-entry-.uno:SetLanguageSelectionMenu")) &&
                 selectionMenu->isVisible());
     pressRenderedButton(selectionMenu);
-    auto *entries = findItem("classicNestedMenuEntries");
-    auto *englishEntry =
-        findItem("classic-nested-menu-entry-language-Current-English-USA");
-    auto *frenchEntry =
-        findItem("classic-nested-menu-entry-language-Current-French-France");
-    QVERIFY(entries && englishEntry && frenchEntry && frenchEntry->isEnabled());
+    auto *nestedPopup =
+        window->findChild<QObject *>("classicNestedCascadeMenu");
+    QTRY_VERIFY(nestedPopup && nestedPopup->property("visible").toBool());
+    QQuickItem *entries = nullptr;
+    QQuickItem *englishEntry = nullptr;
+    QQuickItem *frenchEntry = nullptr;
+    QTRY_VERIFY((entries = findItem("classicNestedMenuEntries")) &&
+                (englishEntry = findItem(
+                     "classic-nested-menu-entry-language-Current-English-USA")) &&
+                (frenchEntry = findItem(
+                     "classic-nested-menu-entry-language-Current-French-France")) &&
+                frenchEntry->isVisible() && frenchEntry->isEnabled());
     auto *englishAccessible =
         QAccessible::queryAccessibleInterface(englishEntry);
     auto *frenchAccessible = QAccessible::queryAccessibleInterface(frenchEntry);
