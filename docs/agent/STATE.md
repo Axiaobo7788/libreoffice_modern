@@ -25,9 +25,30 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Styles menu Quick Styles
+## 最新产品 checkpoint — Classic text-context Quick Styles
 
-最新验证应用 source：`2341474d7bb6eb32550579e831bba793529f76cc`；最新验证记录：
+最新验证应用 source：`babe10d6d9db1e8d9db6bac11b1406fdb2acc65f`；最新验证记录：
+`.local/classic-context-quick-styles-exact-babe10d/verification.json`。固定 Writer 25.8.3.2
+`text.xml` 在正式文本右键菜单中定义 Character / Paragraph 两个子菜单；固定
+`WriterCommands.xcu` 为其中 5 个 CharacterStyles 与 5 个 ParagraphStyles identity 提供
+typed `StyleApply` TargetURL。production 只为这两个 occurrence 复用既有 native catalogue、typed
+application 与 epoch/context guard；无 typed target 的 `QuotationsParStyle` 仍可见 disabled，
+NumberingStyles 没有被顺带提升。
+
+真实右键 workflow 以 mouse 应用 Heading 2、以 keyboard 应用 Strong Emphasis，并验证 native
+state、focus、Accessible radio semantics、Undo/Redo、dirty、save/reopen 与 readonly。exact HEAD 的
+DPR1 / DPR2 各 **5/5 PASS**、各 11 张 PNG、`qmlWarnings=[]`；reference model **5/5 PASS**；
+Shared Core Smoke **11/11 PASS**。首次运行在 Popup 打开前查找虚拟化 ListView 而安全失败，
+未触发产品动作；修正为等待真实 Popup 后一次通过，负证据保留。完整 CTest **NOT RUN**
+（Feature budget）；native Fcitx **NOT RUN / HUMAN-GATED**。全部 QGui 使用 test-owned
+bus/XDG/HOME/profile，未启动或观察 Fcitx，`hostZeroInterferenceVerified=false`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+该右键可见 workflow 的 bounded v1 已退出；下一 READY 继续从正式 Classic 可见面按用户价值重排。
+
+## 上一产品 checkpoint — Classic Styles menu Quick Styles
+
+上一验证应用 source：`2341474d7bb6eb32550579e831bba793529f76cc`；上一验证记录：
 `.local/classic-quick-styles-exact-2341474/verification.json`。键盘同步测试 source：
 `87a4f4950bf99aded73858d2d398ee0280eede3c`。固定 Writer 25.8.3.2
 `WriterCommands.xcu` 将 Styles 菜单的 9 项 paragraph Quick Styles（含 Horizontal Line）和
@@ -48,7 +69,7 @@ DPR1 / DPR2 相关路径各 **7/7 PASS**、各 8 张 PNG、`qmlWarnings=[]`；�
 HUMAN-GATED**。全部 QGui 使用 test-owned bus/XDG/HOME/profile，未启动或观察 Fcitx，
 `hostZeroInterferenceVerified=false`。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+**当时 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
 该可见 workflow 的 bounded v1 已退出；下一 READY 继续从正式 Classic 可见面按用户价值重排，
 不得由相邻 style/UNO catalogue 自动生成。
 
