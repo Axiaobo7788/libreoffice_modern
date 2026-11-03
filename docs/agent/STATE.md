@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `277d2ad96f6e6647188c9b19b9abafc7d434cf2d` |
+| origin/main | `3b6022e1bc12cb50887726a64195aaf408e07647` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,32 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic View > Toolbars bounded v1
+## 最新产品 checkpoint — Classic View > Show Tracked Changes official alias
 
-最新验证应用 source：`1184215cbdaddcde52145d158341e8ad66f809f1`；最新验证记录：
+最新验证应用 source：`58ec34acef71d03760308d274608fabfca2e155d`；最新验证记录：
+`.local/view-tracked-changes-task/exact-58ec34a/verification.json`。Writer 25.8.3.2
+`WriterCommands.xcu` 明确把 View 菜单的 `.uno:ViewTrackChanges` 以 `TargetURL`
+指向 `.uno:ShowTrackedChanges`。production Classic 现在在原官方 View 位置保留
+`Show Tracked Changes` 标签，并复用已验证 typed/native-backed
+`writer.showTrackedChanges` 的 availability、checked state 与 dispatch；没有新增 raw UNO、
+IPC 或后端能力。原 Edit > Track Changes 和 Track Changes toolbar 路径继续有效。
+
+exact-source DPR1 / DPR2 各 **3/3 PASS**、各 6 captures、`qmlWarnings=[]`，实际 PNG
+已检查菜单层级、官方标签、checked 与生产 surface；mouse / Return、focus、
+Accessible、readonly、dirty/history 不变均通过。同一 native tracked-visibility workflow
+**3/3 PASS**，覆盖 stale/duplicate、save/reopen 与 helper kill/restart；其中预期的 helper kill
+保留 shutdown acknowledgement warning。Shared Core Smoke **11/11 PASS**，application/QML cache
+build **PASS**。所有 QGui 使用 test-owned bus/XDG/HOME/profile；native Fcitx **NOT RUN /
+HUMAN-GATED**，`hostZeroInterferenceVerified=false`。完整 Review / Classic 与 Human/Reviewer 视觉验收
+继续 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+该 GUI-first Task 已退出；下一 READY 必须再从正式 Classic 可见面按用户价值排序，
+不把相邻 View/UNO 命令自动形成 backlog。
+
+## 上一产品 checkpoint — Classic View > Toolbars bounded v1
+
+该 checkpoint 验证应用 source：`1184215cbdaddcde52145d158341e8ad66f809f1`；验证记录：
 `.local/classic-toolbars-task/exact-1184215/verification.json`。官方 25.8.3.2
 `.uno:AvailableToolbars` 现在为三条 Qt 实际拥有的 Writer toolbar 提供 checked submenu：
 `Formatting`、`Standard`、`Track Changes`。条目使用官方 `WriterWindowState.xcu` UIName、

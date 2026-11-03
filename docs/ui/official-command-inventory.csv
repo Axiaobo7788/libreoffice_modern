@@ -155,7 +155,7 @@ menu,/.uno:ViewMenu,13,menuitem,.uno:ShowBoundaries,Show Boundaries,True,,not-im
 menu,/.uno:ViewMenu,14,menuitem,.uno:ShowGraphics,View Images and Charts,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowGraphics"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,15,menuitem,.uno:ShowWhitespace,Show Whitespace,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowWhitespace""}"
 menu,/.uno:ViewMenu,16,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:ViewMenu,17,menuitem,.uno:ViewTrackChanges,Show Tracked Changes,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewTrackChanges"", ""style"": ""text""}"
+menu,/.uno:ViewMenu,17,menuitem,.uno:ViewTrackChanges,Show Tracked Changes,True,writer.showTrackedChanges,connected-targeturl-alias,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewTrackChanges"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,18,menuitem,.uno:ShowAnnotations,Show Comments,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowAnnotations"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,19,menuitem,.uno:ShowResolvedAnnotations,Show resolved comments,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowResolvedAnnotations"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,20,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

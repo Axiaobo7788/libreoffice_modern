@@ -2272,6 +2272,12 @@ focus restore、Accessible checkable/checked/name 均通过。完整 CTest **18/
 各 **3/3**。过滤、多作者、保护/复杂 revision、recording initial state 和完整 Manage dialog 未由本切片完成；
 完整 Review、Classic 与 Writer 继续 **PARTIAL**。
 
+source `58ec34acef71d03760308d274608fabfca2e155d` 进一步根据同版本
+`WriterCommands.xcu` 的 `TargetURL=.uno:ShowTrackedChanges` 把 View > Show Tracked Changes
+原官方别名接入同一 typed action，保留 View 专用标签而不以 toolbar 标签替换。
+DPR1 / DPR2 各 **3/3 PASS**、各 6 captures、`qmlWarnings=[]`；native workflow **3/3 PASS**，
+Shared Core Smoke **11/11 PASS**。该增量只闭合原可见 View 入口，不扩大为完整 Review 完成。
+
 ### Comment edit/reply native contract preflight — 2026-10-15
 
 固定 Writer 25.8.3.2 的 `svx/sdi/svx.sdi` 与 `sw/sdi/swriter.sdi` 分别证明

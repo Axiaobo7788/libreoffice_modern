@@ -90,6 +90,14 @@ changing document dirty/history state. Arbitrary installed toolbars, Configure,
 Restore Visibility, Lock Toolbars, localized upstream metadata loading and
 cross-restart persistence remain outside this bounded slice.
 
+Writer 25.8.3.2 `WriterCommands.xcu` defines the View-menu
+`.uno:ViewTrackChanges` identity with `TargetURL=.uno:ShowTrackedChanges`.
+The Qt menu therefore preserves the official View label, `Show Tracked
+Changes`, while sharing the already verified native-backed checked state and
+typed visibility action used by Edit > Track Changes and the Track Changes
+toolbar. This is a display-surface alias, not a second command or a raw-UNO
+fallback.
+
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre
 clean, modified and feedback assets for the active light or dark palette. The
