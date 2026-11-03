@@ -3528,6 +3528,126 @@ private slots:
     QVERIFY(!session->ready());
     QVERIFY(!commands->get("writer.bold")->enabled);
   }
+  void classicHelpSearchCommandsWorkflow() {
+    const bool previousDevelopmentTools =
+        window->property("developmentToolsVisible").toBool();
+    const bool previousDesignMode = window->property("designMode").toBool();
+    const bool previousScaleMode = window->property("scaleMode").toBool();
+    auto *palette = window->findChild<QObject *>("commandPalette");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(palette && popup);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(palette, "close");
+      QMetaObject::invokeMethod(popup, "close");
+      search->setQuery("");
+      if (session->ready())
+        session->close(true);
+      window->setProperty("developmentToolsVisible", previousDevelopmentTools);
+      window->setProperty("designMode", previousDesignMode);
+      window->setProperty("scaleMode", previousScaleMode);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    if (session->ready())
+      session->close(true);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    QTRY_COMPARE(window->width(), 1280);
+    QTRY_VERIFY(!chrome->property("narrow").toBool());
+    auto *help = findItem("classic-menu-10");
+    QVERIFY(chrome && help && help->isVisible() && help->isEnabled());
+    help->forceActiveFocus();
+    QTRY_VERIFY(help->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Help"));
+    const auto helpItems = scriptVariant(chrome->property("currentItems")).toList();
+    int searchIndex = -1;
+    for (int i = 0; i < helpItems.size(); ++i) {
+      const auto item = helpItems[i].toMap();
+      if (item.value("uno").toString() == ".uno:CommandPopup") {
+        searchIndex = i;
+        QCOMPARE(item.value("label").toString(), QString("Search Commands"));
+        QVERIFY(item.value("registryId").toString().isEmpty());
+        break;
+      }
+    }
+    QVERIFY(searchIndex >= 0);
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->setProperty("currentIndex", searchIndex);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = menuList->property("currentItem")
+                              .value<QQuickItem *>()) &&
+                entry->objectName() ==
+                    "classic-menu-entry-.uno:CommandPopup" &&
+                entry->isVisible() && entry->isEnabled());
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible);
+    QCOMPARE(entryAccessible->text(QAccessible::Name),
+             QString("Search Commands"));
+    capture("classic-help-search-commands-menu");
+    pressRenderedButton(entry);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(palette->property("visible").toBool());
+    auto *field = findItem("paletteSearch");
+    auto *document = findItem("documentView");
+    QVERIFY(field && document);
+    QTRY_VERIFY(field->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!palette->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")),
+                  true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    const bool dirtyBefore = session->dirty();
+    const auto undoBefore = session->undoHistory();
+    const auto redoBefore = session->redoHistory();
+
+    help = findItem("classic-menu-10");
+    QVERIFY(help && help->isVisible() && help->isEnabled());
+    help->forceActiveFocus();
+    QTRY_VERIFY(help->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->setProperty("currentIndex", searchIndex);
+    menuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(palette->property("visible").toBool());
+    QTRY_VERIFY(field->hasActiveFocus());
+    for (char character : QByteArray("select all"))
+      QTest::keyClick(window, character);
+    QTRY_COMPARE(search->rowCount(), 1);
+    const auto *first =
+        search->data(search->index(0, 0), lm::CommandRegistry::CommandRole)
+            .value<lm::Command *>();
+    QVERIFY(first);
+    QCOMPARE(first->id, QString("edit.selectAll"));
+    capture("classic-help-search-commands-palette");
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!palette->property("visible").toBool());
+    QTRY_VERIFY(!triggered.isEmpty());
+    QCOMPARE(triggered.last().first().toString(), QString("edit.selectAll"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(commands->get("edit.copy")->enabled);
+    QCOMPARE(session->dirty(), dirtyBefore);
+    QCOMPARE(session->undoHistory(), undoBefore);
+    QCOMPARE(session->redoHistory(), redoBefore);
+  }
   void classicCompactToolbarGeometry() {
     const bool previousDevelopmentTools =
         window->property("developmentToolsVisible").toBool();

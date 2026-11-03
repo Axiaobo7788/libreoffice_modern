@@ -1524,6 +1524,7 @@ LmApplicationWindow {
                 root.classicSidebarVisible = true
                 root.inspectorOpen = true
             }
+            onCommandPaletteRequested: palette.open()
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
             onRulerVisibilityRequested: root.classicHorizontalRulerVisible = !root.classicHorizontalRulerVisible
             onHorizontalScrollbarVisibilityRequested: root.classicHorizontalScrollbarVisible = !root.classicHorizontalScrollbarVisible
