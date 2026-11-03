@@ -800,18 +800,19 @@ private slots:
       const auto x = button->mapToScene(QPointF()).x();
       QVERIFY(x > previousFamilyX);
       previousFamilyX = x;
-      QCOMPARE(button->isEnabled(), index == 0);
+      const bool implemented = index < 2;
+      QCOMPARE(button->isEnabled(), implemented);
       QCOMPARE(button->property("checked").toBool(), index == 0);
       QVERIFY(button->property("iconSource").toString()
                   .endsWith("/light/style-family-" +
                             familyIds[index].toLower() + ".svg"));
       auto *accessible = QAccessible::queryAccessibleInterface(button);
       QVERIFY(accessible);
-      QCOMPARE(accessible->state().disabled, index != 0);
+      QCOMPARE(accessible->state().disabled, !implemented);
       QCOMPARE(accessible->state().checked, index == 0);
       QCOMPARE(accessible->text(QAccessible::Name),
-               index == 0 ? familyNames[index]
-                          : familyNames[index] + " — not implemented");
+               implemented ? familyNames[index]
+                           : familyNames[index] + " — not implemented");
     }
     QCOMPARE(findItem("classicStylesParagraphFamily"), nullptr);
     capture("classic-sidebar-styles-open");
