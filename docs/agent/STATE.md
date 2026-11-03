@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `d8d345cc613f41869dc68a66261ae751ae4f9836` |
+| origin/main | `963bb652a55c644adad04fccac97b323cec735b8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,10 +25,29 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — desktop text-context side cascade
+## 最新产品 checkpoint — Classic Help > LibreOffice Modern Help
 
-最新验证应用 source：`66036824ee11ddffc34ad6c8d3dbdd5172bf025b`；产品提交：
-`b5ec5b68c697a64cf05bb09fd741e125f861cbbb`；最新验证记录：
+最新验证应用 source：`7e5b94104252e5ae9352ccfad386ff0330c2ef2f`；最新验证记录：
+`.local/classic-help-index-exact-7e5b941/verification.json`。Writer 25.8.3.2 官方
+`sw/uiconfig/swriter/menubar/menubar.xml` 保留 `.uno:HelpIndex` 的原始 Help 菜单身份与顺序；
+Qt 应用层现在从原 Classic 入口打开固定 25.8 Writer 帮助，English 指向
+`en-US/text/swriter/main0000.html`，简体中文指向 `zh-CN/text/swriter/main0000.html`。
+这是应用拥有的外部 URL 路由，不伪造 raw UNO dispatch；系统拒绝打开时使用 Qt i18n
+通知，不改变文档状态。
+
+exact source 的 DPR1 / DPR2 各 **3/3 PASS**，各 3 张 PNG，`qmlWarnings=[]`；覆盖英文鼠标、
+中文键盘、无文档与只读文档，并验证完整 URL、焦点/Accessible enabled、popup 关闭、
+epoch、dirty、Undo/Redo 与原文件字节不变。两次 exact run 均由 private offscreen harness
+拥有 bus/XDG/HOME/profile，未启动或观察 Fcitx，所有 owned process 已清理。首次 working-tree
+调用因 Qt Test 输出目录尚未创建而在进入测试前失败，负证据保留；建目录后通过。
+完整 Help 菜单、Classic 视觉一致性和外部 Reviewer/Human 验收继续 **PARTIAL /
+REVIEW_PENDING**。本次因 Human 停电前明确要求，在保存 checkpoint、远端同步和本轮进程清理后
+停止，不重排下一任务。
+
+## 上一产品 checkpoint — desktop text-context side cascade
+
+上一验证应用 source：`66036824ee11ddffc34ad6c8d3dbdd5172bf025b`；产品提交：
+`b5ec5b68c697a64cf05bb09fd741e125f861cbbb`；上一验证记录：
 `.local/classic-context-side-cascade-exact-6603682/verification.json`。固定 Writer 25.8.3.2
 `text.xml` 的 Character、Paragraph、Paste Special 等桌面子菜单现在复用已验证的 Classic
 side-cascade 表现：父菜单保持可见，150 ms hover 不抢键盘焦点，Right / Left / Escape 保持逐层
