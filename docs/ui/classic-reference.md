@@ -52,9 +52,12 @@ desktop root submenu opens or replaces its side child after 150 ms, while hover 
 enabled row closes the old child after the same delay. Click/keyboard activation cancels the pending
 timer. Source `1d30a4c` applies the same recursive contract to one additional side child: the real
 `Insert > Media > Scan` path keeps all three popup levels visible, restores the precise parent anchor
-on Left/Escape and closes the whole stack on an outside press. A third child and beyond still use the
-bounded Back/title fallback; this does not establish arbitrary-depth behavior or cross-toolkit visual
-parity.
+on Left/Escape and closes the whole stack on an outside press. Source `b5ec5b6` applies those same
+first- and second-child desktop cascade rules to the official Writer text-context root: hover retains
+parent focus, keyboard Right/Left/Escape traverses one level at a time, the parent stays visible, and
+the 310 logical-pixel context width keeps labels and shortcuts readable. The 390-pixel narrow surface
+still uses the bounded Back/title fallback. A third child and beyond also retain that fallback; this
+does not establish arbitrary-depth behavior or cross-toolkit visual parity.
 
 The official View > Zoom submenu now connects 50%, 75%, 100%, 150%, 200% and
 Page Width to the real Qt document viewport. The status bar exposes the same

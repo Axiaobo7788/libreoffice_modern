@@ -4130,3 +4130,27 @@ reference 4/4、Shared Core Smoke **11/11 PASS**。证据：
 
 该结果只闭合可见路径反馈；跨 toolkit 主观颜色验收、完整菜单状态和整体 Classic 仍为
 **PARTIAL / REVIEW_PENDING**。
+
+## Classic desktop text-context side cascade — 2026-11-03
+
+固定 Writer 25.8.3.2 `text.xml` 的 Character、Paragraph 与 Paste Special 是正式桌面右键子菜单；
+同版本 `MouseSettings::mnMenuDelay=150` / `MenuFloatingWindow` 已固定菜单 hover 与逐层返回合同。
+source `b5ec5b68c697a64cf05bb09fd741e125f861cbbb` 让 desktop text-context root 复用既有
+menubar first/second side cascade：父层持续可见，hover 延迟打开且不抢 keyboard focus，普通父行延迟
+关闭 child，Right / Left / Escape 逐层打开/返回；310 logical px 保留完整标签和快捷键。390 px phone
+继续用 Back/title page；官方 occurrence、命令顺序、Registry authority 与 dispatch 均未改变。
+
+强门还暴露两个相邻真实缺陷：`babe10d` 的 Styles menu test 将当前 `ListView` 留为空指针；About 在
+先前文档已经关闭时把 `DocumentSession` 保留的诊断 runtime identity 显示成活动 engine。source
+`0e0b1969d0544a4ef6f47b5fed819d1b09f0121b` 恢复真实渲染列表查找；source
+`66036824ee11ddffc34ad6c8d3dbdd5172bf025b` 只在 document ready 时向 About 暴露 runtime identity，
+并用 open → close → no-document About 覆盖缓存边界，未清空底层诊断值。
+
+exact source 的 DPR1 / DPR2 相关路径各 **10/10 PASS**、各 20 captures、`qmlWarnings=[]`；完整
+Design Lab **214 PASS / 1 known Save As failure / 1 expected fullscreen skip**、922 captures、
+`qmlWarnings=[]`；Shared Core Smoke **11/11 PASS**。产品 source `b5ec5b6` 的同批 Foundation Safety
+**29/29**、Logic Hardening **79/79** 通过。此前 720 秒 timeout、Styles/About/Save As 失败、三次错误
+focus 假设与一次补测编译失败均保留为负证据。索引：
+`.local/classic-context-side-cascade-exact-6603682/verification.json`。native Fcitx **NOT RUN /
+HUMAN-GATED**；完整 arbitrary-depth context cascade、跨 toolkit 视觉验收和整体 Classic 仍为
+**PARTIAL / REVIEW_PENDING**。

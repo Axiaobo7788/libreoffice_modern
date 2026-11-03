@@ -25,7 +25,34 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic text-context Quick Styles
+## 最新产品 checkpoint — desktop text-context side cascade
+
+最新验证应用 source：`66036824ee11ddffc34ad6c8d3dbdd5172bf025b`；产品提交：
+`b5ec5b68c697a64cf05bb09fd741e125f861cbbb`；验证索引：
+`.local/classic-context-side-cascade-exact-6603682/verification.json`。固定 Writer 25.8.3.2
+`text.xml` 的 Character、Paragraph、Paste Special 等桌面子菜单现在复用已验证的 Classic
+side-cascade 表现：父菜单保持可见，150 ms hover 不抢键盘焦点，Right / Left / Escape 保持逐层
+打开与返回；310 logical px 文本上下文宽度保留完整标签和快捷键。390 px 窄屏仍使用原 Back/title
+fallback；命令顺序、Registry、enabled/checked authority 和 dispatch 没有改变。
+
+强验证先真实暴露 `babe10d` 遗留的空 Styles `ListView` 测试定位，以及 About 在关闭文档后把缓存
+runtime identity 显示成活动 Writer engine 的顺序依赖错误。source `0e0b196` 恢复当前渲染菜单列表；
+source `6603682` 保留底层诊断 identity，但只在 document ready 时向 About 展示，并以先打开/关闭受控
+文档的回归覆盖该边界。exact source 的 DPR1 / DPR2 相关矩阵各 **10/10 PASS**、各 20 张 PNG、
+`qmlWarnings=[]`；完整 Design Lab **214 PASS / 1 known Save As failure / 1 expected fullscreen skip**、
+922 张 PNG、`qmlWarnings=[]`；Shared Core Smoke **11/11 PASS**。此前 720 秒 run 的 Styles/About/
+Save As 失败与 timeout、三次错误 focus 测试假设、首次 About 补测编译失败均作为负证据保留。
+Foundation Safety **29/29**、Logic Hardening **79/79** 属于产品 source `b5ec5b6` 的同批强门；
+后续 About 变更只触及应用呈现层并由 exact full Design Lab / Core Smoke 覆盖。native Fcitx
+**NOT RUN / HUMAN-GATED**；全部 GUI 使用 test-owned bus/XDG/HOME/profile，未启动或观察 Fcitx，
+`hostZeroInterferenceVerified=false`。
+
+固定外部 Reviewer 在证据发送前发生 Chrome debugger detach，实际没有发送文字或附件；状态保持
+**REVIEW_PENDING**，不能声称独立视觉复审。当前 Active Milestone 仍为
+**Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）**；该结构切片已退出，
+下一 READY 必须重新从正式 Classic 可见面按用户价值排序。
+
+## 上一产品 checkpoint — Classic text-context Quick Styles
 
 最新验证应用 source：`babe10d6d9db1e8d9db6bac11b1406fdb2acc65f`；最新验证记录：
 `.local/classic-context-quick-styles-exact-babe10d/verification.json`。固定 Writer 25.8.3.2
