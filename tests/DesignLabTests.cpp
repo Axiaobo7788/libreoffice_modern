@@ -4077,6 +4077,23 @@ private slots:
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
 
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("readonly multi-page.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    // Seed the manifest-bound runtime identity, then close the document.  The
+    // session keeps that identity for diagnostics; the no-document About
+    // surface must not mistake the cached value for an active Writer engine.
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(!session->runtimeVersion().isEmpty());
+    session->close(true);
+    QTRY_VERIFY(!session->ready());
+    QVERIFY(!session->runtimeVersion().isEmpty());
+
     const auto openAbout = [&](bool keyboardActivation) {
       auto *help = findItem("classic-menu-10");
       QVERIFY(help && help->isVisible() && help->isEnabled());
@@ -4184,13 +4201,6 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QVERIFY(uiLanguage->setLocale("en"));
 
-    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
-                            .dir()
-                            .filePath("readonly multi-page.odt");
-    const auto bytes = [](const QString &path) {
-      QFile file(path);
-      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-    };
     const auto originalBytes = bytes(source);
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);

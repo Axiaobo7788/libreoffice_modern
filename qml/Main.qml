@@ -4348,7 +4348,12 @@ LmApplicationWindow {
         productDisplayName: Qt.application.displayName.length > 0
             ? Qt.application.displayName : "LibreOffice Modern"
         applicationVersion: Qt.application.version
-        writerRuntimeVersion: documentSession.runtimeVersion
+        // Runtime identity belongs to the current document session.  The
+        // session deliberately retains the last manifest identity across a
+        // close for diagnostics, but About must not present that cached value
+        // as an active Writer engine when no document is open.
+        writerRuntimeVersion: documentSession.ready
+            ? documentSession.runtimeVersion : ""
         interfaceLocale: uiLanguage.locale
         onClosed: {
             if (documentSession.ready && !root.designMode && !root.scaleMode)
