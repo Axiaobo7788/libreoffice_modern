@@ -261,6 +261,7 @@ Rectangle {
     signal characterStyleRequested(string styleName)
     signal navigatorRequested()
     signal commandPaletteRequested()
+    signal helpRequested()
     signal aboutRequested()
     signal statusBarVisibilityRequested()
     signal rulerVisibilityRequested()
@@ -1043,7 +1044,7 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
@@ -1250,6 +1251,15 @@ Rectangle {
                 return
             }
             afterMenuClose = function() { root.fullScreenRequested() }
+            referenceMenu.close()
+            return
+        }
+        if (entry.uno === ".uno:HelpIndex") {
+            if (!referenceMenu.visible) {
+                helpRequested()
+                return
+            }
+            afterMenuClose = function() { root.helpRequested() }
             referenceMenu.close()
             return
         }

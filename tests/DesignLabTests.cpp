@@ -4049,6 +4049,130 @@ private slots:
     QCOMPARE(session->undoHistory(), undoBefore);
     QCOMPARE(session->redoHistory(), redoBefore);
   }
+  void classicHelpIndexWorkflow() {
+    const bool previousDevelopmentTools =
+        window->property("developmentToolsVisible").toBool();
+    const bool previousDesignMode = window->property("designMode").toBool();
+    const bool previousScaleMode = window->property("scaleMode").toBool();
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(popup);
+    DesignExternalUrlCapture openedUrls;
+    QDesktopServices::setUrlHandler("https", &openedUrls, "capture");
+    auto cleanup = qScopeGuard([&] {
+      QDesktopServices::unsetUrlHandler("https");
+      QMetaObject::invokeMethod(popup, "close");
+      if (session->ready())
+        session->close(true);
+      window->setProperty("developmentToolsVisible", previousDevelopmentTools);
+      window->setProperty("designMode", previousDesignMode);
+      window->setProperty("scaleMode", previousScaleMode);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    if (session->ready())
+      session->close(true);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+
+    const auto activateHelp = [&](const QString &locale,
+                                  const QUrl &expected,
+                                  bool keyboardActivation,
+                                  const QString &captureName) {
+      QVERIFY(uiLanguage->setLocale(locale));
+      auto *help = findItem("classic-menu-10");
+      QVERIFY(help && help->isVisible() && help->isEnabled());
+      help->forceActiveFocus();
+      QTRY_VERIFY(help->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *chrome = findItem("classicChrome");
+      auto *menuList = findItem("classicMenuEntries");
+      QVERIFY(chrome && menuList);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   locale == "zh_CN" ? QString::fromUtf8("帮助")
+                                      : QString("Help"));
+      const auto helpItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int helpIndex = -1;
+      for (int index = 0; index < helpItems.size(); ++index)
+        if (helpItems[index].toMap().value("uno").toString() ==
+            ".uno:HelpIndex") {
+          helpIndex = index;
+          break;
+        }
+      QVERIFY(helpIndex >= 0);
+      menuList->setProperty("currentIndex", helpIndex);
+      QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                        Q_ARG(int, helpIndex), Q_ARG(int, 0)));
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = menuList->property("currentItem")
+                               .value<QQuickItem *>()) &&
+                  entry->objectName() ==
+                      "classic-menu-entry-.uno:HelpIndex" &&
+                  entry->isVisible() && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QVERIFY(!accessible->text(QAccessible::Name)
+                   .contains("not implemented", Qt::CaseInsensitive));
+      capture(captureName);
+      const auto before = openedUrls.urls.size();
+      if (keyboardActivation) {
+        menuList->forceActiveFocus();
+        QTRY_VERIFY(menuList->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(entry);
+      }
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      QTRY_COMPARE(openedUrls.urls.size(), before + 1);
+      QCOMPARE(openedUrls.urls.last(), expected);
+      QCOMPARE(window->property("applicationError").toString(), QString());
+    };
+
+    activateHelp("en",
+                 QUrl("https://help.libreoffice.org/25.8/en-US/text/swriter/"
+                      "main0000.html"),
+                 false, "classic-help-index-en");
+    if (QTest::currentTestFailed())
+      return;
+    activateHelp("zh_CN",
+                 QUrl("https://help.libreoffice.org/25.8/zh-CN/text/swriter/"
+                      "main0000.html"),
+                 true, "classic-help-index-zh");
+    if (QTest::currentTestFailed())
+      return;
+
+    QVERIFY(uiLanguage->setLocale("en"));
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("readonly multi-page.odt");
+    QFile sourceFile(source);
+    QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+    const auto originalBytes = sourceFile.readAll();
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    const auto epoch = session->documentEpoch();
+    const auto undoBefore = session->undoHistory();
+    const auto redoBefore = session->redoHistory();
+    activateHelp("en",
+                 QUrl("https://help.libreoffice.org/25.8/en-US/text/swriter/"
+                      "main0000.html"),
+                 true, "classic-help-index-readonly");
+    if (QTest::currentTestFailed())
+      return;
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(session->ready() && session->readOnly() && !session->dirty());
+    QCOMPARE(session->undoHistory(), undoBefore);
+    QCOMPARE(session->redoHistory(), redoBefore);
+    sourceFile.close();
+    QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+    QCOMPARE(sourceFile.readAll(), originalBytes);
+  }
   void classicAboutDialogWorkflow() {
     const bool previousDevelopmentTools =
         window->property("developmentToolsVisible").toBool();

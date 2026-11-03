@@ -3012,6 +3012,11 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>Main</name>
     <message>
+        <location filename="../qml/Main.qml" line="194"/>
+        <source>Could not open LibreOffice Writer Help.</source>
+        <translation>无法打开 LibreOffice Writer 帮助。</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="24"/>
         <source>LibreOffice Modern Writer</source>
         <translation>LibreOffice Modern Writer</translation>

@@ -57,6 +57,7 @@ LmApplicationWindow {
     property bool waitingForSave: false
     property bool allowWindowClose: false
     property string protectionError: ""
+    property string applicationError: ""
     property double pendingNewFocusEpoch: -1
     property QtObject saveAsDialog: null
     property QtObject saveCopyDialog: null
@@ -179,6 +180,14 @@ LmApplicationWindow {
         // document; its query remains owned by the existing model.
         findBar.visible = false
         root.showFullScreen()
+    }
+    function openClassicWriterHelp() {
+        root.applicationError = ""
+        const locale = uiLanguage.simplifiedChinese ? "zh-CN" : "en-US"
+        const target = "https://help.libreoffice.org/25.8/" + locale
+                     + "/text/swriter/main0000.html"
+        if (!Qt.openUrlExternally(target))
+            root.applicationError = qsTr("Could not open LibreOffice Writer Help.")
     }
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
@@ -1531,6 +1540,7 @@ LmApplicationWindow {
                 root.classicSidebarVisible = true
                 root.inspectorOpen = true
             }
+            onHelpRequested: root.openClassicWriterHelp()
             onAboutRequested: classicAboutDialog.open()
             onCommandPaletteRequested: palette.open()
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
@@ -1591,11 +1601,14 @@ LmApplicationWindow {
             objectName: "documentErrorNotice"; Layout.fillWidth: true; Layout.leftMargin: LmTheme.pageMargin; Layout.rightMargin: LmTheme.pageMargin
             visible: !root.classicFullScreen
                      && (documentSession.error !== ""
+                         || root.applicationError !== ""
                          || (documentSession.ready
                              && (root.copyNotice !== ""
                                  || root.exportNotice !== "")))
-            text: documentSession.error || root.copyNotice || root.exportNotice
-            severity: documentSession.error ? documentSession.errorSeverity : "success"
+            text: documentSession.error || root.applicationError
+                  || root.copyNotice || root.exportNotice
+            severity: documentSession.error ? documentSession.errorSeverity
+                    : root.applicationError ? "error" : "success"
         }
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0; visible: !root.scaleMode && !root.designMode
