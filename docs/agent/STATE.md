@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `3b6022e1bc12cb50887726a64195aaf408e07647` |
+| origin/main | `39cc8780b7447bf1bf18e240e4de678b982cb05d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,28 +25,43 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Help > Search Commands
+## 最新产品 checkpoint — Classic `%PRODUCTNAME` presentation expansion
 
-最新验证应用 source：`16f8636abc8a618ff9250314ced8fec5191dbbb6`；最新验证记录：
-`.local/search-commands-task/exact-16f8636/verification.json`。Writer 25.8.3.2
-`sw/uiconfig/swriter/menubar/menubar.xml` 在 Help 菜单的原顺序 4 提供 `.uno:CommandPopup` /
-`Search Commands`。production Classic 现在保留该官方 identity 与位置，并打开已有的
-Qt `LmCommandPalette` / `CommandSearchModel` / `CommandRegistry` 工作流；没有伪造
-UNO `CommandPopup` 后端。
+最新验证应用 source：`bbd379a1fa63587d0ecbaba745097e6cf8e9cb05`；最新验证记录：
+`.local/product-name-task/exact-bbd379a/verification.json`。Writer 25.8.3.2 在官方 Help
+标签中保留 `%PRODUCTNAME`，`officecfg/registry/data/org/openoffice/Setup.xcu`
+又证明产品名属于 runtime configuration。production Classic 因此不修改
+`ClassicReference.js` 或 official command inventory，而只在 Qt presentation boundary 用
+`QGuiApplication::applicationDisplayName()` 将令牌展开为 `LibreOffice Modern`。Help 菜单
+现显示 `LibreOffice Modern Help` 和 `About LibreOffice Modern`；两个未实现动作
+继续 disabled，Accessible name 同步展开并保留 `not implemented` 语义。
 
-exact-source DPR1 相关工作流 **4/4 PASS**，DPR2 单函数 **3/3 PASS WITH
-QUALIFICATION**；实际 1280×800 / 2560×1600 PNG 已检查原 Help 层级、菜单行、
-Command palette 输入框、唯一 `Select All` 结果与快捷键，未观察到裁剪或越界。
-mouse 菜单行、keyboard 菜单行、focus restore、Accessible name、真实 Registry dispatch
-以及 dirty / Undo / Redo 不变都通过。Shared Core Smoke **11/11 PASS**。DPR2
-稳定复现既有 `DelegateModel::cancel: index out range 15 7` warning，故不声称 warning-free；
-完整 CTest 与 native Fcitx **NOT RUN / HUMAN-GATED**。所有 QGui 均使用 test-owned
-bus/XDG/HOME/profile，没有启动或观察 Fcitx；`hostZeroInterferenceVerified=false`。
+exact-source DPR1 / DPR2 相关工作流各 **3/3 PASS**，各 3 张 PNG，
+`qmlWarnings=[]`；1280×800 / 2560×1600 实图已检查两个完整标签、焦点选中与
+裁剪边界。DPR2 仍复现既有 `DelegateModel::cancel: index out range 15 7`
+raw warning，故不声称 warning-free。排除且仅排除 Human-gated native Fcitx 的完整
+registered gate 为 **36/37 suites**；Design Lab **209 PASS / 1 known Save As failure /
+1 intended skip**，新 workflow 在完整矩阵内 PASS。既有 Qt Quick Save As post-Ready
+picker 失败没有 retry、skip 或放宽断言。所有 QGui 均使用 test-owned
+bus/XDG/HOME/profile，没有启动或观察 Fcitx；native Fcitx **NOT RUN /
+HUMAN-GATED**，`hostZeroInterferenceVerified=false`。
 
 **当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-该有界入口已退出。实际 Help PNG 又暴露 `%PRODUCTNAME Help` / `About %PRODUCTNAME`
-仍未做产品名令牌替换，是下一个官方可见面的 machine-actionable READY；
-完整 Help / Classic 与 Human/固定 Reviewer 验收继续 **PARTIAL / REVIEW_PENDING**。
+产品名令牌可见断点已退出，但 Help Index / About 仍未实现，完整 Help /
+Classic 与 Human/固定 Reviewer 验收仍为 **PARTIAL / REVIEW_PENDING**。下一 READY
+必须重新从正式 Classic 可见面按 GUI-first 与用户价值排序，不从隐藏
+UNO/LOK 清单生成。
+
+## 上一产品 checkpoint — Classic Help > Search Commands
+
+该 checkpoint 验证应用 source：`16f8636abc8a618ff9250314ced8fec5191dbbb6`；验证记录：
+`.local/search-commands-task/exact-16f8636/verification.json`。Writer 25.8.3.2
+`sw/uiconfig/swriter/menubar/menubar.xml` 在 Help 菜单的原顺序 4 提供 `.uno:CommandPopup` /
+`Search Commands`。production Classic 保留该官方 identity 与位置，并打开已有的
+Qt `LmCommandPalette` / `CommandSearchModel` / `CommandRegistry` 工作流；没有伪造
+UNO `CommandPopup` 后端。exact-source DPR1 **4/4 PASS**，DPR2 **3/3 PASS WITH
+QUALIFICATION**，Shared Core Smoke **11/11 PASS**；DPR2 保留既有
+`DelegateModel::cancel` warning。
 
 ## 上一产品 checkpoint — Classic View > Show Tracked Changes official alias
 

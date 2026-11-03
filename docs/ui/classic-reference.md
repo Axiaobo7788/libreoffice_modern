@@ -103,8 +103,12 @@ original order 4. Source `16f8636` connects that visible identity to the
 existing Qt command palette, whose results and activation continue through
 `CommandSearchModel` and `CommandRegistry`. This is an application-owned
 surface adapter, not a claim that the LibreOffice UNO popup was embedded or
-that every Help item works. The visible `%PRODUCTNAME` tokens in the remaining
-Help labels are a confirmed open parity gap.
+that every Help item works. Source `bbd379a` preserves the pinned reference
+labels `%PRODUCTNAME Help` and `About %PRODUCTNAME`, matching Writer's runtime
+configuration-token model, and expands the token only at the Qt presentation
+boundary from `QGuiApplication::applicationDisplayName()`. The visible labels
+therefore use `LibreOffice Modern` without changing official source identity;
+both still-disabled actions remain explicitly not implemented.
 
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre

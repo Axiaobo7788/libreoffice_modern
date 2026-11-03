@@ -2291,8 +2291,26 @@ exact-source DPR1 相关 mouse/keyboard/focus 工作流 **4/4 PASS**；DPR2 单�
 `Select All` 唯一结果与 `Ctrl+A`；真实 Registry dispatch 后文档恢复焦点，dirty 与
 Undo/Redo history 不变。Shared Core Smoke **11/11 PASS**。DPR2 稳定复现既有
 `DelegateModel::cancel: index out range 15 7` warning，故保留负证据且不声称
-warning-free。完整 Help 功能、`%PRODUCTNAME` 令牌替换、Classic 与 Human/Reviewer
-验收继续 **PARTIAL / REVIEW_PENDING**。
+warning-free。完整 Help 功能、Classic 与 Human/Reviewer 验收继续
+**PARTIAL / REVIEW_PENDING**。
+
+### Classic `%PRODUCTNAME` presentation expansion — bounded parity v1（2026-11-03）
+
+Writer 25.8.3.2 的 Help source 标签保留 `%PRODUCTNAME`，同版本
+`officecfg/registry/data/org/openoffice/Setup.xcu` 把 product name 定义为 runtime
+configuration value。source `bbd379a1fa63587d0ecbaba745097e6cf8e9cb05` 因此不改写
+`ClassicReference.js` 或 `official-command-inventory.csv`，只在 Classic 展示边界从
+`QGuiApplication::applicationDisplayName()` 展开令牌。生产界面现显示
+`LibreOffice Modern Help` / `About LibreOffice Modern`，Accessible name 同步更新；两个
+动作继续 disabled 且明确标识 `not implemented`，未伪造帮助或 About 功能。
+
+exact-source DPR1 / DPR2 各 **3/3 PASS**、各 3 张 PNG、`qmlWarnings=[]`；实际
+1280×800 / 2560×1600 截图中两个完整标签可读且未裁剪。DPR2 保留既有
+`DelegateModel::cancel` raw warning。排除 Human-gated native Fcitx 的完整 registered
+gate 为 **36/37 suites**；Design Lab **209 PASS / 1 known Save As failure / 1 intended
+skip**，新 workflow 在完整矩阵内 PASS。该结论不声称 warning-free、完整 Help、
+无条件 CTest 全绿或 Human/Reviewer 验收。ignored 索引位于
+`.local/product-name-task/exact-bbd379a/verification.json`。
 
 ### Comment edit/reply native contract preflight — 2026-10-15
 
