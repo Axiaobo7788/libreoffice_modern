@@ -1422,10 +1422,11 @@ private slots:
     auto *chrome = findItem("classicChrome");
     auto *document = findItem("documentView");
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     auto *menuList = findItem("classicMenuEntries");
     auto *paragraphCommand = commands->get("writer.paragraphStyle");
     auto *characterCommand = commands->get("writer.characterStyle");
-    QVERIFY(chrome && document && popup && paragraphCommand &&
+    QVERIFY(chrome && document && popup && cascade && paragraphCommand &&
             characterCommand);
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
@@ -1470,7 +1471,11 @@ private slots:
       selectEntry(parentUno, parent);
       QVERIFY(parent->isEnabled());
       pressRenderedButton(parent);
-      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_VERIFY(popup->property("visible").toBool() &&
+                  cascade->property("visible").toBool());
+      menuList = cascade->findChild<QQuickItem *>(
+          "classicMenuEntries", Qt::FindChildrenRecursively);
+      QVERIFY(menuList && menuList->isVisible());
       selectEntry(childUno, entry);
     };
 
@@ -4487,9 +4492,10 @@ private slots:
         window->findChild<lm::ModernDocumentView *>("documentView");
     auto *chrome = findItem("classicChrome");
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     auto *list = window->findChild<QQuickItem *>("classicMenuEntries");
     auto *header = window->findChild<QQuickItem *>("classicMenuHeader");
-    QVERIFY(document && chrome && popup && list && header);
+    QVERIFY(document && chrome && popup && cascade && list && header);
     auto cleanup = qScopeGuard([&] {
       QMetaObject::invokeMethod(popup, "close");
       if (session->ready())
@@ -4567,15 +4573,63 @@ private slots:
              QString("Page Style... — not implemented"));
     capture("classic-text-context-empty-light");
 
-    pressRenderedButton(pasteSpecial);
-    QTRY_VERIFY(popup->property("visible").toBool() && header->isVisible());
+    QTest::mouseMove(window, pasteSpecial->mapToScene(
+                                 QPointF(pasteSpecial->width() / 2,
+                                         pasteSpecial->height() / 2))
+                                 .toPoint());
+    QTest::qWait(75);
+    QVERIFY(!cascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(popup->property("visible").toBool() &&
+                                 cascade->property("visible").toBool(),
+                             500);
+    QVERIFY(!header->isVisible());
     QCOMPARE(sequence(),
              QStringList({".uno:PasteUnformatted", ".uno:PasteSpecial"}));
+    auto *cascadeList = cascade->findChild<QQuickItem *>(
+        "classicMenuEntries", Qt::FindChildrenRecursively);
+    QVERIFY(cascadeList && cascadeList->isVisible());
+    QCOMPARE(cascadeList->property("count").toInt(), 2);
     auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted");
     auto *generic = findItem("classic-menu-entry-.uno:PasteSpecial");
     QVERIFY(plain && plain->isVisible() && plain->isEnabled());
     QVERIFY(generic && generic->isVisible() && !generic->isEnabled());
     capture("classic-text-context-paste-special");
+    // Hover follows the official non-focus-stealing path. Moving to an
+    // ordinary parent row closes the child after the same menu delay.
+    QTest::mouseMove(window, paste->mapToScene(
+                                 QPointF(paste->width() / 2,
+                                         paste->height() / 2))
+                                 .toPoint());
+    QTest::qWait(75);
+    QVERIFY(cascade->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!cascade->property("visible").toBool() &&
+                                 popup->property("visible").toBool(),
+                             500);
+    // Left/Escape close only the child side cascade and restore the parent
+    // row; a second Escape dismisses the complete context menu.  This is the
+    // desktop Classic hierarchy, not an application-specific Back page.
+    list = window->findChild<QQuickItem *>("classicMenuEntries");
+    QVERIFY(list && list->isVisible());
+    list->setProperty("currentIndex", 1);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    cascadeList = cascade->findChild<QQuickItem *>(
+        "classicMenuEntries", Qt::FindChildrenRecursively);
+    QVERIFY(cascadeList && cascadeList->isVisible());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                popup->property("visible").toBool());
+    QTRY_VERIFY(pasteSpecial->hasActiveFocus());
+    list->setProperty("currentIndex", 1);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                popup->property("visible").toBool());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
@@ -4609,6 +4663,13 @@ private slots:
                 popup->property("height").toReal() <=
                 window->height() - 12);
     capture("classic-text-context-phone-dark");
+    QTRY_VERIFY((pasteSpecial = findItem(
+                     "classic-menu-entry-.uno:PasteSpecialMenu")) &&
+                pasteSpecial->isVisible());
+    pressRenderedButton(pasteSpecial);
+    QTRY_VERIFY(popup->property("visible").toBool() && header->isVisible());
+    QVERIFY(!cascade->property("visible").toBool());
+    capture("classic-text-context-phone-submenu-dark");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(document->hasActiveFocus());
   }

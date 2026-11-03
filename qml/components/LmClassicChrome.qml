@@ -70,6 +70,13 @@ Rectangle {
     readonly property bool currentMenuIsDesktopMenubarRoot: ancestors.length === 0
         && menuAnchor
         && /^classic-menu-[0-9]+$/.test(menuAnchor.objectName)
+    // Writer desktop context menus use the same side-cascade presentation as
+    // menubar submenus.  Keep the narrow/mobile Back-page fallback, but do
+    // not replace a desktop context root with an application-style titled
+    // page when an official submenu opens.
+    readonly property bool currentMenuUsesSideCascade:
+        currentMenuIsDesktopMenubarRoot
+        || (documentContextMenu && ancestors.length === 0 && !narrow)
     //: LibreOffice-originated top-level labels; temporary compatibility
     //: translations pending authoritative upstream-localized metadata.
     property var menuNames: [
@@ -201,7 +208,7 @@ Rectangle {
             root.pendingDesktopHoverEntry = null
             root.pendingDesktopHoverAnchor = null
             if (!entry || !anchor || !anchor.hovered || !anchor.enabled
-                    || !root.currentMenuIsDesktopMenubarRoot
+                    || !root.currentMenuUsesSideCascade
                     || !referenceMenu.visible)
                 return
             if (entry.children)
@@ -223,7 +230,7 @@ Rectangle {
             root.pendingNestedHoverEntry = null
             root.pendingNestedHoverAnchor = null
             if (!entry || !anchor || !anchor.hovered || !anchor.enabled
-                    || !root.currentMenuIsDesktopMenubarRoot
+                    || !root.currentMenuUsesSideCascade
                     || !cascadeMenu.visible)
                 return
             if (entry.children)
@@ -831,7 +838,7 @@ Rectangle {
     }
     function scheduleDesktopSubmenuHover(entry, anchor) {
         if (!entry || !anchor || !anchor.enabled
-                || !currentMenuIsDesktopMenubarRoot
+                || !currentMenuUsesSideCascade
                 || !referenceMenu.visible)
             return
         pendingDesktopHoverEntry = entry
@@ -847,7 +854,7 @@ Rectangle {
     }
     function scheduleNestedSubmenuHover(entry, anchor) {
         if (!entry || !anchor || !anchor.enabled
-                || !currentMenuIsDesktopMenubarRoot
+                || !currentMenuUsesSideCascade
                 || !cascadeMenu.visible)
             return
         pendingNestedHoverEntry = entry
@@ -863,7 +870,7 @@ Rectangle {
     }
     function openNestedCascade(entry, anchor, focusMenu) {
         if (!entry || !entry.children || !anchor
-                || !currentMenuIsDesktopMenubarRoot
+                || !currentMenuUsesSideCascade
                 || !cascadeMenu.visible)
             return false
         const focusNested = focusMenu === undefined ? true : focusMenu
@@ -902,7 +909,7 @@ Rectangle {
     }
     function openDesktopCascade(entry, anchor, focusMenu) {
         if (!entry || !entry.children || !anchor
-                || !currentMenuIsDesktopMenubarRoot
+                || !currentMenuUsesSideCascade
                 || !referenceMenu.visible)
             return false
         const focusCascade = focusMenu === undefined ? true : focusMenu
@@ -2053,7 +2060,8 @@ Rectangle {
         property bool restoreAnchorOnClose: true
         property bool focusOnOpen: true
         readonly property bool menuHeaderVisible: root.cascadeAncestors.length > 0
-        width: Math.min(370, parent.width - 24)
+        width: Math.min(root.documentContextMenu ? 310 : 370,
+                        parent.width - 24)
         height: Math.min(root.classicMenuHeight(root.currentItems,
                                                 menuHeaderVisible),
                          parent.height - 24)
