@@ -37,16 +37,28 @@ inline QStringList parseFontFamilies(const QByteArray &json, QString *error) {
       !object.value("FontNames").isArray()) return {};
   return parseCatalogueNames(object.value("FontNames").toArray(), error);
 }
-inline QStringList parseParagraphStyles(const QByteArray &json, QString *error) {
-  *error = "Native paragraph style catalogue unavailable or malformed";
+inline QStringList parseStyleFamily(const QByteArray &json,
+                                    const QString &family,
+                                    const QString &description,
+                                    QString *error) {
+  *error = QStringLiteral("Native %1 style catalogue unavailable or malformed")
+               .arg(description);
   if (json.isEmpty() || json.size() > MaximumFormattingCatalogueBytes) return {};
   QJsonParseError parseError;
   const auto object = QJsonDocument::fromJson(json, &parseError).object();
   const auto values = object.value("commandValues").toObject();
   if (parseError.error != QJsonParseError::NoError ||
       object.value("commandName") != ".uno:StyleApply" ||
-      !values.value("ParagraphStyles").isArray()) return {};
+      !values.value(family).isArray()) return {};
   // Commands (e.g. Clear Formatting) and other style families are distinct.
-  return parseCatalogueNames(values.value("ParagraphStyles").toArray(), error);
+  return parseCatalogueNames(values.value(family).toArray(), error);
+}
+inline QStringList parseParagraphStyles(const QByteArray &json, QString *error) {
+  return parseStyleFamily(json, QStringLiteral("ParagraphStyles"),
+                          QStringLiteral("paragraph"), error);
+}
+inline QStringList parseCharacterStyles(const QByteArray &json, QString *error) {
+  return parseStyleFamily(json, QStringLiteral("CharacterStyles"),
+                          QStringLiteral("character"), error);
 }
 } // namespace lm

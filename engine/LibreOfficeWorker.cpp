@@ -4016,13 +4016,16 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
   QString fontError;
   const auto fontFamilies = parseFontFamilies(
       commandCatalogue(d, ".uno:CharFontName"), &fontError);
+  const auto styleCatalogue = commandCatalogue(d, ".uno:StyleApply");
   QString styleError;
-  const auto paragraphStyles = parseParagraphStyles(
-      commandCatalogue(d, ".uno:StyleApply"), &styleError);
+  const auto paragraphStyles = parseParagraphStyles(styleCatalogue, &styleError);
+  QString characterStyleError;
+  const auto characterStyles =
+      parseCharacterStyles(styleCatalogue, &characterStyleError);
   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
               clock.nsecsElapsed() / 1e6, QString::fromUtf8(version), readOnly,
               fontFamilies, fontError, paragraphStyles, styleError,
-              m_dictionaryAvailable);
+              characterStyles, characterStyleError, m_dictionaryAvailable);
   free(version);
   refreshUndoRedoHistory();
   refreshBookmarkCatalogue();

@@ -48,6 +48,8 @@ int main(int argc, char **argv) {
                      [&](quint64 e, QSize s, int n, double ms, QString version,
                          bool readOnly, QStringList fonts, QString fontError,
                          QStringList styles, QString styleError,
+                         QStringList characterStyles,
+                         QString characterStyleError,
                          bool dictionaryAvailable) {
                        send(lm::Message::Opened, e,
                             {{"size", s},
@@ -59,6 +61,9 @@ int main(int argc, char **argv) {
                              {"fontCatalogueError", fontError},
                              {"paragraphStyles", styles},
                              {"styleCatalogueError", styleError},
+                             {"characterStyles", characterStyles},
+                             {"characterStyleCatalogueError",
+                              characterStyleError},
                              {"dictionaryAvailable", dictionaryAvailable}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,

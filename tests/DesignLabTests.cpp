@@ -14976,6 +14976,82 @@ private slots:
         commands->get("writer.paragraphStyle")->value,
         QString("LMBodyB"), 10000);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    // The official second family is now backed by the native
+    // CharacterStyles catalogue. StyleApply's callback remains paragraph-only,
+    // so this surface deliberately exposes no guessed current-style highlight.
+    auto *characterFamily = findItem("classicStylesFamily-Character");
+    auto *paragraphFamily = findItem("classicStylesFamily-Paragraph");
+    QVERIFY(characterFamily && paragraphFamily && characterFamily->isEnabled());
+    auto *characterFamilyAccessible =
+        QAccessible::queryAccessibleInterface(characterFamily);
+    QVERIFY(characterFamilyAccessible &&
+            characterFamilyAccessible->text(QAccessible::Name) ==
+                QString("Character Styles"));
+    pressRenderedButton(characterFamily);
+    QTRY_VERIFY(characterFamily->property("checked").toBool() &&
+                !paragraphFamily->property("checked").toBool());
+    QTRY_COMPARE(list->property("count").toInt(),
+                 session->characterStyles().size());
+    const int strong = session->characterStyles().indexOf("Strong Emphasis");
+    QVERIFY(strong >= 0);
+    QVERIFY(QMetaObject::invokeMethod(
+        list, "positionViewAtIndex", Q_ARG(int, strong), Q_ARG(int, 0)));
+    QTRY_VERIFY((row = findItem(
+        "classicCharacterStyle-" + QString::number(strong))) &&
+        row->isVisible());
+    auto *characterCommand = commands->get("writer.characterStyle");
+    QVERIFY(characterCommand && !characterCommand->stateObserved &&
+            characterCommand->value.isEmpty());
+    QSignalSpy characterRequested(
+        sidebar, SIGNAL(characterStyleApplicationRequested(QString)));
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(characterCommand->enabled &&
+                session->characterStyleApplicationAvailable());
+    QTest::mouseClick(
+        window, Qt::LeftButton, {},
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2)).toPoint());
+    row->forceActiveFocus();
+    const auto characterDispatches = registryTriggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(characterRequested.size(), 1);
+    QTRY_COMPARE(registryTriggered.size(), characterDispatches + 1);
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QVERIFY(!characterCommand->stateObserved && characterCommand->value.isEmpty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-character-style-applied");
+    auto *familyHeading = findItem("classicStylesFamilyHeading");
+    auto *characterRowAccessible = QAccessible::queryAccessibleInterface(row);
+    QVERIFY(familyHeading && characterRowAccessible);
+    QCOMPARE(familyHeading->property("text").toString(),
+             QString("Character Styles · All Styles"));
+    QCOMPARE(characterRowAccessible->text(QAccessible::Description),
+             QString("Double-click to apply character style"));
+    configure(0, 0, false, false, "zh");
+    QTRY_COMPARE(characterFamilyAccessible->text(QAccessible::Name),
+                 QString("字符样式"));
+    QTRY_COMPARE(familyHeading->property("text").toString(),
+                 QString("字符样式 · 所有样式"));
+    QTRY_COMPARE(characterRowAccessible->text(QAccessible::Description),
+                 QString("双击应用字符样式"));
+    configure(0, 0, false, false, "en");
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!commands->get("writer.bold")->checked);
+    QTest::mouseDClick(
+        window, Qt::LeftButton, {},
+        row->mapToScene(QPointF(row->width() / 2, row->height() / 2)).toPoint());
+    QTRY_COMPARE(characterRequested.size(), 2);
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!commands->get("writer.bold")->checked);
+    pressRenderedButton(paragraphFamily);
+    QTRY_VERIFY(paragraphFamily->property("checked").toBool());
+    QTRY_COMPARE(list->property("count").toInt(),
+                 session->paragraphStyles().size());
+
     session->open(QUrl::fromLocalFile(owned), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QTRY_COMPARE(commands->get("writer.paragraphStyle")->value,

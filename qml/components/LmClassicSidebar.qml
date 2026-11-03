@@ -7,6 +7,7 @@ Rectangle {
     id: root
     objectName: "classicSidebar"
     property int deck: 0
+    property string styleFamily: "Paragraph"
     signal collapseRequested()
     signal commentNavigationRequested(string commentId)
     signal commentDeletionRequested(string commentId)
@@ -14,6 +15,7 @@ Rectangle {
     signal redlineDecisionRequested(string redlineId, bool accept)
     signal redlineBulkDecisionRequested(bool accept)
     signal paragraphStyleApplicationRequested(string styleName)
+    signal characterStyleApplicationRequested(string styleName)
     signal paragraphStyleCreationRequested()
     signal paragraphStyleDeletionRequested(string styleName)
     signal formattingCompleted()
@@ -44,6 +46,13 @@ Rectangle {
         case "Table": return qsTr("Table Styles")
         }
         return ""
+    }
+
+    function applyStyle(styleName) {
+        if (root.styleFamily === "Character")
+            root.characterStyleApplicationRequested(styleName)
+        else
+            root.paragraphStyleApplicationRequested(styleName)
     }
 
     component PropertySectionHeader: Rectangle {
@@ -214,11 +223,12 @@ Rectangle {
                     delegate: LmButton {
                         required property var modelData
                         readonly property bool implemented: modelData.id === "Paragraph"
+                                                            || modelData.id === "Character"
                         readonly property string iconSource: icon.source.toString()
                         objectName: "classicStylesFamily-" + modelData.id
                         flatWhenIdle: true
                         checkable: true
-                        checked: implemented
+                        checked: root.styleFamily === modelData.id
                         enabled: implemented
                         icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
                                                     + (LmTheme.effectiveDark ? "dark/" : "light/")
@@ -231,29 +241,37 @@ Rectangle {
                         Accessible.checkable: true
                         Accessible.checked: checked
                         ToolTip.visible: hovered; ToolTip.text: Accessible.name
+                        onClicked: root.styleFamily = modelData.id
                     }
                 }
                 Item { Layout.fillWidth: true }
                 LmButton {
                     objectName: "classicStylesActions"
-                    text: "+"; enabled: commandRegistry.get("writer.createParagraphStyle").enabled
+                    text: "+"
+                    enabled: root.styleFamily === "Paragraph"
+                             && commandRegistry.get("writer.createParagraphStyle").enabled
                     Accessible.name: qsTr("New Style from Selection")
                     ToolTip.visible: hovered; ToolTip.text: Accessible.name
                     onClicked: root.paragraphStyleCreationRequested()
                 }
             }
             Text {
+                objectName: "classicStylesFamilyHeading"
                 Layout.fillWidth: true
-                text: qsTr("Paragraph Styles · All Styles")
+                text: qsTr("%1 · All Styles").arg(root.styleFamilyTitle(root.styleFamily))
                 color: LmTheme.text; font.pixelSize: LmTheme.smallSize
             }
             Text {
                 objectName: "classicStylesError"
                 Layout.fillWidth: true
-                visible: documentSession.styleCatalogueError !== "" ||
-                         documentSession.paragraphStyleDeletionError !== ""
-                text: documentSession.paragraphStyleDeletionError ||
-                      documentSession.styleCatalogueError
+                visible: (root.styleFamily === "Paragraph"
+                          ? (documentSession.paragraphStyleDeletionError ||
+                             documentSession.styleCatalogueError)
+                          : documentSession.characterStyleCatalogueError) !== ""
+                text: root.styleFamily === "Paragraph"
+                      ? (documentSession.paragraphStyleDeletionError ||
+                         documentSession.styleCatalogueError)
+                      : documentSession.characterStyleCatalogueError
                 color: LmTheme.error; font.pixelSize: LmTheme.smallSize
                 wrapMode: Text.WordWrap
             }
@@ -262,41 +280,55 @@ Rectangle {
                 objectName: "classicParagraphStyleList"
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true; reuseItems: true
-                model: documentSession.paragraphStyles
+                model: root.styleFamily === "Paragraph"
+                       ? documentSession.paragraphStyles
+                       : documentSession.characterStyles
                 Accessible.name: qsTr("Style List")
                 delegate: ItemDelegate {
                     id: styleRow
                     required property string modelData
                     required property int index
                     width: ListView.view.width
-                    objectName: "classicParagraphStyle-" + index
+                    objectName: (root.styleFamily === "Paragraph"
+                                 ? "classicParagraphStyle-"
+                                 : "classicCharacterStyle-") + index
                     text: modelData
                     enabled: documentSession.ready
                     focusPolicy: Qt.StrongFocus
-                    highlighted: commandRegistry.get("writer.paragraphStyle").stateObserved &&
+                    highlighted: root.styleFamily === "Paragraph" &&
+                                 commandRegistry.get("writer.paragraphStyle").stateObserved &&
                                  !commandRegistry.get("writer.paragraphStyle").indeterminate &&
                                  commandRegistry.get("writer.paragraphStyle").value === modelData
                     Accessible.name: modelData
-                    Accessible.description: highlighted
-                        ? qsTr("Current paragraph style; double-click to apply")
-                        : qsTr("Double-click to apply paragraph style")
+                    Accessible.description: root.styleFamily === "Paragraph"
+                        ? (highlighted
+                           ? qsTr("Current paragraph style; double-click to apply")
+                           : qsTr("Double-click to apply paragraph style"))
+                        : qsTr("Double-click to apply character style")
                     onClicked: paragraphStyleList.currentIndex = index
                     Keys.onReturnPressed: event => {
-                        if (!event.isAutoRepeat &&
-                                commandRegistry.get("writer.paragraphStyle").enabled)
-                            root.paragraphStyleApplicationRequested(modelData)
+                        const command = commandRegistry.get(
+                                root.styleFamily === "Paragraph"
+                                ? "writer.paragraphStyle"
+                                : "writer.characterStyle")
+                        if (!event.isAutoRepeat && command.enabled)
+                            root.applyStyle(modelData)
                         event.accepted = true
                     }
                     Keys.onEnterPressed: event => {
-                        if (!event.isAutoRepeat &&
-                                commandRegistry.get("writer.paragraphStyle").enabled)
-                            root.paragraphStyleApplicationRequested(modelData)
+                        const command = commandRegistry.get(
+                                root.styleFamily === "Paragraph"
+                                ? "writer.paragraphStyle"
+                                : "writer.characterStyle")
+                        if (!event.isAutoRepeat && command.enabled)
+                            root.applyStyle(modelData)
                         event.accepted = true
                     }
                     Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Menu ||
+                        if (root.styleFamily === "Paragraph" &&
+                                (event.key === Qt.Key_Menu ||
                                 (event.key === Qt.Key_F10 &&
-                                 (event.modifiers & Qt.ShiftModifier))) {
+                                 (event.modifiers & Qt.ShiftModifier)))) {
                             paragraphStyleList.currentIndex = index
                             styleMenu.popup()
                             event.accepted = true
@@ -306,12 +338,17 @@ Rectangle {
                         acceptedButtons: Qt.LeftButton
                         onDoubleTapped: {
                             paragraphStyleList.currentIndex = styleRow.index
-                            if (commandRegistry.get("writer.paragraphStyle").enabled)
-                                root.paragraphStyleApplicationRequested(styleRow.modelData)
+                            const command = commandRegistry.get(
+                                    root.styleFamily === "Paragraph"
+                                    ? "writer.paragraphStyle"
+                                    : "writer.characterStyle")
+                            if (command.enabled)
+                                root.applyStyle(styleRow.modelData)
                         }
                     }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
+                        enabled: root.styleFamily === "Paragraph"
                         onTapped: {
                             paragraphStyleList.currentIndex = styleRow.index
                             styleRow.forceActiveFocus()

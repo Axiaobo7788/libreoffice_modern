@@ -242,6 +242,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString fontSizeStepError READ fontSizeStepError NOTIFY changed)
   Q_PROPERTY(QStringList paragraphStyles READ paragraphStyles NOTIFY changed)
   Q_PROPERTY(QString styleCatalogueError READ styleCatalogueError NOTIFY changed)
+  Q_PROPERTY(QStringList characterStyles READ characterStyles NOTIFY changed)
+  Q_PROPERTY(QString characterStyleCatalogueError READ characterStyleCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool characterStyleApplicationAvailable READ characterStyleApplicationAvailable NOTIFY changed)
   Q_PROPERTY(quint64 paragraphStyleCatalogueGeneration READ paragraphStyleCatalogueGeneration NOTIFY changed)
   Q_PROPERTY(bool undoRedoHistoryKnown READ undoRedoHistoryKnown NOTIFY changed)
   Q_PROPERTY(QStringList undoHistory READ undoHistory NOTIFY changed)
@@ -592,6 +595,16 @@ public:
   QString fontSizeStepError() const { return m_fontSizeStepError; }
   QStringList paragraphStyles() const { return m_ready ? m_paragraphStyles : QStringList(); }
   QString styleCatalogueError() const { return m_ready ? m_styleCatalogueError : QString(); }
+  QStringList characterStyles() const {
+    return m_ready ? m_characterStyles : QStringList();
+  }
+  QString characterStyleCatalogueError() const {
+    return m_ready ? m_characterStyleCatalogueError : QString();
+  }
+  bool characterStyleApplicationAvailable() const {
+    return textMutationContextAvailable() &&
+        m_characterStyleCatalogueError.isEmpty() && !m_characterStyles.isEmpty();
+  }
   bool undoRedoHistoryKnown() const {
     return m_ready && m_undoRedoHistoryGeneration &&
         m_undoRedoHistoryError.isEmpty();
@@ -821,6 +834,9 @@ public:
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool applyCharacterStyle(
+      const QString &styleName, quint64 expectedEpoch,
+      quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateParagraphStyle(
       const QString &styleName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
@@ -2111,6 +2127,8 @@ private:
   QString m_fontCatalogueError;
   QStringList m_paragraphStyles;
   QString m_styleCatalogueError;
+  QStringList m_characterStyles;
+  QString m_characterStyleCatalogueError;
   quint64 m_paragraphStyleCatalogueGeneration = 0;
   QStringList m_undoHistory, m_redoHistory;
   quint64 m_undoRedoHistoryGeneration = 0;

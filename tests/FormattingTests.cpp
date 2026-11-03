@@ -6450,6 +6450,88 @@ private slots:
     QTRY_COMPARE(states.value(".uno:StyleApply"), QString("Heading 1"));
     QVERIFY(!session->dirty());
   }
+  void nativeCharacterStyleContract() {
+    open("styles validation.odt");
+    QVERIFY2(session->characterStyleCatalogueError().isEmpty(),
+             qPrintable(session->characterStyleCatalogueError()));
+    const auto characterStyles = session->characterStyles();
+    QVERIFY(characterStyles.contains("Strong Emphasis"));
+    QVERIFY(characterStyles.size() <= 8192);
+    auto *characterStyle = commands->get("writer.characterStyle");
+    QVERIFY(characterStyle && characterStyle->requiresValue);
+    QTRY_VERIFY(session->textContextValid());
+    QVERIFY(!characterStyle->stateObserved && characterStyle->value.isEmpty());
+    QTRY_VERIFY(states.contains(".uno:StyleApply"));
+    const auto paragraphStyle = states.value(".uno:StyleApply");
+    QVERIFY(!paragraphStyle.isEmpty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(session->characterStyleApplicationAvailable());
+    QTRY_VERIFY(characterStyle->enabled);
+    QVERIFY(commands->setValue("writer.characterStyle", "Strong Emphasis"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QCOMPARE(states.value(".uno:StyleApply"), paragraphStyle);
+    QVERIFY(!characterStyle->stateObserved && characterStyle->value.isEmpty());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!commands->get("writer.bold")->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS
+                                 "/verify_character_style.py"),
+                  owned, QStringLiteral("Strong Emphasis")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    qInfo().noquote() << oracle.readAllStandardOutput();
+    if (const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+        !evidence.isEmpty()) {
+      QDir().mkpath(evidence);
+      QVERIFY(QFile::copy(owned, evidence + "/character-style-applied.odt"));
+    }
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    const auto reopenedCharacterStyles = session->characterStyles();
+    QCOMPARE(QSet<QString>(reopenedCharacterStyles.begin(),
+                           reopenedCharacterStyles.end()),
+             QSet<QString>(characterStyles.begin(), characterStyles.end()));
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QVERIFY(!session->dirty());
+
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly styles.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(!characterStyle->enabled);
+    QVERIFY(!commands->setValue("writer.characterStyle", "Strong Emphasis"));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->applyCharacterStyle("Strong Emphasis", epoch, generation));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->applyCharacterStyle(
+        "Missing Character Style", session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+  }
   void paragraphStyleUpdateWorkflow() {
     const auto verify = [&](const QString &mode, const QString &path) {
       QProcess oracle;
@@ -7725,7 +7807,11 @@ private slots:
     QString error;
     QVERIFY(lm::parseParagraphStyles(R"({"commandName":".uno:StyleApply","commandValues":{"ParagraphStyles":["Heading 1"],"Commands":[{"id":".uno:ResetAttributes"}]}})", &error)==QStringList{"Heading 1"});
     QVERIFY(error.isEmpty());
+    QVERIFY(lm::parseCharacterStyles(R"({"commandName":".uno:StyleApply","commandValues":{"CharacterStyles":["Strong Emphasis"],"ParagraphStyles":["Heading 1"]}})", &error)==QStringList{"Strong Emphasis"});
+    QVERIFY(error.isEmpty());
     QVERIFY(lm::parseParagraphStyles(R"({"commandName":".uno:StyleApply","commandValues":{"Commands":[{"id":".uno:ResetAttributes"}]}})", &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+    QVERIFY(lm::parseCharacterStyles(R"({"commandName":".uno:StyleApply","commandValues":{"ParagraphStyles":["Heading 1"]}})", &error).isEmpty());
     QVERIFY(!error.isEmpty());
   }
   void nativeSelectionAndTypedArguments() {

@@ -38,6 +38,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.changeCaseUpper", QT_TRANSLATE_NOOP("CommandLabels", "UPPERCASE"), "", ".uno:ChangeCaseToUpper", "", "Character"},
       {"writer.changeCaseLower", QT_TRANSLATE_NOOP("CommandLabels", "lowercase"), "", ".uno:ChangeCaseToLower", "", "Character"},
       {"writer.paragraphStyle", QT_TRANSLATE_NOOP("CommandLabels", "Paragraph style"), "style", ".uno:StyleApply", "", "Styles"},
+      {"writer.characterStyle", QT_TRANSLATE_NOOP("CommandLabels", "Character style"), "style", ".uno:StyleApply", "", "Styles"},
       {"writer.updateParagraphStyle", QT_TRANSLATE_NOOP("CommandLabels", "Update Style"), "styleupdatebyexample",
        ".uno:StyleUpdateByExample", "", "Styles"},
       {"writer.createParagraphStyle", QT_TRANSLATE_NOOP("CommandLabels", "New Style"), "stylenewbyexample",
@@ -182,7 +183,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     c->context = "document";
     c->argumentsMetadata = "{}";
     if (c->id == "writer.fontName" || c->id == "writer.fontSize" ||
-        c->id == "writer.fontColor" || c->id == "writer.paragraphStyle") {
+        c->id == "writer.fontColor" || c->id == "writer.paragraphStyle" ||
+        c->id == "writer.characterStyle") {
       c->requiresValue = true;
       c->argumentsMetadata = c->id == "writer.fontSize"
           ? "FontHeight.Height: float (2–999.9 points; one decimal)"
@@ -190,6 +192,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           ? "Color: long (24-bit RGB from #RRGGBB)"
           : c->id == "writer.paragraphStyle"
           ? "Style: native ParagraphStyles name; FamilyName: string=ParagraphStyles"
+          : c->id == "writer.characterStyle"
+          ? "Style: native CharacterStyles name; FamilyName: string=CharacterStyles"
           : "CharFontName.FamilyName: string";
     }
     if (c->id == "writer.heading1") {
@@ -309,6 +313,14 @@ bool CommandRegistry::setValue(const QString &id, const QString &input) {
       return false;
     member = "Color";
     argument = {{"type", "long"}, {"value", color}};
+  } else if (id == "writer.characterStyle") {
+    if (!m_session->characterStyles().contains(value) ||
+        !m_session->applyCharacterStyle(
+            value, m_session->documentEpoch(),
+            m_session->textContextGeneration()))
+      return false;
+    emit triggered(id);
+    return true;
   } else if (id == "writer.paragraphStyle") {
     // Existing native styles only. Unknown input must not create a style or
     // send an argument-free dialog command to the headless helper.
@@ -772,6 +784,21 @@ void CommandRegistry::refreshValueAvailability() {
     if (save->enabled != enabled) { save->enabled=enabled; emit save->stateChanged(); }
   }
   if (!m_session->ready()) m_nativeParagraphNames.clear();
+  if (auto *characterStyle = get("writer.characterStyle")) {
+    const bool enabled = m_session->characterStyleApplicationAvailable();
+    if (characterStyle->enabled != enabled ||
+        characterStyle->stateObserved || characterStyle->checked ||
+        characterStyle->indeterminate || !characterStyle->value.isEmpty()) {
+      characterStyle->enabled = enabled;
+      // Public StyleApply state is the representative paragraph style. The
+      // native catalogue makes CharacterStyles selectable but does not expose
+      // a reliable current/mixed character-style identity.
+      characterStyle->stateObserved = characterStyle->checked =
+          characterStyle->indeterminate = false;
+      characterStyle->value.clear();
+      emit characterStyle->stateChanged();
+    }
+  }
   if (auto *increase = get("writer.increaseFontSize")) {
     const bool enabled = m_session->increaseFontSizeAvailable();
     if (increase->enabled != enabled || increase->stateObserved ||
@@ -847,6 +874,11 @@ void CommandRegistry::refreshValueAvailability() {
     }
   }
   for (auto *c : m_commands) {
+    // CharacterStyles intentionally has no current-value observation: the
+    // public StyleApply callback is the representative ParagraphStyles value.
+    // Its dedicated catalogue/context branch above owns availability.
+    if (c->id == "writer.characterStyle")
+      continue;
     if (c->id.startsWith("writer.tableSelect") ||
         c->id == "writer.tableSplitCell" ||
         c->id == "writer.tableProperties" ||
@@ -1177,6 +1209,18 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         c->enabled = m_session->ready() && !m_session->readOnly() &&
                      m_session->textContextValid() && activeState && !selected;
         emit c->stateChanged();
+        continue;
+      }
+      if (c->id == "writer.characterStyle") {
+        const bool enabled =
+            m_session->characterStyleApplicationAvailable();
+        if (c->enabled != enabled || c->stateObserved || c->checked ||
+            c->indeterminate || !c->value.isEmpty()) {
+          c->enabled = enabled;
+          c->stateObserved = c->checked = c->indeterminate = false;
+          c->value.clear();
+          emit c->stateChanged();
+        }
         continue;
       }
       if (c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||

@@ -2005,6 +2005,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                 p.value("fontCatalogueError").toString(),
                 p.value("paragraphStyles").toStringList(),
                 p.value("styleCatalogueError").toString(),
+                p.value("characterStyles").toStringList(),
+                p.value("characterStyleCatalogueError").toString(),
                 p.value("dictionaryAvailable").toBool());
     break;
   case Message::Failed:

@@ -1477,7 +1477,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, QSize size, int pages, double ms,
                  const QString &version, bool readOnly, const QStringList &fonts,
                  const QString &fontError, const QStringList &styles,
-                 const QString &styleError, bool dictionaryAvailable) {
+                 const QString &styleError,
+                 const QStringList &characterStyles,
+                 const QString &characterStyleError,
+                 bool dictionaryAvailable) {
             if (epoch != m_epoch)
               return;
             m_ready = true; m_physicalPageCount = pages >= 1 && pages <= 65535 ? pages : 0;
@@ -1485,6 +1488,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_fontCatalogueError = fontError;
             m_paragraphStyles = styles;
             m_styleCatalogueError = styleError;
+            m_characterStyles = characterStyles;
+            m_characterStyleCatalogueError = characterStyleError;
             m_spellcheckDictionaryAvailable = dictionaryAvailable;
             ++m_paragraphStyleCatalogueGeneration;
             m_loadReadOnly = readOnly;
@@ -6119,6 +6124,8 @@ void DocumentSession::resetDocument() {
   m_fontHeightContextGeneration = 0;
   m_paragraphStyles.clear();
   m_styleCatalogueError.clear();
+  m_characterStyles.clear();
+  m_characterStyleCatalogueError.clear();
   m_paragraphStyleCatalogueGeneration = 0;
   m_undoHistory.clear();
   m_redoHistory.clear();
@@ -10092,6 +10099,46 @@ bool DocumentSession::applyListAction(const QString &uno, quint64 expectedEpoch,
         m_engine->applyListAction(uno, context, cursor, anchor, generation,
                                   epoch, intent);
       });
+  return true;
+}
+bool DocumentSession::applyCharacterStyle(
+    const QString &styleName, quint64 expectedEpoch,
+    quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (styleName.isEmpty() || styleName.size() > 256 ||
+      styleName != styleName.trimmed() || styleName.contains(QChar::Null) ||
+      styleName.contains('\n') || styleName.contains('\r') ||
+      !m_characterStyles.contains(styleName))
+    return reject(tr("Invalid character style identity"));
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !characterStyleApplicationAvailable())
+    return reject(tr(
+        "Character style requires the current writable text context; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || generation != m_textContextGeneration || !m_ready ||
+      m_readOnly || !m_characterStyles.contains(styleName)) {
+    m_unconfirmedEdits.remove(intent);
+    m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+    return reject(tr(
+        "The document text context changed before the character style was sent"));
+  }
+  m_error.clear();
+  const auto arguments = QJsonDocument(QJsonObject{
+      {"Style", QJsonObject{{"type", "string"}, {"value", styleName}}},
+      {"FamilyName",
+       QJsonObject{{"type", "string"}, {"value", "CharacterStyles"}}}})
+                             .toJson(QJsonDocument::Compact);
+  QMetaObject::invokeMethod(m_engine, [this, arguments, intent] {
+    m_engine->command(QStringLiteral(".uno:StyleApply"), arguments, intent);
+  });
   return true;
 }
 bool DocumentSession::updateParagraphStyle(
