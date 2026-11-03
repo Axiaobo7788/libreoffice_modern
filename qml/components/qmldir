@@ -6,6 +6,7 @@ LmTabStrip 1.0 LmTabStrip.qml
 LmSearchField 1.0 LmSearchField.qml
 LmMenu 1.0 LmMenu.qml
 LmDialog 1.0 LmDialog.qml
+LmAboutDialog 1.0 LmAboutDialog.qml
 LmCommandPalette 1.0 LmCommandPalette.qml
 LmInspector 1.0 LmInspector.qml
 LmDrawer 1.0 LmDrawer.qml

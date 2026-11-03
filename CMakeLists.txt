@@ -26,6 +26,8 @@ target_link_libraries(lm_backend PUBLIC Qt6::Quick PRIVATE Qt6::Network)
 target_compile_options(lm_backend PRIVATE -Wall -Wextra -Wpedantic)
 qt_add_executable(libreoffice-modern main.cpp)
 target_link_libraries(libreoffice-modern PRIVATE lm_backend Qt6::QuickControls2)
+target_compile_definitions(libreoffice-modern PRIVATE
+  LM_APPLICATION_VERSION="${PROJECT_VERSION}")
 file(GLOB LM_QML CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} qml/*.qml qml/*.js qml/components/*.qml)
 foreach(qml IN LISTS LM_QML)
  string(REPLACE "qml/" "" name ${qml})

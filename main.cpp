@@ -47,6 +47,7 @@ int main(int argc, char **argv) {
   app.setOrganizationName("LibreOfficeModern");
   app.setApplicationName("ArchitectureLab");
   app.setApplicationDisplayName("LibreOffice Modern");
+  app.setApplicationVersion(QStringLiteral(LM_APPLICATION_VERSION));
   QCommandLineParser parser;
   parser.addHelpOption();
   parser.addOption({"runtime", "LibreOffice runtime root", "directory"});

@@ -92,6 +92,7 @@ INVENTORY_REGISTRY_OVERRIDES = {
  '.uno:SetAnchorToPara': 'writer.imageAnchorParagraph',
  '.uno:SetAnchorAtChar': 'writer.imageAnchorCharacter',
  '.uno:SetAnchorToChar': 'writer.imageAnchorAsCharacter',
+ '.uno:ViewTrackChanges': 'writer.showTrackedChanges',
 }
 
 ANCHOR_INVENTORY_LABELS = {
@@ -110,8 +111,12 @@ IMPLEMENTATION_OVERRIDES = {
  ('menu', '/.uno:ViewMenu', '.uno:FullScreen'): 'qt-window-fullscreen',
  ('menu', '/.uno:ViewMenu', '.uno:ViewSidebarStyles'): 'qt-styles-sidebar-deck',
  ('menu', '/.uno:ViewMenu', '.uno:Navigator'): 'qt-navigator-page-bookmarks',
+ ('menu', '/.uno:ViewMenu', '.uno:AvailableToolbars'): 'qt-toolbar-visibility-menu',
  ('menu', '/.uno:ViewMenu', '.uno:StatusBarVisible'): 'qt-view-visibility-toggle',
  ('menu', '/.uno:ViewMenu/.uno:RulerMenu', '.uno:Ruler'): 'qt-view-visibility-toggle',
+ ('menu', '/.uno:ViewMenu/.uno:ScrollBarMenu', '.uno:HScroll'): 'qt-view-scrollbar-toggle',
+ ('menu', '/.uno:ViewMenu/.uno:ScrollBarMenu', '.uno:VScroll'): 'qt-view-scrollbar-toggle',
+ ('menu', '/.uno:ViewMenu', '.uno:ViewTrackChanges'): 'connected-targeturl-alias',
  ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:ZoomPageWidth'): 'viewport-zoom',
  ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom50Percent'): 'viewport-zoom',
  ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom75Percent'): 'viewport-zoom',
@@ -141,6 +146,10 @@ def implementation_for(region, parent, command, registry_id, popup, separator):
   return 'application-quit'
  if command == '.uno:RecentFileList':
   return 'application-recent-documents'
+ if command == '.uno:CommandPopup':
+  return 'application-command-palette'
+ if command == '.uno:About':
+  return 'application-about-dialog'
  if command == '.uno:ModifiedStatus':
   return 'session-status'
  if command == '.uno:Zoom' and region == 'status':

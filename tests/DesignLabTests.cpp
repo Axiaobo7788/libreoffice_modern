@@ -510,6 +510,7 @@ class DesignLabTests : public QObject {
 private slots:
   void initTestCase() {
     QVERIFY(temporary.isValid());
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.1"));
     evidence = qEnvironmentVariable(
         "LM_DESIGN_EVIDENCE",
         QStringLiteral(LM_QML_DIR "/../../.local/design-lab"));
@@ -3621,7 +3622,7 @@ private slots:
     auto *aboutAccessible = QAccessible::queryAccessibleInterface(aboutEntry);
     QVERIFY(aboutAccessible);
     QCOMPARE(aboutAccessible->text(QAccessible::Name),
-             QString("About LibreOffice Modern — not implemented"));
+             QString("About LibreOffice Modern"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
     help = findItem("classic-menu-10");
@@ -3700,6 +3701,193 @@ private slots:
     QCOMPARE(session->dirty(), dirtyBefore);
     QCOMPARE(session->undoHistory(), undoBefore);
     QCOMPARE(session->redoHistory(), redoBefore);
+  }
+  void classicAboutDialogWorkflow() {
+    const bool previousDevelopmentTools =
+        window->property("developmentToolsVisible").toBool();
+    const bool previousDesignMode = window->property("designMode").toBool();
+    const bool previousScaleMode = window->property("scaleMode").toBool();
+    auto *dialog = window->findChild<QObject *>("classicAboutDialog");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(dialog && popup);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(dialog, "close");
+      QMetaObject::invokeMethod(popup, "close");
+      if (session->ready())
+        session->close(true);
+      window->setProperty("developmentToolsVisible", previousDevelopmentTools);
+      window->setProperty("designMode", previousDesignMode);
+      window->setProperty("scaleMode", previousScaleMode);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    if (session->ready())
+      session->close(true);
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+
+    const auto openAbout = [&](bool keyboardActivation) {
+      auto *help = findItem("classic-menu-10");
+      QVERIFY(help && help->isVisible() && help->isEnabled());
+      help->forceActiveFocus();
+      QTRY_VERIFY(help->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *chrome = findItem("classicChrome");
+      auto *menuList = findItem("classicMenuEntries");
+      QVERIFY(chrome && menuList);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Help"));
+      const auto helpItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int aboutIndex = -1;
+      for (int index = 0; index < helpItems.size(); ++index)
+        if (helpItems[index].toMap().value("uno").toString() ==
+            ".uno:About") {
+          aboutIndex = index;
+          break;
+        }
+      QVERIFY(aboutIndex >= 0);
+      menuList->setProperty("currentIndex", aboutIndex);
+      QVERIFY(QMetaObject::invokeMethod(menuList, "positionViewAtIndex",
+                                        Q_ARG(int, aboutIndex), Q_ARG(int, 0)));
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = menuList->property("currentItem")
+                               .value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-.uno:About" &&
+                  entry->isVisible() && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name),
+               QString("About LibreOffice Modern"));
+      if (keyboardActivation) {
+        menuList->forceActiveFocus();
+        QTRY_VERIFY(menuList->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(entry);
+      }
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      QTRY_VERIFY(dialog->property("visible").toBool());
+    };
+
+    openAbout(false);
+    if (QTest::currentTestFailed())
+      return;
+    QCOMPARE(dialog->property("title").toString(),
+             QString("About LibreOffice Modern"));
+    auto *product = findItem("classicAboutProductName");
+    auto *description = findItem("classicAboutDescription");
+    auto *heading = findItem("classicAboutVersionHeading");
+    auto *version = findItem("classicAboutApplicationVersion");
+    auto *engineText = findItem("classicAboutWriterEngine");
+    auto *engineBuild = findItem("classicAboutWriterBuild");
+    auto *interfaceText = findItem("classicAboutUserInterface");
+    auto *language = findItem("classicAboutLanguage");
+    auto *close = findItem("classicAboutClose");
+    QVERIFY(product && description && heading && version && engineText &&
+            engineBuild && interfaceText && language && close);
+    QCOMPARE(product->property("text").toString(),
+             QString("LibreOffice Modern"));
+    QCOMPARE(description->property("text").toString(),
+             QString("LibreOffice Modern provides a Qt Quick interface for "
+                     "LibreOffice Writer."));
+    QCOMPARE(heading->property("text").toString(),
+             QString("Version Information"));
+    QCOMPARE(version->property("text").toString(), QString("0.1"));
+    QVERIFY(!engineText->isVisible());
+    QVERIFY(!engineBuild->isVisible());
+    QCOMPARE(interfaceText->property("text").toString(), QString("Qt Quick"));
+    QCOMPARE(language->property("text").toString(), QString("English"));
+    QTRY_VERIFY(close->hasActiveFocus());
+    auto *closeAccessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(closeAccessible && !closeAccessible->state().disabled);
+    QCOMPARE(closeAccessible->text(QAccessible::Name), QString("Close"));
+    QCOMPARE(closeAccessible->text(QAccessible::Description),
+             QString("Close About dialog"));
+    capture("classic-about-en-no-document");
+
+    QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+    QTest::qWait(50);
+    QVERIFY(dialog->property("visible").toBool());
+    QVERIFY(!session->ready());
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("关于 LibreOffice Modern"));
+    QTRY_COMPARE(description->property("text").toString(),
+                 QString::fromUtf8("LibreOffice Modern 通过 Qt Quick 提供 "
+                                   "LibreOffice Writer 界面。"));
+    QTRY_COMPARE(heading->property("text").toString(),
+                 QString::fromUtf8("版本信息"));
+    QTRY_COMPARE(language->property("text").toString(),
+                 QString::fromUtf8("简体中文"));
+    QTRY_COMPARE(close->property("text").toString(),
+                 QString::fromUtf8("关闭"));
+    closeAccessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(closeAccessible);
+    QCOMPARE(closeAccessible->text(QAccessible::Name),
+             QString::fromUtf8("关闭"));
+    capture("classic-about-zh-no-document");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QVERIFY(uiLanguage->setLocale("en"));
+
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("readonly multi-page.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto originalBytes = bytes(source);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    const auto epoch = session->documentEpoch();
+    const bool undoEnabled = commands->get("edit.undo")->enabled;
+    const bool redoEnabled = commands->get("edit.redo")->enabled;
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openAbout(true);
+    if (QTest::currentTestFailed())
+      return;
+    QTRY_VERIFY(engineText->isVisible());
+    QTRY_VERIFY(engineBuild->isVisible());
+    QVERIFY(engineText->property("text").toString().contains("25.8.3.2"));
+    QVERIFY(!engineText->property("text").toString().contains('{'));
+    QVERIFY(engineBuild->property("text").toString().startsWith("f48bd21"));
+    QVERIFY(engineBuild->property("text").toString().endsWith("..."));
+    auto *buildAccessible = QAccessible::queryAccessibleInterface(engineBuild);
+    QVERIFY(buildAccessible);
+    QVERIFY(buildAccessible->text(QAccessible::Name).contains(
+        "f48bd21eb74b0791477f054da186b072e103d642"));
+    QCOMPARE(dialog->property("writerRuntimeVersion").toString(),
+             session->runtimeVersion());
+    capture("classic-about-readonly-runtime");
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_S,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTest::qWait(50);
+    QVERIFY(dialog->property("visible").toBool());
+    QVERIFY(!window->property("literalReplaceOpen").toBool());
+    QVERIFY(!window->property("saveAsOpen").toBool());
+    pressRenderedButton(close);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(!session->dirty());
+    QCOMPARE(commands->get("edit.undo")->enabled, undoEnabled);
+    QCOMPARE(commands->get("edit.redo")->enabled, redoEnabled);
+    QCOMPARE(bytes(source), originalBytes);
   }
   void classicCompactToolbarGeometry() {
     const bool previousDevelopmentTools =

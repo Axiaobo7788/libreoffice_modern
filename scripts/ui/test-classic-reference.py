@@ -105,6 +105,34 @@ class ClassicReferenceTests(unittest.TestCase):
                           row["uno"] == ".uno:FullScreen")
         self.assertEqual(fullscreen["implementation"],
                          "qt-window-fullscreen")
+        view_entries = {
+            row["uno"]: row
+            for row in rows
+            if row["region"] == "menu" and
+            row["parent"].startswith("/.uno:ViewMenu")
+        }
+        self.assertEqual(view_entries[".uno:AvailableToolbars"]["implementation"],
+                         "qt-toolbar-visibility-menu")
+        self.assertEqual(view_entries[".uno:HScroll"]["implementation"],
+                         "qt-view-scrollbar-toggle")
+        self.assertEqual(view_entries[".uno:VScroll"]["implementation"],
+                         "qt-view-scrollbar-toggle")
+        self.assertEqual(view_entries[".uno:ViewTrackChanges"]["registry_id"],
+                         "writer.showTrackedChanges")
+        self.assertEqual(view_entries[".uno:ViewTrackChanges"]["implementation"],
+                         "connected-targeturl-alias")
+        command_popup = next(row for row in rows
+                             if row["region"] == "menu" and
+                             row["parent"] == "/.uno:HelpMenu" and
+                             row["uno"] == ".uno:CommandPopup")
+        self.assertEqual(command_popup["implementation"],
+                         "application-command-palette")
+        about = next(row for row in rows
+                     if row["region"] == "menu" and
+                     row["parent"] == "/.uno:HelpMenu" and
+                     row["uno"] == ".uno:About")
+        self.assertEqual(about["implementation"],
+                         "application-about-dialog")
 
     def test_new_menu_uses_pinned_dynamic_source(self):
         data = generated_data()

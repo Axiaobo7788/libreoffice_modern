@@ -656,7 +656,7 @@ menu,/.uno:HelpMenu,11,menuitem,.uno:GetInvolved,Get Involved,True,,not-implemen
 menu,/.uno:HelpMenu,12,menuitem,.uno:Donation,Donate to LibreOffice,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Donation""}"
 menu,/.uno:HelpMenu,13,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:HelpMenu,14,menuitem,.uno:ShowLicense,License Information,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ShowLicense""}"
-menu,/.uno:HelpMenu,15,menuitem,.uno:About,About %PRODUCTNAME,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:About""}"
+menu,/.uno:HelpMenu,15,menuitem,.uno:About,About %PRODUCTNAME,True,,application-about-dialog,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:About""}"
 menu,,10,menu,.uno:HelpMenu,Help,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HelpMenu""}"
 textContext,,0,menuitem,.uno:NoBreak,No Break,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NoBreak""}"
 textContext,,1,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
