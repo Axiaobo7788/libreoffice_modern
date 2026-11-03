@@ -118,8 +118,13 @@ that every Help item works. Source `bbd379a` preserves the pinned reference
 labels `%PRODUCTNAME Help` and `About %PRODUCTNAME`, matching Writer's runtime
 configuration-token model, and expands the token only at the Qt presentation
 boundary from `QGuiApplication::applicationDisplayName()`. The visible labels
-therefore use `LibreOffice Modern` without changing official source identity;
-both still-disabled actions remain explicitly not implemented.
+therefore use `LibreOffice Modern` without changing official source identity.
+Source `0ebb8a6` retains `.uno:About` as the official UI identity but opens an
+application-owned Qt modal instead of forwarding raw UNO. Its structure follows
+the pinned `cui/uiconfig/ui/aboutdialog.ui` and `cui/source/dialogs/about.cxx`:
+Close initially owns focus and version/build/UI/locale information is shown from
+Qt application metadata plus the manifest-bound Writer runtime. Help Index and
+the other unverified Help actions remain explicitly disabled.
 
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre

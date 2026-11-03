@@ -25,16 +25,46 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic `%PRODUCTNAME` presentation expansion
+## 最新产品 checkpoint — Classic Help > About
 
-最新验证应用 source：`bbd379a1fa63587d0ecbaba745097e6cf8e9cb05`；最新验证记录：
+最新验证应用 source：`0ebb8a65f66b96dafe729917d3c4c689c11e2692`；最新验证记录：
+`.local/classic-about-exact-0ebb8a6/verification.json`。DPR1 / DPR2
+证据分别位于 `.local/classic-about-exact-0ebb8a6-dpr1/` 与
+`.local/classic-about-exact-0ebb8a6-dpr2/`，Shared Core Smoke 位于
+`.local/core-smoke-about-exact-0ebb8a6/`。官方 Writer 25.8.3.2 的
+`aboutdialog.ui` / `about.cxx` 证明 About 是应用级 modal：标题为
+`About %PRODUCTNAME`，Close 初始获得焦点，并显示版本、build、UI 与 locale 信息。
+production Classic 保留 `.uno:About` 的官方 identity / order，但由 Qt 应用层打开真实
+`LmAboutDialog`，不伪造 UNO dispatch。无文档时显示应用版本、Qt Quick 与 UI locale；
+文档 ready 时再显示 manifest-bound Writer engine/build。原始 LOK JSON 只在 presentation
+boundary 解析，Build 按官方视觉边界缩写而 Accessible name 保留完整 identity。
+
+exact-source DPR1 / DPR2 各 **3/3 PASS**、各三张 1280×800 / 2560×1600 PNG，
+`qmlWarnings=[]`；mouse / keyboard、Close focus / Accessible、`en/zh_CN` live switch、
+no-document / readonly、modal shortcut suppression、document focus restore、epoch、dirty、
+Undo/Redo 与文件 byte identity 均通过。Shared Core Smoke **11/11 PASS**；Design Safety
+**10/10 PASS**。首次 Design Safety 两次因漏传 fixture/runtime 在 `initTestCase()` fail closed，
+随后完整受控环境通过；既有 manifest runtime `libcurl` warning 与预期 helper-crash cleanup
+warning继续保留。完整注册 CTest **NOT RUN**（Feature blast radius）；native Fcitx
+**NOT RUN / HUMAN-GATED**；所有 QGui 都使用 test-owned bus/XDG/HOME/profile，未启动或观察
+Fcitx，`hostZeroInterferenceVerified=false`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+About bounded v1 已退出；Help Index 与其余 Help 动作仍 disabled，完整 Classic / Writer 与
+Human/固定 Reviewer 视觉验收未完成。下一 READY 必须重新从正式 Classic 可见面按 GUI-first
+排序，不从隐藏 UNO/LOK 清单生成。
+
+## 上一产品 checkpoint — Classic `%PRODUCTNAME` presentation expansion
+
+该 checkpoint 验证应用 source：`bbd379a1fa63587d0ecbaba745097e6cf8e9cb05`；验证记录：
 `.local/product-name-task/exact-bbd379a/verification.json`。Writer 25.8.3.2 在官方 Help
 标签中保留 `%PRODUCTNAME`，`officecfg/registry/data/org/openoffice/Setup.xcu`
 又证明产品名属于 runtime configuration。production Classic 因此不修改
 `ClassicReference.js` 或 official command inventory，而只在 Qt presentation boundary 用
 `QGuiApplication::applicationDisplayName()` 将令牌展开为 `LibreOffice Modern`。Help 菜单
-现显示 `LibreOffice Modern Help` 和 `About LibreOffice Modern`；两个未实现动作
-继续 disabled，Accessible name 同步展开并保留 `not implemented` 语义。
+在该历史 source 显示 `LibreOffice Modern Help` 和 `About LibreOffice Modern`；当时两个动作
+均 disabled，Accessible name 同步展开并保留 `not implemented` 语义。About 的后续真实实现见上方
+最新 checkpoint。
 
 exact-source DPR1 / DPR2 相关工作流各 **3/3 PASS**，各 3 张 PNG，
 `qmlWarnings=[]`；1280×800 / 2560×1600 实图已检查两个完整标签、焦点选中与
@@ -46,11 +76,9 @@ picker 失败没有 retry、skip 或放宽断言。所有 QGui 均使用 test-ow
 bus/XDG/HOME/profile，没有启动或观察 Fcitx；native Fcitx **NOT RUN /
 HUMAN-GATED**，`hostZeroInterferenceVerified=false`。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-产品名令牌可见断点已退出，但 Help Index / About 仍未实现，完整 Help /
-Classic 与 Human/固定 Reviewer 验收仍为 **PARTIAL / REVIEW_PENDING**。下一 READY
-必须重新从正式 Classic 可见面按 GUI-first 与用户价值排序，不从隐藏
-UNO/LOK 清单生成。
+该历史 checkpoint 只退出产品名令牌可见断点；当前 Active Milestone 与 About 状态见上方最新
+checkpoint。完整 Help / Classic 与 Human/固定 Reviewer 验收仍为
+**PARTIAL / REVIEW_PENDING**。
 
 **View > View Images and Charts native contract preflight：PARKED。** 官方
 `swriter.sdi` / `_viewsh.sdi` 证明 `.uno:ShowGraphics` 是 `AutoUpdate=TRUE`、
