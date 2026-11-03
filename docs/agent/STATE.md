@@ -54,7 +54,7 @@ Foundation Safety **29/29**、Logic Hardening **79/79** 属于产品 source `b5e
 
 ## 上一产品 checkpoint — Classic text-context Quick Styles
 
-最新验证应用 source：`babe10d6d9db1e8d9db6bac11b1406fdb2acc65f`；最新验证记录：
+上一验证应用 source：`babe10d6d9db1e8d9db6bac11b1406fdb2acc65f`；最新验证记录：
 `.local/classic-context-quick-styles-exact-babe10d/verification.json`。固定 Writer 25.8.3.2
 `text.xml` 在正式文本右键菜单中定义 Character / Paragraph 两个子菜单；固定
 `WriterCommands.xcu` 为其中 5 个 CharacterStyles 与 5 个 ParagraphStyles identity 提供
