@@ -1170,7 +1170,7 @@ private slots:
     QTRY_VERIFY(popup->property("visible").toBool());
     QTRY_COMPARE(chrome->property("menuTitle").toString(),
                  rootIndex == 2 ? QString("View") : QString("Styles"));
-    QQuickItem *menuList = nullptr;
+    auto *menuList = findItem("classicMenuEntries");
     QTRY_VERIFY(menuList && menuList->isVisible());
     QQuickItem *stylesEntry = nullptr;
     const auto items = scriptVariant(chrome->property("currentItems")).toList();
