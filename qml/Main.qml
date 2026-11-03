@@ -30,6 +30,8 @@ LmApplicationWindow {
     property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
     property bool classicStatusBarVisible: true
     property bool classicHorizontalRulerVisible: true
+    property bool classicHorizontalScrollbarVisible: true
+    property bool classicVerticalScrollbarVisible: true
     readonly property bool classicFullScreen: visibility === Window.FullScreen
     property int visibilityBeforeFullScreen: Window.Windowed
     property alias designScenario: design.scenario
@@ -1495,6 +1497,9 @@ LmApplicationWindow {
             statusBarVisible: root.classicStatusBarVisible
             rulerToggleAvailable: root.classicDesktopSurface
             rulerVisible: root.classicHorizontalRulerVisible
+            scrollbarToggleAvailable: root.classicDesktopSurface
+            horizontalScrollbarVisible: root.classicHorizontalScrollbarVisible
+            verticalScrollbarVisible: root.classicVerticalScrollbarVisible
             fullScreenAvailable: root.layoutMode === 0
                                  && !root.designMode && !root.scaleMode
             viewportZoomAvailable: documentSession.ready
@@ -1521,6 +1526,8 @@ LmApplicationWindow {
             }
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
             onRulerVisibilityRequested: root.classicHorizontalRulerVisible = !root.classicHorizontalRulerVisible
+            onHorizontalScrollbarVisibilityRequested: root.classicHorizontalScrollbarVisible = !root.classicHorizontalScrollbarVisible
+            onVerticalScrollbarVisibilityRequested: root.classicVerticalScrollbarVisible = !root.classicVerticalScrollbarVisible
             onFullScreenRequested: root.toggleClassicFullScreen()
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportPageWidthRequested: document.zoomToPageWidth()
@@ -1603,18 +1610,59 @@ LmApplicationWindow {
                         Layout.fillHeight: true
                         LmDocumentView {
                             id: document; objectName: "documentView"; anchors.fill: parent
+                            anchors.rightMargin: documentVerticalScrollbar.visible
+                                ? documentVerticalScrollbar.width : 0
+                            anchors.bottomMargin: documentHorizontalScrollbar.visible
+                                ? documentHorizontalScrollbar.height : 0
                             session: documentSession; commands: commandRegistry
                             documentTopMargin: root.layoutMode === 0 ? 0 : 16
                             onContextMenuRequested: function(position) {
                                 classicChrome.openTextContextMenu(document,
                                                                   position)
                             }
-                            ScrollBar {
-                                anchors.right: parent.right; height: parent.height; orientation: Qt.Vertical
-                                size: Math.min(1, document.height / Math.max(1, document.contentHeight))
-                                position: document.scrollY / Math.max(1, document.contentHeight)
-                                onPositionChanged: if (pressed) document.scrollY = position * document.contentHeight
-                            }
+                        }
+                        ScrollBar {
+                            id: documentVerticalScrollbar
+                            objectName: "classicDocumentVerticalScrollbar"
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.bottom: documentHorizontalScrollbar.visible
+                                ? documentHorizontalScrollbar.top : parent.bottom
+                            width: 14
+                            orientation: Qt.Vertical
+                            policy: ScrollBar.AlwaysOn
+                            visible: root.classicDesktopSurface
+                                     && root.classicVerticalScrollbarVisible
+                            size: Math.min(1, document.height /
+                                           Math.max(1, document.contentHeight))
+                            position: document.scrollY /
+                                      Math.max(1, document.contentHeight)
+                            Accessible.name: qsTr("Vertical Scroll Bar")
+                            onPositionChanged: if (pressed)
+                                document.scrollY = position * document.contentHeight
+                        }
+                        ScrollBar {
+                            id: documentHorizontalScrollbar
+                            objectName: "classicDocumentHorizontalScrollbar"
+                            anchors.left: parent.left
+                            anchors.right: documentVerticalScrollbar.visible
+                                ? documentVerticalScrollbar.left : parent.right
+                            anchors.bottom: parent.bottom
+                            height: 14
+                            orientation: Qt.Horizontal
+                            policy: ScrollBar.AlwaysOn
+                            visible: root.classicDesktopSurface
+                                     && root.classicHorizontalScrollbarVisible
+                            readonly property real scrollableWidth:
+                                Math.max(document.width,
+                                         document.documentWidth + 32)
+                            size: Math.min(1, document.width /
+                                           Math.max(1, scrollableWidth))
+                            position: document.scrollX /
+                                      Math.max(1, scrollableWidth)
+                            Accessible.name: qsTr("Horizontal Scroll Bar")
+                            onPositionChanged: if (pressed)
+                                document.scrollX = position * scrollableWidth
                         }
                         Text {
                             objectName: "emptyDocumentMessage"

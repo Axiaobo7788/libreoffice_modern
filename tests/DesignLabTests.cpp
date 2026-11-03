@@ -2314,6 +2314,8 @@ private slots:
     window->setProperty("developmentToolsVisible", false);
     window->setProperty("classicStatusBarVisible", true);
     window->setProperty("classicHorizontalRulerVisible", true);
+    window->setProperty("classicHorizontalScrollbarVisible", true);
+    window->setProperty("classicVerticalScrollbarVisible", true);
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto source = temporary.path() + "/View controls owned.odt";
@@ -2324,6 +2326,8 @@ private slots:
         QMetaObject::invokeMethod(popup, "close");
       window->setProperty("classicStatusBarVisible", true);
       window->setProperty("classicHorizontalRulerVisible", true);
+      window->setProperty("classicHorizontalScrollbarVisible", true);
+      window->setProperty("classicVerticalScrollbarVisible", true);
       session->close(true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
@@ -2337,10 +2341,25 @@ private slots:
     auto *chrome = findItem("classicChrome");
     auto *statusBar = findItem("statusBar");
     auto *ruler = findItem("classicHorizontalRuler");
+    auto *horizontalScrollbar =
+        findItem("classicDocumentHorizontalScrollbar");
+    auto *verticalScrollbar = findItem("classicDocumentVerticalScrollbar");
     auto *canvas = findItem("documentCanvas");
-    QVERIFY(document && popup && chrome && statusBar && ruler && canvas);
+    QVERIFY(document && popup && chrome && statusBar && ruler && canvas &&
+            horizontalScrollbar && verticalScrollbar);
     document->forceActiveFocus();
-    QTRY_VERIFY(statusBar->isVisible() && ruler->isVisible());
+    QTRY_VERIFY(statusBar->isVisible() && ruler->isVisible() &&
+                horizontalScrollbar->isVisible() &&
+                verticalScrollbar->isVisible());
+    auto *horizontalAccessible =
+        QAccessible::queryAccessibleInterface(horizontalScrollbar);
+    auto *verticalAccessible =
+        QAccessible::queryAccessibleInterface(verticalScrollbar);
+    QVERIFY(horizontalAccessible && verticalAccessible);
+    QCOMPARE(horizontalAccessible->text(QAccessible::Name),
+             QString("Horizontal Scroll Bar"));
+    QCOMPARE(verticalAccessible->text(QAccessible::Name),
+             QString("Vertical Scroll Bar"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
@@ -2379,6 +2398,15 @@ private slots:
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
                    QString("Rulers"));
       selectCurrentEntry(QStringLiteral(".uno:Ruler"), entry);
+    };
+    auto openScrollbarEntry = [&](const QString &uno, QQuickItem *&entry) {
+      QQuickItem *submenu = nullptr;
+      openViewEntry(QStringLiteral(".uno:ScrollBarMenu"), submenu);
+      QVERIFY(submenu && submenu->isEnabled());
+      pressRenderedButton(submenu);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Scrollbars"));
+      selectCurrentEntry(uno, entry);
     };
     auto verifyViewEntry = [&](QQuickItem *entry, const QString &name,
                                bool checked) {
@@ -2439,6 +2467,80 @@ private slots:
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
 
+    document->setZoom(2.0);
+    QTRY_VERIFY(horizontalScrollbar->property("size").toDouble() < 1.0);
+    QTRY_VERIFY(verticalScrollbar->property("size").toDouble() < 1.0);
+    document->setScrollX(0);
+    document->setScrollY(0);
+    const auto horizontalThumb = horizontalScrollbar->mapToScene(
+        QPointF(horizontalScrollbar->width() *
+                    horizontalScrollbar->property("size").toDouble() / 2,
+                horizontalScrollbar->height() / 2));
+    QTest::mousePress(window, Qt::LeftButton, {},
+                      horizontalThumb.toPoint());
+    QTest::mouseMove(window,
+                     (horizontalThumb + QPointF(80, 0)).toPoint());
+    QTest::mouseRelease(window, Qt::LeftButton, {},
+                        (horizontalThumb + QPointF(80, 0)).toPoint());
+    QTRY_VERIFY(document->scrollX() > 0);
+    const auto verticalThumb = verticalScrollbar->mapToScene(
+        QPointF(verticalScrollbar->width() / 2,
+                verticalScrollbar->height() *
+                    verticalScrollbar->property("size").toDouble() / 2));
+    QTest::mousePress(window, Qt::LeftButton, {}, verticalThumb.toPoint());
+    QTest::mouseMove(window,
+                     (verticalThumb + QPointF(0, 80)).toPoint());
+    QTest::mouseRelease(window, Qt::LeftButton, {},
+                        (verticalThumb + QPointF(0, 80)).toPoint());
+    QTRY_VERIFY(document->scrollY() > 0);
+    QTRY_VERIFY(horizontalScrollbar->property("position").toDouble() > 0.0);
+    QTRY_VERIFY(verticalScrollbar->property("position").toDouble() > 0.0);
+    capture("classic-view-scrollbars-scrolled");
+
+    const auto bothScrollbarDocumentHeight = document->height();
+    const auto bothScrollbarDocumentWidth = document->width();
+    QQuickItem *horizontalEntry = nullptr;
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), true);
+    capture("classic-view-horizontal-scrollbar-menu");
+    pressRenderedButton(horizontalEntry);
+    QTRY_VERIFY(!horizontalScrollbar->isVisible());
+    QTRY_VERIFY(verticalScrollbar->isVisible());
+    QTRY_VERIFY(document->height() > bothScrollbarDocumentHeight);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), false);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(std::abs(document->height() - bothScrollbarDocumentHeight) <
+                0.5);
+
+    QQuickItem *verticalEntry = nullptr;
+    openScrollbarEntry(QStringLiteral(".uno:VScroll"), verticalEntry);
+    verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), true);
+    pressRenderedButton(verticalEntry);
+    QTRY_VERIFY(!verticalScrollbar->isVisible());
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
+    QTRY_VERIFY(document->width() > bothScrollbarDocumentWidth);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openScrollbarEntry(QStringLiteral(".uno:VScroll"), verticalEntry);
+    verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), false);
+    pressRenderedButton(verticalEntry);
+    QTRY_VERIFY(verticalScrollbar->isVisible());
+    QTRY_VERIFY(std::abs(document->width() - bothScrollbarDocumentWidth) <
+                0.5);
+    document->setZoom(1.0);
+
     session->close(true);
     const auto readonlySource =
         temporary.path() + "/View controls readonly.odt";
@@ -2446,6 +2548,23 @@ private slots:
                         readonlySource));
     session->open(QUrl::fromLocalFile(readonlySource));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), true);
+    pressRenderedButton(horizontalEntry);
+    QTRY_VERIFY(!horizontalScrollbar->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), false);
+    pressRenderedButton(horizontalEntry);
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
+    configure(0, 1, false, false, "zh");
+    QTRY_COMPARE(horizontalAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("水平滚动条"));
+    QTRY_COMPARE(verticalAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("垂直滚动条"));
+    configure(0, 1, false, false, "en");
+    QTRY_COMPARE(horizontalAccessible->text(QAccessible::Name),
+                 QString("Horizontal Scroll Bar"));
     openViewEntry(QStringLiteral(".uno:StatusBarVisible"), statusEntry);
     verifyViewEntry(statusEntry, QString("Status Bar"), true);
     pressRenderedButton(statusEntry);

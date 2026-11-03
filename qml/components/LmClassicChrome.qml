@@ -43,6 +43,9 @@ Rectangle {
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
     property bool rulerVisible: true
+    property bool scrollbarToggleAvailable: true
+    property bool horizontalScrollbarVisible: true
+    property bool verticalScrollbarVisible: true
     property bool fullScreenAvailable: true
     // Official SvxTbxCtlDraw toggles private:resource/toolbar/changes. Keep the
     // same shell-level visibility state; individual actions retain their own
@@ -245,6 +248,8 @@ Rectangle {
     signal navigatorRequested()
     signal statusBarVisibilityRequested()
     signal rulerVisibilityRequested()
+    signal horizontalScrollbarVisibilityRequested()
+    signal verticalScrollbarVisibilityRequested()
     signal fullScreenRequested()
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
@@ -942,7 +947,7 @@ Rectangle {
         else
             referenceMenu.open()
     }
-    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
@@ -958,6 +963,8 @@ Rectangle {
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
+        if (entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll")
+            return scrollbarToggleAvailable
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
         if (entry.viewportZoomValue !== undefined ||
                 entry.viewportZoomMode === "page-width" ||
@@ -1069,11 +1076,18 @@ Rectangle {
             referenceMenu.close()
             return
         }
-        if (entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler") {
+        if (entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler"
+                || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll") {
             returnToDocument = documentSession.ready
             const statusBar = entry.uno === ".uno:StatusBarVisible"
+            const horizontalScrollbar = entry.uno === ".uno:HScroll"
+            const verticalScrollbar = entry.uno === ".uno:VScroll"
             afterMenuClose = function() {
                 if (statusBar) root.statusBarVisibilityRequested()
+                else if (horizontalScrollbar)
+                    root.horizontalScrollbarVisibilityRequested()
+                else if (verticalScrollbar)
+                    root.verticalScrollbarVisibilityRequested()
                 else root.rulerVisibilityRequested()
             }
             referenceMenu.close()
@@ -1766,6 +1780,8 @@ Rectangle {
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
+                        : modelData.uno === ".uno:HScroll" ? root.horizontalScrollbarVisible
+                        : modelData.uno === ".uno:VScroll" ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar" ? root.trackChangesToolbarVisible
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
@@ -1777,6 +1793,7 @@ Rectangle {
                         : command ? command.checked : false
                     readonly property bool menuCheckable: modelData.uno === ".uno:Sidebar" ? true
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
+                          || modelData.uno === ".uno:HScroll" || modelData.uno === ".uno:VScroll"
                           || modelData.uno === ".uno:TrackChangesBar" ? true
                         : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
@@ -2036,6 +2053,10 @@ Rectangle {
                         ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler"
                         ? root.rulerVisible
+                        : modelData.uno === ".uno:HScroll"
+                        ? root.horizontalScrollbarVisible
+                        : modelData.uno === ".uno:VScroll"
+                        ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar"
                         ? root.trackChangesToolbarVisible
                         : modelData.viewportZoomValue !== undefined
@@ -2058,6 +2079,8 @@ Rectangle {
                         modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:HScroll"
+                        || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"
                         || modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
@@ -2308,6 +2331,10 @@ Rectangle {
                         ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler"
                         ? root.rulerVisible
+                        : modelData.uno === ".uno:HScroll"
+                        ? root.horizontalScrollbarVisible
+                        : modelData.uno === ".uno:VScroll"
+                        ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar"
                         ? root.trackChangesToolbarVisible
                         : modelData.viewportZoomValue !== undefined
@@ -2330,6 +2357,8 @@ Rectangle {
                         modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:HScroll"
+                        || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"
                         || modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
