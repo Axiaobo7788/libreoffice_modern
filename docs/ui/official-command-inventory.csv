@@ -645,7 +645,7 @@ menu,/.uno:HelpMenu,0,menuitem,.uno:HelpIndex,%PRODUCTNAME Help,True,,not-implem
 menu,/.uno:HelpMenu,1,menuitem,.uno:ExtendedHelp,What's This?,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ExtendedHelp""}"
 menu,/.uno:HelpMenu,2,menuitem,.uno:Documentation,User Guides,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Documentation""}"
 menu,/.uno:HelpMenu,3,menuitem,.uno:TipOfTheDay,Tip of the day,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:TipOfTheDay""}"
-menu,/.uno:HelpMenu,4,menuitem,.uno:CommandPopup,Search Commands,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CommandPopup""}"
+menu,/.uno:HelpMenu,4,menuitem,.uno:CommandPopup,Search Commands,True,,application-command-palette,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CommandPopup""}"
 menu,/.uno:HelpMenu,5,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:HelpMenu,6,menuitem,.uno:QuestionAnswers,Get Help Online,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:QuestionAnswers""}"
 menu,/.uno:HelpMenu,7,menuitem,.uno:SendFeedback,Send Feedback,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SendFeedback""}"

@@ -2278,6 +2278,22 @@ source `58ec34acef71d03760308d274608fabfca2e155d` 进一步根据同版本
 DPR1 / DPR2 各 **3/3 PASS**、各 6 captures、`qmlWarnings=[]`；native workflow **3/3 PASS**，
 Shared Core Smoke **11/11 PASS**。该增量只闭合原可见 View 入口，不扩大为完整 Review 完成。
 
+### Help > Search Commands — application workflow bounded v1（2026-11-03）
+
+Writer 25.8.3.2 `sw/uiconfig/swriter/menubar/menubar.xml` 在 Help 菜单原顺序 4 定义
+`.uno:CommandPopup` / `Search Commands`。source
+`16f8636abc8a618ff9250314ced8fec5191dbbb6` 保留这一官方表面 identity，但将它连到
+产品已有的 Qt `LmCommandPalette`；搜索结果来自 `CommandSearchModel`，执行继续经
+`CommandRegistry`，不猜测或直接发送 LibreOffice `.uno:CommandPopup`。
+
+exact-source DPR1 相关 mouse/keyboard/focus 工作流 **4/4 PASS**；DPR2 单函数
+**3/3 PASS WITH QUALIFICATION**。实际 PNG 已检查 Help 层级、选中行、palette 输入、
+`Select All` 唯一结果与 `Ctrl+A`；真实 Registry dispatch 后文档恢复焦点，dirty 与
+Undo/Redo history 不变。Shared Core Smoke **11/11 PASS**。DPR2 稳定复现既有
+`DelegateModel::cancel: index out range 15 7` warning，故保留负证据且不声称
+warning-free。完整 Help 功能、`%PRODUCTNAME` 令牌替换、Classic 与 Human/Reviewer
+验收继续 **PARTIAL / REVIEW_PENDING**。
+
 ### Comment edit/reply native contract preflight — 2026-10-15
 
 固定 Writer 25.8.3.2 的 `svx/sdi/svx.sdi` 与 `sw/sdi/swriter.sdi` 分别证明

@@ -25,9 +25,32 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic View > Show Tracked Changes official alias
+## 最新产品 checkpoint — Classic Help > Search Commands
 
-最新验证应用 source：`58ec34acef71d03760308d274608fabfca2e155d`；最新验证记录：
+最新验证应用 source：`16f8636abc8a618ff9250314ced8fec5191dbbb6`；最新验证记录：
+`.local/search-commands-task/exact-16f8636/verification.json`。Writer 25.8.3.2
+`sw/uiconfig/swriter/menubar/menubar.xml` 在 Help 菜单的原顺序 4 提供 `.uno:CommandPopup` /
+`Search Commands`。production Classic 现在保留该官方 identity 与位置，并打开已有的
+Qt `LmCommandPalette` / `CommandSearchModel` / `CommandRegistry` 工作流；没有伪造
+UNO `CommandPopup` 后端。
+
+exact-source DPR1 相关工作流 **4/4 PASS**，DPR2 单函数 **3/3 PASS WITH
+QUALIFICATION**；实际 1280×800 / 2560×1600 PNG 已检查原 Help 层级、菜单行、
+Command palette 输入框、唯一 `Select All` 结果与快捷键，未观察到裁剪或越界。
+mouse 菜单行、keyboard 菜单行、focus restore、Accessible name、真实 Registry dispatch
+以及 dirty / Undo / Redo 不变都通过。Shared Core Smoke **11/11 PASS**。DPR2
+稳定复现既有 `DelegateModel::cancel: index out range 15 7` warning，故不声称 warning-free；
+完整 CTest 与 native Fcitx **NOT RUN / HUMAN-GATED**。所有 QGui 均使用 test-owned
+bus/XDG/HOME/profile，没有启动或观察 Fcitx；`hostZeroInterferenceVerified=false`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+该有界入口已退出。实际 Help PNG 又暴露 `%PRODUCTNAME Help` / `About %PRODUCTNAME`
+仍未做产品名令牌替换，是下一个官方可见面的 machine-actionable READY；
+完整 Help / Classic 与 Human/固定 Reviewer 验收继续 **PARTIAL / REVIEW_PENDING**。
+
+## 上一产品 checkpoint — Classic View > Show Tracked Changes official alias
+
+该 checkpoint 验证应用 source：`58ec34acef71d03760308d274608fabfca2e155d`；验证记录：
 `.local/view-tracked-changes-task/exact-58ec34a/verification.json`。Writer 25.8.3.2
 `WriterCommands.xcu` 明确把 View 菜单的 `.uno:ViewTrackChanges` 以 `TargetURL`
 指向 `.uno:ShowTrackedChanges`。production Classic 现在在原官方 View 位置保留

@@ -98,6 +98,14 @@ typed visibility action used by Edit > Track Changes and the Track Changes
 toolbar. This is a display-surface alias, not a second command or a raw-UNO
 fallback.
 
+The official Help menu keeps `.uno:CommandPopup` / `Search Commands` at its
+original order 4. Source `16f8636` connects that visible identity to the
+existing Qt command palette, whose results and activation continue through
+`CommandSearchModel` and `CommandRegistry`. This is an application-owned
+surface adapter, not a claim that the LibreOffice UNO popup was embedded or
+that every Help item works. The visible `%PRODUCTNAME` tokens in the remaining
+Help labels are a confirmed open parity gap.
+
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre
 clean, modified and feedback assets for the active light or dark palette. The
