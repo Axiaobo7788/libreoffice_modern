@@ -135,6 +135,12 @@ IMPLEMENTATION_OVERRIDES = {
 STYLE_APPLY_TARGET = re.compile(
  r'^\.uno:StyleApply\?Style:string=([^&]+)&FamilyName:string=(ParagraphStyles|CharacterStyles)$')
 
+STYLE_APPLY_PARENTS = {
+ ('menu', '/.uno:FormatStylesMenu'),
+ ('textContext', '/.uno:CharacterMenu'),
+ ('textContext', '/.uno:ParagraphMenu'),
+}
+
 def implementation_for(region, parent, command, registry_id, popup, separator,
                        style_target=None):
  override = IMPLEMENTATION_OVERRIDES.get((region, parent, command))
@@ -196,9 +202,9 @@ def main():
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
    style_target = None
    # Writer's Quick Styles are official aliases to a typed StyleApply target.
-   # Keep this occurrence-specific: the same command can appear on another
-   # surface whose interaction contract has not yet been validated.
-   if region == 'menu' and parent == '/.uno:FormatStylesMenu':
+   # Keep this occurrence-specific: only the visible Styles menu and the two
+   # pinned text-context submenus have a validated interaction contract.
+   if (region, parent) in STYLE_APPLY_PARENTS:
     match=STYLE_APPLY_TARGET.fullmatch(target_urls.get(cmd,''))
     if match:
      style_target={'styleName':match.group(1),'styleFamily':match.group(2)}

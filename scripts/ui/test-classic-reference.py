@@ -174,21 +174,57 @@ class ClassicReferenceTests(unittest.TestCase):
             ".uno:SourceCharStyle": ("Source Text", "CharacterStyles"),
         })
         # NumberingStyles has no typed catalogue/application contract in the
-        # product yet, and the context-menu occurrence has its own acceptance
-        # boundary. Neither is silently promoted by this menu extraction.
+        # product yet and is not silently promoted by menu extraction.
         self.assertNotIn("styleName", next(
             entry for entry in styles if entry["uno"] == ".uno:BulletListStyle"))
-        context = next(entry for entry in data["textContext"]
-                       if entry["uno"] == ".uno:CharacterMenu")["children"]
-        self.assertFalse(any("styleName" in entry for entry in context))
+        context_menus = {
+            entry["uno"]: entry["children"]
+            for entry in data["textContext"]
+            if entry["uno"] in (".uno:CharacterMenu", ".uno:ParagraphMenu")
+        }
+        context_targets = {
+            entry["uno"]: (entry["styleName"], entry["styleFamily"])
+            for children in context_menus.values()
+            for entry in children if "styleName" in entry
+        }
+        self.assertEqual(context_targets, {
+            ".uno:DefaultCharStyle": ("Standard", "CharacterStyles"),
+            ".uno:EmphasisCharStyle": ("Emphasis", "CharacterStyles"),
+            ".uno:StrongEmphasisCharStyle":
+                ("Strong Emphasis", "CharacterStyles"),
+            ".uno:QuoteCharStyle": ("Citation", "CharacterStyles"),
+            ".uno:SourceCharStyle": ("Source Text", "CharacterStyles"),
+            ".uno:TextBodyParaStyle": ("Text body", "ParagraphStyles"),
+            ".uno:Heading1ParaStyle": ("Heading 1", "ParagraphStyles"),
+            ".uno:Heading2ParaStyle": ("Heading 2", "ParagraphStyles"),
+            ".uno:Heading3ParaStyle": ("Heading 3", "ParagraphStyles"),
+            ".uno:PreformattedParaStyle":
+                ("Preformatted Text", "ParagraphStyles"),
+        })
+        # The context XML uses an identity with no pinned typed TargetURL.
+        # Keep it visible but disabled instead of guessing a style parameter.
+        self.assertNotIn("styleName", next(
+            entry for entry in context_menus[".uno:ParagraphMenu"]
+            if entry["uno"] == ".uno:QuotationsParStyle"))
 
         with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         implemented = [row for row in rows
-                       if row["region"] == "menu" and
-                       row["parent"] == "/.uno:FormatStylesMenu" and
+                       if ((row["region"], row["parent"]) in
+                           REFERENCE.STYLE_APPLY_PARENTS) and
                        row["implementation"] == "qt-native-style-application"]
-        self.assertEqual({row["uno"] for row in implemented}, set(targets))
+        self.assertEqual(len(implemented), 24)
+        self.assertEqual(
+            {(row["region"], row["parent"], row["uno"])
+             for row in implemented},
+            {("menu", "/.uno:FormatStylesMenu", uno) for uno in targets}
+            | {("textContext", "/.uno:CharacterMenu", uno)
+               for uno in context_targets
+               if context_targets[uno][1] == "CharacterStyles"}
+            | {("textContext", "/.uno:ParagraphMenu", uno)
+               for uno in context_targets
+               if context_targets[uno][1] == "ParagraphStyles"},
+        )
 
     def test_new_menu_uses_pinned_dynamic_source(self):
         data = generated_data()
