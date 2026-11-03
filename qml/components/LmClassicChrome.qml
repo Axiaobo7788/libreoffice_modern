@@ -47,6 +47,11 @@ Rectangle {
     property bool horizontalScrollbarVisible: true
     property bool verticalScrollbarVisible: true
     property bool fullScreenAvailable: true
+    // WriterWindowState.xcu names the two default Writer rows Standard and
+    // Formatting.  These are shell-owned visibility states, not document
+    // commands, and remain recoverable through View > Toolbars.
+    property bool standardToolbarVisible: true
+    property bool formattingToolbarVisible: true
     // Official SvxTbxCtlDraw toggles private:resource/toolbar/changes. Keep the
     // same shell-level visibility state; individual actions retain their own
     // native Registry availability and document guards.
@@ -279,7 +284,9 @@ Rectangle {
         ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
         ".uno:InsertAnnotation", ".uno:PageDialog"
     ]
-    implicitHeight: (3 + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
+    implicitHeight: (1 + (standardToolbarVisible ? 1 : 0)
+                     + (formattingToolbarVisible ? 1 : 0)
+                     + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
         const result = []
@@ -299,7 +306,41 @@ Rectangle {
         return [Official.data.standard, Official.data.format,
                 Official.data.changes]
     }
+    function toolbarVisible(toolbarIdentity) {
+        if (toolbarIdentity === "standard") return standardToolbarVisible
+        if (toolbarIdentity === "formatting") return formattingToolbarVisible
+        if (toolbarIdentity === "track-changes")
+            return trackChangesToolbarVisible
+        return false
+    }
+    function toolbarMenuEntries() {
+        // The official 25.8.3.2 ToolbarsMenuController sorts these live
+        // WriterWindowState UIName values by localized display name.  This
+        // bounded implementation exposes only rows that the Qt shell really
+        // owns; Configure/Restore/Lock and arbitrary installed toolbars remain
+        // outside this slice.
+        return [
+            {uno: "", label: "Formatting", separator: false, visible: true,
+             registryId: "", menuId: "toolbar-formatting",
+             toolbarIdentity: "formatting",
+             toolbarResource: "private:resource/toolbar/textobjectbar"},
+            {uno: "", label: "Standard", separator: false, visible: true,
+             registryId: "", menuId: "toolbar-standard",
+             toolbarIdentity: "standard",
+             toolbarResource: "private:resource/toolbar/standardbar"},
+            {uno: "", label: "Track Changes", separator: false, visible: true,
+             registryId: "", menuId: "toolbar-track-changes",
+             toolbarIdentity: "track-changes",
+             toolbarResource: "private:resource/toolbar/changes"}
+        ]
+    }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:AvailableToolbars")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    children: toolbarMenuEntries()}
         if (entry.uno === ".uno:LineSpacing")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -947,8 +988,9 @@ Rectangle {
         else
             referenceMenu.open()
     }
-    function supported(entry) { return entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
+        if (entry.toolbarIdentity !== undefined) return true
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
             return commandRegistry.get(entry.historyCommandId).enabled
@@ -1074,6 +1116,25 @@ Rectangle {
                     root.viewportZoomDialogRequested()
             }
             referenceMenu.close()
+            return
+        }
+        if (entry.toolbarIdentity !== undefined) {
+            const toolbarIdentity = entry.toolbarIdentity
+            returnToDocument = documentSession.ready
+            const toggleToolbar = function() {
+                if (toolbarIdentity === "standard")
+                    root.standardToolbarVisible = !root.standardToolbarVisible
+                else if (toolbarIdentity === "formatting")
+                    root.formattingToolbarVisible = !root.formattingToolbarVisible
+                else if (toolbarIdentity === "track-changes")
+                    root.trackChangesToolbarVisible =
+                        !root.trackChangesToolbarVisible
+            }
+            if (!referenceMenu.visible) toggleToolbar()
+            else {
+                afterMenuClose = toggleToolbar
+                referenceMenu.close()
+            }
             return
         }
         if (entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler"
@@ -1400,8 +1461,10 @@ Rectangle {
                 id: toolbarBand
                 required property var modelData
                 required property int index
-                readonly property bool rowVisible: index < 2
-                    || root.trackChangesToolbarVisible
+                readonly property bool rowVisible: index === 0
+                    ? root.standardToolbarVisible
+                    : index === 1 ? root.formattingToolbarVisible
+                    : root.trackChangesToolbarVisible
                 visible: rowVisible
                 width: root.width
                 height: rowVisible ? root.bandHeight : 0
@@ -1783,6 +1846,8 @@ Rectangle {
                         : modelData.uno === ".uno:HScroll" ? root.horizontalScrollbarVisible
                         : modelData.uno === ".uno:VScroll" ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar" ? root.trackChangesToolbarVisible
+                        : modelData.toolbarIdentity !== undefined
+                        ? root.toolbarVisible(modelData.toolbarIdentity)
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom - modelData.viewportZoomValue) < 0.001
                         : modelData.languageName !== undefined && modelData.languageScope === "Current"
@@ -1795,6 +1860,7 @@ Rectangle {
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
                           || modelData.uno === ".uno:HScroll" || modelData.uno === ".uno:VScroll"
                           || modelData.uno === ".uno:TrackChangesBar" ? true
+                        : modelData.toolbarIdentity !== undefined ? true
                         : modelData.viewportZoomValue !== undefined ? true
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
@@ -2059,6 +2125,8 @@ Rectangle {
                         ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar"
                         ? root.trackChangesToolbarVisible
+                        : modelData.toolbarIdentity !== undefined
+                        ? root.toolbarVisible(modelData.toolbarIdentity)
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom
                                    - modelData.viewportZoomValue) < 0.001
@@ -2082,6 +2150,7 @@ Rectangle {
                         || modelData.uno === ".uno:HScroll"
                         || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"
+                        || modelData.toolbarIdentity !== undefined
                         || modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
@@ -2337,6 +2406,8 @@ Rectangle {
                         ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar"
                         ? root.trackChangesToolbarVisible
+                        : modelData.toolbarIdentity !== undefined
+                        ? root.toolbarVisible(modelData.toolbarIdentity)
                         : modelData.viewportZoomValue !== undefined
                         ? Math.abs(root.viewportZoom
                                    - modelData.viewportZoomValue) < 0.001
@@ -2360,6 +2431,7 @@ Rectangle {
                         || modelData.uno === ".uno:HScroll"
                         || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"
+                        || modelData.toolbarIdentity !== undefined
                         || modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")

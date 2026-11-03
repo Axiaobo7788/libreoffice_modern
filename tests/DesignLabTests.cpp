@@ -2573,6 +2573,191 @@ private slots:
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
   }
+  void classicToolbarVisibilityWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto *chrome = findItem("classicChrome");
+    auto *standard = findItem("classicStandardToolbar");
+    auto *formatting = findItem("classicFormatToolbar");
+    auto *changes = findItem("classicTrackChangesToolbar");
+    auto *canvas = findItem("documentCanvas");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && standard && formatting && changes && canvas && popup);
+    chrome->setProperty("standardToolbarVisible", true);
+    chrome->setProperty("formattingToolbarVisible", true);
+    chrome->setProperty("trackChangesToolbarVisible", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Toolbar visibility owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    auto cleanup = qScopeGuard([&] {
+      if (popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      chrome->setProperty("standardToolbarVisible", true);
+      chrome->setProperty("formattingToolbarVisible", true);
+      chrome->setProperty("trackChangesToolbarVisible", false);
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
+                formatting->isVisible() && !changes->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    const auto initialChromeHeight = chrome->height();
+    const auto initialCanvasHeight = canvas->height();
+
+    auto selectToolbarEntry = [&](const QString &identity,
+                                  QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      QCOMPARE(items.size(), 3);
+      QCOMPARE(items[0].toMap().value("toolbarIdentity").toString(),
+               QString("formatting"));
+      QCOMPARE(items[0].toMap().value("toolbarResource").toString(),
+               QString("private:resource/toolbar/textobjectbar"));
+      QCOMPARE(items[1].toMap().value("toolbarIdentity").toString(),
+               QString("standard"));
+      QCOMPARE(items[1].toMap().value("toolbarResource").toString(),
+               QString("private:resource/toolbar/standardbar"));
+      QCOMPARE(items[2].toMap().value("toolbarIdentity").toString(),
+               QString("track-changes"));
+      QCOMPARE(items[2].toMap().value("toolbarResource").toString(),
+               QString("private:resource/toolbar/changes"));
+      int index = -1;
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value("toolbarIdentity").toString() == identity)
+          index = i;
+      QVERIFY(index >= 0);
+      list->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(
+          list, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
+      QTRY_VERIFY((entry = list->property("currentItem")
+                              .value<QQuickItem *>()) &&
+                  entry->objectName() ==
+                      "classic-menu-entry-toolbar-" + identity &&
+                  entry->isVisible());
+    };
+    auto openToolbarEntry = [&](const QString &identity,
+                                QQuickItem *&entry) {
+      pressRenderedButton(findItem("classic-menu-2"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *viewList = findItem("classicMenuEntries");
+      QVERIFY(viewList);
+      const auto viewItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int toolbarsIndex = -1;
+      for (int i = 0; i < viewItems.size(); ++i)
+        if (viewItems[i].toMap().value("uno").toString() ==
+            ".uno:AvailableToolbars")
+          toolbarsIndex = i;
+      QVERIFY(toolbarsIndex >= 0);
+      viewList->setProperty("currentIndex", toolbarsIndex);
+      QVERIFY(QMetaObject::invokeMethod(viewList, "positionViewAtIndex",
+                                        Q_ARG(int, toolbarsIndex),
+                                        Q_ARG(int, 0)));
+      QQuickItem *parent = nullptr;
+      QTRY_VERIFY((parent = viewList->property("currentItem")
+                              .value<QQuickItem *>()) &&
+                  parent->objectName() ==
+                      "classic-menu-entry-.uno:AvailableToolbars" &&
+                  parent->isEnabled());
+      auto *parentAccessible = QAccessible::queryAccessibleInterface(parent);
+      QVERIFY(parentAccessible && !parentAccessible->state().disabled);
+      QCOMPARE(parentAccessible->text(QAccessible::Name),
+               QString("Toolbars"));
+      pressRenderedButton(parent);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Toolbars"));
+      selectToolbarEntry(identity, entry);
+    };
+    auto verifyToolbarEntry = [&](QQuickItem *entry, const QString &name,
+                                  bool checked) {
+      QVERIFY(entry && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled &&
+              accessible->state().checkable);
+      QCOMPARE(accessible->state().checked, checked);
+      QCOMPARE(accessible->text(QAccessible::Name), name);
+    };
+
+    QQuickItem *entry = nullptr;
+    openToolbarEntry("standard", entry);
+    verifyToolbarEntry(entry, "Standard", true);
+    capture("classic-view-toolbars-default");
+    pressRenderedButton(entry);
+    QTRY_VERIFY(!standard->isVisible() && formatting->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(chrome->height() < initialChromeHeight &&
+                canvas->height() > initialCanvasHeight);
+
+    openToolbarEntry("standard", entry);
+    verifyToolbarEntry(entry, "Standard", false);
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(standard->isVisible() && document->hasActiveFocus());
+    QTRY_VERIFY(qFuzzyCompare(chrome->height(), initialChromeHeight));
+
+    openToolbarEntry("formatting", entry);
+    verifyToolbarEntry(entry, "Formatting", true);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(!formatting->isVisible() && standard->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openToolbarEntry("track-changes", entry);
+    verifyToolbarEntry(entry, "Track Changes", false);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(changes->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-view-toolbars-customized");
+    openToolbarEntry("track-changes", entry);
+    verifyToolbarEntry(entry, "Track Changes", true);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!changes->isVisible() && document->hasActiveFocus());
+
+    openToolbarEntry("formatting", entry);
+    verifyToolbarEntry(entry, "Formatting", false);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(formatting->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    session->close(true);
+    const auto readonlySource =
+        temporary.path() + "/Toolbar visibility readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonlySource));
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openToolbarEntry("formatting", entry);
+    verifyToolbarEntry(entry, "Formatting", true);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(!formatting->isVisible() && document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+  }
   void classicStatusBarSegmentLayout() {
     configure(0, 1, false, false, "en");
     QQmlComponent component(engine.get());
