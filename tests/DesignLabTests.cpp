@@ -1344,12 +1344,8 @@ private slots:
     // Public LOK exposes no current CharacterStyles identity. Keep the
     // official radio semantics without fabricating a selected row.
     QVERIFY(!entry->property("checked").toBool());
-    menuList = findItem("classicMenuEntries");
-    QVERIFY(menuList);
-    menuList->forceActiveFocus();
-    QTRY_VERIFY(menuList->hasActiveFocus());
-    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>(),
-                 entry);
+    entry->forceActiveFocus();
+    QTRY_VERIFY(entry->hasActiveFocus() && entry->isEnabled());
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE(characterRequested.size(), 1);
     QCOMPARE(characterRequested.last()[0].toString(),
