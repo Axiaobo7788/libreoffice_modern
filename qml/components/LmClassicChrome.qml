@@ -276,6 +276,8 @@ Rectangle {
     readonly property int fontFamilySelectorWidth: 214
     readonly property int fontSizeSelectorWidth: 89
     readonly property int toolbarOverflowMenuMaximumHeight: 288
+    readonly property string productDisplayName: Qt.application.displayName.length > 0
+        ? Qt.application.displayName : "LibreOffice Modern"
     // Same-version Writer's empty-text context menu keeps these stable rows.
     // Context-only entries from text.xml are added only when an existing
     // Registry action says that the command is currently usable. This mirrors
@@ -757,6 +759,14 @@ Rectangle {
         const result = []
         for (const item of items) result.push(resolveEntry(item))
         return result
+    }
+    function expandProductTokens(label) {
+        // LibreOffice keeps product identity as a runtime configuration value
+        // and expands %PRODUCTNAME in localized UI text. Keep the pinned
+        // reference label immutable and perform the equivalent substitution
+        // only at the Qt presentation boundary.
+        return String(label || "").split("%PRODUCTNAME")
+            .join(productDisplayName)
     }
     function textContextEntryVisible(entry) {
         if (entry.separator) return true
@@ -1568,8 +1578,9 @@ Rectangle {
                                         readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
                                         readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                             ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                                        readonly property string displayLabel: contextualLabel || localizedOfficialLabel
-                                            ? translatedCommandLabel : entry.label
+                                        readonly property string displayLabel: root.expandProductTokens(
+                                            contextualLabel || localizedOfficialLabel
+                                            ? translatedCommandLabel : entry.label)
                                         readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
                                         readonly property bool commandEnabled: primary.enabled
                                         readonly property bool checked: primary.checked
@@ -1851,10 +1862,10 @@ Rectangle {
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
                     readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                    readonly property string displayLabel: root.documentContextMenu
+                    readonly property string displayLabel: root.expandProductTokens(root.documentContextMenu
                         && modelData.contextLabel ? modelData.contextLabel
                         : modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label
+                        : command ? translatedCommandLabel : modelData.label)
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
@@ -2126,9 +2137,9 @@ Rectangle {
                         command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label)
                         : command ? command.label : ""
-                    readonly property string displayLabel:
+                    readonly property string displayLabel: root.expandProductTokens(
                         modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label
+                        : command ? translatedCommandLabel : modelData.label)
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"
@@ -2408,9 +2419,9 @@ Rectangle {
                         command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label)
                         : command ? command.label : ""
-                    readonly property string displayLabel:
+                    readonly property string displayLabel: root.expandProductTokens(
                         modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label
+                        : command ? translatedCommandLabel : modelData.label)
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"

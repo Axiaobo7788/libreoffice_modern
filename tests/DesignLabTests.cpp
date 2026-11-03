@@ -3569,20 +3569,73 @@ private slots:
     QTRY_VERIFY(popup->property("visible").toBool());
     QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Help"));
     const auto helpItems = scriptVariant(chrome->property("currentItems")).toList();
+    int helpIndex = -1;
     int searchIndex = -1;
+    int aboutIndex = -1;
     for (int i = 0; i < helpItems.size(); ++i) {
       const auto item = helpItems[i].toMap();
+      if (item.value("uno").toString() == ".uno:HelpIndex") {
+        helpIndex = i;
+        QCOMPARE(item.value("label").toString(), QString("%PRODUCTNAME Help"));
+      }
       if (item.value("uno").toString() == ".uno:CommandPopup") {
         searchIndex = i;
         QCOMPARE(item.value("label").toString(), QString("Search Commands"));
         QVERIFY(item.value("registryId").toString().isEmpty());
-        break;
+      }
+      if (item.value("uno").toString() == ".uno:About") {
+        aboutIndex = i;
+        QCOMPARE(item.value("label").toString(), QString("About %PRODUCTNAME"));
       }
     }
-    QVERIFY(searchIndex >= 0);
+    QVERIFY(helpIndex >= 0 && searchIndex >= 0 && aboutIndex >= 0);
     auto *menuList = findItem("classicMenuEntries");
     QVERIFY(menuList);
-    menuList->setProperty("currentIndex", searchIndex);
+    menuList->setProperty("currentIndex", helpIndex);
+    QVERIFY(QMetaObject::invokeMethod(
+        menuList, "positionViewAtIndex", Q_ARG(int, helpIndex), Q_ARG(int, 0)));
+    QQuickItem *helpEntry = nullptr;
+    QTRY_VERIFY((helpEntry = menuList->property("currentItem")
+                                .value<QQuickItem *>()) &&
+                helpEntry->objectName() ==
+                    "classic-menu-entry-.uno:HelpIndex");
+    QCOMPARE(helpEntry->property("displayLabel").toString(),
+             QString("LibreOffice Modern Help"));
+    auto *helpAccessible = QAccessible::queryAccessibleInterface(helpEntry);
+    QVERIFY(helpAccessible);
+    QCOMPARE(helpAccessible->text(QAccessible::Name),
+             QString("LibreOffice Modern Help — not implemented"));
+    capture("classic-help-product-name-labels");
+
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    for (int index = 0; index < aboutIndex; ++index)
+      QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(menuList->property("currentIndex").toInt(), aboutIndex);
+    QQuickItem *aboutEntry = nullptr;
+    QTRY_VERIFY((aboutEntry = menuList->property("currentItem")
+                                 .value<QQuickItem *>()) &&
+                aboutEntry->objectName() == "classic-menu-entry-.uno:About");
+    QCOMPARE(aboutEntry->property("displayLabel").toString(),
+             QString("About LibreOffice Modern"));
+    auto *aboutAccessible = QAccessible::queryAccessibleInterface(aboutEntry);
+    QVERIFY(aboutAccessible);
+    QCOMPARE(aboutAccessible->text(QAccessible::Name),
+             QString("About LibreOffice Modern — not implemented"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    help = findItem("classic-menu-10");
+    QVERIFY(help && help->isVisible() && help->isEnabled());
+    help->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    for (int index = 0; index < searchIndex; ++index)
+      QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(menuList->property("currentIndex").toInt(), searchIndex);
     QQuickItem *entry = nullptr;
     QTRY_VERIFY((entry = menuList->property("currentItem")
                               .value<QQuickItem *>()) &&
@@ -18758,6 +18811,7 @@ int main(int argc, char **argv) {
   QGuiApplication app(argc, argv);
   app.setOrganizationName("LibreOfficeModern");
   app.setApplicationName("DesignLabTests");
+  app.setApplicationDisplayName("LibreOffice Modern");
   DesignLabTests tests;
   return QTest::qExec(&tests, argc, argv);
 }
