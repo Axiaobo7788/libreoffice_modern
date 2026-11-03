@@ -4,7 +4,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
-| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font + Font Effects + Position + Asian Layout dialog; official View > Styles opens the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; Help > Search Commands opens the real command palette and About opens the application-owned version/runtime dialog; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
+| Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font + Font Effects + Position + Asian Layout dialog; official View > Styles and Styles > Styles open the real Styles deck; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; Help > Search Commands opens the real command palette and About opens the application-owned version/runtime dialog; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
 | Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
@@ -657,7 +657,7 @@ Shared Core Smoke **11/11 PASS**，app/QML cache build 与 privacy guard PASS。
 的全部 show/hide 语义、跨 toolkit pixel parity 及 Human/Reviewer 验收继续 **PARTIAL /
 REVIEW_PENDING**。
 
-### Official View > Styles entry bounded v1（2026-10-26）
+### Official View / Styles > Styles entries bounded v1（2026-11-03）
 
 source `9e555611e9b1d12a7c50158feaf8b0d622fdc0c9` 把官方 25.8.3.2
 `View > Styles`（`.uno:ViewSidebarStyles`）从 disabled reference entry 连接到既有真实 Styles deck。
@@ -670,6 +670,15 @@ targeted **4/4**，相邻 Styles/rail/Navigator **7/7**。exact application sour
 失败。仅测试后继 `97cc6e9` 增加真实 menu 可见等待后，完整 DPR1/DPR2 各 **190/191**、各 813 captures、
 `qmlWarnings=[]`，唯一失败恢复为既有 Save As fingerprint。该结果不宣称完整 Style manager、窄屏 parity、
 `.uno:Sidebar` toggle 或 Human/Reviewer visual acceptance；它们继续 **PARTIAL / REVIEW_PENDING**。
+
+source `3dfee83a2e36791dc1862c848a279d8bc116b25d` 又把官方 Styles 菜单末项
+`.uno:DesignerDialog` 连接到同一 deck。固定 25.8.3.2 `GenericCommands.xcu` 明确将它描述为
+`Show the Styles Sidebar`，而 `viewfrm.cxx` 的 `SID_STYLE_DESIGNER` handler 显示 Sidebar 后选择
+`StyleListPanel`；Qt 因而复用既有 typed Styles deck，不发送 guessed UNO，也不修改官方顺序或隐藏的
+Formatting occurrence。exact-source DPR1 / DPR2 的 View 与 Styles 两个入口 mouse/keyboard 各 **4/4 PASS**，
+真实 Styles workflow **3/3 PASS**、Shared Core Smoke **11/11 PASS**、`qmlWarnings=[]`。首次工作树运行因
+顶层菜单 stale scene coordinate 与虚拟化 delegate 定位失败 **0/4**，负证据保留；修正测试后才形成上述
+checkpoint。完整 Style manager、其它四个 family、Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
 ### Official View > Sidebar toggle bounded v1（2026-10-26）
 

@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `39cc8780b7447bf1bf18e240e4de678b982cb05d` |
+| origin/main | `d8d345cc613f41869dc68a66261ae751ae4f9836` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,31 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Help > About
+## 最新产品 checkpoint — Classic Styles > Styles
 
-最新验证应用 source：`0ebb8a65f66b96dafe729917d3c4c689c11e2692`；最新验证记录：
+最新验证应用 source：`3dfee83a2e36791dc1862c848a279d8bc116b25d`；最新验证记录：
+`.local/classic-manage-styles-exact-3dfee83/verification.json`。固定 Writer 25.8.3.2
+`GenericCommands.xcu` 将 Styles 菜单末项 `.uno:DesignerDialog` 定义为显示 Styles Sidebar；
+`viewfrm.cxx` 的 `SID_STYLE_DESIGNER` handler 同样先显示 Sidebar，再选择
+`StyleListPanel`。production Classic 现在在官方顺序和 identity 下复用已验证的 Styles deck，
+不发送 guessed UNO，不改变 document epoch、dirty 或 history；官方默认隐藏的
+Formatting toolbar occurrence 仍保持隐藏。
+
+exact-source DPR1 / DPR2 的 `View > Styles` 与 `Styles > Styles` mouse/keyboard 各 **4/4 PASS**，
+相邻真实 Styles workflow **3/3 PASS**，Shared Core Smoke **11/11 PASS**，
+reference model **4/4 PASS**，`qmlWarnings=[]`。首次工作树运行因 stale menubar scene
+coordinate 和虚拟化 delegate 定位方式失败 **0/4**，负证据继续保留。所有 QGui 均使用
+test-owned bus/XDG/HOME/profile；未启动或观察 Fcitx，native Fcitx **NOT RUN /
+HUMAN-GATED**，`hostZeroInterferenceVerified=false`。完整 Style manager、其它四个 family、完整
+Classic / Writer 与 Human/固定 Reviewer 视觉验收仍为 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+该 GUI-first Task 已退出；下一 READY 必须重新从正式 Classic 可见面按用户价值排序，
+不从隐藏 UNO/LOK 清单生成。
+
+## 上一产品 checkpoint — Classic Help > About
+
+该 checkpoint 验证应用 source：`0ebb8a65f66b96dafe729917d3c4c689c11e2692`；历史验证记录：
 `.local/classic-about-exact-0ebb8a6/verification.json`。DPR1 / DPR2
 证据分别位于 `.local/classic-about-exact-0ebb8a6-dpr1/` 与
 `.local/classic-about-exact-0ebb8a6-dpr2/`，Shared Core Smoke 位于
@@ -49,10 +71,8 @@ warning继续保留。完整注册 CTest **NOT RUN**（Feature blast radius）�
 **NOT RUN / HUMAN-GATED**；所有 QGui 都使用 test-owned bus/XDG/HOME/profile，未启动或观察
 Fcitx，`hostZeroInterferenceVerified=false`。
 
-**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
-About bounded v1 已退出；Help Index 与其余 Help 动作仍 disabled，完整 Classic / Writer 与
-Human/固定 Reviewer 视觉验收未完成。下一 READY 必须重新从正式 Classic 可见面按 GUI-first
-排序，不从隐藏 UNO/LOK 清单生成。
+About bounded v1 已退出；Help Index 与其余 Help 动作仍 disabled。当前 Active Milestone
+与最新 READY 见上方 checkpoint。
 
 ## 上一产品 checkpoint — Classic `%PRODUCTNAME` presentation expansion
 
