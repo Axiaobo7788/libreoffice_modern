@@ -497,7 +497,25 @@ exact-source targeted **10/10**、DPR2 **5/5**、Shared Core Smoke **11/11**。r
 为 **34/35 suites PASS**；Design Lab 的 qualified composite exact-source evidence 覆盖除长期
 Save As picker 外的全部 case，且保留单序列 `193/196` 及缺失 dictionary extension 的负证据，未把
 补充 `4/4` 误报成完整单次 PASS。native Fcitx **NOT RUN**。view state 跨重启持久化、vertical ruler、
-scrollbar controls、完整 View/statusbar 和 Human/Reviewer fidelity 仍 **PARTIAL / REVIEW_PENDING**。
+完整 View/statusbar 和 Human/Reviewer fidelity 仍 **PARTIAL / REVIEW_PENDING**。
+
+### Classic document scrollbars bounded v1（2026-11-03）
+
+source `ffc03ac3ec84aa9284a7c2f3298943b2affbd15f` 保留 Writer 25.8.3.2
+`View > Scrollbars` 中 `.uno:HScroll` / `.uno:VScroll` 的原始 identity、顺序与来源，
+将两项连接到 Classic shell 自有的 session-local view state。水平/垂直控件绑定
+`ModernDocumentView` 的真实 `documentWidth` / `contentHeight` / `scrollX` / `scrollY`；
+mouse drag 真实移动文档 viewport，隐藏后把所占宽/高归还画布。这不是图像 fixture，
+也不发送猜测 raw UNO。
+
+exact-source DPR1 / DPR2 专项各 **3/3 PASS**、各 6 PNG、`qmlWarnings=[]`；
+覆盖真实 thumb drag、menu mouse/keyboard、checked state、focus return、readonly、
+dirty/history 不变以及 `en/zh_CN` Accessible runtime retranslation。Shared Core Smoke
+**11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的完整注册 gate 为
+**36/37 suites**；唯一失败是已登记、与本改动无关的 Qt Quick Save As
+post-Ready picker。完整 Design Lab 为 **207 PASS / 1 known failure / 1 intended skip**，
+901 captures、零 QML warning。状态跨启动持久化、跨 toolkit 像素对等与完整 Classic
+Human/Reviewer 验收仍 **PARTIAL / REVIEW_PENDING**。
 
 ### Classic viewport zoom bounded v1（2026-10-26）
 

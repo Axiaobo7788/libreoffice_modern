@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `5af8608e361a5384c23b47b5e306b4bb28be65ec` |
+| origin/main | `c8f6d45ceb195bd6daa6e16038cf5c5451bb366a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,31 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Character Styles native application bounded v1
+## 最新产品 checkpoint — Classic document scrollbars bounded v1
 
-最新验证应用 source：`226704eda54e7fca00fd57c606a33b6e4f63f897`；最新验证记录：
+最新验证应用 source：`ffc03ac3ec84aa9284a7c2f3298943b2affbd15f`；最新验证记录：
+`.local/classic-scrollbars-task/exact-ffc03ac/verification.json`。官方 `View > Scrollbars` 中水平/垂直两项
+现在控制 Classic desktop 的真实 viewport scrollbars：它们绑定 document content dimensions
+与 scroll offsets，mouse drag 真实滚动文档，隐藏后归还画布宽/高。原官方 identity、
+顺序和 reference data 不变，实现不发送 guessed raw UNO。
+
+exact-source DPR1 / DPR2 专项各 **3/3 PASS**、各 6 PNG、`qmlWarnings=[]`，覆盖
+menu mouse/keyboard、checked state、真实 thumb drag、focus、readonly、dirty/history 不变与
+`en/zh_CN` Accessible retranslation。Shared Core Smoke **11/11 PASS**。排除且仅排除
+Human-gated native Fcitx 的完整注册 gate 为 **36/37 suites**；唯一失败是既有
+Qt Quick Save As post-Ready picker。完整 Design Lab 为 **207 PASS / 1 known failure /
+1 intended skip**、901 captures、零 QML warning。所有 QGui 均由 harness 拥有 private
+bus/XDG/HOME/profile；native Fcitx **NOT RUN / HUMAN-GATED**，
+`hostZeroInterferenceVerified=false`。状态跨启动持久化、完整 Classic visual parity 与
+Human/Reviewer 验收仍 **PARTIAL / REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+scrollbars bounded v1 已退出；下一 READY 必须重新从正式可见 Classic 产品面按 GUI-first
+排序，不从隐藏 UNO/LOK 库存生成队列。
+
+## 上一产品 checkpoint — Character Styles native application bounded v1
+
+该 checkpoint 验证应用 source：`226704eda54e7fca00fd57c606a33b6e4f63f897`；该 checkpoint 验证记录：
 `.local/character-style-feature/exact/verification.json`。生产 Styles deck 的官方 Character family 不再是 disabled
 fixture：它读取固定 Writer 25.8.3.2 `getCommandValues(.uno:StyleApply)` 返回的 live
 `CharacterStyles` catalogue，只接受精确 native member，并通过 typed
@@ -1072,8 +1094,9 @@ Save As 外，所有 Design Lab case 都有 exact-source PASS；不把单次完�
 `.local/classic-view-controls/checkpoint-f3f22a4/verification.json`（SHA256
 `7b03b0d342ce183005a08fe440a2f70f131e7c95e46d69718b6445a012f53363`）。
 
-view state 尚未跨应用重启持久化；vertical ruler、scrollbar toggles、完整 View/statusbar、六状态
-视觉 fidelity 与 Human/固定 Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。当前用户正在使用
+view state 尚未跨应用重启持久化；vertical ruler、完整 View/statusbar、六状态
+视觉 fidelity 与 Human/固定 Reviewer acceptance 继续 **PARTIAL / REVIEW_PENDING**。此处当时尚未实现的
+scrollbar toggles 已由上方 source `ffc03ac` 闭合。当前用户正在使用
 宿主桌面，Reviewer 浏览器操作不在本 checkpoint 执行。该段记录当时的候选；后续 Print bounded
 preflight 已确认 stall 并 PARKED，当前 Active Milestone 与 READY 以上方最新 checkpoint 为准。
 

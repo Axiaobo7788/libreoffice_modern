@@ -68,14 +68,16 @@ documents and do not create document edits or history. Optimal, whole-page and
 arbitrary-column behavior remains visibly disabled until its distinct contract
 is implemented; this bounded dialog is not full official Zoom parity.
 
-The official View > Status Bar and View > Rulers > Rulers entries now control the
-actual Classic shell regions as application-owned view state. Their checked and
-Accessible states follow the current visibility, read-only documents may use them,
-and hiding a region returns its height to the document canvas without changing
-document dirty/history state. The original command identities, menu order and
-reference data remain unchanged; these actions do not dispatch guessed raw UNO.
-This bounded slice is session-local. Cross-restart persistence, the optional
-vertical ruler and scrollbar visibility commands remain unavailable.
+The official View > Status Bar, View > Rulers > Rulers, and View > Scrollbars
+horizontal/vertical entries now control the actual Classic shell regions as
+application-owned view state. Their checked and Accessible states follow the current
+visibility, read-only documents may use them, and hiding a region returns its space to
+the document canvas without changing document dirty/history state. The scrollbars bind
+to the real viewport content dimensions and scroll offsets; they are not decorative
+fixtures. The original command identities, menu order and reference data remain
+unchanged, and these actions do not dispatch guessed raw UNO. This bounded slice is
+session-local. Cross-restart persistence and the optional vertical ruler remain
+unavailable.
 
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre
