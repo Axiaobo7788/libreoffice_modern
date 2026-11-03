@@ -25,9 +25,42 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — 启动即可编辑的空白 Writer
+## 最新产品 checkpoint — Character Styles native application bounded v1
 
-最新验证应用 source：`c533fbe1f455fe97dfdb49b8b2144fdd28c7e779`；最新验证记录：
+最新验证应用 source：`226704eda54e7fca00fd57c606a33b6e4f63f897`；最新验证记录：
+`.local/character-style-feature/exact/verification.json`。生产 Styles deck 的官方 Character family 不再是 disabled
+fixture：它读取固定 Writer 25.8.3.2 `getCommandValues(.uno:StyleApply)` 返回的 live
+`CharacterStyles` catalogue，只接受精确 native member，并通过 typed
+`FamilyName=CharacterStyles` application path 修改真实选区。公开 `StyleApply` callback 仍只提供
+representative paragraph style，因此 Character rows 明确不伪造 current/mixed highlight；New/Delete
+也继续仅属于 Paragraph family。Frame、Page、List、Table 仍可见 disabled。
+
+exact-source native targeted 与 Classic Sidebar targeted 在 DPR1、DPR2 均 **PASS**；真实 UI 覆盖
+Return、double-click、focus restoration、Accessible name/description、`en/zh_CN` runtime
+retranslation 与 PNG，DPR2 图为 2880×1800。完整 `writer-formatting` **160/160 PASS**，包含
+catalogue、selection/context、epoch/generation、unknown identity、readonly、dirty、Undo/Redo、
+save/reopen、helper crash/restart；独立 ODF oracle 确认两个 `Strong Emphasis` text span。
+初始完整注册 CTest 排除且仅排除 Human-gated native Fcitx 后为 **35/37 suites PASS**：除既有
+Qt Quick Save As post-Ready picker 外，Design Lab 还暴露“只有 Paragraph family 可用”的 stale test
+assumption；private-KWin Full Screen Exit 首次退出后仍报告 `FullScreen`。test harness source
+`c1c44edcc169d4771616a32c9c8c84a873d938be` 修正该断言后，完整 Design Lab 为
+**207 PASS / 1 known Save As failure / 1 intended skip**；Full Screen 同一注册测试的一次有界复现
+**PASS**，故 qualified aggregate inventory 为 **36/37**，只剩既有 Save As。两次初始失败均继续作为
+negative evidence，不以后继 PASS 抹除。Shared runtime/foundation/render/table/smoke 均通过。
+
+所有 QGui 均由 harness 拥有 private bus/XDG/HOME/profile；DPR1/2 targeted 使用 offscreen，
+Full Screen 使用 private KWin，均未启动或观察 Fcitx。native Fcitx **NOT RUN / HUMAN-GATED**，
+`hostZeroInterferenceVerified=false`。current/mixed Character style identity、Character style
+create/delete/edit、filters/previews 与其它四个 family 继续 **PARTIAL / NOT IMPLEMENTED**；完整
+Classic 视觉验收仍 **REVIEW_PENDING**。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+Character Styles existing-style application bounded v1 已退出；下一 READY 必须重新从正式可见
+Classic 产品面按 GUI-first 排序，不把相邻 style catalogue 或 UNO/LOK 能力自动提升为工作队列。
+
+## 上一产品 checkpoint — 启动即可编辑的空白 Writer
+
+上一验证应用 source：`c533fbe1f455fe97dfdb49b8b2144fdd28c7e779`；上一验证记录：
 `.local/default-writer-feature/exact-c533fbe/verification.json`。无位置参数的正式启动现在通过
 已有 guarded New Writer workflow 自动建立一个真实 `Untitled 1` 文档；显式文档路径仍只
 打开该文档，Design Lab 仍保持 fixture 启动契约。此路径没有另造 session/UNO 快捷方式，

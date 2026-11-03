@@ -736,6 +736,21 @@ Properties controls/contextual panels、其它 Style families、窄屏 drawer、
 视觉验收继续 **PARTIAL / NOT RUN / REVIEW_PENDING**。`command-coverage.csv` 无需新增能力行，因为本批次
 没有增加后端命令，只增加第二个官方 presentation surface。
 
+### Character Styles native application bounded v1（2026-11-03）
+
+source `226704eda54e7fca00fd57c606a33b6e4f63f897` 启用生产 Styles deck 中已有的官方 Character family。固定
+25.8.3.2 `getCommandValues(.uno:StyleApply)` 返回 live `CharacterStyles` catalogue，typed application path 只接受
+精确 catalogue member 并发送 `FamilyName=CharacterStyles`；官方 Writer Core test 使用同一 family contract。公开
+`StyleApply` state 继续表示 representative paragraph style，因此 Character rows 不伪造 current/mixed highlight。
+Paragraph New/Delete 继续仅属于 Paragraph；Frame、Page、List 和 Table 仍保持可见 disabled。
+
+隔离 native workflow 覆盖 catalogue parsing、writable selection、epoch/context rejection、unknown identity、readonly、native
+dirty、Undo/Redo、save/reopen，并由独立 ODF oracle 确认两个 `Strong Emphasis` text span。真实 Classic Sidebar path
+覆盖 family switching、Return、double-click、focus restoration、Accessible name/description、runtime `en/zh_CN`
+retranslation 与实际 PNG。pre-commit 完整 `writer-formatting` **160/160 PASS**；exact-source strong gate identity 由
+[STATE](../agent/STATE.md) 记录。current/mixed Character style identity、style create/delete/edit、filters/previews 及其余四个
+family 继续 **PARTIAL / NOT IMPLEMENTED**；完整 Classic 视觉验收继续 **REVIEW_PENDING**。
+
 ### Navigator page / bookmark bounded v1（2026-10-26）
 
 source `7fb7504c433ad1111fdf2dffd03fb82d8f0c108e` 把原 `View > Navigator` 和已定源的
