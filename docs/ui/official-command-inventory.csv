@@ -136,7 +136,7 @@ menu,/.uno:ViewMenu/.uno:PagesLayout,2,menuitem,.uno:BookView,Book View,True,,no
 menu,/.uno:ViewMenu,2,menu,.uno:PagesLayout,Page Layout,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PagesLayout""}"
 menu,/.uno:ViewMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu,4,menuitem,.uno:UIPicker,User Interface...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UIPicker""}"
-menu,/.uno:ViewMenu,5,menuitem,.uno:AvailableToolbars,Toolbars,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AvailableToolbars"", ""style"": ""text""}"
+menu,/.uno:ViewMenu,5,menuitem,.uno:AvailableToolbars,Toolbars,True,,qt-toolbar-visibility-menu,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AvailableToolbars"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,6,menuitem,.uno:StatusBarVisible,Status Bar,True,,qt-view-visibility-toggle,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:StatusBarVisible"", ""style"": ""text""}"
 menu,/.uno:ViewMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu/.uno:RulerMenu,0,menuitem,.uno:Ruler,Rulers,True,,qt-view-visibility-toggle,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Ruler""}"

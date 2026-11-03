@@ -17,7 +17,7 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 
 | 长期独立引用 | 已验证 HEAD |
 | --- | --- |
-| origin/main | `c8f6d45ceb195bd6daa6e16038cf5c5451bb366a` |
+| origin/main | `277d2ad96f6e6647188c9b19b9abafc7d434cf2d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -25,9 +25,31 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic document scrollbars bounded v1
+## 最新产品 checkpoint — Classic View > Toolbars bounded v1
 
-最新验证应用 source：`ffc03ac3ec84aa9284a7c2f3298943b2affbd15f`；最新验证记录：
+最新验证应用 source：`1184215cbdaddcde52145d158341e8ad66f809f1`；最新验证记录：
+`.local/classic-toolbars-task/exact-1184215/verification.json`。官方 25.8.3.2
+`.uno:AvailableToolbars` 现在为三条 Qt 实际拥有的 Writer toolbar 提供 checked submenu：
+`Formatting`、`Standard`、`Track Changes`。条目使用官方 `WriterWindowState.xcu` UIName、
+resource identity 与本地化名称排序；mouse/Return/Space 均改变真实 toolbar band allocation，菜单关闭后
+恢复文档焦点。隐藏命令不会改变 Registry、文档 dirty/history 或 readonly，画布会取回释放的高度。
+完整任意安装 toolbar、Configure/Restore/Lock 与跨启动持久化继续 **PARTIAL**，未伪造。
+
+exact-source DPR1 / DPR2 相关矩阵各 **3/3 PASS**、各 11 captures、`qmlWarnings=[]`，实际 PNG 已检查
+菜单层级、勾选、默认与 customized toolbar allocation。Shared Core Smoke **11/11 PASS**。排除且仅排除
+Human-gated native Fcitx 的完整注册 gate 为 **36/37 suites**；完整 Design Lab **208 PASS /
+1 known Save As failure / 1 intended skip**，新 workflow 在完整矩阵内 PASS。所有 QGui 均由 harness
+拥有 private bus/XDG/HOME/profile；native Fcitx **NOT RUN / HUMAN-GATED**，
+`hostZeroInterferenceVerified=false`。首次 targeted run 漏传 `LM_LO_RUNTIME` 而在 document ready 前
+失败，作为环境负证据保留，不计产品失败。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+本 Feature 与 scrollbars 组成的 view-shell Product Batch 已完成 machine checkpoint；固定 Reviewer
+batch review 仍 `REVIEW_PENDING`，不阻塞下一项独立 GUI-first READY。
+
+## 上一产品 checkpoint — Classic document scrollbars bounded v1
+
+该 checkpoint 验证应用 source：`ffc03ac3ec84aa9284a7c2f3298943b2affbd15f`；验证记录：
 `.local/classic-scrollbars-task/exact-ffc03ac/verification.json`。官方 `View > Scrollbars` 中水平/垂直两项
 现在控制 Classic desktop 的真实 viewport scrollbars：它们绑定 document content dimensions
 与 scroll offsets，mouse drag 真实滚动文档，隐藏后归还画布宽/高。原官方 identity、

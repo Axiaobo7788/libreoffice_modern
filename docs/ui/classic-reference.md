@@ -79,6 +79,17 @@ unchanged, and these actions do not dispatch guessed raw UNO. This bounded slice
 session-local. Cross-restart persistence and the optional vertical ruler remain
 unavailable.
 
+The official `.uno:AvailableToolbars` View entry now opens a checked submenu for
+the three toolbar resources that the Qt shell actually owns. The names and
+identities come from Writer 25.8.3.2 `WriterWindowState.xcu`: Formatting
+(`private:resource/toolbar/textobjectbar`), Standard
+(`private:resource/toolbar/standardbar`), and Track Changes
+(`private:resource/toolbar/changes`). They are ordered by their official UIName,
+matching `ToolbarsMenuController`, and toggle the real toolbar bands without
+changing document dirty/history state. Arbitrary installed toolbars, Configure,
+Restore Visibility, Lock Toolbars, localized upstream metadata loading and
+cross-restart persistence remain outside this bounded slice.
+
 The first mandatory status-bar item follows the official order 0, owner-draw,
 16 logical-pixel `.uno:ModifiedStatus` occurrence. It uses the pinned Colibre
 clean, modified and feedback assets for the active light or dark palette. The

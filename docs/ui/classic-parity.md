@@ -517,6 +517,23 @@ post-Ready picker。完整 Design Lab 为 **207 PASS / 1 known failure / 1 inten
 901 captures、零 QML warning。状态跨启动持久化、跨 toolkit 像素对等与完整 Classic
 Human/Reviewer 验收仍 **PARTIAL / REVIEW_PENDING**。
 
+### Classic View > Toolbars bounded v1（2026-11-03）
+
+source `1184215cbdaddcde52145d158341e8ad66f809f1` 根据 Writer 25.8.3.2
+`ToolbarsMenuController` 与 `WriterWindowState.xcu` 建立 `.uno:AvailableToolbars` 的真实 checked
+submenu。当前只列出 Qt shell 确实拥有的 `Formatting`、`Standard` 与 `Track Changes` 三条 band，
+使用官方 UIName、resource identity 和排序；隐藏/恢复会改变真实 Classic chrome 与 canvas allocation，
+不会发送 raw UNO、修改 Registry 或污染 dirty/history。mouse、Return、Space、focus、Accessible、readonly
+均由生产 QML workflow 覆盖。完整任意安装 toolbar、Configure/Restore/Lock、官方 localized metadata
+加载和跨启动持久化保持 **PARTIAL**，不以静态假入口冒充。
+
+exact-source DPR1 / DPR2 相关矩阵各 **3/3 PASS**、各 11 captures、`qmlWarnings=[]`；
+Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx 的完整注册 gate 为
+**36/37 suites**；唯一失败仍为既有 Qt Quick Save As post-Ready picker。完整 Design Lab
+**208 PASS / 1 known failure / 1 intended skip**，新 workflow 在完整矩阵中 PASS。首次漏传
+manifest-bound runtime 的 ready 失败作为负证据保留。完整 Classic Human/Reviewer fidelity 继续
+**PARTIAL / REVIEW_PENDING**。
+
 ### Classic viewport zoom bounded v1（2026-10-26）
 
 source `52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea` 依据 Writer 25.8.3.2
