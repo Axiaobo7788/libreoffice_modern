@@ -52,6 +52,20 @@ Classic 与 Human/固定 Reviewer 验收仍为 **PARTIAL / REVIEW_PENDING**。�
 必须重新从正式 Classic 可见面按 GUI-first 与用户价值排序，不从隐藏
 UNO/LOK 清单生成。
 
+**View > View Images and Charts native contract preflight：PARKED。** 官方
+`swriter.sdi` / `_viewsh.sdi` 证明 `.uno:ShowGraphics` 是 `AutoUpdate=TRUE`、
+`ReadOnlyDoc=TRUE` 的 Writer view option，由 Core `ExecViewOptions` / `StateViewOptions`
+拥有语义。固定 runtime 的 typed `ShowGraphics:boolean` 在可写和真实
+`EditDoc=false` 只读 ODT 上都能使图片 tile 消失并精确恢复，dirty 始终
+false，Undo/Redo 始终为零。但 pinned public LOK 的 `GetKitUnoCommandList()`
+未包含 `ShowGraphics`；60 秒初始监听及两次 action 均无 state callback，
+`getCommandValues()` 为空，receipt 在真实变化后仍报 `success=false`，Core 也不发
+tile invalidation。因此不能安全初始化、恢复或确认官方 checked toggle，现有
+View 入口保持 disabled，不用默认值或 optimistic UI 冒充 native state。ignored 索引：
+`.local/show-graphics-preflight-2026-11-03/verification.json`。**RESUME WHEN：** 受维护的
+25.8-compatible public LOK 发布 enabled/boolean state，并可有界确认 tile refresh、
+readonly 与 helper restart；不为此扫描相邻 View 命令。
+
 ## 上一产品 checkpoint — Classic Help > Search Commands
 
 该 checkpoint 验证应用 source：`16f8636abc8a618ff9250314ced8fec5191dbbb6`；验证记录：

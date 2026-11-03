@@ -19,7 +19,7 @@ flowchart TD
     Commands["IN PROGRESS: 真实 Writer 命令覆盖"]
     FontSlice["DONE: 字体/字号/字体颜色 + uniform 字号增减 + native Character Font + Font Effects + Position + Asian Layout dialog 有界工作流"]
     Formatting["IN PROGRESS: Common formatting + current-paragraph LTR/RTL + list continuity + paragraph style select/update/new/delete + character style apply + official Styles sidebar/View entry bounded v1 DONE / current-character-style identity and advanced PARTIAL"]
-    ViewAids["IN PROGRESS: Formatting Marks typed view-state v1 DONE / other view aids PARTIAL"]
+    ViewAids["IN PROGRESS: Formatting Marks typed view-state v1 DONE / View Images and Charts state transport BLOCKED / other view aids PARTIAL"]
     ParagraphLayout["IN PROGRESS: collapsed-current-paragraph indents + above/below + four common line-spacing modes + four common alignment choices + Text Flow automatic hyphenation + Page/Column Before/After breaks + Split Options bounded v1 DONE / remaining 7 dialog pages, advanced text-flow/alignment/spacing and mixed state PARTIAL"]
     Clipboard["DONE: rich Paste + Paste Unformatted common clipboard bounded v1 / advanced formats PARTIAL"]
     FormatTransfer["DONE: Clone Formatting one-shot bounded v1 / persistent and advanced contexts DEFERRED"]

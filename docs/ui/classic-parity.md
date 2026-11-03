@@ -3048,6 +3048,27 @@ ignored verification 位于
 Show Boundaries、Images and Charts、Show Whitespace 等相邻 view aids 没有因此冒充完成；完整 Classic /
 Writer 继续 **PARTIAL**。
 
+### View Images and Charts — public LOK state blocker（2026-11-03）
+
+官方 Writer 25.8.3.2 将 `.uno:ShowGraphics` 定义为 `AutoUpdate=TRUE`、
+`ReadOnlyDoc=TRUE` 的 `SfxBoolItem`，并将执行和状态交给 `ExecViewOptions` /
+`StateViewOptions`。这证明菜单是 Core-owned Writer view option，不是 Qt 本地外观开关。
+
+受控 image ODT 的 fixed-runtime probe 证明 typed `ShowGraphics:boolean=false`
+真实隐藏图像，`true` 恢复精确 tile；可写和以 0444 文件确认的 native
+readonly 路径均保持 dirty=false 且 Undo/Redo=0。但实际 LOK 运行时从未发布
+`.uno:ShowGraphics` state，`getCommandValues()` 为空，成功变化后 receipt 仍报
+`success=false`，也没有 tile invalidation。固定源码给出了直接原因：
+`sfx2/source/control/unoctitm.cxx` 的 public Kit 状态列表含 `ControlCodes`，但不含
+`ShowGraphics`。
+
+因此本轮不新增 Registry/API/UI：没有权威初始值的 checked action 无法在重开、
+helper restart 或异常后可信恢复，不能用 private profile 默认或应用内存状态补猜。
+`View > View Images and Charts` 保持 disabled / PARKED。当受维护的 25.8-compatible
+public LOK 能发布 enabled/boolean state 并允许有界验证 tile refresh、readonly 和 helper
+recovery 时恢复。ignored 证据索引为
+`.local/show-graphics-preflight-2026-11-03/verification.json`；最初 60 秒等待 state 的失败继续保留。
+
 ### Paragraph Indents & Spacing — bounded collapsed-paragraph v1（2026-11-02）
 
 固定 LibreOffice `libreoffice-25.8.3.2` 的 `paradialog.ui`、`paraindentspacing.ui` 与 manifest-bound

@@ -90,6 +90,17 @@ changing document dirty/history state. Arbitrary installed toolbars, Configure,
 Restore Visibility, Lock Toolbars, localized upstream metadata loading and
 cross-restart persistence remain outside this bounded slice.
 
+The adjacent official `View > View Images and Charts` entry remains disabled.
+Writer 25.8.3.2 declares `.uno:ShowGraphics` as an AutoUpdate boolean view
+option that is valid for read-only documents, and controlled writable/read-only
+runtime probes confirm that its typed boolean action changes and restores the
+rendered image tile without document history. The pinned public Kit command-state
+list does not expose `ShowGraphics`, however: no initial or changed state is
+published, command values are empty, successful visual changes still report a
+false command receipt, and Core sends no tile invalidation. The Qt surface does
+not infer a checked value from the private-profile default. This entry resumes
+only when a maintained 25.8-compatible public state contract exists.
+
 Writer 25.8.3.2 `WriterCommands.xcu` defines the View-menu
 `.uno:ViewTrackChanges` identity with `TargetURL=.uno:ShowTrackedChanges`.
 The Qt menu therefore preserves the official View label, `Show Tracked
