@@ -132,10 +132,16 @@ IMPLEMENTATION_OVERRIDES = {
  ('status', '', '.uno:ZoomSlider'): 'viewport-zoom',
 }
 
-def implementation_for(region, parent, command, registry_id, popup, separator):
+STYLE_APPLY_TARGET = re.compile(
+ r'^\.uno:StyleApply\?Style:string=([^&]+)&FamilyName:string=(ParagraphStyles|CharacterStyles)$')
+
+def implementation_for(region, parent, command, registry_id, popup, separator,
+                       style_target=None):
  override = IMPLEMENTATION_OVERRIDES.get((region, parent, command))
  if override:
   return override
+ if style_target:
+  return 'qt-native-style-application'
  if registry_id:
   return 'connected'
  if command in ('.uno:Open', '.uno:OpenFromWriter'):
@@ -167,15 +173,17 @@ def main():
   if args.fetch and not file.exists():
    file.parent.mkdir(parents=True,exist_ok=True); file.write_bytes(urlopen(BASE+path,timeout=30).read())
   raw=file.read_bytes(); roots[name]=ET.fromstring(raw); provenance[name]={'path':path,'url':BASE+path,'sha256':hashlib.sha256(raw).hexdigest()}
- labels={}
+ labels={}; target_urls={}
  for key in ('generic','writer'):
   for node in roots[key].iter('node'):
    cmd=node.get('{'+NS['oor']+'}name','')
    if not cmd.startswith(('.uno:', 'vnd.')): continue
    for prop in node.findall('prop'):
-    if prop.get('{'+NS['oor']+'}name')=='Label':
-     val=prop.find('value')
-     if val is not None and val.text: labels[cmd]=val.text.replace('~','')
+    name=prop.get('{'+NS['oor']+'}name')
+    val=prop.find('value')
+    if val is None or not val.text: continue
+    if name=='Label': labels[cmd]=val.text.replace('~','')
+    elif name=='TargetURL': target_urls[cmd]=val.text
  inventory=[]
  def entries(node,region,parent='',source_key=None):
   result=[]
@@ -186,12 +194,21 @@ def main():
    if kind in ('menupopup',): continue
    label=labels.get(cmd,cmd.removeprefix('.uno:')) if not sep else ''
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
+   style_target = None
+   # Writer's Quick Styles are official aliases to a typed StyleApply target.
+   # Keep this occurrence-specific: the same command can appear on another
+   # surface whose interaction contract has not yet been validated.
+   if region == 'menu' and parent == '/.uno:FormatStylesMenu':
+    match=STYLE_APPLY_TARGET.fullmatch(target_urls.get(cmd,''))
+    if match:
+     style_target={'styleName':match.group(1),'styleFamily':match.group(2)}
+     item.update(style_target)
    popup=el.find('menu:menupopup',NS)
    if popup is not None:
     item['children']=entries(popup,region,parent+'/'+cmd,source_key)
    inventory_registry_id = INVENTORY_REGISTRY_OVERRIDES.get(cmd, item['registryId'])
    inventory_label = ANCHOR_INVENTORY_LABELS.get(cmd, label) if source_key == 'anchor' else label
-   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':inventory_label,'default_visible':item['visible'],'registry_id':inventory_registry_id,'implementation':implementation_for(region,parent,cmd,inventory_registry_id,popup,sep),'source':SOURCES[source_key],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
+   inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':inventory_label,'default_visible':item['visible'],'registry_id':inventory_registry_id,'implementation':implementation_for(region,parent,cmd,inventory_registry_id,popup,sep,style_target),'source':SOURCES[source_key],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}

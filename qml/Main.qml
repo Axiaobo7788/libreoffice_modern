@@ -1520,6 +1520,12 @@ LmApplicationWindow {
                 root.classicSidebarVisible = true
                 root.inspectorOpen = true
             }
+            onParagraphStyleRequested: function(styleName) {
+                root.applyParagraphStyle(styleName)
+            }
+            onCharacterStyleRequested: function(styleName) {
+                root.applyCharacterStyle(styleName)
+            }
             onNavigatorRequested: {
                 desktopSidebar.deck = 3
                 root.classicSidebarVisible = true

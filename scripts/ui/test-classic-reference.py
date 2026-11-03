@@ -146,6 +146,50 @@ class ClassicReferenceTests(unittest.TestCase):
             },
         )
 
+    def test_quick_styles_use_official_typed_targets(self):
+        data = generated_data()
+        styles = next(entry for entry in data["menu"]
+                      if entry["uno"] == ".uno:FormatStylesMenu")["children"]
+        targets = {
+            entry["uno"]: (entry["styleName"], entry["styleFamily"])
+            for entry in styles if "styleName" in entry
+        }
+        self.assertEqual(targets, {
+            ".uno:TextBodyParaStyle": ("Text body", "ParagraphStyles"),
+            ".uno:TitleParaStyle": ("Title", "ParagraphStyles"),
+            ".uno:SubtitleParaStyle": ("Subtitle", "ParagraphStyles"),
+            ".uno:Heading1ParaStyle": ("Heading 1", "ParagraphStyles"),
+            ".uno:Heading2ParaStyle": ("Heading 2", "ParagraphStyles"),
+            ".uno:Heading3ParaStyle": ("Heading 3", "ParagraphStyles"),
+            ".uno:QuoteParaStyle": ("Quotations", "ParagraphStyles"),
+            ".uno:PreformattedParaStyle":
+                ("Preformatted Text", "ParagraphStyles"),
+            ".uno:HorizontalLine":
+                ("Horizontal Line", "ParagraphStyles"),
+            ".uno:DefaultCharStyle": ("Standard", "CharacterStyles"),
+            ".uno:EmphasisCharStyle": ("Emphasis", "CharacterStyles"),
+            ".uno:StrongEmphasisCharStyle":
+                ("Strong Emphasis", "CharacterStyles"),
+            ".uno:QuoteCharStyle": ("Citation", "CharacterStyles"),
+            ".uno:SourceCharStyle": ("Source Text", "CharacterStyles"),
+        })
+        # NumberingStyles has no typed catalogue/application contract in the
+        # product yet, and the context-menu occurrence has its own acceptance
+        # boundary. Neither is silently promoted by this menu extraction.
+        self.assertNotIn("styleName", next(
+            entry for entry in styles if entry["uno"] == ".uno:BulletListStyle"))
+        context = next(entry for entry in data["textContext"]
+                       if entry["uno"] == ".uno:CharacterMenu")["children"]
+        self.assertFalse(any("styleName" in entry for entry in context))
+
+        with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        implemented = [row for row in rows
+                       if row["region"] == "menu" and
+                       row["parent"] == "/.uno:FormatStylesMenu" and
+                       row["implementation"] == "qt-native-style-application"]
+        self.assertEqual({row["uno"] for row in implemented}, set(targets))
+
     def test_new_menu_uses_pinned_dynamic_source(self):
         data = generated_data()
         entries = data["newMenu"]

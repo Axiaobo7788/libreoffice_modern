@@ -1224,6 +1224,181 @@ private slots:
                 .arg(rootIndex == 2 ? "view" : "manage")
                 .arg(keyboard ? "keyboard" : "mouse"));
   }
+  void classicQuickStylesMenuWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/Quick Styles menu owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("styles validation.odt"), owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *chrome = findItem("classicChrome");
+    auto *document = findItem("documentView");
+    auto *paragraphCommand = commands->get("writer.paragraphStyle");
+    auto *characterCommand = commands->get("writer.characterStyle");
+    QVERIFY(chrome && document && paragraphCommand && characterCommand);
+    QTRY_VERIFY(paragraphCommand->enabled && session->textContextValid());
+    const auto initialParagraphStyle = paragraphCommand->value;
+    QVERIFY(!initialParagraphStyle.isEmpty());
+    const auto epoch = session->documentEpoch();
+    QSignalSpy paragraphRequested(
+        chrome, SIGNAL(paragraphStyleRequested(QString)));
+    QSignalSpy characterRequested(
+        chrome, SIGNAL(characterStyleRequested(QString)));
+
+    auto openStyleEntry = [&](const QString &uno, QQuickItem *&entry) {
+      QQuickItem *stylesMenu = nullptr;
+      QTRY_VERIFY((stylesMenu = findItem("classic-menu-5")) &&
+                  stylesMenu->isVisible() && stylesMenu->isEnabled());
+      stylesMenu->forceActiveFocus();
+      QTRY_VERIFY(stylesMenu->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Space);
+      auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      QVERIFY(popup);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Styles"));
+      auto *menuList = findItem("classicMenuEntries");
+      QVERIFY(menuList && menuList->isVisible());
+      const auto items = scriptVariant(
+          chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int candidate = 0; candidate < items.size(); ++candidate)
+        if (scriptVariant(items[candidate]).toMap().value("uno").toString()
+            == uno) {
+          index = candidate;
+          break;
+        }
+      QVERIFY2(index >= 0, qPrintable("missing official Quick Style " + uno));
+      menuList->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(
+          menuList, "positionViewAtIndex", Q_ARG(int, index), Q_ARG(int, 0)));
+      QTRY_VERIFY((entry = menuList->property("currentItem")
+                              .value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + uno &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    openStyleEntry(".uno:TitleParaStyle", entry);
+    QVERIFY(entry->isEnabled());
+    auto target = scriptVariant(entry->property("modelData")).toMap();
+    QCOMPARE(target.value("styleName").toString(), QString("Title"));
+    QCOMPARE(target.value("styleFamily").toString(),
+             QString("ParagraphStyles"));
+    auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && entryAccessible->state().checkable &&
+            !entryAccessible->state().disabled);
+    capture("classic-quick-styles-menu");
+    pressRenderedButton(entry);
+    QTRY_COMPARE(paragraphRequested.size(), 1);
+    QCOMPARE(paragraphRequested.last()[0].toString(), QString("Title"));
+    QTRY_COMPARE(paragraphCommand->value, QString("Title"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openStyleEntry(".uno:TitleParaStyle", entry);
+    QTRY_VERIFY(entry->property("checked").toBool());
+    capture("classic-quick-style-title-checked");
+    auto *menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!window->findChild<QObject *>("classicReferenceMenu")
+                     ->property("visible").toBool());
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(paragraphCommand->value, initialParagraphStyle);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE(paragraphCommand->value, QString("Title"));
+
+    document->forceActiveFocus();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(characterCommand->enabled);
+    openStyleEntry(".uno:StrongEmphasisCharStyle", entry);
+    QVERIFY(entry->isEnabled());
+    target = scriptVariant(entry->property("modelData")).toMap();
+    QCOMPARE(target.value("styleName").toString(),
+             QString("Strong Emphasis"));
+    QCOMPARE(target.value("styleFamily").toString(),
+             QString("CharacterStyles"));
+    entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && entryAccessible->state().checkable &&
+            !entryAccessible->state().disabled);
+    // Public LOK exposes no current CharacterStyles identity. Keep the
+    // official radio semantics without fabricating a selected row.
+    QVERIFY(!entry->property("checked").toBool());
+    menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus());
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>(),
+                 entry);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(characterRequested.size(), 1);
+    QCOMPARE(characterRequested.last()[0].toString(),
+             QString("Strong Emphasis"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-quick-style-character-applied");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!commands->get("writer.bold")->checked);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(paragraphCommand->value, QString("Title"));
+    document->forceActiveFocus();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QVERIFY(!session->dirty());
+
+    // A menu action is deferred until the popup has restored focus. A new
+    // document opened in that interval must invalidate the captured epoch and
+    // context rather than receiving the old Quick Style.
+    openStyleEntry(".uno:TitleParaStyle", entry);
+    const auto staleTarget = entry->property("modelData");
+    const auto requestsBeforeStale = paragraphRequested.size();
+    QVERIFY(QMetaObject::invokeMethod(
+        chrome, "activate", Q_ARG(QVariant, staleTarget)));
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly styles.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QCOMPARE(paragraphRequested.size(), requestsBeforeStale);
+    openStyleEntry(".uno:TitleParaStyle", entry);
+    QVERIFY(!entry->isEnabled());
+    entryAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(entryAccessible && entryAccessible->state().disabled);
+    capture("classic-quick-styles-readonly");
+    menuList = findItem("classicMenuEntries");
+    QVERIFY(menuList);
+    menuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Escape);
+    QCOMPARE(paragraphRequested.size(), 1);
+    QCOMPARE(characterRequested.size(), 1);
+    QVERIFY(!session->dirty());
+  }
   void classicSidebarMenuToggle_data() {
     QTest::addColumn<bool>("keyboard");
     QTest::newRow("mouse") << false;

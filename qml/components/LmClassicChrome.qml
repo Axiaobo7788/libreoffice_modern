@@ -250,6 +250,8 @@ Rectangle {
     signal quitRequested()
     signal sidebarRequested()
     signal stylesRequested()
+    signal paragraphStyleRequested(string styleName)
+    signal characterStyleRequested(string styleName)
     signal navigatorRequested()
     signal commandPaletteRequested()
     signal aboutRequested()
@@ -1011,8 +1013,32 @@ Rectangle {
         else
             referenceMenu.open()
     }
-    function supported(entry) { return entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function quickStyleCommandId(entry) {
+        return entry.styleFamily === "ParagraphStyles"
+            ? "writer.paragraphStyle"
+            : entry.styleFamily === "CharacterStyles"
+            ? "writer.characterStyle" : ""
+    }
+    function quickStyleAvailable(entry) {
+        const commandId = quickStyleCommandId(entry)
+        if (!commandId || entry.styleName === undefined)
+            return false
+        const command = commandRegistry.get(commandId)
+        const catalogue = entry.styleFamily === "ParagraphStyles"
+            ? documentSession.paragraphStyles : documentSession.characterStyles
+        return command && command.enabled
+            && catalogue.indexOf(entry.styleName) >= 0
+    }
+    function quickStyleChecked(entry) {
+        if (entry.styleFamily !== "ParagraphStyles")
+            return false
+        const command = commandRegistry.get("writer.paragraphStyle")
+        return command && command.stateObserved
+            && command.value === entry.styleName
+    }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
+        if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
@@ -1115,6 +1141,29 @@ Rectangle {
                     documentSession.setLanguage(entry.languageScope, entry.languageName, epoch, generation)
             }
             referenceMenu.close()
+            return
+        }
+        if (entry.styleName !== undefined) {
+            if (!quickStyleAvailable(entry)) return
+            const styleName = entry.styleName
+            const styleFamily = entry.styleFamily
+            const epoch = documentSession.documentEpoch
+            const generation = documentSession.textContextGeneration
+            returnToDocument = true
+            const applyStyle = function() {
+                if (documentSession.documentEpoch !== epoch
+                        || documentSession.textContextGeneration !== generation)
+                    return
+                if (styleFamily === "ParagraphStyles")
+                    root.paragraphStyleRequested(styleName)
+                else if (styleFamily === "CharacterStyles")
+                    root.characterStyleRequested(styleName)
+            }
+            if (!referenceMenu.visible) applyStyle()
+            else {
+                afterMenuClose = applyStyle
+                referenceMenu.close()
+            }
             return
         }
         if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width") {
@@ -1893,6 +1942,8 @@ Rectangle {
                         : modelData.selectionMode !== undefined
                         ? documentSession.selectionModeKnown &&
                           documentSession.selectionMode === modelData.selectionMode
+                        : modelData.styleName !== undefined
+                        ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
                     readonly property bool menuCheckable: modelData.uno === ".uno:Sidebar" ? true
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
@@ -1903,12 +1954,14 @@ Rectangle {
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
                         : modelData.selectionMode !== undefined ? true
+                        : modelData.styleName !== undefined ? true
                         : command ? command.checkable : false
                     readonly property bool radioIndicator:
                         modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
                         && (hovered
@@ -2181,6 +2234,8 @@ Rectangle {
                         ? documentSession.selectionModeKnown
                           && documentSession.selectionMode
                              === modelData.selectionMode
+                        : modelData.styleName !== undefined
+                        ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
                     readonly property bool menuCheckable:
                         modelData.uno === ".uno:Sidebar"
@@ -2194,12 +2249,14 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.styleName !== undefined
                         || (command ? command.checkable : false)
                     readonly property bool radioIndicator:
                         modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
                         && (hovered
@@ -2463,6 +2520,8 @@ Rectangle {
                         ? documentSession.selectionModeKnown
                           && documentSession.selectionMode
                              === modelData.selectionMode
+                        : modelData.styleName !== undefined
+                        ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
                     readonly property bool menuCheckable:
                         modelData.uno === ".uno:Sidebar"
@@ -2476,12 +2535,14 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.styleName !== undefined
                         || (command ? command.checkable : false)
                     readonly property bool radioIndicator:
                         modelData.viewportZoomValue !== undefined
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
                         && (hovered

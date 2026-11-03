@@ -6412,7 +6412,11 @@ private slots:
     QVERIFY2(session->styleCatalogueError().isEmpty(), qPrintable(session->styleCatalogueError()));
     const auto styles = session->paragraphStyles();
     qInfo() << "native paragraph styles" << styles.size() << styles;
-    QVERIFY(styles.contains("Heading 1"));
+    for (const auto &quickStyle : QStringList{
+             "Text body", "Title", "Subtitle", "Heading 1", "Heading 2",
+             "Heading 3", "Quotations", "Preformatted Text",
+             "Horizontal Line"})
+      QVERIFY2(styles.contains(quickStyle), qPrintable(quickStyle));
     QTRY_VERIFY(states.contains(".uno:StyleApply"));
     const auto initial = states.value(".uno:StyleApply");
     qInfo() << "initial paragraph style" << initial;
@@ -6455,7 +6459,12 @@ private slots:
     QVERIFY2(session->characterStyleCatalogueError().isEmpty(),
              qPrintable(session->characterStyleCatalogueError()));
     const auto characterStyles = session->characterStyles();
-    QVERIFY(characterStyles.contains("Strong Emphasis"));
+    qInfo() << "native character styles" << characterStyles.size()
+            << characterStyles;
+    for (const auto &quickStyle : QStringList{
+             "Standard", "Emphasis", "Strong Emphasis", "Citation",
+             "Source Text"})
+      QVERIFY2(characterStyles.contains(quickStyle), qPrintable(quickStyle));
     QVERIFY(characterStyles.size() <= 8192);
     auto *characterStyle = commands->get("writer.characterStyle");
     QVERIFY(characterStyle && characterStyle->requiresValue);
