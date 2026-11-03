@@ -25,9 +25,36 @@ Human 正在使用的宿主活动窗口、宿主 session bus 和宿主 Fcitx 不
 表中 main SHA 是本 checkpoint 开始前的 fetch 基线；当前产品/测试/文档提交可作为其正常后代。
 下面的应用 source 是验证 checkpoint；后续仅文档提交可以是其正常后代。未知竞争或回退仍失败。
 
-## 最新产品 checkpoint — Classic Styles > Styles
+## 最新产品 checkpoint — Classic Styles menu Quick Styles
 
-最新验证应用 source：`3dfee83a2e36791dc1862c848a279d8bc116b25d`；最新验证记录：
+最新验证应用 source：`2341474d7bb6eb32550579e831bba793529f76cc`；最新验证记录：
+`.local/classic-quick-styles-exact-2341474/verification.json`。键盘同步测试 source：
+`87a4f4950bf99aded73858d2d398ee0280eede3c`。固定 Writer 25.8.3.2
+`WriterCommands.xcu` 将 Styles 菜单的 9 项 paragraph Quick Styles（含 Horizontal Line）和
+5 项 character Quick Styles 定义为带 `Style:string` / `FamilyName:string` 的
+`.uno:StyleApply` TargetURL。production Classic 现在保留官方 identity、顺序和 radio 呈现，
+但只在 target 精确存在于 live `ParagraphStyles` / `CharacterStyles` catalogue 且既有 typed command
+可用时启用；菜单关闭后的 dispatch 另有 document epoch / text-context generation guard。
+`NumberingStyles`、文本右键菜单 occurrence 与完整 Style manager 没有被顺带提升。
+
+真实 UI 以 mouse 应用 Title、以 keyboard 应用 Strong Emphasis，并验证 native state、focus、
+Accessible radio semantics、Undo/Redo、dirty、save/reopen、readonly 与 stale document switch；
+Character current/mixed identity 仍不从 paragraph-only callback 猜测。exact application source 的
+DPR1 / DPR2 相关路径各 **7/7 PASS**、各 8 张 PNG、`qmlWarnings=[]`；相邻 Styles workflow
+**4/4 PASS**、9 张 PNG；native paragraph/character contract **4/4 PASS**；reference model
+**5/5 PASS**；Shared Core Smoke **11/11 PASS**。首次 preflight 漏传固定 runtime 而 fail closed；
+两次 Return 同步失败证明虚拟化 row 尚未取得 active focus，最终测试要求真实 row focus + enabled
+后通过，负证据均保留。完整 CTest **NOT RUN**（Feature budget）；native Fcitx **NOT RUN /
+HUMAN-GATED**。全部 QGui 使用 test-owned bus/XDG/HOME/profile，未启动或观察 Fcitx，
+`hostZeroInterferenceVerified=false`。
+
+**当前 Active Milestone：Classic UI structure and visual fidelity（PARTIAL / REVIEW_PENDING）。**
+该可见 workflow 的 bounded v1 已退出；下一 READY 继续从正式 Classic 可见面按用户价值重排，
+不得由相邻 style/UNO catalogue 自动生成。
+
+## 上一产品 checkpoint — Classic Styles > Styles
+
+上一验证应用 source：`3dfee83a2e36791dc1862c848a279d8bc116b25d`；上一验证记录：
 `.local/classic-manage-styles-exact-3dfee83/verification.json`。固定 Writer 25.8.3.2
 `GenericCommands.xcu` 将 Styles 菜单末项 `.uno:DesignerDialog` 定义为显示 Styles Sidebar；
 `viewfrm.cxx` 的 `SID_STYLE_DESIGNER` handler 同样先显示 Sidebar，再选择
