@@ -1124,11 +1124,17 @@ private slots:
   }
   void classicStylesMenuEntry_data() {
     QTest::addColumn<bool>("keyboard");
-    QTest::newRow("mouse") << false;
-    QTest::newRow("keyboard") << true;
+    QTest::addColumn<int>("rootIndex");
+    QTest::addColumn<QString>("entryUno");
+    QTest::newRow("view-mouse") << false << 2 << ".uno:ViewSidebarStyles";
+    QTest::newRow("view-keyboard") << true << 2 << ".uno:ViewSidebarStyles";
+    QTest::newRow("styles-mouse") << false << 5 << ".uno:DesignerDialog";
+    QTest::newRow("styles-keyboard") << true << 5 << ".uno:DesignerDialog";
   }
   void classicStylesMenuEntry() {
     QFETCH(bool, keyboard);
+    QFETCH(int, rootIndex);
+    QFETCH(QString, entryUno);
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
     window->setProperty("layoutMode", 0);
@@ -1149,27 +1155,43 @@ private slots:
     QVERIFY(chrome);
     QTRY_VERIFY(chrome->isVisible());
     QTRY_VERIFY(!chrome->property("narrow").toBool());
-    QQuickItem *viewMenu = nullptr;
-    QTRY_VERIFY((viewMenu = findItem("classic-menu-2")) &&
-                viewMenu->isVisible() && viewMenu->isEnabled());
+    QQuickItem *rootMenu = nullptr;
+    QTRY_VERIFY((rootMenu = findItem(QString("classic-menu-%1").arg(rootIndex))) &&
+                rootMenu->isVisible() && rootMenu->isEnabled());
     QSignalSpy requested(chrome, SIGNAL(stylesRequested()));
-    pressRenderedButton(viewMenu);
+    // Focus and activate the real menubar entry before inspecting the popup.
+    // A queued RowLayout pass can otherwise make a stale scene coordinate hit
+    // an adjacent root menu while the production chrome settles.
+    rootMenu->forceActiveFocus();
+    QTRY_VERIFY(rootMenu->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(popup);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 rootIndex == 2 ? QString("View") : QString("Styles"));
     auto *menuList = findItem("classicMenuEntries");
-    QVERIFY(menuList);
+    QTRY_VERIFY(menuList && menuList->isVisible());
     QQuickItem *stylesEntry = nullptr;
+    const auto items = scriptVariant(chrome->property("currentItems")).toList();
     int stylesIndex = -1;
-    for (int index = 0; index < menuList->property("count").toInt(); ++index) {
-      menuList->setProperty("currentIndex", index);
-      QCoreApplication::processEvents();
-      auto *candidate = menuList->property("currentItem").value<QQuickItem *>();
-      if (candidate && candidate->objectName() ==
-                           "classic-menu-entry-.uno:ViewSidebarStyles") {
-        stylesEntry = candidate;
+    for (int index = 0; index < items.size(); ++index)
+      if (scriptVariant(items[index]).toMap().value("uno").toString() ==
+          entryUno) {
         stylesIndex = index;
         break;
       }
-    }
-    QVERIFY2(stylesEntry, "missing official View > Styles entry");
+    QVERIFY2(stylesIndex >= 0,
+             qPrintable(QString("missing official %1 model entry")
+                            .arg(entryUno)));
+    menuList->setProperty("currentIndex", stylesIndex);
+    QVERIFY(QMetaObject::invokeMethod(
+        menuList, "positionViewAtIndex", Q_ARG(int, stylesIndex),
+        Q_ARG(int, 0)));
+    QTRY_VERIFY((stylesEntry = menuList->property("currentItem")
+                                   .value<QQuickItem *>()) &&
+                stylesEntry->objectName() == "classic-menu-entry-" + entryUno &&
+                stylesEntry->isVisible());
     QVERIFY(stylesEntry->isEnabled());
     auto *entryAccessible = QAccessible::queryAccessibleInterface(stylesEntry);
     QVERIFY(entryAccessible);
@@ -1181,10 +1203,6 @@ private slots:
       QTRY_VERIFY(menuList->hasActiveFocus());
       QTest::keyClick(window, Qt::Key_Return);
     } else {
-      QVERIFY(QMetaObject::invokeMethod(
-          menuList, "positionViewAtIndex", Q_ARG(int, stylesIndex),
-          Q_ARG(int, 0)));
-      QTRY_VERIFY(stylesEntry->isVisible());
       pressRenderedButton(stylesEntry);
     }
 
@@ -1202,7 +1220,8 @@ private slots:
     QCOMPARE(listAccessible->text(QAccessible::Name), QString("Style List"));
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
-    capture(QString("classic-view-styles-%1")
+    capture(QString("classic-%1-styles-%2")
+                .arg(rootIndex == 2 ? "view" : "manage")
                 .arg(keyboard ? "keyboard" : "mouse"));
   }
   void classicSidebarMenuToggle_data() {

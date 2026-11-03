@@ -1011,7 +1011,7 @@ Rectangle {
         else
             referenceMenu.open()
     }
-    function supported(entry) { return entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.toolbarIdentity !== undefined) return true
         if (entry.newWriterDocument === true) return true
@@ -1213,7 +1213,8 @@ Rectangle {
             else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
             else if (entry.uno === ".uno:Quit") quitRequested()
             else if (entry.uno === ".uno:Sidebar") sidebarRequested()
-            else if (entry.uno === ".uno:ViewSidebarStyles") stylesRequested()
+            else if (entry.uno === ".uno:ViewSidebarStyles" ||
+                     entry.uno === ".uno:DesignerDialog") stylesRequested()
             else if (entry.uno === ".uno:Navigator") navigatorRequested()
             else if (entry.uno === ".uno:CommandPopup") commandPaletteRequested()
             return
@@ -1236,7 +1237,8 @@ Rectangle {
         else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
         else if (entry.uno === ".uno:Quit") afterMenuClose = function() { root.quitRequested() }
         else if (entry.uno === ".uno:Sidebar") afterMenuClose = function() { root.sidebarRequested() }
-        else if (entry.uno === ".uno:ViewSidebarStyles") afterMenuClose = function() { root.stylesRequested() }
+        else if (entry.uno === ".uno:ViewSidebarStyles" ||
+                 entry.uno === ".uno:DesignerDialog") afterMenuClose = function() { root.stylesRequested() }
         else if (entry.uno === ".uno:Navigator") afterMenuClose = function() { root.navigatorRequested() }
         else if (entry.uno === ".uno:CommandPopup") afterMenuClose = function() { root.commandPaletteRequested() }
         referenceMenu.close()

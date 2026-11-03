@@ -462,7 +462,7 @@ menu,/.uno:FormatStylesMenu,25,menuitem,.uno:StyleUpdateByExample,Update,True,wr
 menu,/.uno:FormatStylesMenu,26,menuitem,.uno:StyleNewByExample,New,True,writer.createParagraphStyle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:StyleNewByExample""}"
 menu,/.uno:FormatStylesMenu,27,menuitem,.uno:LoadStyles,Load Styles from Template,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:LoadStyles"", ""style"": ""text""}"
 menu,/.uno:FormatStylesMenu,28,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatStylesMenu,29,menuitem,.uno:DesignerDialog,Styles,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DesignerDialog""}"
+menu,/.uno:FormatStylesMenu,29,menuitem,.uno:DesignerDialog,Styles,True,,qt-styles-sidebar-deck,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DesignerDialog""}"
 menu,,5,menu,.uno:FormatStylesMenu,Styles,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FormatStylesMenu""}"
 menu,/.uno:TableMenu,0,menuitem,.uno:InsertTable,Table,True,writer.insertTable,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertTable""}"
 menu,/.uno:TableMenu/.uno:TableInsertMenu,0,menuitem,.uno:InsertRowsBefore,Insert Rows Above,True,writer.tableRowsBefore,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertRowsBefore""}"
@@ -803,7 +803,7 @@ standard,,62,toolbaritem,.uno:Zoom,Zoom...,False,,not-implemented,sw/uiconfig/sw
 standard,,63,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/standardbar.xml,{}
 standard,,64,toolbaritem,.uno:HelpIndex,%PRODUCTNAME Help,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:HelpIndex"", ""visible"": ""false""}"
 standard,,65,toolbaritem,.uno:ExtendedHelp,What's This?,False,,not-implemented,sw/uiconfig/swriter/toolbar/standardbar.xml,"{""href"": "".uno:ExtendedHelp"", ""visible"": ""false""}"
-format,,0,toolbaritem,.uno:DesignerDialog,Styles,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DesignerDialog"", ""visible"": ""false""}"
+format,,0,toolbaritem,.uno:DesignerDialog,Styles,False,,qt-styles-sidebar-deck,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DesignerDialog"", ""visible"": ""false""}"
 format,,1,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,2,toolbaritem,.uno:StyleApply,Paragraph Style,True,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleApply""}"
 format,,3,toolbaritem,.uno:StyleUpdateByExample,Update,True,writer.updateParagraphStyle,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:StyleUpdateByExample""}"

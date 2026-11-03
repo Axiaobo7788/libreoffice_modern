@@ -133,6 +133,18 @@ class ClassicReferenceTests(unittest.TestCase):
                      row["uno"] == ".uno:About")
         self.assertEqual(about["implementation"],
                          "application-about-dialog")
+        styles_entries = [row for row in rows
+                          if row["uno"] == ".uno:DesignerDialog"]
+        self.assertEqual(len(styles_entries), 2)
+        self.assertEqual(
+            {(row["region"], row["parent"], row["implementation"])
+             for row in styles_entries},
+            {
+                ("menu", "/.uno:FormatStylesMenu",
+                 "qt-styles-sidebar-deck"),
+                ("format", "", "qt-styles-sidebar-deck"),
+            },
+        )
 
     def test_new_menu_uses_pinned_dynamic_source(self):
         data = generated_data()
