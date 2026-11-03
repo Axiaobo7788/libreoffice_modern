@@ -341,6 +341,17 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     children: toolbarMenuEntries()}
+        if (entry.uno === ".uno:ViewTrackChanges")
+            // WriterCommands.xcu defines this View-menu identity as a
+            // TargetURL alias of .uno:ShowTrackedChanges.  Bind the existing
+            // typed/native-backed Registry action while preserving the
+            // View-specific official label instead of substituting the
+            // changes-toolbar label.
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "writer.showTrackedChanges",
+                    referenceLabel: true, order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:LineSpacing")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1838,8 +1849,9 @@ Rectangle {
                     readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                     readonly property string displayLabel: root.documentContextMenu
-                        && modelData.contextLabel ? modelData.contextLabel : command
-                        ? translatedCommandLabel : modelData.label
+                        && modelData.contextLabel ? modelData.contextLabel
+                        : modelData.referenceLabel === true ? modelData.label
+                        : command ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
@@ -2111,8 +2123,9 @@ Rectangle {
                         command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label)
                         : command ? command.label : ""
-                    readonly property string displayLabel: command
-                        ? translatedCommandLabel : modelData.label
+                    readonly property string displayLabel:
+                        modelData.referenceLabel === true ? modelData.label
+                        : command ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"
@@ -2392,8 +2405,9 @@ Rectangle {
                         command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label)
                         : command ? command.label : ""
-                    readonly property string displayLabel: command
-                        ? translatedCommandLabel : modelData.label
+                    readonly property string displayLabel:
+                        modelData.referenceLabel === true ? modelData.label
+                        : command ? translatedCommandLabel : modelData.label
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"

@@ -11161,6 +11161,8 @@ private slots:
     window->resize(1440, 900);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                              .dir()
                              .filePath("mixed script formatting.odt");
@@ -11187,6 +11189,8 @@ private slots:
               window->findChild<QObject *>("classicReferenceMenu"))
         QMetaObject::invokeMethod(menu, "close");
       session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
     });
@@ -11266,48 +11270,74 @@ private slots:
             visibilityButton->isEnabled());
 
     QQuickItem *entry = nullptr;
-    auto openVisibilityEntry = [&] {
-      pressRenderedButton(findItem("classic-menu-1"));
+    QQuickItem *visibilityList = nullptr;
+    auto openVisibilityEntry = [&](bool viewMenu) {
+      pressRenderedButton(findItem(viewMenu ? "classic-menu-2"
+                                            : "classic-menu-1"));
       auto *chrome = findItem("classicChrome");
       auto *popup =
           window->findChild<QObject *>("classicReferenceMenu");
       QTRY_VERIFY(popup && popup->property("visible").toBool());
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
-                   QString("Edit"));
+                   viewMenu ? QString("View") : QString("Edit"));
       auto *list = findItem("classicMenuEntries");
       QVERIFY(list);
-      int changesIndex = -1;
-      const auto editItems =
-          scriptVariant(chrome->property("currentItems")).toList();
-      for (int i = 0; i < editItems.size(); ++i)
-        if (editItems[i].toMap().value("uno").toString() ==
-            ".uno:ChangesMenu") {
-          changesIndex = i;
-          break;
-        }
-      QVERIFY(changesIndex >= 0);
-      list->setProperty("currentIndex", changesIndex);
-      list->forceActiveFocus();
-      QTest::keyClick(window, Qt::Key_Return);
-      QTRY_COMPARE(chrome->property("menuTitle").toString(),
-                   QString("Track Changes"));
-      list = findItem("classicMenuEntries");
       int actionIndex = -1;
-      const auto changeItems =
+      const auto menuItems =
           scriptVariant(chrome->property("currentItems")).toList();
-      for (int i = 0; i < changeItems.size(); ++i)
-        if (changeItems[i].toMap().value("registryId").toString() ==
-            "writer.showTrackedChanges") {
-          actionIndex = i;
-          break;
-        }
+      if (viewMenu) {
+        for (int i = 0; i < menuItems.size(); ++i)
+          if (menuItems[i].toMap().value("uno").toString() ==
+              ".uno:ViewTrackChanges") {
+            actionIndex = i;
+            const auto item = menuItems[i].toMap();
+            QCOMPARE(item.value("registryId").toString(),
+                     QString("writer.showTrackedChanges"));
+            QCOMPARE(item.value("label").toString(),
+                     QString("Show Tracked Changes"));
+            QVERIFY(item.value("referenceLabel").toBool());
+            break;
+          }
+      } else {
+        int changesIndex = -1;
+        for (int i = 0; i < menuItems.size(); ++i)
+          if (menuItems[i].toMap().value("uno").toString() ==
+              ".uno:ChangesMenu") {
+            changesIndex = i;
+            break;
+          }
+        QVERIFY(changesIndex >= 0);
+        list->setProperty("currentIndex", changesIndex);
+        list->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                     QString("Track Changes"));
+        list = findItem("classicMenuEntries");
+        const auto changeItems =
+            scriptVariant(chrome->property("currentItems")).toList();
+        for (int i = 0; i < changeItems.size(); ++i)
+          if (changeItems[i].toMap().value("registryId").toString() ==
+              "writer.showTrackedChanges") {
+            actionIndex = i;
+            break;
+          }
+      }
       QVERIFY(actionIndex >= 0);
       list->setProperty("currentIndex", actionIndex);
+      visibilityList = list;
       entry = nullptr;
       QTRY_VERIFY((entry = list->property("currentItem")
                                .value<QQuickItem *>()) &&
                   entry->objectName() ==
                       "classic-menu-entry-writer.showTrackedChanges");
+      if (viewMenu) {
+        QCOMPARE(entry->property("displayLabel").toString(),
+                 QString("Show Tracked Changes"));
+        auto *viewAccessible = QAccessible::queryAccessibleInterface(entry);
+        QVERIFY(viewAccessible);
+        QCOMPARE(viewAccessible->text(QAccessible::Name),
+                 QString("Show Tracked Changes"));
+      }
     };
 
     const bool initial = session->trackedChangesVisible();
@@ -11332,14 +11362,39 @@ private slots:
              QString("writer.showTrackedChanges"));
     capture("classic-tracked-changes-visibility-toggled");
 
-    openVisibilityEntry();
+    openVisibilityEntry(true);
     QCOMPARE(entry->property("checked").toBool(), !initial);
+    capture("classic-view-tracked-changes-menu");
     const auto mouseFinish = finished.size();
     pressRenderedButton(entry);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinish + 1, 12000);
     QTRY_COMPARE(session->trackedChangesVisible(), initial);
     QTRY_VERIFY(document->hasActiveFocus());
     capture("classic-tracked-changes-visibility-restored");
+    QVERIFY(!session->dirty());
+
+    // The original Edit > Track Changes entry remains connected to the same
+    // typed action.  Toggle it once, then use the official View alias by
+    // keyboard to restore the initial visual state.
+    openVisibilityEntry(false);
+    QCOMPARE(entry->property("checked").toBool(), initial);
+    const auto editFinish = finished.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), editFinish + 1, 12000);
+    QTRY_COMPARE(session->trackedChangesVisible(), !initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-edit-tracked-changes-visibility-toggled");
+
+    openVisibilityEntry(true);
+    QCOMPARE(entry->property("checked").toBool(), !initial);
+    const auto keyboardFinish = finished.size();
+    visibilityList->forceActiveFocus();
+    QTRY_VERIFY(visibilityList->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), keyboardFinish + 1, 12000);
+    QTRY_COMPARE(session->trackedChangesVisible(), initial);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-view-tracked-changes-visibility-keyboard");
     QVERIFY(!session->dirty());
 
     const auto readonly = prefix + " readonly.odt";
@@ -11354,7 +11409,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(action->enabled &&
                 session->trackedChangesVisibilityAvailable());
-    openVisibilityEntry();
+    openVisibilityEntry(true);
     QVERIFY(entry->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled &&
