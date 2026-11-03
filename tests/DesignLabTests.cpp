@@ -1170,7 +1170,7 @@ private slots:
     QTRY_VERIFY(popup->property("visible").toBool());
     QTRY_COMPARE(chrome->property("menuTitle").toString(),
                  rootIndex == 2 ? QString("View") : QString("Styles"));
-    auto *menuList = findItem("classicMenuEntries");
+    QQuickItem *menuList = nullptr;
     QTRY_VERIFY(menuList && menuList->isVisible());
     QQuickItem *stylesEntry = nullptr;
     const auto items = scriptVariant(chrome->property("currentItems")).toList();
@@ -1393,6 +1393,158 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QCOMPARE(paragraphRequested.size(), 1);
     QCOMPARE(characterRequested.size(), 1);
+    QVERIFY(!session->dirty());
+  }
+  void classicTextContextQuickStylesWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/Context Quick Styles owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("styles validation.odt"), owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *chrome = findItem("classicChrome");
+    auto *document = findItem("documentView");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *menuList = findItem("classicMenuEntries");
+    auto *paragraphCommand = commands->get("writer.paragraphStyle");
+    auto *characterCommand = commands->get("writer.characterStyle");
+    QVERIFY(chrome && document && popup && paragraphCommand &&
+            characterCommand);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(paragraphCommand->enabled && session->textContextValid());
+    const auto initialParagraphStyle = paragraphCommand->value;
+    QVERIFY(!initialParagraphStyle.isEmpty());
+    QSignalSpy paragraphRequested(
+        chrome, SIGNAL(paragraphStyleRequested(QString)));
+    QSignalSpy characterRequested(
+        chrome, SIGNAL(characterStyleRequested(QString)));
+
+    auto openContextStyle = [&](const QString &parentUno,
+                                const QString &childUno,
+                                QQuickItem *&entry) {
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Menu);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_VERIFY(chrome->property("documentContextMenu").toBool());
+      QTRY_VERIFY((menuList = findItem("classicMenuEntries")) &&
+                  menuList->isVisible());
+      const auto selectEntry = [&](const QString &uno, QQuickItem *&target) {
+        const auto items =
+            scriptVariant(chrome->property("currentItems")).toList();
+        int index = -1;
+        for (int candidate = 0; candidate < items.size(); ++candidate)
+          if (scriptVariant(items[candidate]).toMap().value("uno").toString()
+              == uno) {
+            index = candidate;
+            break;
+          }
+        QVERIFY2(index >= 0, qPrintable("missing context style " + uno));
+        menuList->setProperty("currentIndex", index);
+        QVERIFY(QMetaObject::invokeMethod(
+            menuList, "positionViewAtIndex", Q_ARG(int, index),
+            Q_ARG(int, 0)));
+        QTRY_VERIFY((target = menuList->property("currentItem")
+                                 .value<QQuickItem *>()) &&
+                    target->objectName() == "classic-menu-entry-" + uno &&
+                    target->isVisible());
+      };
+      QQuickItem *parent = nullptr;
+      selectEntry(parentUno, parent);
+      QVERIFY(parent->isEnabled());
+      pressRenderedButton(parent);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      selectEntry(childUno, entry);
+    };
+
+    QQuickItem *entry = nullptr;
+    openContextStyle(".uno:ParagraphMenu", ".uno:Heading2ParaStyle", entry);
+    QVERIFY(entry->isEnabled());
+    auto target = scriptVariant(entry->property("modelData")).toMap();
+    QCOMPARE(target.value("styleName").toString(), QString("Heading 2"));
+    QCOMPARE(target.value("styleFamily").toString(),
+             QString("ParagraphStyles"));
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().checkable &&
+            !accessible->state().disabled);
+    capture("classic-context-quick-style-paragraph");
+    pressRenderedButton(entry);
+    QTRY_COMPARE(paragraphRequested.size(), 1);
+    QCOMPARE(paragraphRequested.last()[0].toString(), QString("Heading 2"));
+    QTRY_COMPARE(paragraphCommand->value, QString("Heading 2"));
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(paragraphCommand->value, initialParagraphStyle);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE(paragraphCommand->value, QString("Heading 2"));
+
+    document->forceActiveFocus();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(session->textSelectionValid() && characterCommand->enabled);
+    openContextStyle(".uno:CharacterMenu",
+                     ".uno:StrongEmphasisCharStyle", entry);
+    QVERIFY(entry->isEnabled());
+    target = scriptVariant(entry->property("modelData")).toMap();
+    QCOMPARE(target.value("styleName").toString(),
+             QString("Strong Emphasis"));
+    QCOMPARE(target.value("styleFamily").toString(),
+             QString("CharacterStyles"));
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().checkable &&
+            !accessible->state().disabled);
+    QVERIFY(!entry->property("checked").toBool());
+    entry->forceActiveFocus();
+    QTRY_VERIFY(entry->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(characterRequested.size(), 1);
+    QCOMPARE(characterRequested.last()[0].toString(),
+             QString("Strong Emphasis"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-context-quick-style-character");
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(paragraphCommand->value, QString("Heading 2"));
+    document->forceActiveFocus();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QVERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(
+        fixtureDir.filePath("readonly styles.odt")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    openContextStyle(".uno:ParagraphMenu", ".uno:Heading2ParaStyle", entry);
+    QVERIFY(!entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    capture("classic-context-quick-styles-readonly");
+    QTest::keyClick(window, Qt::Key_Escape);
     QVERIFY(!session->dirty());
   }
   void classicSidebarMenuToggle_data() {
