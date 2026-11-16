@@ -404,6 +404,29 @@ int main(int argc, char **argv) {
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::pageColumnsResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::PageColumnsResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::pageColumnsUpdateResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool updated, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::PageColumnsUpdateResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"updated", updated},
+                {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::characterFormatResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QVariantMap &data, bool success, bool mutationObserved,
@@ -1172,6 +1195,21 @@ int main(int argc, char **argv) {
               case Message::UpdateParagraphIndents:
                 worker->updateParagraphIndents(
                     data.value("expected").toMap(), data.value("target").toMap(),
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::RequestPageColumns:
+                worker->requestPageColumns(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::UpdatePageColumns:
+                worker->updatePageColumns(
+                    data.value("expected").toMap(), data.value("count").toInt(),
                     data.value("text").toString(), data.value("cursor").toInt(),
                     data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,

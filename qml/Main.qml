@@ -111,12 +111,16 @@ LmApplicationWindow {
     readonly property bool paragraphIndentOpen:
             paragraphIndentPopup.visible
             || documentSession.paragraphIndentsPending
+    property alias pageColumnsDialog: pageColumnsPopup
+    readonly property bool pageColumnsOpen:
+            pageColumnsPopup.visible || documentSession.pageColumnsPending
     property alias characterFormatDialog: characterFormatPopup
     readonly property bool characterFormatOpen:
             characterFormatPopup.visible
             || documentSession.characterFormatPending
     readonly property bool formattingDialogOpen:
-            paragraphIndentOpen || characterFormatOpen || manualBreakOpen
+            paragraphIndentOpen || pageColumnsOpen || characterFormatOpen
+            || manualBreakOpen
     readonly property bool tableConversionOpen: tableToTextOpen || textToTableOpen
                                                  || textToTablePopup.preparing
                                                  || documentSession.textToTablePending
@@ -443,6 +447,26 @@ LmApplicationWindow {
                 || unsaved.visible) return
         paragraphIndentPopup.prepare(documentSession.documentEpoch,
                                      documentSession.textContextGeneration)
+    }
+    function requestPageColumns() {
+        const command = commandRegistry.get("writer.pageColumns")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.portableExportOpen
+                || root.documentInsertionOpen || root.imageInsertionOpen
+                || root.tableInsertionOpen || root.splitTableCellOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.bookmarkInsertionOpen || root.sectionInsertionOpen
+                || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
+                || root.commentInsertionOpen || root.goToPageOpen
+                || root.literalReplaceOpen || root.specialCharacterOpen
+                || root.tableOfContentsOpen || root.indexEntryOpen
+                || root.tableCaptionOpen || root.wordCountOpen
+                || root.spellingOpen || root.thesaurusOpen
+                || root.documentPropertiesOpen || root.formattingDialogOpen
+                || foreignFormat.visible || unsaved.visible)
+            return
+        pageColumnsPopup.prepare(documentSession.documentEpoch,
+                                 documentSession.textContextGeneration)
     }
     function requestCharacterFormat() {
         const command = commandRegistry.get("writer.characterDialog")
@@ -863,6 +887,9 @@ LmApplicationWindow {
         }
         function onParagraphDialogRequested() {
             root.requestParagraphIndents()
+        }
+        function onPageColumnsDialogRequested() {
+            root.requestPageColumns()
         }
         function onCharacterDialogRequested() {
             root.requestCharacterFormat()
@@ -1906,6 +1933,11 @@ LmApplicationWindow {
     }
     LmParagraphIndentDialog {
         id: paragraphIndentPopup
+        session: documentSession
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
+    }
+    LmPageColumnsDialog {
+        id: pageColumnsPopup
         session: documentSession
         onRestoreFocusRequested: root.restoreSaveAsFocus()
     }

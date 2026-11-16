@@ -30,6 +30,8 @@ bool documentPropertiesResultPayloadValid(const QVariantMap &payload);
 bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsResultPayloadValid(const QVariantMap &payload);
 bool paragraphIndentsUpdateResultPayloadValid(const QVariantMap &payload);
+bool pageColumnsResultPayloadValid(const QVariantMap &payload);
+bool pageColumnsUpdateResultPayloadValid(const QVariantMap &payload);
 bool characterFormatResultPayloadValid(const QVariantMap &payload);
 bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload);
 class LibreOfficeEngine : public QObject {
@@ -46,6 +48,13 @@ public:
              quint64 revision);
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void requestPageColumns(const QString &expectedText, int cursor, int anchor,
+                          quint64 contextGeneration, quint64 epoch,
+                          quint64 ticket);
+  void updatePageColumns(const QVariantMap &expected, int count,
+                         const QString &expectedText, int cursor, int anchor,
+                         quint64 contextGeneration, quint64 epoch,
+                         quint64 intent);
   void insertPageBreak(const QString &text, int cursor, quint64 epoch, quint64 intent);
   void insertAutomaticContent(const QString &uno, const QString &text,
                               int cursor, quint64 epoch, quint64 intent);
@@ -374,6 +383,13 @@ signals:
                               bool success, bool mutationObserved,
                               QString error);
   void paragraphIndentsUpdateResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+      QString error);
+  void pageColumnsResult(quint64 epoch, quint64 ticket,
+                         quint64 contextGeneration, QVariantMap data,
+                         bool success, bool mutationObserved, QString error);
+  void pageColumnsUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);

@@ -56,6 +56,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.indentIncrease", QT_TRANSLATE_NOOP("CommandLabels", "Increase Indent"), "paragraph", ".uno:IncrementIndent", "", "Paragraph"},
       {"writer.indentDecrease", QT_TRANSLATE_NOOP("CommandLabels", "Decrease Indent"), "paragraph", ".uno:DecrementIndent", "", "Paragraph"},
       {"writer.paragraphDialog", QT_TRANSLATE_NOOP("CommandLabels", "Paragraph..."), "paragraph", ".uno:ParagraphDialog", "", "Paragraph"},
+      {"writer.pageColumns", QT_TRANSLATE_NOOP("CommandLabels", "Columns..."), "", ".uno:FormatColumns", "", "Format"},
       {"writer.characterDialog", QT_TRANSLATE_NOOP("CommandLabels", "Character..."), "font", ".uno:FontDialog", "", "Character"},
       {"edit.undo", QT_TRANSLATE_NOOP("CommandLabels", "Undo"), "undo", ".uno:Undo", "Ctrl+Z", "Edit"},
       {"edit.redo", QT_TRANSLATE_NOOP("CommandLabels", "Redo"), "redo", ".uno:Redo", "Ctrl+Shift+Z", "Edit"},
@@ -238,7 +239,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
-          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
+          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.pageColumns" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -633,6 +634,16 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  if (auto *action = get("writer.pageColumns")) {
+    const bool enabled = m_session->pageColumnsAvailable();
+    if (action->enabled != enabled || action->stateObserved ||
+        action->checked || !action->value.isEmpty()) {
+      action->enabled = enabled;
+      action->stateObserved = action->checked = false;
+      action->value.clear();
+      emit action->stateChanged();
+    }
+  }
   if (auto *action = get("writer.characterDialog")) {
     const bool enabled = m_session->characterFormatAvailable();
     if (action->enabled != enabled || action->stateObserved ||
@@ -891,6 +902,7 @@ void CommandRegistry::refreshValueAvailability() {
         c->id == "writer.thesaurus" ||
         c->id == "file.documentProperties" ||
         c->id == "writer.paragraphDialog" ||
+        c->id == "writer.pageColumns" ||
         c->id == "writer.characterDialog") continue;
     if (c->id.startsWith("writer.imageWrap")) {
       const bool enabled = c->stateObserved && c->value == "enabled" && m_session->imageWrapAvailable(c->uno);
@@ -1127,6 +1139,8 @@ void CommandRegistry::execute(Command *c) {
     emit documentPropertiesRequested();
   else if (id == "writer.paragraphDialog")
     emit paragraphDialogRequested();
+  else if (id == "writer.pageColumns")
+    emit pageColumnsDialogRequested();
   else if (id == "writer.characterDialog")
     emit characterDialogRequested();
   else if (id.startsWith("writer.imageWrap"))

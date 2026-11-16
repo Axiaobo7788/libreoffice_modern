@@ -196,6 +196,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Columns...</source>
+        <translatorcomment>LibreOffice 25.8.3.2 zh-CN registry label is 分栏(~C)...; the Qt command label omits the mnemonic marker.</translatorcomment>
+        <translation>分栏...</translation>
+    </message>
+    <message>
         <location filename="../commands/CommandRegistry.cpp" line="59"/>
         <source>Character...</source>
         <translatorcomment>LibreOffice 25.8.3.2 zh-CN registry label is 字符(~H)...; the Qt menu omits the mnemonic marker.</translatorcomment>
@@ -4691,6 +4696,45 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LmPageColumnsDialog</name>
+    <message>
+        <source>Page columns</source>
+        <translation>页面分栏</translation>
+    </message>
+    <message>
+        <source>Apply to %1</source>
+        <translation>应用于 %1</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>分栏</translation>
+    </message>
+    <message>
+        <source>Number of page columns</source>
+        <translation>页面分栏数</translation>
+    </message>
+    <message>
+        <source>Number of columns</source>
+        <translation>分栏数</translation>
+    </message>
+    <message>
+        <source>Equal-width columns for the current page style</source>
+        <translation>当前页面样式的等宽分栏</translation>
+    </message>
+    <message>
+        <source>This version edits equal-width columns for the current page style.</source>
+        <translation>此版本可编辑当前页面样式的等宽分栏。</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+</context>
+<context>
     <name>lm::DocumentSession</name>
     <message>
         <location filename="../document/DocumentSession.cpp" line="58"/>
@@ -6662,6 +6706,70 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="5109"/>
         <source>Malformed page view layout result</source>
         <translation>页面视图布局结果格式无效</translation>
+    </message>
+    <message>
+        <source>Page columns timed out; reopen before retrying</source>
+        <translation>页面分栏操作超时；请重新打开文档后再试</translation>
+    </message>
+    <message>
+        <source>Page columns timed out; unsaved state remains protected. Reopen before retrying</source>
+        <translation>页面分栏操作超时；未保存状态仍受保护。请重新打开文档后再试</translation>
+    </message>
+    <message>
+        <source>Page columns helper disconnected; reopen before retrying</source>
+        <translation>页面分栏辅助进程已断开；请重新打开文档后再试</translation>
+    </message>
+    <message>
+        <source>The document context changed before Page columns completed</source>
+        <translation>页面分栏完成前文档上下文已改变</translation>
+    </message>
+    <message>
+        <source>Page columns changed native history while reading; unsaved state remains protected</source>
+        <translation>读取页面分栏时原生历史已改变；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <source>Page columns could not be read safely; reopen before retrying</source>
+        <translation>无法安全读取页面分栏；请重新打开文档后再试</translation>
+    </message>
+    <message>
+        <source>The document context changed before Page columns were confirmed</source>
+        <translation>确认页面分栏前文档上下文已改变</translation>
+    </message>
+    <message>
+        <source>Page columns could not be confirmed; unsaved state remains protected</source>
+        <translation>无法确认页面分栏；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <source>Wait for Page columns to finish before another document action</source>
+        <translation>请等待页面分栏完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <source>Page columns require the typed API</source>
+        <translation>页面分栏需要使用类型化 API</translation>
+    </message>
+    <message>
+        <source>Page columns require the current writable Writer text context</source>
+        <translation>页面分栏需要当前可写的 Writer 文本上下文</translation>
+    </message>
+    <message>
+        <source>The document context changed before Page columns were sent</source>
+        <translation>发送页面分栏前文档上下文已改变</translation>
+    </message>
+    <message>
+        <source>Page columns require current prepared writable page-style values</source>
+        <translation>页面分栏需要当前已准备的可写页面样式值</translation>
+    </message>
+    <message>
+        <source>Page column count is unchanged</source>
+        <translation>页面分栏数未改变</translation>
+    </message>
+    <message>
+        <source>Wait for Page columns to finish before %1 export</source>
+        <translation>请等待页面分栏完成后再导出 %1</translation>
+    </message>
+    <message>
+        <source>Wait for Page columns to finish before saving</source>
+        <translation>请等待页面分栏完成后再保存</translation>
     </message>
 </context>
 <context>

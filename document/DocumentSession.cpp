@@ -15,6 +15,7 @@
 #include "engine/ListActions.h"
 #include "engine/LanguageSelection.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -406,6 +407,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_selectionModeState = new SelectionModeSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_pageColumnsState = new PageColumnsSessionState(this);
   m_characterFormatState = new CharacterFormatSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
   m_indexEntryState->deadline = new QTimer(this);
@@ -1250,6 +1252,38 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit paragraphIndentsUpdated(epoch, generation, ticket, {}, false,
                                  m_paragraphIndentState->error);
   });
+  connect(m_pageColumnsState->deadline, &QTimer::timeout, this, [this] {
+    const auto epoch = m_epoch;
+    auto *state = m_pageColumnsState;
+    if (state->ticket) {
+      const auto generation = state->contextGeneration;
+      const auto ticket = state->ticket;
+      state->ticket = state->contextGeneration = 0;
+      state->blocked = true;
+      state->error = m_error =
+          tr("Page columns timed out; reopen before retrying");
+      emit changed();
+      emit pageColumnsPrepared(epoch, generation, ticket, {}, false,
+                               state->error);
+      return;
+    }
+    if (!state->intent)
+      return;
+    const auto generation = state->contextGeneration;
+    const auto ticket = state->preparationTicket;
+    state->blocked = true;
+    state->error = m_error = tr(
+        "Page columns timed out; unsaved state remains protected. Reopen before retrying");
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    state->intent = state->preparationTicket = 0;
+    state->targetData.clear();
+    emit changed();
+    emit pageColumnsUpdated(epoch, generation, ticket, {}, false,
+                            state->error);
+  });
   connect(m_characterFormatState->deadline, &QTimer::timeout, this, [this] {
     const auto epoch = m_epoch;
     auto *state = m_characterFormatState;
@@ -2092,6 +2126,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_paragraphIndentState->blocked = true;
             m_paragraphIndentState->error = tr(
                 "Paragraph indents helper disconnected; reopen before retrying");
+            const auto pageColumnsTicket = m_pageColumnsState->ticket;
+            const auto pageColumnsIntent = m_pageColumnsState->intent;
+            const auto pageColumnsGeneration =
+                m_pageColumnsState->contextGeneration;
+            const auto pageColumnsPreparationTicket =
+                m_pageColumnsState->preparationTicket;
+            m_pageColumnsState->reset();
+            m_pageColumnsState->blocked = true;
+            m_pageColumnsState->error = tr(
+                "Page columns helper disconnected; reopen before retrying");
             const auto characterFormatTicket =
                 m_characterFormatState->ticket;
             const auto characterFormatIntent =
@@ -2316,6 +2360,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, paragraphIndentGeneration,
                   paragraphIndentPreparationTicket, {}, false,
                   m_paragraphIndentState->error);
+            if (pageColumnsTicket)
+              emit pageColumnsPrepared(
+                  epoch, pageColumnsGeneration, pageColumnsTicket, {}, false,
+                  m_pageColumnsState->error);
+            if (pageColumnsIntent)
+              emit pageColumnsUpdated(
+                  epoch, pageColumnsGeneration, pageColumnsPreparationTicket,
+                  {}, false, m_pageColumnsState->error);
             if (characterFormatTicket)
               emit characterFormatPrepared(
                   epoch, characterFormatGeneration, characterFormatTicket,
@@ -4263,6 +4315,122 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             state->preparedData.clear();
             emit changed();
             emit paragraphIndentsUpdated(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, accepted ? QString() : state->error);
+          });
+  connect(m_engine, &LibreOfficeEngine::pageColumnsResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+            auto *state = m_pageColumnsState;
+            if (epoch != m_epoch || !ticket || ticket != state->ticket ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            state->ticket = state->contextGeneration = 0;
+            const bool current = generation == m_textContextGeneration;
+            const bool accepted = success && current && !mutationObserved &&
+                pageColumnsDataValid(data);
+            QString problem = error;
+            if (success && !current)
+              problem = tr(
+                  "The document context changed before Page columns completed");
+            else if (!success && problem.isEmpty())
+              problem = mutationObserved
+                  ? tr("Page columns changed native history while reading; unsaved state remains protected")
+                  : tr("Page columns could not be read safely; reopen before retrying");
+            if (accepted) {
+              state->preparedTicket = ticket;
+              state->preparedContextGeneration = generation;
+              state->preparedData = data;
+              state->error.clear();
+              m_error.clear();
+            } else {
+              state->preparedTicket = state->preparedContextGeneration = 0;
+              state->preparedData.clear();
+              state->error = m_error = problem;
+              state->blocked = !success || mutationObserved;
+              if (mutationObserved) {
+                m_dirty = true;
+                m_ready = false;
+                m_recoveryRequired = true;
+                m_lifecycle = TimedOut;
+              }
+            }
+            emit changed();
+            emit pageColumnsPrepared(
+                epoch, generation, ticket, accepted ? data : QVariantMap(),
+                accepted, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::pageColumnsUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &data, bool updated, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+            auto *state = m_pageColumnsState;
+            if (epoch != m_epoch || !intent || intent != state->intent ||
+                generation != state->contextGeneration)
+              return;
+            state->deadline->stop();
+            const auto ticket = state->preparationTicket;
+            const auto target = state->targetData;
+            const bool wasDirty = state->wasDirty;
+            const bool wasConfirmedDirty = state->wasConfirmedDirty;
+            const bool wasValidatedHistory = state->validatedHistoryBoundary;
+            const auto previousDirtyReason = state->dirtyReason;
+            const bool exact = pageColumnsValuesEqual(data, target);
+            // A confirmed page-style mutation legitimately refreshes the
+            // native text-context generation. The worker has already fenced
+            // the document epoch, request intent, paragraph/caret/selection,
+            // history delta and native dialog readback, so that refresh must
+            // not turn the successful edit into a false stale-result failure.
+            const bool accepted = updated && exact && error.isEmpty();
+            const bool current = generation == m_textContextGeneration;
+            const bool safeUnchanged = unchanged && !mutationStarted && current;
+            QString problem = error;
+            if (updated && !exact)
+              problem = tr(
+                  "The document context changed before Page columns were confirmed");
+            if (accepted) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = m_dirty = true;
+              m_validatedHistoryBoundary = true;
+              m_dirtyReason =
+                  "Native Columns dialog read-back confirms unsaved page columns";
+              state->error.clear();
+              m_error.clear();
+              if (!savePending())
+                m_lifecycle = Editing;
+            } else if (safeUnchanged) {
+              m_unconfirmedEdits.remove(intent);
+              m_confirmedDirty = wasConfirmedDirty;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirtyReason = previousDirtyReason;
+              state->error = m_error = problem;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              state->blocked = true;
+              state->error = m_error = problem.isEmpty()
+                  ? tr("Page columns could not be confirmed; unsaved state remains protected")
+                  : problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            state->intent = state->contextGeneration =
+                state->preparationTicket = 0;
+            state->targetData.clear();
+            state->wasDirty = state->wasConfirmedDirty =
+                state->validatedHistoryBoundary = false;
+            state->dirtyReason.clear();
+            state->preparedTicket = state->preparedContextGeneration = 0;
+            state->preparedData.clear();
+            emit changed();
+            emit pageColumnsUpdated(
                 epoch, generation, ticket, accepted ? data : QVariantMap(),
                 accepted, accepted ? QString() : state->error);
           });
@@ -6426,6 +6594,7 @@ void DocumentSession::resetDocument() {
   m_documentPropertiesBlocked = false;
   m_documentPropertiesError.clear();
   m_paragraphIndentState->reset();
+  m_pageColumnsState->reset();
   m_characterFormatState->reset();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_pendingImageResizeIntent = m_pendingImageResizeGraphicGeneration = 0;
@@ -6996,6 +7165,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (pageColumnsPending()) {
+    m_pageColumnsState->error = m_error = tr(
+        "Wait for Page columns to finish before another document action");
+    emit changed();
+    return;
+  }
   if (characterFormatPending()) {
     m_characterFormatState->error = m_error = tr(
         "Wait for Character format to finish before another document action");
@@ -7529,6 +7704,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       uno == ".uno:LeftRightParaMargin") {
     m_paragraphIndentState->error = m_error = tr(
         "Paragraph indents requires the typed API");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:FormatColumns") {
+    m_pageColumnsState->error = m_error = tr(
+        "Page columns require the typed API");
     emit changed();
     return;
   }
@@ -9154,6 +9335,15 @@ bool DocumentSession::paragraphIndentsAvailable() const {
       m_graphicSelectionKnown && !m_graphicSelectionActive &&
       textContextValid() && m_contextNoSelection;
 }
+bool DocumentSession::pageColumnsAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !m_pageColumnsState->blocked &&
+      !pageColumnsPending() && !savePending() && !exportPending() &&
+      !findPending() && !literalReplacePending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_graphicSelectionKnown && !m_graphicSelectionActive &&
+      textContextValid() && m_contextNoSelection;
+}
 bool DocumentSession::characterFormatAvailable() const {
   return textMutationContextAvailable() && !m_characterFormatState->blocked &&
       !characterFormatPending();
@@ -9570,6 +9760,135 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
        intent] {
         m_engine->updateParagraphIndents(expected, target, text, cursor,
                                          anchor, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::requestPageColumns(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_pageColumnsState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !pageColumnsAvailable())
+    return reject(tr(
+        "Page columns require the current writable Writer text context"));
+  auto *state = m_pageColumnsState;
+  auto ticket = ++state->nextTicket;
+  if (!ticket)
+    ticket = ++state->nextTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  state->preparedTicket = state->preparedContextGeneration = 0;
+  state->preparedData.clear();
+  state->ticket = ticket;
+  state->contextGeneration = generation;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != state->ticket || !m_ready) {
+    if (epoch == m_epoch && ticket == state->ticket) {
+      state->ticket = state->contextGeneration = 0;
+      state->error = m_error = tr(
+          "The document context changed before Page columns were sent");
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(25000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine, [this, text, cursor, anchor, generation, epoch, ticket] {
+        m_engine->requestPageColumns(text, cursor, anchor, generation, epoch,
+                                     ticket);
+      });
+  return true;
+}
+
+bool DocumentSession::updatePageColumns(
+    int count, quint64 expectedEpoch, quint64 expectedContextGeneration,
+    quint64 expectedPreparationTicket) {
+  const auto reject = [&](const QString &reason) {
+    m_pageColumnsState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  auto *state = m_pageColumnsState;
+  if (count < 1 || count > 3 || expectedEpoch != m_epoch ||
+      !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !expectedPreparationTicket ||
+      expectedPreparationTicket != state->preparedTicket ||
+      expectedContextGeneration != state->preparedContextGeneration ||
+      !pageColumnsDataValid(state->preparedData) ||
+      !pageColumnsAvailable())
+    return reject(tr(
+        "Page columns require current prepared writable page-style values"));
+  if (count == state->preparedData.value("count").toInt())
+    return reject(tr("Page column count is unchanged"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto expected = state->preparedData;
+  auto target = expected;
+  target.insert("count", count);
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  state->preparationTicket = expectedPreparationTicket;
+  state->contextGeneration = generation;
+  state->targetData = target;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->validatedHistoryBoundary = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != state->intent || !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == state->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_confirmedDirty = state->wasConfirmedDirty;
+      m_dirty = state->wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_validatedHistoryBoundary = state->validatedHistoryBoundary;
+      m_dirtyReason = state->dirtyReason;
+      state->intent = state->contextGeneration =
+          state->preparationTicket = 0;
+      state->targetData.clear();
+      state->wasDirty = state->wasConfirmedDirty =
+          state->validatedHistoryBoundary = false;
+      state->dirtyReason.clear();
+      state->preparedTicket = state->preparedContextGeneration = 0;
+      state->preparedData.clear();
+      state->error = m_error = tr(
+          "The document context changed before Page columns were sent");
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  state->deadline->start(30000);
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, expected, count, text, cursor, anchor, generation, epoch,
+       intent] {
+        m_engine->updatePageColumns(expected, count, text, cursor, anchor,
+                                    generation, epoch, intent);
       });
   return true;
 }
@@ -12176,6 +12495,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     reject(problem);
     return;
   }
+  if (pageColumnsPending()) {
+    const auto problem =
+        tr("Wait for Page columns to finish before %1 export").arg(label);
+    m_pageColumnsState->error = problem;
+    reject(problem);
+    return;
+  }
   if (characterFormatPending()) {
     const auto problem = tr(
         "Wait for Character format to finish before %1 export").arg(label);
@@ -12331,6 +12657,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (pageColumnsPending()) {
+    m_pageColumnsState->error = m_error = tr(
+        "Wait for Page columns to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (characterFormatPending()) {
     m_characterFormatState->error = m_error = tr(
         "Wait for Character format to finish before saving");
@@ -12461,6 +12794,13 @@ void DocumentSession::save(const QUrl &url) {
   if (paragraphIndentsPending()) {
     m_paragraphIndentState->error = m_error = tr(
         "Wait for Paragraph indents to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (pageColumnsPending()) {
+    m_pageColumnsState->error = m_error = tr(
+        "Wait for Page columns to finish before saving");
     emit changed();
     emit saved(false);
     return;

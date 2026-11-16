@@ -11,6 +11,7 @@
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
+#include "engine/writer/formatting/PageColumnsState.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QClipboard>
@@ -11886,6 +11887,190 @@ private slots:
     barrier();
     QTRY_VERIFY(session->paragraphIndentsAvailable());
     QVERIFY(action->enabled && !session->dirty() &&
+            !session->recoveryRequired());
+#endif
+  }
+  void pageColumnsWorkflow() {
+    open("mixed script formatting.odt");
+    auto *action = commands->get("writer.pageColumns");
+    QVERIFY(action && action->uno == ".uno:FormatColumns" &&
+            !action->checkable && !action->requiresValue);
+    QTRY_VERIFY(session->pageColumnsAvailable() && action->enabled);
+
+    key(1028 | 0x2000); // Ctrl+Home, then use a collapsed text caret.
+    key(1027);
+    key(1026 | 0x1000); // Selected text is deliberately outside page-style v1.
+    QTRY_VERIFY(!session->pageColumnsAvailable() && !action->enabled);
+    QVERIFY(!session->requestPageColumns(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+    key(1027);
+    QTRY_VERIFY(session->pageColumnsAvailable() && action->enabled);
+
+    QSignalSpy requested(commands.get(),
+                         &lm::CommandRegistry::pageColumnsDialogRequested);
+    QVERIFY(commands->trigger("writer.pageColumns"));
+    QCOMPARE(requested.size(), 1);
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::pageColumnsPrepared);
+    QSignalSpy updated(session.get(),
+                       &lm::DocumentSession::pageColumnsUpdated);
+    QVariantMap preparedData;
+    quint64 preparationTicket = 0;
+    const auto prepare = [&]() {
+      const auto count = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->pageColumnsAvailable(), 10000);
+      QVERIFY(session->requestPageColumns(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 20000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      preparedData = prepared.last()[3].toMap();
+      preparationTicket = prepared.last()[2].toULongLong();
+      QVERIFY(preparationTicket && lm::pageColumnsDataValid(preparedData));
+    };
+    prepare();
+    const int initialCount = preparedData.value("count").toInt();
+    QVERIFY(initialCount >= 1 && initialCount <= 3);
+    const int targetCount = initialCount == 2 ? 3 : 2;
+    QCOMPARE(preparedData.value("automaticWidth").toBool(), true);
+    QVERIFY(!preparedData.value("applyLabel").toString().isEmpty());
+
+    session->command(".uno:FormatColumns", {});
+    QVERIFY(session->pageColumnsError().contains("typed"));
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->updatePageColumns(
+        targetCount, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket + 1));
+    QVERIFY(!session->dirty());
+    key(1027); // Invalidate the native generation before using the ticket.
+    QVERIFY(!session->updatePageColumns(
+        targetCount, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket));
+    QVERIFY(!session->dirty());
+    prepare();
+
+    const auto updateCount = updated.size();
+    QVERIFY(session->updatePageColumns(
+        targetCount, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket));
+    QVERIFY(session->pageColumnsPending() && session->dirty() &&
+            !session->pageColumnsAvailable());
+    QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QCOMPARE(blockedSave.size(), 1);
+    QVERIFY(!blockedSave.last()[0].toBool() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("count").toInt(), targetCount);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    const auto baseline = work.path() + "/page-columns-baseline.odt";
+    const auto applied = work.path() + "/page-columns-applied.odt";
+    const auto undone = work.path() + "/page-columns-undone.odt";
+    const auto redone = work.path() + "/page-columns-redone.odt";
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir().filePath("mixed script formatting.odt"),
+                        baseline));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto saveSnapshot = [&](const QString &path) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QFile::remove(path);
+      QVERIFY(QFile::copy(owned, path));
+    };
+    saveSnapshot(applied);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QCOMPARE(preparedData.value("count").toInt(), initialCount);
+    saveSnapshot(undone);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(preparedData.value("count").toInt(), targetCount);
+    saveSnapshot(redone);
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QCOMPARE(preparedData.value("count").toInt(), targetCount);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_page_columns.py"),
+         baseline, QString::number(initialCount), applied,
+         QString::number(targetCount), undone, QString::number(initialCount),
+         redone, QString::number(targetCount), owned,
+         QString::number(targetCount)});
+    QVERIFY2(oracle.waitForFinished(10000), qPrintable(oracle.errorString()));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             qPrintable(QString::fromUtf8(oracle.readAllStandardError())));
+
+    if (const auto evidence =
+            qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+        !evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      for (const auto &path : {baseline, applied, undone, redone}) {
+        const auto target = evidence + "/" + QFileInfo(path).fileName();
+        QFile::remove(target);
+        QVERIFY(QFile::copy(path, target));
+      }
+    }
+
+    const auto readonly = work.path() + "/page columns readonly.odt";
+    QProcess copy;
+    copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+               {QStringLiteral(LM_TEST_SCRIPTS
+                               "/verify_table_insertion.py"),
+                "--readonly-copy", owned, readonly});
+    QVERIFY(copy.waitForFinished(10000) && copy.exitCode() == 0);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QVERIFY(!session->pageColumnsAvailable() && !action->enabled);
+    QVERIFY(!session->requestPageColumns(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    const auto crashTarget = targetCount == 3 ? 2 : 3;
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    const auto crashResults = updated.size();
+    QVERIFY(session->updatePageColumns(
+        crashTarget, session->documentEpoch(),
+        session->textContextGeneration(), preparationTicket));
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), crashResults + 1, 10000);
+    QVERIFY(!updated.last()[4].toBool());
+    QVERIFY(updated.last()[5].toString().contains("disconnected"));
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            !session->ready() && !session->pageColumnsPending());
+    const auto recovered = work.path() + "/page columns recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
+    QTRY_VERIFY(session->pageColumnsAvailable());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid && !session->dirty() &&
             !session->recoveryRequired());
 #endif
   }

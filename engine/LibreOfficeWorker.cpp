@@ -9,6 +9,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/formatting/PageColumnsState.h"
 #include "writer/formatting/CharacterFormatState.h"
 #include "writer/history/UndoRedoHistory.h"
 #include "writer/indexes/IndexEntryWorkerState.h"
@@ -487,6 +488,7 @@ LibreOfficeWorker::LibreOfficeWorker(
         "Index entry insertion timed out; unsaved state remains protected");
   });
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
+  m_pageColumnsState = new PageColumnsWorkerState(this);
   m_characterFormatState = new CharacterFormatWorkerState(this);
   m_spellingState = new SpellingWorkerState(this);
   m_thesaurusState = new ThesaurusWorkerState(this);
@@ -494,6 +496,11 @@ LibreOfficeWorker::LibreOfficeWorker(
     cancelParagraphIndentDialog();
     finishParagraphIndents(
         "Paragraph indents timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  connect(m_pageColumnsState->deadline, &QTimer::timeout, this, [this] {
+    cancelPageColumnsDialog();
+    finishPageColumns(
+        "Page columns timed out; reopen before retrying. Unsaved state remains protected");
   });
   connect(m_characterFormatState->deadline, &QTimer::timeout, this, [this] {
     cancelCharacterFormatDialog();
@@ -1486,6 +1493,129 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                object.value("action").toString().isEmpty() &&
                !state->windowId) {
       queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
+    }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG &&
+      (c->engine->m_pageColumnsState->ticket ||
+       c->engine->m_pageColumnsState->intent)) {
+    const auto object = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    auto *worker = c->engine;
+    auto *state = worker->m_pageColumnsState;
+    const auto epoch = c->epoch;
+    const auto ticket = state->ticket;
+    const auto intent = state->intent;
+    const auto queueFailure = [worker, state, epoch, ticket, intent](
+                                  const QString &error) {
+      if (state->finishQueued)
+        return;
+      state->finishQueued = true;
+      QMetaObject::invokeMethod(worker, [worker, state, epoch, ticket, intent,
+                                         error] {
+        worker->enqueue([worker, state, epoch, ticket, intent, error] {
+          if (worker->m_epoch != epoch || state->ticket != ticket ||
+              state->intent != intent)
+            return;
+          worker->cancelPageColumnsDialog();
+          worker->finishPageColumns(error);
+        });
+      });
+    };
+    if (object.value("jsontype") == "dialog" &&
+        object.value("dialogid") == "ColumnDialog" && !state->windowId) {
+      state->windowId = object.value("id").toVariant().toULongLong();
+      QString contractError;
+      const auto data = pageColumnsDialogData(object, &contractError);
+      if (!contractError.isEmpty() || !worker->m_document ||
+          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
+                                       sendDialogEvent)) {
+        queueFailure(contractError.isEmpty()
+                         ? QStringLiteral(
+                               "Page columns native dialog control is unavailable")
+                         : contractError);
+      } else if (state->phase == PageColumnsWorkerState::Phase::Mutate &&
+                 !pageColumnsValuesEqual(data, state->expected)) {
+        queueFailure(
+            "The native Page column values changed before the dialog opened");
+      } else {
+        state->data = data;
+        const auto windowId = state->windowId;
+        if (state->phase == PageColumnsWorkerState::Phase::Mutate) {
+          const auto action = pageColumnsDialogAction(
+              state->target.value("count").toInt());
+          if (action.isEmpty()) {
+            queueFailure("Page columns have no valid native dialog action");
+          } else {
+            QTimer::singleShot(
+                400, worker,
+                [worker, state, epoch, ticket, intent, windowId, action] {
+              if (worker->m_epoch != epoch || state->ticket != ticket ||
+                  state->intent != intent || state->windowId != windowId ||
+                  !worker->m_document)
+                return;
+              worker->m_document->pClass->sendDialogEvent(
+                  worker->m_document.get(), windowId, action.constData());
+              QTimer::singleShot(
+                  350, worker,
+                  [worker, state, epoch, ticket, intent, windowId] {
+                if (worker->m_epoch != epoch || state->ticket != ticket ||
+                    state->intent != intent || state->windowId != windowId ||
+                    !worker->m_document)
+                  return;
+                state->mutationStarted = true;
+                state->responseSent = true;
+                const QByteArray accept =
+                    R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
+                worker->m_document->pClass->sendDialogEvent(
+                    worker->m_document.get(), windowId, accept.constData());
+              });
+            });
+          }
+        } else {
+          state->responseSent = true;
+          QTimer::singleShot(
+              300, worker,
+              [worker, state, epoch, ticket, intent, windowId] {
+            if (worker->m_epoch != epoch || state->ticket != ticket ||
+                state->intent != intent || state->windowId != windowId ||
+                !worker->m_document)
+              return;
+            const QByteArray cancel =
+                R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+            worker->m_document->pClass->sendDialogEvent(
+                worker->m_document.get(), windowId, cancel.constData());
+          });
+        }
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "close" &&
+               object.value("id").toVariant().toULongLong() ==
+                   state->windowId) {
+      state->dialogClosed = true;
+      if (!state->responseSent || state->data.isEmpty()) {
+        queueFailure("LibreOffice closed Page columns before returning values");
+      } else if (!state->finishQueued) {
+        state->finishQueued = true;
+        const auto phase = state->phase;
+        QTimer::singleShot(
+            250, worker, [worker, state, epoch, ticket, intent, phase] {
+          worker->enqueue([worker, state, epoch, ticket, intent, phase] {
+            if (worker->m_epoch != epoch || state->ticket != ticket ||
+                state->intent != intent)
+              return;
+            if (phase == PageColumnsWorkerState::Phase::Mutate) {
+              state->phase = PageColumnsWorkerState::Phase::Readback;
+              worker->beginPageColumnsDialog();
+            } else {
+              worker->finishPageColumns();
+            }
+          });
+        });
+      }
+    } else if (object.value("jsontype") == "dialog" &&
+               object.value("action").toString().isEmpty() &&
+               !state->windowId) {
+      queueFailure("LibreOffice opened an unexpected dialog for Page columns");
     }
   }
   if (type == LOK_CALLBACK_JSDIALOG &&
@@ -4330,6 +4460,8 @@ void LibreOfficeWorker::close() {
           m_documentPropertiesFinishQueued = false;
   cancelParagraphIndentDialog();
   m_paragraphIndentState->reset();
+  cancelPageColumnsDialog();
+  m_pageColumnsState->reset();
   cancelCharacterFormatDialog();
   m_characterFormatState->reset();
   m_tableStack.clear(); m_tableRow = m_tableColumn = -1;
@@ -4727,6 +4859,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Reload requires a typed document replacement API");
     return;
   }
+  if (uno == ".uno:FormatColumns") {
+    emit editUnchanged(m_epoch, intent,
+                       "Page columns require the typed API");
+    return;
+  }
   if (uno == ".uno:Repeat") {
     emit editUnchanged(m_epoch, intent,
                        "Repeat requires an observable native repeat target");
@@ -5069,6 +5206,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     });
   }
 }
+
 void LibreOfficeWorker::finishPlainTextContentControl(const QString &error) {
   if (!m_noteIntent ||
       m_pendingNoteCommand != ".uno:InsertPlainTextContentControl" ||
@@ -5305,6 +5443,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
+      m_pageColumnsState->ticket || m_pageColumnsState->intent ||
       m_characterFormatState->ticket || m_characterFormatState->intent ||
       m_thesaurusState->ticket || m_thesaurusState->intent;
 }
@@ -10761,6 +10900,208 @@ void LibreOfficeWorker::finishParagraphIndents(const QString &failure) {
   }
   refreshTextContext();
 }
+QString LibreOfficeWorker::pageColumnsContextError(
+    const QString &expectedText, int cursor, int anchor, quint64 epoch) const {
+  auto *document = m_document.get();
+  if (!document || epoch != m_epoch || !m_imageViewWritable || m_composing ||
+      m_nonTextContext || m_contextNeedsParagraph ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition))
+    return "Page columns require the current writable native text context";
+  char *raw = document->pClass->getCommandValues(document, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object().value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Page columns require a verified writable document";
+  raw = document->pClass->getA11yFocusedParagraph(document);
+  const auto context = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                           .object();
+  free(raw);
+  bool startOk = false, endOk = false;
+  const int start = context.value("start").toVariant().toInt(&startOk);
+  const int end = context.value("end").toVariant().toInt(&endOk);
+  const int selection = document->pClass->getSelectionType(document);
+  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
+      anchor == cursor && ((start == -1 && end == -1) ||
+                           (start == cursor && end == cursor));
+  if (!context.contains("content") ||
+      context.value("content").toString() != expectedText ||
+      document->pClass->getA11yCaretPosition(document) != cursor ||
+      !collapsed)
+    return "The native text context changed before Page columns";
+  return {};
+}
+
+void LibreOfficeWorker::requestPageColumns(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit pageColumnsResult(epoch, ticket, contextGeneration, {}, false, false,
+                           error);
+  };
+  auto *state = m_pageColumnsState;
+  if (!ticket || !contextGeneration || state->ticket || state->intent ||
+      bookmarkNavigationConflictPending() || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject("Page columns are unavailable for this document context");
+    return;
+  }
+  if (const auto error = pageColumnsContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Page columns could not establish native history state");
+    return;
+  }
+  state->ticket = ticket;
+  state->contextGeneration = contextGeneration;
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore = m_document->pClass->getSelectionType(m_document.get());
+  state->phase = PageColumnsWorkerState::Phase::Prepare;
+  state->deadline->start(20000);
+  beginPageColumnsDialog();
+}
+
+void LibreOfficeWorker::updatePageColumns(
+    const QVariantMap &expected, int count, const QString &expectedText,
+    int cursor, int anchor, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent, "Page columns rejected before mutation");
+    emit pageColumnsUpdateResult(epoch, intent, contextGeneration, {}, false,
+                                 true, false, error);
+  };
+  auto *state = m_pageColumnsState;
+  if (!intent || !contextGeneration || state->ticket || state->intent ||
+      !pageColumnsDataValid(expected) || count < 1 || count > 3 ||
+      count == expected.value("count").toInt() ||
+      pageColumnsDialogAction(count).isEmpty() ||
+      bookmarkNavigationConflictPending()) {
+    reject("Page columns require current prepared values");
+    return;
+  }
+  if (const auto error = pageColumnsContextError(
+          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Page columns could not establish native mutation state");
+    return;
+  }
+  state->intent = intent;
+  state->contextGeneration = contextGeneration;
+  state->expected = expected;
+  state->target = expected;
+  state->target.insert("count", count);
+  state->undoBefore = undoBefore;
+  state->redoBefore = redoBefore;
+  state->paragraphBefore = paragraphSnapshot();
+  state->cursorBefore = m_document->pClass->getA11yCaretPosition(m_document.get());
+  state->selectionBefore = m_document->pClass->getSelectionType(m_document.get());
+  state->phase = PageColumnsWorkerState::Phase::Mutate;
+  state->deadline->start(30000);
+  beginPageColumnsDialog();
+}
+
+void LibreOfficeWorker::beginPageColumnsDialog() {
+  auto *state = m_pageColumnsState;
+  if ((!state->ticket && !state->intent) || !m_document)
+    return;
+  state->windowId = 0;
+  state->data.clear();
+  state->responseSent = state->dialogClosed = state->finishQueued = false;
+  m_document->pClass->postUnoCommand(
+      m_document.get(), ".uno:FormatColumns", nullptr, true);
+}
+
+void LibreOfficeWorker::cancelPageColumnsDialog() {
+  auto *state = m_pageColumnsState;
+  if (!state->windowId || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+    return;
+  const QByteArray cancel =
+      R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+                                      cancel.constData());
+}
+
+void LibreOfficeWorker::finishPageColumns(const QString &failure) {
+  auto *state = m_pageColumnsState;
+  if (!state->ticket && !state->intent)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = state->ticket;
+  const auto intent = state->intent;
+  const auto generation = state->contextGeneration;
+  const auto data = state->data;
+  const auto target = state->target;
+  const bool mutationStarted = state->mutationStarted;
+  const int undoAfter = m_document ? historyCount(false) : -1;
+  const int redoAfter = m_document ? historyCount(true) : -1;
+  const bool historyUnchanged = m_document && state->undoBefore >= 0 &&
+      state->redoBefore >= 0 && undoAfter == state->undoBefore &&
+      redoAfter == state->redoBefore;
+  const bool dialogComplete = m_document && state->responseSent &&
+      state->dialogClosed && pageColumnsDataValid(data);
+  const bool readComplete = ticket && failure.isEmpty() && dialogComplete &&
+      state->phase == PageColumnsWorkerState::Phase::Prepare &&
+      historyUnchanged;
+  const bool contextPreserved = m_document &&
+      paragraphSnapshot() == state->paragraphBefore &&
+      m_document->pClass->getA11yCaretPosition(m_document.get()) ==
+          state->cursorBefore &&
+      m_document->pClass->getSelectionType(m_document.get()) ==
+          state->selectionBefore;
+  const bool updated = intent && failure.isEmpty() && dialogComplete &&
+      state->phase == PageColumnsWorkerState::Phase::Readback &&
+      pageColumnsValuesEqual(data, target) &&
+      undoAfter == state->undoBefore + 1 && redoAfter == 0 &&
+      contextPreserved;
+  const bool unchanged = intent && failure.isEmpty() && dialogComplete &&
+      state->phase == PageColumnsWorkerState::Phase::Readback &&
+      pageColumnsValuesEqual(data, state->expected) && historyUnchanged &&
+      contextPreserved;
+  QString error = failure;
+  if (!m_document && error.isEmpty())
+    error = "Page columns context disappeared; unsaved state remains protected";
+  else if (ticket && !readComplete && error.isEmpty())
+    error = "LibreOffice did not confirm Page column values";
+  else if (intent && !updated && !unchanged && error.isEmpty())
+    error = "LibreOffice did not confirm Page column changes; unsaved state remains protected";
+  else if (unchanged && error.isEmpty())
+    error = "LibreOffice left Page columns unchanged";
+  state->reset();
+  if (ticket) {
+    emit pageColumnsResult(epoch, ticket, generation,
+                           readComplete ? data : QVariantMap(), readComplete,
+                           !historyUnchanged, error);
+  } else {
+    if (unchanged)
+      emit editUnchanged(epoch, intent,
+                         "LibreOffice left Page columns unchanged");
+    emit pageColumnsUpdateResult(
+        epoch, intent, generation, updated ? data : QVariantMap(), updated,
+        unchanged, mutationStarted && !unchanged, error);
+  }
+  refreshTextContext();
+}
+
 QString LibreOfficeWorker::characterFormatContextError(
     const QString &expectedText, int cursor, int anchor, quint64 epoch) const {
   auto *document = m_document.get();

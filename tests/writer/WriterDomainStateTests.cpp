@@ -1,12 +1,14 @@
 #include "document/writer/bookmarks/BookmarkSessionState.h"
 #include "document/writer/sections/SectionSessionState.h"
 #include "document/writer/formatting/ParagraphIndentSessionState.h"
+#include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "engine/BookmarkActions.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
+#include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/sections/SectionWorkerState.h"
@@ -1069,6 +1071,136 @@ private slots:
             workerState.phase == ParagraphIndentWorkerState::Phase::None);
     QVERIFY(!workerState.mutationStarted &&
             !workerState.deadline->isActive());
+  }
+
+  void pageColumnsContractAndStateOwnership() {
+    using namespace lm;
+    const QJsonObject dialog{
+        {"dialogid", "ColumnDialog"},
+        {"jsontype", "dialog"},
+        {"type", "dialog"},
+        {"id", 42},
+        {"responses",
+         QJsonArray{QJsonObject{{"id", "ok"}, {"response", 1}},
+                    QJsonObject{{"id", "cancel"}, {"response", 0}}}},
+        {"children",
+         QJsonArray{
+             QJsonObject{{"id", "colsnf"}, {"type", "formattedfield"},
+                         {"enabled", true}, {"value", 1}, {"min", 1},
+                         {"max", 51}},
+             QJsonObject{{"id", "applytolb"}, {"type", "listbox"},
+                         {"enabled", true},
+                         {"entries", QJsonArray{"Default Page Style"}},
+                         {"selectedEntries", QJsonArray{"0"}}},
+             QJsonObject{{"id", "autowidth"}, {"type", "checkbox"},
+                         {"enabled", true}, {"checked", true}}}}};
+
+    QString error;
+    const auto values = pageColumnsDialogData(dialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(pageColumnsDataValid(values));
+    QCOMPARE(values.value("count").toInt(), 1);
+    QCOMPARE(values.value("minimum").toInt(), 1);
+    QCOMPARE(values.value("maximum").toInt(), 51);
+    QCOMPARE(values.value("applyLabel").toString(),
+             QString("Default Page Style"));
+    QVERIFY(values.value("automaticWidth").toBool());
+
+    auto target = values;
+    target.insert("count", 2);
+    QVERIFY(pageColumnsDataValid(target));
+    QVERIFY(!pageColumnsValuesEqual(values, target));
+    auto nativeRangeDrift = target;
+    nativeRangeDrift.insert("maximum", 32);
+    QVERIFY(pageColumnsValuesEqual(target, nativeRangeDrift));
+    QCOMPARE(QJsonDocument::fromJson(pageColumnsDialogAction(2))
+                 .object().value("id"),
+             QJsonValue("colsnf"));
+    QCOMPARE(QJsonDocument::fromJson(pageColumnsDialogAction(3))
+                 .object().value("data"),
+             QJsonValue("3"));
+    QVERIFY(pageColumnsDialogAction(0).isEmpty());
+    QVERIFY(pageColumnsDialogAction(4).isEmpty());
+
+    auto selectedText = dialog;
+    auto children = selectedText.value("children").toArray();
+    auto apply = children.at(1).toObject();
+    apply.insert("entries", QJsonArray{"Selection", "Current Page Style"});
+    apply.insert("selectedEntries", QJsonArray{"0"});
+    children.replace(1, apply);
+    selectedText.insert("children", children);
+    QVERIFY(pageColumnsDialogData(selectedText, &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+
+    auto manualWidths = dialog;
+    children = manualWidths.value("children").toArray();
+    auto automatic = children.at(2).toObject();
+    automatic.insert("checked", false);
+    children.replace(2, automatic);
+    manualWidths.insert("children", children);
+    QVERIFY(pageColumnsDialogData(manualWidths, &error).isEmpty());
+
+    auto foreign = dialog;
+    foreign.insert("dialogid", "ForeignDialog");
+    QVERIFY(pageColumnsDialogData(foreign, &error).isEmpty());
+    auto malformed = values;
+    malformed.insert("automaticWidth", false);
+    QVERIFY(!pageColumnsDataValid(malformed));
+
+    const QVariantMap preparedPayload{
+        {"ticket", QVariant::fromValue(quint64(9))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", values},
+        {"success", true}, {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(pageColumnsResultPayloadValid(preparedPayload));
+    auto malformedPrepared = preparedPayload;
+    malformedPrepared.insert("mutationObserved", 0);
+    QVERIFY(!pageColumnsResultPayloadValid(malformedPrepared));
+    const QVariantMap updatedPayload{
+        {"intent", QVariant::fromValue(quint64(10))},
+        {"generation", QVariant::fromValue(quint64(4))}, {"data", target},
+        {"updated", true}, {"unchanged", false},
+        {"mutationStarted", true}, {"error", QString()}};
+    QVERIFY(pageColumnsUpdateResultPayloadValid(updatedPayload));
+    auto contradictory = updatedPayload;
+    contradictory.insert("unchanged", true);
+    QVERIFY(!pageColumnsUpdateResultPayloadValid(contradictory));
+
+    PageColumnsWorkerState worker(this);
+    worker.ticket = 9;
+    worker.intent = 10;
+    worker.contextGeneration = 4;
+    worker.windowId = 42;
+    worker.data = values;
+    worker.expected = values;
+    worker.target = target;
+    worker.mutationStarted = worker.responseSent = true;
+    worker.dialogClosed = worker.finishQueued = true;
+    worker.phase = PageColumnsWorkerState::Phase::Readback;
+    worker.deadline->start(10000);
+    worker.reset();
+    QCOMPARE(worker.ticket, quint64(0));
+    QCOMPARE(worker.intent, quint64(0));
+    QCOMPARE(worker.phase, PageColumnsWorkerState::Phase::None);
+    QVERIFY(worker.data.isEmpty() && worker.expected.isEmpty() &&
+            worker.target.isEmpty() && !worker.deadline->isActive());
+
+    PageColumnsSessionState session(this);
+    session.nextTicket = session.ticket = 7;
+    session.contextGeneration = 4;
+    session.preparedTicket = 7;
+    session.preparedContextGeneration = 4;
+    session.preparedData = values;
+    session.intent = 11;
+    session.preparationTicket = 7;
+    session.targetData = target;
+    session.blocked = true;
+    session.deadline->start(10000);
+    session.reset();
+    QCOMPARE(session.nextTicket, quint64(7));
+    QCOMPARE(session.ticket, quint64(0));
+    QCOMPARE(session.intent, quint64(0));
+    QVERIFY(session.preparedData.isEmpty() && session.targetData.isEmpty() &&
+            !session.blocked && !session.deadline->isActive());
   }
 
   void characterFormatContractAndStateOwnership() {

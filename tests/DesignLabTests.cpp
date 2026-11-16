@@ -18880,6 +18880,172 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }
+  void classicPageColumnsWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI page columns source.odt";
+    const auto readonly = temporary.path() + "/UI page columns readonly.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, readonly));
+    QVERIFY(QFile::setPermissions(
+        readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    QSignalSpy prepared(session.get(),
+                        &lm::DocumentSession::pageColumnsPrepared),
+        updated(session.get(), &lm::DocumentSession::pageColumnsUpdated),
+        triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("page-columns-ui-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *dialog = window->findChild<QObject *>("pageColumnsDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int index = 0; index < list->property("count").toInt() && !entry;
+           ++index) {
+        list->setProperty("currentIndex", index);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name) {
+          QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                    Q_ARG(int, index), Q_ARG(int, 0));
+          QCoreApplication::processEvents();
+          entry = list->property("currentItem").value<QQuickItem *>();
+        }
+      }
+      return entry;
+    };
+    const auto openEntry = [&]() -> QQuickItem * {
+      pressRenderedButton(findItem("classic-menu-4"));
+      auto *entry = findCurrentEntry(
+          QStringLiteral("classic-menu-entry-writer.pageColumns"));
+      return entry && entry->isVisible() ? entry : nullptr;
+    };
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageColumnsAvailable(), 10000);
+    auto *document = findItem("documentView");
+    auto *action = commands->get("writer.pageColumns");
+    QVERIFY(document && action && action->enabled &&
+            action->uno == ".uno:FormatColumns" &&
+            action->arguments.isEmpty() && !action->checkable &&
+            !action->requiresValue);
+    document->forceActiveFocus();
+
+    auto *entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Columns..."));
+    const auto mouseTriggerCount = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.pageColumns"));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+
+    auto *dialog = window->findChild<QObject *>("pageColumnsDialog");
+    auto *count = findItem("pageColumnsCount");
+    auto *target = findItem("pageColumnsApplyTarget");
+    auto *note = findItem("pageColumnsScopeNote");
+    auto *apply = findItem("pageColumnsApply");
+    auto *cancel = findItem("pageColumnsCancel");
+    QVERIFY(dialog && count && target && note && apply && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(count->hasActiveFocus());
+    QCOMPARE(dialog->property("title").toString(), QString("Columns"));
+    QCOMPARE(count->property("from").toInt(), 1);
+    QCOMPARE(count->property("to").toInt(), 3);
+    QVERIFY(!target->property("text").toString().isEmpty());
+    QCOMPARE(note->property("text").toString(),
+             QString("This version edits equal-width columns for the current page style."));
+    accessible = QAccessible::queryAccessibleInterface(count);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Number of page columns"));
+    QVERIFY(accessible->text(QAccessible::Description).contains(
+        "current page style"));
+    capture("classic-page-columns-dialog");
+    pressRenderedButton(cancel);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    const auto keyboardTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
+                              10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(count->hasActiveFocus());
+    const int initial = count->property("value").toInt();
+    const int targetCount = initial == 3 ? 2 : initial + 1;
+    QTest::keyClick(window, targetCount > initial ? Qt::Key_Up : Qt::Key_Down);
+    QTRY_COMPARE(count->property("value").toInt(), targetCount);
+    QVERIFY(apply->isEnabled());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(apply->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(apply);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("OK"));
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("分栏"));
+    accessible = QAccessible::queryAccessibleInterface(count);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("页面分栏数"));
+    QTRY_COMPARE(note->property("text").toString(),
+                 QString::fromUtf8("此版本可编辑当前页面样式的等宽分栏。"));
+    capture("classic-page-columns-dialog-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(), QString("Columns"));
+    const auto updateCount = updated.size();
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!session->pageColumnsAvailable() && !action->enabled);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Columns..."));
+    QCOMPARE(prepared.size(), 2);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    capture("classic-page-columns-readonly");
+  }
   void classicCharacterFormatDialogWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

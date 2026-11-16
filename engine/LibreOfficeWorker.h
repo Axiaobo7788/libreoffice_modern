@@ -23,6 +23,7 @@ class SectionWorkerState;
 class HyperlinkWorkerState;
 class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
+class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
 class SpellingWorkerState;
 class ThesaurusWorkerState;
@@ -48,6 +49,13 @@ public:
                bool validatedFieldsUpdate = false, int anchor = -1,
                quint64 contextGeneration = 0,
                bool validatedPlainTextContentControl = false);
+  void requestPageColumns(const QString &expectedText, int cursor, int anchor,
+                          quint64 contextGeneration, quint64 epoch,
+                          quint64 ticket);
+  void updatePageColumns(const QVariantMap &expected, int count,
+                         const QString &expectedText, int cursor, int anchor,
+                         quint64 contextGeneration, quint64 epoch,
+                         quint64 intent);
   void updateFields(quint64 epoch, quint64 intent);
   void insertBookmark(const QString &name, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
@@ -368,6 +376,13 @@ signals:
                               bool success, bool mutationObserved,
                               QString error);
   void paragraphIndentsUpdateResult(
+      quint64 epoch, quint64 intent, quint64 contextGeneration,
+      QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+      QString error);
+  void pageColumnsResult(quint64 epoch, quint64 ticket,
+                         quint64 contextGeneration, QVariantMap data,
+                         bool success, bool mutationObserved, QString error);
+  void pageColumnsUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
@@ -764,6 +779,12 @@ private:
                                       int cursor, int anchor,
                                       quint64 epoch) const;
   ParagraphIndentWorkerState *m_paragraphIndentState = nullptr;
+  void beginPageColumnsDialog();
+  void cancelPageColumnsDialog();
+  void finishPageColumns(const QString &error = {});
+  QString pageColumnsContextError(const QString &expectedText, int cursor,
+                                  int anchor, quint64 epoch) const;
+  PageColumnsWorkerState *m_pageColumnsState = nullptr;
   void beginCharacterFormatDialog();
   void cancelCharacterFormatDialog();
   void sendNextCharacterFormatAction();

@@ -189,6 +189,10 @@ enum class Message : quint16 {
   SelectionModeResult,
   UndoRedoHistory,
   ImageWrapResult,
+  RequestPageColumns,
+  PageColumnsResult,
+  UpdatePageColumns,
+  PageColumnsUpdateResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

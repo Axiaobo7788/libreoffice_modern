@@ -97,6 +97,15 @@ class ClassicReferenceTests(unittest.TestCase):
                          "writer.removeTableOfContents")
         self.assertEqual(registry[".uno:ParagraphDialog"],
                          "writer.paragraphDialog")
+        format_columns = next(
+            row for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:FormatMenu" and
+            row["uno"] == ".uno:FormatColumns"
+        )
+        self.assertEqual(format_columns["registry_id"],
+                         "writer.pageColumns")
+        self.assertEqual(format_columns["implementation"], "connected")
         self.assertEqual(registry[".uno:FontDialog"],
                          "writer.characterDialog")
         fullscreen = next(row for row in rows
