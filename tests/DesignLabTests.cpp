@@ -17363,13 +17363,19 @@ private slots:
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto owned = temporary.path() + "/alignment 中文.odt";
     QVERIFY(QFile::copy(dir.filePath("alignment validation.odt"),owned));
-    auto closeOwned = qScopeGuard([&] { session->close(true); });
+    auto closeOwned = qScopeGuard([&] {
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+    });
     session->open(QUrl::fromLocalFile(owned)); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     auto *document=window->findChild<lm::ModernDocumentView *>("documentView"); auto *bar=findItem("classicFormatToolbar");
     const QStringList ids{"writer.alignLeft","writer.alignCenter","writer.alignRight","writer.alignJustify"};
     QList<QQuickItem *> buttons;
     for(const auto &id:ids) { auto *b=findItem("tool-"+id); QVERIFY(b); buttons.append(b); }
-    QVERIFY(document && bar); bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
+    auto *chrome=findItem("classicChrome");
+    auto *popup=window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(document && bar && chrome && popup); bar->setProperty("contentX",0); QTRY_VERIFY(!bar->property("moving").toBool());
     const auto check=[&](int active) {
       for(int i=0;i<ids.size();++i) {
         QTRY_VERIFY(commands->get(ids[i])->stateObserved && buttons[i]->isEnabled());
@@ -17381,7 +17387,50 @@ private slots:
     check(0); QVERIFY(!session->dirty());
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000); capture("classic-alignment-initial");
     document->forceActiveFocus(); QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
-    click(buttons[1]->objectName()); QTRY_VERIFY(document->hasActiveFocus()); check(1);
+    // Writer's official Format > Align Text entries are context-sensitive
+    // pseudo-slots.  In the verified text context they must expose the same
+    // native paragraph state and typed Registry actions as the toolbar; the
+    // separate vertical object/table entries remain visibly disabled.
+    pressRenderedButton(findItem("classic-menu-4"));
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *menuList=findItem("classicMenuEntries"); QVERIFY(menuList);
+    const auto formatItems=scriptVariant(chrome->property("currentItems")).toList();
+    int alignMenuIndex=-1;
+    for(int i=0;i<formatItems.size();++i)
+      if(formatItems[i].toMap().value("uno").toString()==".uno:TextAlign")
+        alignMenuIndex=i;
+    QVERIFY(alignMenuIndex>=0); menuList->setProperty("currentIndex",alignMenuIndex);
+    QQuickItem *alignMenuEntry=nullptr;
+    QTRY_VERIFY((alignMenuEntry=menuList->property("currentItem").value<QQuickItem *>()) &&
+                alignMenuEntry->objectName()=="classic-menu-entry-.uno:TextAlign");
+    pressRenderedButton(alignMenuEntry);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),QString("Align Text"));
+    const auto alignItems=scriptVariant(chrome->property("currentItems")).toList();
+    QCOMPARE(alignItems.size(),8);
+    QList<QQuickItem *> menuEntries;
+    for(int i=0;i<ids.size();++i) {
+      auto *entry=findItem("classic-menu-entry-"+ids[i]);
+      QVERIFY(entry && entry->isVisible() && entry->isEnabled());
+      auto *accessible=QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled && accessible->state().checkable);
+      QCOMPARE(accessible->state().checked,i==0);
+      QVERIFY(!accessible->text(QAccessible::Name).contains("not implemented"));
+      menuEntries.append(entry);
+    }
+    for(const auto &uno:QStringList{".uno:CommonAlignTop",
+                                    ".uno:CommonAlignVerticalCenter",
+                                    ".uno:CommonAlignBottom"}) {
+      auto *entry=findItem("classic-menu-entry-"+uno);
+      QVERIFY(entry && entry->isVisible() && !entry->isEnabled());
+      auto *accessible=QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+    }
+    checkLabels(window->contentItem()); capture("classic-alignment-menu");
+    menuList=findItem("classicMenuEntries"); QVERIFY(menuList);
+    menuList->setProperty("currentIndex",1); menuList->forceActiveFocus();
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>(),menuEntries[1]);
+    QTest::keyClick(window,Qt::Key_Return);
+    QTRY_VERIFY(document->hasActiveFocus()); check(1);
     QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier); check(0);
     QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); check(-1);
     capture("classic-alignment-mixed");

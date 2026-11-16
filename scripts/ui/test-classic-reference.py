@@ -106,6 +106,47 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertEqual(format_columns["registry_id"],
                          "writer.pageColumns")
         self.assertEqual(format_columns["implementation"], "connected")
+        align_text = {
+            row["uno"]: row
+            for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:FormatMenu/.uno:TextAlign"
+        }
+        self.assertEqual(
+            {uno: align_text[uno]["registry_id"] for uno in (
+                ".uno:CommonAlignLeft",
+                ".uno:CommonAlignHorizontalCenter",
+                ".uno:CommonAlignRight",
+                ".uno:CommonAlignJustified",
+            )},
+            {
+                ".uno:CommonAlignLeft": "writer.alignLeft",
+                ".uno:CommonAlignHorizontalCenter": "writer.alignCenter",
+                ".uno:CommonAlignRight": "writer.alignRight",
+                ".uno:CommonAlignJustified": "writer.alignJustify",
+            },
+        )
+        self.assertTrue(all(
+            align_text[uno]["implementation"] == "connected"
+            for uno in (
+                ".uno:CommonAlignLeft",
+                ".uno:CommonAlignHorizontalCenter",
+                ".uno:CommonAlignRight",
+                ".uno:CommonAlignJustified",
+            )
+        ))
+        # The vertical pseudo-slots align tables/objects rather than text
+        # paragraphs in Writer.  They need a separate authoritative context
+        # contract and must stay visible but disabled here.
+        self.assertTrue(all(
+            not align_text[uno]["registry_id"] and
+            align_text[uno]["implementation"] == "not-implemented"
+            for uno in (
+                ".uno:CommonAlignTop",
+                ".uno:CommonAlignVerticalCenter",
+                ".uno:CommonAlignBottom",
+            )
+        ))
         self.assertEqual(registry[".uno:FontDialog"],
                          "writer.characterDialog")
         fullscreen = next(row for row in rows

@@ -55,6 +55,18 @@ CONNECTED['.uno:StyleUpdateByExample']='writer.updateParagraphStyle'
 CONNECTED['.uno:StyleNewByExample']='writer.createParagraphStyle'
 CONNECTED['.uno:ParagraphDialog']='writer.paragraphDialog'
 CONNECTED['.uno:FormatColumns']='writer.pageColumns'
+# Writer routes these Format > Align Text pseudo-slots to the same paragraph
+# adjustment slots used by the Formatting toolbar whenever the active shell is
+# a text context (sw/source/uibase/uiview/view2.cxx and viewstat.cxx).  The
+# Registry commands below already fail closed outside the product's verified
+# native text context, so the menu aliases do not invent a second dispatcher or
+# infer checked state from the last click.
+CONNECTED.update({
+ '.uno:CommonAlignLeft':'writer.alignLeft',
+ '.uno:CommonAlignHorizontalCenter':'writer.alignCenter',
+ '.uno:CommonAlignRight':'writer.alignRight',
+ '.uno:CommonAlignJustified':'writer.alignJustify',
+})
 CONNECTED['.uno:FontDialog']='writer.characterDialog'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
