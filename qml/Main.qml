@@ -78,6 +78,8 @@ LmApplicationWindow {
     property QtObject documentInsertionDialog: null
     readonly property bool documentInsertionOpen: documentInsertionDialog !== null && documentInsertionDialog.visible
     readonly property bool goToPageOpen: pageDialog.visible
+    property alias manualBreakDialog: breakDialog
+    readonly property bool manualBreakOpen: breakDialog.visible
     readonly property bool literalReplaceOpen: replaceDialog.visible
     property alias goToPageDialog: pageDialog
     property alias tableInsertionDialog: tableDialog
@@ -114,7 +116,7 @@ LmApplicationWindow {
             characterFormatPopup.visible
             || documentSession.characterFormatPending
     readonly property bool formattingDialogOpen:
-            paragraphIndentOpen || characterFormatOpen
+            paragraphIndentOpen || characterFormatOpen || manualBreakOpen
     readonly property bool tableConversionOpen: tableToTextOpen || textToTableOpen
                                                  || textToTablePopup.preparing
                                                  || documentSession.textToTablePending
@@ -900,7 +902,7 @@ LmApplicationWindow {
         pageNumber.value = documentSession.currentPhysicalPage
         pageDialog.open()
     }
-    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.aboutOpen && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
+    Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.aboutOpen && !root.manualBreakOpen && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
         const command = commandRegistry.get("edit.find")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
@@ -909,13 +911,13 @@ LmApplicationWindow {
         findBar.focusQuery(epoch)
         Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
     }
-    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.aboutOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
+    Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.aboutOpen && !root.manualBreakOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
     function requestFindReplace() {
         const command = commandRegistry.get("edit.findReplace")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
         replaceDialog.prepare("", false, "", documentSession.documentEpoch)
     }
-    Shortcut { sequence: "Ctrl+H"; enabled: documentSession.ready && !root.aboutOpen && !root.literalReplaceOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.findReplace") }
+    Shortcut { sequence: "Ctrl+H"; enabled: documentSession.ready && !root.aboutOpen && !root.manualBreakOpen && !root.literalReplaceOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.findReplace") }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.copyPending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -1551,6 +1553,9 @@ LmApplicationWindow {
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportPageWidthRequested: document.zoomToPageWidth()
             onViewportZoomDialogRequested: statusBar.openZoomDialog()
+            onManualBreakRequested: function(epoch) {
+                breakDialog.prepare(epoch)
+            }
             onFormattingCompleted: document.forceActiveFocus()
         }
         Rectangle {
@@ -1811,6 +1816,24 @@ LmApplicationWindow {
         onActivated: root.activeFocusItem.click()
     }
     FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: qsTr("Open document"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    LmManualBreakDialog {
+        id: breakDialog
+        session: documentSession
+        commands: commandRegistry
+        onCommandRequested: function(commandId, epoch) {
+            if (documentSession.ready && documentSession.documentEpoch === epoch) {
+                document.forceActiveFocus()
+                Qt.callLater(function() {
+                    const command = commandRegistry.get(commandId)
+                    if (documentSession.ready
+                            && documentSession.documentEpoch === epoch
+                            && command && command.enabled)
+                        commandRegistry.trigger(commandId)
+                })
+            }
+        }
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
+    }
     LmReplaceDialog {
         id: replaceDialog
         anchors.centerIn: parent

@@ -12944,6 +12944,122 @@ private slots:
       QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QCOMPARE(triggered.size(),old);QVERIFY(!session->dirty());QCOMPARE(bytes(source),original);
     }
   }
+  void classicManualBreakDialogWorkflow_data() {
+    QTest::addColumn<QString>("commandId");
+    QTest::addColumn<QString>("radioName");
+    QTest::addColumn<int>("activation");
+    QTest::addColumn<QString>("language");
+    QTest::newRow("line-mouse") << QString("writer.lineBreak")
+        << QString("manualBreakLine") << 0 << QString("en");
+    QTest::newRow("column-keyboard") << QString("writer.columnBreak")
+        << QString("manualBreakColumn") << 1 << QString("en");
+    QTest::newRow("page-default-zh") << QString("writer.pageBreak")
+        << QString("manualBreakPage") << 2 << QString("zh");
+  }
+  void classicManualBreakDialogWorkflow() {
+    QFETCH(QString,commandId);QFETCH(QString,radioName);
+    QFETCH(int,activation);QFETCH(QString,language);
+    const auto mode=QString::fromLatin1(QTest::currentDataTag());
+    configure(0,activation,false,false,language);window->resize(1440,900);
+    window->setProperty("designMode",false);window->setProperty("scaleMode",false);
+    const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
+    const auto prefix=temporary.path()+"/UI manual break "+mode;
+    const auto source=prefix+" source 中文.odt",target=prefix+" owned 中文.odt";
+    QVERIFY(QFile::copy(fixture,source));
+    const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
+    const auto original=bytes(source);QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(),&lm::DocumentSession::commandResult),
+        saved(session.get(),&lm::DocumentSession::saved),
+        triggered(commands.get(),&lm::CommandRegistry::triggered);
+    const auto receipt=[&](const QString &uno,int from){for(int i=from;i<results.size();++i)if(QJsonDocument::fromJson(results[i][0].toByteArray()).object().value("commandName")==uno)return true;return false;};
+    auto cleanup=qScopeGuard([&]{
+      if(QTest::currentTestFailed())capture("manual-break-failure-"+mode);
+      if(auto *menu=window->findChild<QObject *>("classicReferenceMenu"))QMetaObject::invokeMethod(menu,"close");
+      if(auto *dialog=window->findChild<QObject *>("manualBreakDialog"))QMetaObject::invokeMethod(dialog,"close");
+      session->close(true);configure(0,0,false,false,"en");window->resize(1440,900);
+    });
+    const auto openManualBreakMenu=[&](QQuickItem *&entry){
+      pressRenderedButton(findItem("classic-menu-3"));
+      auto *chrome=findItem("classicChrome"),*list=findItem("classicMenuEntries");QVERIFY(chrome&&list);
+      int more=-1;const auto insertItems=scriptVariant(chrome->property("currentItems")).toList();
+      for(int i=0;i<insertItems.size();++i)if(insertItems[i].toMap().value("uno").toString()==".uno:BreaksMenu"){more=i;break;}
+      QVERIFY(more>=0);list->setProperty("currentIndex",more);list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+      QTRY_VERIFY((list=findItem("classicMenuEntries"))!=nullptr);
+      int manual=-1;const auto breakItems=scriptVariant(chrome->property("currentItems")).toList();
+      for(int i=0;i<breakItems.size();++i)if(breakItems[i].toMap().value("uno").toString()==".uno:InsertBreak"){manual=i;break;}
+      QVERIFY(manual>=0);list->setProperty("currentIndex",manual);
+      QTRY_VERIFY((entry=list->property("currentItem").value<QQuickItem *>())&&entry->objectName()=="classic-menu-entry-.uno:InsertBreak"&&entry->isVisible());
+    };
+    session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    session->saveAs(QUrl::fromLocalFile(target),"odt",session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());
+    auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
+    auto *action=commands->get(commandId),*lineAction=commands->get("writer.lineBreak"),
+        *columnAction=commands->get("writer.columnBreak"),*pageAction=commands->get("writer.pageBreak");
+    QVERIFY(action&&lineAction&&columnAction&&pageAction);
+    QTRY_VERIFY(lineAction->enabled&&columnAction->enabled&&pageAction->enabled);
+    QQuickItem *entry=nullptr;openManualBreakMenu(entry);
+    auto *entryA11y=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryA11y&&!entryA11y->state().disabled);
+    QCOMPARE(entryA11y->text(QAccessible::Name),QString("Manual Break..."));
+    if(activation==1){auto *list=findItem("classicMenuEntries");list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);}
+    else pressRenderedButton(entry);
+    auto *dialog=window->findChild<QObject *>("manualBreakDialog");QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(dialog->property("selectedCommandId").toString(),QString("writer.pageBreak"));
+    auto *line=findItem("manualBreakLine"),*column=findItem("manualBreakColumn"),*page=findItem("manualBreakPage");
+    auto *restart=findItem("manualBreakRestartLocation"),*style=findItem("manualBreakPageStyle");
+    auto *number=findItem("manualBreakChangePageNumber"),*help=findItem("manualBreakHelp");
+    auto *accept=findItem("manualBreakAccept"),*cancel=findItem("manualBreakCancel");
+    QVERIFY(line&&column&&page&&restart&&style&&number&&help&&accept&&cancel);
+    for(auto *control:{line,column,page}){auto *iface=QAccessible::queryAccessibleInterface(control);QVERIFY(iface&&!iface->state().disabled&&!iface->text(QAccessible::Name).isEmpty());}
+    for(auto *control:{restart,style,number,help}){QVERIFY(!control->isEnabled());auto *iface=QAccessible::queryAccessibleInterface(control);QVERIFY(iface&&iface->state().disabled);}
+    if(language=="zh"){
+      QCOMPARE(line->property("text").toString(),QStringLiteral("换行符"));
+      QCOMPARE(column->property("text").toString(),QStringLiteral("分栏符"));
+      QCOMPARE(page->property("text").toString(),QStringLiteral("分页符"));
+    }
+    auto *radio=findItem(radioName);QVERIFY(radio&&radio->isEnabled());
+    if(activation==0)pressRenderedButton(radio);
+    else if(activation==1){radio->forceActiveFocus();QTest::keyClick(window,Qt::Key_Space);}
+    QTRY_COMPARE(dialog->property("selectedCommandId").toString(),commandId);
+    QTRY_VERIFY(accept->isEnabled());
+    checkLabels(dialog->property("contentItem").value<QQuickItem *>());
+    capture("classic-manual-break-dialog-"+mode);
+    const auto count=results.size(),triggerCount=triggered.size();
+    if(activation==0)pressRenderedButton(accept);
+    else if(activation==1)QTest::keyClick(window,Qt::Key_Return);
+    else{page->forceActiveFocus();QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(accept->hasActiveFocus());QTest::keyClick(window,Qt::Key_Space);}
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(action->uno,count),10000);
+    QTRY_COMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),commandId);
+    QTRY_VERIFY(!dialog->property("visible").toBool()&&document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty()&&!session->dirtyStateUnknown());capture("classic-manual-break-applied-"+mode);
+    auto n=results.size();QTest::keyClick(window,Qt::Key_Z,Qt::ControlModifier);QTRY_VERIFY(receipt(".uno:Undo",n));
+    if(commandId=="writer.pageBreak") {
+      // The existing typed Page Break contract conservatively retains its edit
+      // sentinel after Core reports clean; the dedicated page-break workflow
+      // verifies the reverted geometry.  Do not turn that safety boundary into
+      // a false-clean claim merely because this dialog reuses the command.
+      QTRY_VERIFY(session->dirty()&&session->dirtyStateUnknown());
+    } else QTRY_VERIFY(!session->dirty());
+    n=results.size();QTest::keyClick(window,Qt::Key_Y,Qt::ControlModifier);QTRY_VERIFY(receipt(".uno:Redo",n));QTRY_VERIFY(session->dirty()&&!session->dirtyStateUnknown());
+    const auto saves=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),saves+1,10000);QVERIFY(saved.last()[0].toBool()&&!session->dirty());
+    session->open(QUrl::fromLocalFile(target));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(!session->dirty());
+    if(activation==1){
+      QTRY_VERIFY(action->enabled);openManualBreakMenu(entry);pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+      const auto oldTriggers=triggered.size();session->open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+      QTRY_VERIFY(!dialog->property("visible").toBool());QCOMPARE(triggered.size(),oldTriggers);QVERIFY(!session->dirty());
+    }
+    if(activation==2){
+      const auto readonly=prefix+" readonly.odt";QProcess copy;copy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--readonly-copy",target,readonly});
+      QVERIFY(copy.waitForFinished(10000)&&copy.exitCode()==0);const auto readOnlyBytes=bytes(readonly);
+      session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready()&&session->readOnly(),20000);
+      openManualBreakMenu(entry);QVERIFY(!entry->isEnabled());auto *iface=QAccessible::queryAccessibleInterface(entry);QVERIFY(iface&&iface->state().disabled);
+      pressRenderedButton(entry);QTest::keyClick(window,Qt::Key_Return);QVERIFY(!dialog->property("visible").toBool());QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readOnlyBytes);
+      capture("classic-manual-break-readonly");
+    }
+    QCOMPARE(bytes(source),original);
+  }
   void classicImageWrapWorkflow_data() {
     QTest::addColumn<QString>("mode"); QTest::addColumn<QString>("id"); QTest::addColumn<int>("activation");
     QTest::newRow("none-mouse") << QString("none") << QString("writer.imageWrapNone") << 0;

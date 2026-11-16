@@ -271,6 +271,7 @@ Rectangle {
     signal viewportZoomRequested(real value)
     signal viewportPageWidthRequested()
     signal viewportZoomDialogRequested()
+    signal manualBreakRequested(real epoch)
     signal formattingCompleted()
     // The same-machine Writer reference puts the menu and the two Classic
     // toolbars on compact rows. Keep the 30 px Compact click target, but do
@@ -393,6 +394,12 @@ Rectangle {
                     attributes: entry.attributes,
                     selectionMode: entry.uno === ".uno:SelectionModeDefault"
                                    ? 0 : 3}
+        if (entry.uno === ".uno:InsertBreak")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    manualBreakDialog: true}
         // Keep the generated LibreOffice reference immutable. These display
         // mappings connect the verified typed slices at their official positions.
         if (entry.uno === ".uno:ConvertTextToTable")
@@ -1044,7 +1051,7 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
@@ -1059,6 +1066,13 @@ Rectangle {
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
         if (entry.selectionMode !== undefined)
             return documentSession.selectionModeAvailable
+        if (entry.manualBreakDialog === true) {
+            const page = commandRegistry.get("writer.pageBreak")
+            const line = commandRegistry.get("writer.lineBreak")
+            const column = commandRegistry.get("writer.columnBreak")
+            return (page && page.enabled) || (line && line.enabled)
+                    || (column && column.enabled)
+        }
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
@@ -1136,6 +1150,15 @@ Rectangle {
             afterMenuClose = function() {
                 if (documentSession.documentEpoch === epoch)
                     documentSession.setSelectionMode(mode, epoch)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.manualBreakDialog === true) {
+            const epoch = documentSession.documentEpoch
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch)
+                    root.manualBreakRequested(epoch)
             }
             referenceMenu.close()
             return
