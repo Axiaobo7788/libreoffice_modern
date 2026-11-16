@@ -217,6 +217,13 @@ Page Structure 当前增量：source `9571ac2` 闭合当前 page style 的 1–3
 fidelity 继续 PARTIAL；提交后的 Shared Core 受 active-host per-run Human gate 约束而 NOT RUN，不能从
 前一产品 source 继承 PASS。完整 Page Structure、Classic 与 Writer 状态不变。
 
+Classic 可见菜单当前增量：source `0302dae` 已按官方 text-context alias 把 `Format > Align Text`
+四个水平项目连接到既有 typed paragraph alignment Registry，三个 object/table vertical 项继续 disabled；
+generator、reference tests、privacy/handoff static 与 build PASS。真实 menu mouse/keyboard/focus/A11y/DPR
+仍 **HUMAN-GATED / NOT RUN**，因此尚未 push，也不构成 Feature Done。`Format > Watermark...` 的固定
+25.8.3.2 source preflight 已确认 typed state/dialog，但 exact Undo/Redo、dirty、save/ODF 尚无运行时证据，
+保持 PARKED，不用 raw UNO 或乐观状态绕过。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。

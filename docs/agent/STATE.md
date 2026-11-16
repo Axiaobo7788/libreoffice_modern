@@ -11,16 +11,17 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `9571ac25ddee9f226ec120db7c885334163852ee`
-REMAINDER_AUDIT_SOURCE: `9571ac25ddee9f226ec120db7c885334163852ee`
+CURRENT_CHECKPOINT_SOURCE: `0302daeeb8f21a106a9a64ca96007939975d053b`
+REMAINDER_AUDIT_SOURCE: `0302daeeb8f21a106a9a64ca96007939975d053b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
 CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
-NEXT_READY: `official Format > Watermark... visible-workflow bounded source/runtime preflight; implement only if a stable dialog/state/history/readonly/ODF path exists`
-VALIDATION_STATUS: `Page Columns working-tree real workflow 3/3 plus DPR1/DPR2 each 3/3 PASS; exact-source build, Writer domain 17/17 and reference 5/5 PASS; exact-source Shared Core and full CTest NOT RUN / HUMAN-GATED`
-CI_SOURCE: `7fe8592f59b736388c1e95c189378e9e9861fa21`
+NEXT_READY: `NONE machine-actionable under the current GUI gate; obtain Human per-run authorization for isolated classicParagraphAlignmentWorkflow plus adjacent reference/separator checks, then push/CI and re-inventory the visible surface`
+VALIDATION_STATUS: `Align Text source/reference mapping and build PASS at 0302dae; real menu QML, Shared Core and full CTest NOT RUN / HUMAN-GATED. Latest fully exercised product source remains Page Columns 9571ac2 as qualified below`
+CI_SOURCE: `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`9571ac25ddee9f226ec120db7c885334163852ee`
+该 SHA 是最新完整运行时证据；当前 `0302dae` 仅完成 source/reference/build/static 验证。
 最新验证记录：`.local/page-columns/checkpoint-9571ac2/verification.json`
 
 ### Current Remainder Audit
@@ -35,15 +36,25 @@ CI_STATUS: `SUCCESS`
 - private offscreen evidence 拥有 bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，未观察宿主 bus，
   且清理全部 owned processes；host zero-interference 与 native IME 没有被冒充 PASS。提交后 Shared Core
   因 active-host matching Human gate 在创建进程前拒绝，明确 **NOT RUN / HUMAN-GATED**。
-- 新的正式可见面 inventory 仍受既有 blocker 约束：Page Style/orientation 为 native P0 crash，Title Page
-  依赖 Header/Footer history，Print 为 timeout，Save As picker 为 HUMAN/PARKED，Bullets and Numbering
-  依赖 preset identity 与 gallery isolation。`Format > Watermark...` 是无已登记 blocker 的下一 visible
-  workflow；先做固定 25.8.3.2 source/runtime preflight，只有稳定 state/history/readonly/ODF path 才实现。
+- `Format > Watermark...` 的固定 25.8.3.2 source preflight 已确认五字段 typed item、readonly
+  disable 和当前状态查询；但 Core `SetWatermark()` 修改全部 page styles，没有显式 Undo
+  transaction，upstream 也没有 Watermark Undo/Redo 测试。需要运行时 history/dirty/save/ODF 证据，
+  而本会话缺少 active-host matching Human gate，因此该条目 **PARKED / GUI VALIDATION REQUIRED**。
+- 新的正式可见面 inventory 发现 `Format > Align Text` 的四个水平项目仍 disabled，而
+  Writer 官方 `view2.cxx` / `viewstat.cxx` 在 text context 中将它们精确 alias 到已验证的
+  paragraph alignment slots。source `0302dae` 已将四项连接同一 typed Registry，保留三个
+  vertical object/table 项为 disabled；生成器、reference tests、privacy/handoff static 与完整 build
+  PASS。实际 menu mouse/keyboard/focus/A11y/DPR 因 Human gate **NOT RUN**，所以只是
+  **IMPLEMENTED / GUI VALIDATION PENDING**，尚未 push。
+- 其余 visible inventory 仍受已登记 blocker 约束：Page Style/orientation 为 native P0 crash，Title
+  Page 依赖 Header/Footer history，Print 为 timeout，Save As picker 为 HUMAN/PARKED，Bullets and
+  Numbering 依赖 preset identity 与 gallery isolation。
 - 当前三个产品瓶颈是：Classic 整体视觉/Human 验收仍未完成；部分正式可见普通入口仍 disabled/partial；
   public LOK 的状态、history 或 lifecycle 缺口阻塞一批已记录 workflow。
-- 独立可执行工作仍存在；下一步从可见 `Format > Watermark...` 需求做 bounded source/runtime 取证，
-  不从隐藏 UNO/LOK 能力清单生成 backlog。Page Columns Task/Feature evidence 不等于完整 Classic /
-  Writer 完成。
+- 当前没有另一个能在不累积 shared-UI 未验证改动的前提下独立闭合的高价值 visible
+  READY。下一具体动作是 Human 单次授权 private harness 后运行 Align Text 代表工作流；
+  PASS 后才可 FF push / exact-head CI 并重新 inventory。这不是 Milestone 完成；Classic / Writer
+  仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -55,7 +66,7 @@ CI_STATUS: `SUCCESS`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `7fe8592f59b736388c1e95c189378e9e9861fa21` |
+| origin/main | `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

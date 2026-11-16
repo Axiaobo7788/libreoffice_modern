@@ -4198,3 +4198,31 @@ focus 假设与一次补测编译失败均保留为负证据。索引：
 `.local/classic-context-side-cascade-exact-6603682/verification.json`。native Fcitx **NOT RUN /
 HUMAN-GATED**；完整 arbitrary-depth context cascade、跨 toolkit 视觉验收和整体 Classic 仍为
 **PARTIAL / REVIEW_PENDING**。
+
+## Format > Watermark source-only preflight — 2026-11-17
+
+固定 LibreOffice Writer 25.8.3.2 tag 对应 commit
+`8ca8d55c161d602844f5428fa4b58097424e324e`：官方 `watermarkdialog.ui` 定义 Text、Font、
+Angle、Transparency、Color 五个字段；`.uno:Watermark` 使用 typed `SfxWatermarkItem`，readonly 时
+禁用，并由 Writer shell 提供当前状态。Core `SetWatermark()` 会遍历全部 page styles，按需启用 header
+并创建、替换或删除 watermark shape；`GetWatermark()` 返回第一个实际使用的 page-style watermark。
+
+该实现路径没有在 `SetWatermark()` 周围建立显式 Undo transaction，上游现有 UITest 也只覆盖重新打开
+对话框后的值，没有覆盖 Undo/Redo。当前会话又没有 active-host matching Human gate，因此真实
+history、dirty、readonly、save/reopen、ODF 与异常退出均 **NOT RUN / HUMAN-GATED**。该可见入口保持
+**PARKED**；`RESUME WHEN` 是在 test-owned private harness 中证明 exact Undo/Redo、dirty/clean、
+readonly、save/reopen、ODF 与安全 teardown，不以 raw generic UNO 或乐观 UI 状态替代。
+
+## Format > Align Text horizontal aliases — implemented / GUI validation pending — 2026-11-17
+
+官方 Writer `view2.cxx` / `viewstat.cxx` 在 text context 中把 `.uno:CommonAlignLeft`、
+`.uno:CommonAlignHorizontalCenter`、`.uno:CommonAlignRight`、`.uno:CommonAlignJustified` 精确映射到
+paragraph left/center/right/block slots；vertical Top/Center/Bottom 仍属于 object/table context。source
+`0302daeeb8f21a106a9a64ca96007939975d053b` 因而只把四个水平 menu identities 连接到既有
+`writer.alignLeft/Center/Right/Justify` typed Registry，复用已经验证的 native boolean、mixed
+fail-closed、Undo/Redo、dirty、save/reopen 与 readonly contract；三个 vertical 条目保持 disabled。
+
+生成器/reference tests、privacy/i18n、handoff static 与完整 build 已通过；真实 `Format > Align Text`
+menu 的 mouse/keyboard/focus/Accessible、checked state 与 DPR 代表工作流因 Human per-run GUI gate
+**NOT RUN / HUMAN-GATED**。所以当前结论仅为 **IMPLEMENTED / GUI VALIDATION PENDING**，不是 Feature
+Done，也未推送远端；通过对应 private-harness QML workflow 后才可进入 FF push / exact-head CI。
