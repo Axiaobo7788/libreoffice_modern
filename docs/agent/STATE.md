@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-16**。
+状态日期：**2026-11-17**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 Human 单次授权门禁；缺失授权时记为
@@ -11,32 +11,36 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `ceecd09572bf763ed29b6ddd2442eb540c25d7b8`
-REMAINDER_AUDIT_SOURCE: `ceecd09572bf763ed29b6ddd2442eb540c25d7b8`
+CURRENT_CHECKPOINT_SOURCE: `7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
+REMAINDER_AUDIT_SOURCE: `7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
-CURRENT_PRODUCT_BATCH: `Classic common insertion-dialog completion after bounded architecture maintenance`
-NEXT_READY: `official Manual Break dialog bounded v1 over the existing typed Page/Line/Column Break workflows`
-VALIDATION_STATUS: `architecture maintenance VERIFIED with private offscreen spelling 9/9 and Shared Core Smoke 11/11; full CTest NOT RUN`
-CI_SOURCE: `710ab2fe1d7b3c25909f85633096df4d9a9a6928`
+CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
+NEXT_READY: `official Format > Columns... bounded source/runtime/dialog contract preflight; implement only if stable state, history, readonly and ODF evidence make the visible workflow READY`
+VALIDATION_STATUS: `Manual Break exact-source DPR1 3/3 + DPR2 3/3 workflow rows and Shared Core Smoke 11/11 PASS; full CTest and native Fcitx NOT RUN`
+CI_SOURCE: `32be06799e9cd8c2137c2e20ae832478a903f857`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`dfbb44e81d39dc48733a26903c8a38d2fa4307d7`
-最新验证记录：`.local/architecture-maintenance/verification.json`
+最新验证应用 source：`7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
+最新验证记录：`.local/manual-break/exact-7e0d36c/verification.json`
 
 ### Current Remainder Audit
 
-- 维护已将 spelling dialog 的 ticket/context/deadline/result/reset 事务状态提取到 session/worker
-  domain owners；document identity、epoch、dirty/save、history 和 global lifecycle authority 仍在 facade。
-- 应用、helper 和 backend 编译通过；`WriterDomainStateTests` **16/16 PASS**；private offscreen
-  `spelling-safety` **4/4 PASS**、spell/dialog/thesaurus **5/5 PASS**、Shared Core Smoke **11/11 PASS**。
-  harness 拥有 private bus/XDG/HOME/profile，未启动或观察 Fcitx；既有 helper 资源关闭未确认 warning 保留。
-- 重新 inventory 正式 Classic 可见面后，Print/Print Preview、Page Style、Insert Mode、A11y
-  等高显著入口仍有已登记 native blocker；原 `Insert > More Breaks > Manual Break...` 可直接复用三条
-  已验证 typed break workflow，具备当前可见需求、官方 dialog 来源和有界验证路径，为新 READY。
+- bounded architecture maintenance 已完成并保留在 source `dfbb44e` / recovery `ceecd09`；spelling
+  transaction domain owners 与唯一 authoritative current-state guard 均已验证，本 checkpoint 未重新改动。
+- 原 `Insert > More Breaks > Manual Break...` 已按 Writer 25.8.3.2 `insertbreak.ui` 结构闭合 bounded
+  dialog v1，且只组合三条既有 typed Page/Line/Column Break workflow。mouse/Return/Space/Tab、焦点、
+  Accessible、中英、readonly、epoch 取消、Undo/Redo、dirty、save/reopen 均走生产 QML；高级参数保持
+  visible disabled。exact source DPR1/DPR2 各 **3/3 workflow PASS**，Shared Core Smoke **11/11 PASS**。
+- private offscreen harness 拥有 bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，未观察宿主 bus，
+  每次均清理全部 owned processes；因此没有把 host zero-interference 或 native IME 冒充 PASS。
+- 当前正式可见面的高价值未闭合项中，Page Number Wizard 受 Header/Footer history blocker 约束，
+  Bullets and Numbering 仍受 preset identity 与 runtime gallery 写入 blocker 约束；`Format > Columns...`
+  是尚无已登记 blocker 的常用 visible entry，下一步先做有界官方 source/runtime contract preflight，
+  只有稳定状态、history、readonly 与 ODF evidence 成立才提升为实现 READY。
 - 当前三个产品瓶颈是：Classic 整体视觉/Human 验收仍未完成；部分正式可见普通入口仍 disabled/partial；
   public LOK 的状态、history 或 lifecycle 缺口阻塞一批已记录 workflow。
-- 独立可执行工作仍存在；维护已达 hard stop，下一步返回 Manual Break 正式 GUI workflow，
-  不从隐藏 UNO/LOK 能力清单生成 backlog。
+- 独立可执行工作仍存在；下一步从可见 `Format > Columns...` 需求取证，不从隐藏 UNO/LOK 能力清单
+  生成 backlog。Manual Break Task/Feature PASS 不等于完整 Classic / Writer 完成。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -48,7 +52,7 @@ CI_STATUS: `SUCCESS`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `710ab2fe1d7b3c25909f85633096df4d9a9a6928` |
+| origin/main | `32be06799e9cd8c2137c2e20ae832478a903f857` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -56,15 +60,20 @@ CI_STATUS: `SUCCESS`
 
 ## 最近完整验证的产品 checkpoint
 
-最新验证应用 source `dfbb44e` 不新增产品能力；它将已验证 proofreading workflow 的
-feature-local transaction state 从两个 facade 提取到稳定 domain owners。精确 evidence 见
-`.local/architecture-maintenance/verification.json`，包含领域合同、真实 LibreOffice spelling/thesaurus 工作流和
-Shared Core Smoke。完整 CTest、native Fcitx 与 host zero-interference 仍 **NOT RUN / NOT CLAIMED**。
+最新验证应用 source `7e0d36c` 新增官方 Manual Break bounded dialog v1；它复用现有 typed
+Page/Line/Column Break，不增加 raw `.uno:InsertBreak` 路径。精确 evidence 见
+`.local/manual-break/exact-7e0d36c/verification.json`，包括 DPR1/DPR2 生产 QML、真实 Writer
+mutation/history/save/readonly、stale document 取消和 Shared Core Smoke。高级分页参数、完整 CTest、
+native Fcitx、host zero-interference 与完整 Classic 视觉验收仍 **PARTIAL / NOT RUN / NOT CLAIMED**。
 
-最近新增用户能力的产品切片仍是 source `7e5b941` 的 Classic
-`Help > LibreOffice Modern Help`；其 DPR1 / DPR2、中英、只读与文档不变性 evidence 保留在
-`.local/classic-help-index-exact-7e5b941/verification.json`。完整 Help 菜单、Classic 视觉一致性与
-固定 Reviewer/Human 验收继续 **PARTIAL / REVIEW_PENDING**。
+此前 architecture maintenance source `dfbb44e` / recovery `ceecd09` 的 spelling domain-owner 与
+state-drift guard evidence 继续保留在 `.local/architecture-maintenance/verification.json`，未被本次产品
+checkpoint 覆盖或重跑。
+
+前一个产品切片 source `7e5b941` 的 Classic `Help > LibreOffice Modern Help` 证据继续保留在
+`.local/classic-help-index-exact-7e5b941/verification.json`；它与本次 Manual Break 互不替代。
+完整 Help 菜单、完整分页系统、Classic 视觉一致性与固定 Reviewer/Human 验收继续
+**PARTIAL / REVIEW_PENDING**。
 
 ## 仍在生效的负证据、PARKED 与 DEFERRED
 

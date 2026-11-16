@@ -3633,7 +3633,29 @@ DPR1/DPR2 Classic 各 **5/5**、各 9 张 PNG 且 report 零 QML warning；完�
 **129/129**，Shared Core Smoke **11/11**。注册 strong gate **29/30** 的唯一失败仍是未改动、已登记的
 Save As picker；其余 29 suite（含 isolated native Fcitx）全部通过。selection replacement、table、
 protected/complex contexts 与带 page style/number options 的完整 Manual Break dialog 继续
-**DEFERRED / PARTIAL**，没有把普通正文切片扩大为完整分页系统。
+**PARTIAL**，没有把普通正文切片扩大为完整分页系统；下方 bounded dialog v1 只组合已验证的三种
+argument-free break，未实现高级分页参数。
+
+### Insert > More Breaks > Manual Break... — bounded dialog v1（2026-11-17）
+
+官方 Writer 25.8.3.2 的 `sw/uiconfig/swriter/ui/insertbreak.ui` 定义了 `Insert Break` 对话框：
+`Line break`、`Column break`、默认的 `Page break`，以及 Restart Location、Page Style、Change page
+number、Help、OK、Cancel。产品 source
+`7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de` 在原 `Insert > More Breaks > Manual Break...`
+位置连接该结构；三种可用类型只分发既有 `writer.lineBreak`、`writer.columnBreak`、
+`writer.pageBreak` typed API，不 raw dispatch `.uno:InsertBreak`，不改变 Registry/UNO identity。
+
+当前 v1 覆盖 mouse、Return、Space/Tab、焦点归还、Accessible name/disabled state、English/zh_CN、
+readonly 禁用、document epoch 变化时取消，以及三种真实 mutation 的 Undo/Redo、dirty、save/reopen。
+分页符 Undo 延续既有 typed contract：Core 报 clean 后应用仍保守保留未确认 dirty 哨兵；测试明确验证
+该 `dirtyStateUnknown` 边界，而没有把安全保护伪造成 false-clean。DPR1/DPR2 专项各 **3/3 PASS**，
+Shared Core Smoke **11/11 PASS**；截图来自 private offscreen production QML，未启动 compositor 或
+Fcitx，QML warning 为零，已知 helper `libcurl` 与单次 engine-destruction resource warning 保留。
+
+Restart Location、Page Style、Change page number 和 Help 在 v1 中保持可见但 disabled，并带
+`Not implemented` Accessible description；未验证参数不会被猜测或发送。selection/table/protected/
+complex context、官方 toolkit 的完整像素一致性与高级分页参数继续 **PARTIAL / DEFERRED**；完整
+Classic / Writer 不因该对话框闭合而升级。
 
 ### Insert > Formatting Mark > Non-breaking Space — bounded v1（2026-10-20）
 
