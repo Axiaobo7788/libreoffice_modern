@@ -10,10 +10,12 @@
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/sections/SectionWorkerState.h"
+#include "engine/writer/proofreading/SpellingWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
 #include "engine/writer/view/ViewLayoutState.h"
 #include "engine/writer/view/SelectionModeState.h"
 #include "document/writer/proofreading/ThesaurusSessionState.h"
+#include "document/writer/proofreading/SpellingSessionState.h"
 #include "document/writer/ruler/HorizontalRulerState.h"
 #include "document/writer/view/ViewLayoutSessionState.h"
 #include "document/writer/view/SelectionModeSessionState.h"
@@ -401,6 +403,67 @@ private slots:
     QCOMPARE(session.nextTicket, quint64(4));
     QCOMPARE(session.ticket, quint64(0));
     QVERIFY(session.preparedData.isEmpty() && !session.blocked);
+  }
+
+  void spellingTransactionStateContract() {
+    using namespace lm;
+
+    SpellingSessionState session(this);
+    session.nextTicket = 4;
+    session.ticket = 5;
+    session.contextGeneration = 6;
+    session.preparedTicket = 7;
+    session.preparedContextGeneration = 6;
+    session.preparedData = {{"identity", QByteArray(32, 'x')}};
+    session.intent = 8;
+    session.preparationTicket = 7;
+    session.pendingContextGeneration = 6;
+    session.wasDirty = session.wasConfirmedDirty = true;
+    session.validatedHistoryBoundary = true;
+    session.dirtyReason = QStringLiteral("typing");
+    session.error = QStringLiteral("failure");
+    session.blocked = true;
+    session.deadline->start(10000);
+    QVERIFY(session.pending());
+    session.resetTransaction();
+    QCOMPARE(session.nextTicket, quint64(4));
+    QCOMPARE(session.preparedTicket, quint64(7));
+    QVERIFY(!session.pending() && !session.deadline->isActive());
+    QVERIFY(!session.wasDirty && !session.wasConfirmedDirty &&
+            !session.validatedHistoryBoundary && session.dirtyReason.isEmpty());
+    session.resetAll();
+    QVERIFY(session.preparedData.isEmpty() && !session.preparedTicket &&
+            !session.preparedContextGeneration);
+    QVERIFY(session.error.isEmpty() && !session.blocked);
+
+    SpellingWorkerState worker(this);
+    worker.ticket = 9;
+    worker.contextGeneration = 10;
+    worker.windowId = 11;
+    worker.data = {{"title", QStringLiteral("Spelling")}};
+    worker.expectedIdentity = QByteArray(32, 'i');
+    worker.expectedSuggestion = QStringLiteral("example");
+    worker.expectedSuggestionIndex = 2;
+    worker.title = QStringLiteral("Spelling");
+    worker.language = QStringLiteral("English (USA)");
+    worker.suggestions = {QStringLiteral("example")};
+    worker.errorImage = QStringLiteral("data:image/png;base64,AA==");
+    worker.changeLabel = QStringLiteral("Change");
+    worker.closeLabel = QStringLiteral("Close");
+    worker.responseSent = worker.dialogClosed = worker.finishQueued = true;
+    worker.mutationStarted = true;
+    worker.deadline->start(10000);
+    QVERIFY(worker.pending() && worker.dialogReady());
+    worker.beginDialogAttempt();
+    QVERIFY(worker.pending() && !worker.dialogReady());
+    QCOMPARE(worker.expectedSuggestion, QStringLiteral("example"));
+    QVERIFY(worker.mutationStarted);
+    worker.reset();
+    QVERIFY(!worker.pending() && !worker.deadline->isActive());
+    QVERIFY(worker.expectedIdentity.isEmpty() &&
+            worker.expectedSuggestion.isEmpty());
+    QCOMPARE(worker.expectedSuggestionIndex, -1);
+    QVERIFY(!worker.mutationStarted && !worker.dialogReady());
   }
   void bookmarkActionsValidation() {
     using namespace lm;

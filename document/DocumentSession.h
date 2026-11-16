@@ -7,6 +7,7 @@
 #include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
+#include "writer/proofreading/SpellingSessionState.h"
 #include "writer/proofreading/ThesaurusSessionState.h"
 #include "writer/ruler/HorizontalRulerState.h"
 #include "writer/view/ViewLayoutSessionState.h"
@@ -1288,11 +1289,8 @@ public:
       const QString &suggestion, int suggestionIndex, quint64 expectedEpoch,
       quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
   bool spellingDialogAvailable() const;
-  bool spellingDialogPending() const {
-    return m_spellingDialogTicket != 0 ||
-        m_pendingSpellingDialogIntent != 0;
-  }
-  QString spellingDialogError() const { return m_spellingDialogError; }
+  bool spellingDialogPending() const { return m_spellingState->pending(); }
+  QString spellingDialogError() const { return m_spellingState->error; }
   Q_INVOKABLE bool requestThesaurusDialog(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyThesaurusAlternative(
@@ -2058,22 +2056,7 @@ private:
   QString m_wordCountError;
   bool m_wordCountBlocked = false;
   QTimer *m_wordCountDeadline = nullptr;
-  quint64 m_nextSpellingDialogTicket = 0;
-  quint64 m_spellingDialogTicket = 0;
-  quint64 m_spellingDialogContextGeneration = 0;
-  quint64 m_preparedSpellingDialogTicket = 0;
-  quint64 m_preparedSpellingDialogContextGeneration = 0;
-  QVariantMap m_preparedSpellingDialogData;
-  quint64 m_pendingSpellingDialogIntent = 0;
-  quint64 m_pendingSpellingDialogPreparationTicket = 0;
-  quint64 m_pendingSpellingDialogContextGeneration = 0;
-  bool m_pendingSpellingDialogWasDirty = false;
-  bool m_pendingSpellingDialogWasConfirmedDirty = false;
-  bool m_pendingSpellingDialogValidatedHistoryBoundary = false;
-  QString m_pendingSpellingDialogDirtyReason;
-  QString m_spellingDialogError;
-  bool m_spellingDialogBlocked = false;
-  QTimer *m_spellingDialogDeadline = nullptr;
+  SpellingSessionState *m_spellingState = nullptr;
   quint64 m_nextDocumentPropertiesTicket = 0;
   quint64 m_documentPropertiesTicket = 0;
   quint64 m_documentPropertiesContextGeneration = 0;
