@@ -1195,5 +1195,77 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(self.check()[0])
 
 
+class CurrentStateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        subprocess.run(['git', 'init', '-q'], cwd=self.root, check=True)
+        subprocess.run(['git', '-c', 'user.name=Recovery test', '-c',
+                        'user.email=recovery@example.invalid', 'commit',
+                        '--allow-empty', '-qm', 'checkpoint'], cwd=self.root,
+                       check=True)
+        self.source = audit.git(self.root, 'rev-parse', 'HEAD')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def state(self, **changes):
+        values = {
+            'CURRENT_CHECKPOINT_SOURCE': self.source,
+            'REMAINDER_AUDIT_SOURCE': self.source,
+            'ACTIVE_MILESTONE': 'Classic UI structure and visual fidelity',
+            'CURRENT_PRODUCT_BATCH': 'bounded recovery maintenance',
+            'NEXT_READY': 'REINVENTORY_REQUIRED',
+            'VALIDATION_STATUS': 'PARTIAL / GUI VALIDATION PENDING',
+            'CI_SOURCE': self.source,
+            'CI_STATUS': 'SUCCESS',
+        }
+        values.update(changes)
+        fields = '\n'.join(f'{key}: `{value}`' for key, value in values.items())
+        return (f'{audit.CURRENT_STATE_BEGIN}\n{fields}\n'
+                f'最新验证应用 source：`{self.source}`\n'
+                f'{audit.CURRENT_STATE_END}\n')
+
+    def check(self, state):
+        errors = []
+        values = audit.check_current_state(self.root, state, errors)
+        return values, errors
+
+    def test_unique_consistent_current_state_passes(self):
+        values, errors = self.check(self.state())
+        self.assertEqual(errors, [])
+        self.assertEqual(values['CURRENT_CHECKPOINT_SOURCE'], self.source)
+
+    def test_duplicate_current_section_rejected(self):
+        section = self.state()
+        self.assertTrue(self.check(section + section)[1])
+
+    def test_conflicting_remainder_source_rejected(self):
+        other = 'f' * 40
+        errors = self.check(self.state(REMAINDER_AUDIT_SOURCE=other))[1]
+        self.assertTrue(any('conflict' in error for error in errors))
+
+    def test_older_verified_source_may_precede_current_checkpoint(self):
+        subprocess.run(['git', '-c', 'user.name=Recovery test', '-c',
+                        'user.email=recovery@example.invalid', 'commit',
+                        '--allow-empty', '-qm', 'new checkpoint'], cwd=self.root,
+                       check=True)
+        checkpoint = audit.git(self.root, 'rev-parse', 'HEAD')
+        state = self.state(CURRENT_CHECKPOINT_SOURCE=checkpoint,
+                           REMAINDER_AUDIT_SOURCE=checkpoint)
+        values, errors = self.check(state)
+        self.assertEqual(errors, [])
+        self.assertEqual(values['VERIFIED_APPLICATION_SOURCE'], self.source)
+
+    def test_empty_next_ready_rejected(self):
+        errors = self.check(self.state(NEXT_READY=' '))[1]
+        self.assertTrue(any('NEXT_READY must not be empty' in error for error in errors))
+
+    def test_historical_current_language_rejected(self):
+        state = self.state() + '\n**当前 Active Milestone：old**\n'
+        errors = self.check(state)[1]
+        self.assertTrue(any('historical Active Milestone' in error for error in errors))
+
+
 if __name__ == '__main__':
     unittest.main()

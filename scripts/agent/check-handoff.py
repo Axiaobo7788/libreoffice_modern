@@ -126,6 +126,82 @@ def check_snapshot(root, state, errors, fast_forwards=None):
     return len(rows)
 
 
+CURRENT_STATE_BEGIN = '<!-- LM_CURRENT_STATE_BEGIN -->'
+CURRENT_STATE_END = '<!-- LM_CURRENT_STATE_END -->'
+
+
+def check_current_state(root, state, errors):
+    """Validate one machine-readable authoritative recovery section.
+
+    This guard checks identity and internal consistency only. It deliberately
+    does not choose a Milestone or READY item for the agent.
+    """
+    if state.count(CURRENT_STATE_BEGIN) != 1 or state.count(CURRENT_STATE_END) != 1:
+        errors.append('STATE must contain exactly one authoritative current-state section')
+        return {}
+    before, remainder = state.split(CURRENT_STATE_BEGIN, 1)
+    current, after = remainder.split(CURRENT_STATE_END, 1)
+
+    required = (
+        'CURRENT_CHECKPOINT_SOURCE', 'REMAINDER_AUDIT_SOURCE',
+        'ACTIVE_MILESTONE', 'CURRENT_PRODUCT_BATCH', 'NEXT_READY',
+        'VALIDATION_STATUS', 'CI_SOURCE', 'CI_STATUS')
+    values = {}
+    for key in required:
+        matches = re.findall(rf'^{key}:\s*`([^`\n]+)`$', current, re.M)
+        if len(matches) != 1:
+            errors.append(f'STATE current section must contain exactly one {key}')
+        else:
+            values[key] = matches[0]
+
+    verified = re.findall(r'^\u6700\u65b0\u9a8c\u8bc1\u5e94\u7528 source\uff1a`([a-f0-9]{40})`$', current, re.M)
+    if len(verified) != 1:
+        errors.append('STATE current section must contain exactly one verified application source')
+    else:
+        values['VERIFIED_APPLICATION_SOURCE'] = verified[0]
+
+    sha_keys = ('CURRENT_CHECKPOINT_SOURCE', 'REMAINDER_AUDIT_SOURCE', 'CI_SOURCE')
+    for key in sha_keys:
+        if key in values and not re.fullmatch(r'[a-f0-9]{40}', values[key]):
+            errors.append(f'STATE {key} must be an exact commit SHA')
+    if all(key in values for key in ('CURRENT_CHECKPOINT_SOURCE',
+                                      'REMAINDER_AUDIT_SOURCE')):
+        if values['CURRENT_CHECKPOINT_SOURCE'] != values['REMAINDER_AUDIT_SOURCE']:
+            errors.append('STATE checkpoint and Remainder Audit source conflict')
+    if all(key in values for key in ('CURRENT_CHECKPOINT_SOURCE',
+                                      'VERIFIED_APPLICATION_SOURCE')):
+        checkpoint = values['CURRENT_CHECKPOINT_SOURCE']
+        verified_source = values['VERIFIED_APPLICATION_SOURCE']
+        if subprocess.run(['git', 'merge-base', '--is-ancestor', verified_source,
+                           checkpoint], cwd=root, capture_output=True).returncode != 0:
+            errors.append('STATE verified application source is not an ancestor of the current checkpoint')
+
+    for key in ('CURRENT_CHECKPOINT_SOURCE', 'CI_SOURCE'):
+        value = values.get(key)
+        if value and re.fullmatch(r'[a-f0-9]{40}', value):
+            if subprocess.run(['git', 'merge-base', '--is-ancestor', value, 'HEAD'],
+                              cwd=root, capture_output=True).returncode != 0:
+                errors.append(f'STATE {key} is not contained in current HEAD')
+
+    for key in ('ACTIVE_MILESTONE', 'CURRENT_PRODUCT_BATCH', 'NEXT_READY',
+                'VALIDATION_STATUS'):
+        if key in values and not values[key].strip():
+            errors.append(f'STATE {key} must not be empty')
+    if values.get('CI_STATUS') not in {'SUCCESS', 'FAILURE', 'PENDING', 'NOT RUN'}:
+        errors.append('STATE CI_STATUS must use SUCCESS/FAILURE/PENDING/NOT RUN')
+
+    outside = before + after
+    stale_patterns = {
+        'Active Milestone': r'(?:\u5f53\u524d|\u5f53\u65f6) Active Milestone',
+        'next READY': r'\u4e0b\u4e00 READY|\u4e0b\u4e00\u6700\u9ad8[^\n]*READY',
+        'Remainder Audit': r'^## Remainder Audit\s*$',
+    }
+    for label, pattern in stale_patterns.items():
+        if re.search(pattern, outside, re.M):
+            errors.append(f'STATE contains historical {label} language outside the authoritative section')
+    return values
+
+
 def verify_file(root, path, expected, errors, missing, required):
     if not path.is_file():
         missing.append(str(path.relative_to(root)))
@@ -1313,6 +1389,7 @@ def main():
         print(json.dumps({'status': 'BLOCKED', 'errors': errors}, indent=2))
         return 1
     state = (ROOT / 'docs/agent/STATE.md').read_text()
+    current_state = check_current_state(ROOT, state, errors)
     if args.static_only:
         names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
         links = check_links(ROOT, sorted(set(names)), errors)
@@ -1330,10 +1407,9 @@ def main():
     fast_forwards = []
     refs = check_snapshot(ROOT, state, errors, fast_forwards)
     # This is the verified application source, not the current documentation commit.
-    matches = re.findall(r'^最新验证应用 source：`([a-f0-9]{40})`', state, re.M)
-    if len(matches) != 1:
+    source = current_state.get('VERIFIED_APPLICATION_SOURCE')
+    if not source:
         raise ValueError('STATE lacks exact verified application source SHA')
-    source = matches[0]
     ancestor = subprocess.run(['git', 'merge-base', '--is-ancestor', source, 'HEAD'], cwd=ROOT).returncode == 0
     if not ancestor:
         errors.append('Verified application source is not in current HEAD ancestry')
