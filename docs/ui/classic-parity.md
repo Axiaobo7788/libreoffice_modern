@@ -3657,6 +3657,28 @@ Restart Location、Page Style、Change page number 和 Help 在 v1 中保持可�
 complex context、官方 toolkit 的完整像素一致性与高级分页参数继续 **PARTIAL / DEFERRED**；完整
 Classic / Writer 不因该对话框闭合而升级。
 
+### Format > Columns... — bounded current-page-style v1（2026-11-17）
+
+固定 Writer 25.8.3.2 的 `menubar.xml` 将 `.uno:FormatColumns` 放在 Format order 18；同版本
+`ColumnDialog` 在普通折叠正文光标处提供 `colsnf`、`applytolb` 与 `autowidth`。产品 source
+`9571ac25ddee9f226ec120db7c885334163852ee` 只接受一个 native apply target、自动宽度和 1–3 栏，
+并把原 Classic `Columns...` 入口连接到 typed Qt dialog。selected text、section、frame、多 target、
+手动 width/spacing 与更高栏数不会被猜测，raw `.uno:FormatColumns` 在 session 层明确拒绝。
+
+worker transaction 以 document epoch、request/intent、native paragraph/caret/selection、Undo/Redo 和
+dialog reopen readback 共同确认结果；native `colsnf` 在栏数变化后动态改变 maximum，值比较因此只比较
+稳定语义，同时仍分别校验每次 native range。真实 workflow 证明 ODF 页布局为 **1→2→1→2**（应用、
+Undo、Redo、保存重开），并覆盖 dirty、readonly、selected-text fail-closed、stale ticket/context、save
+fence、helper kill/restart。生产 QML 覆盖 mouse、keyboard、focus、Accessible、English/zh_CN 与
+DPR1/DPR2；两种 DPR 各 **3/3 PASS**、各 3 张 PNG、`qmlWarnings=[]`。Writer domain exact-source
+**17/17 PASS**，官方 reference **5/5 PASS**。
+
+这些 GUI/Writer PASS 来自提交前同一 working tree 的 test-owned private offscreen bus/XDG/HOME/profile，
+没有 compositor 或 Fcitx，且 owned processes 全部清理。提交后的 exact-source Shared Core Smoke 因当前
+active-host per-run Human authorization gate 在创建任何 owned process 前拒绝，故本 checkpoint 明确为
+**NOT RUN / HUMAN-GATED**，不继承 Manual Break 的 11/11。完整 Columns 对话框、任意 page style、复杂
+context 与 cross-toolkit visual parity 继续 **PARTIAL / REVIEW_PENDING**；完整 Classic / Writer 状态不变。
+
 ### Insert > Formatting Mark > Non-breaking Space — bounded v1（2026-10-20）
 
 官方 Writer 25.8.3.2 menu/accelerator/source 将该入口定义为

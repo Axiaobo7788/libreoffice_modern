@@ -11,36 +11,39 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
-REMAINDER_AUDIT_SOURCE: `7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
+CURRENT_CHECKPOINT_SOURCE: `9571ac25ddee9f226ec120db7c885334163852ee`
+REMAINDER_AUDIT_SOURCE: `9571ac25ddee9f226ec120db7c885334163852ee`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
 CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
-NEXT_READY: `official Format > Columns... bounded source/runtime/dialog contract preflight; implement only if stable state, history, readonly and ODF evidence make the visible workflow READY`
-VALIDATION_STATUS: `Manual Break exact-source DPR1 3/3 + DPR2 3/3 workflow rows and Shared Core Smoke 11/11 PASS; full CTest and native Fcitx NOT RUN`
-CI_SOURCE: `32be06799e9cd8c2137c2e20ae832478a903f857`
+NEXT_READY: `official Format > Watermark... visible-workflow bounded source/runtime preflight; implement only if a stable dialog/state/history/readonly/ODF path exists`
+VALIDATION_STATUS: `Page Columns working-tree real workflow 3/3 plus DPR1/DPR2 each 3/3 PASS; exact-source build, Writer domain 17/17 and reference 5/5 PASS; exact-source Shared Core and full CTest NOT RUN / HUMAN-GATED`
+CI_SOURCE: `7fe8592f59b736388c1e95c189378e9e9861fa21`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`7e0d36c49bfa3bf66abcd70b7aedabe1b96b95de`
-最新验证记录：`.local/manual-break/exact-7e0d36c/verification.json`
+最新验证应用 source：`9571ac25ddee9f226ec120db7c885334163852ee`
+最新验证记录：`.local/page-columns/checkpoint-9571ac2/verification.json`
 
 ### Current Remainder Audit
 
 - bounded architecture maintenance 已完成并保留在 source `dfbb44e` / recovery `ceecd09`；spelling
   transaction domain owners 与唯一 authoritative current-state guard 均已验证，本 checkpoint 未重新改动。
-- 原 `Insert > More Breaks > Manual Break...` 已按 Writer 25.8.3.2 `insertbreak.ui` 结构闭合 bounded
-  dialog v1，且只组合三条既有 typed Page/Line/Column Break workflow。mouse/Return/Space/Tab、焦点、
-  Accessible、中英、readonly、epoch 取消、Undo/Redo、dirty、save/reopen 均走生产 QML；高级参数保持
-  visible disabled。exact source DPR1/DPR2 各 **3/3 workflow PASS**，Shared Core Smoke **11/11 PASS**。
-- private offscreen harness 拥有 bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，未观察宿主 bus，
-  每次均清理全部 owned processes；因此没有把 host zero-interference 或 native IME 冒充 PASS。
-- 当前正式可见面的高价值未闭合项中，Page Number Wizard 受 Header/Footer history blocker 约束，
-  Bullets and Numbering 仍受 preset identity 与 runtime gallery 写入 blocker 约束；`Format > Columns...`
-  是尚无已登记 blocker 的常用 visible entry，下一步先做有界官方 source/runtime contract preflight，
-  只有稳定状态、history、readonly 与 ODF evidence 成立才提升为实现 READY。
+- 原 `Format > Columns...` 已连接 bounded current-page-style equal-width v1：只接受 native 单一 apply
+  target、automatic width 与 1–3 栏；selected text/section/frame/manual width 不猜测。真实 ODF oracle
+  证明 **1→2→1→2** application/Undo/Redo/save-reopen，覆盖 readonly、stale、save fence、helper restart
+  和原 Classic mouse/keyboard/focus/Accessible、中英。working-tree Writer 与 DPR1/DPR2 各 **3/3 PASS**；
+  exact-source build、Writer domain **17/17**、official reference **5/5 PASS**。
+- private offscreen evidence 拥有 bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，未观察宿主 bus，
+  且清理全部 owned processes；host zero-interference 与 native IME 没有被冒充 PASS。提交后 Shared Core
+  因 active-host matching Human gate 在创建进程前拒绝，明确 **NOT RUN / HUMAN-GATED**。
+- 新的正式可见面 inventory 仍受既有 blocker 约束：Page Style/orientation 为 native P0 crash，Title Page
+  依赖 Header/Footer history，Print 为 timeout，Save As picker 为 HUMAN/PARKED，Bullets and Numbering
+  依赖 preset identity 与 gallery isolation。`Format > Watermark...` 是无已登记 blocker 的下一 visible
+  workflow；先做固定 25.8.3.2 source/runtime preflight，只有稳定 state/history/readonly/ODF path 才实现。
 - 当前三个产品瓶颈是：Classic 整体视觉/Human 验收仍未完成；部分正式可见普通入口仍 disabled/partial；
   public LOK 的状态、history 或 lifecycle 缺口阻塞一批已记录 workflow。
-- 独立可执行工作仍存在；下一步从可见 `Format > Columns...` 需求取证，不从隐藏 UNO/LOK 能力清单
-  生成 backlog。Manual Break Task/Feature PASS 不等于完整 Classic / Writer 完成。
+- 独立可执行工作仍存在；下一步从可见 `Format > Watermark...` 需求做 bounded source/runtime 取证，
+  不从隐藏 UNO/LOK 能力清单生成 backlog。Page Columns Task/Feature evidence 不等于完整 Classic /
+  Writer 完成。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -52,7 +55,7 @@ CI_STATUS: `SUCCESS`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `32be06799e9cd8c2137c2e20ae832478a903f857` |
+| origin/main | `7fe8592f59b736388c1e95c189378e9e9861fa21` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -60,11 +63,15 @@ CI_STATUS: `SUCCESS`
 
 ## 最近完整验证的产品 checkpoint
 
-最新验证应用 source `7e0d36c` 新增官方 Manual Break bounded dialog v1；它复用现有 typed
-Page/Line/Column Break，不增加 raw `.uno:InsertBreak` 路径。精确 evidence 见
-`.local/manual-break/exact-7e0d36c/verification.json`，包括 DPR1/DPR2 生产 QML、真实 Writer
-mutation/history/save/readonly、stale document 取消和 Shared Core Smoke。高级分页参数、完整 CTest、
-native Fcitx、host zero-interference 与完整 Classic 视觉验收仍 **PARTIAL / NOT RUN / NOT CLAIMED**。
+最新应用 source `9571ac2` 新增官方 Format > Columns bounded current-page-style v1；它经 typed
+ColumnDialog snapshot/action/readback 路径修改 1–3 个等宽栏，不增加 raw `.uno:FormatColumns` 路径。
+证据索引见 `.local/page-columns/checkpoint-9571ac2/verification.json`。提交前同一产品 working tree 的
+真实 Writer、DPR1/DPR2 已 PASS；提交后 exact-source build/domain/reference PASS。Shared Core、完整
+CTest、native Fcitx、host zero-interference 与完整 Classic 视觉验收仍 **HUMAN-GATED / NOT RUN /
+NOT CLAIMED**，不能用前一 Manual Break checkpoint 的 PASS 替代。
+
+前一应用 source `7e0d36c` 的 Manual Break dialog v1 与 Shared Core 11/11 evidence 继续保留在
+`.local/manual-break/exact-7e0d36c/verification.json`，但不自动传递到 Page Columns source。
 
 此前 architecture maintenance source `dfbb44e` / recovery `ceecd09` 的 spelling domain-owner 与
 state-drift guard evidence 继续保留在 `.local/architecture-maintenance/verification.json`，未被本次产品

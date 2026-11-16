@@ -212,6 +212,11 @@ ticket/context/deadline/result/reset 事务状态从 `DocumentSession` / `LibreO
 domain owners；shared document identity、epoch、dirty/save/history 和 global lifecycle authority 仍由 facade
 拥有。该变更不增加新的 roadmap 功能节点，完整 Spelling/Writer 仍按原节点保持 PARTIAL。
 
+Page Structure 当前增量：source `9571ac2` 闭合当前 page style 的 1–3 个 automatic equal-width
+`Format > Columns...` bounded v1。selected text、section、frame、manual width/spacing 与完整 dialog
+fidelity 继续 PARTIAL；提交后的 Shared Core 受 active-host per-run Human gate 约束而 NOT RUN，不能从
+前一产品 source 继承 PASS。完整 Page Structure、Classic 与 Writer 状态不变。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。
