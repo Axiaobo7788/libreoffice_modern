@@ -207,6 +207,11 @@ flowchart TD
 | Reviewer | [Chrome 实验](chrome-review.md)：有限文字闭环和 2026-10-11 PNG/JSON、四图对照及完整回复读取 VERIFIED；固定长期 Reviewer 的增益/稳定性仍 PARTIAL。2026-10-12 固定 Reviewer 实际四图和一次澄清已完成，新增组合清除格式测试意见与 native no-op 修订；新清除实现二审 NOT RUN，不表示后台运行 |
 | Baseline / Release | 是未来验收目标；Classic 基线不等于全部 Writer 功能，发行依赖与全文/平台条件继续独立保留 |
 
+架构维护 source `dfbb44e` 在不改变 proofreading 产品语义的前提下，将 spelling dialog 的
+ticket/context/deadline/result/reset 事务状态从 `DocumentSession` / `LibreOfficeWorker` 提取为有界
+domain owners；shared document identity、epoch、dirty/save/history 和 global lifecycle authority 仍由 facade
+拥有。该变更不增加新的 roadmap 功能节点，完整 Spelling/Writer 仍按原节点保持 PARTIAL。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。

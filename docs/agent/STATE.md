@@ -11,28 +11,32 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `dfbb44e81d39dc48733a26903c8a38d2fa4307d7`
-REMAINDER_AUDIT_SOURCE: `dfbb44e81d39dc48733a26903c8a38d2fa4307d7`
+CURRENT_CHECKPOINT_SOURCE: `ceecd09572bf763ed29b6ddd2442eb540c25d7b8`
+REMAINDER_AUDIT_SOURCE: `ceecd09572bf763ed29b6ddd2442eb540c25d7b8`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
-CURRENT_PRODUCT_BATCH: `bounded recovery-state and domain-ownership maintenance`
-NEXT_READY: `REINVENTORY_REQUIRED after maintenance; select from the formal visible Classic/Writer surface`
-VALIDATION_STATUS: `maintenance compile and domain contract VERIFIED; GUI spelling workflow NOT RUN / HUMAN-GATED`
+CURRENT_PRODUCT_BATCH: `Classic common insertion-dialog completion after bounded architecture maintenance`
+NEXT_READY: `official Manual Break dialog bounded v1 over the existing typed Page/Line/Column Break workflows`
+VALIDATION_STATUS: `architecture maintenance VERIFIED with private offscreen spelling 9/9 and Shared Core Smoke 11/11; full CTest NOT RUN`
 CI_SOURCE: `710ab2fe1d7b3c25909f85633096df4d9a9a6928`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`7e5b94104252e5ae9352ccfad386ff0330c2ef2f`
-最新验证记录：`.local/classic-help-index-exact-7e5b941/verification.json`
+最新验证应用 source：`dfbb44e81d39dc48733a26903c8a38d2fa4307d7`
+最新验证记录：`.local/architecture-maintenance/verification.json`
 
 ### Current Remainder Audit
 
-- 当前维护已将 spelling dialog 的 ticket/context/deadline/result/reset 事务状态提取到 session/worker
+- 维护已将 spelling dialog 的 ticket/context/deadline/result/reset 事务状态提取到 session/worker
   domain owners；document identity、epoch、dirty/save、history 和 global lifecycle authority 仍在 facade。
-- 应用、helper 和 backend 编译通过；pure `WriterDomainStateTests` **16/16 PASS**；spelling QGui/runtime workflow
-  **NOT RUN / HUMAN-GATED**，因此最近完整验证产品 source 仍为 `7e5b941`。
-- 维护完成后必须重新 inventory 正式 Classic 可见面，不继承历史菜单顺序或 UNO/LOK 能力清单。
+- 应用、helper 和 backend 编译通过；`WriterDomainStateTests` **16/16 PASS**；private offscreen
+  `spelling-safety` **4/4 PASS**、spell/dialog/thesaurus **5/5 PASS**、Shared Core Smoke **11/11 PASS**。
+  harness 拥有 private bus/XDG/HOME/profile，未启动或观察 Fcitx；既有 helper 资源关闭未确认 warning 保留。
+- 重新 inventory 正式 Classic 可见面后，Print/Print Preview、Page Style、Insert Mode、A11y
+  等高显著入口仍有已登记 native blocker；原 `Insert > More Breaks > Manual Break...` 可直接复用三条
+  已验证 typed break workflow，具备当前可见需求、官方 dialog 来源和有界验证路径，为新 READY。
 - 当前三个产品瓶颈是：Classic 整体视觉/Human 验收仍未完成；部分正式可见普通入口仍 disabled/partial；
   public LOK 的状态、history 或 lifecycle 缺口阻塞一批已记录 workflow。
-- 独立可执行工作仍存在；维护 Task Done 不是自治停止条件。
+- 独立可执行工作仍存在；维护已达 hard stop，下一步返回 Manual Break 正式 GUI workflow，
+  不从隐藏 UNO/LOK 能力清单生成 backlog。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -52,17 +56,15 @@ CI_STATUS: `SUCCESS`
 
 ## 最近完整验证的产品 checkpoint
 
-最近完整产品切片是 Classic `Help > LibreOffice Modern Help`：
+最新验证应用 source `dfbb44e` 不新增产品能力；它将已验证 proofreading workflow 的
+feature-local transaction state 从两个 facade 提取到稳定 domain owners。精确 evidence 见
+`.local/architecture-maintenance/verification.json`，包含领域合同、真实 LibreOffice spelling/thesaurus 工作流和
+Shared Core Smoke。完整 CTest、native Fcitx 与 host zero-interference 仍 **NOT RUN / NOT CLAIMED**。
 
-- 固定 Writer 25.8.3.2 `menubar.xml` 保留 `.uno:HelpIndex` 原始 identity 和顺序；Qt 应用层按 UI locale
-  打开对应 Writer 帮助路径，不伪造 raw UNO dispatch。
-- exact source DPR1 / DPR2 各 **3/3 PASS**，各 3 张 PNG，`qmlWarnings=[]`；覆盖英文鼠标、中文键盘、
-  无文档/只读、focus/Accessible、popup 关闭、epoch、dirty、Undo/Redo 和文件 byte identity。
-- evidence 由 private offscreen harness 拥有 bus/XDG/HOME/profile，未启动或观察 Fcitx。首次因输出目录未创建而
-  在进入测试前失败，负证据保留在同一 evidence 目录。
-- 完整 Help 菜单、Classic 视觉一致性与固定 Reviewer/Human 验收仍为 **PARTIAL / REVIEW_PENDING**。
-
-该 source 之后至 `710ab2f` 的 tracked 更改是治理/文档后继；本维护工作树尚未取得当前 source 运行时 PASS。
+最近新增用户能力的产品切片仍是 source `7e5b941` 的 Classic
+`Help > LibreOffice Modern Help`；其 DPR1 / DPR2、中英、只读与文档不变性 evidence 保留在
+`.local/classic-help-index-exact-7e5b941/verification.json`。完整 Help 菜单、Classic 视觉一致性与
+固定 Reviewer/Human 验收继续 **PARTIAL / REVIEW_PENDING**。
 
 ## 仍在生效的负证据、PARKED 与 DEFERRED
 
