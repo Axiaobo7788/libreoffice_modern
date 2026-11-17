@@ -196,7 +196,14 @@ Rectangle {
                 PropertyCommandButton { commandId: "writer.superscript"; uno: ".uno:SuperScript" }
                 PropertyCommandButton { commandId: "writer.subscript"; uno: ".uno:SubScript" }
                 Item { Layout.fillWidth: true }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
                 PropertyCommandButton { commandId: "writer.clearDirectFormatting"; uno: ".uno:ResetAttributes" }
+                Item { Layout.fillWidth: true }
+                PropertyCommandButton { commandId: "writer.increaseFontSize"; uno: ".uno:Grow" }
+                PropertyCommandButton { commandId: "writer.decreaseFontSize"; uno: ".uno:Shrink" }
             }
             PropertySectionHeader {
                 objectName: "classicSidebarParagraphHeader"

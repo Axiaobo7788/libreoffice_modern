@@ -45,6 +45,8 @@ var formatting = {
   ".uno:SuperScript": "superscript",
   ".uno:SubScript": "subscript",
   ".uno:ResetAttributes": "resetattributes",
+  ".uno:Grow": "grow",
+  ".uno:Shrink": "shrink",
   ".uno:Color": "color",
   ".uno:CharBackColor": "charbackcolor",
   ".uno:LeftPara": "leftpara",

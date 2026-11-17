@@ -107,6 +107,26 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_resetattributes.svg"
     },
     {
+      "uno": ".uno:Grow",
+      "mode": "light",
+      "requested": "cmd/sc_grow.svg",
+      "resolved": "cmd/sc_grow.svg",
+      "aliases": [],
+      "sha256": "876ca0b1ef312511dae79b58b7426b3f3383a30943996080c11f02329ceae4d6",
+      "asset": "qml/assets/classic/colibre/light/grow.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_grow.svg"
+    },
+    {
+      "uno": ".uno:Shrink",
+      "mode": "light",
+      "requested": "cmd/sc_shrink.svg",
+      "resolved": "cmd/sc_shrink.svg",
+      "aliases": [],
+      "sha256": "32703e8a81567919d517b87e2db9cd030ce97415ada162a6d25163aad3003098",
+      "asset": "qml/assets/classic/colibre/light/shrink.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_shrink.svg"
+    },
+    {
       "uno": ".uno:Color",
       "mode": "light",
       "requested": "cmd/sc_color.svg",
@@ -367,6 +387,26 @@
       "sha256": "838379459b67e1ec1a27a4e4bae4e713599d14e1bb667996110a8b1587c4c3f0",
       "asset": "qml/assets/classic/colibre/dark/resetattributes.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_resetattributes.svg"
+    },
+    {
+      "uno": ".uno:Grow",
+      "mode": "dark",
+      "requested": "cmd/sc_grow.svg",
+      "resolved": "cmd/sc_grow.svg",
+      "aliases": [],
+      "sha256": "6a00986db0d86096d369064ab4c9bdb5d63f1f0ab79285ff7525b308f82f962b",
+      "asset": "qml/assets/classic/colibre/dark/grow.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_grow.svg"
+    },
+    {
+      "uno": ".uno:Shrink",
+      "mode": "dark",
+      "requested": "cmd/sc_shrink.svg",
+      "resolved": "cmd/sc_shrink.svg",
+      "aliases": [],
+      "sha256": "2d7217b18694d3da9da9743fe62667eb3cbed4ffcfaf518cfac3579bc46d1413",
+      "asset": "qml/assets/classic/colibre/dark/shrink.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_shrink.svg"
     },
     {
       "uno": ".uno:Color",
