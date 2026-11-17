@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `e8f9bc126b8ec7e04d1217e09559fb48aa17cdf2`
-REMAINDER_AUDIT_SOURCE: `e8f9bc126b8ec7e04d1217e09559fb48aa17cdf2`
+CURRENT_CHECKPOINT_SOURCE: `cd904bef8cc9a59ec911f52372a78aa44b0f784f`
+REMAINDER_AUDIT_SOURCE: `cd904bef8cc9a59ec911f52372a78aa44b0f784f`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph + Character direct controls — bounded machine DONE; Font Color now reuses the verified typed workflow and shared Classic picker; overall Properties/Sidebar/Classic remain PARTIAL`
-NEXT_READY: `Correct the visible File > Export... semantic mismatch: first pin the official 25.8.3.2 format-selection interaction, then present the already verified PDF/EPUB/HTML typed exports as an honest bounded choice instead of silently treating generic Export... as HTML-only; do not claim the complete native export catalogue`
-VALIDATION_STATUS: `product b144e10 exact application/test build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11, each DPR run produced 6 controlled PNGs with qmlWarnings=[] and representative ready/formatted/touch-zh images were inspected. test source e8f9bc1 keeps the official Formatting manifest at 27 entries and stabilizes the exact Quick Styles ListView; registered non-native CTest was 36/37 with only the pre-existing Qt Quick Save As picker failure, and the exact full Design Lab was 219 PASS / 1 same known FAIL / 1 expected Full Screen SKIP. QML lint exited 0 with existing warnings only. Every private offscreen run owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
-CI_SOURCE: `87f359a2dfda7c0c1e0acd49579646d6a30af840`
+CURRENT_PRODUCT_BATCH: `File > Export... bounded generic PDF/EPUB picker — machine DONE; complete native export catalogue/options and whole Classic/Writer remain PARTIAL`
+NEXT_READY: `Re-inventory the visible production Classic surface after the Generic Export checkpoint; prioritize the next common-path disabled or partial entry with an official 25.8.3.2 source, an authoritative typed implementation path and a bounded runtime gate. Do not continue from UNO/LOK inventory alone.`
+VALIDATION_STATUS: `product/runtime source cd904be exact application/test build PASS; fixed 25.8.3.2 guisaveas.cxx confirms Export... is an export-only chooser. Exact DPR1 3/3 and DPR2 3/3 each produced six controlled PNGs; actual PDF %PDF and EPUB ZIP/PK oracles, dirty PDF, readonly EPUB, current identity/history, stale epoch, English/zh_CN title/filter/accept label, mouse/keyboard/focus/Accessible passed. Shared Core Smoke 11/11 passed. The first exact DPR1 run failed at QML load because FileDialog.width is not a Qt 6.11 public property; source cd904be removed that invalid customization and retained the failure evidence. The Qt fallback still truncates the long English PDF filter and keeps platform-owned location/Cancel strings in the host locale; these are DEFERRED P2, not hidden as PASS. Full CTest was NOT RUN for this bounded Feature; the latest registered non-native baseline remains 36/37 with only the pre-existing Qt Quick Save As picker failure. Every private run owned DBus/XDG/HOME/profile, started no Fcitx, cleaned owned processes and did not observe the host bus. Native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
+CI_SOURCE: `221f6f0a315a773a2c9e06e67ea52797f3402b3c`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b144e107cc0b2cd995213cb8e5756abb8643aa34`
+最新验证应用 source：`cd904bef8cc9a59ec911f52372a78aa44b0f784f`
 
-最新验证记录：`.local/classic-properties-font-color-checkpoint/verification.json`
+最新验证记录：`.local/generic-export-cd904be-checkpoint/verification.json`；DPR1/DPR2 分别在
+`.local/classic-generic-export-cd904be-dpr1/` 与 `.local/classic-generic-export-cd904be-dpr2/`。
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -70,14 +71,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   page grouping/count 与 navigation，而当前 typed Find All 只有 aggregate count/bounds，故也 **PARKED**，
   不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
   增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
-- Strategic Review：本 Product Batch 真正增加了 Properties 中的 Paragraph/Character 普通直接操作，
-  但底层 Writer 能力未新增，Font Color 后继续堆 Sidebar 小按钮的收益已低于新的可见工作流。当前三个产品瓶颈仍是：
-  Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；public LOK 的
-  state/history/lifecycle 缺口。新的 GUI-first inventory 排除已有明确 blocker 的 Highlighting、Print Preview、
-  Insert Mode 与 Accessibility Check 后，把 `File > Export...` 的 visible semantic mismatch 提升为下一 READY：
-  当前官方通用标签直接进入 HTML-only picker，而 PDF/EPUB/HTML 三条 typed export 已分别具备真实验证基础。
-  下一步先固定官方 format-selection 结构，再实现诚实的 bounded chooser；不能冒充完整 native export catalogue。
-  Classic / Writer 仍 **PARTIAL**，routine Reviewer 继续 **REVIEW_DEFERRED**。
+- Strategic Review：Generic Export 修正了普通 File 菜单中可见的语义错误：官方通用入口不再暗中等同于
+  HTML-only picker，并只暴露已有 typed/runtime 证据的 PDF/EPUB。完整 filter catalogue/options、Markdown、
+  selection-only export 及平台 fallback locale/长标签仍未完成。当前三个产品瓶颈仍是 Classic 整体视觉/Human
+  验收、正式可见普通入口中的 disabled/partial workflow、public LOK 的 state/history/lifecycle 缺口。
+  当前 Feature 已达到 bounded machine v1；下一步必须从正式 production surface 重新 inventory，而不是沿
+  Export 相邻格式或 UNO/LOK 清单继续。Classic / Writer 仍 **PARTIAL**，routine Reviewer 继续
+  **REVIEW_DEFERRED**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -89,7 +89,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `87f359a2dfda7c0c1e0acd49579646d6a30af840` |
+| origin/main | `221f6f0a315a773a2c9e06e67ea52797f3402b3c` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

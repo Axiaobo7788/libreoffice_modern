@@ -3610,6 +3610,24 @@ native Fcitx、A11y 与 compiled smoke 全部通过。ignored evidence 索引：
 `f4c33d2983f1ce496f39ac831e2a8c0530ae6d5a165bdf0b16eee228a782c7b4`）。advanced filters、外链资源
 打包、任意 web fidelity、remote/加密/签名、TOCTOU 与 power-loss atomicity 继续 **PARTIAL / NOT VERIFIED**。
 
+### Generic Export format picker — bounded v1（2026-11-18）
+
+产品 source `eb3891c` 把上一节遗留的 HTML-only presentation 修正为一个有界通用导出 picker；运行时
+修复 source `cd904be` 又在真实 QML 加载发现 `FileDialog.width` 不是 Qt 6.11 公共属性后移除该定制，保留
+首次启动失败负证据。固定 tag `libreoffice-25.8.3.2` 的 `sfx2/source/doc/guisaveas.cxx` 证明
+`.uno:ExportTo` 使用 `EXPORT_REQUESTED`、`FileDialogFlags::Export` 与 export-only filter list，而不是
+HTML 专用入口。当前 picker 只列出已有 typed/backend 证据的 PDF 与 EPUB；Markdown 尚无产品 backend，
+diagnostic XML 不属于普通用户格式，HTML typed backend 继续保留但不再冒充官方 generic Export。
+
+真实 Classic File > Export... mouse entry、直接 Registry trigger、cancel/focus、dirty PDF、readonly EPUB、
+epoch 关闭旧 picker、filter/suffix 绑定、English/zh_CN title/filter/accept button 与 Accessible name 均在
+exact source `cd904be` 验证。DPR1/DPR2 各 **3/3 PASS**、各六张 1440×900 / 2880×1800 PNG；PDF `%PDF`
+和 EPUB `PK` 独立文件 oracle 通过，current document identity、dirty/history 与 readonly source bytes 不变；
+Shared Core Smoke **11/11 PASS**。首次 exact DPR1 因无效 public property 在 QML load 失败，修复后才通过，
+该失败不因终态 PASS 被删除。Qt fallback 的英文长 filter 截断、English app 下系统位置/Cancel 文本仍随宿主
+Qt locale、完整 export filter catalogue/options、selection-only export 与 Human/Reviewer fidelity 继续
+**PARTIAL / DEFERRED / REVIEW_DEFERRED**；本 v1 不代表完整 LibreOffice Export dialog。
+
 ### File > Reload typed contract preflight（2026-10-19）
 
 官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::ExecReload_Impl` 对 API request 不显示 dirty discard
