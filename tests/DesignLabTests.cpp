@@ -1539,7 +1539,7 @@ private slots:
     // A menu action is deferred until the popup has restored focus. A new
     // document opened in that interval must invalidate the captured epoch and
     // context rather than receiving the old Quick Style.
-    openStyleEntry(".uno:TitleParaStyle", entry);
+    openStyleEntry(".uno:TitleParaStyle", entry, menuList);
     const auto staleTarget = entry->property("modelData");
     const auto requestsBeforeStale = paragraphRequested.size();
     QVERIFY(QMetaObject::invokeMethod(
@@ -1548,12 +1548,11 @@ private slots:
         fixtureDir.filePath("readonly styles.odt")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QCOMPARE(paragraphRequested.size(), requestsBeforeStale);
-    openStyleEntry(".uno:TitleParaStyle", entry);
+    openStyleEntry(".uno:TitleParaStyle", entry, menuList);
     QVERIFY(!entry->isEnabled());
     entryAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(entryAccessible && entryAccessible->state().disabled);
     capture("classic-quick-styles-readonly");
-    menuList = findItem("classicMenuEntries");
     QVERIFY(menuList);
     menuList->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Escape);
