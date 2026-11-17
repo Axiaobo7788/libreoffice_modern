@@ -54,6 +54,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
             "XDG_CURRENT_DESKTOP": "KDE",
             "XDG_RUNTIME_DIR": "/run/user/1000",
             "LM_GUI_TEST_HUMAN_AUTHORIZED": "1",
+            "LM_GUI_TEST_HUMAN_AUTH_SCOPE": "private-gui-batch",
             "LM_INPUT_TRACE": "not-opted-in",
         }
         before = dict(host)
@@ -78,6 +79,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertNotIn("XDG_CURRENT_DESKTOP", environment)
         self.assertNotIn("LM_INPUT_TRACE", environment)
         self.assertNotIn("LM_GUI_TEST_HUMAN_AUTHORIZED", environment)
+        self.assertNotIn("LM_GUI_TEST_HUMAN_AUTH_SCOPE", environment)
         self.assertEqual(environment["HOME"], str(root / "home"))
         self.assertEqual(environment["XDG_RUNTIME_DIR"], str(root / "runtime"))
         self.assertEqual(environment["LM_LO_RUNTIME"], "/opt/test-runtime")
@@ -109,7 +111,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertNotIn("GTK_IM_MODULE", environment)
         self.assertNotIn("IBUS_ADDRESS", environment)
 
-    def test_active_host_gui_requires_double_authorization(self):
+    def test_active_host_private_gui_accepts_bounded_batch_scope(self):
         host = {
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
             "WAYLAND_DISPLAY": "wayland-0",
@@ -127,8 +129,17 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertIn(launcher.HOST_GUI_AUTHORIZATION_ENV, error)
 
         host[launcher.HOST_GUI_AUTHORIZATION_ENV] = "1"
+        error = launcher.gui_execution_authorization_error(
+            "offscreen", True, host
+        )
+        self.assertIn(launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV, error)
+
+        host[launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV] = launcher.PRIVATE_GUI_BATCH_SCOPE
         self.assertIsNone(launcher.gui_execution_authorization_error(
             "offscreen", True, host
+        ))
+        self.assertIsNone(launcher.gui_execution_authorization_error(
+            "gui-only", True, host
         ))
 
     def test_headless_non_native_mode_needs_no_human_authorization(self):
@@ -155,7 +166,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertEqual(result, 125)
         self.assertIn("GUI test execution refused", stderr.getvalue())
 
-    def test_native_mode_always_requires_double_authorization(self):
+    def test_native_mode_always_requires_single_run_scope(self):
         self.assertIn(
             "--human-authorized-active-host",
             launcher.gui_execution_authorization_error(
@@ -168,9 +179,22 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
                 "with-fcitx", True, {"PATH": "/usr/bin", "CI": "1"}
             ),
         )
+        batch_host = {
+            launcher.HOST_GUI_AUTHORIZATION_ENV: "1",
+            launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV: launcher.PRIVATE_GUI_BATCH_SCOPE,
+        }
+        self.assertIn(
+            launcher.SINGLE_RUN_SCOPE,
+            launcher.gui_execution_authorization_error(
+                "with-fcitx", True, batch_host
+            ),
+        )
+        single_host = {
+            launcher.HOST_GUI_AUTHORIZATION_ENV: "1",
+            launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV: launcher.SINGLE_RUN_SCOPE,
+        }
         self.assertIsNone(launcher.gui_execution_authorization_error(
-            "with-fcitx", True,
-            {launcher.HOST_GUI_AUTHORIZATION_ENV: "1"},
+            "with-fcitx", True, single_host
         ))
 
     def test_native_mode_disables_desktop_frontends(self):
@@ -248,7 +272,10 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
                 env={
                     key: value for key, value in os.environ.items()
                     if key not in launcher.ACTIVE_HOST_GUI_KEYS
-                    and key != launcher.HOST_GUI_AUTHORIZATION_ENV
+                    and key not in {
+                        launcher.HOST_GUI_AUTHORIZATION_ENV,
+                        launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV,
+                    }
                 },
             )
             owned: list[tuple[int, int, str]] = []
