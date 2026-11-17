@@ -4290,3 +4290,38 @@ visual children，因此明确失败；测试修正为从 `window->contentItem()
 也没有访问宿主 session bus；这不扩大为 host zero-interference 实测声明。完整 CTest、Human/
 固定 Reviewer 主观验收、Normal View / Web View 与整体 Classic 仍
 **NOT RUN / REVIEW_DEFERRED / PARTIAL**。
+
+## Properties Sidebar Paragraph direct controls — bounded machine v1 — 2026-11-18
+
+Writer 25.8.3.2 `svx/uiconfig/ui/sidebarparagraph.ui` 与 `Sidebar.xcu` 固定了 Properties deck 中
+Paragraph panel 的 alignment、direction、spacing、indent 与 list 分组。产品 source
+`d01c3ffc6709ec766712627475d80fa51ef52183` 在既有 alignment/list controls 旁加入 LTR/RTL、
+paragraph spacing increase/decrease 与 indent increase/decrease；它们全部复用已验证的
+Command Registry/native state，不新增 raw UNO、命令身份或 document semantics。indent controls 仍服从
+既有 list-context authority，普通段落下 disabled 不被包装成能力。
+
+exact-source private-offscreen Properties workflow 在 DPR1 / DPR2 各 **3/3 PASS**、各生成 6 张受控
+PNG；相邻 collapsed rail 与 Sidebar menu mouse/keyboard 为 **5/5 PASS**，Shared Core Smoke 为
+**11/11 PASS**。ready、Touch zh_CN 与 formatted 代表图已实际查看，新增控件未裁剪，真实 checked/
+disabled state 可见；两次 DPR 报告均为 `qmlWarnings=[]`。验证覆盖 mouse、focus、Accessible、readonly、
+dirty/history、save/reopen 与既有 helper lifecycle，private run 拥有 bus/XDG/HOME/profile、没有启动
+compositor 或 Fcitx，也没有观察宿主 bus。完整 Paragraph/Properties/Sidebar 与 Human/Reviewer 视觉验收
+继续 **PARTIAL / REVIEW_DEFERRED**。
+
+## Visible-surface preflight boundaries — 2026-11-18
+
+`View > Show Boundaries` 的固定 runtime native preflight 在初始查询与一次 dispatch 后都得到空 state；
+negative evidence 保存在 `.local/show-boundaries-preflight.txt` 与
+`.local/show-boundaries-preflight-after-dispatch.txt`。没有 authoritative checked state 时，最后点击或
+action receipt 不能成为产品状态，故入口继续 **PARKED**。
+
+官方 `Sidebar.xcu`、`sidebarquickfind.ui` 与 `QuickFindPanel.cxx` 表明 Quick Find deck 至少需要 query、
+options、逐项 result identity/snippet、page grouping/count、selection 与 navigation。当前 typed Find All
+只返回 aggregate count/bounds，无法建立真实 result list 或导航，因此该 deck **PARKED**；既有 Find Bar
+继续是真实工作流，但不能冒充完整 Quick Find deck。
+
+Properties Sidebar Line Spacing popup 的两次有界实现尝试分别因测试无法发现 Popup children、以及真实
+点击后 popup 未保持 visible 而失败；负证据保存在
+`.local/classic-properties-paragraph-line-spacing/targeted.txt` 与
+`.local/classic-properties-paragraph-line-spacing-2/targeted.txt`。该未验证增量已完整回退并标记
+**DEFERRED**；Formatting toolbar/menu 中已有的真实 1 / 1.5 / 2 Line Spacing 工作流不受影响。

@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
-REMAINDER_AUDIT_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
+CURRENT_CHECKPOINT_SOURCE: `d01c3ffc6709ec766712627475d80fa51ef52183`
+REMAINDER_AUDIT_SOURCE: `d01c3ffc6709ec766712627475d80fa51ef52183`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Zoom completion — Entire Page + Optimal bounded machine Feature DONE; overall Classic PARTIAL`
-NEXT_READY: `Run a bounded official-source/native-state preflight for the visible View > Show Boundaries entry; promote only if authoritative checked state and a guarded viewport-only action exist, otherwise PARKED and re-inventory the visible production surface`
-VALIDATION_STATUS: `0ad74c2 application build/qmllint PASS; Input 3/3, production Optimal/Whole Page DPR1 3/3 and DPR2 3/3, adjacent Design 3/3, Shared Core Smoke 11/11; registered non-native-IME CTest 36/37 QUALIFIED with only the known unrelated Save As Design Lab failure (internal 219 PASS / 1 FAIL / 1 SKIP). Private GUI runs owned DBus/KWin/XDG/HOME/profile, started no Fcitx, cleaned all owned processes and did not address the host bus. Human/Reviewer visual acceptance and host zero-interference are not claimed.`
-CI_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
-CI_STATUS: `SUCCESS`
+CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph direct controls — bounded machine v1 DONE; overall Sidebar and Classic PARTIAL`
+NEXT_READY: `Use the pinned official Character Properties panel structure and already verified Registry/native contracts to add the smallest non-popup Character direct-control slice (superscript/subscript and, only if the official source confirms its placement, clear direct formatting); do not add backend commands or infer selection state`
+VALIDATION_STATUS: `d01c3ff application build and translation build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, adjacent Sidebar 5/5, Shared Core Smoke 11/11; each DPR run produced 6 controlled PNGs with qmlWarnings=[] and representative ready/touch-zh/formatted images were inspected. Private offscreen runs owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Full CTest, native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
+CI_SOURCE: `e53fbf87557d89f16d4bdd6ab0cb45eafef1a0e4`
+CI_STATUS: `PENDING`
 
-最新验证应用 source：`0ad74c2eedd2b806fecd30f7216517e589c80d00`
+最新验证应用 source：`d01c3ffc6709ec766712627475d80fa51ef52183`
 
-最新验证记录：`.local/optimal-zoom-checkpoint/verification.json`
+最新验证记录：`.local/classic-properties-paragraph-checkpoint/verification.json`
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -34,9 +34,9 @@ Whole Page 产品增量来自
 `.local/isolated-gui/optimal-zoom-dpr2-exact/20261118-002154-e8e8d17cca/` 与
 `.local/optimal-zoom-core-smoke-0ad74c2/report.json`。
 
-`View > Zoom` 的 Entire Page 现按当前 physical page width/height 适配；Optimal 按当前页 ruler
-text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Accessible、readonly、dirty/history
-均有生产路径证据；readonly LOK 不提供 ruler 时 Optimal fail closed，不复用旧文档几何。
+Properties deck 的 Paragraph 组现在除既有 alignment/list 外，还复用真实 Registry/native 状态显示
+LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没有新增 raw UNO、Registry identity
+或 document semantics。indent 仍严格服从既有 list-context availability，不把普通段落的 disabled 状态伪装为能力。
 
 ### Current Remainder Audit
 
@@ -47,10 +47,10 @@ text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Access
 - `Format > Align Text` Product Batch 已 push 到 `df9e94b` 且 exact-head hosted Static quality
   **SUCCESS**。Human 已将日常 Product Batch/Milestone review 延期到可信接近约 90% 成熟度的集中复核，
   因此当前 routine Reviewer 状态为 **REVIEW_DEFERRED**，不冒充 Human acceptance。
-- Whole Page + Optimal Zoom Product Batch 已在 `0ad74c2` 达到 machine Feature Done：官方入口和
-  dialog、mouse/keyboard/focus/Accessible、readonly、dirty/history、当前 physical page/ruler 几何与
-  DPR1/2 均有生产证据；Shared Core Smoke **11/11 PASS**。首次错误期待 `Optimal View` Accessible
-  label，以及错误要求 read-only LOK 必须发布 ruler state 的失败记录继续保留。
+- Properties Sidebar Paragraph direct-controls slice 已在 `d01c3ff` 达到 bounded machine v1：官方
+  `sidebarparagraph.ui` 分组、真实 Registry/native state、mouse/focus/Accessible、readonly、dirty/history、
+  save/reopen、DPR1/2 与实图均有生产证据；Shared Core Smoke **11/11 PASS**。这只是已有真实命令的第二
+  presentation surface，不扩大为完整 Paragraph、Properties deck 或 Sidebar 完成。
 - `Normal View / Web View` 预检已 **PARKED**：pinned runtime 不发布初始 `.uno:PrintLayout` state，
   dispatch 后 `.uno:BrowseView` state 仍为空；证据在 `.local/normal-web-view-preflight/`。`Show
   Whitespace` 同样在 initial/dispatch 后都无 state，证据在 `.local/show-whitespace-preflight/`。
@@ -58,11 +58,15 @@ text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Access
 - `Format > Watermark...` 仍 **PARKED**：Core `SetWatermark()` 修改全部 page styles，但未建立可信
   Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
   identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
+- `View > Show Boundaries` preflight 已 **PARKED**：initial 与 dispatch 后都没有 authoritative state；证据
+  在 `.local/show-boundaries-preflight*.txt`。官方 Quick Find deck 需要 query/options、逐项 result identity、
+  page grouping/count 与 navigation，而当前 typed Find All 只有 aggregate count/bounds，故也 **PARKED**，
+  不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
+  增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
 - 当前三个产品瓶颈仍是：Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；
-  public LOK 的状态/history/lifecycle 缺口。Remainder inventory 已排除刚完成 Zoom、已连接 Formatting
-  Marks，以及刚 PARKED 的 Normal/Web 和 Show Whitespace；下一项选择同一正式可见 View surface 的
-  `Show Boundaries` 有界 preflight。若 pinned runtime 无 authoritative checked state，立即 PARKED 并重新
-  inventory，不横向扫描 UNO。Classic / Writer 仍 **PARTIAL**。
+  public LOK 的状态/history/lifecycle 缺口。新的 visible-surface inventory 选择 Properties Character 已有
+  native-backed direct controls 为下一 READY：先由 pinned 官方 panel source 固定结构，只复用已验证命令，
+  不新增后台能力或弹出层。Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -74,7 +78,7 @@ text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Access
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `57191078d623f31ba1ef8ec0c14d51d27786b473` |
+| origin/main | `e53fbf87557d89f16d4bdd6ab0cb45eafef1a0e4` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -82,10 +86,10 @@ text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Access
 
 ## 最近完整验证的产品 checkpoint
 
-最新应用 source `0ad74c2` 包含 Whole Page 与 Optimal 两个生产 Zoom 入口。应用 build/qmllint、
-Input **3/3**、生产 DPR1/DPR2 各 **3/3**、相邻 Design **3/3**、Shared Core **11/11** 已通过；
-qml lint 仅保留已有 unresolved-import/unqualified warnings。registered non-native-IME CTest 为
-**36/37 QUALIFIED**，唯一失败是既有 Save As picker；远端 exact-head CI 仍待本 checkpoint 完成。
+最新应用 source `d01c3ff` 扩展真实 Classic Properties Paragraph direct-control surface。应用/translation
+build、DPR1/DPR2 各 **3/3**、相邻 Sidebar **5/5**、Shared Core **11/11** 已通过；qml lint 仅保留已有
+unresolved-import/unqualified warnings，运行 evidence 的 `qmlWarnings=[]`。完整 CTest 没有为这个 bounded
+presentation slice 重跑；远端 exact-head CI 仍待本 checkpoint 完成。
 native Fcitx、host zero-interference 与 Human/Reviewer 主观视觉
 验收继续 **NOT RUN / NOT CLAIMED / REVIEW_DEFERRED**。
 首次 production-menu 运行失败、早先 DesignLabTests 编译内存压力与 native helper shutdown warning
@@ -114,6 +118,9 @@ checkpoint 覆盖或重跑。
 | --- | --- | --- |
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
+| PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
+| PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |
+| DEFERRED | Properties Sidebar Line Spacing popup | 两次真实 QML 点击尝试分别未找到 popup children、随后 popup 未保持 visible；增量已回退。现有 toolbar/menu Line Spacing 继续可用；在收益高于新的 direct-control 能力且能闭合 popup lifecycle 时恢复 |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | 当前 source 与无本批改动的基线都无法读回 Ctrl+C；在可控 clipboard owner/compositor 中定位后恢复 |
