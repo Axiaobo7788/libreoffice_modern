@@ -5,17 +5,21 @@ PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored 
 状态日期：**2026-11-17**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
-QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 Human 单次授权门禁；缺失授权时记为
-`NOT RUN / HUMAN-GATED`，不回退到宿主 Fcitx。
+Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
+跨 Task、Feature 和 Product Batch 自主运行，不因 checkpoint 自动失效。native `--with-fcitx`、宿主窗口/
+session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；隔离异常必须 fail closed，不回退到宿主环境。
+
+Human 当前方向（2026-11-17）：日常 Product Batch Reviewer/Human 复核延期，持续 GUI-first 自治推进；在 remainder
+audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。该百分比只是复核时机，不是可由 Feature 数量机械凑出的完成度 oracle。
 
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
 CURRENT_CHECKPOINT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
 REMAINDER_AUDIT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
-ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
+ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic visible disabled-workflow completion — View > Page Layout (IMPLEMENTED / GUI VALIDATION PENDING)`
-NEXT_READY: `With a fresh Human private-gui-batch lease, run the compiled classicPageLayoutMenuWorkflow plus adjacent view-layout, DPR and Shared Core gates; do not push or claim Feature Done before the real production menu path passes`
+NEXT_READY: `Use the active Human private-gui-autonomy lease to run classicPageLayoutMenuWorkflow plus adjacent view-layout, DPR and Shared Core gates; do not push or claim Feature Done before the real production menu path passes`
 VALIDATION_STATUS: `df2d261 builds libreoffice-modern and validation-tests with -j1; QML AOT/qmllint and source privacy PASS; QGui runtime NOT RUN / HUMAN-GATED. Existing guiless ViewLayout/history domain contracts PASS 4/4. The abandoned DesignLabTests.cpp compile path reached ~3.1 GiB RSS and was terminated before OOM; the new regression now resides in the smaller ValidationTests suite.`
 CI_SOURCE: `df9e94bbab5a3fda39d10c62093576396df42f34`
 CI_STATUS: `SUCCESS`
@@ -27,16 +31,17 @@ authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改�
 
 当前未验证产品实现 `df2d261` 将官方 `View > Page Layout` 的 Single Page per Row、Multiple Pages
 per Row、Book View 三个 radio 项连接到已有 typed/native view-layout contract；实际菜单 mouse/keyboard/
-focus/Accessible、readonly 与 DPR 证据仍等待新的 Human `private-gui-batch` lease，不能继承前一批授权或 PASS。
+focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-autonomy` lease 运行，不能继承前一 source 的 PASS。
 
 ### Current Remainder Audit
 
-- 前一 `private-gui-batch` lease 随 Align Text Product Batch checkpoint 结束而到期，不能自动续用。
-  launcher 的 private bus/XDG/HOME/profile/KWin/Fcitx fail-closed 边界不变；本批未启动任何 QGui、
-  session bus、compositor 或 Fcitx。
+- Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
+  可跨 Task、Feature、Product Batch 和 checkpoint 继续；launcher 对 token/scope/active-host 仍 fail closed，
+  `--with-fcitx` 仍只接受 Human `single-run` scope，宿主窗口/session bus/Fcitx 仍不在自治范围。历史
+  host-interference 负证据继续保留，不因持续 lease 被改写。
 - `Format > Align Text` Product Batch 已 push 到 `df9e94b` 且 exact-head hosted Static quality
-  **SUCCESS**。固定 Reviewer 对话实际可达，但输入框已有 Human 未发送的三份附件草稿；未修改草稿，
-  本批 Reviewer 状态为 **REVIEW_PENDING**。
+  **SUCCESS**。Human 已将日常 Product Batch/Milestone review 延期到可信接近约 90% 成熟度的集中复核，
+  因此当前 routine Reviewer 状态为 **REVIEW_DEFERRED**，不冒充 Human acceptance。
 - GUI-first inventory 选出官方可见但 disabled 的 `View > Page Layout` 三项：已有状态栏/Zoom dialog
   typed/native contract 提供 state、epoch/ticket、geometry、readonly、dirty/history 和 restart 防线。
   `df2d261` 只连接原 Classic 入口，没有新增 raw UNO、猜测参数或改变命令顺序。
@@ -50,8 +55,8 @@ focus/Accessible、readonly 与 DPR 证据仍等待新的 Human `private-gui-bat
   Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
   identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
 - 当前三个产品瓶颈仍是：Classic 整体视觉/Human验收；正式可见普通入口中的 disabled/partial workflow；
-  public LOK 的状态/history/lifecycle 缺口。下一机器路径是完成 Page Layout 的私有 GUI 运行验证；等待
-  Human lease 时不允许堆叠更多未经 GUI 验证的 shared-QML Feature。Classic / Writer 仍 **PARTIAL**。
+  public LOK 的状态/history/lifecycle 缺口。下一机器路径是使用持续 autonomy lease 完成 Page Layout 的
+  私有 GUI 运行验证，随后继续可见产品面 inventory。Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
