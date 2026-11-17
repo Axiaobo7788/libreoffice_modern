@@ -238,12 +238,19 @@ Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference an
 former zero-interference acceptance claim. Machine equality cannot detect transient routing,
 candidate or input-context disruption during a run. Until a Human repeats the bounded concurrent
 diagnostic and reports success, **HOST ZERO INTERFERENCE = NOT VERIFIED / HUMAN REPRODUCED FAILURE**.
-The Human reported interference again on 2026-10-23 after private-offscreen validation. The
-launcher now refuses every GUI mode before creating any child when it inherits active desktop
-signals, unless `LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS=ON` was configured and the same invocation has
-`LM_GUI_TEST_HUMAN_AUTHORIZED=1`; native Fcitx always requires both. Automation MUST NOT grant that
-authorization to itself. This execution lease is separate from, and weaker than, the owned-resource
-isolation proof.
+The Human reported interference again on 2026-10-23 after private-offscreen validation. That
+negative evidence remains valid: an active desktop still requires explicit Human coordination before
+the launcher creates any owned GUI resource. `LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS=ON` remains the
+configure-time gate and `LM_GUI_TEST_HUMAN_AUTHORIZED=1` remains the execution token. The matching
+`LM_GUI_TEST_HUMAN_AUTH_SCOPE` now distinguishes authorization lifetime: `private-gui-batch` may
+cover repeated test-owned `--offscreen` and `--gui-only` runs only inside one Human-named bounded
+Feature/Product Batch, while `single-run` authorizes one invocation and is mandatory for
+`--with-fcitx`. A batch scope MUST NOT be carried into later READY work, and automation MUST NOT
+create, broaden, renew or reinterpret a Human lease. The scope value is recorded in isolation
+evidence but, like the authorization token, is not forwarded to the test child. This execution lease
+is separate from, and weaker than, the owned-resource isolation proof. A future Human concurrent
+revalidation may justify further relaxing private offscreen coordination, but this policy change does
+not claim `HOST ZERO INTERFERENCE`.
 `CurrentInputMethod` is user-controlled shared desktop state and was observed changing during a
 separate read-only sample with no test launcher. It remains recorded in a timeline, but a change is
 not causally attributed to the test. Service owner/PID/start-time and owned socket boundaries remain
