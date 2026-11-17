@@ -193,9 +193,16 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 2
+                LmClassicColorPicker {
+                    objectName: "classicSidebar-writer.fontColor"
+                    objectNamePrefix: "classicSidebar-"
+                    entry: ({ label: qsTranslate("CommandLabels", "Font Color") })
+                    command: commandRegistry.get("writer.fontColor")
+                    onCompleted: root.formattingCompleted()
+                }
+                Item { Layout.fillWidth: true }
                 PropertyCommandButton { commandId: "writer.superscript"; uno: ".uno:SuperScript" }
                 PropertyCommandButton { commandId: "writer.subscript"; uno: ".uno:SubScript" }
-                Item { Layout.fillWidth: true }
             }
             RowLayout {
                 Layout.fillWidth: true

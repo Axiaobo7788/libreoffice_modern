@@ -7,6 +7,7 @@ LmButton {
     id: root
     required property QtObject command
     required property var entry
+    property string objectNamePrefix
     readonly property alias popup: choices
     readonly property int paletteCount: Palette.entries.length
     readonly property string selectedColor: command && !command.indeterminate ? command.value : ""
@@ -81,7 +82,7 @@ LmButton {
 
     LmPopover {
         id: choices
-        objectName: "fontColorPopup"
+        objectName: root.objectNamePrefix + "fontColorPopup"
         property bool accepted: false
         x: 0
         y: root.height + LmTheme.spacing
@@ -103,7 +104,7 @@ LmButton {
                 delegate: LmButton {
                     required property var modelData
                     required property int index
-                    objectName: "fontColorSwatch-" + index
+                    objectName: root.objectNamePrefix + "fontColorSwatch-" + index
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 22
                     padding: 2

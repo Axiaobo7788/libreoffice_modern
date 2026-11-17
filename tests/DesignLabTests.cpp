@@ -977,6 +977,7 @@ private slots:
     auto *family = findItem("classicSidebarFontFamily");
     auto *size = findItem("classicSidebarFontSize");
     auto *bold = findItem("classicSidebar-writer.bold");
+    auto *fontColor = findItem("classicSidebar-writer.fontColor");
     auto *superscript = findItem("classicSidebar-writer.superscript");
     auto *subscript = findItem("classicSidebar-writer.subscript");
     auto *clearDirectFormatting =
@@ -997,7 +998,7 @@ private slots:
     auto *indentDecrease = findItem("classicSidebar-writer.indentDecrease");
     auto *spacingLabel = findItem("classicSidebarSpacingLabel");
     auto *indentLabel = findItem("classicSidebarIndentLabel");
-    QVERIFY(family && size && bold && superscript && subscript &&
+    QVERIFY(family && size && bold && fontColor && superscript && subscript &&
             clearDirectFormatting && increaseFontSize && decreaseFontSize &&
             center && bullets && directionLtr && directionRtl &&
             spacingIncrease && spacingDecrease && indentIncrease &&
@@ -1005,6 +1006,7 @@ private slots:
     QTRY_VERIFY(family->isVisible() && family->isEnabled() &&
                 size->isVisible() && size->isEnabled() &&
                 bold->isVisible() && bold->isEnabled() &&
+                fontColor->isVisible() && fontColor->isEnabled() &&
                 superscript->isVisible() && superscript->isEnabled() &&
                 subscript->isVisible() && subscript->isEnabled() &&
                 clearDirectFormatting->isVisible() &&
@@ -1021,6 +1023,8 @@ private slots:
                 indentDecrease->isVisible());
     QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     auto *boldAccessible = QAccessible::queryAccessibleInterface(bold);
+    auto *fontColorAccessible =
+        QAccessible::queryAccessibleInterface(fontColor);
     auto *superscriptAccessible =
         QAccessible::queryAccessibleInterface(superscript);
     auto *subscriptAccessible = QAccessible::queryAccessibleInterface(subscript);
@@ -1032,10 +1036,13 @@ private slots:
         QAccessible::queryAccessibleInterface(decreaseFontSize);
     auto *familyAccessible = QAccessible::queryAccessibleInterface(family);
     auto *sizeAccessible = QAccessible::queryAccessibleInterface(size);
-    QVERIFY(boldAccessible && superscriptAccessible && subscriptAccessible &&
+    QVERIFY(boldAccessible && fontColorAccessible && superscriptAccessible &&
+            subscriptAccessible &&
             clearDirectFormattingAccessible && increaseFontSizeAccessible &&
             decreaseFontSizeAccessible && familyAccessible && sizeAccessible);
     QCOMPARE(boldAccessible->text(QAccessible::Name), QString("Bold"));
+    QCOMPARE(fontColorAccessible->text(QAccessible::Name),
+             QString("Font Color"));
     QCOMPARE(superscriptAccessible->text(QAccessible::Name),
              QString("Superscript"));
     QCOMPARE(subscriptAccessible->text(QAccessible::Name),
@@ -1065,7 +1072,8 @@ private slots:
               characterHeader->mapToScene(QPointF()).y());
     };
     const QList<QQuickItem *> responsiveItems{
-        family, size, bold, superscript, subscript, clearDirectFormatting,
+        family, size, bold, fontColor, superscript, subscript,
+        clearDirectFormatting,
         increaseFontSize, decreaseFontSize, center, bullets,
         findItem("classicSidebar-writer.italic"),
         findItem("classicSidebar-writer.underline"),
@@ -1195,8 +1203,32 @@ private slots:
     QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
     QTRY_VERIFY(document->hasActiveFocus());
 
-    pressRenderedButton(spacingIncrease);
+    pressRenderedButton(fontColor);
+    auto *fontColorPopup = fontColor->property("popup").value<QObject *>();
+    QTRY_VERIFY(fontColorPopup &&
+                fontColorPopup->property("visible").toBool());
+    auto *green = findItem("classicSidebar-fontColorSwatch-22");
+    QVERIFY(green && green->isVisible());
+    pressRenderedButton(green);
     QTRY_COMPARE(dispatched.size(), 9);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.fontColor"));
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontColor")->value,
+                              QString("#00a933"), 10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    fontColor->forceActiveFocus();
+    QTRY_VERIFY(fontColor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(fontColorPopup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(dispatched.size(), 10);
+    QTRY_COMPARE_WITH_TIMEOUT(commands->get("writer.fontColor")->value,
+                              QString("#158466"), 10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    pressRenderedButton(spacingIncrease);
+    QTRY_COMPARE(dispatched.size(), 11);
     QCOMPARE(dispatched.last()[0].toString(),
              QString("writer.paragraphSpacingIncrease"));
     QTRY_VERIFY(document->hasActiveFocus());
@@ -1205,7 +1237,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->enabled,
                              10000);
     pressRenderedButton(directionRtl);
-    QTRY_COMPARE(dispatched.size(), 10);
+    QTRY_COMPARE(dispatched.size(), 12);
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.directionRtl"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->checked,
                              10000);
@@ -1223,6 +1255,8 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
     QTRY_VERIFY(commands->get("writer.alignCenter")->checked);
     QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+    QTRY_COMPARE(commands->get("writer.fontColor")->value,
+                 QString("#158466"));
     QVERIFY(!session->dirty());
     capture("classic-properties-sidebar-reopened");
 
@@ -1230,7 +1264,7 @@ private slots:
     session->open(QUrl::fromLocalFile(
         fixtureDir.filePath("readonly formatting.odt")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    for (auto *item : {family, size, bold, superscript, subscript,
+    for (auto *item : {family, size, bold, fontColor, superscript, subscript,
                        clearDirectFormatting, increaseFontSize,
                        decreaseFontSize, center, bullets, directionLtr,
                        directionRtl, spacingIncrease, spacingDecrease,
