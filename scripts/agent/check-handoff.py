@@ -1186,7 +1186,7 @@ def latest_evidence(root, state, source, errors, required):
 def check_assets(root, errors):
     counts = {}
     for filename, expected in (('classic-icon-sources.json', 66),
-                               ('classic-format-icon-sources.json', 50),
+                               ('classic-format-icon-sources.json', 54),
                                ('classic-changes-icon-sources.json', 32),
                                ('classic-shell-icon-sources.json', 2)):
         icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']
