@@ -14214,7 +14214,6 @@ private slots:
       QTRY_VERIFY((filename = visibleFileNameField()));
       QCOMPARE(filename->window(), window);
       QCOMPARE(picker->property("fileMode").toInt(), 2);
-      QCOMPARE(picker->property("width").toInt(), 720);
       QCOMPARE(picker->property("nameFilters").toStringList(),
                QStringList{uiLanguage->locale() == "zh_CN"
                                ? QString::fromUtf8(

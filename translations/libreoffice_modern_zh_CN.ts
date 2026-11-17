@@ -4360,12 +4360,12 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>直接导出为 EPUB</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4306"/>
+        <location filename="../qml/Main.qml" line="4305"/>
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4308"/>
+        <location filename="../qml/Main.qml" line="4307"/>
         <source>PDF - Portable Document Format (*.pdf)</source>
         <translation>PDF - 便携式文档格式 (*.pdf)</translation>
     </message>
@@ -4375,7 +4375,7 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>EPUB 电子书文档 (*.epub)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="4327"/>
+        <location filename="../qml/Main.qml" line="4326"/>
         <source>The selected export format is not available.</source>
         <translation>所选导出格式不可用。</translation>
     </message>

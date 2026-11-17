@@ -4300,7 +4300,6 @@ LmApplicationWindow {
         // can reset its initial file selection during activation (Qt 6.11).
         // Public API since 6.10; Qt native dialogs ignore this property.
         popupType: Popup.Item
-        width: genericExportMode ? Math.min(720, root.width - 32) : implicitWidth
         property double requestEpoch: -1
         property string initialFormat: "odt"
         title: pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
