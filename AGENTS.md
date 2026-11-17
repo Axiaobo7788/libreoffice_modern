@@ -53,7 +53,7 @@ When a third similar feature-local state, request, timer, or result cluster woul
 
 The Human-designated fixed external ChatGPT conversation is the persistent independent Reviewer. Agents MUST reuse that conversation and MUST NOT create a substitute Reviewer thread unless the Human directs it.
 
-Reviewer consultation MUST be attempted at the end of each meaningful Product Batch and before claiming a Milestone Done. If a Product Batch boundary is delayed, an independent review SHOULD occur after roughly 3–5 substantial Features. Reviewer consultation is also REQUIRED for:
+By default, Reviewer consultation is attempted at the end of each meaningful Product Batch and before claiming Human-reviewed Milestone Done. If the Human explicitly defers routine review to a later maturity checkpoint, the agent records `REVIEW_DEFERRED` instead of stopping; objective milestone work may continue, but the agent MUST NOT relabel deferred review as Human acceptance. Reviewer consultation is still REQUIRED for:
 
 - subjective Classic visual-fidelity judgments;
 - disputed Feature Done or Milestone Done claims;
