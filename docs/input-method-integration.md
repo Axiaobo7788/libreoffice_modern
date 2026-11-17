@@ -101,11 +101,13 @@ host service/PID/current IM 前后相同只表示持久观测未变，不能证�
 `ad38190167c1f1c05e854ac2ec455fc2a23076e2` 在创建 owned root、D-Bus、monitor、compositor、
 Fcitx 或 child 之前检查调用环境。活动桌面下仍要求 CMake 显式启用和
 `LM_GUI_TEST_HUMAN_AUTHORIZED=1`，并新增 `LM_GUI_TEST_HUMAN_AUTH_SCOPE`：
-Human 可对一个明确命名的当前 Feature/Product Batch 授予 `private-gui-batch`，使 test-owned
-`--offscreen` / `--gui-only` 在该有界范围内重复运行而无需逐 invocation 重新询问；
-`--with-fcitx` 无论是否 headless 都只接受 `single-run`。Agent 不得自行创建、扩大或续期 lease。
-授权 token/scope 不进入 child，scope 只写入隔离 evidence；该门只协调 Human 使用时机，不能替代
-manifest/PID/socket 隔离证明，也不把 `HOST ZERO INTERFERENCE` 提升为 VERIFIED。
+Human 可授予持续的 `private-gui-autonomy` scope，使 test-owned `--offscreen` /
+`--gui-only` 在正常自治开发中跨 Task、Feature、Product Batch 和 checkpoint 重复运行，不再逐次
+询问；它只在 Human 撤销或执行风险边界发生实质变化时失效。`--with-fcitx` 无论是否 headless 都
+只接受 `single-run`。该 autonomy scope 不授权宿主窗口、宿主 session bus、宿主 Fcitx 或 native IME，
+Agent 不得自行扩大风险类别。授权 token/scope 不进入 child，scope 只写入隔离 evidence；该门只协调
+Human 使用时机，不能替代 manifest/PID/socket 隔离证明，也不把
+`HOST ZERO INTERFERENCE` 提升为 VERIFIED。
 宿主 `CurrentInputMethod` 也可能随 Human 正常切换而变化；独立无测试只读采样已观察到这一点。因此
 launcher 记录 timeline，但只把 service identity 或 owned socket boundary 违规作为可归因的机器失败。
 
