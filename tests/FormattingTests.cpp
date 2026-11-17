@@ -580,9 +580,15 @@ private slots:
   void pasteUnformattedWorkflow() {
     open("mixed script formatting.odt");
     auto *action = commands->get("edit.pasteUnformatted");
+    auto *special = commands->get("edit.pasteSpecial");
     QVERIFY(action && action->uno == ".uno:PasteUnformatted" &&
             !action->checkable && !action->requiresValue &&
             action->shortcut.isEmpty());
+    QVERIFY(special && special->uno == ".uno:PasteSpecial" &&
+            !special->checkable && !special->requiresValue &&
+            special->shortcut == "Ctrl+Shift+V");
+    QSignalSpy chooser(commands.get(),
+                       &lm::CommandRegistry::pasteSpecialRequested);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     const auto target = work.path() + "/paste unformatted 中文.odt";
     session->saveAs(QUrl::fromLocalFile(target), "odt",
@@ -608,11 +614,25 @@ private slots:
     savePhase("baseline");
 
     auto *htmlOnly = new QMimeData;
-    htmlOnly->setHtml("<p><b>HTML only must stay unavailable</b></p>");
+    htmlOnly->setHtml("<p><b>HTML only stays available through the chooser</b></p>");
     QGuiApplication::clipboard()->setMimeData(htmlOnly);
     QTRY_VERIFY(!action->enabled);
+    QTRY_VERIFY(special->enabled);
+    QCOMPARE(commands->pasteSpecialFormats(), QStringList{"html"});
+    QVERIFY(commands->trigger("edit.pasteSpecial"));
+    QCOMPARE(chooser.size(), 1);
+    QVERIFY(!session->dirty()); // Opening the chooser is read-only.
     QVERIFY(!session->pastePlainClipboard(session->documentEpoch() - 1));
     QVERIFY(!session->pastePlainClipboard(session->documentEpoch()));
+    QVERIFY(!session->dirty());
+
+    auto *oversize = new QMimeData;
+    oversize->setText(QString(16 * 1024 * 1024 + 1, QLatin1Char('x')));
+    QGuiApplication::clipboard()->setMimeData(oversize);
+    QTRY_VERIFY(!action->enabled && !special->enabled);
+    QVERIFY(commands->pasteSpecialFormats().isEmpty());
+    QVERIFY(!commands->trigger("edit.pasteSpecial"));
+    QCOMPARE(chooser.size(), 1);
     QVERIFY(!session->dirty());
 
     const QString plain = QStringLiteral("Plain clipboard 中文");
@@ -620,7 +640,9 @@ private slots:
     rich->setText(plain);
     rich->setHtml("<p><b>Plain clipboard 中文</b></p>");
     QGuiApplication::clipboard()->setMimeData(rich);
-    QTRY_VERIFY(action->enabled);
+    QTRY_VERIFY(action->enabled && special->enabled);
+    QCOMPARE(commands->pasteSpecialFormats(),
+             (QStringList{"html", "plain"}));
     QVERIFY(commands->trigger("edit.selectAll"));
     barrier();
     QVERIFY(session->textSelectionValid());
@@ -670,9 +692,12 @@ private slots:
     session->open(QUrl::fromLocalFile(readonly));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     barrier();
-    QTRY_VERIFY(!action->enabled && !session->plainTextPasteAvailable());
+    QTRY_VERIFY(!action->enabled && !special->enabled &&
+                !session->plainTextPasteAvailable());
+    QVERIFY(commands->pasteSpecialFormats().isEmpty());
     QVERIFY(!session->pastePlainClipboard(session->documentEpoch()));
-    QVERIFY(!commands->trigger("edit.pasteUnformatted") && !session->dirty());
+    QVERIFY(!commands->trigger("edit.pasteUnformatted") &&
+            !commands->trigger("edit.pasteSpecial") && !session->dirty());
     session->close(true);
     QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readonlyFile.readAll(), before);
@@ -680,16 +705,21 @@ private slots:
     session->open(QUrl::fromLocalFile(owned));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
-    QTRY_VERIFY(action->enabled && !session->dirty());
+    QTRY_VERIFY(action->enabled && special->enabled && !session->dirty());
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid, SIGKILL) == 0);
-    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !action->enabled, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && !action->enabled &&
+                                 !special->enabled,
+                             10000);
+    QVERIFY(commands->pasteSpecialFormats().isEmpty());
     QVERIFY(!session->dirty() &&
             !session->pastePlainClipboard(session->documentEpoch()));
     session->open(QUrl::fromLocalFile(owned));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
-    QTRY_VERIFY(action->enabled);
+    QTRY_VERIFY(action->enabled && special->enabled);
+    QCOMPARE(commands->pasteSpecialFormats(),
+             (QStringList{"html", "plain"}));
     QVERIFY(!session->dirty() && session->engineProcessId() > 0 &&
             session->engineProcessId() != pid);
     session->close(true);

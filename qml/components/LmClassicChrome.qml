@@ -371,6 +371,11 @@ Rectangle {
                     registryId: "writer.showTrackedChanges",
                     referenceLabel: true, order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:PasteSpecial")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "edit.pasteSpecial", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:LineSpacing")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -680,10 +685,15 @@ Rectangle {
         }
         if (entry.uno === ".uno:Paste") {
             // VCL builds this popup from the available clipboard formats.
-            // The typed Qt slice currently owns only the verified plain-text
-            // route, so expose that real action and no guessed formats.
+            // Keep the verified direct plain-text route and the official
+            // generic chooser entry. The chooser itself lists only formats
+            // backed by the current typed Qt paste contracts.
             const plain = officialToolbarMenuEntry(".uno:PasteUnformatted")
-            return plain ? [plain] : []
+            const special = officialToolbarMenuEntry(".uno:PasteSpecial")
+            const result = []
+            if (plain) result.push(plain)
+            if (special) result.push(special)
+            return visibleToolbarItems(result)
         }
         if (entry.uno === ".uno:LineSpacing")
             return entry.children || lineSpacingToolbarEntries()

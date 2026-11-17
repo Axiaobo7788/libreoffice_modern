@@ -43,6 +43,7 @@ public:
     return {{CommandRole, "command"}};
   }
   Q_INVOKABLE lm::Command *get(const QString &id) const;
+  Q_INVOKABLE QStringList pasteSpecialFormats() const;
   Q_INVOKABLE bool trigger(const QString &id);
   Q_INVOKABLE bool setValue(const QString &id, const QString &value);
   bool dispatchKey(QKeyEvent *event);
@@ -56,6 +57,7 @@ signals:
   void exportPdfRequested();
   void exportEpubRequested();
   void exportRequested();
+  void pasteSpecialRequested();
   void insertImageRequested();
   void replaceImageRequested();
   void insertDocumentRequested();

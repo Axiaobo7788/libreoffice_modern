@@ -81,6 +81,8 @@ LmApplicationWindow {
     property alias manualBreakDialog: breakDialog
     readonly property bool manualBreakOpen: breakDialog.visible
     readonly property bool literalReplaceOpen: replaceDialog.visible
+    property alias pasteSpecialDialog: pasteSpecialPopup
+    readonly property bool pasteSpecialOpen: pasteSpecialPopup.visible
     property alias goToPageDialog: pageDialog
     property alias tableInsertionDialog: tableDialog
     readonly property bool tableInsertionOpen: tableDialog.visible
@@ -871,7 +873,7 @@ LmApplicationWindow {
     }
     function restoreSaveAsFocus() {
         Qt.callLater(function() {
-            if (!root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.formattingDialogOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
+            if (!root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.formattingDialogOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.pasteSpecialOpen && !foreignFormat.visible && root.visible && !unsaved.visible && !palette.visible && documentSession.ready && !root.designMode && !root.scaleMode) {
                 root.requestActivate()
                 document.forceActiveFocus()
             }
@@ -882,6 +884,7 @@ LmApplicationWindow {
         function onGoToPageRequested() { root.requestGoToPage() }
         function onFindRequested() { root.requestFind() }
         function onFindReplaceRequested() { root.requestFindReplace() }
+        function onPasteSpecialRequested() { root.requestPasteSpecial() }
         function onInsertTableRequested() { root.requestTableInsertion() }
         function onSplitTableCellRequested() { root.requestSplitTableCell() }
         function onTablePropertiesRequested() { root.requestTableProperties() }
@@ -937,6 +940,26 @@ LmApplicationWindow {
         pageDialog.waiting = false; pageDialog.problem = ""
         pageNumber.value = documentSession.currentPhysicalPage
         pageDialog.open()
+    }
+    function requestPasteSpecial() {
+        const command = commandRegistry.get("edit.pasteSpecial")
+        if (!command || !command.enabled || root.designMode || root.scaleMode
+                || root.saveAsOpen || root.portableExportOpen
+                || root.documentInsertionOpen || root.imageInsertionOpen
+                || root.tableInsertionOpen || root.splitTableCellOpen
+                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.bookmarkInsertionOpen || root.sectionInsertionOpen
+                || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
+                || root.commentInsertionOpen || root.goToPageOpen
+                || root.literalReplaceOpen || root.pasteSpecialOpen
+                || root.specialCharacterOpen || root.tableOfContentsOpen
+                || root.indexEntryOpen || root.tableCaptionOpen
+                || root.wordCountOpen || root.spellingOpen
+                || root.thesaurusOpen || root.documentPropertiesOpen
+                || root.formattingDialogOpen || foreignFormat.visible
+                || unsaved.visible)
+            return
+        pasteSpecialPopup.prepare(documentSession.documentEpoch)
     }
     Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.aboutOpen && !root.manualBreakOpen && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
     function requestFind() {
@@ -1875,6 +1898,31 @@ LmApplicationWindow {
                         commandRegistry.trigger(commandId)
                 })
             }
+        }
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
+    }
+    LmPasteSpecialDialog {
+        id: pasteSpecialPopup
+        commands: commandRegistry
+        session: documentSession
+        onPasteRequested: function(format, epoch) {
+            Qt.callLater(function() {
+                if (!documentSession.ready
+                        || documentSession.documentEpoch !== epoch) {
+                    root.restoreSaveAsFocus()
+                    return
+                }
+                const liveFormats = commandRegistry.pasteSpecialFormats()
+                const commandId = format === "html" ? "edit.paste"
+                                                     : format === "plain"
+                                                     ? "edit.pasteUnformatted" : ""
+                const command = commandId === "" ? null
+                                                   : commandRegistry.get(commandId)
+                if (liveFormats.indexOf(format) >= 0 && command
+                        && command.enabled)
+                    commandRegistry.trigger(commandId)
+                root.restoreSaveAsFocus()
+            })
         }
         onRestoreFocusRequested: root.restoreSaveAsFocus()
     }

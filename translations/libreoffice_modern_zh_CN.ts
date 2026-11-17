@@ -783,6 +783,64 @@
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>粘贴为无格式文本</translation>
     </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="175"/>
+        <source>Paste Special...</source>
+        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>选择性粘贴...</translation>
+    </message>
+</context>
+<context>
+    <name>LmPasteSpecialDialog</name>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="39"/>
+        <source>Paste Special</source>
+        <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 pastespecial.ui title. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>选择性粘贴</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="48"/>
+        <source>HyperText Markup Language (HTML)</source>
+        <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 STR_FORMAT_ID_HTML. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>超文本标记语言 (HTML)</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="51"/>
+        <source>Unformatted text</source>
+        <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 STR_FORMAT_STRING. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>无格式文本</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="130"/>
+        <source>Choose how clipboard content is inserted into the document</source>
+        <translation>选择如何将剪贴板内容插入文档</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="135"/>
+        <source>Selection</source>
+        <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 pastespecial.ui label1. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translation>选择</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="149"/>
+        <source>Available clipboard formats</source>
+        <translation>可用的剪贴板格式</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="171"/>
+        <source>Clipboard format option</source>
+        <translation>剪贴板格式选项</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="191"/>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="197"/>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
 </context>
 <context>
     <name>DesignLab</name>

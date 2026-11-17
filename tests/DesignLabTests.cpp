@@ -4815,6 +4815,7 @@ private slots:
         QStringLiteral("Official context clipboard text"));
     QTRY_VERIFY(commands->get("edit.paste")->enabled);
     QTRY_VERIFY(commands->get("edit.pasteUnformatted")->enabled);
+    QTRY_VERIFY(commands->get("edit.pasteSpecial")->enabled);
     QTRY_VERIFY(commands->get("writer.insertComment")->enabled &&
                 session->commentInsertionAvailable());
     QTRY_VERIFY(!commands->get("edit.cut")->enabled &&
@@ -4890,10 +4891,18 @@ private slots:
         "classicMenuEntries", Qt::FindChildrenRecursively);
     QVERIFY(cascadeList && cascadeList->isVisible());
     QCOMPARE(cascadeList->property("count").toInt(), 2);
-    auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted");
-    auto *generic = findItem("classic-menu-entry-.uno:PasteSpecial");
-    QVERIFY(plain && plain->isVisible() && plain->isEnabled());
-    QVERIFY(generic && generic->isVisible() && !generic->isEnabled());
+    // Toolbar and context-menu delegates intentionally share the semantic
+    // objectName.  Resolve them through this Popup's visual content root;
+    // ListView delegate QObject ownership is not the same as its visual tree.
+    auto *cascadeContent =
+        cascade->property("contentItem").value<QQuickItem *>();
+    QVERIFY(cascadeContent);
+    auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted",
+                           cascadeContent);
+    auto *generic = findItem("classic-menu-entry-edit.pasteSpecial",
+                             cascadeContent);
+    QTRY_VERIFY(plain && plain->isVisible() && plain->isEnabled());
+    QTRY_VERIFY(generic && generic->isVisible() && generic->isEnabled());
     capture("classic-text-context-paste-special");
     // Hover follows the official non-focus-stealing path. Moving to an
     // ordinary parent row closes the child after the same menu delay.
@@ -5737,15 +5746,22 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(popup->property("visible").toBool());
     const auto pasteItems = scriptVariant(chrome->property("currentItems")).toList();
-    QCOMPARE(pasteItems.size(), 1);
-    QCOMPARE(pasteItems.first().toMap().value("registryId").toString(),
+    QCOMPARE(pasteItems.size(), 2);
+    QCOMPARE(pasteItems[0].toMap().value("registryId").toString(),
              QString("edit.pasteUnformatted"));
+    QCOMPARE(pasteItems[1].toMap().value("registryId").toString(),
+             QString("edit.pasteSpecial"));
     auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted");
+    auto *special = findItem("classic-menu-entry-edit.pasteSpecial");
     QVERIFY(plain && plain->isVisible() && plain->isEnabled());
+    QVERIFY(special && special->isVisible() && special->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(plain);
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name),
              QString("Paste Unformatted Text"));
+    accessible = QAccessible::queryAccessibleInterface(special);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Paste Special..."));
     capture("classic-paste-split-menu");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
@@ -6191,6 +6207,196 @@ private slots:
              QString::fromUtf8("粘贴为无格式文本"));
     checkLabels(window->contentItem());
     capture("classic-paste-unformatted-readonly-zh");
+  }
+  void classicPasteSpecialWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Paste Special UI source.odt";
+    const auto replacement =
+        temporary.path() + "/Paste Special replacement document.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        source));
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        replacement));
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto cleanup = qScopeGuard([&] {
+      if (popup && popup->property("visible").toBool())
+        QMetaObject::invokeMethod(popup, "close");
+      if (auto *dialog =
+              window->property("pasteSpecialDialog").value<QObject *>();
+          dialog && dialog->property("visible").toBool())
+        QMetaObject::invokeMethod(dialog, "close");
+      if (QTest::currentTestFailed())
+        capture("classic-paste-special-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+      QCoreApplication::processEvents();
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    auto *special = commands->get("edit.pasteSpecial");
+    QVERIFY(document && popup && special);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+
+    const QString text = QStringLiteral("Paste Special choice 中文");
+    auto setRichClipboard = [&] {
+      auto *rich = new QMimeData;
+      rich->setText(text);
+      rich->setHtml("<p><b>Paste Special choice 中文</b></p>");
+      QGuiApplication::clipboard()->setMimeData(rich);
+      QTRY_VERIFY(special->enabled);
+      QCOMPARE(commands->pasteSpecialFormats(),
+               (QStringList{"html", "plain"}));
+    };
+    setRichClipboard();
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+
+    // The official accelerator opens the real modal; opening it must not
+    // modify the document or history.
+    const auto initialEpoch = session->documentEpoch();
+    const bool initialDirty = session->dirty();
+    QTest::keyClick(window, Qt::Key_V,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    auto *dialog = window->property("pasteSpecialDialog").value<QObject *>();
+    auto *list = findItem("pasteSpecialFormatList");
+    auto *html = findItem("pasteSpecialFormat-html");
+    auto *plain = findItem("pasteSpecialFormat-plain");
+    auto *accept = findItem("pasteSpecialAccept");
+    QVERIFY(dialog && list && html && plain && accept);
+    QCOMPARE(list->property("count").toInt(), 2);
+    QCOMPARE(list->property("currentIndex").toInt(), 0);
+    QVERIFY(list->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), initialEpoch);
+    QCOMPARE(session->dirty(), initialDirty);
+    auto *accessible = QAccessible::queryAccessibleInterface(html);
+    QVERIFY(accessible && accessible->state().selected);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("HyperText Markup Language (HTML)"));
+    accessible = QAccessible::queryAccessibleInterface(plain);
+    QVERIFY(accessible && !accessible->state().selected);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Unformatted text"));
+    capture("classic-paste-special-html-choice");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(!triggered.isEmpty() &&
+                triggered.last().at(0).toString() == "edit.paste");
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_End, Qt::ShiftModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_COMPARE(session->selectedText(), text);
+    capture("classic-paste-special-html-applied");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+    setRichClipboard();
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+
+    // The mouse path starts at the official Edit submenu and chooses the
+    // bounded plain-text row through the real dialog buttons.
+    auto *editMenu = findItem("classic-menu-1");
+    QVERIFY(editMenu && editMenu->isVisible());
+    pressRenderedButton(editMenu);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QQuickItem *submenu = nullptr;
+    QTRY_VERIFY((submenu = findItem(
+                     "classic-menu-entry-.uno:PasteSpecialMenu")) &&
+                submenu->isVisible());
+    pressRenderedButton(submenu);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem(
+                     "classic-menu-entry-edit.pasteSpecial")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    list = findItem("pasteSpecialFormatList");
+    plain = findItem("pasteSpecialFormat-plain");
+    accept = findItem("pasteSpecialAccept");
+    QVERIFY(list && plain && accept);
+    pressRenderedButton(plain);
+    QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
+    pressRenderedButton(accept);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(!triggered.isEmpty() &&
+                triggered.last().at(0).toString() ==
+                    "edit.pasteUnformatted");
+    QTRY_VERIFY(session->dirty());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_End, Qt::ShiftModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_COMPARE(session->selectedText(), text);
+    capture("classic-paste-special-plain-applied");
+
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(!session->dirty());
+    setRichClipboard();
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_V,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    session->open(QUrl::fromLocalFile(replacement), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QVERIFY(session->documentEpoch() != initialEpoch && !session->dirty());
+
+    // One representative alternate combination proves the new shared dialog
+    // is not tied to the Classic-light/English dimensions or catalogue.
+    configure(1, 2, true, true, "zh");
+    window->resize(800, 800);
+    setRichClipboard();
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_V,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    dialog = window->property("pasteSpecialDialog").value<QObject *>();
+    list = findItem("pasteSpecialFormatList");
+    html = findItem("pasteSpecialFormat-html");
+    plain = findItem("pasteSpecialFormat-plain");
+    QVERIFY(dialog && list && html && plain);
+    QCOMPARE(dialog->property("title").toString(),
+             QString::fromUtf8("选择性粘贴"));
+    QCOMPARE(list->property("count").toInt(), 2);
+    QCOMPARE(QAccessible::queryAccessibleInterface(html)->text(
+                 QAccessible::Name),
+             QString::fromUtf8("超文本标记语言 (HTML)"));
+    QCOMPARE(QAccessible::queryAccessibleInterface(plain)->text(
+                 QAccessible::Name),
+             QString::fromUtf8("无格式文本"));
+    checkLabels(dialog->property("contentItem").value<QQuickItem *>());
+    capture("classic-paste-special-zh-dark-touch");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+
+    const auto readonly =
+        temporary.path() + "/Paste Special UI readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonly));
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!special->enabled);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_V,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTest::qWait(100);
+    QVERIFY(!window->property("pasteSpecialOpen").toBool() &&
+            !session->dirty());
   }
   void classicToolbarSeparators() {
     configure(0, 0, false, false, "en");
