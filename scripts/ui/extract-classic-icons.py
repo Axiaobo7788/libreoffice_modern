@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract original, pinned Colibre SVGs for the Classic toolbars.
+"""Extract original, pinned Colibre SVGs for Classic command surfaces.
 
 Reads a verified local Core installation; no network, engine or registry changes.
 Alias resolution follows the installed icon archive's links.txt, not UNO guesses.
@@ -19,6 +19,9 @@ DEFAULT_HIDDEN_ICONS = {
     "format": set(),
     "changes": set(),
 }
+# Official Text Properties controls which reuse the formatting command icon
+# pack but are not present in Writer's default Formatting toolbar inventory.
+FORMAT_SIDEBAR_ICONS = (".uno:Grow", ".uno:Shrink")
 SIDEBAR_DECKS = (
     ("PropertyDeck", "Properties", 100,
      "sfx2/res/symphony/sidebar-property-large.svg"),
@@ -96,6 +99,8 @@ def main():
                    and not e.get("separator") and e["uno"] not in FIELDS]
         if len(entries) != expected:
             parser.error(f"Unexpected {region} icon inventory: {len(entries)}")
+        if region == "format":
+            entries.extend({"uno": uno} for uno in FORMAT_SIDEBAR_ICONS)
         regions[region] = {"entries": entries, "mapping": {}, "manifest": {
             "tag": TAG, "runtimeBuild": BUILD, "region": region,
             "logicalIconSize": 16, "packs": {}, "icons": []}}

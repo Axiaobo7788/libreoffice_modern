@@ -36,14 +36,19 @@ class IconTests(unittest.TestCase):
             self.assertEqual(manifest['tag'], icons.TAG)
             self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
             self.assertEqual(manifest['logicalIconSize'], 16)
-            self.assertEqual(len(manifest['icons']), 2 * inventory_count)
             visible = {e['uno'] for e in layout[region] if e['visible'] and
                        not e.get('separator') and e['uno'] not in icons.FIELDS}
             entries = visible | icons.DEFAULT_HIDDEN_ICONS[region]
+            if region == 'format':
+                entries |= set(icons.FORMAT_SIDEBAR_ICONS)
+            self.assertEqual(len(manifest['icons']), 2 * len(entries))
             mapping = json.loads(re.search('var ' + variable + r' = (\{.*?\});', mapping_text, re.S)[1])
             self.assertEqual(set(mapping), entries)
             self.assertEqual(len(visible), visible_count)
-            self.assertEqual(len(entries), inventory_count)
+            self.assertEqual(
+                len(entries),
+                inventory_count + (len(icons.FORMAT_SIDEBAR_ICONS)
+                                   if region == 'format' else 0))
             self.assertEqual({(e['uno'], e['mode']) for e in manifest['icons']},
                              {(uno, mode) for uno in entries for mode in ('light', 'dark')})
             for e in manifest['icons']:
