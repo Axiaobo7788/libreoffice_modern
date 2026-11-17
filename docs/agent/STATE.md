@@ -15,14 +15,14 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0ad74c2eedd2b806fecd30f7216517e589c80d00`
-REMAINDER_AUDIT_SOURCE: `0ad74c2eedd2b806fecd30f7216517e589c80d00`
+CURRENT_CHECKPOINT_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
+REMAINDER_AUDIT_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic Zoom completion — Entire Page + Optimal bounded machine Feature DONE; overall Classic PARTIAL`
 NEXT_READY: `Run a bounded official-source/native-state preflight for the visible View > Show Boundaries entry; promote only if authoritative checked state and a guarded viewport-only action exist, otherwise PARKED and re-inventory the visible production surface`
 VALIDATION_STATUS: `0ad74c2 application build/qmllint PASS; Input 3/3, production Optimal/Whole Page DPR1 3/3 and DPR2 3/3, adjacent Design 3/3, Shared Core Smoke 11/11; registered non-native-IME CTest 36/37 QUALIFIED with only the known unrelated Save As Design Lab failure (internal 219 PASS / 1 FAIL / 1 SKIP). Private GUI runs owned DBus/KWin/XDG/HOME/profile, started no Fcitx, cleaned all owned processes and did not address the host bus. Human/Reviewer visual acceptance and host zero-interference are not claimed.`
-CI_SOURCE: `883654bf2cfc74a8bb34c112af3df3906d5c03f8`
-CI_STATUS: `PENDING`
+CI_SOURCE: `57191078d623f31ba1ef8ec0c14d51d27786b473`
+CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`0ad74c2eedd2b806fecd30f7216517e589c80d00`
 
@@ -74,7 +74,7 @@ text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Access
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `883654bf2cfc74a8bb34c112af3df3906d5c03f8` |
+| origin/main | `57191078d623f31ba1ef8ec0c14d51d27786b473` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
