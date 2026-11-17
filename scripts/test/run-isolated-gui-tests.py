@@ -568,7 +568,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help=(
             "Human explicitly authorized GUI testing while this invocation "
             "can see an active host session; also requires "
-            f"{HOST_GUI_AUTHORIZATION_ENV}=1"
+            f"{HOST_GUI_AUTHORIZATION_ENV}=1 and "
+            f"{HOST_GUI_AUTHORIZATION_SCOPE_ENV}=private-gui-batch|single-run"
         ),
     )
     parser.add_argument("command", nargs=argparse.REMAINDER)
@@ -763,6 +764,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         token = secrets.token_hex(32)
         manifest = {
             "schema": 2, "mode": args.mode, "runId": run_id, "token": token,
+            "humanAuthorizationScope": (
+                host_environment.get(HOST_GUI_AUTHORIZATION_SCOPE_ENV)
+                if args.human_authorized_active_host else None
+            ),
             "uid": os.getuid(), "ownedRoot": str(root),
             "DBUS_SESSION_BUS_ADDRESS": address,
             "busSocket": str(runtime / "bus"), "XDG_RUNTIME_DIR": str(runtime),
