@@ -65,6 +65,9 @@ ACTIVE_HOST_GUI_KEYS = {
     "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE",
 }
 HOST_GUI_AUTHORIZATION_ENV = "LM_GUI_TEST_HUMAN_AUTHORIZED"
+HOST_GUI_AUTHORIZATION_SCOPE_ENV = "LM_GUI_TEST_HUMAN_AUTH_SCOPE"
+PRIVATE_GUI_BATCH_SCOPE = "private-gui-batch"
+SINGLE_RUN_SCOPE = "single-run"
 FCITX_ENABLED_ADDONS = (
     "dbus", "dbusfrontend", "keyboard", "pinyin", "punctuation",
 )
@@ -237,12 +240,14 @@ def gui_execution_authorization_error(
     mode: str, human_authorized_active_host: bool,
     host_environment: dict[str, str],
 ) -> str | None:
-    """Refuse GUI execution before creating any child on an active desktop.
+    """Refuse GUI execution without a matching Human authorization scope.
 
     This is a Human-coordination gate, not an isolation proof. Native Fcitx
-    always requires the gate. Other modes require it when the caller inherited
-    an interactive GUI/session environment. The authorization value is never
-    forwarded to the test child.
+    always requires a single-run authorization. Private offscreen and gui-only
+    modes require authorization only when the caller inherited an interactive
+    GUI/session environment; they may use a Human-granted bounded
+    ``private-gui-batch`` scope. Authorization values are never forwarded to
+    the test child.
     """
     active_keys = active_host_gui_keys(host_environment)
     needs_authorization = mode == "with-fcitx" or bool(active_keys)
@@ -262,6 +267,22 @@ def gui_execution_authorization_error(
         return (
             f"GUI test execution refused ({reason}); "
             f"{HOST_GUI_AUTHORIZATION_ENV}=1 is also required"
+        )
+    scope = host_environment.get(HOST_GUI_AUTHORIZATION_SCOPE_ENV, "")
+    allowed_scopes = (
+        {SINGLE_RUN_SCOPE}
+        if mode == "with-fcitx"
+        else {PRIVATE_GUI_BATCH_SCOPE, SINGLE_RUN_SCOPE}
+    )
+    if scope not in allowed_scopes:
+        expected = (
+            SINGLE_RUN_SCOPE
+            if mode == "with-fcitx"
+            else f"{PRIVATE_GUI_BATCH_SCOPE} or {SINGLE_RUN_SCOPE}"
+        )
+        return (
+            f"GUI test execution refused ({reason}); "
+            f"{HOST_GUI_AUTHORIZATION_SCOPE_ENV} must be {expected}"
         )
     return None
 
