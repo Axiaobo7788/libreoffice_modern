@@ -977,12 +977,28 @@ private slots:
     auto *bold = findItem("classicSidebar-writer.bold");
     auto *center = findItem("classicSidebar-writer.alignCenter");
     auto *bullets = findItem("classicSidebar-writer.bullets");
-    QVERIFY(family && size && bold && center && bullets);
+    auto *directionLtr = findItem("classicSidebar-writer.directionLtr");
+    auto *directionRtl = findItem("classicSidebar-writer.directionRtl");
+    auto *spacingIncrease =
+        findItem("classicSidebar-writer.paragraphSpacingIncrease");
+    auto *spacingDecrease =
+        findItem("classicSidebar-writer.paragraphSpacingDecrease");
+    auto *indentIncrease = findItem("classicSidebar-writer.indentIncrease");
+    auto *indentDecrease = findItem("classicSidebar-writer.indentDecrease");
+    auto *spacingLabel = findItem("classicSidebarSpacingLabel");
+    auto *indentLabel = findItem("classicSidebarIndentLabel");
+    QVERIFY(family && size && bold && center && bullets && directionLtr &&
+            directionRtl && spacingIncrease && spacingDecrease &&
+            indentIncrease && indentDecrease && spacingLabel && indentLabel);
     QTRY_VERIFY(family->isVisible() && family->isEnabled() &&
                 size->isVisible() && size->isEnabled() &&
                 bold->isVisible() && bold->isEnabled() &&
                 center->isVisible() && center->isEnabled() &&
-                bullets->isVisible() && bullets->isEnabled());
+                bullets->isVisible() && bullets->isEnabled() &&
+                directionLtr->isVisible() && directionRtl->isVisible() &&
+                spacingIncrease->isVisible() && spacingIncrease->isEnabled() &&
+                spacingDecrease->isVisible() && indentIncrease->isVisible() &&
+                indentDecrease->isVisible());
     QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     auto *boldAccessible = QAccessible::queryAccessibleInterface(bold);
     auto *familyAccessible = QAccessible::queryAccessibleInterface(family);
@@ -1015,6 +1031,8 @@ private slots:
         findItem("classicSidebar-writer.alignLeft"),
         findItem("classicSidebar-writer.alignRight"),
         findItem("classicSidebar-writer.alignJustify"),
+        directionLtr, directionRtl, spacingIncrease, spacingDecrease,
+        indentIncrease, indentDecrease,
         findItem("classicSidebar-writer.numbering")};
     QVERIFY(std::all_of(responsiveItems.cbegin(), responsiveItems.cend(),
                         [](QQuickItem *item) { return item != nullptr; }));
@@ -1042,6 +1060,10 @@ private slots:
                  QString::fromUtf8("字符"));
     QTRY_COMPARE(paragraphHeader->property("title").toString(),
                  QString::fromUtf8("段落"));
+    QTRY_COMPARE(spacingLabel->property("text").toString(),
+                 QString::fromUtf8("间距"));
+    QTRY_COMPARE(indentLabel->property("text").toString(),
+                 QString::fromUtf8("缩进"));
     auto *styleSelector = findItem("classic-reference-.uno:StyleApply");
     auto *styleEditor =
         findItem("fontSelectorEditor-writer.paragraphStyle");
@@ -1087,6 +1109,22 @@ private slots:
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.fontSize"));
     QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
     QTRY_VERIFY(document->hasActiveFocus());
+
+    pressRenderedButton(spacingIncrease);
+    QTRY_COMPARE(dispatched.size(), 4);
+    QCOMPARE(dispatched.last()[0].toString(),
+             QString("writer.paragraphSpacingIncrease"));
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->enabled,
+                             10000);
+    pressRenderedButton(directionRtl);
+    QTRY_COMPARE(dispatched.size(), 5);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.directionRtl"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->checked,
+                             10000);
+    QTRY_VERIFY(document->hasActiveFocus());
     capture("classic-properties-sidebar-formatted");
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
@@ -1107,7 +1145,9 @@ private slots:
     session->open(QUrl::fromLocalFile(
         fixtureDir.filePath("readonly formatting.odt")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    for (auto *item : {family, size, bold, center, bullets}) {
+    for (auto *item : {family, size, bold, center, bullets, directionLtr,
+                       directionRtl, spacingIncrease, spacingDecrease,
+                       indentIncrease, indentDecrease}) {
       QTRY_VERIFY(!item->isEnabled());
       auto *accessible = QAccessible::queryAccessibleInterface(item);
       QVERIFY(accessible && accessible->state().disabled);

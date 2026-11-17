@@ -1248,6 +1248,16 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>段落</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="218"/>
+        <source>Spacing</source>
+        <translation>间距</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="234"/>
+        <source>Indent</source>
+        <translation>缩进</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicSidebarRail.qml" line="25"/>
         <source>Sidebar</source>
         <translation>侧边栏</translation>

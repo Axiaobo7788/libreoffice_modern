@@ -194,14 +194,47 @@ Rectangle {
                 objectName: "classicSidebarParagraphHeader"
                 title: qsTranslate("LibreOfficeSidebar", "Paragraph")
             }
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                columns: LmTheme.density === 2 ? 4 : 6
+                columnSpacing: 2
+                rowSpacing: 2
                 PropertyCommandButton { commandId: "writer.alignLeft"; uno: ".uno:LeftPara" }
                 PropertyCommandButton { commandId: "writer.alignCenter"; uno: ".uno:CenterPara" }
                 PropertyCommandButton { commandId: "writer.alignRight"; uno: ".uno:RightPara" }
                 PropertyCommandButton { commandId: "writer.alignJustify"; uno: ".uno:JustifyPara" }
-                Item { Layout.fillWidth: true }
+                PropertyCommandButton { commandId: "writer.directionLtr"; uno: ".uno:ParaLeftToRight" }
+                PropertyCommandButton { commandId: "writer.directionRtl"; uno: ".uno:ParaRightToLeft" }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    objectName: "classicSidebarSpacingLabel"
+                    Layout.fillWidth: true
+                    text: qsTranslate("LibreOfficeSidebar", "Spacing")
+                    color: LmTheme.text
+                    font.pixelSize: LmTheme.smallSize
+                    Accessible.name: text
+                    Accessible.role: Accessible.StaticText
+                }
+                PropertyCommandButton { commandId: "writer.paragraphSpacingIncrease"; uno: ".uno:ParaspaceIncrease" }
+                PropertyCommandButton { commandId: "writer.paragraphSpacingDecrease"; uno: ".uno:ParaspaceDecrease" }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    objectName: "classicSidebarIndentLabel"
+                    Layout.fillWidth: true
+                    text: qsTranslate("LibreOfficeSidebar", "Indent")
+                    color: LmTheme.text
+                    font.pixelSize: LmTheme.smallSize
+                    Accessible.name: text
+                    Accessible.role: Accessible.StaticText
+                }
+                PropertyCommandButton { commandId: "writer.indentIncrease"; uno: ".uno:IncrementIndent" }
+                PropertyCommandButton { commandId: "writer.indentDecrease"; uno: ".uno:DecrementIndent" }
             }
             RowLayout {
                 Layout.fillWidth: true
