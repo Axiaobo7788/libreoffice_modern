@@ -60,7 +60,7 @@ Reviewer consultation MUST be attempted at the end of each meaningful Product Ba
 - architecture-boundary or responsibility-growth concerns;
 - repeated fixes that fail to converge after two reasonable attempts.
 
-This cadence is not a per-Task, per-commit, or per-Feature approval gate. Reviewer unavailability or browser/tool failure MUST be recorded as `REVIEW_PENDING` (or `PARKED` only when the exact dependent claim requires the review) and MUST NOT block unrelated READY work. Reviewer P0/P1 findings MUST return to the active queue; P2/P3 findings MAY be `DEFERRED`. Reviewer feedback remains advisory: Git, official LibreOffice sources, runtime tests, screenshots, and the Human remain authoritative.
+This cadence is not a per-Task, per-commit, or per-Feature approval gate. The Human MAY explicitly defer routine Product Batch Reviewer consultation to a later maturity checkpoint; while that direction is active, routine batch review is recorded as deferred and MUST NOT interrupt autonomous execution. Required review for a disputed completion claim, major architecture-boundary concern, repeated non-convergence, or a genuinely subjective final-fidelity decision still applies unless the Human explicitly resolves that exact boundary. Reviewer unavailability or browser/tool failure MUST be recorded as `REVIEW_PENDING` (or `PARKED` only when the exact dependent claim requires the review) and MUST NOT block unrelated READY work. Reviewer P0/P1 findings MUST return to the active queue; P2/P3 findings MAY be `DEFERRED`. Reviewer feedback remains advisory: Git, official LibreOffice sources, runtime tests, screenshots, and the Human remain authoritative.
 
 ## Sources of truth
 
@@ -119,14 +119,16 @@ Every registered QGui suite MUST run through `scripts/test/run-isolated-gui-test
 
 When the launcher inherits an active host GUI/session environment, it MUST refuse before creating
 any owned process unless the Human explicitly enabled the CMake gate and supplied a matching
-authorization scope. A Human MAY grant one bounded `private-gui-batch` lease for a named current
-Feature/Product Batch; that lease may cover repeated test-owned `--offscreen` and `--gui-only`
-runs needed to close that declared scope, but MUST NOT silently expand to later Features or another
-Product Batch. Native `--with-fcitx` always requires a fresh `single-run` authorization and MUST
-reject a batch lease. An agent MUST NOT create, broaden, renew, or reinterpret a Human lease on its
-own. Authorization is only a Human-coordination gate and never replaces the private
-bus/PID/XDG/socket/manifest isolation proof. The historical host-interference negative evidence
-remains valid; batch leasing reduces repeated approval prompts, not the isolation standard.
+authorization scope. A Human MAY grant a persistent `private-gui-autonomy` lease for normal
+test-owned `--offscreen` and `--gui-only` validation. That lease continues across Tasks,
+Features, Product Batches, checkpoints, pushes and CI until the Human revokes it or the execution
+risk boundary changes. It MUST NOT authorize host-window control, host session-bus access, host
+Fcitx access, or native IME. Native `--with-fcitx` always requires a fresh `single-run`
+authorization and MUST reject the autonomy lease. Any isolation/ownership anomaly or change that
+materially broadens the launcher boundary invalidates the autonomy lease for the affected run and
+fails closed. An agent MUST NOT broaden the permitted risk class on its own. Authorization is only
+a Human-coordination gate and never replaces the private bus/PID/XDG/socket/manifest isolation
+proof. The historical host-interference negative evidence remains valid.
 
 ```sh
 python3 scripts/agent/check-handoff.py
