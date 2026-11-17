@@ -781,23 +781,29 @@ def latest_evidence(root, state, source, errors, required):
                     errors.append(f'Current compact evidence {name} result is missing or failed')
             ctest = results.get('ctest', {})
             failure = ctest.get('onlyFailure', {})
+            qualified_ctest = (
+                ctest.get('status') == 'QUALIFIED' and
+                isinstance(ctest.get('passed'), int) and
+                isinstance(ctest.get('total'), int) and
+                ctest.get('passed') + 1 == ctest.get('total') and
+                failure.get('test') == 'design-lab' and
+                failure.get('case') == 'classicSaveAsPickerWorkflow' and
+                'PARKED/HUMAN' in str(failure.get('classification', '')))
             if feature_gate:
-                if (ctest.get('status') != 'NOT RUN' or
-                        not isinstance(ctest.get('reason'), str) or
-                        not ctest.get('reason')):
-                    errors.append('Current compact Feature gate must preserve CTest NOT RUN')
+                ctest_not_run = (
+                    ctest.get('status') == 'NOT RUN' and
+                    isinstance(ctest.get('reason'), str) and
+                    bool(ctest.get('reason')))
+                if not (ctest_not_run or qualified_ctest):
+                    errors.append(
+                        'Current compact Feature gate must preserve CTest NOT RUN '
+                        'or the exact known Save As qualification')
                 smoke = results.get('sharedCoreSmoke', {})
                 if (smoke.get('status') != 'PASS' or
                         not isinstance(smoke.get('passed'), int) or
                         smoke.get('passed') < 1 or smoke.get('passed') != smoke.get('total')):
                     errors.append('Current compact Feature gate requires Shared Core Smoke')
-            elif (ctest.get('status') != 'QUALIFIED' or
-                  not isinstance(ctest.get('passed'), int) or
-                  not isinstance(ctest.get('total'), int) or
-                  ctest.get('passed') + 1 != ctest.get('total') or
-                  failure.get('test') != 'design-lab' or
-                  failure.get('case') != 'classicSaveAsPickerWorkflow' or
-                  'PARKED/HUMAN' not in str(failure.get('classification', ''))):
+            elif not qualified_ctest:
                 errors.append('Current compact CTest qualification mismatch')
             if nonvisual_checkpoint:
                 visual = results.get('visualValidation', {})

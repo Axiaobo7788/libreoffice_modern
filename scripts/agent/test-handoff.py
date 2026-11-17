@@ -263,6 +263,20 @@ class EvidenceTests(unittest.TestCase):
         result = self.check(self.feature_compact_schema(), expected='VERIFIED')
         self.assertEqual(result['checkedScreenshotHashes'], 1)
 
+    def test_compact_feature_checkpoint_accepts_exact_known_ctest_qualification(self):
+        data = self.feature_compact_schema()
+        data['results']['ctest'] = {
+            'status': 'QUALIFIED', 'passed': 22, 'total': 23,
+            'onlyFailure': {
+                'test': 'design-lab',
+                'case': 'classicSaveAsPickerWorkflow',
+                'classification': 'PARKED/HUMAN known unrelated failure',
+            },
+        }
+        result = self.check(data, expected='VERIFIED')
+        self.assertEqual(result['knownUnrelatedFailures'],
+                         ['save-as-picker-selected-file'])
+
     def test_compact_feature_checkpoint_rejects_missing_ctest_not_run_reason(self):
         data = self.feature_compact_schema()
         data['results']['ctest']['reason'] = ''
