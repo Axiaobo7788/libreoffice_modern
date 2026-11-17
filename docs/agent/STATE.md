@@ -11,13 +11,13 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
-REMAINDER_AUDIT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
+CURRENT_CHECKPOINT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
+REMAINDER_AUDIT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
-CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
-NEXT_READY: `Complete the current Product Batch checkpoint with fresh-fetch FF push, exact-head CI and fixed-Reviewer review; then re-inventory the visible Classic surface instead of promoting hidden UNO/LOK capability`
-VALIDATION_STATUS: `Align Text bounded Feature PASS: native formatting, real Classic menu QML, DPR1/DPR2 and Shared Core PASS; exact-source Design Lab 219 PASS / 1 known PARKED Save As failure / 1 intended Fullscreen skip. Full CTest at 745dc4f was 36/38: the same Design Lab Save As boundary plus native Fcitx correctly refused by batch-scope authorization`
-CI_SOURCE: `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a`
+CURRENT_PRODUCT_BATCH: `Classic visible disabled-workflow completion — View > Page Layout (IMPLEMENTED / GUI VALIDATION PENDING)`
+NEXT_READY: `With a fresh Human private-gui-batch lease, run the compiled classicPageLayoutMenuWorkflow plus adjacent view-layout, DPR and Shared Core gates; do not push or claim Feature Done before the real production menu path passes`
+VALIDATION_STATUS: `df2d261 builds libreoffice-modern and validation-tests with -j1; QML AOT/qmllint and source privacy PASS; QGui runtime NOT RUN / HUMAN-GATED. Existing guiless ViewLayout/history domain contracts PASS 4/4. The abandoned DesignLabTests.cpp compile path reached ~3.1 GiB RSS and was terminated before OOM; the new regression now resides in the smaller ValidationTests suite.`
+CI_SOURCE: `df9e94bbab5a3fda39d10c62093576396df42f34`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`745dc4fcbd06978f2cc9def74b90f47569980725`
@@ -25,33 +25,33 @@ CI_STATUS: `SUCCESS`
 authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改变应用产品路径。
 最新验证记录：`.local/alignment-menu-checkpoint-0302dae/checkpoint.json`
 
+当前未验证产品实现 `df2d261` 将官方 `View > Page Layout` 的 Single Page per Row、Multiple Pages
+per Row、Book View 三个 radio 项连接到已有 typed/native view-layout contract；实际菜单 mouse/keyboard/
+focus/Accessible、readonly 与 DPR 证据仍等待新的 Human `private-gui-batch` lease，不能继承前一批授权或 PASS。
+
 ### Current Remainder Audit
 
-- Human 授权的 `private-gui-batch` lease 已通过远程 policy 分支的十二笔提交线性整合到
-  当前 main。launcher 对 token/scope/active-host 继续 fail closed，只允许 offscreen/gui-only；
-  `--with-fcitx` 仍只接受 Human single-run scope。launcher **15/15**、handoff **88/88**、planner
-  **14/14** 通过，未启动宿主 Fcitx。
-- `Format > Align Text` 的四个水平项已共享原有 typed paragraph-alignment Registry；三个
-  object/table vertical 项继续 disabled。native Formatting 回归 **3/3**，Classic menu/reference/separator
-  **5/5**，DPR1/DPR2 各 **3/3**，Shared Core **11/11**；mouse/keyboard/focus/Accessible、checked/mixed、
-  readonly、Undo/Redo、dirty、save/reopen 与 helper 路径均使用受控文档验证。
-- exact-source `9570410` 的完整 Design Lab 在正确 pinned dictionary 注册下完成
-  **219 PASS / 1 FAIL / 1 SKIP**；唯一失败是已登记的 Qt Quick Save As post-Ready picker，
-  Fullscreen 由独立 private-Wayland gate 覆盖。原 720s aggregate watchdog 确认会在套件仍前进时误杀，
-  现改为 1200s，不改任何产品 request deadline。
-- 错误的人工 launcher 调用漏传 dictionary OXT 时，Spelling/Thesaurus 按契约 fail closed；带同一
-  pinned OXT 的针对性执行 **4/4 PASS**，正式 CTest Design Lab 中两项也 PASS。该失败证据
-  保留，但不归因为产品回归。
-- 完整 CTest 在 policy 整合 source `745dc4f` 为 **36/38**：Design Lab 当时包含后来修正的
-  Help 陈旧 oracle 和既有 Save As；native Fcitx gate 因 batch scope 不适用而在创建进程前拒绝，
-  正确记为 **NOT RUN / HUMAN-GATED**。
+- 前一 `private-gui-batch` lease 随 Align Text Product Batch checkpoint 结束而到期，不能自动续用。
+  launcher 的 private bus/XDG/HOME/profile/KWin/Fcitx fail-closed 边界不变；本批未启动任何 QGui、
+  session bus、compositor 或 Fcitx。
+- `Format > Align Text` Product Batch 已 push 到 `df9e94b` 且 exact-head hosted Static quality
+  **SUCCESS**。固定 Reviewer 对话实际可达，但输入框已有 Human 未发送的三份附件草稿；未修改草稿，
+  本批 Reviewer 状态为 **REVIEW_PENDING**。
+- GUI-first inventory 选出官方可见但 disabled 的 `View > Page Layout` 三项：已有状态栏/Zoom dialog
+  typed/native contract 提供 state、epoch/ticket、geometry、readonly、dirty/history 和 restart 防线。
+  `df2d261` 只连接原 Classic 入口，没有新增 raw UNO、猜测参数或改变命令顺序。
+- 新 QML 通过产品 target 的 AOT compile；较小 `ValidationTests.cpp` 回归也编译成功，guiless
+  ViewLayout/history domain contract **4/4 PASS**。真实 production menu interaction 与 PNG
+  **NOT RUN / HUMAN-GATED**，所以该 Feature 尚未 Done、尚未 push。
+- 最初把小菜单回归加入 19,967 行 `DesignLabTests.cpp` 后，单个 `cc1plus` 达约 **3.1 GiB RSS**，
+  swap 接近耗尽；已主动终止并确认无残留编译进程。测试责任已迁到 1,400 行量级的现有架构运行套件，
+  未新建平行框架；此负证据保留。
 - `Format > Watermark...` 仍 **PARKED**：Core `SetWatermark()` 修改全部 page styles，但未建立可信
   Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
   identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
-- 当前三个产品瓶颈仍是：Classic 整体视觉/Human 验收；正式可见普通入口中的
-  disabled/partial workflow；public LOK 的状态/history/lifecycle 缺口。当前 Product Batch 已到
-  checkpoint：先 fresh-fetch FF push、确认 exact-head CI 并尝试固定 Reviewer，然后重新 inventory
-  可见 Classic surface 选下一 READY。Classic / Writer 仍 **PARTIAL**。
+- 当前三个产品瓶颈仍是：Classic 整体视觉/Human验收；正式可见普通入口中的 disabled/partial workflow；
+  public LOK 的状态/history/lifecycle 缺口。下一机器路径是完成 Page Layout 的私有 GUI 运行验证；等待
+  Human lease 时不允许堆叠更多未经 GUI 验证的 shared-QML Feature。Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -63,7 +63,7 @@ authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改�
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a` |
+| origin/main | `df9e94bbab5a3fda39d10c62093576396df42f34` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
