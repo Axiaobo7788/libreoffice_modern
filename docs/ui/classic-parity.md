@@ -552,9 +552,9 @@ post-Ready picker；Design Lab 为 **194/195**。证据位于 ignored
 `.local/classic-viewport-zoom/`，包含菜单虚拟化、readonly 误解、无文档像素、过早捕获和
 toolbar resize 跨用例污染的负证据，后来的 PASS 没有覆盖它们。native Fcitx **NOT RUN**。
 
-Entire Page、Optimal View 和官方 Zoom dialog 仍 disabled / not implemented；status 中的百分比
-不冒充 dialog parity。该 bounded v1 不扩大为完整 status bar、完整 View 命令、完整
-Classic 或 Writer 完成。
+该 source 当时的 Entire Page、Optimal View 和官方 Zoom dialog 仍 disabled / not implemented；
+后续实现见下方 `Classic status Zoom dialog` 与 `Classic Whole Page / Optimal zoom` checkpoint。
+该 bounded v1 本身不扩大为完整 status bar、完整 View 命令、完整 Classic 或 Writer 完成。
 
 ### Classic status Zoom dialog bounded v1（2026-11-03）
 
@@ -563,9 +563,9 @@ source `35291819eba500b9e73c975bcd09d5c98ade2b7f` 依据 Writer 25.8.3.2
 [`zoom.cxx`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/dialogs/zoom.cxx) 与
 [`zoomctrl.cxx`](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/stbctrls/zoomctrl.cxx)
 让状态栏百分比和原 `View > Zoom` 的 `.uno:Zoom` 条目打开同一个 Zoom & View Layout 对话框。
-真实可用的 zoom 是 Page Width、100% 和 Custom 25–300%；View Layout 复用既有 typed
-`document.viewLayout` contract，支持 Automatic、Single Page 和固定两页 Book。Optimal、whole-page 与
-任意 Columns 保持可见 disabled，不猜测未实现语义。readonly 可使用；document epoch/session 丢失会关闭，
+该 source 当时真实可用的 zoom 是 Page Width、100% 和 Custom 25–300%；View Layout 复用既有 typed
+`document.viewLayout` contract，支持 Automatic、Single Page 和固定两页 Book。后续 Whole Page / Optimal
+实现见下一节；任意 Columns 继续保持可见 disabled，不猜测未实现语义。readonly 可使用；document epoch/session 丢失会关闭，
 布局 mutation 成功后才应用 zoom；所有操作保持 dirty/history 不变。mouse、keyboard、focus、Accessible 和
 `en/zh_CN` runtime translation 均走正式生产组件。
 
@@ -579,6 +579,30 @@ source `35291819eba500b9e73c975bcd09d5c98ade2b7f` 依据 Writer 25.8.3.2
 `.local/zoom-dialog-task/exact-3529181-dpr2/`。native Fcitx **NOT RUN / HUMAN-GATED**，host
 zero-interference **NOT VERIFIED**。完整 status bar、完整 Zoom parity 与 Human/固定 Reviewer 视觉验收继续
 **PARTIAL / REVIEW_PENDING**。
+
+### Classic Whole Page / Optimal zoom bounded v1（2026-11-18）
+
+产品 source `054e7f458e273a09b25d716c1658f41cfe4a67e4` 让官方 `.uno:ZoomPage`
+不经 raw UNO，而是使用当前 physical page 的权威 extent 计算 viewport width/height fit，移动到当前页并
+同时居中；产品 source `0ad74c2eedd2b806fecd30f7216517e589c80d00` 又让官方
+`.uno:ZoomOptimal` 从同一 current-page extent 及 horizontal ruler 的 `leftOffset / margin1 /
+margin2 / pageWidth` 推导当前文字区域宽度，只在这些 native 几何完整、自洽时启用。两者均复用现有
+viewport zoom/scroll 状态，不修改 Writer 内容、dirty 或 Undo/Redo；无权威几何时 fail closed，不能沿用
+前一文档或从页面像素猜测文字区域。
+
+生产 `View > Zoom` 菜单与状态栏 `Zoom & View Layout` 对话框都连接到同一 typed application action。
+鼠标菜单、键盘 Whole Page、dialog radio/OK、focus restore 和 Accessible name/description 已覆盖；
+readonly 文档仍可使用 page-geometry-only Whole Page，而本次 pinned read-only LOK view 不发布 ruler state，
+因此 Optimal 明确 disabled 且不会复用 writable 文档的旧值。任意 Columns 仍保持可见 disabled。
+
+exact working source 的 Input **3/3 PASS**；生产 workflow DPR1 / DPR2 各 **3/3 PASS**；相邻 Design Lab
+Zoom workflow **3/3 PASS**；Shared Core Smoke **11/11 PASS**。DPR1 evidence 位于
+`.local/isolated-gui/optimal-zoom-dpr1-exact/20261118-002136-5c47aea39f/`，DPR2 位于
+`.local/isolated-gui/optimal-zoom-dpr2-exact/20261118-002154-e8e8d17cca/`；实际查看的
+`classic-zoom-optimal-applied.png` 显示文字区域横向适配，未观察到正文裁剪或 Sidebar 遮挡。
+首次错误期待官方 Accessible label 为 `Optimal View`、以及错误要求 readonly ruler state 的失败证据
+均保留，后继 PASS 不覆盖它们。native Fcitx **NOT RUN / HUMAN-GATED**；host zero-interference
+**NOT VERIFIED**；完整 Classic/Human/Reviewer 视觉验收继续 **PARTIAL / REVIEW_DEFERRED**。
 
 ### Bullets and Numbering dialog preflight（2026-11-03）
 

@@ -229,9 +229,17 @@ Classic View 菜单当前增量：产品 source `df2d261` 把官方 `View > Page
 的 Single Page per Row、Multiple Pages per Row、Book View 按原顺序连接到已有
 typed/native ViewLayout contract；验证 source `417e5a0` 的 domain **4/4**、native **3/3**、
 production menu DPR1/DPR2 各 **3/3** 及 Shared Core **11/11** 全部通过。该 bounded Feature
-为 machine Done，但 Normal View / Web View、完整 View 菜单、跨 toolkit 视觉与 Human/Reviewer
-验收仍 **PARTIAL / REVIEW_DEFERRED**。下一步只对可见 Normal/Web radio pair 做有界
-official/native preflight；没有 authoritative state 就 PARKED，不扫描相邻 UNO 能力。
+为 machine Done，但完整 View 菜单、跨 toolkit 视觉与 Human/Reviewer 验收仍
+**PARTIAL / REVIEW_DEFERRED**。Normal/Web radio pair 的 pinned-runtime preflight 已因初始/dispatch 后
+均无 authoritative mode state 而 PARKED；Show Whitespace 也因相同 state 缺口 PARKED，不再重复 probe。
+
+Classic Zoom 当前增量：产品 source `054e7f4` 以当前 physical page extent 实现 Entire Page 的
+width/height fit；source `0ad74c2` 又以当前 page + authoritative horizontal-ruler text area 实现
+Optimal text-width fit。菜单、status dialog、mouse/keyboard/focus/A11y、readonly、dirty/history、
+DPR1/2 与 Shared Core 已闭合；read-only LOK 无 ruler state 时 Optimal fail closed。任意 Columns 与
+Human/Reviewer 主观视觉验收继续 **PARTIAL / REVIEW_DEFERRED**。当前 GUI-first remainder inventory
+将可见 `View > Show Boundaries` 选为下一 bounded official/native preflight；没有 authoritative checked
+state 就 PARKED 并重新 inventory，不扫描相邻 UNO 能力。
 
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、

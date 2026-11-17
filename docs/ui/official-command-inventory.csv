@@ -170,9 +170,9 @@ menu,/.uno:ViewMenu,28,menuitem,.uno:Navigator,Navigator,True,,qt-navigator-page
 menu,/.uno:ViewMenu,29,menuitem,.uno:ViewDataSourceBrowser,Data Sources,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewDataSourceBrowser""}"
 menu,/.uno:ViewMenu,30,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu,31,menuitem,.uno:FullScreen,Full Screen,True,,qt-window-fullscreen,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:FullScreen""}"
-menu,/.uno:ViewMenu/.uno:ZoomMenu,0,menuitem,.uno:ZoomPage,Entire Page,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomPage""}"
+menu,/.uno:ViewMenu/.uno:ZoomMenu,0,menuitem,.uno:ZoomPage,Entire Page,True,,viewport-whole-page,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomPage""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,1,menuitem,.uno:ZoomPageWidth,Page Width,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomPageWidth""}"
-menu,/.uno:ViewMenu/.uno:ZoomMenu,2,menuitem,.uno:ZoomOptimal,Optimal,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomOptimal""}"
+menu,/.uno:ViewMenu/.uno:ZoomMenu,2,menuitem,.uno:ZoomOptimal,Optimal,True,,viewport-optimal-text-width,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomOptimal""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu/.uno:ZoomMenu,4,menuitem,.uno:Zoom50Percent,50%,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom50Percent""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,5,menuitem,.uno:Zoom75Percent,75%,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom75Percent""}"
@@ -180,7 +180,7 @@ menu,/.uno:ViewMenu/.uno:ZoomMenu,6,menuitem,.uno:Zoom100Percent,100%,True,,view
 menu,/.uno:ViewMenu/.uno:ZoomMenu,7,menuitem,.uno:Zoom150Percent,150%,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom150Percent""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,8,menuitem,.uno:Zoom200Percent,200%,True,,viewport-zoom,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom200Percent""}"
 menu,/.uno:ViewMenu/.uno:ZoomMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:ViewMenu/.uno:ZoomMenu,10,menuitem,.uno:Zoom,Zoom...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom""}"
+menu,/.uno:ViewMenu/.uno:ZoomMenu,10,menuitem,.uno:Zoom,Zoom...,True,,qt-zoom-view-layout-dialog,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Zoom""}"
 menu,/.uno:ViewMenu,32,menu,.uno:ZoomMenu,Zoom,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ZoomMenu""}"
 menu,,2,menu,.uno:ViewMenu,View,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ViewMenu""}"
 menu,/.uno:InsertMenu,0,menuitem,.uno:InsertPagebreak,Page Break,True,writer.pageBreak,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertPagebreak""}"

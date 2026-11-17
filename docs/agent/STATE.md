@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-17**。
+状态日期：**2026-11-18**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,23 +15,28 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
-REMAINDER_AUDIT_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
+CURRENT_CHECKPOINT_SOURCE: `0ad74c2eedd2b806fecd30f7216517e589c80d00`
+REMAINDER_AUDIT_SOURCE: `0ad74c2eedd2b806fecd30f7216517e589c80d00`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic visible disabled-workflow completion — View > Page Layout (bounded machine Feature DONE; overall Classic PARTIAL)`
-NEXT_READY: `Run a bounded official-source and native-runtime preflight for the visible View > Normal View / Web View radio pair; promote only with authoritative mode state, typed guarded dispatch and a bounded UI validation path, otherwise PARKED and re-inventory the visible surface`
-VALIDATION_STATUS: `417e5a0 exact-source configure/build PASS; ViewLayout/history domain 4/4, native layout 3/3, production menu DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11. Private GUI runs owned DBus/KWin/XDG/HOME/profile, started no Fcitx, cleaned all owned processes and did not address the host bus. Full CTest NOT RUN by Feature budget; Human/Reviewer visual acceptance and host zero-interference are not claimed.`
-CI_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
-CI_STATUS: `SUCCESS`
+CURRENT_PRODUCT_BATCH: `Classic Zoom completion — Entire Page + Optimal bounded machine Feature DONE; overall Classic PARTIAL`
+NEXT_READY: `Run a bounded official-source/native-state preflight for the visible View > Show Boundaries entry; promote only if authoritative checked state and a guarded viewport-only action exist, otherwise PARKED and re-inventory the visible production surface`
+VALIDATION_STATUS: `0ad74c2 application build/qmllint PASS; Input 3/3, production Optimal/Whole Page DPR1 3/3 and DPR2 3/3, adjacent Design 3/3, Shared Core Smoke 11/11; registered non-native-IME CTest 36/37 QUALIFIED with only the known unrelated Save As Design Lab failure (internal 219 PASS / 1 FAIL / 1 SKIP). Private GUI runs owned DBus/KWin/XDG/HOME/profile, started no Fcitx, cleaned all owned processes and did not address the host bus. Human/Reviewer visual acceptance and host zero-interference are not claimed.`
+CI_SOURCE: `883654bf2cfc74a8bb34c112af3df3906d5c03f8`
+CI_STATUS: `PENDING`
 
-最新验证应用 source：`417e5a0337569d6a0c71ba70cc221681bb50ae64`
-产品行为增量来自 `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`；`417e5a0` 叠加持久
-`private-gui-autonomy` policy 与可视 Repeater 测试遍历修正，未改变 Page Layout 产品语义。
-最新验证记录：`.local/page-layout-menu/checkpoint-417e5a0/checkpoint.json`
+最新验证应用 source：`0ad74c2eedd2b806fecd30f7216517e589c80d00`
 
-`View > Page Layout` 现保留官方 Single Page per Row、Multiple Pages per Row、Book View
-顺序与 radio 表现，并复用已有 typed/native ViewLayout contract；鼠标、键盘、focus、Accessible、
-checked、readonly、dirty/history、stale/helper restart 及 DPR1/2 已在生产菜单路径闭合。
+最新验证记录：`.local/optimal-zoom-checkpoint/verification.json`
+
+Whole Page 产品增量来自
+`054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
+代表 evidence：`.local/isolated-gui/optimal-zoom-dpr1-exact/20261118-002136-5c47aea39f/`、
+`.local/isolated-gui/optimal-zoom-dpr2-exact/20261118-002154-e8e8d17cca/` 与
+`.local/optimal-zoom-core-smoke-0ad74c2/report.json`。
+
+`View > Zoom` 的 Entire Page 现按当前 physical page width/height 适配；Optimal 按当前页 ruler
+text-area width 适配。菜单、状态栏 dialog、mouse/keyboard/focus/Accessible、readonly、dirty/history
+均有生产路径证据；readonly LOK 不提供 ruler 时 Optimal fail closed，不复用旧文档几何。
 
 ### Current Remainder Audit
 
@@ -42,22 +47,22 @@ checked、readonly、dirty/history、stale/helper restart 及 DPR1/2 已在生�
 - `Format > Align Text` Product Batch 已 push 到 `df9e94b` 且 exact-head hosted Static quality
   **SUCCESS**。Human 已将日常 Product Batch/Milestone review 延期到可信接近约 90% 成熟度的集中复核，
   因此当前 routine Reviewer 状态为 **REVIEW_DEFERRED**，不冒充 Human acceptance。
-- `View > Page Layout` bounded Feature 已在 `417e5a0` 达到 machine Done：官方三项顺序、
-  radio/checked、mouse/keyboard/focus/Accessible、readonly、dirty/history、epoch/ticket、helper restart
-  与 DPR1/2 均有生产菜单证据；Shared Core Smoke **11/11 PASS**。首次使用 QObject
-  child discovery 时无法看到 QQuick Repeater visual children 而失败，后改为遍历
-  `QQuickItem::childItems()` 并重跑 exact-source；负证据继续保留。
-- 最初把小菜单回归加入 19,967 行 `DesignLabTests.cpp` 后，单个 `cc1plus` 达约 **3.1 GiB RSS**，
-  swap 接近耗尽；已主动终止并确认无残留编译进程。测试责任已迁到 1,400 行量级的现有架构运行套件，
-  未新建平行框架；此负证据保留。
+- Whole Page + Optimal Zoom Product Batch 已在 `0ad74c2` 达到 machine Feature Done：官方入口和
+  dialog、mouse/keyboard/focus/Accessible、readonly、dirty/history、当前 physical page/ruler 几何与
+  DPR1/2 均有生产证据；Shared Core Smoke **11/11 PASS**。首次错误期待 `Optimal View` Accessible
+  label，以及错误要求 read-only LOK 必须发布 ruler state 的失败记录继续保留。
+- `Normal View / Web View` 预检已 **PARKED**：pinned runtime 不发布初始 `.uno:PrintLayout` state，
+  dispatch 后 `.uno:BrowseView` state 仍为空；证据在 `.local/normal-web-view-preflight/`。`Show
+  Whitespace` 同样在 initial/dispatch 后都无 state，证据在 `.local/show-whitespace-preflight/`。
+  二者不能用最后点击或 raw UNO 乐观状态伪造，不再重复无变化 probe。
 - `Format > Watermark...` 仍 **PARKED**：Core `SetWatermark()` 修改全部 page styles，但未建立可信
   Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
   identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
-- 当前三个产品瓶颈仍是：Classic 整体视觉/Human验收；正式可见普通入口中的 disabled/partial workflow；
-  public LOK 的状态/history/lifecycle 缺口。Page Layout 完成后的产品面重排将同一 View
-  菜单顶部可见的 Normal View / Web View radio pair 选为下一 bounded preflight；若 pinned
-  runtime 无 authoritative state/typed safe path，立即 PARKED 并回到可见产品面，不横向扫描 UNO。
-  Classic / Writer 仍 **PARTIAL**。
+- 当前三个产品瓶颈仍是：Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；
+  public LOK 的状态/history/lifecycle 缺口。Remainder inventory 已排除刚完成 Zoom、已连接 Formatting
+  Marks，以及刚 PARKED 的 Normal/Web 和 Show Whitespace；下一项选择同一正式可见 View surface 的
+  `Show Boundaries` 有界 preflight。若 pinned runtime 无 authoritative checked state，立即 PARKED 并重新
+  inventory，不横向扫描 UNO。Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -69,7 +74,7 @@ checked、readonly、dirty/history、stale/helper restart 及 DPR1/2 已在生�
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `417e5a0337569d6a0c71ba70cc221681bb50ae64` |
+| origin/main | `883654bf2cfc74a8bb34c112af3df3906d5c03f8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -77,13 +82,12 @@ checked、readonly、dirty/history、stale/helper restart 及 DPR1/2 已在生�
 
 ## 最近完整验证的产品 checkpoint
 
-最新应用 source `417e5a0` 包含产品 source `df2d261` 的官方
-`View > Page Layout` 三个 radio 入口、持续 `private-gui-autonomy` policy 与可见
-Repeater 测试遍历修正。证据索引见
-`.local/page-layout-menu/checkpoint-417e5a0/checkpoint.json`；domain **4/4**、native layout
-**3/3**、真实 Classic menu DPR1/DPR2 各 **3/3**、Shared Core **11/11**，exact-head hosted
-Static quality **SUCCESS**。完整 CTest 按 Feature budget **NOT RUN**；native Fcitx、host zero-interference
-与 Human/Reviewer 主观视觉验收仍 **NOT RUN / NOT CLAIMED / REVIEW_DEFERRED**。
+最新应用 source `0ad74c2` 包含 Whole Page 与 Optimal 两个生产 Zoom 入口。应用 build/qmllint、
+Input **3/3**、生产 DPR1/DPR2 各 **3/3**、相邻 Design **3/3**、Shared Core **11/11** 已通过；
+qml lint 仅保留已有 unresolved-import/unqualified warnings。registered non-native-IME CTest 为
+**36/37 QUALIFIED**，唯一失败是既有 Save As picker；远端 exact-head CI 仍待本 checkpoint 完成。
+native Fcitx、host zero-interference 与 Human/Reviewer 主观视觉
+验收继续 **NOT RUN / NOT CLAIMED / REVIEW_DEFERRED**。
 首次 production-menu 运行失败、早先 DesignLabTests 编译内存压力与 native helper shutdown warning
 都保留，不因后续 PASS 抹除。
 
@@ -108,6 +112,8 @@ checkpoint 覆盖或重跑。
 
 | 状态 | 项目 | REASON / RESUME WHEN |
 | --- | --- | --- |
+| PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
+| PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | 当前 source 与无本批改动的基线都无法读回 Ctrl+C；在可控 clipboard owner/compositor 中定位后恢复 |
