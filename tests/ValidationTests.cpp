@@ -22,6 +22,7 @@
 #include <QFile>
 #include <QInputMethodEvent>
 #include <QItemSelectionModel>
+#include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -133,6 +134,24 @@ class ValidationTests : public QObject {
       if (auto *found = visualItem(name, child))
         return found;
     return nullptr;
+  }
+  QQuickItem *renderedItem(const QString &name) {
+    QQuickItem *attached = nullptr;
+    for (auto *item : window->findChildren<QQuickItem *>(
+             name, Qt::FindChildrenRecursively)) {
+      if (item->window() != window)
+        continue;
+      if (!attached)
+        attached = item;
+      if (item->isVisible())
+        return item;
+    }
+    return attached;
+  }
+  static QVariant scriptVariant(const QVariant &value) {
+    return value.metaType() == QMetaType::fromType<QJSValue>()
+               ? value.value<QJSValue>().toVariant()
+               : value;
   }
 private slots:
   void initTestCase() {
@@ -946,6 +965,133 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked != before,
                              5000);
     metrics["fiveCommandSurfacesVerified"] = true;
+  }
+  void classicPageLayoutMenuWorkflow() {
+    window->resize(1280, 820);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/Page layout owned.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                        owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->viewLayoutKnown() &&
+                                 session->viewLayoutAvailable(),
+                             10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    auto *chrome = renderedItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && popup);
+    const auto openPageLayoutMenu = [&] {
+      clickItem(renderedItem("classic-menu-2"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *list = renderedItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto viewItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int pageLayoutIndex = -1;
+      for (int i = 0; i < viewItems.size(); ++i)
+        if (scriptVariant(viewItems[i]).toMap().value("uno").toString() ==
+            QStringLiteral(".uno:PagesLayout"))
+          pageLayoutIndex = i;
+      QVERIFY(pageLayoutIndex >= 0);
+      list->setProperty("currentIndex", pageLayoutIndex);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                        Q_ARG(int, pageLayoutIndex),
+                                        Q_ARG(int, 0)));
+      list->forceActiveFocus();
+      QQuickItem *pageLayout = nullptr;
+      QTRY_VERIFY((pageLayout = list->property("currentItem")
+                                   .value<QQuickItem *>()) &&
+                  pageLayout->objectName() ==
+                      "classic-menu-entry-.uno:PagesLayout" &&
+                  pageLayout->isVisible() && pageLayout->isEnabled());
+      clickItem(pageLayout);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QString("Page Layout"));
+    };
+
+    openPageLayoutMenu();
+    auto *singlePage =
+        renderedItem("classic-menu-entry-.uno:SinglePagePerRow");
+    auto *multiplePages =
+        renderedItem("classic-menu-entry-.uno:MultiplePagesPerRow");
+    auto *bookPages = renderedItem("classic-menu-entry-.uno:BookView");
+    QVERIFY(singlePage && multiplePages && bookPages);
+    for (auto *entry : {singlePage, multiplePages, bookPages}) {
+      QVERIFY(entry->isVisible() && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().checkable &&
+              !accessible->state().disabled);
+    }
+    QVERIFY(!QAccessible::queryAccessibleInterface(singlePage)
+                 ->state()
+                 .checked);
+    QVERIFY(QAccessible::queryAccessibleInterface(multiplePages)
+                ->state()
+                .checked);
+    QVERIFY(!QAccessible::queryAccessibleInterface(bookPages)
+                 ->state()
+                 .checked);
+    screenshot("classic-view-page-layout-menu");
+
+    clickItem(singlePage);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("single"),
+                              15000);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    openPageLayoutMenu();
+    bookPages = renderedItem("classic-menu-entry-.uno:BookView");
+    QVERIFY(bookPages && bookPages->isEnabled());
+    bookPages->forceActiveFocus();
+    QTRY_VERIFY(bookPages->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("book"),
+                              15000);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    openPageLayoutMenu();
+    multiplePages =
+        renderedItem("classic-menu-entry-.uno:MultiplePagesPerRow");
+    bookPages = renderedItem("classic-menu-entry-.uno:BookView");
+    QVERIFY(multiplePages && multiplePages->isEnabled() && bookPages);
+    QVERIFY(QAccessible::queryAccessibleInterface(multiplePages)
+                ->state()
+                .checkable);
+    QVERIFY(QAccessible::queryAccessibleInterface(bookPages)
+                ->state()
+                .checked);
+    clickItem(multiplePages);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(),
+                              QString("automatic"), 15000);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    session->close(true);
+    const auto readonlySource = work.path() + "/Page layout readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonlySource));
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openPageLayoutMenu();
+    bookPages = renderedItem("classic-menu-entry-.uno:BookView");
+    QVERIFY(bookPages && bookPages->isEnabled());
+    clickItem(bookPages);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("book"),
+                              15000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    metrics["classicPageLayoutMenuVerified"] = true;
   }
   void pointerMenusAndDrops() {
     resetText("Mouse selection validation");

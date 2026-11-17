@@ -394,6 +394,17 @@ Rectangle {
                     attributes: entry.attributes,
                     selectionMode: entry.uno === ".uno:SelectionModeDefault"
                                    ? 0 : 3}
+        const viewLayoutModes = {
+            ".uno:SinglePagePerRow": "single",
+            ".uno:MultiplePagesPerRow": "automatic",
+            ".uno:BookView": "book"
+        }
+        if (viewLayoutModes[entry.uno] !== undefined)
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewLayoutMode: viewLayoutModes[entry.uno]}
         if (entry.uno === ".uno:InsertBreak")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1051,7 +1062,7 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
@@ -1066,6 +1077,8 @@ Rectangle {
         if (entry.clearRecentDocuments === true) return recentDocuments && recentDocuments.count > 0
         if (entry.selectionMode !== undefined)
             return documentSession.selectionModeAvailable
+        if (entry.viewLayoutMode !== undefined)
+            return documentSession.viewLayoutAvailable
         if (entry.manualBreakDialog === true) {
             const page = commandRegistry.get("writer.pageBreak")
             const line = commandRegistry.get("writer.lineBreak")
@@ -1150,6 +1163,17 @@ Rectangle {
             afterMenuClose = function() {
                 if (documentSession.documentEpoch === epoch)
                     documentSession.setSelectionMode(mode, epoch)
+            }
+            referenceMenu.close()
+            return
+        }
+        if (entry.viewLayoutMode !== undefined) {
+            const mode = entry.viewLayoutMode
+            const epoch = documentSession.documentEpoch
+            returnToDocument = documentSession.ready
+            afterMenuClose = function() {
+                if (documentSession.documentEpoch === epoch)
+                    documentSession.setViewLayoutMode(mode, epoch)
             }
             referenceMenu.close()
             return
@@ -1982,6 +2006,9 @@ Rectangle {
                         : modelData.selectionMode !== undefined
                         ? documentSession.selectionModeKnown &&
                           documentSession.selectionMode === modelData.selectionMode
+                        : modelData.viewLayoutMode !== undefined
+                        ? documentSession.viewLayoutKnown &&
+                          documentSession.viewLayoutMode === modelData.viewLayoutMode
                         : modelData.styleName !== undefined
                         ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
@@ -1994,6 +2021,7 @@ Rectangle {
                         : modelData.languageName !== undefined
                         ? modelData.languageScope === "Current"
                         : modelData.selectionMode !== undefined ? true
+                        : modelData.viewLayoutMode !== undefined ? true
                         : modelData.styleName !== undefined ? true
                         : command ? command.checkable : false
                     readonly property bool radioIndicator:
@@ -2001,6 +2029,7 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.viewLayoutMode !== undefined
                         || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
@@ -2275,6 +2304,10 @@ Rectangle {
                         ? documentSession.selectionModeKnown
                           && documentSession.selectionMode
                              === modelData.selectionMode
+                        : modelData.viewLayoutMode !== undefined
+                        ? documentSession.viewLayoutKnown
+                          && documentSession.viewLayoutMode
+                             === modelData.viewLayoutMode
                         : modelData.styleName !== undefined
                         ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
@@ -2290,6 +2323,7 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.viewLayoutMode !== undefined
                         || modelData.styleName !== undefined
                         || (command ? command.checkable : false)
                     readonly property bool radioIndicator:
@@ -2297,6 +2331,7 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.viewLayoutMode !== undefined
                         || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
@@ -2561,6 +2596,10 @@ Rectangle {
                         ? documentSession.selectionModeKnown
                           && documentSession.selectionMode
                              === modelData.selectionMode
+                        : modelData.viewLayoutMode !== undefined
+                        ? documentSession.viewLayoutKnown
+                          && documentSession.viewLayoutMode
+                             === modelData.viewLayoutMode
                         : modelData.styleName !== undefined
                         ? root.quickStyleChecked(modelData)
                         : command ? command.checked : false
@@ -2576,6 +2615,7 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.viewLayoutMode !== undefined
                         || modelData.styleName !== undefined
                         || (command ? command.checkable : false)
                     readonly property bool radioIndicator:
@@ -2583,6 +2623,7 @@ Rectangle {
                         || (modelData.languageName !== undefined
                             && modelData.languageScope === "Current")
                         || modelData.selectionMode !== undefined
+                        || modelData.viewLayoutMode !== undefined
                         || modelData.styleName !== undefined
                     readonly property bool menuVisualActive: enabled
                         && !modelData.separator
