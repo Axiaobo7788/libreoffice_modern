@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
-REMAINDER_AUDIT_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
+CURRENT_CHECKPOINT_SOURCE: `e8f9bc126b8ec7e04d1217e09559fb48aa17cdf2`
+REMAINDER_AUDIT_SOURCE: `e8f9bc126b8ec7e04d1217e09559fb48aa17cdf2`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph + Character direct controls — Paragraph and non-popup Character slices bounded machine DONE; one font-color presentation slice READY; overall Sidebar and Classic PARTIAL`
-NEXT_READY: `Finish the visible official Character group with the existing verified writer.fontColor workflow and shared Classic color picker; preserve official font-color provenance and keep Character Highlighting disabled/PARKED because its native mutation contract is unreliable`
-VALIDATION_STATUS: `b67d5e2 exact application/test build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11; each DPR run produced 6 controlled PNGs with qmlWarnings=[] and DPR1 ready/touch-zh plus DPR2 ready images were inspected. QML lint exited 0 with existing unresolved-type/unqualified warnings only. Private offscreen runs owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Full CTest, native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
-CI_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
-CI_STATUS: `PENDING`
+CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph + Character direct controls — bounded machine DONE; Font Color now reuses the verified typed workflow and shared Classic picker; overall Properties/Sidebar/Classic remain PARTIAL`
+NEXT_READY: `Correct the visible File > Export... semantic mismatch: first pin the official 25.8.3.2 format-selection interaction, then present the already verified PDF/EPUB/HTML typed exports as an honest bounded choice instead of silently treating generic Export... as HTML-only; do not claim the complete native export catalogue`
+VALIDATION_STATUS: `product b144e10 exact application/test build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11, each DPR run produced 6 controlled PNGs with qmlWarnings=[] and representative ready/formatted/touch-zh images were inspected. test source e8f9bc1 keeps the official Formatting manifest at 27 entries and stabilizes the exact Quick Styles ListView; registered non-native CTest was 36/37 with only the pre-existing Qt Quick Save As picker failure, and the exact full Design Lab was 219 PASS / 1 same known FAIL / 1 expected Full Screen SKIP. QML lint exited 0 with existing warnings only. Every private offscreen run owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
+CI_SOURCE: `87f359a2dfda7c0c1e0acd49579646d6a30af840`
+CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
+最新验证应用 source：`b144e107cc0b2cd995213cb8e5756abb8643aa34`
 
-最新验证记录：`.local/classic-properties-character-checkpoint/verification.json`
+最新验证记录：`.local/classic-properties-font-color-checkpoint/verification.json`
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -35,9 +35,10 @@ Whole Page 产品增量来自
 `.local/optimal-zoom-core-smoke-0ad74c2/report.json`。
 
 Properties deck 的 Paragraph 组已复用真实 Registry/native 状态显示 LTR/RTL、paragraph
-spacing 与 indent 增减；Character 组又依据官方 `sidebartextpanel.ui` 接入
-Superscript/Subscript、Clear Direct Formatting 与 Grow/Shrink。四个 Grow/Shrink 浅/深色 SVG 与固定
-Colibre runtime 逐字节相等；没有新增 raw UNO、Registry identity 或 document semantics。
+spacing 与 indent 增减；Character 组依据官方 `sidebartextpanel.ui` 接入
+Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。Font Color 复用已有
+`writer.fontColor` typed/native workflow 和共享 Classic palette；没有新增 raw UNO、Registry identity
+或 document semantics。Character Highlighting 仍因 native mutation 不可靠而 PARKED。
 
 ### Current Remainder Audit
 
@@ -52,10 +53,11 @@ Colibre runtime 逐字节相等；没有新增 raw UNO、Registry identity 或 d
   `sidebarparagraph.ui` 分组、真实 Registry/native state、mouse/focus/Accessible、readonly、dirty/history、
   save/reopen、DPR1/2 与实图均有生产证据；Shared Core Smoke **11/11 PASS**。这只是已有真实命令的第二
   presentation surface，不扩大为完整 Paragraph、Properties deck 或 Sidebar 完成。
-- Properties Sidebar Character non-popup direct-controls slice 已在 `b67d5e2` 达到 bounded machine v1：固定
+- Properties Sidebar Character direct-controls slice 已在 product `b144e10` 达到 bounded machine v1：固定
   `sidebartextpanel.ui` 结构、真实 Registry/native state、mouse/keyboard/focus/Accessible、readonly、
-  dirty/history、save/reopen、DPR1/2 与实图均有 exact-source 证据，Shared Core Smoke **11/11 PASS**。
-  Font Color 仍是可见的官方组缺口；Highlighting 仍因 native mutation 不可靠而 PARKED。
+  dirty/history、save/reopen、DPR1/2 与实图均有 exact-source 证据，Shared Core Smoke **11/11 PASS**；
+  Font Color 使用共享 picker 的 namespaced object identity，避免与 Formatting toolbar popup 冲突。
+  Highlighting 仍因 native mutation 不可靠而 PARKED。
 - `Normal View / Web View` 预检已 **PARKED**：pinned runtime 不发布初始 `.uno:PrintLayout` state，
   dispatch 后 `.uno:BrowseView` state 仍为空；证据在 `.local/normal-web-view-preflight/`。`Show
   Whitespace` 同样在 initial/dispatch 后都无 state，证据在 `.local/show-whitespace-preflight/`。
@@ -69,11 +71,13 @@ Colibre runtime 逐字节相等；没有新增 raw UNO、Registry identity 或 d
   不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
   增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
 - Strategic Review：本 Product Batch 真正增加了 Properties 中的 Paragraph/Character 普通直接操作，
-  但底层 Writer 能力未新增，不能继续用小按钮扩展代替更大缺口。当前三个产品瓶颈仍是：
+  但底层 Writer 能力未新增，Font Color 后继续堆 Sidebar 小按钮的收益已低于新的可见工作流。当前三个产品瓶颈仍是：
   Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；public LOK 的
-  state/history/lifecycle 缺口。官方 Character 组中 Font Color 已有真实用户需求、验证过的 typed
-  workflow 和现成 Classic picker，因此仅再闭合这一个弹出入口，然后离开 Sidebar 小修轨道重新排序。
-  Classic / Writer 仍 **PARTIAL**。
+  state/history/lifecycle 缺口。新的 GUI-first inventory 排除已有明确 blocker 的 Highlighting、Print Preview、
+  Insert Mode 与 Accessibility Check 后，把 `File > Export...` 的 visible semantic mismatch 提升为下一 READY：
+  当前官方通用标签直接进入 HTML-only picker，而 PDF/EPUB/HTML 三条 typed export 已分别具备真实验证基础。
+  下一步先固定官方 format-selection 结构，再实现诚实的 bounded chooser；不能冒充完整 native export catalogue。
+  Classic / Writer 仍 **PARTIAL**，routine Reviewer 继续 **REVIEW_DEFERRED**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -85,7 +89,7 @@ Colibre runtime 逐字节相等；没有新增 raw UNO、Registry identity 或 d
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `22ee2490514ae1d6d1e8e7f885ad68ed0e3c111a` |
+| origin/main | `87f359a2dfda7c0c1e0acd49579646d6a30af840` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

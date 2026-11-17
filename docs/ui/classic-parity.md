@@ -821,10 +821,33 @@ save/reopen；Shared Core Smoke **11/11 PASS**。QML lint 退出 0，仅保留�
 
 首个 Shared Core 调用因 output 目录已存在而在运行测试前 fail closed，负证据继续保留；使用新目录的
 后继调用通过，没有 retry-until-green 或放宽断言。所有 GUI 运行均使用 test-owned offscreen bus/XDG/HOME/
-LibreOffice profile，未启动 compositor 或 Fcitx，也未观察宿主 bus。完整 Character panel、Font Color popup、
-Highlighting、Properties/Sidebar/Classic、full CTest、native Fcitx 与 Human/Reviewer 视觉验收仍分别为
-**PARTIAL / NOT RUN / REVIEW_DEFERRED**。`command-coverage.csv` 无需新增 capability row，因为本切片仅新增官方
-presentation surface。
+LibreOffice profile，未启动 compositor 或 Fcitx，也未观察宿主 bus。该 checkpoint 完成时 Font Color 尚未进入
+Properties，后继证据见下一节；Highlighting、完整 Properties/Sidebar/Classic、native Fcitx 与 Human/Reviewer
+视觉验收继续分别为 **PARTIAL / NOT RUN / REVIEW_DEFERRED**。`command-coverage.csv` 无需新增 capability row，
+因为本切片仅新增官方 presentation surface。
+
+### Properties Character Font Color presentation bounded v1（2026-11-18）
+
+product source `b144e107cc0b2cd995213cb8e5756abb8643aa34` 继续依据同一固定
+`sidebartextpanel.ui`（SHA256 `f9df465240cc268caa6e2004ff1352eda95177e3a470d86286133aa61664076e`）
+在 Character 组的官方位置加入 Font Color。它复用已经闭合的 `writer.fontColor` Registry/native state、
+typed mutation 和共享 `LmClassicColorPicker`；新增 `objectNamePrefix` 只隔离 toolbar 与 Sidebar popup/swatches
+的 UI identity，不改变官方 palette、command order、enabled/current-color authority 或文档语义。
+
+exact product source 的 Properties workflow 在 DPR1 / DPR2 各 **3/3 PASS**，每次生成 6 张 controlled
+live-Writer PNG，`qmlWarnings=[]`；两种 DPR 的 ready/formatted/touch-zh 代表图均已检查，未见裁剪、遮挡或
+popup 错位。交互覆盖 mouse palette selection、keyboard selection、focus restore、Accessible name、readonly、
+dirty/history 与 save/reopen，Shared Core Smoke **11/11 PASS**。test source
+`e8f9bc126b8ec7e04d1217e09559fb48aa17cdf2` 同步 27 项 Formatting manifest（25 个 toolbar + Sidebar-only
+Grow/Shrink）并将 Quick Styles Return 绑定到实际打开的 ListView；registered non-native CTest 为 **36/37**，
+唯一失败是已登记的 Qt Quick Save As post-Ready picker。exact full Design Lab 为
+**219 PASS / 1 同一已知 FAIL / 1 独立 Full Screen SKIP**；一条既有 `DelegateModel::cancel` 与 engine teardown
+warning 保留，不因结果通过而隐藏。QML lint 退出 0，只有既有 unresolved-type/unqualified warnings。
+
+所有 GUI 执行均使用 test-owned offscreen bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，结束后 owned
+process 全部清理；这不构成 host zero-interference 实测。Character Highlighting 仍因 native mutation 不可靠而
+**PARKED**；完整 Character/Properties/Sidebar/Classic、native Fcitx 与 Human/Reviewer 视觉验收继续
+**PARTIAL / NOT RUN / REVIEW_DEFERRED**。本切片没有新增后端能力，因此不增加 `command-coverage.csv` 行。
 
 ### Character Styles native application bounded v1（2026-11-03）
 
