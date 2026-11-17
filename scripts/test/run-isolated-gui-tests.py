@@ -66,7 +66,7 @@ ACTIVE_HOST_GUI_KEYS = {
 }
 HOST_GUI_AUTHORIZATION_ENV = "LM_GUI_TEST_HUMAN_AUTHORIZED"
 HOST_GUI_AUTHORIZATION_SCOPE_ENV = "LM_GUI_TEST_HUMAN_AUTH_SCOPE"
-PRIVATE_GUI_BATCH_SCOPE = "private-gui-batch"
+PRIVATE_GUI_AUTONOMY_SCOPE = "private-gui-autonomy"
 SINGLE_RUN_SCOPE = "single-run"
 FCITX_ENABLED_ADDONS = (
     "dbus", "dbusfrontend", "keyboard", "pinyin", "punctuation",
@@ -245,8 +245,8 @@ def gui_execution_authorization_error(
     This is a Human-coordination gate, not an isolation proof. Native Fcitx
     always requires a single-run authorization. Private offscreen and gui-only
     modes require authorization only when the caller inherited an interactive
-    GUI/session environment; they may use a Human-granted bounded
-    ``private-gui-batch`` scope. Authorization values are never forwarded to
+    GUI/session environment; they may use a persistent Human-granted
+    ``private-gui-autonomy`` scope. Authorization values are never forwarded to
     the test child.
     """
     active_keys = active_host_gui_keys(host_environment)
@@ -272,13 +272,13 @@ def gui_execution_authorization_error(
     allowed_scopes = (
         {SINGLE_RUN_SCOPE}
         if mode == "with-fcitx"
-        else {PRIVATE_GUI_BATCH_SCOPE, SINGLE_RUN_SCOPE}
+        else {PRIVATE_GUI_AUTONOMY_SCOPE, SINGLE_RUN_SCOPE}
     )
     if scope not in allowed_scopes:
         expected = (
             SINGLE_RUN_SCOPE
             if mode == "with-fcitx"
-            else f"{PRIVATE_GUI_BATCH_SCOPE} or {SINGLE_RUN_SCOPE}"
+            else f"{PRIVATE_GUI_AUTONOMY_SCOPE} or {SINGLE_RUN_SCOPE}"
         )
         return (
             f"GUI test execution refused ({reason}); "
@@ -569,7 +569,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             "Human explicitly authorized GUI testing while this invocation "
             "can see an active host session; also requires "
             f"{HOST_GUI_AUTHORIZATION_ENV}=1 and "
-            f"{HOST_GUI_AUTHORIZATION_SCOPE_ENV}=private-gui-batch|single-run"
+            f"{HOST_GUI_AUTHORIZATION_SCOPE_ENV}=private-gui-autonomy|single-run"
         ),
     )
     parser.add_argument("command", nargs=argparse.REMAINDER)

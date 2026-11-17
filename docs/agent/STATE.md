@@ -5,8 +5,12 @@ PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored 
 状态日期：**2026-11-17**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
-QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 Human 单次授权门禁；缺失授权时记为
-`NOT RUN / HUMAN-GATED`，不回退到宿主 Fcitx。
+Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
+跨 Task、Feature 和 Product Batch 自主运行，不因 checkpoint 自动失效。native `--with-fcitx`、宿主窗口/
+session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；隔离异常必须 fail closed，不回退到宿主环境。
+
+Human 当前方向（2026-11-17）：日常 Product Batch Reviewer/Human 复核延期，持续 GUI-first 自治推进；在 remainder
+audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。该百分比只是复核时机，不是可由 Feature 数量机械凑出的完成度 oracle。
 
 ## 唯一 authoritative current state
 
@@ -15,7 +19,7 @@ CURRENT_CHECKPOINT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
 REMAINDER_AUDIT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
 CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
-NEXT_READY: `Complete the current Product Batch checkpoint with fresh-fetch FF push, exact-head CI and fixed-Reviewer review; then re-inventory the visible Classic surface instead of promoting hidden UNO/LOK capability`
+NEXT_READY: `Complete the current Product Batch checkpoint with fresh-fetch FF push and exact-head CI; routine Reviewer/Human review is deferred by current Human direction, so re-inventory the visible Classic surface and continue the highest-value GUI-first READY work`
 VALIDATION_STATUS: `Align Text bounded Feature PASS: native formatting, real Classic menu QML, DPR1/DPR2 and Shared Core PASS; exact-source Design Lab 219 PASS / 1 known PARKED Save As failure / 1 intended Fullscreen skip. Full CTest at 745dc4f was 36/38: the same Design Lab Save As boundary plus native Fcitx correctly refused by batch-scope authorization`
 CI_SOURCE: `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a`
 CI_STATUS: `SUCCESS`
@@ -27,10 +31,10 @@ authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改�
 
 ### Current Remainder Audit
 
-- Human 授权的 `private-gui-batch` lease 已通过远程 policy 分支的十二笔提交线性整合到
-  当前 main。launcher 对 token/scope/active-host 继续 fail closed，只允许 offscreen/gui-only；
-  `--with-fcitx` 仍只接受 Human single-run scope。launcher **15/15**、handoff **88/88**、planner
-  **14/14** 通过，未启动宿主 Fcitx。
+- Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
+  可跨 Task、Feature、Product Batch 和 checkpoint 继续；launcher 对 token/scope/active-host 仍 fail closed，
+  `--with-fcitx` 仍只接受 Human `single-run` scope，宿主窗口/session bus/Fcitx 仍不在自治范围。历史
+  host-interference 负证据继续保留，不因持续 lease 被改写。
 - `Format > Align Text` 的四个水平项已共享原有 typed paragraph-alignment Registry；三个
   object/table vertical 项继续 disabled。native Formatting 回归 **3/3**，Classic menu/reference/separator
   **5/5**，DPR1/DPR2 各 **3/3**，Shared Core **11/11**；mouse/keyboard/focus/Accessible、checked/mixed、
@@ -76,7 +80,7 @@ authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改�
 `.local/alignment-menu-checkpoint-0302dae/checkpoint.json`；native formatting、真实 Classic menu、
 DPR1/DPR2、Shared Core 与完整 Design Lab 均已执行，其中完整 Design Lab 只剩既有
 PARKED Save As picker。native Fcitx 与 host zero-interference 仍 **HUMAN-GATED / NOT RUN /
-NOT CLAIMED**，不使用 batch scope 越过 single-run 门禁。
+NOT CLAIMED**，不使用 `private-gui-autonomy` 越过 `single-run` 门禁。
 
 前一应用 source `9571ac2` 的 Format > Columns bounded current-page-style v1 证据继续保留在
 `.local/page-columns/checkpoint-9571ac2/verification.json`，但不替代本次 Align Text 的 exact-source 证据。
