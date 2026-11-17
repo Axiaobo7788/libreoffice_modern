@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d01c3ffc6709ec766712627475d80fa51ef52183`
-REMAINDER_AUDIT_SOURCE: `d01c3ffc6709ec766712627475d80fa51ef52183`
+CURRENT_CHECKPOINT_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
+REMAINDER_AUDIT_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph direct controls — bounded machine v1 DONE; overall Sidebar and Classic PARTIAL`
-NEXT_READY: `Use the pinned official Character Properties panel structure and already verified Registry/native contracts to add the smallest non-popup Character direct-control slice (superscript/subscript and, only if the official source confirms its placement, clear direct formatting); do not add backend commands or infer selection state`
-VALIDATION_STATUS: `d01c3ff application build and translation build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, adjacent Sidebar 5/5, Shared Core Smoke 11/11; each DPR run produced 6 controlled PNGs with qmlWarnings=[] and representative ready/touch-zh/formatted images were inspected. Private offscreen runs owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Full CTest, native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
-CI_SOURCE: `e53fbf87557d89f16d4bdd6ab0cb45eafef1a0e4`
+CURRENT_PRODUCT_BATCH: `Classic Properties Sidebar Paragraph + Character direct controls — Paragraph and non-popup Character slices bounded machine DONE; one font-color presentation slice READY; overall Sidebar and Classic PARTIAL`
+NEXT_READY: `Finish the visible official Character group with the existing verified writer.fontColor workflow and shared Classic color picker; preserve official font-color provenance and keep Character Highlighting disabled/PARKED because its native mutation contract is unreliable`
+VALIDATION_STATUS: `b67d5e2 exact application/test build PASS; exact-source Properties workflow DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11; each DPR run produced 6 controlled PNGs with qmlWarnings=[] and DPR1 ready/touch-zh plus DPR2 ready images were inspected. QML lint exited 0 with existing unresolved-type/unqualified warnings only. Private offscreen runs owned DBus/XDG/HOME/profile, started no compositor or Fcitx, cleaned all owned processes and did not observe the host bus. Full CTest, native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
+CI_SOURCE: `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
 CI_STATUS: `PENDING`
 
-最新验证应用 source：`d01c3ffc6709ec766712627475d80fa51ef52183`
+最新验证应用 source：`b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8`
 
-最新验证记录：`.local/classic-properties-paragraph-checkpoint/verification.json`
+最新验证记录：`.local/classic-properties-character-checkpoint/verification.json`
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -34,9 +34,10 @@ Whole Page 产品增量来自
 `.local/isolated-gui/optimal-zoom-dpr2-exact/20261118-002154-e8e8d17cca/` 与
 `.local/optimal-zoom-core-smoke-0ad74c2/report.json`。
 
-Properties deck 的 Paragraph 组现在除既有 alignment/list 外，还复用真实 Registry/native 状态显示
-LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没有新增 raw UNO、Registry identity
-或 document semantics。indent 仍严格服从既有 list-context availability，不把普通段落的 disabled 状态伪装为能力。
+Properties deck 的 Paragraph 组已复用真实 Registry/native 状态显示 LTR/RTL、paragraph
+spacing 与 indent 增减；Character 组又依据官方 `sidebartextpanel.ui` 接入
+Superscript/Subscript、Clear Direct Formatting 与 Grow/Shrink。四个 Grow/Shrink 浅/深色 SVG 与固定
+Colibre runtime 逐字节相等；没有新增 raw UNO、Registry identity 或 document semantics。
 
 ### Current Remainder Audit
 
@@ -51,6 +52,10 @@ LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没
   `sidebarparagraph.ui` 分组、真实 Registry/native state、mouse/focus/Accessible、readonly、dirty/history、
   save/reopen、DPR1/2 与实图均有生产证据；Shared Core Smoke **11/11 PASS**。这只是已有真实命令的第二
   presentation surface，不扩大为完整 Paragraph、Properties deck 或 Sidebar 完成。
+- Properties Sidebar Character non-popup direct-controls slice 已在 `b67d5e2` 达到 bounded machine v1：固定
+  `sidebartextpanel.ui` 结构、真实 Registry/native state、mouse/keyboard/focus/Accessible、readonly、
+  dirty/history、save/reopen、DPR1/2 与实图均有 exact-source 证据，Shared Core Smoke **11/11 PASS**。
+  Font Color 仍是可见的官方组缺口；Highlighting 仍因 native mutation 不可靠而 PARKED。
 - `Normal View / Web View` 预检已 **PARKED**：pinned runtime 不发布初始 `.uno:PrintLayout` state，
   dispatch 后 `.uno:BrowseView` state 仍为空；证据在 `.local/normal-web-view-preflight/`。`Show
   Whitespace` 同样在 initial/dispatch 后都无 state，证据在 `.local/show-whitespace-preflight/`。
@@ -63,10 +68,12 @@ LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没
   page grouping/count 与 navigation，而当前 typed Find All 只有 aggregate count/bounds，故也 **PARKED**，
   不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
   增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
-- 当前三个产品瓶颈仍是：Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；
-  public LOK 的状态/history/lifecycle 缺口。新的 visible-surface inventory 选择 Properties Character 已有
-  native-backed direct controls 为下一 READY：先由 pinned 官方 panel source 固定结构，只复用已验证命令，
-  不新增后台能力或弹出层。Classic / Writer 仍 **PARTIAL**。
+- Strategic Review：本 Product Batch 真正增加了 Properties 中的 Paragraph/Character 普通直接操作，
+  但底层 Writer 能力未新增，不能继续用小按钮扩展代替更大缺口。当前三个产品瓶颈仍是：
+  Classic 整体视觉/Human 验收；正式可见普通入口中的 disabled/partial workflow；public LOK 的
+  state/history/lifecycle 缺口。官方 Character 组中 Font Color 已有真实用户需求、验证过的 typed
+  workflow 和现成 Classic picker，因此仅再闭合这一个弹出入口，然后离开 Sidebar 小修轨道重新排序。
+  Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -78,7 +85,7 @@ LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `e53fbf87557d89f16d4bdd6ab0cb45eafef1a0e4` |
+| origin/main | `22ee2490514ae1d6d1e8e7f885ad68ed0e3c111a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -86,8 +93,8 @@ LTR/RTL、paragraph spacing increase/decrease 与 indent increase/decrease；没
 
 ## 最近完整验证的产品 checkpoint
 
-最新应用 source `d01c3ff` 扩展真实 Classic Properties Paragraph direct-control surface。应用/translation
-build、DPR1/DPR2 各 **3/3**、相邻 Sidebar **5/5**、Shared Core **11/11** 已通过；qml lint 仅保留已有
+最新应用 source `b67d5e2` 扩展真实 Classic Properties Character non-popup direct-control surface。
+应用/test build、DPR1/DPR2 各 **3/3**、Shared Core **11/11** 已通过；qml lint 仅保留已有
 unresolved-import/unqualified warnings，运行 evidence 的 `qmlWarnings=[]`。完整 CTest 没有为这个 bounded
 presentation slice 重跑；远端 exact-head CI 仍待本 checkpoint 完成。
 native Fcitx、host zero-interference 与 Human/Reviewer 主观视觉

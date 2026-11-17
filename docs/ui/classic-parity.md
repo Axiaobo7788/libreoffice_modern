@@ -804,6 +804,28 @@ Properties controls/contextual panels、其它 Style families、窄屏 drawer、
 视觉验收继续 **PARTIAL / NOT RUN / REVIEW_PENDING**。`command-coverage.csv` 无需新增能力行，因为本批次
 没有增加后端命令，只增加第二个官方 presentation surface。
 
+### Properties Character non-popup direct controls bounded v1（2026-11-18）
+
+fixed tag `libreoffice-25.8.3.2` 的 `svx/uiconfig/ui/sidebartextpanel.ui`
+（SHA256 `f9df465240cc268caa6e2004ff1352eda95177e3a470d86286133aa61664076e`）明确给出
+SuperScript/SubScript、ResetAttributes 以及 Grow/Shrink 的 Character 面板分组。source `1f152ab` 先把前三个
+官方直接控件接入 Properties；source `b67d5e2` 再完成 Grow/Shrink，其 light/dark SVG 与 manifest-bound
+Colibre zip 逐字节相等，来源/hash 记录于 `classic-format-icon-sources.json`。所有按钮只复用已经验证的
+Registry/native state/typed API，没有新增 raw UNO、猜测 selection state 或文档语义。
+
+exact source `b67d5e2091a2e3fda631f0b8d548f4e1bce2bcd8` 的生产 Properties workflow 在 DPR1 和 DPR2
+各 **3/3 PASS**，每次生成 6 张 controlled live-Writer PNG，`qmlWarnings=[]`；DPR1 ready/touch-zh 与
+DPR2 ready 已实际查看，未见裁剪、遮挡或错位。交互覆盖 mouse Superscript/Grow、keyboard Subscript/Shrink、
+mutual exclusion、Clear Direct Formatting、focus restore、Accessible name/state、readonly/no-dispatch、dirty/history 与
+save/reopen；Shared Core Smoke **11/11 PASS**。QML lint 退出 0，仅保留既有 unresolved-type/unqualified warnings。
+
+首个 Shared Core 调用因 output 目录已存在而在运行测试前 fail closed，负证据继续保留；使用新目录的
+后继调用通过，没有 retry-until-green 或放宽断言。所有 GUI 运行均使用 test-owned offscreen bus/XDG/HOME/
+LibreOffice profile，未启动 compositor 或 Fcitx，也未观察宿主 bus。完整 Character panel、Font Color popup、
+Highlighting、Properties/Sidebar/Classic、full CTest、native Fcitx 与 Human/Reviewer 视觉验收仍分别为
+**PARTIAL / NOT RUN / REVIEW_DEFERRED**。`command-coverage.csv` 无需新增 capability row，因为本切片仅新增官方
+presentation surface。
+
 ### Character Styles native application bounded v1（2026-11-03）
 
 source `226704eda54e7fca00fd57c606a33b6e4f63f897` 启用生产 Styles deck 中已有的官方 Character family。固定
