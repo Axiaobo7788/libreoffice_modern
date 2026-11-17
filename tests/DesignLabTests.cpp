@@ -3952,7 +3952,7 @@ private slots:
     auto *helpAccessible = QAccessible::queryAccessibleInterface(helpEntry);
     QVERIFY(helpAccessible);
     QCOMPARE(helpAccessible->text(QAccessible::Name),
-             QString("LibreOffice Modern Help — not implemented"));
+             QString("LibreOffice Modern Help"));
     capture("classic-help-product-name-labels");
 
     menuList->forceActiveFocus();

@@ -105,14 +105,13 @@ if(BUILD_TESTING)
  set(LM_GUI_ONLY_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --gui-only)
  set(LM_FCITX_LAUNCHER ${LM_ISOLATED_GUI_LAUNCHER_BASE} --with-fcitx)
  add_test(NAME design-lab COMMAND ${LM_OFFSCREEN_LAUNCHER}
-   --timeout 720 -- $<TARGET_FILE:design-lab-tests>
+   --timeout 1200 -- $<TARGET_FILE:design-lab-tests>
    -o "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/design-lab.txt,txt")
-# The complete UI suite now has 184 results; the previous 182-result suite
-# measured 551.67s standalone.
-# Concurrent strong-gate scheduling exhausted 600s while the suite was still
-# advancing. Product request deadlines stay intact; this watchdog covers only
-# the aggregate registered process and keeps equivalent concurrency headroom.
-set_tests_properties(design-lab PROPERTIES TIMEOUT 750 FIXTURES_REQUIRED documents ENVIRONMENT "LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
+# The exact 2026-11-17 suite completed 205 results before the former 720s
+# launcher watchdog while it was still advancing through later registered
+# functions. Product request deadlines stay intact; this watchdog covers only
+# the aggregate process and retains bounded scheduling headroom.
+set_tests_properties(design-lab PROPERTIES TIMEOUT 1230 FIXTURES_REQUIRED documents ENVIRONMENT "LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab;LM_TEST_DOCUMENT=${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest/fixtures/多页 validation.odt")
  add_test(NAME design-lab-fullscreen COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 45 -- $<TARGET_FILE:design-lab-tests>
    classicFullScreenShellWorkflow
