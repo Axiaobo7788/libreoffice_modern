@@ -15,6 +15,7 @@ LmDialog {
     property string layoutMode: ""
     property bool viewLayoutEnabled: false
     property bool wholePageAvailable: false
+    property bool optimalAvailable: false
     property int customPercent: 100
     property var session: null
     property bool waiting: false
@@ -23,6 +24,7 @@ LmDialog {
 
     signal zoomRequested(real value)
     signal wholePageRequested()
+    signal optimalRequested()
     signal pageWidthRequested()
     signal restoreFocusRequested()
 
@@ -53,7 +55,9 @@ LmDialog {
     }
 
     function applyViewport() {
-        if (zoomMode === "page-width")
+        if (zoomMode === "optimal")
+            optimalRequested()
+        else if (zoomMode === "page-width")
             pageWidthRequested()
         else if (zoomMode === "whole-page")
             wholePageRequested()
@@ -141,12 +145,15 @@ LmDialog {
                     spacing: LmTheme.spacing / 2
 
                     RadioButton {
+                        id: optimalZoom
                         objectName: "statusZoomDialogOptimal"
                         //: LibreOffice Writer 25.8.3.2 zoomdialog.ui optimal.
                         text: qsTr("Optimal")
-                        enabled: false
+                        enabled: dialog.optimalAvailable && !dialog.waiting
+                        checked: dialog.zoomMode === "optimal"
                         ButtonGroup.group: zoomChoices
-                        Accessible.description: qsTr("Not implemented")
+                        Accessible.description: qsTr("Fit the width of the current text area")
+                        onClicked: dialog.zoomMode = "optimal"
                     }
                     RadioButton {
                         objectName: "statusZoomDialogWholePage"
@@ -282,7 +289,7 @@ LmDialog {
 
         Text {
             Layout.fillWidth: true
-            text: qsTr("Optimal and arbitrary column layouts are not implemented yet.")
+            text: qsTr("Arbitrary column layouts are not implemented yet.")
             color: LmTheme.muted
             wrapMode: Text.WordWrap
             font.pixelSize: LmTheme.smallSize
@@ -309,6 +316,7 @@ LmDialog {
                 text: qsTr("OK")
                 enabled: !dialog.waiting &&
                          (dialog.zoomMode === "page-width" ||
+                          dialog.zoomMode === "optimal" ||
                           dialog.zoomMode === "whole-page" ||
                           dialog.zoomMode === "100" ||
                           (dialog.zoomMode === "custom" &&

@@ -405,6 +405,42 @@ bool ModernDocumentView::wholePageZoomAvailable() const {
          page.height() > 0 && width() > 32 &&
          height() > m_documentTopMargin + 16;
 }
+QRectF ModernDocumentView::optimalTextExtent() const {
+  if (!m_session || !m_session->ready() ||
+      !m_session->horizontalRulerAvailable())
+    return {};
+  const auto page = m_session->currentPhysicalPageExtent();
+  const auto rulerWidth = m_session->horizontalRulerPageWidthMm100();
+  const auto textStart = static_cast<qint64>(
+      m_session->horizontalRulerLeftOffsetMm100()) +
+                         m_session->horizontalRulerMargin1Mm100();
+  const auto textEnd = static_cast<qint64>(
+      m_session->horizontalRulerLeftOffsetMm100()) +
+                       m_session->horizontalRulerMargin2Mm100();
+  if (page.width() <= 0 || page.height() <= 0 || rulerWidth <= 0 ||
+      textStart < 0 || textEnd <= textStart || textEnd > rulerWidth)
+    return {};
+  const auto scale = page.width() / rulerWidth;
+  const QRectF extent(page.x() + textStart * scale, page.y(),
+                      (textEnd - textStart) * scale, page.height());
+  return extent.isValid() && std::isfinite(extent.x()) &&
+                 std::isfinite(extent.width())
+             ? extent
+             : QRectF();
+}
+bool ModernDocumentView::optimalZoomAvailable() const {
+  return width() > 32 && optimalTextExtent().width() > 0;
+}
+void ModernDocumentView::zoomToOptimal() {
+  const auto text = optimalTextExtent();
+  if (width() <= 32 || text.width() <= 0)
+    return;
+  setZoom((width() - 32) * 15.0 / text.width());
+  const auto documentPixels = m_session->documentSize().width() * m_zoom / 15.0;
+  const auto baseX = qMax(16.0, (width() - documentPixels) / 2.0);
+  const auto desiredX = (width() - text.width() * m_zoom / 15.0) / 2.0;
+  setScrollX(baseX + text.x() * m_zoom / 15.0 - desiredX);
+}
 void ModernDocumentView::zoomToFit() {
   if (!wholePageZoomAvailable())
     return;

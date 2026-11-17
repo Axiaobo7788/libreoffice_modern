@@ -58,6 +58,7 @@ Rectangle {
     property bool trackChangesToolbarVisible: false
     property bool viewportZoomAvailable: false
     property bool viewportWholePageAvailable: false
+    property bool viewportOptimalAvailable: false
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
@@ -271,6 +272,7 @@ Rectangle {
     signal fullScreenRequested()
     signal viewportZoomRequested(real value)
     signal viewportWholePageRequested()
+    signal viewportOptimalRequested()
     signal viewportPageWidthRequested()
     signal viewportZoomDialogRequested()
     signal manualBreakRequested(real epoch)
@@ -550,6 +552,12 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     viewportZoomMode: "whole-page"}
+        if (entry.uno === ".uno:ZoomOptimal")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewportZoomMode: "optimal"}
         if (entry.uno === ".uno:Zoom")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1102,6 +1110,8 @@ Rectangle {
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
         if (entry.viewportZoomMode === "whole-page")
             return viewportWholePageAvailable
+        if (entry.viewportZoomMode === "optimal")
+            return viewportOptimalAvailable
         if (entry.viewportZoomValue !== undefined ||
                 entry.viewportZoomMode === "page-width" ||
                 entry.viewportZoomDialog === true)
@@ -1233,19 +1243,23 @@ Rectangle {
         }
         if (entry.viewportZoomValue !== undefined ||
                 entry.viewportZoomMode === "page-width" ||
-                entry.viewportZoomMode === "whole-page") {
+                entry.viewportZoomMode === "whole-page" ||
+                entry.viewportZoomMode === "optimal") {
             const epoch = documentSession.documentEpoch
             const zoom = entry.viewportZoomValue
             const pageWidth = entry.viewportZoomMode === "page-width"
             const wholePage = entry.viewportZoomMode === "whole-page"
+            const optimal = entry.viewportZoomMode === "optimal"
             returnToDocument = wholePage ? viewportWholePageAvailable
-                                         : viewportZoomAvailable
+                : optimal ? viewportOptimalAvailable : viewportZoomAvailable
             afterMenuClose = function() {
                 if (documentSession.documentEpoch !== epoch ||
                         (wholePage ? !root.viewportWholePageAvailable
+                         : optimal ? !root.viewportOptimalAvailable
                                    : !root.viewportZoomAvailable))
                     return
                 if (wholePage) root.viewportWholePageRequested()
+                else if (optimal) root.viewportOptimalRequested()
                 else if (pageWidth) root.viewportPageWidthRequested()
                 else root.viewportZoomRequested(zoom)
             }

@@ -19,6 +19,8 @@ class ModernDocumentView : public QQuickItem {
   Q_PROPERTY(qreal documentWidth READ documentWidth NOTIFY viewportChanged)
   Q_PROPERTY(bool wholePageZoomAvailable READ wholePageZoomAvailable NOTIFY
                  viewportChanged)
+  Q_PROPERTY(bool optimalZoomAvailable READ optimalZoomAvailable NOTIFY
+                 viewportChanged)
   Q_PROPERTY(QString preedit READ preedit NOTIFY preeditChanged)
   Q_PROPERTY(int preeditCursorPosition READ preeditCursorPosition NOTIFY
                  preeditChanged)
@@ -51,6 +53,7 @@ public:
   qreal documentOriginX() const { return origin().x(); }
   qreal documentWidth() const;
   bool wholePageZoomAvailable() const;
+  bool optimalZoomAvailable() const;
   QString preedit() const { return m_preedit; }
   int preeditCursorPosition() const { return m_preeditCursor; }
   bool preeditCursorVisible() const { return m_preeditCursorVisible; }
@@ -76,6 +79,7 @@ public:
   Q_INVOKABLE void refresh();
   Q_INVOKABLE void zoomToPageWidth();
   Q_INVOKABLE void zoomToFit();
+  Q_INVOKABLE void zoomToOptimal();
 signals:
   void sessionChanged();
   void viewportChanged();
@@ -125,6 +129,7 @@ private:
   QList<QRectF> graphicHandleTargets() const;
   QRectF graphicDragPreview() const;
   void setZoomAt(qreal zoom, QPointF position);
+  QRectF optimalTextExtent() const;
   void clickDocument(QPointF position, int count);
   bool validateReplacement(QInputMethodEvent *, QString *reason) const;
   DocumentSession *m_session = nullptr;

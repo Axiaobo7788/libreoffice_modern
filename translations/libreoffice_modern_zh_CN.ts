@@ -3046,25 +3046,24 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>缩放系数</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="142"/>
+        <location filename="../qml/components/LmZoomDialog.qml" line="151"/>
         <source>Optimal</source>
         <extracomment>LibreOffice Writer 25.8.3.2 zoomdialog.ui optimal.</extracomment>
         <translation>最佳</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="145"/>
-        <location filename="../qml/components/LmZoomDialog.qml" line="153"/>
-        <source>Not implemented</source>
-        <translation>尚未实现</translation>
+        <location filename="../qml/components/LmZoomDialog.qml" line="155"/>
+        <source>Fit the width of the current text area</source>
+        <translation>适合当前文字区域的宽度</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="150"/>
+        <location filename="../qml/components/LmZoomDialog.qml" line="161"/>
         <source>Fit width and height</source>
         <extracomment>LibreOffice Writer 25.8.3.2 zoomdialog.ui fitwandh.</extracomment>
         <translation>适合宽度和高度</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="158"/>
+        <location filename="../qml/components/LmZoomDialog.qml" line="165"/>
         <source>Fit the current page</source>
         <translation>适合当前页面</translation>
     </message>
@@ -3129,9 +3128,9 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>书本模式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="285"/>
-        <source>Optimal and arbitrary column layouts are not implemented yet.</source>
-        <translation>最佳和任意列数布局尚未实现。</translation>
+        <location filename="../qml/components/LmZoomDialog.qml" line="292"/>
+        <source>Arbitrary column layouts are not implemented yet.</source>
+        <translation>任意列数布局尚未实现。</translation>
     </message>
     <message>
         <location filename="../qml/components/LmZoomDialog.qml" line="290"/>

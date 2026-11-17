@@ -377,8 +377,30 @@ private slots:
     QVERIFY(session && session->ready());
     view->setSize(QSizeF(800, 600));
     QTRY_VERIFY_WITH_TIMEOUT(view->wholePageZoomAvailable(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(view->optimalZoomAvailable(), 10000);
     const auto firstPage = session->currentPhysicalPageExtent();
     QVERIFY(firstPage.width() > 0 && firstPage.height() > 0);
+    const auto optimalExtent = [&] {
+      const auto rulerWidth = session->horizontalRulerPageWidthMm100();
+      const auto start = session->horizontalRulerLeftOffsetMm100() +
+                         session->horizontalRulerMargin1Mm100();
+      const auto end = session->horizontalRulerLeftOffsetMm100() +
+                       session->horizontalRulerMargin2Mm100();
+      const auto scale = firstPage.width() / rulerWidth;
+      return QRectF(firstPage.x() + start * scale, firstPage.y(),
+                    (end - start) * scale, firstPage.height());
+    }();
+    QVERIFY(optimalExtent.width() > 0);
+    const auto expectedOptimal = std::clamp(
+        (view->width() - 32) * 15.0 / optimalExtent.width(), 0.25, 3.0);
+    view->setZoom(1.25);
+    view->setScrollX(0);
+    view->zoomToOptimal();
+    QVERIFY(std::abs(view->zoom() - expectedOptimal) < 0.001);
+    const auto optimalVisible = view->documentRectToItem(optimalExtent);
+    QVERIFY(optimalVisible.left() >= 15 &&
+            optimalVisible.right() <= view->width() - 15);
+    QVERIFY(!session->dirty());
     const auto expected = std::clamp(
         std::min((view->width() - 32) * 15.0 / firstPage.width(),
                  (view->height() - view->documentTopMargin() - 16) * 15.0 /
@@ -402,6 +424,7 @@ private slots:
     QVERIFY(navigated.last()[4].toString().isEmpty());
     QTRY_COMPARE(session->currentPhysicalPage(), 2);
     QTRY_VERIFY(session->currentPhysicalPageExtent().y() > firstPage.y());
+    QTRY_VERIFY(view->optimalZoomAvailable());
     view->zoomToFit();
     const auto secondVisible =
         view->documentRectToItem(session->currentPhysicalPageExtent());

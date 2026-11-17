@@ -1543,6 +1543,7 @@ LmApplicationWindow {
                                  && !root.designMode && !root.scaleMode
             viewportZoomAvailable: documentSession.ready
             viewportWholePageAvailable: document.wholePageZoomAvailable
+            viewportOptimalAvailable: document.optimalZoomAvailable
             viewportZoom: document.zoom
             onNewDocumentRequested: root.requestNewDocument()
             onOpenRequested: openDialog.open()
@@ -1580,6 +1581,7 @@ LmApplicationWindow {
             onFullScreenRequested: root.toggleClassicFullScreen()
             onViewportZoomRequested: function(value) { document.zoom = value }
             onViewportWholePageRequested: document.zoomToFit()
+            onViewportOptimalRequested: document.zoomToOptimal()
             onViewportPageWidthRequested: document.zoomToPageWidth()
             onViewportZoomDialogRequested: statusBar.openZoomDialog()
             onManualBreakRequested: function(epoch) {
@@ -1775,6 +1777,7 @@ LmApplicationWindow {
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("No document open")
             documentAvailable: documentSession.ready
             wholePageFitAvailable: document.wholePageZoomAvailable
+            optimalFitAvailable: document.optimalZoomAvailable
             writerSession: documentSession
             modified: documentSession.dirty
             modifiedStateUnknown: documentSession.dirtyStateUnknown
@@ -1824,6 +1827,7 @@ LmApplicationWindow {
             }
             onZoomRequested: function(value) { document.zoom = value }
             onWholePageFitRequested: document.zoomToFit()
+            onOptimalFitRequested: document.zoomToOptimal()
             onFitRequested: document.zoomToPageWidth()
             onFocusRestoreRequested: if (documentSession.ready &&
                     !root.designMode && !root.scaleMode)
