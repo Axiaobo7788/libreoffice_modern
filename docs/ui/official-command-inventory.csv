@@ -130,9 +130,9 @@ menu,/.uno:EditMenu,28,menuitem,.uno:EditDoc,Edit Mode,True,,not-implemented,sw/
 menu,,1,menu,.uno:EditMenu,Edit,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:EditMenu""}"
 menu,/.uno:ViewMenu,0,menuitem,.uno:PrintLayout,Normal View,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PrintLayout"", ""style"": ""radio""}"
 menu,/.uno:ViewMenu,1,menuitem,.uno:BrowseView,Web View,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BrowseView"", ""style"": ""radio""}"
-menu,/.uno:ViewMenu/.uno:PagesLayout,0,menuitem,.uno:SinglePagePerRow,Single Page per Row,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SinglePagePerRow"", ""style"": ""radio""}"
-menu,/.uno:ViewMenu/.uno:PagesLayout,1,menuitem,.uno:MultiplePagesPerRow,Multiple Pages per Row,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MultiplePagesPerRow"", ""style"": ""radio""}"
-menu,/.uno:ViewMenu/.uno:PagesLayout,2,menuitem,.uno:BookView,Book View,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BookView"", ""style"": ""radio""}"
+menu,/.uno:ViewMenu/.uno:PagesLayout,0,menuitem,.uno:SinglePagePerRow,Single Page per Row,True,,qt-writer-view-layout,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SinglePagePerRow"", ""style"": ""radio""}"
+menu,/.uno:ViewMenu/.uno:PagesLayout,1,menuitem,.uno:MultiplePagesPerRow,Multiple Pages per Row,True,,qt-writer-view-layout,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MultiplePagesPerRow"", ""style"": ""radio""}"
+menu,/.uno:ViewMenu/.uno:PagesLayout,2,menuitem,.uno:BookView,Book View,True,,qt-writer-view-layout,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:BookView"", ""style"": ""radio""}"
 menu,/.uno:ViewMenu,2,menu,.uno:PagesLayout,Page Layout,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:PagesLayout""}"
 menu,/.uno:ViewMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ViewMenu,4,menuitem,.uno:UIPicker,User Interface...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UIPicker""}"

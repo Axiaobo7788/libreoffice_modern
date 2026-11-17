@@ -225,6 +225,14 @@ object/table vertical 项继续 disabled。应用 source `745dc4f` 的 native/QM
 这个 bounded Feature 已达到 machine Feature Done，但不扩大为完整 Paragraph/Classic 完成。
 `Format > Watermark...` 仍缺 exact Undo/Redo transaction，保持 PARKED，不用 raw UNO 或乐观状态绕过。
 
+Classic View 菜单当前增量：产品 source `df2d261` 把官方 `View > Page Layout`
+的 Single Page per Row、Multiple Pages per Row、Book View 按原顺序连接到已有
+typed/native ViewLayout contract；验证 source `417e5a0` 的 domain **4/4**、native **3/3**、
+production menu DPR1/DPR2 各 **3/3** 及 Shared Core **11/11** 全部通过。该 bounded Feature
+为 machine Done，但 Normal View / Web View、完整 View 菜单、跨 toolkit 视觉与 Human/Reviewer
+验收仍 **PARTIAL / REVIEW_DEFERRED**。下一步只对可见 Normal/Web radio pair 做有界
+official/native preflight；没有 authoritative state 就 PARKED，不扫描相邻 UNO 能力。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。

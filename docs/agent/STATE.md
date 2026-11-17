@@ -15,23 +15,23 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
-REMAINDER_AUDIT_SOURCE: `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`
+CURRENT_CHECKPOINT_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
+REMAINDER_AUDIT_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic visible disabled-workflow completion — View > Page Layout (IMPLEMENTED / GUI VALIDATION PENDING)`
-NEXT_READY: `Use the active Human private-gui-autonomy lease to run classicPageLayoutMenuWorkflow plus adjacent view-layout, DPR and Shared Core gates; do not push or claim Feature Done before the real production menu path passes`
-VALIDATION_STATUS: `df2d261 builds libreoffice-modern and validation-tests with -j1; QML AOT/qmllint and source privacy PASS; QGui runtime NOT RUN / HUMAN-GATED. Existing guiless ViewLayout/history domain contracts PASS 4/4. The abandoned DesignLabTests.cpp compile path reached ~3.1 GiB RSS and was terminated before OOM; the new regression now resides in the smaller ValidationTests suite.`
-CI_SOURCE: `df9e94bbab5a3fda39d10c62093576396df42f34`
+CURRENT_PRODUCT_BATCH: `Classic visible disabled-workflow completion — View > Page Layout (bounded machine Feature DONE; overall Classic PARTIAL)`
+NEXT_READY: `Run a bounded official-source and native-runtime preflight for the visible View > Normal View / Web View radio pair; promote only with authoritative mode state, typed guarded dispatch and a bounded UI validation path, otherwise PARKED and re-inventory the visible surface`
+VALIDATION_STATUS: `417e5a0 exact-source configure/build PASS; ViewLayout/history domain 4/4, native layout 3/3, production menu DPR1 3/3 and DPR2 3/3, Shared Core Smoke 11/11. Private GUI runs owned DBus/KWin/XDG/HOME/profile, started no Fcitx, cleaned all owned processes and did not address the host bus. Full CTest NOT RUN by Feature budget; Human/Reviewer visual acceptance and host zero-interference are not claimed.`
+CI_SOURCE: `417e5a0337569d6a0c71ba70cc221681bb50ae64`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`745dc4fcbd06978f2cc9def74b90f47569980725`
-产品行为增量来自 `0302daeeb8f21a106a9a64ca96007939975d053b`；`745dc4f` 只叠加有界 GUI
-authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改变应用产品路径。
-最新验证记录：`.local/alignment-menu-checkpoint-0302dae/checkpoint.json`
+最新验证应用 source：`417e5a0337569d6a0c71ba70cc221681bb50ae64`
+产品行为增量来自 `df2d26195e9d9cfcc32c9f419d92c29ad30ac972`；`417e5a0` 叠加持久
+`private-gui-autonomy` policy 与可视 Repeater 测试遍历修正，未改变 Page Layout 产品语义。
+最新验证记录：`.local/page-layout-menu/checkpoint-417e5a0/checkpoint.json`
 
-当前未验证产品实现 `df2d261` 将官方 `View > Page Layout` 的 Single Page per Row、Multiple Pages
-per Row、Book View 三个 radio 项连接到已有 typed/native view-layout contract；实际菜单 mouse/keyboard/
-focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-autonomy` lease 运行，不能继承前一 source 的 PASS。
+`View > Page Layout` 现保留官方 Single Page per Row、Multiple Pages per Row、Book View
+顺序与 radio 表现，并复用已有 typed/native ViewLayout contract；鼠标、键盘、focus、Accessible、
+checked、readonly、dirty/history、stale/helper restart 及 DPR1/2 已在生产菜单路径闭合。
 
 ### Current Remainder Audit
 
@@ -42,12 +42,11 @@ focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-aut
 - `Format > Align Text` Product Batch 已 push 到 `df9e94b` 且 exact-head hosted Static quality
   **SUCCESS**。Human 已将日常 Product Batch/Milestone review 延期到可信接近约 90% 成熟度的集中复核，
   因此当前 routine Reviewer 状态为 **REVIEW_DEFERRED**，不冒充 Human acceptance。
-- GUI-first inventory 选出官方可见但 disabled 的 `View > Page Layout` 三项：已有状态栏/Zoom dialog
-  typed/native contract 提供 state、epoch/ticket、geometry、readonly、dirty/history 和 restart 防线。
-  `df2d261` 只连接原 Classic 入口，没有新增 raw UNO、猜测参数或改变命令顺序。
-- 新 QML 通过产品 target 的 AOT compile；较小 `ValidationTests.cpp` 回归也编译成功，guiless
-  ViewLayout/history domain contract **4/4 PASS**。真实 production menu interaction 与 PNG
-  **NOT RUN / HUMAN-GATED**，所以该 Feature 尚未 Done、尚未 push。
+- `View > Page Layout` bounded Feature 已在 `417e5a0` 达到 machine Done：官方三项顺序、
+  radio/checked、mouse/keyboard/focus/Accessible、readonly、dirty/history、epoch/ticket、helper restart
+  与 DPR1/2 均有生产菜单证据；Shared Core Smoke **11/11 PASS**。首次使用 QObject
+  child discovery 时无法看到 QQuick Repeater visual children 而失败，后改为遍历
+  `QQuickItem::childItems()` 并重跑 exact-source；负证据继续保留。
 - 最初把小菜单回归加入 19,967 行 `DesignLabTests.cpp` 后，单个 `cc1plus` 达约 **3.1 GiB RSS**，
   swap 接近耗尽；已主动终止并确认无残留编译进程。测试责任已迁到 1,400 行量级的现有架构运行套件，
   未新建平行框架；此负证据保留。
@@ -55,8 +54,10 @@ focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-aut
   Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
   identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
 - 当前三个产品瓶颈仍是：Classic 整体视觉/Human验收；正式可见普通入口中的 disabled/partial workflow；
-  public LOK 的状态/history/lifecycle 缺口。下一机器路径是使用持续 autonomy lease 完成 Page Layout 的
-  私有 GUI 运行验证，随后继续可见产品面 inventory。Classic / Writer 仍 **PARTIAL**。
+  public LOK 的状态/history/lifecycle 缺口。Page Layout 完成后的产品面重排将同一 View
+  菜单顶部可见的 Normal View / Web View radio pair 选为下一 bounded preflight；若 pinned
+  runtime 无 authoritative state/typed safe path，立即 PARKED 并回到可见产品面，不横向扫描 UNO。
+  Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -68,7 +69,7 @@ focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-aut
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `df9e94bbab5a3fda39d10c62093576396df42f34` |
+| origin/main | `417e5a0337569d6a0c71ba70cc221681bb50ae64` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -76,12 +77,15 @@ focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-aut
 
 ## 最近完整验证的产品 checkpoint
 
-最新应用 source `745dc4f` 包含产品 source `0302dae` 的官方 `Format > Align Text`
-水平 alias 和后续有界 GUI authorization gate；测试维护 head 是 `9570410`。证据索引见
-`.local/alignment-menu-checkpoint-0302dae/checkpoint.json`；native formatting、真实 Classic menu、
-DPR1/DPR2、Shared Core 与完整 Design Lab 均已执行，其中完整 Design Lab 只剩既有
-PARKED Save As picker。native Fcitx 与 host zero-interference 仍 **HUMAN-GATED / NOT RUN /
-NOT CLAIMED**，不使用 `private-gui-autonomy` 越过 `single-run` 门禁。
+最新应用 source `417e5a0` 包含产品 source `df2d261` 的官方
+`View > Page Layout` 三个 radio 入口、持续 `private-gui-autonomy` policy 与可见
+Repeater 测试遍历修正。证据索引见
+`.local/page-layout-menu/checkpoint-417e5a0/checkpoint.json`；domain **4/4**、native layout
+**3/3**、真实 Classic menu DPR1/DPR2 各 **3/3**、Shared Core **11/11**，exact-head hosted
+Static quality **SUCCESS**。完整 CTest 按 Feature budget **NOT RUN**；native Fcitx、host zero-interference
+与 Human/Reviewer 主观视觉验收仍 **NOT RUN / NOT CLAIMED / REVIEW_DEFERRED**。
+首次 production-menu 运行失败、早先 DesignLabTests 编译内存压力与 native helper shutdown warning
+都保留，不因后续 PASS 抹除。
 
 前一应用 source `9571ac2` 的 Format > Columns bounded current-page-style v1 证据继续保留在
 `.local/page-columns/checkpoint-9571ac2/verification.json`，但不替代本次 Align Text 的 exact-source 证据。

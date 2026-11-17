@@ -4235,3 +4235,34 @@ Feature 且已登记的 Qt Quick Save As post-Ready picker，Fullscreen 由独�
 注册 OXT 的针对性执行 **4/4 PASS**，完整 Design Lab 两项也 PASS。这一负证据保留，不被
 后来 PASS 抹去。Human/Reviewer 整体 Classic 视觉验收、RTL/protected/HTML-special 与三个 object/table
 vertical 工作流仍 **PARTIAL / NOT IMPLEMENTED**。
+
+## View > Page Layout 原入口 — bounded machine v1 — 2026-11-17
+
+Writer 25.8.3.2 `menubar.xml` 在 View 菜单 order 2 放置 `Page Layout` 子菜单，内部依次是
+`.uno:SinglePagePerRow`、`.uno:MultiplePagesPerRow`、`.uno:BookView` 三个 radio 项。产品
+source `df2d26195e9d9cfcc32c9f419d92c29ad30ac972` 保留这些官方 identity、顺序和 label，
+只在显示层映射到已有 `document.viewLayout` typed API：Single → `single`、Multiple →
+`automatic`、Book → `book`。没有新增 raw UNO dispatcher，没有从 `getPart()==0`、菜单文本
+或最后点击状态猜测 Writer 物理页/排列。
+
+exact validation source `417e5a0337569d6a0c71ba70cc221681bb50ae64` 下，ViewLayout/history domain
+**4/4 PASS**，native stale/foreign/invalid/readonly/geometry/helper-restart workflow **3/3 PASS**，真实
+production View menu 在 DPR1 与 DPR2 各 **3/3 PASS**，Shared Core Smoke **11/11 PASS**。生产菜单
+回归通过鼠标选择 Single、键盘 Return 选择 Book、再用鼠标恢复 Multiple，同时检查
+radio/checked、focus restore、Accessible checkable/checked、readonly 及 dirty/history 不变。DPR1
+1280×820 PNG SHA256 为
+`c0a8b1b955cab7cc01bd9268ed4f92341ac32dda7c74e751aba5ea6a580916ad`；DPR2 2560×1640 PNG
+SHA256 为 `287313026f6ccc919758f48107304d5c6c7e162ef28681353c7ae83dd627d014`，两张均已
+实际查看，三项完整可见、Multiple checked、未观察到文字或 popup 裁剪。
+
+首次真实菜单执行暴露测试 helper 只用 `QObject::findChildren` 无法可靠发现 QQuick Repeater
+visual children，因此明确失败；测试修正为从 `window->contentItem()` 递归遍历
+`QQuickItem::childItems()` 后才重跑 exact-source。更早把该回归放进超大 `DesignLabTests.cpp`
+的路径导致单个 `cc1plus` 约 3.1 GiB RSS 与 swap 压力，已取消并迁到较小的
+`ValidationTests` 套件；这些负证据不被最终 PASS 抹除。native fault path 仍记录
+`LOK helper did not acknowledge resource shutdown` warning，测试本身通过且后续重启成功，没有隐藏 warning。
+
+所有 QGui 运行都通过 test-owned private bus/KWin/XDG/HOME/profile，没有启动或观察 Fcitx，
+也没有访问宿主 session bus；这不扩大为 host zero-interference 实测声明。完整 CTest、Human/
+固定 Reviewer 主观验收、Normal View / Web View 与整体 Classic 仍
+**NOT RUN / REVIEW_DEFERRED / PARTIAL**。
