@@ -190,6 +190,14 @@ Rectangle {
                 PropertyCommandButton { commandId: "writer.strikeout"; uno: ".uno:Strikeout" }
                 Item { Layout.fillWidth: true }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                PropertyCommandButton { commandId: "writer.superscript"; uno: ".uno:SuperScript" }
+                PropertyCommandButton { commandId: "writer.subscript"; uno: ".uno:SubScript" }
+                Item { Layout.fillWidth: true }
+                PropertyCommandButton { commandId: "writer.clearDirectFormatting"; uno: ".uno:ResetAttributes" }
+            }
             PropertySectionHeader {
                 objectName: "classicSidebarParagraphHeader"
                 title: qsTranslate("LibreOfficeSidebar", "Paragraph")

@@ -975,6 +975,10 @@ private slots:
     auto *family = findItem("classicSidebarFontFamily");
     auto *size = findItem("classicSidebarFontSize");
     auto *bold = findItem("classicSidebar-writer.bold");
+    auto *superscript = findItem("classicSidebar-writer.superscript");
+    auto *subscript = findItem("classicSidebar-writer.subscript");
+    auto *clearDirectFormatting =
+        findItem("classicSidebar-writer.clearDirectFormatting");
     auto *center = findItem("classicSidebar-writer.alignCenter");
     auto *bullets = findItem("classicSidebar-writer.bullets");
     auto *directionLtr = findItem("classicSidebar-writer.directionLtr");
@@ -987,12 +991,17 @@ private slots:
     auto *indentDecrease = findItem("classicSidebar-writer.indentDecrease");
     auto *spacingLabel = findItem("classicSidebarSpacingLabel");
     auto *indentLabel = findItem("classicSidebarIndentLabel");
-    QVERIFY(family && size && bold && center && bullets && directionLtr &&
+    QVERIFY(family && size && bold && superscript && subscript &&
+            clearDirectFormatting && center && bullets && directionLtr &&
             directionRtl && spacingIncrease && spacingDecrease &&
             indentIncrease && indentDecrease && spacingLabel && indentLabel);
     QTRY_VERIFY(family->isVisible() && family->isEnabled() &&
                 size->isVisible() && size->isEnabled() &&
                 bold->isVisible() && bold->isEnabled() &&
+                superscript->isVisible() && superscript->isEnabled() &&
+                subscript->isVisible() && subscript->isEnabled() &&
+                clearDirectFormatting->isVisible() &&
+                clearDirectFormatting->isEnabled() &&
                 center->isVisible() && center->isEnabled() &&
                 bullets->isVisible() && bullets->isEnabled() &&
                 directionLtr->isVisible() && directionRtl->isVisible() &&
@@ -1001,10 +1010,23 @@ private slots:
                 indentDecrease->isVisible());
     QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
     auto *boldAccessible = QAccessible::queryAccessibleInterface(bold);
+    auto *superscriptAccessible =
+        QAccessible::queryAccessibleInterface(superscript);
+    auto *subscriptAccessible = QAccessible::queryAccessibleInterface(subscript);
+    auto *clearDirectFormattingAccessible =
+        QAccessible::queryAccessibleInterface(clearDirectFormatting);
     auto *familyAccessible = QAccessible::queryAccessibleInterface(family);
     auto *sizeAccessible = QAccessible::queryAccessibleInterface(size);
-    QVERIFY(boldAccessible && familyAccessible && sizeAccessible);
+    QVERIFY(boldAccessible && superscriptAccessible && subscriptAccessible &&
+            clearDirectFormattingAccessible && familyAccessible &&
+            sizeAccessible);
     QCOMPARE(boldAccessible->text(QAccessible::Name), QString("Bold"));
+    QCOMPARE(superscriptAccessible->text(QAccessible::Name),
+             QString("Superscript"));
+    QCOMPARE(subscriptAccessible->text(QAccessible::Name),
+             QString("Subscript"));
+    QCOMPARE(clearDirectFormattingAccessible->text(QAccessible::Name),
+             QString("Clear Direct Formatting"));
     QCOMPARE(familyAccessible->text(QAccessible::Name), QString("Font family"));
     QCOMPARE(sizeAccessible->text(QAccessible::Name), QString("Font size"));
     QVERIFY(boldAccessible->state().checkable &&
@@ -1024,7 +1046,8 @@ private slots:
               characterHeader->mapToScene(QPointF()).y());
     };
     const QList<QQuickItem *> responsiveItems{
-        family, size, bold, center, bullets,
+        family, size, bold, superscript, subscript, clearDirectFormatting,
+        center, bullets,
         findItem("classicSidebar-writer.italic"),
         findItem("classicSidebar-writer.underline"),
         findItem("classicSidebar-writer.strikeout"),
@@ -1080,8 +1103,34 @@ private slots:
                  QString("Character"));
 
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
-    pressRenderedButton(bold);
+    pressRenderedButton(superscript);
     QTRY_COMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.superscript"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.superscript")->checked,
+                             10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    subscript->forceActiveFocus();
+    QTRY_VERIFY(subscript->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE(dispatched.size(), 2);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.subscript"));
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.subscript")->checked &&
+                                 !commands->get("writer.superscript")->checked,
+                             10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    pressRenderedButton(clearDirectFormatting);
+    QTRY_COMPARE(dispatched.size(), 3);
+    QCOMPARE(dispatched.last()[0].toString(),
+             QString("writer.clearDirectFormatting"));
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.subscript")->checked &&
+                                 !commands->get("writer.superscript")->checked,
+                             10000);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    pressRenderedButton(bold);
+    QTRY_COMPARE(dispatched.size(), 4);
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.bold"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
     QTRY_VERIFY(document->hasActiveFocus());
@@ -1090,7 +1139,7 @@ private slots:
     center->forceActiveFocus();
     QTRY_VERIFY(center->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Space);
-    QTRY_COMPARE(dispatched.size(), 2);
+    QTRY_COMPARE(dispatched.size(), 5);
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.alignCenter"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.alignCenter")->checked,
                              10000);
@@ -1105,13 +1154,13 @@ private slots:
     for (char ch : QByteArray("18.5"))
       QTest::keyClick(window, ch);
     QTest::keyClick(window, Qt::Key_Return);
-    QTRY_COMPARE(dispatched.size(), 3);
+    QTRY_COMPARE(dispatched.size(), 6);
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.fontSize"));
     QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
     QTRY_VERIFY(document->hasActiveFocus());
 
     pressRenderedButton(spacingIncrease);
-    QTRY_COMPARE(dispatched.size(), 4);
+    QTRY_COMPARE(dispatched.size(), 7);
     QCOMPARE(dispatched.last()[0].toString(),
              QString("writer.paragraphSpacingIncrease"));
     QTRY_VERIFY(document->hasActiveFocus());
@@ -1120,7 +1169,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->enabled,
                              10000);
     pressRenderedButton(directionRtl);
-    QTRY_COMPARE(dispatched.size(), 5);
+    QTRY_COMPARE(dispatched.size(), 8);
     QCOMPARE(dispatched.last()[0].toString(), QString("writer.directionRtl"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.directionRtl")->checked,
                              10000);
@@ -1145,7 +1194,8 @@ private slots:
     session->open(QUrl::fromLocalFile(
         fixtureDir.filePath("readonly formatting.odt")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    for (auto *item : {family, size, bold, center, bullets, directionLtr,
+    for (auto *item : {family, size, bold, superscript, subscript,
+                       clearDirectFormatting, center, bullets, directionLtr,
                        directionRtl, spacingIncrease, spacingDecrease,
                        indentIncrease, indentDecrease}) {
       QTRY_VERIFY(!item->isEnabled());
