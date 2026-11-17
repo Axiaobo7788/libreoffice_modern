@@ -4213,7 +4213,7 @@ history、dirty、readonly、save/reopen、ODF 与异常退出均 **NOT RUN / HU
 **PARKED**；`RESUME WHEN` 是在 test-owned private harness 中证明 exact Undo/Redo、dirty/clean、
 readonly、save/reopen、ODF 与安全 teardown，不以 raw generic UNO 或乐观 UI 状态替代。
 
-## Format > Align Text horizontal aliases — implemented / GUI validation pending — 2026-11-17
+## Format > Align Text horizontal aliases — bounded machine v1 — 2026-11-17
 
 官方 Writer `view2.cxx` / `viewstat.cxx` 在 text context 中把 `.uno:CommonAlignLeft`、
 `.uno:CommonAlignHorizontalCenter`、`.uno:CommonAlignRight`、`.uno:CommonAlignJustified` 精确映射到
@@ -4222,7 +4222,16 @@ paragraph left/center/right/block slots；vertical Top/Center/Bottom 仍属于 o
 `writer.alignLeft/Center/Right/Justify` typed Registry，复用已经验证的 native boolean、mixed
 fail-closed、Undo/Redo、dirty、save/reopen 与 readonly contract；三个 vertical 条目保持 disabled。
 
-生成器/reference tests、privacy/i18n、handoff static 与完整 build 已通过；真实 `Format > Align Text`
-menu 的 mouse/keyboard/focus/Accessible、checked state 与 DPR 代表工作流因 Human per-run GUI gate
-**NOT RUN / HUMAN-GATED**。所以当前结论仅为 **IMPLEMENTED / GUI VALIDATION PENDING**，不是 Feature
-Done，也未推送远端；通过对应 private-harness QML workflow 后才可进入 FF push / exact-head CI。
+受控 `private-gui-batch` lease 下，native Formatting workflow **3/3**、真实 Classic
+menu/reference/separator **5/5**、DPR1/DPR2 各 **3/3**、Shared Core **11/11** 通过。证据覆盖
+mouse/keyboard/focus/Accessible、checked/mixed、readonly、Undo/Redo、dirty、save/reopen 和 helper lifecycle；
+private offscreen launcher 拥有 bus/XDG/HOME/profile，未启动 compositor/Fcitx，且清理全部 owned
+processes。DPR1/DPR2 的 menu PNG 均已实际查看，水平四项可用并显示 checked state，三个垂直项保持
+disabled，未观察到裁剪。
+
+exact-source `9570410` 的完整 Design Lab 为 **219 PASS / 1 FAIL / 1 SKIP**；唯一失败是早于本
+Feature 且已登记的 Qt Quick Save As post-Ready picker，Fullscreen 由独立 private-Wayland gate 覆盖。
+第一次人工 launcher 执行漏传 pinned dictionary 时 Spelling/Thesaurus 正确 fail closed；带正式 CMake
+注册 OXT 的针对性执行 **4/4 PASS**，完整 Design Lab 两项也 PASS。这一负证据保留，不被
+后来 PASS 抹去。Human/Reviewer 整体 Classic 视觉验收、RTL/protected/HTML-special 与三个 object/table
+vertical 工作流仍 **PARTIAL / NOT IMPLEMENTED**。

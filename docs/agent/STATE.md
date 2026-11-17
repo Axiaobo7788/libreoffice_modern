@@ -11,50 +11,47 @@ QGui / Wayland / native IME 运行只能通过仓库的 test-owned harness 和 H
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0302daeeb8f21a106a9a64ca96007939975d053b`
-REMAINDER_AUDIT_SOURCE: `0302daeeb8f21a106a9a64ca96007939975d053b`
+CURRENT_CHECKPOINT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
+REMAINDER_AUDIT_SOURCE: `4238d1d2407c128e7fcd7c13533846380a96dee5`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_PENDING)`
 CURRENT_PRODUCT_BATCH: `Classic common dialog completion and visible disabled-workflow inventory`
-NEXT_READY: `NONE machine-actionable under the current GUI gate; obtain Human per-run authorization for isolated classicParagraphAlignmentWorkflow plus adjacent reference/separator checks, then push/CI and re-inventory the visible surface`
-VALIDATION_STATUS: `Align Text source/reference mapping and build PASS at 0302dae; real menu QML, Shared Core and full CTest NOT RUN / HUMAN-GATED. Latest fully exercised product source remains Page Columns 9571ac2 as qualified below`
+NEXT_READY: `Complete the current Product Batch checkpoint with fresh-fetch FF push, exact-head CI and fixed-Reviewer review; then re-inventory the visible Classic surface instead of promoting hidden UNO/LOK capability`
+VALIDATION_STATUS: `Align Text bounded Feature PASS: native formatting, real Classic menu QML, DPR1/DPR2 and Shared Core PASS; exact-source Design Lab 219 PASS / 1 known PARKED Save As failure / 1 intended Fullscreen skip. Full CTest at 745dc4f was 36/38: the same Design Lab Save As boundary plus native Fcitx correctly refused by batch-scope authorization`
 CI_SOURCE: `9dbfc1b74effa179b8eb3d0a47a078acdbf6209a`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`9571ac25ddee9f226ec120db7c885334163852ee`
-该 SHA 是最新完整运行时证据；当前 `0302dae` 仅完成 source/reference/build/static 验证。
-最新验证记录：`.local/page-columns/checkpoint-9571ac2/verification.json`
+最新验证应用 source：`745dc4fcbd06978f2cc9def74b90f47569980725`
+产品行为增量来自 `0302daeeb8f21a106a9a64ca96007939975d053b`；`745dc4f` 只叠加有界 GUI
+authorization policy，`9570410` 又只同步测试 oracle/watchdog，均未改变应用产品路径。
+最新验证记录：`.local/alignment-menu-checkpoint-0302dae/checkpoint.json`
 
 ### Current Remainder Audit
 
-- bounded architecture maintenance 已完成并保留在 source `dfbb44e` / recovery `ceecd09`；spelling
-  transaction domain owners 与唯一 authoritative current-state guard 均已验证，本 checkpoint 未重新改动。
-- 原 `Format > Columns...` 已连接 bounded current-page-style equal-width v1：只接受 native 单一 apply
-  target、automatic width 与 1–3 栏；selected text/section/frame/manual width 不猜测。真实 ODF oracle
-  证明 **1→2→1→2** application/Undo/Redo/save-reopen，覆盖 readonly、stale、save fence、helper restart
-  和原 Classic mouse/keyboard/focus/Accessible、中英。working-tree Writer 与 DPR1/DPR2 各 **3/3 PASS**；
-  exact-source build、Writer domain **17/17**、official reference **5/5 PASS**。
-- private offscreen evidence 拥有 bus/XDG/HOME/profile，未启动 compositor 或 Fcitx，未观察宿主 bus，
-  且清理全部 owned processes；host zero-interference 与 native IME 没有被冒充 PASS。提交后 Shared Core
-  因 active-host matching Human gate 在创建进程前拒绝，明确 **NOT RUN / HUMAN-GATED**。
-- `Format > Watermark...` 的固定 25.8.3.2 source preflight 已确认五字段 typed item、readonly
-  disable 和当前状态查询；但 Core `SetWatermark()` 修改全部 page styles，没有显式 Undo
-  transaction，upstream 也没有 Watermark Undo/Redo 测试。需要运行时 history/dirty/save/ODF 证据，
-  而本会话缺少 active-host matching Human gate，因此该条目 **PARKED / GUI VALIDATION REQUIRED**。
-- 新的正式可见面 inventory 发现 `Format > Align Text` 的四个水平项目仍 disabled，而
-  Writer 官方 `view2.cxx` / `viewstat.cxx` 在 text context 中将它们精确 alias 到已验证的
-  paragraph alignment slots。source `0302dae` 已将四项连接同一 typed Registry，保留三个
-  vertical object/table 项为 disabled；生成器、reference tests、privacy/handoff static 与完整 build
-  PASS。实际 menu mouse/keyboard/focus/A11y/DPR 因 Human gate **NOT RUN**，所以只是
-  **IMPLEMENTED / GUI VALIDATION PENDING**，尚未 push。
-- 其余 visible inventory 仍受已登记 blocker 约束：Page Style/orientation 为 native P0 crash，Title
-  Page 依赖 Header/Footer history，Print 为 timeout，Save As picker 为 HUMAN/PARKED，Bullets and
-  Numbering 依赖 preset identity 与 gallery isolation。
-- 当前三个产品瓶颈是：Classic 整体视觉/Human 验收仍未完成；部分正式可见普通入口仍 disabled/partial；
-  public LOK 的状态、history 或 lifecycle 缺口阻塞一批已记录 workflow。
-- 当前没有另一个能在不累积 shared-UI 未验证改动的前提下独立闭合的高价值 visible
-  READY。下一具体动作是 Human 单次授权 private harness 后运行 Align Text 代表工作流；
-  PASS 后才可 FF push / exact-head CI 并重新 inventory。这不是 Milestone 完成；Classic / Writer
-  仍 **PARTIAL**。
+- Human 授权的 `private-gui-batch` lease 已通过远程 policy 分支的十二笔提交线性整合到
+  当前 main。launcher 对 token/scope/active-host 继续 fail closed，只允许 offscreen/gui-only；
+  `--with-fcitx` 仍只接受 Human single-run scope。launcher **15/15**、handoff **88/88**、planner
+  **14/14** 通过，未启动宿主 Fcitx。
+- `Format > Align Text` 的四个水平项已共享原有 typed paragraph-alignment Registry；三个
+  object/table vertical 项继续 disabled。native Formatting 回归 **3/3**，Classic menu/reference/separator
+  **5/5**，DPR1/DPR2 各 **3/3**，Shared Core **11/11**；mouse/keyboard/focus/Accessible、checked/mixed、
+  readonly、Undo/Redo、dirty、save/reopen 与 helper 路径均使用受控文档验证。
+- exact-source `9570410` 的完整 Design Lab 在正确 pinned dictionary 注册下完成
+  **219 PASS / 1 FAIL / 1 SKIP**；唯一失败是已登记的 Qt Quick Save As post-Ready picker，
+  Fullscreen 由独立 private-Wayland gate 覆盖。原 720s aggregate watchdog 确认会在套件仍前进时误杀，
+  现改为 1200s，不改任何产品 request deadline。
+- 错误的人工 launcher 调用漏传 dictionary OXT 时，Spelling/Thesaurus 按契约 fail closed；带同一
+  pinned OXT 的针对性执行 **4/4 PASS**，正式 CTest Design Lab 中两项也 PASS。该失败证据
+  保留，但不归因为产品回归。
+- 完整 CTest 在 policy 整合 source `745dc4f` 为 **36/38**：Design Lab 当时包含后来修正的
+  Help 陈旧 oracle 和既有 Save As；native Fcitx gate 因 batch scope 不适用而在创建进程前拒绝，
+  正确记为 **NOT RUN / HUMAN-GATED**。
+- `Format > Watermark...` 仍 **PARKED**：Core `SetWatermark()` 修改全部 page styles，但未建立可信
+  Undo/Redo transaction。Page Style/orientation 的 native crash、Print timeout、Bullets and Numbering preset
+  identity/gallery isolation 和 Save As picker 也保持原 blocker，不因 Align Text PASS 被抹去。
+- 当前三个产品瓶颈仍是：Classic 整体视觉/Human 验收；正式可见普通入口中的
+  disabled/partial workflow；public LOK 的状态/history/lifecycle 缺口。当前 Product Batch 已到
+  checkpoint：先 fresh-fetch FF push、确认 exact-head CI 并尝试固定 Reviewer，然后重新 inventory
+  可见 Classic surface 选下一 READY。Classic / Writer 仍 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -74,12 +71,15 @@ CI_STATUS: `SUCCESS`
 
 ## 最近完整验证的产品 checkpoint
 
-最新应用 source `9571ac2` 新增官方 Format > Columns bounded current-page-style v1；它经 typed
-ColumnDialog snapshot/action/readback 路径修改 1–3 个等宽栏，不增加 raw `.uno:FormatColumns` 路径。
-证据索引见 `.local/page-columns/checkpoint-9571ac2/verification.json`。提交前同一产品 working tree 的
-真实 Writer、DPR1/DPR2 已 PASS；提交后 exact-source build/domain/reference PASS。Shared Core、完整
-CTest、native Fcitx、host zero-interference 与完整 Classic 视觉验收仍 **HUMAN-GATED / NOT RUN /
-NOT CLAIMED**，不能用前一 Manual Break checkpoint 的 PASS 替代。
+最新应用 source `745dc4f` 包含产品 source `0302dae` 的官方 `Format > Align Text`
+水平 alias 和后续有界 GUI authorization gate；测试维护 head 是 `9570410`。证据索引见
+`.local/alignment-menu-checkpoint-0302dae/checkpoint.json`；native formatting、真实 Classic menu、
+DPR1/DPR2、Shared Core 与完整 Design Lab 均已执行，其中完整 Design Lab 只剩既有
+PARKED Save As picker。native Fcitx 与 host zero-interference 仍 **HUMAN-GATED / NOT RUN /
+NOT CLAIMED**，不使用 batch scope 越过 single-run 门禁。
+
+前一应用 source `9571ac2` 的 Format > Columns bounded current-page-style v1 证据继续保留在
+`.local/page-columns/checkpoint-9571ac2/verification.json`，但不替代本次 Align Text 的 exact-source 证据。
 
 前一应用 source `7e0d36c` 的 Manual Break dialog v1 与 Shared Core 11/11 evidence 继续保留在
 `.local/manual-break/exact-7e0d36c/verification.json`，但不自动传递到 Page Columns source。
