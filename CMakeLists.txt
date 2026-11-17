@@ -92,7 +92,7 @@ if(BUILD_TESTING)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
  option(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS
-   "Permit GUI test launchers to run from an active Human desktop (also requires LM_GUI_TEST_HUMAN_AUTHORIZED=1 at execution)"
+   "Permit Human-authorized GUI test launchers on an active desktop (requires LM_GUI_TEST_HUMAN_AUTHORIZED=1 plus LM_GUI_TEST_HUMAN_AUTH_SCOPE=private-gui-batch or single-run)"
    OFF)
  set(LM_ISOLATED_GUI_LAUNCHER_BASE ${Python3_EXECUTABLE}
    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test/run-isolated-gui-tests.py"
