@@ -118,10 +118,15 @@ Data correctness, save/dirty/identity, runtime/IPC/helper lifecycle, profile/per
 Every registered QGui suite MUST run through `scripts/test/run-isolated-gui-tests.py` against a test-owned session bus, XDG/HOME roots, and LibreOffice profile. `--offscreen` owns those resources but starts neither a compositor nor Fcitx; offscreen rendering by itself is not isolation. Wayland suites use `--gui-only` and additionally own a KWin socket. Only the explicit native IME suite may use `--with-fcitx`; its binary MUST additionally verify the owned manifest before any mutating D-Bus call and fail closed otherwise. Non-native modes MUST NOT observe the host bus and MUST continuously reject an Fcitx service on their private bus. `RESOURCE_LOCK lm_wayland_session` controls test concurrency; it is not desktop, D-Bus, compositor, or input-method isolation. The ordinary host desktop and its Fcitx instance are never automation targets. Private offscreen suites MAY run in parallel with one another; isolated Wayland suites retain the lock and reserve all four CTest job slots. The same build directory MUST have only one Ninja process. Full DPR1/DPR2 MUST remain serial while the recorded intermittent `DelegateModel::cancel` warning is unresolved; targeted DPR processes MAY overlap only with separate profiles, evidence roots, cleanup ownership, and warning-free evidence.
 
 When the launcher inherits an active host GUI/session environment, it MUST refuse before creating
-any owned process unless the Human explicitly enabled the CMake gate and supplied the matching
-per-run authorization. Native Fcitx mode always requires that double authorization. An agent MUST
-NOT self-authorize it. Authorization is only a Human-coordination gate and never replaces the
-private bus/PID/XDG/socket/manifest isolation proof.
+any owned process unless the Human explicitly enabled the CMake gate and supplied a matching
+authorization scope. A Human MAY grant one bounded `private-gui-batch` lease for a named current
+Feature/Product Batch; that lease may cover repeated test-owned `--offscreen` and `--gui-only`
+runs needed to close that declared scope, but MUST NOT silently expand to later Features or another
+Product Batch. Native `--with-fcitx` always requires a fresh `single-run` authorization and MUST
+reject a batch lease. An agent MUST NOT create, broaden, renew, or reinterpret a Human lease on its
+own. Authorization is only a Human-coordination gate and never replaces the private
+bus/PID/XDG/socket/manifest isolation proof. The historical host-interference negative evidence
+remains valid; batch leasing reduces repeated approval prompts, not the isolation standard.
 
 ```sh
 python3 scripts/agent/check-handoff.py
