@@ -1424,7 +1424,8 @@ private slots:
     QSignalSpy characterRequested(
         chrome, SIGNAL(characterStyleRequested(QString)));
 
-    auto openStyleEntry = [&](const QString &uno, QQuickItem *&entry) {
+    auto openStyleEntry = [&](const QString &uno, QQuickItem *&entry,
+                              QQuickItem *&menuList) {
       QQuickItem *stylesMenu = nullptr;
       QTRY_VERIFY((stylesMenu = findItem("classic-menu-5")) &&
                   stylesMenu->isVisible() && stylesMenu->isEnabled());
@@ -1436,7 +1437,7 @@ private slots:
       QTRY_VERIFY(popup->property("visible").toBool());
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
                    QString("Styles"));
-      auto *menuList = findItem("classicMenuEntries");
+      menuList = findItem("classicMenuEntries");
       QVERIFY(menuList && menuList->isVisible());
       const auto items = scriptVariant(
           chrome->property("currentItems")).toList();
@@ -1458,7 +1459,8 @@ private slots:
     };
 
     QQuickItem *entry = nullptr;
-    openStyleEntry(".uno:TitleParaStyle", entry);
+    QQuickItem *menuList = nullptr;
+    openStyleEntry(".uno:TitleParaStyle", entry, menuList);
     QVERIFY(entry->isEnabled());
     auto target = scriptVariant(entry->property("modelData")).toMap();
     QCOMPARE(target.value("styleName").toString(), QString("Title"));
@@ -1476,10 +1478,9 @@ private slots:
     QCOMPARE(session->documentEpoch(), epoch);
     QTRY_VERIFY(document->hasActiveFocus());
 
-    openStyleEntry(".uno:TitleParaStyle", entry);
+    openStyleEntry(".uno:TitleParaStyle", entry, menuList);
     QTRY_VERIFY(entry->property("checked").toBool());
     capture("classic-quick-style-title-checked");
-    auto *menuList = findItem("classicMenuEntries");
     QVERIFY(menuList);
     menuList->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Escape);
@@ -1495,7 +1496,7 @@ private slots:
     QVERIFY(commands->trigger("edit.selectAll"));
     QTRY_VERIFY(session->textSelectionValid());
     QTRY_VERIFY(characterCommand->enabled);
-    openStyleEntry(".uno:StrongEmphasisCharStyle", entry);
+    openStyleEntry(".uno:StrongEmphasisCharStyle", entry, menuList);
     QVERIFY(entry->isEnabled());
     target = scriptVariant(entry->property("modelData")).toMap();
     QCOMPARE(target.value("styleName").toString(),
@@ -1508,10 +1509,9 @@ private slots:
     // Public LOK exposes no current CharacterStyles identity. Keep the
     // official radio semantics without fabricating a selected row.
     QVERIFY(!entry->property("checked").toBool());
-    auto *characterMenuList = findItem("classicMenuEntries");
-    QVERIFY(characterMenuList && characterMenuList->isVisible());
-    characterMenuList->forceActiveFocus();
-    QTRY_VERIFY(characterMenuList->hasActiveFocus() && entry->isEnabled());
+    QVERIFY(menuList && menuList->isVisible());
+    menuList->forceActiveFocus();
+    QTRY_VERIFY(menuList->hasActiveFocus() && entry->isEnabled());
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE(characterRequested.size(), 1);
     QCOMPARE(characterRequested.last()[0].toString(),
