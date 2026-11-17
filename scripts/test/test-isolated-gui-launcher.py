@@ -54,7 +54,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
             "XDG_CURRENT_DESKTOP": "KDE",
             "XDG_RUNTIME_DIR": "/run/user/1000",
             "LM_GUI_TEST_HUMAN_AUTHORIZED": "1",
-            "LM_GUI_TEST_HUMAN_AUTH_SCOPE": "private-gui-batch",
+            "LM_GUI_TEST_HUMAN_AUTH_SCOPE": "private-gui-autonomy",
             "LM_INPUT_TRACE": "not-opted-in",
         }
         before = dict(host)
@@ -111,7 +111,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         self.assertNotIn("GTK_IM_MODULE", environment)
         self.assertNotIn("IBUS_ADDRESS", environment)
 
-    def test_active_host_private_gui_accepts_bounded_batch_scope(self):
+    def test_active_host_private_gui_accepts_persistent_autonomy_scope(self):
         host = {
             "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
             "WAYLAND_DISPLAY": "wayland-0",
@@ -134,7 +134,7 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
         )
         self.assertIn(launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV, error)
 
-        host[launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV] = launcher.PRIVATE_GUI_BATCH_SCOPE
+        host[launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV] = launcher.PRIVATE_GUI_AUTONOMY_SCOPE
         self.assertIsNone(launcher.gui_execution_authorization_error(
             "offscreen", True, host
         ))
@@ -179,14 +179,14 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
                 "with-fcitx", True, {"PATH": "/usr/bin", "CI": "1"}
             ),
         )
-        batch_host = {
+        autonomy_host = {
             launcher.HOST_GUI_AUTHORIZATION_ENV: "1",
-            launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV: launcher.PRIVATE_GUI_BATCH_SCOPE,
+            launcher.HOST_GUI_AUTHORIZATION_SCOPE_ENV: launcher.PRIVATE_GUI_AUTONOMY_SCOPE,
         }
         self.assertIn(
             launcher.SINGLE_RUN_SCOPE,
             launcher.gui_execution_authorization_error(
-                "with-fcitx", True, batch_host
+                "with-fcitx", True, autonomy_host
             ),
         )
         single_host = {
