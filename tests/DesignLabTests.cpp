@@ -5702,7 +5702,7 @@ private slots:
     QVERIFY(saveItems[4].toMap().value("separator").toBool());
     QCOMPARE(saveItems[5].toMap().value("uno").toString(), QString(".uno:SaveAsRemote"));
     auto *saveAs = findItem("classic-menu-entry-file.saveAs");
-    auto *exportTo = findItem("classic-menu-entry-file.exportHtml");
+    auto *exportTo = findItem("classic-menu-entry-file.exportGeneric");
     QQuickItem *saveCopy = nullptr;
     auto *saveTemplate = findItem("classic-menu-entry-.uno:SaveAsTemplate");
     auto *saveRemote = findItem("classic-menu-entry-.uno:SaveAsRemote");
@@ -14214,6 +14214,7 @@ private slots:
       QTRY_VERIFY((filename = visibleFileNameField()));
       QCOMPARE(filename->window(), window);
       QCOMPARE(picker->property("fileMode").toInt(), 2);
+      QCOMPARE(picker->property("width").toInt(), 720);
       QCOMPARE(picker->property("nameFilters").toStringList(),
                QStringList{uiLanguage->locale() == "zh_CN"
                                ? QString::fromUtf8(
@@ -14384,14 +14385,14 @@ private slots:
                  0);
   }
 
-  void classicHtmlExportWorkflow() {
+  void classicGenericExportWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
-    const auto source = temporary.path() + "/HTML UI source 中文.odt";
+    const auto source = temporary.path() + "/Generic export UI source 中文.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
                         source));
     const auto bytes = [](const QString &path) {
@@ -14403,39 +14404,62 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *document = findItem("documentView");
     auto *chrome = findItem("classicChrome");
-    auto *action = commands->get("file.exportHtml");
+    auto *action = commands->get("file.exportGeneric");
     QVERIFY(document && chrome && action && action->enabled);
     QCOMPARE(action->uno, QString(".uno:ExportTo"));
-    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedHtml);
+    QSignalSpy pdfExported(session.get(), &lm::DocumentSession::exportedPdf);
+    QSignalSpy epubExported(session.get(), &lm::DocumentSession::exportedEpub);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     QSignalSpy chooser(commands.get(),
-                       &lm::CommandRegistry::exportHtmlRequested);
+                       &lm::CommandRegistry::exportRequested);
     QPointer<QObject> picker;
     QQuickItem *filename = nullptr;
     const auto currentPicker = [&] {
-      return window->property("htmlExportDialog").value<QObject *>();
+      return window->property("genericExportDialog").value<QObject *>();
     };
     const auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
-        capture("html-export-failure");
+        capture("generic-export-failure");
       if (auto *dialog = currentPicker())
         QMetaObject::invokeMethod(dialog, "close");
       session->close(true);
       QCoreApplication::processEvents();
     });
+    const auto filterIndex = [&] {
+      auto *filter = picker
+                         ? picker->property("selectedNameFilter")
+                               .value<QObject *>()
+                         : nullptr;
+      return filter ? filter->property("index").toInt() : -1;
+    };
     const auto openPicker = [&] {
-      QVERIFY(commands->trigger("file.exportHtml"));
+      QVERIFY(commands->trigger("file.exportGeneric"));
       QTRY_VERIFY((picker = currentPicker()) &&
                   picker->property("visible").toBool());
       QTRY_VERIFY((filename = visibleFileNameField()));
       QCOMPARE(filename->window(), window);
       QCOMPARE(picker->property("fileMode").toInt(), 2);
+      const auto expectedFilters = uiLanguage->locale() == "zh_CN"
+                                       ? QStringList{
+                                             QString::fromUtf8(
+                                                 "PDF - 便携式文档格式 (*.pdf)"),
+                                             QString::fromUtf8(
+                                                 "EPUB 电子书文档 (*.epub)")}
+                                       : QStringList{
+                                             "PDF - Portable Document Format (*.pdf)",
+                                             "EPUB Document (*.epub)"};
       QCOMPARE(picker->property("nameFilters").toStringList(),
-               QStringList{uiLanguage->locale() == "zh_CN"
-                               ? QString::fromUtf8("HTML 文档 (*.html)")
-                               : QString("HTML Document (*.html)")});
+               expectedFilters);
       QCOMPARE(picker->property("defaultSuffix").toString(),
-               QString("html"));
+               filterIndex() == 1 ? QString("epub") : QString("pdf"));
+      QCOMPARE(picker->property("acceptLabel").toString(),
+               uiLanguage->locale() == "zh_CN" ? QString::fromUtf8("导出")
+                                                 : QString("Export"));
+      auto *acceptButton = standardRoleButton(filename->window()->contentItem(),
+                                               0);
+      QVERIFY(acceptButton);
+      QTRY_COMPARE(acceptButton->property("text").toString(),
+                   picker->property("acceptLabel").toString());
     };
     const auto chooseName = [&](const QString &name) {
       filename->forceActiveFocus();
@@ -14449,14 +14473,16 @@ private slots:
     document->forceActiveFocus();
     QTRY_VERIFY(document->hasActiveFocus());
     openPicker();
-    capture("classic-html-export-picker", true, filename->window());
+    QCOMPARE(filterIndex(), 0);
+    capture("classic-generic-export-picker", true, filename->window());
     QTest::keyClick(filename->window(), Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
-    QVERIFY(exported.isEmpty() && saved.isEmpty() && !session->dirty());
+    QVERIFY(pdfExported.isEmpty() && epubExported.isEmpty() &&
+            saved.isEmpty() && !session->dirty());
 
-    // The original Classic File > Export... row is the bounded HTML entry;
-    // generated reference data and row order remain untouched.
+    // The original Classic File > Export... row now opens one bounded
+    // export-only picker, matching the upstream ExportTo dialog shape.
     pressRenderedButton(findItem("classic-menu-0"));
     auto *menu = window->findChild<QObject *>("classicReferenceMenu");
     QTRY_VERIFY(menu && menu->property("visible").toBool());
@@ -14468,7 +14494,7 @@ private slots:
       if (item.value("uno").toString() == ".uno:ExportTo") {
         mappedIndex = i;
         QCOMPARE(item.value("registryId").toString(),
-                 QString("file.exportHtml"));
+                 QString("file.exportGeneric"));
         QCOMPARE(item.value("order").toInt(), 22);
         break;
       }
@@ -14480,12 +14506,12 @@ private slots:
                                       Q_ARG(int, mappedIndex),
                                       Q_ARG(int, 0)));
     QQuickItem *entry = nullptr;
-    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.exportHtml")) &&
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.exportGeneric")) &&
                 entry->isVisible() && entry->isEnabled());
     auto *entryAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(entryAccessible);
     QCOMPARE(entryAccessible->text(QAccessible::Name), QString("Export..."));
-    capture("classic-html-export-official-menu");
+    capture("classic-generic-export-official-menu");
     pressRenderedButton(entry);
     QTRY_COMPARE(chooser.size(), 2); // direct picker, then Classic menu row
     QTRY_VERIFY((picker = currentPicker()) &&
@@ -14498,11 +14524,11 @@ private slots:
     QVERIFY(commands->trigger("edit.selectAll"));
     session->requestSelection();
     QTRY_VERIFY(!selection.isEmpty());
-    session->paste(QStringLiteral("HTML UI export 中文\nSecond line"));
+    session->paste(QStringLiteral("Generic PDF export 中文\nSecond line"));
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
     const auto url = session->documentUrl();
     const auto title = session->title();
-    const auto target = temporary.path() + "/HTML UI exported 中文.html";
+    const auto target = temporary.path() + "/Generic UI exported 中文.pdf";
     openPicker();
     chooseName(QFileInfo(target).fileName());
     auto *saveButton = standardRoleButton(filename->window()->contentItem(), 0);
@@ -14513,33 +14539,29 @@ private slots:
     for (int i = 0; i < 8 && !saveButton->hasActiveFocus(); ++i)
       QTest::keyClick(filename->window(), Qt::Key_Tab);
     QTRY_VERIFY(saveButton->hasActiveFocus());
-    capture("classic-html-export-dirty-selection", true,
+    capture("classic-generic-export-dirty-selection", true,
             filename->window());
     QTest::keyClick(filename->window(), Qt::Key_Space);
-    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
-    QVERIFY(exported.last()[0].toBool());
-    QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
+    QTRY_COMPARE_WITH_TIMEOUT(pdfExported.size(), 1, 10000);
+    QVERIFY(pdfExported.last()[0].toBool());
+    QCOMPARE(pdfExported.last()[1].toUrl(), QUrl::fromLocalFile(target));
     QVERIFY(session->dirty() && !session->exportPending());
     QCOMPARE(saved.size(), 0);
     QCOMPARE(bytes(source), original);
     QCOMPARE(session->documentUrl(), url);
     QCOMPARE(session->title(), title);
-    QVERIFY(bytes(target).contains("HTML UI export"));
-    QVERIFY(bytes(target).contains(QStringLiteral("中文").toUtf8()));
+    QVERIFY(bytes(target).startsWith("%PDF"));
     auto *notice = findItem("documentErrorNotice");
     QTRY_VERIFY(notice && notice->isVisible());
     QCOMPARE(notice->property("severity").toString(), QString("success"));
     QVERIFY(notice->property("text").toString().contains("Unsaved edits"));
-    capture("classic-html-export-confirmed-unsaved");
+    capture("classic-generic-pdf-export-confirmed-unsaved");
 
     configure(0, 0, false, false, "zh");
-    QTRY_COMPARE(notice->property("text").toString(),
-                 QString::fromUtf8("HTML 已导出。可编辑文档中仍有未保存的更改。"));
     openPicker();
     QTRY_COMPARE(picker->property("title").toString(),
-                 QString::fromUtf8("导出为 HTML"));
-    QCOMPARE(picker->property("nameFilters").toStringList(),
-             QStringList{QString::fromUtf8("HTML 文档 (*.html)")});
+                 QString::fromUtf8("导出"));
+    capture("classic-generic-export-zh-cn", true, filename->window());
     QTest::keyClick(filename->window(), Qt::Key_Escape);
     configure(0, 0, false, false, "en");
 
@@ -14552,31 +14574,48 @@ private slots:
                                  session->documentEpoch() != pickerEpoch,
                              20000);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());
-    QCOMPARE(exported.size(), 1);
+    QCOMPARE(pdfExported.size(), 1);
+    QCOMPARE(epubExported.size(), 0);
 
-    const auto readOnly = temporary.path() + "/readonly HTML UI.odt";
+    const auto readOnly = temporary.path() + "/readonly generic export UI.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("readonly formatting.odt"),
                         readOnly));
     const auto readOnlyBytes = bytes(readOnly);
     session->open(QUrl::fromLocalFile(readOnly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QVERIFY(action->enabled);
-    const auto readOnlyTarget = temporary.path() + "/readonly UI.html";
+    const auto readOnlyTarget = temporary.path() + "/readonly UI.epub";
     openPicker();
-    chooseName(QFileInfo(readOnlyTarget).fileName());
+    QQuickItem *filter = nullptr;
+    for (auto *item : filename->parentItem()->childItems())
+      if (QByteArray(item->metaObject()->className()).contains("ComboBox"))
+        filter = item;
+    QVERIFY(filter);
+    filter->forceActiveFocus();
+    QTRY_VERIFY(filter->hasActiveFocus());
+    QTest::keyClick(filter->window(), Qt::Key_End);
+    QTRY_COMPARE(filterIndex(), 1);
+    QTRY_COMPARE(picker->property("defaultSuffix").toString(),
+                 QString("epub"));
+    // Keep a stale .pdf suffix in the editor: the official-style automatic
+    // extension contract must normalize it to the chosen EPUB filter.
+    chooseName(QString("readonly UI.pdf"));
     saveButton = standardRoleButton(filename->window()->contentItem(), 0);
     QVERIFY(saveButton);
     pressRenderedButton(saveButton);
-    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 2, 10000);
-    QVERIFY(exported.last()[0].toBool());
+    QTRY_COMPARE_WITH_TIMEOUT(epubExported.size(), 1, 10000);
+    QVERIFY(epubExported.last()[0].toBool());
+    QCOMPARE(epubExported.last()[1].toUrl(),
+             QUrl::fromLocalFile(readOnlyTarget));
     QVERIFY(session->readOnly() && !session->dirty());
     QCOMPARE(bytes(readOnly), readOnlyBytes);
     QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(readOnly));
-    capture("classic-html-export-readonly");
+    QVERIFY(bytes(readOnlyTarget).startsWith("PK"));
+    capture("classic-generic-epub-export-readonly");
     session->close();
     QTRY_VERIFY(!session->ready());
     QVERIFY(!action->enabled);
-    QTRY_COMPARE(window->findChildren<QObject *>("htmlExportDialog").size(),
+    QTRY_COMPARE(window->findChildren<QObject *>("genericExportDialog").size(),
                  0);
   }
 

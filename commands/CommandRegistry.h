@@ -55,7 +55,7 @@ signals:
   void saveCopyRequested();
   void exportPdfRequested();
   void exportEpubRequested();
-  void exportHtmlRequested();
+  void exportRequested();
   void insertImageRequested();
   void replaceImageRequested();
   void insertDocumentRequested();

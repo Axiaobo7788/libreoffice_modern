@@ -70,9 +70,9 @@ LmApplicationWindow {
     readonly property bool pdfExportOpen: pdfExportDialog !== null && pdfExportDialog.visible
     property QtObject epubExportDialog: null
     readonly property bool epubExportOpen: epubExportDialog !== null && epubExportDialog.visible
-    property QtObject htmlExportDialog: null
-    readonly property bool htmlExportOpen: htmlExportDialog !== null && htmlExportDialog.visible
-    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen || root.htmlExportOpen
+    property QtObject genericExportDialog: null
+    readonly property bool genericExportOpen: genericExportDialog !== null && genericExportDialog.visible
+    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen || root.genericExportOpen
     property QtObject imageInsertionDialog: null
     readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
     property QtObject documentInsertionDialog: null
@@ -801,13 +801,17 @@ LmApplicationWindow {
         openFilePicker(target, "epub", documentSession.documentEpoch,
                        false, false, true)
     }
-    function requestHtmlExport() {
-        const command = commandRegistry.get("file.exportHtml")
+    function requestGenericExport() {
+        const command = commandRegistry.get("file.exportGeneric")
         if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
-        const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".html")
+        // Writer 25.8.3.2's generic ExportTo slot opens one export-only
+        // file picker.  This bounded frontend exposes only the two
+        // user-facing filters whose typed backends are already verified;
+        // diagnostic XML and unsupported Markdown remain absent.
+        const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.copyNoticeState = 0
         root.exportNoticeState = 0
-        openFilePicker(target, "html", documentSession.documentEpoch,
+        openFilePicker(target, "pdf", documentSession.documentEpoch,
                        false, false, false, true)
     }
     function requestSaveCopy() {
@@ -820,8 +824,12 @@ LmApplicationWindow {
         openFilePicker(target, "odt", documentSession.documentEpoch, false, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
-    function nameStandardDialogButtons(item) {
+    function nameStandardDialogButtons(item, acceptLabel) {
         if (!item) return
+        if (item.visible && item.text !== undefined
+                && acceptLabel.length > 0
+                && item.DialogButtonBox.buttonRole === DialogButtonBox.AcceptRole)
+            item.text = acceptLabel
         const label = item.text === undefined ? "" : String(item.text)
         // Qt 6.11's fallback FileDialog renders translated standard-button
         // text but leaves the corresponding accessible name empty. Use only
@@ -833,24 +841,25 @@ LmApplicationWindow {
             item.Accessible.name = label
         if (item.children)
             for (let i = 0; i < item.children.length; ++i)
-                nameStandardDialogButtons(item.children[i])
+                nameStandardDialogButtons(item.children[i], acceptLabel)
     }
     function nameFileDialogButtons(picker) {
         Qt.callLater(function() {
             if (picker && picker.visible && root.Overlay.overlay)
-                root.nameStandardDialogButtons(root.Overlay.overlay)
+                root.nameStandardDialogButtons(root.Overlay.overlay,
+                                               picker.acceptLabel)
         })
     }
-    function openFilePicker(target, format, epoch, pdf, copy, epub, html) {
+    function openFilePicker(target, format, epoch, pdf, copy, epub, genericExport) {
         if (root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
-        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true, epubExportMode: epub === true, htmlExportMode: html === true})
+        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true, epubExportMode: epub === true, genericExportMode: genericExport === true})
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
         else if (epub === true) root.epubExportDialog = picker
-        else if (html === true) root.htmlExportDialog = picker
+        else if (genericExport === true) root.genericExportDialog = picker
         else if (copy === true) root.saveCopyDialog = picker
         else root.saveAsDialog = picker
         const current = target.toString()
@@ -913,7 +922,7 @@ LmApplicationWindow {
         function onSaveCopyRequested() { root.requestSaveCopy() }
         function onExportPdfRequested() { root.requestPdfExport() }
         function onExportEpubRequested() { root.requestEpubExport() }
-        function onExportHtmlRequested() { root.requestHtmlExport() }
+        function onExportRequested() { root.requestGenericExport() }
     }
     Connections {
         target: documentSession
@@ -1441,8 +1450,8 @@ LmApplicationWindow {
                 pdfExportDialog.requestEpoch !== documentSession.documentEpoch)) pdfExportDialog.close()
             if (root.epubExportOpen && (!documentSession.ready ||
                 epubExportDialog.requestEpoch !== documentSession.documentEpoch)) epubExportDialog.close()
-            if (root.htmlExportOpen && (!documentSession.ready ||
-                htmlExportDialog.requestEpoch !== documentSession.documentEpoch)) htmlExportDialog.close()
+            if (root.genericExportOpen && (!documentSession.ready ||
+                genericExportDialog.requestEpoch !== documentSession.documentEpoch)) genericExportDialog.close()
             if (root.saveCopyOpen && (!documentSession.ready ||
                 saveCopyDialog.requestEpoch !== documentSession.documentEpoch)) saveCopyDialog.close()
             if (root.saveAsDialog !== null && saveAsDialog.visible && (!documentSession.ready ||
@@ -4281,30 +4290,44 @@ LmApplicationWindow {
         })
     } }
     Component { id: saveAsComponent; FileDialog {
-        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : epubExportMode ? "epubExportDialog" : htmlExportMode ? "htmlExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
+        id: picker; objectName: pdfExportMode ? "pdfExportDialog" : epubExportMode ? "epubExportDialog" : genericExportMode ? "genericExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
         property bool pdfExportMode: false
         property bool epubExportMode: false
-        property bool htmlExportMode: false
+        property bool genericExportMode: false
         property bool saveCopyMode: false
         parentWindow: root
         // Keep the Qt fallback in the existing window: a separate Window
         // can reset its initial file selection during activation (Qt 6.11).
         // Public API since 6.10; Qt native dialogs ignore this property.
         popupType: Popup.Item
+        width: genericExportMode ? Math.min(720, root.width - 32) : implicitWidth
         property double requestEpoch: -1
         property string initialFormat: "odt"
-        title: pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : htmlExportMode ? qsTr("Export as HTML") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
+        title: pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
         fileMode: FileDialog.SaveFile
-        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : htmlExportMode ? [qsTr("HTML Document (*.html)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : genericExportMode ? [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
         defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
+        acceptLabel: pdfExportMode || epubExportMode || genericExportMode ? qsTr("Export") : ""
+        onAcceptLabelChanged: if (visible) root.nameFileDialogButtons(picker)
         // Qt's default overwrite confirmation remains enabled. Never rewrite
         // the target extension after that confirmation; Core validates it.
         onAccepted: {
             const format = selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
-            if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
+            if (genericExportMode) {
+                let target = selectedFile.toString()
+                if (format.length > 0) {
+                    if (/\.[^/.]+$/.test(target))
+                        target = target.replace(/\.[^/.]+$/, "." + format)
+                    else
+                        target += "." + format
+                }
+                if (format === "pdf") documentSession.exportPdf(target, requestEpoch)
+                else if (format === "epub") documentSession.exportEpub(target, requestEpoch)
+                else root.protectionError = qsTr("The selected export format is not available.")
+            }
+            else if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
             else if (epubExportMode) documentSession.exportEpub(selectedFile, requestEpoch)
-            else if (htmlExportMode) documentSession.exportHtml(selectedFile, requestEpoch)
             else if (saveCopyMode) documentSession.saveCopy(selectedFile, requestEpoch)
             else if (format === "docx") {
                 foreignFormat.target = selectedFile
@@ -4314,7 +4337,7 @@ LmApplicationWindow {
             root.restoreSaveAsFocus()
         }
         onRejected: {
-            if (!pdfExportMode && !epubExportMode && !htmlExportMode && !saveCopyMode
+            if (!pdfExportMode && !epubExportMode && !genericExportMode && !saveCopyMode
                     && root.waitingForSave) {
                 root.waitingForSave = false
                 root.protectionError = qsTr("Save canceled. The document stays open.")
@@ -4332,7 +4355,7 @@ LmApplicationWindow {
                 if (root.saveCopyDialog === picker) root.saveCopyDialog = null
                 if (root.pdfExportDialog === picker) root.pdfExportDialog = null
                 if (root.epubExportDialog === picker) root.epubExportDialog = null
-                if (root.htmlExportDialog === picker) root.htmlExportDialog = null
+                if (root.genericExportDialog === picker) root.genericExportDialog = null
                 picker.destroy()
                 root.restoreSaveAsFocus()
             })

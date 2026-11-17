@@ -1321,7 +1321,7 @@ private slots:
     lm::CommandRegistry commands(&owned);
     QSignalSpy exported(&owned, &lm::DocumentSession::exportedHtml);
     QSignalSpy saved(&owned, &lm::DocumentSession::saved);
-    QSignalSpy chooser(&commands, &lm::CommandRegistry::exportHtmlRequested);
+    QSignalSpy chooser(&commands, &lm::CommandRegistry::exportRequested);
     QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
     QSignalSpy selection(&owned, &lm::DocumentSession::selectionReady);
     const auto receipt = [&](const QString &name, int from) {
@@ -1339,7 +1339,7 @@ private slots:
       owned.requestSelection();
       QTRY_COMPARE_WITH_TIMEOUT(selection.size(), count + 1, 10000);
     };
-    auto *action = commands.get("file.exportHtml");
+    auto *action = commands.get("file.exportGeneric");
     QVERIFY(action && !action->enabled);
     QCOMPARE(action->uno, QString(".uno:ExportTo"));
     QCOMPARE(action->label, QString("Export..."));
@@ -1352,7 +1352,7 @@ private slots:
     const auto epoch = owned.documentEpoch();
     const auto url = owned.documentUrl();
     const auto title = owned.title();
-    QVERIFY(action->enabled && commands.trigger("file.exportHtml"));
+    QVERIFY(action->enabled && commands.trigger("file.exportGeneric"));
     QCOMPARE(chooser.size(), 1);
     QCOMPARE(exported.size(), 1);
     owned.command(".uno:ExportTo");
