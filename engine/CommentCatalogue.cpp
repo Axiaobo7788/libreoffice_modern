@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
+#include <QStringList>
 #include <QTextDocumentFragment>
 #include <cmath>
 
@@ -21,8 +22,21 @@ QString boundedIdentity(const QJsonValue &value, bool allowRoot, bool *ok) {
   return *ok ? result : QString();
 }
 
+bool validDocumentGeometry(const QRectF &rectangle,
+                           const QSize &documentSize) {
+  return std::isfinite(rectangle.x()) && std::isfinite(rectangle.y()) &&
+      std::isfinite(rectangle.width()) &&
+      std::isfinite(rectangle.height()) && rectangle.x() >= 0 &&
+      rectangle.y() >= 0 && rectangle.width() >= 0 &&
+      rectangle.height() > 0 && rectangle.right() <= 1000000000.0 &&
+      rectangle.bottom() <= 1000000000.0 &&
+      (documentSize.isEmpty() ||
+       (rectangle.right() <= documentSize.width() + 1.0 &&
+        rectangle.bottom() <= documentSize.height() + 1.0));
+}
+
 QRectF boundedRectangle(const QString &value, const QSize &documentSize,
-                        bool allowEmpty, bool *ok) {
+                        bool allowEmpty, bool allowCommentMargin, bool *ok) {
   if (value.isEmpty() && allowEmpty) {
     *ok = true;
     return {};
@@ -37,14 +51,12 @@ QRectF boundedRectangle(const QString &value, const QSize &documentSize,
   const double y = fields[1].trimmed().toDouble(&parsed[1]);
   const double width = fields[2].trimmed().toDouble(&parsed[2]);
   const double height = fields[3].trimmed().toDouble(&parsed[3]);
-  const bool finite = std::isfinite(x) && std::isfinite(y) &&
-                      std::isfinite(width) && std::isfinite(height);
-  const bool inside = documentSize.isEmpty() ||
-      (x + width <= documentSize.width() + 1.0 &&
-       y + height <= documentSize.height() + 1.0);
-  *ok = parsed[0] && parsed[1] && parsed[2] && parsed[3] && finite &&
-        x >= 0 && y >= 0 && width >= 0 && height > 0 && inside;
-  return *ok ? QRectF(x, y, width, height) : QRectF();
+  const QRectF rectangle(x, y, width, height);
+  *ok = parsed[0] && parsed[1] && parsed[2] && parsed[3] &&
+      (allowCommentMargin
+           ? validCommentAnchorGeometry(rectangle, documentSize)
+           : validDocumentGeometry(rectangle, documentSize));
+  return *ok ? rectangle : QRectF();
 }
 
 QString plainCommentText(const QString &html, bool *ok) {
@@ -112,7 +124,7 @@ CommentCatalogue parseCommentCatalogue(const QByteArray &json,
     const auto html = object.value("html").toString();
     const auto dateTime = object.value("dateTime").toString();
     const auto anchor = boundedRectangle(object.value("anchorPos").toString(),
-                                         documentSize, false, &anchorOk);
+                                         documentSize, false, true, &anchorOk);
     QVariantList ranges;
     const auto rangeText = object.value("textRange").toString();
     if (!rangeText.isEmpty()) {
@@ -122,7 +134,7 @@ CommentCatalogue parseCommentCatalogue(const QByteArray &json,
       for (const auto &part : parts) {
         bool rangeOk = false;
         const auto range = boundedRectangle(part.trimmed(), documentSize,
-                                            false, &rangeOk);
+                                            false, false, &rangeOk);
         if (!rangeOk) return fail(QStringLiteral("invalid text range"));
         ranges.append(range);
       }
@@ -160,6 +172,43 @@ CommentCatalogue parseCommentCatalogue(const QByteArray &json,
   return result;
 }
 
+bool validCommentAnchorGeometry(const QRectF &anchor,
+                                const QSize &documentSize) {
+  if (!std::isfinite(anchor.x()) || !std::isfinite(anchor.y()) ||
+      !std::isfinite(anchor.width()) || !std::isfinite(anchor.height()) ||
+      anchor.x() < 0 || anchor.y() < 0 || anchor.width() < 0 ||
+      anchor.height() <= 0 || anchor.right() > 1000000000.0 ||
+      anchor.bottom() > 1000000000.0)
+    return false;
+  if (documentSize.isEmpty())
+    return true;
+  // getPostIts() reports annotation anchors in Writer view-layout
+  // coordinates. Book view may place a valid comment in the right-hand page
+  // or annotation margin beyond getDocumentSize(), while its vertical
+  // coordinate remains in the document. Keep that native offset bounded to
+  // one additional document width; text ranges retain strict document bounds.
+  return anchor.right() <= documentSize.width() * 2.0 + 1.0 &&
+      anchor.bottom() <= documentSize.height() + 1.0;
+}
+
+bool sameCommentCatalogueContent(const QVariantList &first,
+                                 const QVariantList &second) {
+  if (first.size() != second.size())
+    return false;
+  static const QStringList stableKeys{
+      QStringLiteral("id"),       QStringLiteral("parentId"),
+      QStringLiteral("author"),   QStringLiteral("text"),
+      QStringLiteral("resolved"), QStringLiteral("dateTime")};
+  for (qsizetype i = 0; i < first.size(); ++i) {
+    const auto left = first.at(i).toMap();
+    const auto right = second.at(i).toMap();
+    for (const auto &key : stableKeys)
+      if (left.value(key) != right.value(key))
+        return false;
+  }
+  return true;
+}
+
 bool validateCommentCatalogue(const QVariantList &comments,
                               const QSize &documentSize, QString *error) {
   if (comments.size() > MaximumComments) {
@@ -176,28 +225,20 @@ bool validateCommentCatalogue(const QVariantList &comments,
     const auto dateTime = comment.value("dateTime").toString();
     const auto anchor = comment.value("anchor").toRectF();
     const auto ranges = comment.value("ranges").toList();
-    const auto inside = [&](const QRectF &rectangle) {
-      return std::isfinite(rectangle.x()) && std::isfinite(rectangle.y()) &&
-          std::isfinite(rectangle.width()) && std::isfinite(rectangle.height()) &&
-          rectangle.x() >= 0 && rectangle.y() >= 0 && rectangle.width() >= 0 &&
-          rectangle.height() > 0 &&
-          (documentSize.isEmpty() ||
-           (rectangle.right() <= documentSize.width() + 1.0 &&
-            rectangle.bottom() <= documentSize.height() + 1.0));
-    };
     bool layoutOk = false;
     const int layout = comment.value("layoutStatus").toInt(&layoutOk);
     if (comment.size() != 9 || !commentIdentityError(id).isEmpty() ||
         !commentIdentityError(parentId, true).isEmpty() || identities.contains(id) ||
         !boundedText(author, 1024) || !boundedText(text, 64 * 1024) ||
-        text.isEmpty() || !boundedText(dateTime, 256) || !inside(anchor) ||
+        text.isEmpty() || !boundedText(dateTime, 256) ||
+        !validCommentAnchorGeometry(anchor, documentSize) ||
         ranges.size() > 128 || !layoutOk || layout < -32768 || layout > 32767 ||
         !comment.value("resolved").canConvert<bool>()) {
       *error = QStringLiteral("Malformed comment catalogue");
       return false;
     }
     for (const auto &range : ranges)
-      if (!inside(range.toRectF())) {
+      if (!validDocumentGeometry(range.toRectF(), documentSize)) {
         *error = QStringLiteral("Malformed comment catalogue");
         return false;
       }

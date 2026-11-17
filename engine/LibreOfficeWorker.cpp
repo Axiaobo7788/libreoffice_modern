@@ -449,6 +449,11 @@ static QByteArray commentCatalogueJson(LibreOfficeKitDocument *document) {
   free(raw);
   return result;
 }
+static QSize reportedDocumentSize(LibreOfficeKitDocument *document) {
+  long width = 0, height = 0;
+  document->pClass->getDocumentSize(document, &width, &height);
+  return QSize(int(width), int(height));
+}
 static QByteArray redlineCatalogueJson(LibreOfficeKitDocument *document) {
   char *raw = document->pClass->getCommandValues(
       document, ".uno:AcceptTrackedChanges");
@@ -4179,11 +4184,17 @@ void LibreOfficeWorker::refreshTextContext() {
     return;
   const int count = d->pClass->getParts(d);
   char *pagesRaw = d->pClass->getPartPageRectangles(d);
-  const int current = physicalPageForCaret(QByteArray(pagesRaw ? pagesRaw : ""), count, m_nativeCaret);
+  const QByteArray pages(pagesRaw ? pagesRaw : "");
+  const int current = physicalPageForCaret(pages, count, m_nativeCaret);
+  const auto extent = physicalPageRectangle(pages, current, count);
   free(pagesRaw);
-  if (count != m_physicalPages || current != m_currentPage) {
-    m_physicalPages = count >= 1 && count <= 65535 ? count : 0; m_currentPage = current;
-    emit physicalPageCountChanged(m_epoch, m_physicalPages, m_currentPage);
+  if (count != m_physicalPages || current != m_currentPage ||
+      extent != m_currentPageExtent) {
+    m_physicalPages = count >= 1 && count <= 65535 ? count : 0;
+    m_currentPage = current;
+    m_currentPageExtent = extent;
+    emit physicalPageCountChanged(m_epoch, m_physicalPages, m_currentPage,
+                                  m_currentPageExtent);
   }
   if (m_nonTextContext || m_contextNeedsParagraph) {
     emit textContext(m_epoch, {}, -1);
@@ -4353,7 +4364,7 @@ void LibreOfficeWorker::close() {
   cancelSectionRenameDialog();
   cancelSectionRemovalDialog();
   m_pageDeadline->stop(); m_pageTicket = 0; m_targetPage = m_physicalPages = m_currentPage = 0;
-  m_nativeCaret = m_targetExtent = {}; m_pageBlocked = false;
+  m_nativeCaret = m_targetExtent = m_currentPageExtent = {}; m_pageBlocked = false;
   m_searchDeadline->stop();
   m_searchTicket = 0; m_searchText.clear(); m_searchSelected.clear(); m_searchPayload.clear();
   m_searchAll = false;
@@ -4642,6 +4653,7 @@ void LibreOfficeWorker::close() {
   m_commentNavigationDeadline->stop();
   m_commentCatalogue.clear();
   m_commentCatalogueGeneration = 0;
+  m_commentCatalogueError.clear();
   m_commentCatalogueRefreshPending = false;
   m_commentCatalogueRefreshAgain = false;
   m_commentNavigationTicket = m_commentNavigationGeneration = 0;
@@ -7727,14 +7739,26 @@ void LibreOfficeWorker::finishCommentInsertion(bool inserted,
 }
 void LibreOfficeWorker::refreshCommentCatalogue() {
   if (!m_document) return;
-  long width = 0, height = 0;
-  m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
   const auto raw = commentCatalogueJson(m_document.get());
-  const auto parsed = parseCommentCatalogue(raw, QSize(int(width), int(height)));
-  m_commentCatalogue = parsed.error.isEmpty() ? parsed.comments : QVariantList();
+  const auto parsed =
+      parseCommentCatalogue(raw, reportedDocumentSize(m_document.get()));
+  const auto comments = parsed.error.isEmpty() ? parsed.comments : QVariantList();
+  if (m_commentCatalogueGeneration > 0 &&
+      parsed.error == m_commentCatalogueError &&
+      (parsed.error.isEmpty()
+           ? sameCommentCatalogueContent(comments, m_commentCatalogue)
+           : comments == m_commentCatalogue)) {
+    // Geometry and layout status are view-local. Refresh the worker's
+    // navigation target without invalidating a UI selection of the same
+    // ordered comment identities and content.
+    m_commentCatalogue = comments;
+    return;
+  }
+  m_commentCatalogue = comments;
+  m_commentCatalogueError = parsed.error;
   ++m_commentCatalogueGeneration;
   emit commentCatalogue(m_epoch, m_commentCatalogueGeneration,
-                        m_commentCatalogue, parsed.error);
+                        m_commentCatalogue, m_commentCatalogueError);
 }
 void LibreOfficeWorker::scheduleCommentCatalogueRefresh() {
   if (m_commentCatalogueRefreshPending) {
@@ -7769,15 +7793,18 @@ void LibreOfficeWorker::goToComment(const QString &id,
     reject("Comment navigation requires the current comment list");
     return;
   }
-  long width = 0, height = 0;
-  document->pClass->getDocumentSize(document, &width, &height);
   const auto current = parseCommentCatalogue(
-      commentCatalogueJson(document), QSize(int(width), int(height)));
-  if (!current.error.isEmpty() || current.comments != m_commentCatalogue) {
+      commentCatalogueJson(document), reportedDocumentSize(document));
+  if (!current.error.isEmpty() ||
+      !sameCommentCatalogueContent(current.comments, m_commentCatalogue)) {
     refreshCommentCatalogue();
     reject("The comment list changed; choose the comment again");
     return;
   }
+  // Writer may reflow an unchanged annotation between catalogue publication
+  // and activation (for example after changing page layout). Keep the stable
+  // content generation while navigating with the latest native geometry.
+  m_commentCatalogue = current.comments;
   const auto found = std::find_if(
       current.comments.cbegin(), current.comments.cend(),
       [&](const QVariant &value) {
@@ -7871,15 +7898,15 @@ void LibreOfficeWorker::deleteComment(const QString &id,
                       .arg(m_commentCatalogueGeneration));
   if (!commentIdentityError(id).isEmpty())
     return reject("Comment identity is unavailable or malformed");
-  long width = 0, height = 0;
-  document->pClass->getDocumentSize(document, &width, &height);
   const auto current = parseCommentCatalogue(
-      commentCatalogueJson(document), QSize(int(width), int(height)));
-  if (!current.error.isEmpty() || current.comments != m_commentCatalogue) {
+      commentCatalogueJson(document), reportedDocumentSize(document));
+  if (!current.error.isEmpty() ||
+      !sameCommentCatalogueContent(current.comments, m_commentCatalogue)) {
     refreshCommentCatalogue();
     reject("The comment list changed; choose the comment again");
     return;
   }
+  m_commentCatalogue = current.comments;
   const auto found = std::find_if(
       current.comments.cbegin(), current.comments.cend(),
       [&](const QVariant &value) {
@@ -7930,10 +7957,9 @@ void LibreOfficeWorker::finishCommentDeletion(const QString &failure) {
       m_commentDeletionCallbackAction == "Remove" &&
       m_commentDeletionCallbackId == id;
   if (m_document) {
-    long width = 0, height = 0;
-    m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
     current = parseCommentCatalogue(
-        commentCatalogueJson(m_document.get()), QSize(int(width), int(height)));
+        commentCatalogueJson(m_document.get()),
+        reportedDocumentSize(m_document.get()));
     undoAfter = historyCount(false);
     redoAfter = historyCount(true);
     targetGone = current.error.isEmpty() &&
@@ -7953,7 +7979,8 @@ void LibreOfficeWorker::finishCommentDeletion(const QString &failure) {
   if (!deleted) {
     const bool unchanged = m_document &&
         current.error.isEmpty() &&
-        current.comments == m_commentDeletionCatalogueBefore &&
+        sameCommentCatalogueContent(current.comments,
+                                    m_commentDeletionCatalogueBefore) &&
         undoAfter == m_commentDeletionUndoBefore &&
         redoAfter == m_commentDeletionRedoBefore;
     if (unchanged) {

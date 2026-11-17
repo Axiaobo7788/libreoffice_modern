@@ -2143,7 +2143,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                         p.value("rotation").toInt());
     break;
   case Message::PhysicalPageCount:
-    emit physicalPageCountChanged(epoch, p.value("count").toInt(), p.value("current").toInt()); break;
+    emit physicalPageCountChanged(epoch, p.value("count").toInt(),
+                                  p.value("current").toInt(),
+                                  p.value("extent").toRectF());
+    break;
   case Message::PageNavigationResult:
     emit pageNavigationResult(epoch, p.value("ticket").toULongLong(), p.value("page").toInt(),
          p.value("count").toInt(), p.value("caret").toRectF(), p.value("extent").toRectF(), p.value("error").toString()); break;

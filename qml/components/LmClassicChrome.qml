@@ -57,6 +57,7 @@ Rectangle {
     // native Registry availability and document guards.
     property bool trackChangesToolbarVisible: false
     property bool viewportZoomAvailable: false
+    property bool viewportWholePageAvailable: false
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
@@ -269,6 +270,7 @@ Rectangle {
     signal verticalScrollbarVisibilityRequested()
     signal fullScreenRequested()
     signal viewportZoomRequested(real value)
+    signal viewportWholePageRequested()
     signal viewportPageWidthRequested()
     signal viewportZoomDialogRequested()
     signal manualBreakRequested(real epoch)
@@ -542,6 +544,12 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     viewportZoomMode: "page-width"}
+        if (entry.uno === ".uno:ZoomPage")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes,
+                    viewportZoomMode: "whole-page"}
         if (entry.uno === ".uno:Zoom")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1062,7 +1070,7 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width" || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
@@ -1092,6 +1100,8 @@ Rectangle {
         if (entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll")
             return scrollbarToggleAvailable
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
+        if (entry.viewportZoomMode === "whole-page")
+            return viewportWholePageAvailable
         if (entry.viewportZoomValue !== undefined ||
                 entry.viewportZoomMode === "page-width" ||
                 entry.viewportZoomDialog === true)
@@ -1221,15 +1231,22 @@ Rectangle {
             }
             return
         }
-        if (entry.viewportZoomValue !== undefined || entry.viewportZoomMode === "page-width") {
+        if (entry.viewportZoomValue !== undefined ||
+                entry.viewportZoomMode === "page-width" ||
+                entry.viewportZoomMode === "whole-page") {
             const epoch = documentSession.documentEpoch
             const zoom = entry.viewportZoomValue
             const pageWidth = entry.viewportZoomMode === "page-width"
-            returnToDocument = viewportZoomAvailable
+            const wholePage = entry.viewportZoomMode === "whole-page"
+            returnToDocument = wholePage ? viewportWholePageAvailable
+                                         : viewportZoomAvailable
             afterMenuClose = function() {
-                if (documentSession.documentEpoch !== epoch || !root.viewportZoomAvailable)
+                if (documentSession.documentEpoch !== epoch ||
+                        (wholePage ? !root.viewportWholePageAvailable
+                                   : !root.viewportZoomAvailable))
                     return
-                if (pageWidth) root.viewportPageWidthRequested()
+                if (wholePage) root.viewportWholePageRequested()
+                else if (pageWidth) root.viewportPageWidthRequested()
                 else root.viewportZoomRequested(zoom)
             }
             referenceMenu.close()

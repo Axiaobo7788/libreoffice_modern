@@ -2318,6 +2318,25 @@ private slots:
     const auto second = catalogue.comments.last().toMap();
     QVERIFY(second.value("resolved").toBool());
     QCOMPARE(lm::commentNavigationTarget(second), QRectF(10, 80, 0, 30));
+    const auto bookLayoutAnchor = lm::parseCommentCatalogue(
+        R"({"comments":[{"id":9,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"18188,1418,1,466","textRange":"","layoutStatus":0}]})",
+        QSize(17338, 16408));
+    QVERIFY2(bookLayoutAnchor.error.isEmpty(),
+             qPrintable(bookLayoutAnchor.error));
+    QCOMPARE(bookLayoutAnchor.comments.size(), 1);
+    auto shifted = bookLayoutAnchor.comments;
+    auto shiftedComment = shifted.first().toMap();
+    shiftedComment.insert("anchor", QRectF(1418, 1418, 1, 466));
+    shiftedComment.insert("layoutStatus", 1);
+    shifted[0] = shiftedComment;
+    QVERIFY(lm::sameCommentCatalogueContent(bookLayoutAnchor.comments,
+                                            shifted));
+    auto changed = shifted;
+    auto changedComment = changed.first().toMap();
+    changedComment.insert("text", QStringLiteral("changed"));
+    changed[0] = changedComment;
+    QVERIFY(!lm::sameCommentCatalogueContent(bookLayoutAnchor.comments,
+                                             changed));
     QString error;
     QVERIFY(lm::validateCommentCatalogue(catalogue.comments,
                                          QSize(1000, 1000), &error));
@@ -2332,7 +2351,8 @@ private slots:
     rejected(R"({"comments":{}})");
     rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0},{"id":1,"parentId":0,"author":"B","html":"y","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
-    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"990,20,20,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"1990,20,20,30","textRange":"","layoutStatus":0}]})");
+    rejected(R"({"comments":[{"id":1,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"990,20,20,30","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":0,"parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":"01","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");
     rejected(R"({"comments":[{"id":"4294967296","parentId":0,"author":"A","html":"x","resolved":"false","dateTime":"d","anchorPos":"10,20,1,30","textRange":"","layoutStatus":0}]})");

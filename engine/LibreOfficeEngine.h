@@ -530,7 +530,8 @@ signals:
   void imageResizeResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QRectF bounds, bool resized,
                          QString error);
-  void physicalPageCountChanged(quint64 epoch, int count, int current);
+  void physicalPageCountChanged(quint64 epoch, int count, int current,
+                                QRectF extent);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,

@@ -523,7 +523,8 @@ signals:
   void imageResizeResult(quint64 epoch, quint64 intent,
                          quint64 generation, QString id, QRectF bounds,
                          bool resized, QString error);
-  void physicalPageCountChanged(quint64 epoch, int count, int current);
+  void physicalPageCountChanged(quint64 epoch, int count, int current,
+                                QRectF extent);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
@@ -538,6 +539,7 @@ private:
   void finishPageNavigation(const QString &error = {});
   quint64 m_pageTicket = 0;
   int m_targetPage = 0, m_physicalPages = 0, m_currentPage = 0;
+  QRectF m_currentPageExtent;
   QRectF m_nativeCaret, m_targetExtent;
   bool m_pageBlocked = false;
   QTimer *m_pageDeadline = nullptr;
@@ -925,6 +927,7 @@ private:
   QTimer *m_commentDeadline = nullptr;
   QVariantList m_commentCatalogue;
   quint64 m_commentCatalogueGeneration = 0;
+  QString m_commentCatalogueError;
   bool m_commentCatalogueRefreshPending = false;
   bool m_commentCatalogueRefreshAgain = false;
   quint64 m_commentNavigationTicket = 0;

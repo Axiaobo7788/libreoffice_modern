@@ -16,6 +16,10 @@ struct CommentCatalogue {
 
 CommentCatalogue parseCommentCatalogue(const QByteArray &json,
                                        const QSize &documentSize = {});
+bool validCommentAnchorGeometry(const QRectF &anchor,
+                                const QSize &documentSize);
+bool sameCommentCatalogueContent(const QVariantList &first,
+                                 const QVariantList &second);
 bool validateCommentCatalogue(const QVariantList &comments,
                               const QSize &documentSize, QString *error);
 QRectF commentNavigationTarget(const QVariantMap &comment);

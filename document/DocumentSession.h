@@ -30,6 +30,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
   Q_PROPERTY(int currentPhysicalPage READ currentPhysicalPage NOTIFY changed)
   Q_PROPERTY(int physicalPageCount READ physicalPageCount NOTIFY changed)
+  Q_PROPERTY(QRectF currentPhysicalPageExtent READ currentPhysicalPageExtent
+                 NOTIFY changed)
   Q_PROPERTY(bool pageNavigationAvailable READ pageNavigationAvailable NOTIFY changed)
   Q_PROPERTY(bool pageNavigationPending READ pageNavigationPending NOTIFY changed)
   Q_PROPERTY(QString pageNavigationError READ pageNavigationError NOTIFY changed)
@@ -323,6 +325,9 @@ public:
   bool readOnly() const { return m_readOnly; }
   int currentPhysicalPage() const { return m_ready ? m_currentPhysicalPage : 0; }
   int physicalPageCount() const { return m_ready ? m_physicalPageCount : 0; }
+  QRectF currentPhysicalPageExtent() const {
+    return m_ready ? m_currentPhysicalPageExtent : QRectF();
+  }
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
   bool pageNavigationAvailable() const { return m_ready && !m_recoveryRequired && !m_pageBlocked &&
@@ -1677,6 +1682,7 @@ private:
   friend class ::LogicHardeningTests;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
+  QRectF m_currentPhysicalPageExtent;
   bool m_pageBlocked = false;
   QString m_pageError;
   QTimer *m_pageDeadline = nullptr;

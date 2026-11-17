@@ -3064,6 +3064,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>适合宽度和高度</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmZoomDialog.qml" line="158"/>
+        <source>Fit the current page</source>
+        <translation>适合当前页面</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmZoomDialog.qml" line="159"/>
         <source>Fit width</source>
         <extracomment>LibreOffice Writer 25.8.3.2 zoomdialog.ui fitw.</extracomment>
@@ -3124,9 +3129,9 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>书本模式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmZoomDialog.qml" line="279"/>
-        <source>Optimal, whole-page, and arbitrary column layouts are not implemented yet.</source>
-        <translation>最佳、整页和任意列数布局尚未实现。</translation>
+        <location filename="../qml/components/LmZoomDialog.qml" line="285"/>
+        <source>Optimal and arbitrary column layouts are not implemented yet.</source>
+        <translation>最佳和任意列数布局尚未实现。</translation>
     </message>
     <message>
         <location filename="../qml/components/LmZoomDialog.qml" line="290"/>

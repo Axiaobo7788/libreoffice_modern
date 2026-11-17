@@ -1559,6 +1559,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
+            m_currentPhysicalPageExtent = {};
             const auto findTicket = m_findTicket;
             const bool findAll = m_pendingFindAll;
             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
@@ -2477,12 +2478,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             }
             pumpTiles();
           });
-  connect(m_engine, &LibreOfficeEngine::physicalPageCountChanged, this, [this](quint64 epoch, int count, int current) {
+  connect(m_engine, &LibreOfficeEngine::physicalPageCountChanged, this,
+          [this](quint64 epoch, int count, int current, QRectF extent) {
     if (epoch != m_epoch || !m_ready) return;
     const int pages = count >= 1 && count <= 65535 ? count : 0;
     const int page = current >= 1 && current <= pages ? current : 0;
-    if (pages != m_physicalPageCount || page != m_currentPhysicalPage) {
-      m_physicalPageCount = pages; m_currentPhysicalPage = page; emit changed();
+    const bool validExtent = page > 0 && std::isfinite(extent.x()) &&
+        std::isfinite(extent.y()) && std::isfinite(extent.width()) &&
+        std::isfinite(extent.height()) && extent.x() >= 0 && extent.y() >= 0 &&
+        extent.width() > 0 && extent.height() > 0 &&
+        extent.right() <= m_size.width() && extent.bottom() <= m_size.height();
+    if (!validExtent) extent = {};
+    if (pages != m_physicalPageCount || page != m_currentPhysicalPage ||
+        extent != m_currentPhysicalPageExtent) {
+      m_physicalPageCount = pages;
+      m_currentPhysicalPage = page;
+      m_currentPhysicalPageExtent = extent;
+      emit changed();
     }
   });
   connect(m_engine, &LibreOfficeEngine::pageNavigationResult, this,
@@ -2496,7 +2508,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         ? QString("Malformed page navigation result") : error;
     m_pageDeadline->stop(); m_pageTicket = 0; m_pageError = problem;
     m_pageBlocked = problem.startsWith("Malformed") || problem.contains("timed out");
-    if (problem.isEmpty()) m_physicalPageCount = count;
+    if (problem.isEmpty()) {
+      m_physicalPageCount = count;
+      m_currentPhysicalPage = page;
+      m_currentPhysicalPageExtent = extent;
+    }
     emit changed();
     if (epoch == m_epoch) emit pageNavigationFinished(epoch, ticket, page, problem.isEmpty() ? caret : QRectF(), problem);
   });
@@ -4967,12 +4983,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 ticket != m_commentNavigationTicket ||
                 id != m_pendingCommentNavigationId)
               return;
-            const bool geometryValid = std::isfinite(target.x()) &&
-                std::isfinite(target.y()) && std::isfinite(target.width()) &&
-                std::isfinite(target.height()) && target.x() >= 0 &&
-                target.y() >= 0 && target.width() >= 0 &&
-                target.height() > 0 && target.right() <= m_size.width() + 1 &&
-                target.bottom() <= m_size.height() + 1;
+            const bool geometryValid =
+                validCommentAnchorGeometry(target, m_size);
             const bool valid = error.size() <= 4096 &&
                 generation == m_commentCatalogueGeneration &&
                 generation == m_pendingCommentNavigationGeneration &&
@@ -6410,6 +6422,7 @@ void DocumentSession::resetDocument() {
   m_formatPaintbrushError.clear();
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
+  m_currentPhysicalPageExtent = {};
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
   m_pendingFindAll = false;

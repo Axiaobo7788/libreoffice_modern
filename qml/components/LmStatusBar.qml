@@ -23,6 +23,7 @@ Rectangle {
     property bool languageEnabled: false
     property bool languagePending: false
     property bool documentAvailable: false
+    property bool wholePageFitAvailable: false
     property bool modified: false
     property var writerSession: null
     property bool modifiedStateUnknown: false
@@ -47,6 +48,7 @@ Rectangle {
     readonly property string modifiedIconState: modifiedStateUnknown || modifiedFeedbackActive
         ? "feedback" : modified ? "yes" : "no"
     signal zoomRequested(real value)
+    signal wholePageFitRequested()
     signal fitRequested()
     signal languageRequested(string scope, string language)
     signal saveRequested()
@@ -518,7 +520,9 @@ Rectangle {
     LmZoomDialog {
         id: zoomDialog
         session: root.writerSession
+        wholePageAvailable: root.wholePageFitAvailable
         onZoomRequested: function(value) { root.zoomRequested(value) }
+        onWholePageRequested: root.wholePageFitRequested()
         onPageWidthRequested: root.fitRequested()
         onRestoreFocusRequested: root.focusRestoreRequested()
     }

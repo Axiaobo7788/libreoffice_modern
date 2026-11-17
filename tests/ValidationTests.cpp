@@ -33,6 +33,8 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
+#include <cmath>
 class ValidationTests : public QObject {
   Q_OBJECT
   QTemporaryDir work;
@@ -101,8 +103,14 @@ class ValidationTests : public QObject {
   }
   void clickItem(QQuickItem *item) {
     QVERIFY(item);
+    item->ensurePolished();
+    auto *surface = item->window();
+    QVERIFY(surface);
+    QVERIFY2(!surface->grabWindow().isNull(),
+             "Rendered item must have a completed frame before interaction");
+    QVERIFY(item->width() > 0 && item->height() > 0);
     QTest::mouseClick(
-        item->window(), Qt::LeftButton, Qt::NoModifier,
+        surface, Qt::LeftButton, Qt::NoModifier,
         item->mapToScene(QPointF(item->width() / 2, item->height() / 2))
             .toPoint());
   }
@@ -1098,6 +1106,120 @@ private slots:
     session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     metrics["classicPageLayoutMenuVerified"] = true;
+  }
+  void classicWholePageZoomWorkflow() {
+    window->resize(1280, 820);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/Whole page zoom owned.odt";
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(view->wholePageZoomAvailable(), 10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    auto *chrome = renderedItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && popup);
+    const auto openZoomMenu = [&] {
+      clickItem(renderedItem("classic-menu-2"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *list = renderedItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto viewItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int zoomIndex = -1;
+      for (int i = 0; i < viewItems.size(); ++i)
+        if (scriptVariant(viewItems[i]).toMap().value("uno").toString() ==
+            QStringLiteral(".uno:ZoomMenu"))
+          zoomIndex = i;
+      QVERIFY(zoomIndex >= 0);
+      list->setProperty("currentIndex", zoomIndex);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                        Q_ARG(int, zoomIndex), Q_ARG(int, 0)));
+      list->forceActiveFocus();
+      QQuickItem *zoomMenu = nullptr;
+      QTRY_VERIFY((zoomMenu = list->property("currentItem")
+                                 .value<QQuickItem *>()) &&
+                  zoomMenu->objectName() ==
+                      "classic-menu-entry-.uno:ZoomMenu" &&
+                  zoomMenu->isVisible() && zoomMenu->isEnabled());
+      clickItem(zoomMenu);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Zoom"));
+    };
+
+    openZoomMenu();
+    auto *wholePage = renderedItem("classic-menu-entry-.uno:ZoomPage");
+    QVERIFY(wholePage && wholePage->isVisible() && wholePage->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(wholePage);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Entire Page"));
+    screenshot("classic-zoom-entire-page-menu");
+    const auto page = session->currentPhysicalPageExtent();
+    const auto expected = std::clamp(
+        std::min((view->width() - 32) * 15.0 / page.width(),
+                 (view->height() - view->documentTopMargin() - 16) * 15.0 /
+                     page.height()),
+        0.25, 3.0);
+    clickItem(wholePage);
+    QTRY_VERIFY(std::abs(view->zoom() - expected) < 0.001);
+    QTRY_VERIFY(view->hasActiveFocus());
+    auto pageOnScreen = view->documentRectToItem(page);
+    QVERIFY(pageOnScreen.left() >= 15 &&
+            pageOnScreen.right() <= view->width() - 15);
+    QVERIFY(pageOnScreen.top() >= view->documentTopMargin() - 1 &&
+            pageOnScreen.bottom() <= view->height() - 15);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    auto *zoomValue = renderedItem("statusZoomValue");
+    QVERIFY(zoomValue && zoomValue->isEnabled());
+    clickItem(zoomValue);
+    auto *zoomDialog = window->findChild<QObject *>("statusZoomDialog");
+    QTRY_VERIFY(zoomDialog && zoomDialog->property("visible").toBool());
+    auto *dialogWholePage = renderedItem("statusZoomDialogWholePage");
+    auto *dialogApply = renderedItem("statusZoomDialogApply");
+    QVERIFY(dialogWholePage && dialogWholePage->isEnabled() && dialogApply);
+    accessible = QAccessible::queryAccessibleInterface(dialogWholePage);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Fit the current page"));
+    clickItem(dialogWholePage);
+    QTRY_COMPARE(zoomDialog->property("zoomMode").toString(),
+                 QString("whole-page"));
+    QTRY_VERIFY(dialogWholePage->property("checked").toBool());
+    QVERIFY(dialogApply->isEnabled());
+    screenshot("classic-zoom-dialog-entire-page");
+    clickItem(dialogApply);
+    QTRY_VERIFY(!zoomDialog->property("visible").toBool());
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    session->close(true);
+    const auto readonly = work.path() + "/Whole page zoom readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
+                        readonly));
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(view->wholePageZoomAvailable(), 10000);
+    openZoomMenu();
+    wholePage = renderedItem("classic-menu-entry-.uno:ZoomPage");
+    QVERIFY(wholePage && wholePage->isEnabled());
+    wholePage->forceActiveFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(wholePage->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(session->readOnly() && !session->dirty() &&
+            !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    metrics["classicWholePageZoomVerified"] = true;
   }
   void pointerMenusAndDrops() {
     resetText("Mouse selection validation");

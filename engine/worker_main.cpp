@@ -167,7 +167,10 @@ int main(int argc, char **argv) {
                 {"bounds", bounds}, {"resized", resized}, {"error", error}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::physicalPageCountChanged, &app,
-        [&](quint64 e, int count, int current) { send(lm::Message::PhysicalPageCount, e, {{"count", count}, {"current", current}}); });
+        [&](quint64 e, int count, int current, QRectF extent) {
+          send(lm::Message::PhysicalPageCount, e,
+               {{"count", count}, {"current", current}, {"extent", extent}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
         [&](quint64 e, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error) {
           send(lm::Message::PageNavigationResult, e, {{"ticket", QVariant::fromValue(ticket)},

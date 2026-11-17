@@ -14,6 +14,7 @@ LmDialog {
     property string zoomMode: "custom"
     property string layoutMode: ""
     property bool viewLayoutEnabled: false
+    property bool wholePageAvailable: false
     property int customPercent: 100
     property var session: null
     property bool waiting: false
@@ -21,6 +22,7 @@ LmDialog {
     property string problem: ""
 
     signal zoomRequested(real value)
+    signal wholePageRequested()
     signal pageWidthRequested()
     signal restoreFocusRequested()
 
@@ -53,6 +55,8 @@ LmDialog {
     function applyViewport() {
         if (zoomMode === "page-width")
             pageWidthRequested()
+        else if (zoomMode === "whole-page")
+            wholePageRequested()
         else if (zoomMode === "100")
             zoomRequested(1.0)
         else
@@ -148,9 +152,11 @@ LmDialog {
                         objectName: "statusZoomDialogWholePage"
                         //: LibreOffice Writer 25.8.3.2 zoomdialog.ui fitwandh.
                         text: qsTr("Fit width and height")
-                        enabled: false
+                        enabled: dialog.wholePageAvailable && !dialog.waiting
+                        checked: dialog.zoomMode === "whole-page"
                         ButtonGroup.group: zoomChoices
-                        Accessible.description: qsTr("Not implemented")
+                        Accessible.description: qsTr("Fit the current page")
+                        onClicked: dialog.zoomMode = "whole-page"
                     }
                     RadioButton {
                         id: pageWidth
@@ -276,7 +282,7 @@ LmDialog {
 
         Text {
             Layout.fillWidth: true
-            text: qsTr("Optimal, whole-page, and arbitrary column layouts are not implemented yet.")
+            text: qsTr("Optimal and arbitrary column layouts are not implemented yet.")
             color: LmTheme.muted
             wrapMode: Text.WordWrap
             font.pixelSize: LmTheme.smallSize
@@ -303,6 +309,7 @@ LmDialog {
                 text: qsTr("OK")
                 enabled: !dialog.waiting &&
                          (dialog.zoomMode === "page-width" ||
+                          dialog.zoomMode === "whole-page" ||
                           dialog.zoomMode === "100" ||
                           (dialog.zoomMode === "custom" &&
                            dialog.customPercent >= 25 &&

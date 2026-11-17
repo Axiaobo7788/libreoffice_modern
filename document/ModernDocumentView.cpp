@@ -399,7 +399,26 @@ void ModernDocumentView::zoomToPageWidth() {
   if (m_session && m_session->ready() && m_session->documentSize().width() > 0)
     setZoom((width() - 32) * 15.0 / m_session->documentSize().width());
 }
-void ModernDocumentView::zoomToFit() { zoomToPageWidth(); }
+bool ModernDocumentView::wholePageZoomAvailable() const {
+  const auto page = m_session ? m_session->currentPhysicalPageExtent() : QRectF();
+  return m_session && m_session->ready() && page.width() > 0 &&
+         page.height() > 0 && width() > 32 &&
+         height() > m_documentTopMargin + 16;
+}
+void ModernDocumentView::zoomToFit() {
+  if (!wholePageZoomAvailable())
+    return;
+  const auto page = m_session->currentPhysicalPageExtent();
+  const auto target = qMin((width() - 32) * 15.0 / page.width(),
+                           (height() - m_documentTopMargin - 16) * 15.0 /
+                               page.height());
+  setZoom(target);
+  const auto documentPixels = m_session->documentSize().width() * m_zoom / 15.0;
+  const auto baseX = qMax(16.0, (width() - documentPixels) / 2.0);
+  const auto desiredX = (width() - page.width() * m_zoom / 15.0) / 2.0;
+  setScrollX(baseX + page.x() * m_zoom / 15.0 - desiredX);
+  setScrollY(page.y() * m_zoom / 15.0);
+}
 void ModernDocumentView::setZoom(qreal z) {
   if (!std::isfinite(z))
     return;

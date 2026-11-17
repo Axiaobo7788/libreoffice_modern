@@ -2352,8 +2352,10 @@ private slots:
                 (percent150 = findItem("classic-menu-entry-.uno:Zoom150Percent")) &&
                 (percent200 = findItem("classic-menu-entry-.uno:Zoom200Percent")) &&
                 (zoomDialog = findItem("classic-menu-entry-.uno:Zoom")));
-    QVERIFY(!page->isEnabled() && pageWidth->isEnabled() &&
+    QVERIFY(page->isEnabled() && pageWidth->isEnabled() &&
             !optimal->isEnabled() && zoomDialog->isEnabled());
+    auto *pageAccessible = QAccessible::queryAccessibleInterface(page);
+    QVERIFY(pageAccessible && !pageAccessible->state().disabled);
     for (auto *entry : {percent50, percent75, percent100, percent150,
                         percent200}) {
       QVERIFY(entry->isEnabled());
@@ -2391,7 +2393,7 @@ private slots:
             dialogAutomatic && dialogSingle && dialogColumns &&
             dialogColumnsCount && dialogBookMode && dialogApply &&
             dialogCancel);
-    QVERIFY(!dialogOptimal->isEnabled() && !dialogWholePage->isEnabled());
+    QVERIFY(!dialogOptimal->isEnabled() && dialogWholePage->isEnabled());
     QVERIFY(!dialogColumnsCount->isEnabled() &&
             !dialogBookMode->isEnabled());
     const auto zoomBeforeCancel = document->zoom();
@@ -11148,7 +11150,7 @@ private slots:
       session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(),20000);
       QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(),1,10000);const auto readonlyId=session->comments().first().toMap().value("id").toString();
       QTRY_VERIFY((commentButton=findItem("classicComment-"+readonlyId)) && commentButton->isVisible() && commentButton->isEnabled());
-      navigated.clear();pressRenderedButton(commentButton);QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY(navigated.last()[4].toString().isEmpty());QVERIFY(!session->dirty());
+      navigated.clear();pressRenderedButton(commentButton);QTRY_COMPARE_WITH_TIMEOUT(navigated.size(),1,12000);QVERIFY2(navigated.last()[4].toString().isEmpty(),qPrintable(navigated.last()[4].toString()));QVERIFY(!session->dirty());
       QTRY_VERIFY((deleteButton=findItem("classicCommentDelete-"+readonlyId)) && deleteButton->isVisible() && !deleteButton->isEnabled());
       deleteAccessible=QAccessible::queryAccessibleInterface(deleteButton);QVERIFY(deleteAccessible && deleteAccessible->state().disabled);
       QVERIFY(!commands->get("writer.deleteComment")->enabled && !session->commentDeletionAvailable());

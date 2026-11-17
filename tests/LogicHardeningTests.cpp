@@ -496,6 +496,33 @@ private slots:
     QVERIFY(!lm::caretInsidePage(caret,lm::physicalPageRectangle(raw,1,2)));
     QCOMPARE(lm::physicalPageForCaret(raw,2,caret),2);
     QCOMPARE(lm::physicalPageForCaret(raw,2,QRectF(0,0,0,4)),0);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/page-extent-state-profile";
+    lm::DocumentSession owned(config);
+    owned.m_ready = true;
+    owned.m_epoch = 9;
+    owned.m_size = QSize(12808, 129276);
+    emit owned.m_engine->physicalPageCountChanged(
+        8, 2, 1, QRectF(284, 284, 12240, 15840));
+    QVERIFY(owned.currentPhysicalPageExtent().isEmpty());
+    emit owned.m_engine->physicalPageCountChanged(
+        9, 2, 1, QRectF(284, 284, 12240, 15840));
+    QCOMPARE(owned.currentPhysicalPage(), 1);
+    QCOMPARE(owned.currentPhysicalPageExtent(),
+             QRectF(284, 284, 12240, 15840));
+    emit owned.m_engine->physicalPageCountChanged(
+        9, 2, 1, QRectF(284, 284, -1, 15840));
+    QVERIFY(owned.currentPhysicalPageExtent().isEmpty());
+
+    owned.m_pageTicket = 44;
+    owned.m_requestedPage = 2;
+    emit owned.m_engine->pageNavigationResult(
+        9, 44, 2, 2, QRectF(1418, 17000, 0, 276),
+        QRectF(284, 16408, 12240, 15840), {});
+    QCOMPARE(owned.currentPhysicalPage(), 2);
+    QCOMPARE(owned.currentPhysicalPageExtent(),
+             QRectF(284, 16408, 12240, 15840));
   }
   void writerViewLayoutWorkflow() {
     open(qEnvironmentVariable("LM_TEST_DOCUMENT"));

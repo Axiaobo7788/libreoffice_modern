@@ -8,6 +8,8 @@
 #include <QSGRendererInterface>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
+#include <cmath>
 
 class InputTests : public QObject {
   Q_OBJECT
@@ -370,6 +372,44 @@ private slots:
         5000);
     const auto resizedSelection = selected();
     QVERIFY(resizedSelection.size() > 0 && resizedSelection.size() < 5);
+  }
+  void nativeWholePageZoom() {
+    QVERIFY(session && session->ready());
+    view->setSize(QSizeF(800, 600));
+    QTRY_VERIFY_WITH_TIMEOUT(view->wholePageZoomAvailable(), 10000);
+    const auto firstPage = session->currentPhysicalPageExtent();
+    QVERIFY(firstPage.width() > 0 && firstPage.height() > 0);
+    const auto expected = std::clamp(
+        std::min((view->width() - 32) * 15.0 / firstPage.width(),
+                 (view->height() - view->documentTopMargin() - 16) * 15.0 /
+                     firstPage.height()),
+        0.25, 3.0);
+    view->setZoom(1.75);
+    view->setScrollX(200);
+    view->setScrollY(400);
+    view->zoomToFit();
+    QVERIFY(std::abs(view->zoom() - expected) < 0.001);
+    const auto visible = view->documentRectToItem(firstPage);
+    QVERIFY(visible.left() >= 15 && visible.right() <= view->width() - 15);
+    QVERIFY(visible.top() >= view->documentTopMargin() - 1);
+    QVERIFY(visible.bottom() <= view->height() - 15);
+    QVERIFY(!session->dirty());
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageNavigationAvailable(), 10000);
+    QSignalSpy navigated(session.get(), &lm::DocumentSession::pageNavigationFinished);
+    QVERIFY(session->goToPage(2, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_COMPARE(session->currentPhysicalPage(), 2);
+    QTRY_VERIFY(session->currentPhysicalPageExtent().y() > firstPage.y());
+    view->zoomToFit();
+    const auto secondVisible =
+        view->documentRectToItem(session->currentPhysicalPageExtent());
+    QVERIFY(secondVisible.left() >= 15 &&
+            secondVisible.right() <= view->width() - 15);
+    QVERIFY(secondVisible.top() >= view->documentTopMargin() - 1);
+    QVERIFY(secondVisible.bottom() <= view->height() - 15);
+    QVERIFY(!session->dirty());
   }
   void nativeCloseCancelsInput() {
     QVERIFY(session && session->ready());
