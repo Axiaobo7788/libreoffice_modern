@@ -136,17 +136,23 @@ class ValidationTests : public QObject {
     return nullptr;
   }
   QQuickItem *renderedItem(const QString &name) {
+    QQuickItem *first = nullptr;
     QQuickItem *attached = nullptr;
-    for (auto *item : window->findChildren<QQuickItem *>(
-             name, Qt::FindChildrenRecursively)) {
-      if (item->window() != window)
-        continue;
-      if (!attached)
-        attached = item;
-      if (item->isVisible())
-        return item;
-    }
-    return attached;
+    QQuickItem *rendered = nullptr;
+    const auto visit = [&](auto &&self, QQuickItem *item) -> void {
+      if (item->objectName() == name) {
+        if (!first)
+          first = item;
+        if (item->window() == window && !attached)
+          attached = item;
+        if (item->window() == window && item->isVisible() && !rendered)
+          rendered = item;
+      }
+      for (auto *child : item->childItems())
+        self(self, child);
+    };
+    visit(visit, window->contentItem());
+    return rendered ? rendered : attached ? attached : first;
   }
   static QVariant scriptVariant(const QVariant &value) {
     return value.metaType() == QMetaType::fromType<QJSValue>()
