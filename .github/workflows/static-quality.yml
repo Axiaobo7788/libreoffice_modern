@@ -26,8 +26,10 @@ jobs:
           python3 scripts/ui/test-classic-reference.py
           python3 scripts/ui/test-compare-classic-captures.py
           python3 scripts/agent/test-validation-plan.py
+          python3 scripts/test/test-isolated-gui-launcher.py
           python3 -m py_compile scripts/agent/run-core-smoke.py
           python3 -m py_compile scripts/test/run-isolated-gui-tests.py
+          bash -n scripts/run-design-lab.sh scripts/run-validation.sh
       - name: Actual Mermaid syntax
         run: |
           npm install --prefix .local/mermaid-ci --ignore-scripts --no-audit --no-fund mermaid@12.1.0 jsdom@30.1.2
