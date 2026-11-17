@@ -473,7 +473,10 @@ class DesignLabTests : public QObject {
                       32, 33);
   }
   void checkFormattingIcons() {
-    checkToolbarIcons("classicFormatToolbar", "classic-format-icon-sources.json", 25);
+    // The manifest also owns the official Sidebar-only Grow/Shrink assets;
+    // the default Formatting toolbar still renders its original 25 icons.
+    checkToolbarIcons("classicFormatToolbar", "classic-format-icon-sources.json",
+                      25, 27);
     for (const auto &uno : {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}) {
       auto *field = findItem(QString("classic-reference-") + uno);
       QVERIFY(field && !field->isEnabled());
@@ -1505,8 +1508,10 @@ private slots:
     // Public LOK exposes no current CharacterStyles identity. Keep the
     // official radio semantics without fabricating a selected row.
     QVERIFY(!entry->property("checked").toBool());
-    entry->forceActiveFocus();
-    QTRY_VERIFY(entry->hasActiveFocus() && entry->isEnabled());
+    auto *characterMenuList = findItem("classicMenuEntries");
+    QVERIFY(characterMenuList && characterMenuList->isVisible());
+    characterMenuList->forceActiveFocus();
+    QTRY_VERIFY(characterMenuList->hasActiveFocus() && entry->isEnabled());
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE(characterRequested.size(), 1);
     QCOMPARE(characterRequested.last()[0].toString(),
