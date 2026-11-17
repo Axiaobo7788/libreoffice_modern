@@ -1000,6 +1000,12 @@ class ApplicationIdentityTests(unittest.TestCase):
         increased_isolated = isolated.replace('--timeout 300', '--timeout 420').replace(
             'TIMEOUT 330', 'TIMEOUT 450')
         self.assertTrue(audit.formatting_timeout_only(isolated, increased_isolated))
+        offscreen = isolated.replace('LM_ISOLATED_GUI_LAUNCHER',
+                                     'LM_OFFSCREEN_LAUNCHER')
+        increased_offscreen = increased_isolated.replace(
+            'LM_ISOLATED_GUI_LAUNCHER', 'LM_OFFSCREEN_LAUNCHER')
+        self.assertTrue(audit.formatting_timeout_only(offscreen,
+                                                      increased_offscreen))
         self.assertFalse(audit.formatting_timeout_only(
             isolated, increased_isolated.replace('--timeout 420', '--timeout 299')))
         self.assertFalse(audit.formatting_timeout_only(

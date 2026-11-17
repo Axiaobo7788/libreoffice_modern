@@ -1252,7 +1252,7 @@ def registered_timeout_changes(old, new):
     launcher_watchdog = re.compile(
         r'(?P<prefix>^[ \t]*add_test\([ \t]*NAME[ \t]+'
         r'(?P<target>[A-Za-z0-9_.+${}-]+)[ \t]+COMMAND[ \t]+'
-        r'\$\{(?:LM_ISOLATED_GUI_LAUNCHER|LM_GUI_ONLY_LAUNCHER|LM_FCITX_LAUNCHER)\}'
+        r'\$\{(?:LM_ISOLATED_GUI_LAUNCHER|LM_OFFSCREEN_LAUNCHER|LM_GUI_ONLY_LAUNCHER|LM_FCITX_LAUNCHER)\}'
         r'[ \t\r\n]+--timeout[ \t]+)'
         r'(?P<value>[0-9]+)'
         r'(?P<suffix>[ \t\r\n]+--[^\)]*\))'
