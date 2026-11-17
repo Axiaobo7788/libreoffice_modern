@@ -81,7 +81,7 @@ focus/Accessible、readonly 与 DPR 证据将使用当前持续 `private-gui-aut
 `.local/alignment-menu-checkpoint-0302dae/checkpoint.json`；native formatting、真实 Classic menu、
 DPR1/DPR2、Shared Core 与完整 Design Lab 均已执行，其中完整 Design Lab 只剩既有
 PARKED Save As picker。native Fcitx 与 host zero-interference 仍 **HUMAN-GATED / NOT RUN /
-NOT CLAIMED**，不使用 batch scope 越过 single-run 门禁。
+NOT CLAIMED**，不使用 `private-gui-autonomy` 越过 `single-run` 门禁。
 
 前一应用 source `9571ac2` 的 Format > Columns bounded current-page-style v1 证据继续保留在
 `.local/page-columns/checkpoint-9571ac2/verification.json`，但不替代本次 Align Text 的 exact-source 证据。
