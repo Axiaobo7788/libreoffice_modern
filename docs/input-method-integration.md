@@ -97,11 +97,15 @@ host service/PID/current IM 前后相同只表示持久观测未变，不能证�
 2026-10-22 Human concurrent use 已复现 host 输入干扰；在 Human 用新的有界诊断重新确认前，
 `HOST ZERO INTERFERENCE` 保持 **NOT VERIFIED / HUMAN REPRODUCED FAILURE**。
 2026-10-23 Human 在后继 private-offscreen 产品验证期间再次报告输入法被抢占，因此本机 GUI/Fcitx
-执行继续为 **HUMAN-GATED**。source `ad38190167c1f1c05e854ac2ec455fc2a23076e2`
-在创建 owned root、D-Bus、monitor、compositor、Fcitx 或 child 之前检查调用环境：继承活动桌面信号时，
-所有 GUI mode 必须同时具备 CMake 显式启用和 `LM_GUI_TEST_HUMAN_AUTHORIZED=1`；native Fcitx 即使在
-headless 环境也要求同一双重授权。授权值不会传入 child，Agent 不得自行设置。该门只协调 Human 使用时机，
-不能替代 manifest/PID/socket 隔离证明。
+执行继续为 **HUMAN-GATED**；该负证据没有被本次策略调整删除。source
+`ad38190167c1f1c05e854ac2ec455fc2a23076e2` 在创建 owned root、D-Bus、monitor、compositor、
+Fcitx 或 child 之前检查调用环境。活动桌面下仍要求 CMake 显式启用和
+`LM_GUI_TEST_HUMAN_AUTHORIZED=1`，并新增 `LM_GUI_TEST_HUMAN_AUTH_SCOPE`：
+Human 可对一个明确命名的当前 Feature/Product Batch 授予 `private-gui-batch`，使 test-owned
+`--offscreen` / `--gui-only` 在该有界范围内重复运行而无需逐 invocation 重新询问；
+`--with-fcitx` 无论是否 headless 都只接受 `single-run`。Agent 不得自行创建、扩大或续期 lease。
+授权 token/scope 不进入 child，scope 只写入隔离 evidence；该门只协调 Human 使用时机，不能替代
+manifest/PID/socket 隔离证明，也不把 `HOST ZERO INTERFERENCE` 提升为 VERIFIED。
 宿主 `CurrentInputMethod` 也可能随 Human 正常切换而变化；独立无测试只读采样已观察到这一点。因此
 launcher 记录 timeline，但只把 service identity 或 owned socket boundary 违规作为可归因的机器失败。
 
