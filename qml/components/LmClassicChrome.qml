@@ -1419,7 +1419,11 @@ Rectangle {
         else if (entry.uno === ".uno:AddDirect") afterMenuClose = function() { root.newDocumentRequested() }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
         else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
-        else if (entry.uno === ".uno:Quit") afterMenuClose = function() { root.quitRequested() }
+        else if (entry.uno === ".uno:Quit") {
+            // Restore the editor before the close request can open protection.
+            returnToDocument = documentSession.ready
+            afterMenuClose = function() { root.quitRequested() }
+        }
         else if (entry.uno === ".uno:Sidebar") afterMenuClose = function() { root.sidebarRequested() }
         else if (entry.uno === ".uno:ViewSidebarStyles" ||
                  entry.uno === ".uno:DesignerDialog") afterMenuClose = function() { root.stylesRequested() }

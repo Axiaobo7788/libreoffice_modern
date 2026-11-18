@@ -6187,6 +6187,24 @@ private slots:
     QVERIFY(session->ready() && session->dirty() && undo->enabled);
     QCOMPARE(bytes(source), original);
 
+    pressRenderedButton(fileMenu);
+    QTRY_VERIFY(popup->property("opened").toBool());
+    entries = findItem("classicMenuEntries");
+    QVERIFY(entries && entries->window());
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(entries->window(), Qt::Key_End);
+    QTRY_COMPARE(entries->property("currentIndex").toInt(), exitIndex);
+    QTest::keyClick(entries->window(), Qt::Key_Return);
+    QTRY_VERIFY(unsaved->property("opened").toBool());
+    QCOMPARE(window->property("pendingAction").toString(), QString("quit"));
+    pressRenderedButton(findItem("protectionCancel"));
+    QTRY_VERIFY(!unsaved->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
+    QVERIFY(session->dirty() && undo->enabled);
+    QCOMPARE(bytes(source), original);
+
     document->forceActiveFocus();
     QTRY_VERIFY(document->hasActiveFocus());
     closeEntry(entry);
