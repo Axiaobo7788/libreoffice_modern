@@ -158,10 +158,6 @@ LmDialog {
                 Accessible.name: qsTr("Available clipboard formats")
                 Accessible.role: Accessible.List
 
-                highlight: Rectangle {
-                    color: LmTheme.accent
-                    radius: LmTheme.radius / 2
-                }
                 delegate: ItemDelegate {
                     id: formatRow
                     required property int index
@@ -171,8 +167,8 @@ LmDialog {
                     height: LmTheme.controlHeight
                     text: dialog.formatLabel(modelData)
                     highlighted: ListView.isCurrentItem
-                    palette.text: highlighted ? LmTheme.onAccent : LmTheme.text
-                    palette.highlightedText: LmTheme.onAccent
+                    palette.text: LmTheme.text
+                    palette.highlightedText: LmTheme.text
                     Accessible.name: text
                     Accessible.description: qsTr("Clipboard format option")
                     Accessible.role: Accessible.ListItem
@@ -181,6 +177,14 @@ LmDialog {
                     onDoubleClicked: {
                         formatList.currentIndex = index
                         dialog.submit()
+                    }
+                    background: Rectangle {
+                        color: formatRow.highlighted ? LmTheme.selected
+                                                     : "transparent"
+                        border.color: formatRow.highlighted ? LmTheme.accent
+                                                            : "transparent"
+                        border.width: formatRow.highlighted ? 1 : 0
+                        radius: LmTheme.radius / 2
                     }
                 }
             }
