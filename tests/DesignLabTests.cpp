@@ -14830,26 +14830,61 @@ private slots:
     session->open(QUrl::fromLocalFile(readOnly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QVERIFY(action->enabled);
-    const auto readOnlyTarget = temporary.path() + "/readonly UI.epub";
-    openPicker();
-    QQuickItem *filter = nullptr;
-    for (auto *item : filename->parentItem()->childItems())
-      if (QByteArray(item->metaObject()->className()).contains("ComboBox"))
-        filter = item;
-    QVERIFY(filter);
-    filter->forceActiveFocus();
-    QTRY_VERIFY(filter->hasActiveFocus());
-    QTest::keyClick(filter->window(), Qt::Key_End);
-    QTRY_COMPARE(filterIndex(), 1);
-    QTRY_COMPARE(picker->property("defaultSuffix").toString(),
-                 QString("epub"));
-    // Keep a stale .pdf suffix in the editor: the official-style automatic
-    // extension contract must normalize it to the chosen EPUB filter.
-    chooseName(QString("readonly UI.pdf"));
+    const auto openEpubPicker = [&] {
+      openPicker();
+      QQuickItem *filter = nullptr;
+      for (auto *item : filename->parentItem()->childItems())
+        if (QByteArray(item->metaObject()->className()).contains("ComboBox"))
+          filter = item;
+      QVERIFY(filter);
+      filter->forceActiveFocus();
+      QTRY_VERIFY(filter->hasActiveFocus());
+      QTest::keyClick(filter->window(), Qt::Key_End);
+      QTRY_COMPARE(filterIndex(), 1);
+      QTRY_COMPARE(picker->property("defaultSuffix").toString(),
+                   QString("epub"));
+    };
+
+    // Confirm the existing PDF while EPUB is selected. That confirmation
+    // cannot authorize writing the same stem with a different suffix.
+    const auto confirmedPdf = temporary.path() + "/Generic guarded.pdf";
+    const auto unconfirmedEpub = temporary.path() + "/Generic guarded.epub";
+    QVERIFY(QFile::copy(target, confirmedPdf));
+    QVERIFY(QFile::copy(readOnly, unconfirmedEpub));
+    const auto confirmedBytes = bytes(confirmedPdf);
+    const auto unconfirmedBytes = bytes(unconfirmedEpub);
+    QVERIFY(!confirmedBytes.isEmpty() && !unconfirmedBytes.isEmpty());
+    openEpubPicker();
+    chooseName(QFileInfo(confirmedPdf).fileName());
     saveButton = standardRoleButton(filename->window()->contentItem(), 0);
     QVERIFY(saveButton);
     pressRenderedButton(saveButton);
+    QQuickItem *confirmOverwrite = nullptr;
+    QTRY_VERIFY((confirmOverwrite =
+                     standardRoleButton(window->contentItem(), 5)));
+    capture("classic-generic-export-confirmed-target", true);
+    pressRenderedButton(confirmOverwrite);
     QTRY_COMPARE_WITH_TIMEOUT(epubExported.size(), 1, 10000);
+    QVERIFY(!epubExported.last()[0].toBool());
+    QCOMPARE(epubExported.last()[1].toUrl(), QUrl::fromLocalFile(confirmedPdf));
+    QCOMPARE(bytes(confirmedPdf), confirmedBytes);
+    QCOMPARE(bytes(unconfirmedEpub), unconfirmedBytes);
+    QTRY_COMPARE(notice->property("severity").toString(), QString("error"));
+    QCOMPARE(notice->property("text").toString(),
+             QString("Choose a local EPUB filename"));
+    capture("classic-generic-export-suffix-rejected");
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QVERIFY(session->readOnly() && !session->dirty() && !session->exportPending());
+    QCOMPARE(saved.size(), 0);
+
+    const auto readOnlyTarget = temporary.path() + "/Generic readonly UI.epub";
+    openEpubPicker();
+    // With no explicit extension, Qt owns applying the selected default.
+    chooseName(QString("Generic readonly UI"));
+    saveButton = standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(saveButton);
+    pressRenderedButton(saveButton);
+    QTRY_COMPARE_WITH_TIMEOUT(epubExported.size(), 2, 10000);
     QVERIFY(epubExported.last()[0].toBool());
     QCOMPARE(epubExported.last()[1].toUrl(),
              QUrl::fromLocalFile(readOnlyTarget));

@@ -4362,15 +4362,10 @@ LmApplicationWindow {
         onAccepted: {
             const format = selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
             if (genericExportMode) {
-                let target = selectedFile.toString()
-                if (format.length > 0) {
-                    if (/\.[^/.]+$/.test(target))
-                        target = target.replace(/\.[^/.]+$/, "." + format)
-                    else
-                        target += "." + format
-                }
-                if (format === "pdf") documentSession.exportPdf(target, requestEpoch)
-                else if (format === "epub") documentSession.exportEpub(target, requestEpoch)
+                // Only the URL accepted by Qt's overwrite confirmation is
+                // authorized. The session rejects a suffix/filter mismatch.
+                if (format === "pdf") documentSession.exportPdf(selectedFile, requestEpoch)
+                else if (format === "epub") documentSession.exportEpub(selectedFile, requestEpoch)
                 else root.protectionError = qsTr("The selected export format is not available.")
             }
             else if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
