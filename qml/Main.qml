@@ -51,12 +51,30 @@ LmApplicationWindow {
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
     // Writer's Qt VCL backend maps the menubar and frame face to Window.
     // Keep the selected appearance when it differs from the OS or uses
-    // the explicit Modern/MD3 or high-contrast palette.
+    // the explicit Modern/MD3 or high-contrast palette. The shell still
+    // uses its own foreground roles, which must remain legible on both faces.
     readonly property bool classicPlatformPalette: classicDesktopSurface
         && !designMode && !scaleMode && LmTheme.skin === 0 && !LmTheme.highContrast
         && (LmTheme.systemPalette.window.hslLightness < 0.5) === LmTheme.effectiveDark
+        && classicFaceReadable(LmTheme.systemPalette.window)
+        && classicFaceReadable(LmTheme.systemPalette.base)
+        && classicContrast(LmTheme.systemPalette.buttonText, LmTheme.systemPalette.base) >= 4.5
     readonly property color classicFrameFace: classicPlatformPalette
         ? LmTheme.systemPalette.window : LmTheme.surface
+    function classicLuminance(face: color): real {
+        const linear = channel => channel <= 0.04045
+            ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
+        return 0.2126 * linear(face.r) + 0.7152 * linear(face.g) + 0.0722 * linear(face.b)
+    }
+    function classicContrast(foreground: color, background: color): real {
+        const text = classicLuminance(foreground)
+        const face = classicLuminance(background)
+        return (Math.max(text, face) + 0.05) / (Math.min(text, face) + 0.05)
+    }
+    function classicFaceReadable(face: color): bool {
+        return face.a === 1 && classicContrast(LmTheme.text, face) >= 4.5
+            && classicContrast(LmTheme.muted, face) >= 4.5
+    }
     readonly property bool desktopSidebarAvailable: !phone && (!tablet || classicDesktopSurface)
     property alias documentView: document
     property alias scaleLab: scale

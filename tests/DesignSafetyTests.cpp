@@ -405,6 +405,7 @@ private slots:
     QPalette palette(originalPalette);
     palette.setColor(QPalette::Active, QPalette::Window, frame);
     palette.setColor(QPalette::Active, QPalette::Base, field);
+    palette.setColor(QPalette::Active, QPalette::ButtonText, Qt::black);
     QGuiApplication::setPalette(palette);
     QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
     for (const auto *surface : {chrome, rail, status})
@@ -428,6 +429,29 @@ private slots:
     QVERIFY(status->property("color").value<QColor>() != frame);
 
     window->setProperty("layoutMode", originalLayout);
+    QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
+
+    // A valid system scheme can pair a mid-gray Window with black text.
+    // The retained Classic secondary labels are lighter and need a fallback.
+    const QColor lowContrastFrame("#919191");
+    palette.setColor(QPalette::Active, QPalette::Window, lowContrastFrame);
+    palette.setColor(QPalette::Active, QPalette::WindowText, Qt::black);
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
+    for (const auto *surface : {chrome, rail, status})
+      QVERIFY(surface->property("color").value<QColor>() != lowContrastFrame);
+
+    palette.setColor(QPalette::Active, QPalette::Window, frame);
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
+    palette.setColor(QPalette::Active, QPalette::Base, lowContrastFrame);
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
+    QVERIFY(background->property("color").value<QColor>() != lowContrastFrame);
+
+    palette.setColor(QPalette::Active, QPalette::Base, field);
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
     palette.setColor(QPalette::Active, QPalette::Window, QColor("#242424"));
     QGuiApplication::setPalette(palette);
     QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
