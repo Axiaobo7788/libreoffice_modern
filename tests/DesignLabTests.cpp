@@ -3524,7 +3524,9 @@ private slots:
     for (auto *divider : {modifiedDivider, pageDivider, detailDivider,
                           pageStyleDivider, viewLayoutDivider}) {
       QTRY_VERIFY(divider->isVisible());
-      QCOMPARE(qRound(divider->width()), 1);
+      // Native status changes can make a segment visible before the RowLayout
+      // applies its geometry. Assert the rendered width after that layout pass.
+      QTRY_COMPARE(qRound(divider->width()), 1);
       QVERIFY(divider->height() >= 20.0);
     }
     QCOMPARE(qRound(viewLayout->width()), 74);
