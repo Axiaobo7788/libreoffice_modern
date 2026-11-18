@@ -8130,6 +8130,7 @@ private slots:
     QTest::addColumn<int>("skin");QTest::addColumn<int>("density");QTest::addColumn<int>("width");QTest::addColumn<bool>("readonly");
     QTest::newRow("classic-compact-desktop")<<0<<0<<1440<<false;
     QTest::newRow("classic-standard-desktop")<<0<<1<<1280<<false;
+    QTest::newRow("classic-readonly-desktop")<<0<<1<<1440<<true;
     QTest::newRow("md3-touch-tablet")<<1<<2<<800<<false;
     QTest::newRow("readonly-phone")<<1<<1<<390<<true;
   }
@@ -8179,7 +8180,35 @@ private slots:
     // Verify the actual painted caret is fully inside the document viewport.
     QTRY_VERIFY(QRectF(0,0,document->width(),document->height()).contains(document->caretItemRectangle()));
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount()==0,20000);QVERIFY(!session->dirty());capture("classic-go-to-page-last-"+name);
-    QTest::keyClick(window,Qt::Key_G,Qt::ControlModifier);QTRY_VERIFY(dialog->property("visible").toBool());QCOMPARE(number->property("value").toInt(),8);QTRY_VERIFY(field->hasActiveFocus());
+    if (width >= 1280) {
+      auto *pageStatus = findItem("statusBarPageDetail");
+      auto *modifiedStatus = findItem("statusBarModifiedStatus");
+      QVERIFY(pageStatus && modifiedStatus);
+      QTRY_VERIFY(pageStatus->isVisible() && pageStatus->isEnabled());
+      auto *pageAccessible = QAccessible::queryAccessibleInterface(pageStatus);
+      QVERIFY(pageAccessible && !pageAccessible->state().disabled);
+      QCOMPARE(pageAccessible->role(), QAccessible::PushButton);
+      QCOMPARE(pageAccessible->text(QAccessible::Name), session->pageStatus());
+      QCOMPARE(pageAccessible->text(QAccessible::Description),
+               readonly ? QString::fromUtf8("打开“转到页”对话框")
+                        : QString("Open the Go to Page dialog"));
+      const auto activation = triggered.size();
+      if (width == 1440) {
+        pressRenderedButton(pageStatus);
+      } else {
+        modifiedStatus->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(pageStatus->hasActiveFocus() && pageAccessible->state().focused);
+        QTest::keyClick(window, Qt::Key_Space);
+      }
+      QTRY_COMPARE(triggered.size(), activation + 1);
+      QCOMPARE(triggered.last()[0].toString(), QString("edit.gotoPage"));
+    } else {
+      QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+    }
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(number->property("value").toInt(), 8);
+    QTRY_VERIFY(field->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(accept->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Tab);QTRY_VERIFY(cancel->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTRY_VERIFY(accept->hasActiveFocus());
@@ -19107,8 +19136,14 @@ private slots:
     QCOMPARE(accessible->text(QAccessible::Name), session->wordCountStatus());
     QCOMPARE(accessible->text(QAccessible::Description),
              QString("Open word count statistics"));
+    auto *pageStatus = findItem("statusBarPageDetail");
+    QVERIFY(pageStatus);
     modifiedStatus->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Tab);
+    if (pageStatus->isEnabled()) {
+      QTRY_VERIFY(pageStatus->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Tab);
+    }
     QTRY_VERIFY(statusCount->hasActiveFocus() && accessible->state().focused);
     capture("classic-word-count-status-focus");
     QTest::keyClick(window, Qt::Key_Space);

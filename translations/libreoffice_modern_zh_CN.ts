@@ -2970,6 +2970,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>没有需要保存的更改</translation>
     </message>
     <message>
+        <location filename="../qml/components/LmStatusBar.qml" line="215"/>
+        <source>Open the Go to Page dialog</source>
+        <translation>打开“转到页”对话框</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmStatusBar.qml" line="221"/>
         <source>Open word count statistics</source>
         <translation>打开字数统计</translation>

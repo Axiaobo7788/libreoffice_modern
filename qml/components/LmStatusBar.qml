@@ -15,8 +15,29 @@ Rectangle {
         color: LmTheme.border
         Accessible.ignored: true
     }
+    component StatusLabelAction: LmButton {
+        id: labelAction
+        font.pixelSize: LmTheme.smallSize
+        focusPolicy: enabled ? Qt.StrongFocus : Qt.NoFocus
+        flatWhenIdle: true
+        padding: 0
+        horizontalPadding: 0
+        verticalPadding: 0
+        clip: true
+        Layout.fillHeight: true
+        Accessible.role: enabled ? Accessible.Button : Accessible.StaticText
+        Accessible.name: text
+        contentItem: Text {
+            text: labelAction.text
+            color: LmTheme.muted
+            font: labelAction.font
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+    }
     property string status: ""
     property string pageDetail: ""
+    property bool pageNavigationEnabled: false
     property string detail: ""
     property bool wordCountEnabled: false
     property string pageStyleName: ""
@@ -56,6 +77,7 @@ Rectangle {
     signal languageRequested(string scope, string language)
     signal saveRequested()
     signal wordCountRequested()
+    signal pageNavigationRequested()
     signal viewLayoutRequested(string mode)
     signal selectionModeRequested(int mode)
     signal focusRestoreRequested()
@@ -181,51 +203,32 @@ Rectangle {
             objectName: "statusDividerModified"
             visible: modifiedStatus.visible
         }
-        Text {
+        StatusLabelAction {
             id: pageDetailStatus
             objectName: "statusBarPageDetail"
             text: root.pageDetail
-            color: LmTheme.muted
-            font.pixelSize: LmTheme.smallSize
             visible: !root.narrow && text.length > 0
-            elide: Text.ElideRight
-            clip: true
+            enabled: root.pageNavigationEnabled && text.length > 0
             Layout.minimumWidth: 54
-            Layout.preferredWidth: Math.min(160, Math.max(54, implicitWidth))
+            Layout.preferredWidth: Math.min(160, Math.max(54, implicitContentWidth))
             Layout.maximumWidth: 160
-            Accessible.name: text
+            Accessible.description: enabled ? qsTr("Open the Go to Page dialog") : ""
+            onClicked: root.pageNavigationRequested()
         }
         StatusDivider {
             objectName: "statusDividerPageDetail"
             visible: pageDetailStatus.visible
         }
-        LmButton {
+        StatusLabelAction {
             id: detailStatus
             objectName: "statusBarDetail"
             text: root.detail
-            font.pixelSize: LmTheme.smallSize
             visible: !root.narrow
             enabled: root.wordCountEnabled && text.length > 0
-            focusPolicy: enabled ? Qt.StrongFocus : Qt.NoFocus
-            flatWhenIdle: true
-            padding: 0
-            horizontalPadding: 0
-            verticalPadding: 0
-            clip: true
-            Layout.fillHeight: true
             Layout.minimumWidth: 60
             Layout.preferredWidth: Math.min(260, Math.max(60, implicitContentWidth))
             Layout.maximumWidth: 260
-            Accessible.role: enabled ? Accessible.Button : Accessible.StaticText
-            Accessible.name: text
             Accessible.description: enabled ? qsTr("Open word count statistics") : ""
-            contentItem: Text {
-                text: detailStatus.text
-                color: LmTheme.muted
-                font: detailStatus.font
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
             onClicked: root.wordCountRequested()
         }
         StatusDivider {

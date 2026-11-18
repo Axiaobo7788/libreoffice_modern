@@ -1877,6 +1877,9 @@ LmApplicationWindow {
             modifiedStateUnknown: documentSession.dirtyStateUnknown
             saveEnabled: commandRegistry.get("file.save").enabled
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
+            pageNavigationEnabled: root.layoutMode === 0 && !root.designMode && !root.scaleMode
+                && !root.goToPageOpen && commandRegistry.get("edit.gotoPage").enabled
+            onPageNavigationRequested: commandRegistry.trigger("edit.gotoPage")
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
             wordCountEnabled: root.layoutMode === 0 && !root.designMode && !root.scaleMode
                 && !root.wordCountOpen && commandRegistry.get("writer.wordCount").enabled
