@@ -4432,7 +4432,48 @@ settings and a 1280×864 logical viewport at DPR 1. The official menu/Standard/F
 are 30/36/36 px. Modern uses 32/32/32. Toolbar selector heights are 32 and 30 respectively.
 The old automatic detector returned the ruler top as the page. With each measured viewport
 start, the page top is 144 and 134 px respectively. The rejected detector result remains in
-the evidence. Toolbar widths, workspace palette, advanced states and visual acceptance remain PARTIAL.
+the evidence. The later width and workspace follow-up uses the same 1280×864 client scene.
+
+`2ffb912` replaces the 40 px ordinary button minimum with the natural padded icon width of
+32 px in production Compact Standard. The New split keeps its 32 px item plus a 10 px arrow.
+At 1280 px, Cross-reference, Comment and Track Changes Functions are directly visible, along
+with the disabled Line reference entry. Real mouse activation toggles the Track Changes toolbar.
+Formatting sizes and the narrow fallback retain their existing geometry.
+The VCL ToolBox basis is documented in the [reference matrix](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18).
+
+`7cc50c1` pulls the workspace from the Qt system palette's `Mid` role when the production
+Classic palette is eligible and the role is opaque. The Breeze Light sample changes from
+RGB 238/241/245 to 196/200/204, which matches KF6, and the same controlled paper interior is
+pixel-identical to the previous Modern capture. Native screenshot pixels are diagnostic.
+The current pair and overlay are in `.local/classic-vertical-ruler-preflight/golden-primary-current-comparison/`.
+The remaining shared differences include menu fonts, band and ruler height, page geometry and
+visual state treatment. Human visual acceptance stays REVIEW_DEFERRED.
+
+### Classic startup typography and horizontal scrollbar
+
+`59c8490` uses the [Qt application font](https://doc.qt.io/qt-6.10/qml-qtquick-application.html#font-prop)
+for the text drawn in the production Classic menubar. The same font drives the menu width and
+minimum label height. In the owned KDE 15 pt scene, File changed from 39×30 to 48×34 logical px.
+The qualified KF6 File item measures 52×40 px. The first patch expanded the button without
+resizing its label. The QML font showed no live notification in a running-process probe.
+The verified scope covers startup typography.
+
+`60562b1` shows the Classic horizontal scrollbar when zoomed content exceeds the visible width
+and View enables the bar. The owned Modern journey verified 100% without a bar, 200% with a
+real thumb drag, then 100% without the bar. Controlled ODT bytes stayed identical. The rejected
+immediate visibility binding triggered a layout loop, so the accepted binding defers application.
+[Writer viewport](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/viewport.cxx#L1037-L1078)
+and [Writer scrollbar](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/scroll.cxx#L101-L114).
+
+The shorter primary KF6 pair uses 853×564 logical px at scale 1.5. Home, End, Up, Down and
+the New cascade were observed. At End, KF6 reports the clipped New row as SHOWING at y=−171.
+Modern reports it as neither showing nor visible and keeps it in keyboard traversal.
+The primary comparison is indexed in `.local/classic-vertical-ruler-preflight/short-menu-kf6-comparison.json`.
+
+The exact test and image index is `.local/classic-vertical-ruler-preflight/classic-font-and-scroll-verification.json`.
+The earlier design-lab keyboard failure arose before opening Insert, at the assumption that the
+Standard-density toolbar item also had to fit. The current test verifies its rendered overflow row,
+the Insert activation and the independent direct Compact button. Save As remains qualified separately.
 
 ### Classic Word Count status entry（2026-11-18）
 
