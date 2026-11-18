@@ -2024,12 +2024,19 @@ void LibreOfficeEngine::save(const QString &path, quint64 request) {
   send(Message::Save,
        {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
-void LibreOfficeEngine::exportPdf(const QString &path, quint64 epoch, quint64 request) {
+void LibreOfficeEngine::exportPdf(
+    const QString &path, quint64 epoch, quint64 request,
+    const std::optional<PdfPageSelection> &pages) {
   if (epoch != m_epoch) {
     emit exportedPdf(epoch, request, false);
     return;
   }
-  send(Message::ExportPdf, {{"path", path}, {"request", QVariant::fromValue(request)}});
+  QVariantMap message{{"path", path}, {"request", QVariant::fromValue(request)}};
+  if (pages) {
+    message.insert("pageRange", pages->range);
+    message.insert("observedPageCount", pages->observedPageCount);
+  }
+  send(Message::ExportPdf, message);
 }
 void LibreOfficeEngine::exportEpub(const QString &path, quint64 epoch,
                                    quint64 request) {

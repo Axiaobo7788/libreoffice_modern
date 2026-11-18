@@ -730,6 +730,10 @@ public:
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
   Q_INVOKABLE void saveCopy(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE bool pdfPageRangeValid(const QString &range,
+                                    int observedPageCount) const;
+  Q_INVOKABLE void exportPdfPages(const QUrl &url, const QString &range,
+                                  int observedPageCount, quint64 expectedEpoch);
   Q_INVOKABLE void exportEpub(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportHtml(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
@@ -1678,7 +1682,8 @@ signals:
 private:
   enum class PortableExportKind { None, Pdf, Epub, Html };
   void exportPortable(const QUrl &url, quint64 expectedEpoch,
-                      PortableExportKind kind);
+                      PortableExportKind kind,
+                      std::optional<PdfPageSelection> pages = std::nullopt);
   friend class ::LogicHardeningTests;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;

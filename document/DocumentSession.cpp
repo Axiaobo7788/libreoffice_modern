@@ -12453,6 +12453,16 @@ void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
 void DocumentSession::exportPdf(const QUrl &url, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Pdf);
 }
+bool DocumentSession::pdfPageRangeValid(const QString &range,
+                                       int observedPageCount) const {
+  return observedPageCount == physicalPageCount() &&
+         !canonicalPdfPageRange(range, observedPageCount).isEmpty();
+}
+void DocumentSession::exportPdfPages(const QUrl &url, const QString &range,
+                                     int observedPageCount, quint64 expectedEpoch) {
+  exportPortable(url, expectedEpoch, PortableExportKind::Pdf,
+                 PdfPageSelection{range, observedPageCount});
+}
 void DocumentSession::exportEpub(const QUrl &url, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Epub);
 }
@@ -12460,7 +12470,8 @@ void DocumentSession::exportHtml(const QUrl &url, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Html);
 }
 void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
-                                     PortableExportKind kind) {
+                                     PortableExportKind kind,
+                                     std::optional<PdfPageSelection> pages) {
   const auto label = [kind] {
     if (kind == PortableExportKind::Epub)
       return QStringLiteral("EPUB");
@@ -12578,6 +12589,17 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
                .arg(label));
     return;
   }
+  if (pages) {
+    if (pages->observedPageCount != physicalPageCount()) {
+      reject(tr("The page count changed; choose PDF pages again"));
+      return;
+    }
+    pages->range = canonicalPdfPageRange(pages->range, pages->observedPageCount);
+    if (pages->range.isEmpty()) {
+      reject(tr("Choose a valid PDF page range"));
+      return;
+    }
+  }
   const auto path = url.toLocalFile();
   if (url.isEmpty() || !url.isLocalFile() || path.isEmpty() ||
       QFileInfo(path).suffix().compare(suffix, Qt::CaseInsensitive)) {
@@ -12601,13 +12623,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   m_error.clear();
   const auto request = m_exportRequest, epoch = m_epoch;
   emit changed();
-  QMetaObject::invokeMethod(m_engine, [this, path, epoch, request, kind] {
+  QMetaObject::invokeMethod(m_engine, [this, path, epoch, request, kind, pages] {
     if (kind == PortableExportKind::Epub)
       m_engine->exportEpub(path, epoch, request);
     else if (kind == PortableExportKind::Html)
       m_engine->exportHtml(path, epoch, request);
     else
-      m_engine->exportPdf(path, epoch, request);
+      m_engine->exportPdf(path, epoch, request, pages);
   });
   QTimer::singleShot(30000, this,
       [this, epoch, request, kind, target = QUrl::fromLocalFile(path)] {

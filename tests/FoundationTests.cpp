@@ -1055,6 +1055,72 @@ private slots:
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void pdfExportPhysicalPages() {
+    const auto directory = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = QUrl::fromLocalFile(directory.filePath("readonly pdf page range.odt"));
+    const auto target = QUrl::fromLocalFile(work.path() + "/physical-pages.pdf");
+    const auto bytes = [](const QUrl &url) {
+      QFile file(url.toLocalFile());
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(source);
+    QVERIFY(!sourceBytes.isEmpty());
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/pdf-page-range-profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy exported(&owned, &lm::DocumentSession::exportedPdf);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    owned.open(source);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(owned.readOnly());
+    QTRY_COMPARE(owned.physicalPageCount(), 3);
+    const auto epoch = owned.documentEpoch();
+    QTRY_VERIFY(owned.undoRedoHistoryKnown());
+    const auto undo = owned.undoHistory();
+    const auto redo = owned.redoHistory();
+    const auto reject = [&](const QString &range, int count, quint64 requestEpoch) {
+      const auto previous = exported.size();
+      owned.exportPdfPages(target, range, count, requestEpoch);
+      QCOMPARE(exported.size(), previous + 1);
+      QCOMPARE(exported.last()[1].toUrl(), target);
+      QVERIFY(!exported.last()[0].toBool() && !owned.exportPending());
+    };
+    reject("", 3, epoch);
+    reject("2,z", 3, epoch);
+    reject("2-4", 3, epoch);
+    reject("2,", 3, epoch);
+    reject("2", 4, epoch);
+    reject("2", 3, epoch - 1);
+    QVERIFY(!QFile::exists(target.toLocalFile()));
+
+    const auto previous = exported.size();
+    owned.exportPdfPages(target, " 2-3, 1 ", 3, epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), previous + 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), target);
+
+    QProcess oracle;
+    oracle.start("pdftotext", {target.toLocalFile(), "-"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QCOMPARE(oracle.exitCode(), 0);
+    auto pages = QString::fromUtf8(oracle.readAllStandardOutput()).split(u'\f');
+    QCOMPARE(pages.size(), 4);
+    QCOMPARE(pages[0].trimmed(), QString());
+    QCOMPARE(pages[1].trimmed(), QString("Right-page chapter starts here"));
+    QCOMPARE(pages[2].trimmed(), QString("First physical page"));
+    QVERIFY(pages[3].isEmpty());
+
+    const auto pdfBytes = bytes(target);
+    reject("1,4", 3, epoch);
+    QCOMPARE(bytes(target), pdfBytes);
+    QCOMPARE(bytes(source), sourceBytes);
+    QCOMPARE(owned.documentUrl(), source);
+    QCOMPARE(owned.documentEpoch(), epoch);
+    QTRY_VERIFY(owned.undoRedoHistoryKnown());
+    QCOMPARE(owned.undoHistory(), undo);
+    QCOMPARE(owned.redoHistory(), redo);
+    QVERIFY(owned.readOnly() && !owned.dirty() && saved.isEmpty());
+  }
   void epubExportIdentityHistoryAndFailure() {
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
@@ -1546,6 +1612,11 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exportedPdf.size(), pdfReceiptCount + 1, 10000);
     QVERIFY(exportedPdf.last()[2].toBool());
     QVERIFY(bytes(validPdf).startsWith("%PDF-"));
+    const auto confirmedBytes = bytes(validPdf);
+    native.exportPdf(validPdf, epoch, 8, lm::PdfPageSelection{"1", 0});
+    QTRY_COMPARE_WITH_TIMEOUT(exportedPdf.size(), pdfReceiptCount + 2, 10000);
+    QVERIFY(!exportedPdf.last()[2].toBool());
+    QCOMPARE(bytes(validPdf), confirmedBytes);
     const auto validHtml = work.path() + "/native valid.html";
     const auto htmlReceiptCount = exportedHtml.size();
     native.exportHtml(validHtml, epoch, 7);

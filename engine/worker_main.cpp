@@ -1486,10 +1486,15 @@ int main(int argc, char **argv) {
                     data.value("text").toString(), data.value("cursor").toInt(),
                     e, data.value("intent").toULongLong());
                 break;
-              case Message::ExportPdf:
+              case Message::ExportPdf: {
+                std::optional<lm::PdfPageSelection> pages;
+                if (data.contains("pageRange") || data.contains("observedPageCount"))
+                  pages = lm::PdfPageSelection{data.value("pageRange").toString(),
+                                               data.value("observedPageCount").toInt()};
                 worker->exportPdf(data.value("path").toString(), e,
-                                  data.value("request").toULongLong());
+                                  data.value("request").toULongLong(), pages);
                 break;
+              }
               case Message::ExportEpub:
                 worker->exportEpub(data.value("path").toString(), e,
                                    data.value("request").toULongLong());

@@ -12197,13 +12197,37 @@ void LibreOfficeWorker::save(const QString &path, quint64 request) {
     emit saved(m_epoch, request, false);
   }
 }
-void LibreOfficeWorker::exportPdf(const QString &path, quint64 epoch, quint64 request) {
+void LibreOfficeWorker::exportPdf(
+    const QString &path, quint64 epoch, quint64 request,
+    const std::optional<PdfPageSelection> &pages) {
+  auto *document = m_document.get();
+  if (!request || epoch != m_epoch || !document ||
+      !safePortableExportTarget(path, m_documentPath, QStringLiteral("pdf"))) {
+    emit exportedPdf(epoch, request, false);
+    return;
+  }
+
+  QByteArray options;
+  if (pages) {
+    const int pageCount = document->pClass->getParts(document);
+    const auto range = canonicalPdfPageRange(pages->range, pageCount);
+    if (pageCount != pages->observedPageCount || range.isEmpty()) {
+      emit exportedPdf(epoch, request, false);
+      return;
+    }
+    // In the pinned Writer filter, default PDF pagination omits automatically
+    // inserted blank pages. Retain them so explicit ranges address the same
+    // physical page numbers that Writer shows.
+    options = QJsonDocument(QJsonObject{
+        {"PageRange", QJsonObject{{"type", "string"}, {"value", range}}},
+        {"IsSkipEmptyPages", QJsonObject{{"type", "boolean"}, {"value", false}}}
+    }).toJson(QJsonDocument::Compact);
+  }
   // Store a copy. TakeOwnership would move the editable document to a PDF
   // location and incorrectly reset Core's native modified state.
-  const bool ok = request && epoch == m_epoch && m_document &&
-      safePortableExportTarget(path, m_documentPath, QStringLiteral("pdf")) &&
-      m_document->pClass->saveAs(m_document.get(),
-          QUrl::fromLocalFile(path).toEncoded().constData(), "pdf", nullptr);
+  const bool ok = document->pClass->saveAs(
+      document, QUrl::fromLocalFile(path).toEncoded().constData(), "pdf",
+      pages ? options.constData() : nullptr);
   emit exportedPdf(epoch, request, ok);
 }
 void LibreOfficeWorker::exportEpub(const QString &path, quint64 epoch,

@@ -38,6 +38,39 @@ with ZipFile(args.output/'readonly multi-page.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('settings.xml', settings)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
 
+# Page 2 is automatically blank so the right-page chapter starts on physical
+# page 3. The PDF filter skips that blank by default, even in page-range mode.
+pdf_range_content = content[:content.index('<office:automatic-styles>')] + '''<office:automatic-styles>
+<style:style style:name="OddStart" style:family="paragraph" style:master-page-name="RightOnly">
+<style:paragraph-properties fo:break-before="page" style:page-number="3"/>
+</style:style>
+</office:automatic-styles><office:body><office:text>
+<text:p>First physical page</text:p>
+<text:p text:style-name="OddStart">Right-page chapter starts here</text:p>
+</office:text></office:body></office:document-content>'''
+pdf_range_styles = '''<office:document-styles
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+ <office:automatic-styles>
+   <style:page-layout style:name="Normal"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="2cm"/></style:page-layout>
+   <style:page-layout style:name="Odd" style:page-usage="right"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="2cm"/></style:page-layout>
+ </office:automatic-styles>
+ <office:master-styles>
+   <style:master-page style:name="Standard" style:page-layout-name="Normal"/>
+   <style:master-page style:name="RightOnly" style:page-layout-name="Odd"/>
+ </office:master-styles>
+</office:document-styles>'''
+with ZipFile(args.output/'readonly pdf page range.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', pdf_range_content)
+    z.writestr('settings.xml', settings)
+    z.writestr('styles.xml', pdf_range_styles)
+    extra = ''.join(f'<manifest:file-entry manifest:full-path="{name}" manifest:media-type="text/xml"/>'
+                    for name in ('settings.xml', 'styles.xml'))
+    z.writestr('META-INF/manifest.xml', manifest.replace(
+        '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
     z.writestr('content.xml', content)

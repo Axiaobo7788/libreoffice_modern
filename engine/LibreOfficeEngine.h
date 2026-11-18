@@ -1,5 +1,6 @@
 #pragma once
 #include "EngineProtocol.h"
+#include "PdfPageRange.h"
 #include "RuntimeConfig.h"
 #include "TileTypes.h"
 #include <QImage>
@@ -9,6 +10,7 @@
 #include <QStringList>
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <vector>
 class QLocalServer;
 class QLocalSocket;
@@ -277,7 +279,8 @@ public:
   void copy(bool cut, quint64 intent = 0);
   void selection();
   void save(const QString &path, quint64 request);
-  void exportPdf(const QString &path, quint64 epoch, quint64 request);
+  void exportPdf(const QString &path, quint64 epoch, quint64 request,
+                 const std::optional<PdfPageSelection> &pages = std::nullopt);
   void exportEpub(const QString &path, quint64 epoch, quint64 request);
   void exportHtml(const QString &path, quint64 epoch, quint64 request);
   void saveCopy(const QString &path, quint64 epoch, quint64 request);
