@@ -543,6 +543,23 @@ private slots:
       auto *entry = QAccessible::queryAccessibleInterface(command);
       QTRY_VERIFY(entry && !entry->state().invisible && !entry->state().disabled);
     }
+    auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(view && popup);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    click(spacing->objectName());
+    QTRY_VERIFY(popup->property("visible").toBool() && !view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool() && view->hasActiveFocus());
+
+    spacingOptions->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool() &&
+                spacingOptions->hasActiveFocus());
+
     QTRY_VERIFY(toggle->isVisible());
     auto *accessible = QAccessible::queryAccessibleInterface(toggle);
     QVERIFY(accessible && !accessible->state().invisible);

@@ -1623,6 +1623,7 @@ LmApplicationWindow {
         }
         LmClassicChrome {
             id: classicChrome
+            documentActiveFocus: document.activeFocus
             color: root.classicFrameFace
             platformPalette: root.classicPlatformPalette
             platformMenubarFont: !root.designMode && LmTheme.skin === 0

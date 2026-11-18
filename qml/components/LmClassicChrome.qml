@@ -34,6 +34,7 @@ Rectangle {
     property Item pendingNestedHoverAnchor
     property point menuPosition: Qt.point(0, 0)
     property bool documentContextMenu: false
+    property bool documentActiveFocus: false
     property bool returnToDocument: false
     property var afterMenuClose: null
     // Invalidates a deferred focus-loss close when the same Popup instance is
@@ -809,7 +810,10 @@ Rectangle {
         }
         if (entry.uno === ".uno:OpenFromWriter" && recentDocuments)
             recentDocuments.refreshAvailability()
-        openMenu(toolbarDropDownEntries(entry), entry.label, anchor)
+        // In Writer, escaping a pointer-opened Line Spacing popup from
+        // the document returns to its editing caret.
+        openMenu(toolbarDropDownEntries(entry), entry.label, anchor,
+                 entry.uno === ".uno:LineSpacing" && documentActiveFocus)
     }
     function isRecentDocumentMenu(items) {
         if (!items || items.length === 0) return false
@@ -1099,12 +1103,13 @@ Rectangle {
             % root.menus.length
         return switchDesktopMenu(target, focusMenu)
     }
-    function openMenu(items, title, anchor) {
+    function openMenu(items, title, anchor, restoreDocumentOnEscape) {
         cancelDesktopSubmenuHover(pendingDesktopHoverAnchor)
         for (const item of items)
             if (item.uno === ".uno:RecentFileList" && recentDocuments)
                 recentDocuments.refreshAvailability()
         returnToDocument = false
+        referenceMenu.restoreDocumentOnEscape = restoreDocumentOnEscape === true
         closeDesktopCascade()
         currentItems = resolveEntries(items); rootMenuItems = currentItems
         menuTitle = title; rootMenuTitle = title; ancestors = []
@@ -1120,6 +1125,7 @@ Rectangle {
         const mapped = anchor.mapToItem(referenceMenu.parent,
                                         position.x, position.y)
         returnToDocument = documentSession.ready
+        referenceMenu.restoreDocumentOnEscape = false
         currentItems = textContextEntries(Official.data.textContext)
         rootMenuItems = currentItems
         menuTitle = qsTr("Text context menu")
@@ -1973,6 +1979,7 @@ Rectangle {
         readonly property bool toolbarOverflowPresentation: root.currentMenuIsToolbarOverflow
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
         property bool restoreAnchorOnClose: true
+        property bool restoreDocumentOnEscape: false
         // A newly shown Popup can report a transient focus loss before its
         // ListView receives focus. Only auto-close a generation that really
         // owned active focus, otherwise the menu can close on its first frame.
@@ -2071,6 +2078,7 @@ Rectangle {
             else if (restoreAnchorOnClose && root.menuAnchor)
                 root.menuAnchor.forceActiveFocus()
             restoreAnchorOnClose = true
+            restoreDocumentOnEscape = false
             focusedGeneration = -1
             root.returnToDocument = false
             root.documentContextMenu = false
@@ -2094,7 +2102,11 @@ Rectangle {
                     ? "classicMenuRootEntries" : "classicMenuEntries"
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true; model: referenceMenu.displayItems; reuseItems: true
-                Keys.onEscapePressed: referenceMenu.close()
+                Keys.onEscapePressed: {
+                    if (referenceMenu.restoreDocumentOnEscape && documentSession.ready)
+                        root.returnToDocument = true
+                    referenceMenu.close()
+                }
                 Keys.onLeftPressed: event => {
                     if (root.switchDesktopMenuByOffset(-1, true))
                         event.accepted = true
