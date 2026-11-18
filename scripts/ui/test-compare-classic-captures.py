@@ -89,6 +89,23 @@ class ClassicCaptureScaleTests(unittest.TestCase):
         self.assertEqual(COMPARE.detect_page_top(image),
                          {"x": 60, "y": 149, "width": 180})
 
+    def test_measured_viewport_excludes_a_page_width_ruler(self):
+        image = SyntheticRgbImage(300, 220, (194, 198, 201))
+        pixels = image.load()
+        for top, bottom in ((106, 121), (146, 220)):
+            for y in range(top, bottom):
+                for x in range(60, 240):
+                    pixels[x, y] = (255, 255, 255)
+
+        self.assertEqual(COMPARE.detect_page_top(image),
+                         {"x": 60, "y": 105, "width": 180})
+        self.assertEqual(COMPARE.detect_page_top(image, search_start_y=121),
+                         {"x": 60, "y": 145, "width": 180})
+        for invalid in (-1, 220, 121.5, True):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(ValueError, "captured pixel row"):
+                    COMPARE.detect_page_top(image, search_start_y=invalid)
+
 
 if __name__ == "__main__":
     unittest.main()

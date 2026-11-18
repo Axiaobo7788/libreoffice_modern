@@ -78,19 +78,23 @@ def page_surface_separation(image: Image.Image, left: int, right: int,
                for channel in range(3))
 
 
-def detect_page_top(image: Image.Image) -> dict[str, int]:
+def detect_page_top(image: Image.Image, search_start_y: int = 100) -> dict[str, int]:
     """Locate the controlled Writer page's long horizontal top edge.
 
     Both reference captures have a light page surrounded by a darker canvas.
     The page edge is the first long vertical-color discontinuity that leaves
     margins on both sides.  Requiring those margins rejects toolbar/ruler
-    separators that span nearly the whole client.
+    separators that span nearly the whole client. A measured viewport start
+    also excludes a backend's page-width ruler from the search.
     """
 
     rgb = image.convert("RGB")
     width, height = rgb.size
     pixels = rgb.load()
-    for y in range(100, min(height - 1, 450)):
+    search_end_y = min(height - 1, 450)
+    if type(search_start_y) is not int or not 0 <= search_start_y < search_end_y:
+        raise ValueError("pageSearchStartY must be a captured pixel row in the search range")
+    for y in range(search_start_y, search_end_y):
         edge = [
             max(abs(pixels[x, y][channel] - pixels[x, y + 1][channel])
                 for channel in range(3)) > 25
@@ -174,8 +178,10 @@ def main() -> int:
     raw_diff = ImageChops.difference(reference, modern)
     ImageEnhance.Contrast(raw_diff).enhance(2.0).save(diff_path)
 
-    reference_page = detect_page_top(reference)
-    modern_page = detect_page_top(modern)
+    reference_search_y = provenance["reference"].get("pageSearchStartY", 100)
+    modern_search_y = provenance["modern"].get("pageSearchStartY", 100)
+    reference_page = detect_page_top(reference, reference_search_y)
+    modern_page = detect_page_top(modern, modern_search_y)
     reference_logical = logical_geometry(reference_page, reference_scale)
     modern_logical = logical_geometry(modern_page, modern_scale)
     reference_viewport = {
@@ -213,6 +219,7 @@ def main() -> int:
             "controlledPageTopEdge": {
                 "reference": reference_page,
                 "modern": modern_page,
+                "searchStartY": {"reference": reference_search_y, "modern": modern_search_y},
                 "delta": {
                     "x": modern_page["x"] - reference_page["x"],
                     "y": modern_page["y"] - reference_page["y"],
