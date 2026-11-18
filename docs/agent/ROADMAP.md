@@ -21,7 +21,7 @@ flowchart TD
     Formatting["IN PROGRESS: Common formatting + current-paragraph LTR/RTL + list continuity + paragraph style select/update/new/delete + character style apply + official Styles sidebar/View/Styles-menu entries bounded v1 DONE / current-character-style identity and advanced PARTIAL"]
     ViewAids["IN PROGRESS: Formatting Marks typed view-state v1 DONE / View Images and Charts state transport BLOCKED / other view aids PARTIAL"]
     ParagraphLayout["IN PROGRESS: collapsed-current-paragraph indents + above/below + four common line-spacing modes + four common alignment choices + Text Flow automatic hyphenation + Page/Column Before/After breaks + Split Options bounded v1 DONE / remaining 7 dialog pages, advanced text-flow/alignment/spacing and mixed state PARTIAL"]
-    Clipboard["DONE: rich Paste + Paste Unformatted common clipboard bounded v1 / advanced formats PARTIAL"]
+    Clipboard["DONE: rich Paste + Paste Unformatted + Classic HTML/plain Paste Special 有界 v1 / advanced formats PARTIAL"]
     FormatTransfer["DONE: Clone Formatting one-shot bounded v1 / persistent and advanced contexts DEFERRED"]
     ContentImport["DONE: Text from File bounded ODT import v1 / advanced formats PARTIAL"]
     Lifecycle["IN PROGRESS: New + Classic Close + application Exit bounded v1 DONE / Reload + Print PARKED"]

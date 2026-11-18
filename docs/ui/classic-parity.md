@@ -5,7 +5,7 @@ Status: **structural prototype, ACCEPT WITH CONDITIONS**. No complete Writer fea
 | Area | Structural parity | Functional boundary |
 | --- | --- | --- |
 | Menus | Eleven top menus; exact XML hierarchy/order/separators; localized content-driven collapse keeps all labels while they fit; desktop menubar roots use untitled menu chrome and two side-child levels; an open root switches through adjacent menubar hover or root-level Left/Right; both side-child levels use the official 150 ms hover delay, while a third child and beyond retain a bounded Back/title fallback | Verified shared Registry mappings and Qt Open; bounded default Table of Contents insertion and Character Font + Font Effects + Position + Asian Layout dialog; official View > Styles and Styles > Styles open the real Styles deck; the Styles menu applies nine official paragraph and five character Quick Styles, while the text context Character / Paragraph submenus apply another five + five official occurrences through exact native catalogue identities; NumberingStyles and untyped `QuotationsParStyle` remain disabled; View > Sidebar toggles the current desktop deck; View > Full Screen uses the real Qt window mode and official Ctrl+Shift+J accelerator; Help > Search Commands opens the real command palette, Help Index opens the fixed 25.8 Writer help for the active UI locale, and About opens the application-owned version/runtime dialog; remaining reference entries disabled; arbitrary-depth recursive side-cascade behavior and the complete Character dialog remain PARTIAL |
-| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste exposes only the verified unformatted-text path, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
+| Standard toolbar | Official default visibility/order and all 32 original Colibre small icons, light/dark; display separators normalized to 10 real group boundaries; normal actions have no persistent plate; Compact band is 32 logical px around 30 px targets; New/Open/Save/Paste, Undo/Redo and Insert Table use bounded verified split arrows; New preserves the exact dynamic 12-row/3-separator structure and Insert Table opens the official 10×15 quick grid | Save/Undo/Redo/Cut/Copy/Paste plus Qt Open and bounded New Writer; bounded Save As/PDF/embedded PNG/Table/Special Character insertion verified; New routes only Text Document through the typed Writer workflow while other official module/template rows remain visible disabled; Open uses real recent-document state, Save exposes the exact six-row official popup, Undo/Redo expose current native action labels and dispatch a typed step count, Paste offers direct unformatted text and an HTML/plain chooser, and the Insert Table grid sends the existing typed row/column API; print remains unimplemented; the full available-format Paste popup, complete VCL state calibration and disabled grayscale still differ |
 | Formatting toolbar | Official default visibility/order, 25 original Colibre small icons in light/dark, three text selectors and the official 120-color standard palette; display separators normalized to 11 real group boundaries; normal actions are flat while selectors retain control boundaries; Compact band is 32 logical px around 30 px targets; scale-normalized Style/Font/Size allocations are 194/214/89 logical px; font-size editor and popup show the localized point unit | Bold/Italic/Underline/Strikethrough/Superscript/Subscript/alignment; native font family/size/color and existing paragraph-style selectors; the visible `pt`/`磅` suffix is stripped before the unchanged typed numeric dispatch; default bullets/numbering and Clear Direct Formatting; overflow remains scrollable without dropping tail commands; other slots fixtures |
 | Track Changes Functions toolbar | Official optional fourth row from `changes.xml`; exact 16 commands, three groups and Colibre light/dark identity; Standard-toolbar toggle and phone overflow retain checked/focus/Accessible state | Existing Show/Previous/Next/Accept/Reject/bulk/to-next/comment Registry actions are real; recording, full Manage dialog, comment-on-change, protection, compare and merge stay visible disabled; complete Review remains PARTIAL |
 | Canvas | Below both toolbars | Real native Writer tiles in application/live evidence; fixture text in Design Lab explicitly labeled |
@@ -3244,6 +3244,24 @@ Accessible name、窄屏 Touch/dark/high-contrast readonly disabled。完整 Pas
 超大 clipboard 和系统级 Wayland clipboard ownership 继续 **PARTIAL / PARKED**；它们不扩大本 v1 的
 机器验收边界。
 
+### Paste Special — bounded HTML/plain chooser（2026-11-18）
+
+固定 Writer 25.8.3.2 的 `menubar.xml`、`popupmenu/text.xml` 和 `Accelerators.xcu` 提供
+`.uno:PasteSpecial` 入口和 Ctrl+Shift+V。`cui/uiconfig/ui/pastespecial.ui` 提供标题、Selection
+列表和按钮结构，`include/svtools/strings.hrc` 提供 HTML 与无格式文字的名称。
+`55909cf` 连接菜单、右键级联和 Paste 工具栏下拉项，格式列表来自当前剪贴板。HTML 和无格式文字
+分别复用现有真实粘贴路径，提交前复核文档 epoch、可写文本上下文与格式可用性，输入上限为 16 MiB。
+
+`6e9f798` 修复实图中高对比度选中行不可读的问题。`61d15a6` 修复聚焦 Cancel 时按 Enter
+会发出粘贴请求的问题。最终源 `bd0e23c` 的 DPR1/DPR2 组合各 **11/11**，各 48 张受控 PNG，
+`qmlWarnings=[]`，Shared Core Smoke **11/11**。真实 Writer 回归检查取消后 selection、dirty、
+Undo/Redo 和 epoch 保持原值，以及 HTML/纯文本执行后可撤销、右键行实际可见、文档切换关闭旧对话框。
+HTML-only、超限、readonly 与 helper restart 由原生 Formatting 回归覆盖。
+
+更多 MIME 类型、Source 与 Help、系统级 Wayland 剪贴板、平台视觉等价和 Human 视觉验收继续
+**PARTIAL / REVIEW_DEFERRED**。首次委托定位、不可读选中行和取消误粘贴的失败证据均存于 ignored
+`.local/`，不会被最终通过结果覆盖。
+
 ### Clone Formatting — bounded one-shot v1（2026-10-17）
 
 官方 `libreoffice-25.8.3.2` 把 `.uno:FormatPaintbrush` 放在 Standard toolbar order 22 和
@@ -3627,6 +3645,17 @@ Shared Core Smoke **11/11 PASS**。首次 exact DPR1 因无效 public property �
 该失败不因终态 PASS 被删除。Qt fallback 的英文长 filter 截断、English app 下系统位置/Cancel 文本仍随宿主
 Qt locale、完整 export filter catalogue/options、selection-only export 与 Human/Reviewer fidelity 继续
 **PARTIAL / DEFERRED / REVIEW_DEFERRED**；本 v1 不代表完整 LibreOffice Export dialog。
+
+后续完整组合在相同 stem 的 PDF 与 EPUB 已存在时暴露覆盖目标错误：Qt 确认的是 PDF，
+应用的通用导出回调曾把后缀改为 EPUB。`bd0e23c` 将 Qt 已确认的 URL 原样交给现有
+typed export，文件后缀与所选格式不匹配时由 session 拒绝。最终 DPR1/DPR2 组合通过真实
+覆盖提示验证了两个受控文件的字节均未修改、错误可见、合法 EPUB 导出仍成功，以及随后字体
+测试不再被该提示遮挡。前序失败截图保存在
+`.local/paste-special-focus-61d15a6/generic-export-negative/`。
+
+`bd0e23c` 的组合截图报告在两种 DPR 均无运行时 binding warning。DPR2 组合与 DPR1 完整
+Design Lab 结束时，原始日志仍有历史见过的 Qt engine destruction pending-item 警告，截图报告未覆盖
+销毁阶段。原始日志保留在 `.local/classic-safety-bd0e23c/` 及对应隔离 launcher 记录中。
 
 ### File > Reload typed contract preflight（2026-10-19）
 

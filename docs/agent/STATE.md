@@ -15,19 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `cd904bef8cc9a59ec911f52372a78aa44b0f784f`
-REMAINDER_AUDIT_SOURCE: `cd904bef8cc9a59ec911f52372a78aa44b0f784f`
+CURRENT_CHECKPOINT_SOURCE: `bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
+REMAINDER_AUDIT_SOURCE: `bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `File > Export... bounded generic PDF/EPUB picker — machine DONE; complete native export catalogue/options and whole Classic/Writer remain PARTIAL`
-NEXT_READY: `Re-inventory the visible production Classic surface after the Generic Export checkpoint; prioritize the next common-path disabled or partial entry with an official 25.8.3.2 source, an authoritative typed implementation path and a bounded runtime gate. Do not continue from UNO/LOK inventory alone.`
-VALIDATION_STATUS: `product/runtime source cd904be exact application/test build PASS; fixed 25.8.3.2 guisaveas.cxx confirms Export... is an export-only chooser. Exact DPR1 3/3 and DPR2 3/3 each produced six controlled PNGs; actual PDF %PDF and EPUB ZIP/PK oracles, dirty PDF, readonly EPUB, current identity/history, stale epoch, English/zh_CN title/filter/accept label, mouse/keyboard/focus/Accessible passed. Shared Core Smoke 11/11 passed. The first exact DPR1 run failed at QML load because FileDialog.width is not a Qt 6.11 public property; source cd904be removed that invalid customization and retained the failure evidence. The Qt fallback still truncates the long English PDF filter and keeps platform-owned location/Cancel strings in the host locale; these are DEFERRED P2, not hidden as PASS. Full CTest was NOT RUN for this bounded Feature; the latest registered non-native baseline remains 36/37 with only the pre-existing Qt Quick Save As picker failure. Every private run owned DBus/XDG/HOME/profile, started no Fcitx, cleaned owned processes and did not observe the host bus. Native Fcitx, host zero-interference and Human/Reviewer visual acceptance were NOT RUN / NOT CLAIMED.`
-CI_SOURCE: `221f6f0a315a773a2c9e06e67ea52797f3402b3c`
+CURRENT_PRODUCT_BATCH: `Classic Paste Special HTML/plain + Generic Export confirmed-destination safety — bounded machine v1 validated with known Save As qualification`
+NEXT_READY: `Classic File > Export As > Export as PDF. Reuse the pinned filter preflight to validate All/Pages input against current physical page count, preserve automatic blank pages for Pages, then use the existing guarded destination picker and independently verify PDF page contents.`
+VALIDATION_STATUS: `应用 bd0e23c 构建 PASS；实际 DPR1/DPR2 各 11/11（各 48 PNG），Shared Core Smoke 11/11，Writer Formatting 161/161，Logic Hardening 79/79，Foundation Safety 29/29。原始注册非 native-Fcitx CTest 35/37，两项失败分别为已知 Save As 与旧快捷键总数。c83bbb8 只加强测试断言，复核 Architecture Runtime 15/15（native 专项另行注册），合并证据 36/37，仅 Save As 仍失败。DPR1 完整 Design Lab 220/221、943 PNG、另有独立 Wayland 案例的预期 skip。截图报告无运行期 QML binding warning，原日志保留 Qt engine teardown warning。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `b5500e14d5d5ccd3027c66dcfd092ed0e3027639`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`cd904bef8cc9a59ec911f52372a78aa44b0f784f`
+最新验证应用 source：`bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
 
-最新验证记录：`.local/generic-export-cd904be-checkpoint/verification.json`；DPR1/DPR2 分别在
-`.local/classic-generic-export-cd904be-dpr1/` 与 `.local/classic-generic-export-cd904be-dpr2/`。
+最新验证记录：`.local/classic-safety-bd0e23c/verification.json`。同目录保留两种 DPR 截图、原始
+CTest JUnit、Architecture Runtime 复核与早期失败。复核 harness 为 `c83bbb8596ccf4cea092c0c2f2607041a6d9b958`。
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -71,13 +71,16 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   page grouping/count 与 navigation，而当前 typed Find All 只有 aggregate count/bounds，故也 **PARKED**，
   不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
   增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
-- Strategic Review：Generic Export 修正了普通 File 菜单中可见的语义错误：官方通用入口不再暗中等同于
-  HTML-only picker，并只暴露已有 typed/runtime 证据的 PDF/EPUB。完整 filter catalogue/options、Markdown、
-  selection-only export 及平台 fallback locale/长标签仍未完成。当前三个产品瓶颈仍是 Classic 整体视觉/Human
-  验收、正式可见普通入口中的 disabled/partial workflow、public LOK 的 state/history/lifecycle 缺口。
-  当前 Feature 已达到 bounded machine v1；下一步必须从正式 production surface 重新 inventory，而不是沿
-  Export 相邻格式或 UNO/LOK 清单继续。Classic / Writer 仍 **PARTIAL**，routine Reviewer 继续
-  **REVIEW_DEFERRED**。
+- Strategic Review：当前增量覆盖常用选择性粘贴与导出确认目标。早期聚焦 Cancel 误粘贴、高对比度选中行不可读、
+  DPR2 右键委托查找失败、Generic Export 覆盖确认错误及架构 suite 旧快捷键总数断言均有负证据。
+  已登记 Save As 预选仍 **PARKED / HUMAN**；恢复条件沿用下表。下一步独立推进可见 PDF 页范围。
+- 下一可见入口的固定 runtime 预检确认 PDF 单页、范围和离散列表。Core 会静默截断越界范围并部分接受
+  错误语法，产品需完整校验范围再调用 typed export。右页样式的真实空白页 fixture 另外证明默认 filter
+  跳过自动空白页，导致 PDF 页码与 Writer 物理页码错位。指定页码时使用经验证的
+  `IsSkipEmptyPages=false`，第 2 页输出空白，第 3 页输出正确章节。原始页数/逐页文本见
+  `.local/classic-pdf-page-range-preflight/oracle.log` 和
+  `.local/classic-pdf-page-range-preflight/right-page-blank-option-oracle.log`。正式 Classic 视觉验收、普通 disabled/partial
+  工作流与 public LOK state/history/lifecycle 缺口仍是三个产品瓶颈。整体 **PARTIAL / REVIEW_DEFERRED**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -85,19 +88,19 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 `main` 是 Qt 6 / Qt Quick / C++ / isolated LibreOfficeKit Writer 正式开发主线；
 `archive/flutter-prototype` 是 Flutter 最终归档；`ui-previews` 是独立 orphan 视觉证据分支。
 架构状态继续 **ACCEPT WITH CONDITIONS**，Classic / Writer 整体继续 **PARTIAL**。
-活动开发引用：`origin/main`。
+活动开发引用：`origin/main`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `221f6f0a315a773a2c9e06e67ea52797f3402b3c` |
+| origin/main | `b5500e14d5d5ccd3027c66dcfd092ed0e3027639` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
 表中 SHA 只是该 checkpoint 的 fetch 快照。恢复时必须重新 fetch；Git、源码、runtime 和 evidence 高于本摘要。
 
-## 最近完整验证的产品 checkpoint
+## 历史验证 checkpoint
 
-最新应用 source `b67d5e2` 扩展真实 Classic Properties Character non-popup direct-control surface。
+`b67d5e2` 扩展了真实 Classic Properties Character non-popup direct-control surface。
 应用/test build、DPR1/DPR2 各 **3/3**、Shared Core **11/11** 已通过；qml lint 仅保留已有
 unresolved-import/unqualified warnings，运行 evidence 的 `qmlWarnings=[]`。完整 CTest 没有为这个 bounded
 presentation slice 重跑；远端 exact-head CI 仍待本 checkpoint 完成。
