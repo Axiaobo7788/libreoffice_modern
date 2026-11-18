@@ -1839,8 +1839,18 @@ LmApplicationWindow {
                             height: 14
                             orientation: Qt.Horizontal
                             policy: ScrollBar.AlwaysOn
-                            visible: root.classicDesktopSurface
-                                     && root.classicHorizontalScrollbarVisible
+                            // Visibility changes the document height, which
+                            // also invalidates its aggregate viewport metrics.
+                            // Apply the decision once the layout has settled.
+                            Binding {
+                                target: documentHorizontalScrollbar
+                                property: "visible"
+                                delayed: true
+                                value: root.classicDesktopSurface
+                                    && root.classicHorizontalScrollbarVisible
+                                    && (!root.classicDesktopPresentation
+                                        || documentHorizontalScrollbar.size < 1)
+                            }
                             readonly property real scrollableWidth:
                                 Math.max(document.width,
                                          document.documentWidth + 32)

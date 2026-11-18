@@ -2875,9 +2875,10 @@ private slots:
     auto *canvas = findItem("documentCanvas");
     QVERIFY(document && popup && chrome && statusBar && cascade && ruler &&
             verticalRuler && canvas && horizontalScrollbar && verticalScrollbar);
+    document->setZoom(1.0);
     document->forceActiveFocus();
     QTRY_VERIFY(statusBar->isVisible() && ruler->isVisible() &&
-                horizontalScrollbar->isVisible() &&
+                !horizontalScrollbar->isVisible() &&
                 verticalScrollbar->isVisible());
     QVERIFY(!verticalRuler->isVisible());
     auto *horizontalAccessible =
@@ -3016,6 +3017,7 @@ private slots:
             !commands->get("edit.redo")->enabled);
 
     document->setZoom(2.0);
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
     QTRY_VERIFY(horizontalScrollbar->property("size").toDouble() < 1.0);
     QTRY_VERIFY(verticalScrollbar->property("size").toDouble() < 1.0);
     document->setScrollX(0);
@@ -3133,6 +3135,8 @@ private slots:
                         readonlySource));
     session->open(QUrl::fromLocalFile(readonlySource));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->setZoom(2.0);
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
     openRulerEntry(QStringLiteral(".uno:VRuler"), verticalRulerEntry);
     QVERIFY(verticalRulerEntry && !verticalRulerEntry->isEnabled());
     const QPointer<QQuickItem> readonlyVerticalEntry = verticalRulerEntry;
