@@ -4354,8 +4354,14 @@ path, writable runtime refusal, and strict manifest behavior are preserved in th
 `.local/classic-vertical-ruler-preflight/file-menu-focus-verification.json` index.
 DPR1/DPR2 each **5/5**, Shared Core **11/11**, and non-native registered CTest **36/37**.
 The identical-manifest read-only Design Lab recheck retained only the known Save As failure.
-The official Ctrl+Q accelerator remains the next visible gap. Scroll discoverability and
-assistive-technology visibility for clipped rows remain **PARTIAL**.
+Source `319d8af` connects the original File > Exit Ctrl+Q hint to Qt's protected
+window-close path. In the owned production window, About blocked the shortcut, an unsaved
+document showed its save guard, Cancel returned editor focus, and Ctrl+S saved the expected
+ODF content before a clean Ctrl+Q exit. DPR1/DPR2 each **5/5**, Shared Core **11/11**, and exact
+read-only-runtime non-native CTest **36/37**, with the known Save As failure retained.
+Design Lab produced 949 PNGs with zero QML warnings. Full evidence remains in
+`.local/classic-vertical-ruler-preflight/quit-accelerator-verification.json`.
+Scroll discoverability and assistive-technology visibility for clipped rows remain **PARTIAL**.
 
 ## Classic desktop text-context side cascade — 2026-11-03
 

@@ -15,19 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `f546679700f2abcdf2c29add32b6b8980510c0b4`
-REMAINDER_AUDIT_SOURCE: `f546679700f2abcdf2c29add32b6b8980510c0b4`
+CURRENT_CHECKPOINT_SOURCE: `319d8af5cf6081e186d70c96c0176552889684cc`
+REMAINDER_AUDIT_SOURCE: `319d8af5cf6081e186d70c96c0176552889684cc`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic File keyboard workflow — Home/End and guarded Exit cancellation`
-NEXT_READY: `Connect the official Classic Ctrl+Q accelerator to the existing guarded Qt window close. Keep it blocked by modal dialogs, display it on the original Exit row, and verify dirty, Cancel, Save and clean exit in an owned production window.`
-VALIDATION_STATUS: `f546679 精确构建，DPR1/DPR2 各 5/5（各 17 PNG），Shared Core 11/11，Formatting 161/161，Foundation 31/31，Logic 79/79，Architecture 15/15。原始非 native CTest 36/37，Design Lab 内为 Save As 与可写 runtime stamp.sys 两项失败。清单同哈希只读副本完整复查 Design Lab 222/223，唯一剩余 Save As，另有独立 Wayland fullscreen。只读 Shared Core、Render Hardening 与清单复核通过，缓存事件 0。生产 End/Enter、Cancel、Ctrl+S 与真实 ODF 校验通过。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `d746a968907ebd343f5c5267cf26749cd27b503a`
+CURRENT_PRODUCT_BATCH: `Classic File keyboard workflow — Home/End, guarded Exit and Ctrl+Q`
+NEXT_READY: `Make the native word count status segment open the existing Writer Word Count snapshot. Prove mouse and keyboard activation, selection and readonly counts, visible focus and Accessible role, and preserved document bytes in the owned Classic surface.`
+VALIDATION_STATUS: `319d8af 精确构建，DPR1/DPR2 各 5/5（各 17 PNG），Shared Core 11/11，Design Safety 2/2。清单同哈希的只读 runtime 上非 native CTest 36/37，Design Lab 222/223（949 PNG，QML warnings 0），唯一失败为已知 Save As picker。隔离生产 Qt 确认 About 阻止 Ctrl+Q，脏文档显示保护，取消后 Ctrl+S 更新实际 ODF，再次 Ctrl+Q 退出。native Fcitx NOT RUN，Human 视觉验收和宿主零干扰未证实。`
+CI_SOURCE: `60f2271bd532627aa0823f1576800d21aed84306`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`f546679700f2abcdf2c29add32b6b8980510c0b4`
+最新验证应用 source：`319d8af5cf6081e186d70c96c0176552889684cc`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/file-menu-focus-verification.json`。同目录保留原始
-可写 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
+最新验证记录：`.local/classic-vertical-ruler-preflight/quit-accelerator-verification.json`。同目录
+`file-menu-focus-verification.json` 保存原始可写 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
 的完整记录仍在同目录 `verification.json`。
 启动焦点 `145f55e`、test-only `e41a7ed` 的历史验证仍在 `.local/classic-file-startup-focus-candidate/verification.json`。
 ODT `d456421` 与 PDF `f8cc2ca` 的独立历史证据分别在 `.local/classic-odt-import-safety-candidate/verification.json`
@@ -105,9 +105,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 可写测试 runtime 的 manifest 曾拒绝短暂的 `share/uno_packages/cache/stamp.sys`。被动监视捕获
   8 次创建和删除。清单同哈希的独立只读副本复跑整套 Design Lab 后，无断空格初次打开用例通过，
   监视无缓存事件。原始失败保留，manifest 校验继续严格执行。
-- 下一独立 **READY** 是原 `File > Exit` 的 Ctrl+Q。固定 25.8.3.2 的同机截图与真实操作都确认
-  加速键和保存确认。当前 Qt 在相同受控编辑下按 Ctrl+Q 没有反应。可复用已有窗口关闭保护验证
-  模态、取消及保存。短窗口菜单滚动提示和视口外 AT-SPI 状态继续 **PARTIAL**。
+- `319d8af` 接通原 `File > Exit` 显示的 Ctrl+Q。真实私有生产界面确认 About 阻止退出，
+  脏文档进入原保存保护，取消后 Ctrl+S 写入受控 ODT 并通过 XML 检查，再次 Ctrl+Q 正常退出。
+  原先快捷键无反应的证据仍保留。短窗口菜单滚动提示和视口外 AT-SPI 状态继续 **PARTIAL**。
+- 下一独立 **READY** 为状态栏字数入口。固定 25.8.3.2 和当前 Qt 在同受控内容均显示 15 字词、
+  46 字符，官方单击打开 Word Count，Qt 单击无反应，实图位于 ignored `official-word-count-status/`
+  及 `qt-word-count-status/`。复用现有 Tools > Word Count 的 typed snapshot。实时 modeless、
+  主观视觉验收和其它状态栏控件仍不在本切片的验证结论内。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -119,7 +123,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `d746a968907ebd343f5c5267cf26749cd27b503a` |
+| origin/main | `60f2271bd532627aa0823f1576800d21aed84306` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
