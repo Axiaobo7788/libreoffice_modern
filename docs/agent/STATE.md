@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
-REMAINDER_AUDIT_SOURCE: `f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
+CURRENT_CHECKPOINT_SOURCE: `d4564212c7036a43899b0c69f7189634f23db946`
+REMAINDER_AUDIT_SOURCE: `d4564212c7036a43899b0c69f7189634f23db946`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic File > Export As > Export as PDF, bounded All/Pages — machine verified with known Save As qualification`
-NEXT_READY: `Close the reproduced P1 Text from File Undo loss. Verify the source ODT styles before native dispatch, reject header/footer-bearing or unreadable packages, and prove the prior Undo chain and ordinary ODT import still work.`
-VALIDATION_STATUS: `f8cc2ca exact 完整构建 PASS，注册非 native CTest 36/37，唯一失败为已知 Save As 预选 profile.odt 指纹。DPR1 和 DPR2 实际 Options/直接/通用导出组合各 5/5（各 20 PNG）。Shared Core Smoke 11/11，Writer Formatting 161/161，Logic Hardening 79/79，Foundation Safety 30/30，Architecture Runtime 15/15。完整 DPR1 Design Lab 221/222（另有独立 Wayland 案例的预期 skip），946 PNG。原始日志保留 Qt engine teardown warning。单页、范围、自动空白页和非法范围目标保护均由实际输出或独立文件检查验证。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `71db07b3db3b609574ed4844aa58a03da0c5a51b`
+CURRENT_PRODUCT_BATCH: `Classic Text from File P1 Undo protection — machine verified with known Save As qualification`
+NEXT_READY: `Restore initial editing focus for a Writer document opened by file argument. Bind the focus request to the accepted document epoch and verify direct typing, unchanged New and readonly behavior in the owned production window.`
+VALIDATION_STATUS: `d456421 完整构建、Foundation 31/31、Shared Core 11/11、Writer Formatting 161/161、Logic Hardening 79/79、Architecture Runtime 15/15。DPR1/DPR2 各 5/5、各 15 PNG。私有生产窗口实际验证 ODT 拒绝提示与保留的 Undo。原始非 native CTest 35/37，失败为已知 Save As 预选与私有 Wayland 全屏快捷键；生产窗口有／无文档时实际 EIS 往返通过。4a142a7 test-only 精确修正及注册全屏复测通过，合并证据 36/37，唯一剩余已知 Save As。完整 DPR1 Design Lab 221/222、946 PNG，另有独立注册 Wayland 案例的预期 skip。保留 Qt teardown warning 与原始失败。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `f1085deff05c6f4b13a5483f4df5c656205a075e`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
+最新验证应用 source：`d4564212c7036a43899b0c69f7189634f23db946`
 
-最新验证记录：`.local/classic-pdf-range-candidate/verification.json`。同目录保留两种 DPR 截图、
-原始注册 CTest JUnit、实际 Writer 日志及早期失败。应用与验证 harness 均为 `f8cc2ca`。
+最新验证记录：`.local/classic-odt-import-safety-candidate/verification.json`。同目录保留两种 DPR 截图、
+真实生产走查、原始注册 CTest JUnit 及全屏复测。应用为 `d456421`，增量 test harness 为 `4a142a7`。
+上一个 PDF 应用 `f8cc2ca` 的原证据仍在 `.local/classic-pdf-range-candidate/verification.json`。
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -81,11 +82,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   `.local/classic-pdf-page-range-preflight/oracle.log` 和
   `.local/classic-pdf-page-range-preflight/right-page-blank-option-oracle.log`。正式 Classic 视觉验收、普通 disabled/partial
   工作流与 public LOK state/history/lifecycle 缺口仍是三个产品瓶颈。整体 **PARTIAL / REVIEW_DEFERRED**。
-- 独立可见路径 **P1 READY**。应用的「从文件插入文本」导入带页眉的源 ODT 时，已有的 Paste Undo 被清空，
+- 已复现并修复的可见 **P1**。应用的「从文件插入文本」导入带页眉的源 ODT 时，已有的 Paste Undo 被清空，
   应用报告无法确认插入，但保存后的独立 ODF 检查证明正文和页眉已实际写入。逆向案例（目标已有页眉、源无页眉）
   保留原 Undo。产品复现与有界 ZIP/XML 识别预检见
   `.local/classic-word-text-import-preflight/app-history-oracle.json` 和同目录 `odt-style-oracle.log`。
-  优先验证可逆导入保护，Word 格式扩展仍只完成 native preflight。
+  `d456421` 的 worker 写前验证已在真实 Foundation 与私有生产窗口验收。DOCX 预检发现目标在原生
+  Undo 后会丢失原有首段；对照的普通 ODT 不丢失。全屏原始失败、生产复查与注册复测均已保留。
+- 独立 **READY**：明确文件参数打开时，私有生产 Writer 已显示 `Page 1 of 1`，直接键入仍未进入正文，
+  点击画布后同样输入生效。证据在 `.local/classic-odt-import-safety-candidate/explicit-open-focus/`。
+  复用现有 New 的 epoch-bound 焦点策略，保护 late document、readonly 和真实关闭／重开边界。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -97,7 +102,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `71db07b3db3b609574ed4844aa58a03da0c5a51b` |
+| origin/main | `f1085deff05c6f4b13a5483f4df5c656205a075e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -141,6 +146,8 @@ checkpoint 覆盖或重跑。
 | PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |
 | DEFERRED | Properties Sidebar Line Spacing popup | 两次真实 QML 点击尝试分别未找到 popup children、随后 popup 未保持 visible；增量已回退。现有 toolbar/menu Line Spacing 继续可用；在收益高于新的 direct-control 能力且能闭合 popup lifecycle 时恢复 |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
+| PARKED / P1 native history | Text from File DOCX 扩展 | 已试普通 DOCX、带页眉源及带页眉目标；有页眉的目标原有首段在原生 Undo 后消失，尽管历史条目正常；得到能独立恢复原正文的导入与 Undo 契约后恢复 |
+| PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARKED / P3 repository health | Wayland clipboard roundtrip | 当前 source 与无本批改动的基线都无法读回 Ctrl+C；在可控 clipboard owner/compositor 中定位后恢复 |
 | PARKED | Table Merge Undo 丢失格式 | native Core 负例；上游契约或独立高价值修复窗口出现时恢复 |

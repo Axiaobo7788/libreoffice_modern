@@ -3311,6 +3311,19 @@ stale context、源文件变化以及 helper disconnect/restart；独立 oracle 
 `.uno:InsertDoc` 继续拒绝。DOCX/plain text/filter choice、linked sections 和复杂/保护上下文
 保持 **DEFERRED**；该 bounded slice 不声称完整 LibreOffice import dialog 或完整 Writer。
 
+在 source `d456421` 之前，真实应用插入带页眉的源 ODT 时，Writer 会清空之前的 Undo，
+即使完成回执不确认插入，正文和页眉仍能被保存。官方 `SwView::InsertMedium` 在含活动页眉／页脚的
+页样式数量变化时会清空撤销历史。因此 helper 现在先对已经核对 SHA-256 的源包执行有界 ZIP/XML
+检查，拒绝含页眉／页脚或无法验证的源包，并保留原文档与历史；只让通过检查的 ODT 进入原导入路径。
+定向实测覆盖拒绝后原 Paste 可撤销、保存不含被拒绝的正文及普通 ODT 继续可导入。
+独立的私有生产窗口补测也从 Classic 菜单选择带页眉的受控 ODT，看到拒绝提示，且能点击 Undo
+撤回此前的最后一组输入。两次早期的焦点和指针坐标失败保留在本地 run evidence。
+
+普通 DOCX 的 native 预检可插入、Undo、Redo；但把同一 DOCX 插入有页眉的既有 ODT 时，
+即使 Undo 条目正常增加，Undo 仍丢失目标原有的首段文字。使用普通 ODT 源的对照在相同目标下
+保留原正文。DOCX 继续 **PARKED**，直到能保证插入后 Undo 独立恢复原内容。原始包与 XML oracle
+见 `.local/classic-word-text-import-preflight/`。
+
 ### Insert Section — bounded named ordinary-section v1（2026-10-17）
 
 官方 `libreoffice-25.8.3.2` Writer Insert 菜单把 `.uno:InsertSection` 放在 order 9，label 为
