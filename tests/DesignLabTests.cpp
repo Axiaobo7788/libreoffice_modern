@@ -3135,8 +3135,16 @@ private slots:
     openRulerEntry(QStringLiteral(".uno:VRuler"), verticalRulerEntry);
     QVERIFY(verticalRulerEntry && !verticalRulerEntry->isEnabled());
     const QPointer<QQuickItem> readonlyVerticalEntry = verticalRulerEntry;
-    QVERIFY(verticalRulerEntry->window());
-    QTest::keyClick(verticalRulerEntry->window(), Qt::Key_Escape);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list && list->window());
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(list->window(), Qt::Key_End);
+    QQuickItem *lastEnabled = nullptr;
+    QTRY_VERIFY((lastEnabled = list->property("currentItem").value<QQuickItem *>()) &&
+                lastEnabled->objectName() == "classic-menu-entry-.uno:Ruler" &&
+                lastEnabled->isEnabled());
+    QTest::keyClick(list->window(), Qt::Key_Escape);
     QTRY_VERIFY(!cascade->property("visible").toBool());
     QVERIFY(!readonlyVerticalEntry || !readonlyVerticalEntry->isVisible());
     if (popup->property("visible").toBool())
@@ -6068,7 +6076,7 @@ private slots:
       QTRY_VERIFY((popup =
                        window->findChild<QObject *>("classicReferenceMenu")) &&
                   (entries = findItem("classicMenuEntries")));
-      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_VERIFY(popup->property("opened").toBool());
       const auto items = scriptVariant(
           findItem("classicChrome")->property("currentItems")).toList();
       int index = -1;
@@ -6112,9 +6120,11 @@ private slots:
       if (fileItems[i].toMap().value("uno").toString() == ".uno:Quit")
         exitIndex = i;
     QVERIFY(exitIndex >= 0);
-    entries->setProperty("currentIndex", exitIndex);
-    QVERIFY(QMetaObject::invokeMethod(entries, "positionViewAtIndex",
-                                      Q_ARG(int, exitIndex), Q_ARG(int, 0)));
+    QVERIFY(entries->window());
+    entries->forceActiveFocus();
+    QTRY_VERIFY(entries->hasActiveFocus());
+    QTest::keyClick(entries->window(), Qt::Key_End);
+    QTRY_COMPARE(entries->property("currentIndex").toInt(), exitIndex);
     QQuickItem *exitEntry = nullptr;
     QTRY_VERIFY((exitEntry =
                      entries->property("currentItem").value<QQuickItem *>()) &&
@@ -6123,8 +6133,12 @@ private slots:
     auto *exitAccessible = QAccessible::queryAccessibleInterface(exitEntry);
     QVERIFY(exitAccessible && !exitAccessible->state().disabled);
     QCOMPARE(exitAccessible->text(QAccessible::Name), QString("Exit"));
+    const auto exitY = exitEntry->mapToItem(entries, QPointF()).y();
+    QVERIFY(exitY >= -0.5 && exitY + exitEntry->height() <= entries->height() + 0.5);
     capture("classic-exit-enabled");
-    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::keyClick(entries->window(), Qt::Key_Home);
+    QTRY_COMPARE(entries->property("currentIndex").toInt(), 0);
+    QTest::keyClick(entries->window(), Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
 
     const auto source = temporary.path() + "/Close document source 中文.odt";

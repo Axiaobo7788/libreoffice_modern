@@ -871,6 +871,24 @@ Rectangle {
             result.pop()
         return result
     }
+    function handleMenuBoundaryKey(list, event) {
+        if (event.key !== Qt.Key_Home && event.key !== Qt.Key_End)
+            return
+        event.accepted = true
+        const last = event.key === Qt.Key_End
+        const items = list.model
+        for (let offset = 0; offset < items.length; ++offset) {
+            const index = last ? items.length - offset - 1 : offset
+            const entry = items[index]
+            const command = entry.registryId ? commandRegistry.get(entry.registryId) : null
+            if (entry.separator || !(entry.children
+                    || (command ? command.enabled : available(entry))))
+                continue
+            list.currentIndex = index
+            list.positionViewAtIndex(index, ListView.Contain)
+            return
+        }
+    }
     function resetMenuViewport(focusMenu) {
         menuList.currentIndex = 0
         menuList.positionViewAtBeginning()
@@ -2027,6 +2045,7 @@ Rectangle {
                         event.accepted = true
                     }
                 }
+                Keys.onPressed: event => root.handleMenuBoundaryKey(menuList, event)
                 ScrollBar.vertical: ScrollBar {}
                 delegate: ItemDelegate {
                     id: rootMenuEntry
@@ -2275,6 +2294,7 @@ Rectangle {
                 clip: true
                 model: root.currentItems
                 reuseItems: true
+                Keys.onPressed: event => root.handleMenuBoundaryKey(cascadeList, event)
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onEscapePressed: event => {
                     if (root.cascadeAncestors.length > 0) {
@@ -2567,6 +2587,7 @@ Rectangle {
                 clip: true
                 model: root.nestedCascadeItems
                 reuseItems: true
+                Keys.onPressed: event => root.handleMenuBoundaryKey(nestedCascadeList, event)
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onEscapePressed: event => {
                     if (root.nestedCascadeAncestors.length > 0) {
