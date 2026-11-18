@@ -1838,12 +1838,12 @@ Rectangle {
                                         // A split ToolBox item adds its arrow allocation to the
                                         // primary button. Do not shrink the 16 px Colibre icon
                                         // into the primary button's horizontal padding.
-                                        // Compact Standard can use the icon's natural padded
+                                        // Compact Standard and Formatting use the icon's natural padded
                                         // width while keeping its 30 px control minimum.
                                         implicitWidth: Math.max(
                                             primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
                                             LmTheme.controlHeight + (root.platformCompactToolbars
-                                                && toolbarBand.index === 0 ? 0 : 10))
+                                                && toolbarBand.index < 2 ? 0 : 10))
                                         implicitHeight: root.toolbarControlHeight
                                         width: implicitWidth
                                         height: implicitHeight

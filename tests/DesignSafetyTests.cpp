@@ -490,7 +490,7 @@ private slots:
     QVERIFY(accessible && !accessible->state().invisible);
     QCOMPARE(accessible->text(QAccessible::Name), QString("File"));
   }
-  void classicCompactStandardControlWidths() {
+  void classicCompactToolbarControlWidths() {
     const QSize previousSize = window->size();
     window->resize(1280, 864);
     auto *chrome = findItem("classicChrome");
@@ -508,15 +508,23 @@ private slots:
     auto *newDocument = findItem("classic-reference-.uno:AddDirect", standard);
     auto *newOptions = findItem("classic-dropdown-.uno:AddDirect", standard);
     auto *bold = findItem("tool-writer.bold", formatting);
+    auto *bullets = findItem("tool-writer.bullets", formatting);
+    auto *numbering = findItem("tool-writer.numbering", formatting);
     auto *trackChanges = findItem("classicTrackChangesToolbar", chrome);
     auto *toggle = findItem("classic-reference-.uno:TrackChangesBar", standard);
-    QVERIFY(preview && newDocument && newOptions && bold && trackChanges && toggle);
+    QVERIFY(preview && newDocument && newOptions && bold && bullets &&
+            numbering && trackChanges && toggle);
 
     QTRY_COMPARE(preview->width(), 32.0);
     QCOMPARE(preview->height(), 32.0);
     QCOMPARE(newDocument->width(), 32.0);
     QCOMPARE(newOptions->width(), 10.0);
-    QCOMPARE(bold->width(), 40.0);
+    QTRY_COMPARE(bold->width(), 32.0);
+    QTRY_VERIFY(bullets->isVisible() && numbering->isVisible());
+    for (auto *command : {bullets, numbering}) {
+      auto *entry = QAccessible::queryAccessibleInterface(command);
+      QTRY_VERIFY(entry && !entry->state().invisible && !entry->state().disabled);
+    }
     QTRY_VERIFY(toggle->isVisible());
     auto *accessible = QAccessible::queryAccessibleInterface(toggle);
     QVERIFY(accessible && !accessible->state().invisible);
@@ -527,6 +535,7 @@ private slots:
 
     window->resize(1000, 800);
     QTRY_COMPARE(preview->width(), 40.0);
+    QTRY_COMPARE(bold->width(), 40.0);
     QCOMPARE(preview->height(), 30.0);
     QVERIFY(!session->dirty());
   }
