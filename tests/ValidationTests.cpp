@@ -1484,9 +1484,11 @@ private slots:
     // Existing 20, plus the verified Classic Go to Page, Find and Replace,
     // Hyperlink, Formatting Marks, manual Line Break, Column Break, No-break
     // Space, Non-breaking Hyphen, Soft Hyphen, Update Fields, Auto
-    // Spellcheck, Spelling and Grammar, Thesaurus, and the two official
-    // paragraph-direction entries.
-    QCOMPARE(originalShortcuts, 35);
+    // Spellcheck, Spelling and Grammar, Thesaurus, the two official
+    // paragraph-direction entries, and the Paste Special chooser.
+    QCOMPARE(originalShortcuts, 36);
+    QCOMPARE(commands->get("edit.pasteSpecial")->shortcut,
+             QString("Ctrl+Shift+V"));
     QCOMPARE(commands->get("edit.gotoPage")->shortcut, QString("Ctrl+G"));
     QCOMPARE(commands->get("edit.findReplace")->shortcut, QString("Ctrl+H"));
     QCOMPARE(commands->get("writer.insertHyperlink")->shortcut,
@@ -1528,6 +1530,9 @@ private slots:
     QCOMPARE(conflicts.count(), 1);
     QVERIFY(!commands->addShortcut("stress.application-conflict", "Ctrl+O"));
     QCOMPARE(conflicts.count(), 2);
+    QVERIFY(!commands->addShortcut("stress.paste-special-conflict",
+                                   "Ctrl+Shift+V"));
+    QCOMPARE(conflicts.count(), 3);
     QElapsedTimer clock;
     clock.start();
     for (int i = 0; i < 3000; ++i) {
