@@ -513,7 +513,7 @@ private slots:
     QVERIFY(preview && newDocument && newOptions && bold && trackChanges && toggle);
 
     QTRY_COMPARE(preview->width(), 32.0);
-    QCOMPARE(preview->height(), 30.0);
+    QCOMPARE(preview->height(), 32.0);
     QCOMPARE(newDocument->width(), 32.0);
     QCOMPARE(newOptions->width(), 10.0);
     QCOMPARE(bold->width(), 40.0);
@@ -527,6 +527,7 @@ private slots:
 
     window->resize(1000, 800);
     QTRY_COMPARE(preview->width(), 40.0);
+    QCOMPARE(preview->height(), 30.0);
     QVERIFY(!session->dirty());
   }
   void classicMenuViewportAccessibility() {

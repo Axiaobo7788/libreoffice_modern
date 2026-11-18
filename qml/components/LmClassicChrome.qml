@@ -9,7 +9,7 @@ Rectangle {
     id: root
     property bool platformPalette: false
     property bool platformMenubarFont: false
-    property bool compactStandardControls: false
+    property bool platformCompactToolbars: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
     required property var recentDocuments
@@ -305,14 +305,28 @@ Rectangle {
         ? Math.max(LmTheme.controlHeight, Math.ceil(classicMenuFontMetrics.height + LmTheme.spacing))
         : LmTheme.controlHeight
     readonly property int menubarHeight: menubarControlHeight + bandPadding
+    // VCL reserves the native field minimum for every ToolBox row.
+    // The compact desktop allocation keeps text height and field insets
+    // separate, so a larger UI font does not cut off the editable value.
+    readonly property int toolbarControlHeight: platformCompactToolbars
+        ? Math.max(32, Math.round(classicMenuFontMetrics.height) + 12)
+        : LmTheme.controlHeight
+    readonly property int toolbarBandHeight: toolbarControlHeight
+        + (platformCompactToolbars ? 4 : bandPadding)
+    function toolbarSelectorWidth(minimum, characters) {
+        if (!platformCompactToolbars)
+            return minimum
+        const text = classicMenuFontMetrics.averageCharacterWidth * characters
+        return Math.max(minimum, Math.ceil(text) + 2 * LmTheme.controlPadding + 16)
+    }
     // Writer 25.8.3.2 preserves distinct traditional widths for the style and
     // font-name boxes (21 and 23 character requests). The same-machine GTK3
     // reference, normalized from its 1.25 capture scale, also gives the size
     // box enough room for the localized point suffix. These are Classic
     // toolbar allocations only; Sidebar selectors keep their own layout.
-    readonly property int paragraphStyleSelectorWidth: 194
-    readonly property int fontFamilySelectorWidth: 214
-    readonly property int fontSizeSelectorWidth: 89
+    readonly property int paragraphStyleSelectorWidth: toolbarSelectorWidth(194, 21)
+    readonly property int fontFamilySelectorWidth: toolbarSelectorWidth(214, 23)
+    readonly property int fontSizeSelectorWidth: toolbarSelectorWidth(89, 8)
     readonly property int toolbarOverflowMenuMaximumHeight: 288
     readonly property string productDisplayName: Qt.application.displayName.length > 0
         ? Qt.application.displayName : "LibreOffice Modern"
@@ -327,7 +341,7 @@ Rectangle {
     ]
     implicitHeight: menubarHeight + ((standardToolbarVisible ? 1 : 0)
                      + (formattingToolbarVisible ? 1 : 0)
-                     + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
+                     + (trackChangesToolbarVisible ? 1 : 0)) * toolbarBandHeight
     color: LmTheme.surface
     function visibleToolbarItems(items) {
         const result = []
@@ -1726,7 +1740,7 @@ Rectangle {
                     : root.trackChangesToolbarVisible
                 visible: rowVisible
                 width: root.width
-                height: rowVisible ? root.bandHeight : 0
+                height: rowVisible ? root.toolbarBandHeight : 0
                 clip: true
                 readonly property bool overflowed: toolbarRow.width > width
                 Flickable {
@@ -1754,7 +1768,7 @@ Rectangle {
                         return result
                     }
                     Row {
-                        id: toolbarRow; spacing: 3; height: LmTheme.controlHeight
+                        id: toolbarRow; spacing: 3; height: root.toolbarControlHeight
                         anchors.verticalCenter: parent.verticalCenter
                         Repeater {
                             id: toolbarRepeater
@@ -1763,15 +1777,16 @@ Rectangle {
                                 required property var modelData
                                 property var entry: modelData
                                 readonly property bool clipped: bar.itemClipped(this)
-                                height: LmTheme.controlHeight
+                                height: root.toolbarControlHeight
                                 sourceComponent: entry.separator ? separator
                                     : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
                                     : entry.uno === ".uno:Color" ? colorSelector : tool
-                                Component { id: separator; Rectangle { visible: !parent.clipped; width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
+                                Component { id: separator; Rectangle { visible: !parent.clipped; width: 8; height: root.toolbarControlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
                                 Component {
                                     id: fontSelector
                                     LmFontSelector {
                                         platformPalette: root.platformPalette
+                                        platformFont: root.platformCompactToolbars
                                         readonly property var entry: parent.entry
                                         visible: !parent.clipped
                                         pointSize: entry.uno === ".uno:FontHeight"
@@ -1781,7 +1796,7 @@ Rectangle {
                                         width: paragraphStyle ? root.paragraphStyleSelectorWidth
                                             : pointSize ? root.fontSizeSelectorWidth
                                             : root.fontFamilySelectorWidth
-                                        height: LmTheme.controlHeight
+                                        height: root.toolbarControlHeight
                                         onCompleted: root.formattingCompleted()
                                     }
                                 }
@@ -1827,9 +1842,9 @@ Rectangle {
                                         // width while keeping its 30 px control minimum.
                                         implicitWidth: Math.max(
                                             primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
-                                            LmTheme.controlHeight + (root.compactStandardControls
+                                            LmTheme.controlHeight + (root.platformCompactToolbars
                                                 && toolbarBand.index === 0 ? 0 : 10))
-                                        implicitHeight: LmTheme.controlHeight
+                                        implicitHeight: root.toolbarControlHeight
                                         width: implicitWidth
                                         height: implicitHeight
                                         visible: !parent.clipped
@@ -1918,7 +1933,7 @@ Rectangle {
                         : "classicTrackChangesOverflow"
                     z: 2
                     anchors.right: parent.right; anchors.top: parent.top
-                    width: LmTheme.controlHeight; height: LmTheme.controlHeight
+                    width: LmTheme.controlHeight; height: root.toolbarControlHeight
                     visible: toolbarBand.overflowed
                     readonly property bool overflowMenuOpen: referenceMenu.visible && root.menuAnchor === overflowButton
                     readonly property string overflowMenuTitle: root.menuTitle

@@ -7,7 +7,9 @@ ComboBox {
     property bool platformPalette: false
     implicitHeight: LmTheme.controlHeight
     implicitWidth: 180
-    font.pixelSize: LmTheme.bodySize
+    property bool platformFont: false
+    property int fontPixelSize: LmTheme.bodySize
+    font: platformFont ? Application.font : Qt.font({ pixelSize: fontPixelSize })
     leftPadding: LmTheme.controlPadding
     rightPadding: LmTheme.controlPadding + LmTheme.iconSize + LmTheme.spacing
     Accessible.name: accessibleLabel

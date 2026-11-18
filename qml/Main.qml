@@ -1626,7 +1626,7 @@ LmApplicationWindow {
             color: root.classicFrameFace
             platformPalette: root.classicPlatformPalette
             platformMenubarFont: !root.designMode && LmTheme.skin === 0
-            compactStandardControls: root.classicDesktopPresentation && LmTheme.density === 0
+            platformCompactToolbars: root.classicDesktopPresentation && LmTheme.density === 0
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)

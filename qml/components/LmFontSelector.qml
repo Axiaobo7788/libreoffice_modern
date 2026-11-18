@@ -23,7 +23,7 @@ LmFontPicker {
     // Point presets: official FontList::aStdSizeAry, in points (not decipoints).
     model: paragraphStyle ? documentSession.paragraphStyles : pointSize ? [6,7,8,9,10,10.5,11,12,13,14,15,16,18,20,21,22,24,26,28,32,36,40,42,44,48,54,60,66,72,80,88,96] : documentSession.fontFamilies
     currentIndex: -1
-    font.pixelSize: LmTheme.smallSize
+    fontPixelSize: LmTheme.smallSize
     rightPadding: LmTheme.controlPadding + 16
     Accessible.description: inputError
         ? (paragraphStyle ? qsTr("Choose an existing paragraph style. Creating styles is unavailable.") : pointSize ? qsTr("Enter 2–999.9 points, with at most one decimal.") : qsTr("Enter a font family name."))
@@ -86,7 +86,8 @@ LmFontPicker {
     delegate: ItemDelegate {
         required property var modelData
         width: root.width
-        implicitHeight: LmTheme.rowHeight
+        font: root.font
+        implicitHeight: Math.max(LmTheme.rowHeight, implicitContentHeight + LmTheme.spacing)
         text: root.displayValue(modelData)
         palette.text: LmTheme.text
         background: Rectangle { color: parent.highlighted ? LmTheme.selected : LmTheme.surface }

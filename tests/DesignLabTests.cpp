@@ -12,6 +12,7 @@
 #include <QDesktopServices>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFontMetricsF>
 #include <QImage>
 #include <QJSValue>
 #include <QJsonArray>
@@ -4675,22 +4676,22 @@ private slots:
     window->setProperty("layoutMode", 0);
     QTRY_COMPARE(document->documentTopMargin(), 0.0);
     QCOMPARE(document->documentToItem(QPointF(0, 0)).y(), 0.0);
-    QTRY_COMPARE(chrome->height(), 96.0);
+    QTRY_COMPARE(chrome->height(), 104.0);
     QCOMPARE(chrome->property("bandPadding").toInt(), 2);
     QCOMPARE(chrome->property("bandHeight").toInt(), 32);
     QCOMPARE(menubar->height(), 32.0);
-    QCOMPARE(standard->height(), 32.0);
-    QCOMPARE(format->height(), 32.0);
+    QCOMPARE(standard->height(), 36.0);
+    QCOMPARE(format->height(), 36.0);
     QTRY_COMPARE(menubar->mapToScene(QPointF()).y(), 0.0);
-    QCOMPARE(canvas->mapToScene(QPointF()).y(), 96.0);
+    QCOMPARE(canvas->mapToScene(QPointF()).y(), 104.0);
     QTRY_COMPARE(ruler->height(), 26.0); // The ruler follows its own font and insets.
-    QCOMPARE(document->mapToScene(QPointF()).y(), 122.0);
+    QCOMPARE(document->mapToScene(QPointF()).y(), 130.0);
 
     for (auto *bar : {standard, format}) {
       for (auto *loader : toolbarEntries(bar)) {
         auto *item = loader->property("item").value<QQuickItem *>();
         QVERIFY(item);
-        QCOMPARE(item->height(), 30.0);
+        QCOMPARE(item->height(), 32.0);
         const auto top = item->mapToItem(bar, QPointF()).y();
         QVERIFY(top >= 0.0 && top + item->height() <= bar->height());
       }
@@ -4699,12 +4700,22 @@ private slots:
     auto *font = findItem("classic-reference-.uno:CharFontName", format);
     auto *size = findItem("classic-reference-.uno:FontHeight", format);
     QVERIFY(style && font && size);
-    QCOMPARE(chrome->property("paragraphStyleSelectorWidth").toInt(), 194);
-    QCOMPARE(chrome->property("fontFamilySelectorWidth").toInt(), 214);
-    QCOMPARE(chrome->property("fontSizeSelectorWidth").toInt(), 89);
-    QCOMPARE(style->height(), 30.0);
-    QCOMPARE(font->height(), 30.0);
-    QCOMPARE(size->height(), 30.0);
+    const QFont platformFont = QGuiApplication::font();
+    const QFontMetricsF selectorMetrics(platformFont);
+    const auto verifySelector = [&](QQuickItem *selector, int minimum, int characters) {
+      const auto width = qMax(qreal(minimum),
+                              std::ceil(selectorMetrics.averageCharWidth() * characters) + 32.0);
+      QCOMPARE(selector->width(), width);
+      QCOMPARE(selector->height(), 32.0);
+      auto *editor = selector->property("contentItem").value<QQuickItem *>();
+      QVERIFY(editor);
+      const QFont editorFont = editor->property("font").value<QFont>();
+      QCOMPARE(editorFont.pixelSize(), platformFont.pixelSize());
+      QCOMPARE(editorFont.pointSizeF(), platformFont.pointSizeF());
+    };
+    verifySelector(style, 194, 21);
+    verifySelector(font, 214, 23);
+    verifySelector(size, 89, 8);
     QCOMPARE(style->width(), 194.0);
     QCOMPARE(font->width(), 214.0);
     QCOMPARE(size->width(), 89.0);
