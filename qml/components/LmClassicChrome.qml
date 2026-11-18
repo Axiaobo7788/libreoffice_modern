@@ -96,6 +96,15 @@ Rectangle {
         qsTranslate("LibreOfficeClassicMenus", "Window"),
         qsTranslate("LibreOfficeClassicMenus", "Help")
     ]
+    component ClassicViewportEntry: ItemDelegate {
+        id: viewportEntry
+        // Qt Quick's accessible state checks item opacity and window bounds,
+        // but not the enclosing ListView's clip. Keep the entry in the model
+        // and report it as non-showing until it intersects the viewport.
+        readonly property ListView viewport: ListView.view
+        opacity: !viewport || (y + height > viewport.contentY
+                               && y < viewport.contentY + viewport.height) ? 1 : 0
+    }
     component ClassicMenuRow: RowLayout {
         id: menuRow
         required property string entryIdentity
@@ -876,14 +885,21 @@ Rectangle {
             result.pop()
         return result
     }
-    function handleMenuBoundaryKey(list, event) {
-        if (event.key !== Qt.Key_Home && event.key !== Qt.Key_End)
+    function handleMenuNavigationKey(list, event) {
+        const boundary = event.key === Qt.Key_Home || event.key === Qt.Key_End
+        const arrow = event.key === Qt.Key_Up || event.key === Qt.Key_Down
+        // The bounded desktop scroll path follows Writer's non-wrapping
+        // traversal. Other menus retain their existing arrow navigation.
+        if (!boundary && !(arrow && currentMenuIsDesktopMenubarRoot
+                           && list.contentHeight > list.height))
             return
         event.accepted = true
-        const last = event.key === Qt.Key_End
         const items = list.model
-        for (let offset = 0; offset < items.length; ++offset) {
-            const index = last ? items.length - offset - 1 : offset
+        const direction = event.key === Qt.Key_End || event.key === Qt.Key_Up ? -1 : 1
+        const start = boundary || list.currentIndex < 0
+            ? (direction < 0 ? items.length - 1 : 0)
+            : list.currentIndex + direction
+        for (let index = start; index >= 0 && index < items.length; index += direction) {
             const entry = items[index]
             const command = entry.registryId ? commandRegistry.get(entry.registryId) : null
             if (entry.separator || !(entry.children
@@ -2054,15 +2070,22 @@ Rectangle {
                         event.accepted = true
                     }
                 }
-                Keys.onPressed: event => root.handleMenuBoundaryKey(menuList, event)
-                ScrollBar.vertical: ScrollBar {}
-                delegate: ItemDelegate {
+                Keys.onPressed: event => root.handleMenuNavigationKey(menuList, event)
+                ScrollBar.vertical: ScrollBar {
+                    id: rootMenuScrollbar
+                    readonly property bool occupiesGutter:
+                        root.currentMenuIsDesktopMenubarRoot && size < 1
+                    policy: occupiesGutter ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+                }
+                delegate: ClassicViewportEntry {
                     id: rootMenuEntry
                     required property var modelData
                     readonly property string entryIdentity: modelData.menuId
                         || modelData.registryId || modelData.uno
                     objectName: "classic-menu-entry-" + entryIdentity
-                    width: menuList.width; height: modelData.separator ? 8 : LmTheme.rowHeight
+                    width: menuList.width - (rootMenuScrollbar.occupiesGutter
+                                             ? rootMenuScrollbar.width : 0)
+                    height: modelData.separator ? 8 : LmTheme.rowHeight
                     leftPadding: 0
                     rightPadding: 0
                     readonly property QtObject command: modelData.registryId ? commandRegistry.get(modelData.registryId) : null
@@ -2303,7 +2326,7 @@ Rectangle {
                 clip: true
                 model: root.currentItems
                 reuseItems: true
-                Keys.onPressed: event => root.handleMenuBoundaryKey(cascadeList, event)
+                Keys.onPressed: event => root.handleMenuNavigationKey(cascadeList, event)
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onEscapePressed: event => {
                     if (root.cascadeAncestors.length > 0) {
@@ -2340,7 +2363,7 @@ Rectangle {
                         event.accepted = true
                     }
                 }
-                delegate: ItemDelegate {
+                delegate: ClassicViewportEntry {
                     id: cascadeMenuEntry
                     required property var modelData
                     readonly property string entryIdentity: modelData.menuId
@@ -2596,7 +2619,7 @@ Rectangle {
                 clip: true
                 model: root.nestedCascadeItems
                 reuseItems: true
-                Keys.onPressed: event => root.handleMenuBoundaryKey(nestedCascadeList, event)
+                Keys.onPressed: event => root.handleMenuNavigationKey(nestedCascadeList, event)
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onEscapePressed: event => {
                     if (root.nestedCascadeAncestors.length > 0) {
@@ -2636,7 +2659,7 @@ Rectangle {
                         event.accepted = true
                     }
                 }
-                delegate: ItemDelegate {
+                delegate: ClassicViewportEntry {
                     id: nestedMenuEntry
                     required property var modelData
                     readonly property string entryIdentity: modelData.menuId

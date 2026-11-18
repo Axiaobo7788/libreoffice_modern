@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QJSValue>
 #include <QLibraryInfo>
+#include <QPointer>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -383,6 +384,50 @@ private slots:
 #else
     QSKIP("Process termination fixture requires a supported platform adapter");
 #endif
+  }
+  void classicMenuViewportAccessibility() {
+    const QSize previousSize = window->size();
+    window->resize(1280, 820);
+    auto cleanup = qScopeGuard([&] {
+      if (auto *popup = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(popup, "close");
+      window->resize(previousSize);
+    });
+    click("classic-menu-0");
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    const auto activeEntry = [&] {
+      return list->property("currentItem").value<QQuickItem *>();
+    };
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_VERIFY(activeEntry());
+    const QPointer<QQuickItem> first = activeEntry();
+    auto *firstAccessible = QAccessible::queryAccessibleInterface(first);
+    QVERIFY(firstAccessible);
+    QCOMPARE(firstAccessible->text(QAccessible::Name), QString("New"));
+    QTRY_VERIFY(!firstAccessible->state().invisible);
+
+    QTest::keyClick(window, Qt::Key_End);
+    QTRY_VERIFY(activeEntry() &&
+                activeEntry()->objectName() == "classic-menu-entry-.uno:Quit");
+    const QPointer<QQuickItem> last = activeEntry();
+    auto *lastAccessible = QAccessible::queryAccessibleInterface(last);
+    QVERIFY(lastAccessible);
+    QTRY_VERIFY(!lastAccessible->state().invisible);
+    QVERIFY(first);
+    QTRY_VERIFY(firstAccessible->state().invisible);
+
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_VERIFY(activeEntry() && activeEntry() != last && activeEntry()->isEnabled());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(activeEntry(), last.data());
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_COMPARE(activeEntry(), first.data());
+    QTRY_VERIFY(!firstAccessible->state().invisible);
+    QVERIFY(last);
+    QTRY_VERIFY(lastAccessible->state().invisible);
   }
   void classicExitWorkflow() {
     const QSize windowSize = window->size();
