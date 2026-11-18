@@ -28,6 +28,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QScopeGuard>
 #include <QWheelEvent>
 #include <QTemporaryDir>
@@ -5682,6 +5683,10 @@ private slots:
     QTest::keyClick(window, Qt::Key_J,
                     Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    // QWindow visibility changes before Wayland applies the new surface size.
+    // Leave fullscreen only after that configure has reached the Qt window.
+    QVERIFY(window->screen());
+    QTRY_COMPARE(window->size(), window->screen()->size());
     QTRY_COMPARE(QGuiApplication::focusWindow(),
                  static_cast<QWindow *>(window));
     QVERIFY(!window->grabWindow().isNull());
