@@ -10473,34 +10473,64 @@ private slots:
     auto *action=commands->get("writer.insertReference");QVERIFY(action && action->uno==".uno:InsertReferenceField" && !action->checkable && !action->requiresValue);
     QTRY_VERIFY(action->enabled && session->referenceInsertionAvailable());
     auto *button=findItem("tool-writer.insertReference");QVERIFY(button && button->isEnabled());
-    auto *bar=findItem("classicStandardToolbar");QVERIFY(bar);
-    for(int i=0;i<50 && (button->mapToScene(QPointF()).x()<0 || button->mapToScene(QPointF(button->width(),0)).x()>window->width());++i){
-      const auto scene=bar->mapToScene(QPointF(bar->width()/2,bar->height()/2));
-      const int direction=button->mapToScene(QPointF()).x()<0?120:-120;
-      QWheelEvent wheel(scene,window->mapToGlobal(scene.toPoint()),QPoint(),QPoint(direction,0),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-      QGuiApplication::sendEvent(window,&wheel);QTRY_VERIFY(!bar->property("moving").toBool());
-    }
-    QVERIFY(button->mapToScene(QPointF()).x()>=0 && button->mapToScene(QPointF(button->width(),0)).x()<=window->width());
-    auto *accessible=QAccessible::queryAccessibleInterface(button);QVERIFY(accessible);
-    QCOMPARE(accessible->text(QAccessible::Name),QString("Cross-reference..."));
-    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
     const auto openInsert=[&]{
       if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
       else{pressRenderedButton(findItem("classicCollapsedMenu"));QQuickItem *insert=nullptr;
         QTRY_VERIFY((insert=findItem("classic-menu-entry-.uno:InsertMenu")) && insert->isVisible());pressRenderedButton(insert);}
     };
-    capture("classic-reference-control-"+mode);const auto triggerCount=triggered.size();
-    if(activation==0)pressRenderedButton(button);
-    else{
-      openInsert();auto *list=findItem("classicMenuEntries");QVERIFY(list);QQuickItem *entry=nullptr;
-      for(int i=0;i<list->property("count").toInt() && !entry;++i){list->setProperty("currentIndex",i);QCoreApplication::processEvents();auto *candidate=list->property("currentItem").value<QQuickItem *>();if(candidate && candidate->objectName()=="classic-menu-entry-writer.insertReference")entry=candidate;}
-      QVERIFY(entry && entry->isEnabled());auto *entryAccessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(entryAccessible && !entryAccessible->state().disabled);
-      list->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);
+    const auto referenceRow = [&](QQuickItem *list, QQuickItem *&entry) {
+      QVERIFY(list);
+      for (int index = 0; index < list->property("count").toInt() && !entry;
+           ++index) {
+        list->setProperty("currentIndex", index);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate &&
+            candidate->objectName() == "classic-menu-entry-writer.insertReference")
+          entry = candidate;
+      }
+      QTRY_VERIFY(entry && entry->isVisible() && entry->isEnabled());
+      auto *rowAccessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(rowAccessible && !rowAccessible->state().disabled);
+    };
+    const auto triggerCount = triggered.size();
+    if (activation == 0) {
+      // Compact Standard has a direct click target at this width.
+      QTRY_VERIFY(button->isVisible());
+      auto *buttonAccessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(buttonAccessible && !buttonAccessible->state().invisible &&
+              !buttonAccessible->state().disabled &&
+              !buttonAccessible->state().checkable);
+      QCOMPARE(buttonAccessible->text(QAccessible::Name),
+               QString("Cross-reference..."));
+      capture("classic-reference-control-"+mode);
+      pressRenderedButton(button);
+    } else {
+      // The same action is clipped at Standard density. Check its actual
+      // overflow representation before independently exercising Insert.
+      auto *overflow = findItem("classicStandardOverflow");
+      QTRY_VERIFY(overflow && overflow->isVisible() && !button->isVisible());
+      pressRenderedButton(overflow);
+      QTRY_VERIFY(overflow->property("overflowMenuOpen").toBool());
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      referenceRow(list, entry);
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!overflow->property("overflowMenuOpen").toBool());
+
+      openInsert();
+      QTRY_VERIFY((list = findItem("classicMenuEntries")) && list->isVisible());
+      entry = nullptr;
+      referenceRow(list, entry);
+      capture("classic-reference-control-"+mode);
+      list->forceActiveFocus();
+      QTRY_VERIFY(list->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
     }
     auto *dialog=window->findChild<QObject *>("referenceInsertionDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
     QCOMPARE(triggered.size(),triggerCount+1);QCOMPARE(triggered.last()[0].toString(),QString("writer.insertReference"));
     auto *field=findItem("referenceInsertionTarget");QVERIFY(field);QTRY_VERIFY(field->hasActiveFocus());
-    accessible=QAccessible::queryAccessibleInterface(field);QVERIFY(accessible && accessible->state().focused);
+    auto *accessible=QAccessible::queryAccessibleInterface(field);QVERIFY(accessible && accessible->state().focused);
     QCOMPARE(accessible->text(QAccessible::Name),QString("Cross-reference bookmark"));
     QGuiApplication::clipboard()->setText(name);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(field->property("text").toString(),name);
     capture("classic-reference-dialog-"+mode);const auto count=finished.size();QTest::keyClick(window,Qt::Key_Return);
