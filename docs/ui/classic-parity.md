@@ -4475,6 +4475,48 @@ The earlier design-lab keyboard failure arose before opening Insert, at the assu
 Standard-density toolbar item also had to fit. The current test verifies its rendered overflow row,
 the Insert activation and the independent direct Compact button. Save As remains qualified separately.
 
+### Classic shell Pass 1 machine checkpoint
+
+Exact source `b8ef2ae9750e4d8cbbdec8eeb9d07def19706726` matches ruler surrounds to the guarded Qt workspace. The horizontal ruler
+uses the measured digit ink and the source allocation for two edge insets, two label offsets and the border.
+Owned native ruler-on/off comparisons give 26 px at the default font and 28 px at 15 pt. Modern
+gives 26 and 27 px. [VCL ruler sizing](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svtools/source/control/ruler.cxx#L226-L241).
+
+Compact production toolbar rows allocate the largest field height and separate band insets. The
+editable selector and delegate get the same startup font. At default and 15 pt the fields are
+respectively 32/39 px, with bands of 36/43 px, matching the measured KF6 scene. Real mouse use
+selects 16 pt, verifies native Undo and then restores the state. Controlled document bytes stay
+identical. A larger selector frame without a visible font change was rejected and retained.
+[VCL ToolBox field minimum](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L1348-L1435).
+
+The shared Letter fixture yields equal paper width of 819 logical px and page-top positions
+KF6 144, GTK3 145 and Modern 146 at 100%. Modern previously measured y=134 in the same
+desktop layout. The default 2 px difference matches the measured menubar allocation.
+With 15 pt the primary KF6 and Modern tops are 170 and 165. Their menubar and ruler allocations
+account for that remaining 5 px. Bundles use the
+existing comparison script and live under `.local/classic-vertical-ruler-preflight/golden-primary-shell-pass-comparison/`
+and `.local/classic-vertical-ruler-preflight/secondary-gtk3-shell-pass-comparison/`. The full
+exact evidence index is `.local/classic-vertical-ruler-preflight/classic-shell-pass-accepted-verification.json`.
+
+The tested production shell has no development controls. Shared layout retains pinned command identities.
+Direct ordinary Formatting coverage and Sidebar/scrollbar widths still differ. Native
+hover, pressed and disabled rasterization is backend-specific. Live font reload and some
+state styling remain refinement items. Classic and Writer remain PARTIAL with Human visual review
+deferred. In the 1280 px scene the follow-up compact allocation exposes the existing Unordered
+List and Ordered List actions. Outline Format stays disabled. A real mouse action changed the
+published checked state, enabled native Undo, and restored the state without a write to the fixture.
+The known Save As picker qualification remains separate.
+
+An earlier grouped run passed its table-cell-background Qt Test and then failed cleanup because the
+launcher misrecorded the private KWin executable. Scoped recovery and independent PID verification
+are preserved. The grouped gate records the exit of every registered private compositor.
+The registered full run initially passed 35 of 37 tests. Alongside the existing Save As issue,
+Design Safety inherited a read-only document after the intentional crash and the Design Lab spacing
+case assumed the old viewport always needed displacement. The test-only harness revision
+`08ab5c9402424f7fa13ebb5764b875dcb63b9e36` uses a distinct writable fixture and measures the actual clipped toolbar bounds.
+It preserves the original assertions and captures complete corrected Design Safety and affected
+DPR 1/2 workflows separately. This combination leaves the known Save As gate open.
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示

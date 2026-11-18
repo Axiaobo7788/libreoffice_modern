@@ -15,3 +15,12 @@ formatting selectors. The shell enables this pairing only when it matches the se
 and preserves legibility for the retained text and arrow roles. The editable field and arrow keep
 distinct allocations. The [Classic reference family](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)
 records the evidence for the structure, VCL sizing, backend and theme.
+
+Compact Classic production uses the application startup font to allocate its two default toolbar
+bands. The tallest selector sets the content height and the band adds separate vertical insets.
+The selector and its editable value use the same font. Larger fonts can move later commands into
+More commands while keeping their order and target size. Design Lab and the other layout, skin
+and density combinations retain their own sizing. The horizontal ruler sizes the numeral face
+separately from toolbar controls, and shares the workspace palette with the page surroundings.
+[The KDE machine checkpoint](classic-parity.md#classic-shell-pass-1-machine-checkpoint) records the
+default and 15 pt scenes with the same physical capture, logical client geometry and paper size.

@@ -251,10 +251,10 @@ ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hy
 Breaks 与高级 hyphenation 继续 PARTIAL；Tabs 因 product readback 稳定回到 1.50in default 而 PARKED，
 不发布焦点/时序启发式。下一 READY 以 STATE 的 visible Text Flow Breaks preflight 为准。
 
-Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 Pass 1 为 **IN PROGRESS**。
-窗口色、格式选择器分区、Writer 页外透明合成和原生 workspace 色已有私有生产证据。Compact Standard 缩小按钮后恢复四个可见入口，其中 Line 仍禁用。启动菜单字体和按需横向滚动条已有私有生产证据。工具栏及标尺逻辑高度与页顶位置仍待收敛。现有 GTK3
-同尺寸对照是次参考。同版本 KF6/Qt6 Breeze Light 的签名运行证据已建立正常态主参考。结构、VCL 布局、平台和主题差异见
-[Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
+Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 Pass 1 的 KDE 黄金场景机器验证完成。
+窗口和工作区色、菜单字体、标尺与工具栏分配和真实字号／滚动操作已有生产证据。GTK3 作为独立次参考，
+同一显式 Letter ODT 的页宽一致。普通 Formatting 入口密度、Sidebar 分配、特定状态画法与最终视觉验收仍 PARTIAL。
+结构、VCL 布局、平台和主题差异见 [Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

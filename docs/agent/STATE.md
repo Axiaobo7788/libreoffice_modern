@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-18**。
+状态日期：**2026-11-19**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,19 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `60562b1d9e3030de9a7d71f24961a3bf0ef47ff9`
-REMAINDER_AUDIT_SOURCE: `60562b1d9e3030de9a7d71f24961a3bf0ef47ff9`
+CURRENT_CHECKPOINT_SOURCE: `08ab5c9402424f7fa13ebb5764b875dcb63b9e36`
+REMAINDER_AUDIT_SOURCE: `08ab5c9402424f7fa13ebb5764b875dcb63b9e36`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Source & Platform-aware Visual Convergence Pass 1 (PARTIAL)`
-NEXT_READY: `Connect the Classic ruler surrounds to the already guarded workspace face. The same-machine preflight matched KF6 pixels and preserved the paper geometry. Compare the native 26/28 px font-dependent allocation separately before changing the ruler dimensions.`
-VALIDATION_STATUS: `60562b1 精确构建。生产鼠标缩放/拖动/缩回与 15 pt 菜单通过，DPR1/DPR2 20/20 与 20/20，Shared Core 11/11。非 native 注册 CTest 36/37，唯一原有 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0。Native Fcitx、宿主零干扰和最终 Human 视觉验收未验证。`
-CI_SOURCE: `fe201cbc22ac92ce92a1e8764c3ccdcd9c70665f`
+CURRENT_PRODUCT_BATCH: `Classic direct paragraph tools follow-up (READY)`
+NEXT_READY: `Restore direct access to the existing Line Spacing control in 1280 px Compact Formatting by packing adjacent official items at the density minimum. Keep selector widths, split controls and command order. Check native spacing, Undo and keyboard overflow at both DPRs.`
+VALIDATION_STATUS: `b8ef2ae 精确构建。两档 DPR 定向 21/21 与 21/21，Shared Core 11/11，Writer Formatting 161/161。非 native 原始 CTest 35/37。仅测试提交 08ab5c9 复测 DesignSafety 14/14、双 DPR 受影响 Design Lab 各 15/15，综合证据余一项已知 Save As。原始 Design Lab 222/224，946 PNG，QML engine warnings 0。相同 Letter ODT 的 KF6/GTK3/Qt 页顶为 144/145/146 px；大字号、原生 Undo、滚动拖动有生产证据。Native Fcitx 和最终 Human 视觉验收未运行。`
+CI_SOURCE: `6d4e611d3a0f718e5aeef553e785db7cd757b2f1`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`60562b1d9e3030de9a7d71f24961a3bf0ef47ff9`
+最新验证应用 source：`b8ef2ae9750e4d8cbbdec8eeb9d07def19706726`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/classic-font-and-scroll-verification.json`。同目录
-`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
+最新验证记录：`.local/classic-vertical-ruler-preflight/classic-shell-pass-accepted-verification.json`。同目录
+`classic-font-and-scroll-verification.json`、`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
 字号/Undo、主题与前一完整回归。
 此前页码入口的证据仍在同目录 `page-number-status-verification.json`。同目录
 `word-count-status-verification.json` 保留字数与早读负证据，`quit-accelerator-verification.json`
@@ -140,9 +140,26 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 当前精确生产证据确认系统 15 pt 菜单字体、100→200→100% 缩放与实际水平拖动。先前字体只改变按钮
   高度、滚动条绑定循环及进程内字体热刷新失败均留档。运行中字体重载尚未验证，恢复条件是受支持的
   Qt 通知有独立实证。
-- 原 ODT 未指定纸型。显式 Letter 和 A4 同机实测页宽分别为 819/819 和 796/797 px。页顶仍相差
-  10 px，横向差距与 Sidebar 及垂直滚动条占用一致。继续验证标尺工作区底色和实际高度分配。
-  Save As 仍为 HUMAN，Print / Page Style 保留原失败，整体 PARTIAL，routine Reviewer 为 REVIEW_DEFERRED。
+- 原 ODT 未指定纸型。显式 Letter 和 A4 同机实测页宽分别为 819/819 和 796/797 px。
+  先前 10 px 页顶差距在确定标尺和两工具栏高度后缩到 2 px。横向差距与 Sidebar 和垂直滚动条占用一致。
+- `b4124be` 与 `a7d2482` 给两标尺沿用工作区色，以真实数字字形和 VCL 留白计算横标尺。
+  `b3455a2` 独立分配菜单及两工具栏高度，并让编辑中的字号、字体和样式值跟随 Qt 启动字体。
+  15 pt 实图用字号选择、native Undo 与未更改 ODT 验证。初次测试在三级菜单委托生成前读到空值，
+  保留了失败和实体窗口证据，等待实际委托后无回归。
+- 当前 Pass 1 的 KDE 黄金场景机器验证闭合。GTK3 是独立次参考。仍有直接入口密度、边栏和滚动条
+  分配、特定状态画法与最终视觉验收。Compact Formatting 已恢复项目符号和编号直接入口，并以实图验证原生
+  checked 和 Undo。下一项是常用段落缩进和行距入口的可达性。Save As 仍为 HUMAN，Print / Page Style 保留原失败，
+  整体 PARTIAL，routine Reviewer 为 REVIEW_DEFERRED。
+- 隔离运行的旧启动器误记录 KWin 的短暂解释器身份，异常后确认一个私有进程仍在运行，已按 PIDFD 单独回收。
+  新启动器等待真实可执行文件并明确记录仍活着的直接子进程。独立复核确认本轮注册测试的全部 17 个私有 KWin
+  已停止。原始失败及恢复记录保留，未接触宿主 D-Bus、Fcitx 或活动窗口。
+- 本机完整注册运行先复现两个额外测试问题。由刻意终止 helper 后复用的文档进入只读，
+  列表控件准确反映原生权限。测试独立打开受控可写副本，维持所有原断言。段落间距的
+  测试也改用实际工具栏可视宽度，仍验证必要平移、真实可见、鼠标与键盘操作。
+  原始运行记录和测试身份分开保存，原生文档锁从未删除。
+- 同宽 KDE 参考与生产截图已确认行距入口的差异。1280 px Compact Formatting 中，现有
+  Line Spacing 的位置会被工具栏裁剪。相邻对齐按钮在当前 Qt 中步进 35 px，KF6 中为 25 px。
+  优先收紧多出的项目间隙和普通图标横向留白，保留密度最小点击目标。窄窗继续通过现有溢出入口验证。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -154,7 +171,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `fe201cbc22ac92ce92a1e8764c3ccdcd9c70665f` |
+| origin/main | `6d4e611d3a0f718e5aeef553e785db7cd757b2f1` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
