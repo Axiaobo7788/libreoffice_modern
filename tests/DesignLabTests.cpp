@@ -4856,19 +4856,28 @@ private slots:
     QVERIFY(!findItem("classic-menu-entry-writer.updateTableOfContents") ||
             !findItem("classic-menu-entry-writer.updateTableOfContents")
                  ->isVisible());
-    auto *paste = findItem("classic-menu-entry-edit.paste");
-    auto *pasteSpecial = findItem("classic-menu-entry-.uno:PasteSpecialMenu");
-    auto *comment = findItem("classic-menu-entry-writer.insertComment");
-    auto *pageStyle = findItem("classic-menu-entry-.uno:PageDialog");
-    QVERIFY(paste && paste->isVisible() && paste->isEnabled());
-    QVERIFY(pasteSpecial && pasteSpecial->isVisible() &&
-            pasteSpecial->isEnabled());
-    QVERIFY(comment && comment->isVisible() && comment->isEnabled());
+    // Once count reflects the new model, the virtual ListView can still need
+    // a layout pass to materialize later rows. Resolve each rendered row on
+    // every check and keep the exact enabled/disabled assertions.
+    QQuickItem *paste = nullptr;
+    QQuickItem *pasteSpecial = nullptr;
+    QQuickItem *comment = nullptr;
+    QQuickItem *pageStyle = nullptr;
+    QTRY_VERIFY((paste = findItem("classic-menu-entry-edit.paste", list)) &&
+                paste->isVisible() && paste->isEnabled());
+    QTRY_VERIFY((pasteSpecial = findItem(
+                     "classic-menu-entry-.uno:PasteSpecialMenu", list)) &&
+                pasteSpecial->isVisible() && pasteSpecial->isEnabled());
+    QTRY_VERIFY((comment = findItem(
+                     "classic-menu-entry-writer.insertComment", list)) &&
+                comment->isVisible() && comment->isEnabled());
     auto *commentAccessible = QAccessible::queryAccessibleInterface(comment);
     QVERIFY(commentAccessible && !commentAccessible->state().disabled);
     QCOMPARE(commentAccessible->text(QAccessible::Name),
              QString("Insert Comment"));
-    QVERIFY(pageStyle && pageStyle->isVisible() && !pageStyle->isEnabled());
+    QTRY_VERIFY((pageStyle = findItem(
+                     "classic-menu-entry-.uno:PageDialog", list)) &&
+                pageStyle->isVisible() && !pageStyle->isEnabled());
     auto *pageAccessible = QAccessible::queryAccessibleInterface(pageStyle);
     QVERIFY(pageAccessible && pageAccessible->state().disabled);
     QCOMPARE(pageAccessible->text(QAccessible::Name),
@@ -4897,12 +4906,14 @@ private slots:
     auto *cascadeContent =
         cascade->property("contentItem").value<QQuickItem *>();
     QVERIFY(cascadeContent);
-    auto *plain = findItem("classic-menu-entry-edit.pasteUnformatted",
-                           cascadeContent);
-    auto *generic = findItem("classic-menu-entry-edit.pasteSpecial",
-                             cascadeContent);
-    QTRY_VERIFY(plain && plain->isVisible() && plain->isEnabled());
-    QTRY_VERIFY(generic && generic->isVisible() && generic->isEnabled());
+    QQuickItem *plain = nullptr;
+    QQuickItem *generic = nullptr;
+    QTRY_VERIFY((plain = findItem("classic-menu-entry-edit.pasteUnformatted",
+                                 cascadeContent)) &&
+                plain->isVisible() && plain->isEnabled());
+    QTRY_VERIFY((generic = findItem("classic-menu-entry-edit.pasteSpecial",
+                                   cascadeContent)) &&
+                generic->isVisible() && generic->isEnabled());
     capture("classic-text-context-paste-special");
     // Hover follows the official non-focus-stealing path. Moving to an
     // ordinary parent row closes the child after the same menu delay.
