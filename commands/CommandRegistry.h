@@ -55,6 +55,7 @@ signals:
   void saveAsRequested();
   void saveCopyRequested();
   void exportPdfRequested();
+  void exportPdfOptionsRequested();
   void exportEpubRequested();
   void exportRequested();
   void pasteSpecialRequested();

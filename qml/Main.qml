@@ -72,7 +72,7 @@ LmApplicationWindow {
     readonly property bool epubExportOpen: epubExportDialog !== null && epubExportDialog.visible
     property QtObject genericExportDialog: null
     readonly property bool genericExportOpen: genericExportDialog !== null && genericExportDialog.visible
-    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen || root.genericExportOpen
+    readonly property bool portableExportOpen: root.pdfExportOpen || root.epubExportOpen || root.genericExportOpen || pdfOptionsPopup.visible
     property QtObject imageInsertionDialog: null
     readonly property bool imageInsertionOpen: imageInsertionDialog !== null && imageInsertionDialog.visible
     property QtObject documentInsertionDialog: null
@@ -786,13 +786,20 @@ LmApplicationWindow {
                          documentSession.title.toLowerCase().endsWith(".docx") ? "docx" : "odt",
                          documentSession.documentEpoch)
     }
-    function requestPdfExport() {
-        const command = commandRegistry.get("file.exportPdf")
+    function requestPdfExport(withOptions) {
+        const command = commandRegistry.get(withOptions ? "file.exportPdfOptions"
+                                                        : "file.exportPdf")
         if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
-        const target = documentSession.documentUrl.toString().replace(/\.(odt|docx)$/i, ".pdf")
         root.copyNoticeState = 0
         root.exportNoticeState = 0
-        openFilePicker(target, "pdf", documentSession.documentEpoch, true)
+        if (withOptions) {
+            pdfOptionsPopup.prepare(documentSession.documentEpoch,
+                                    documentSession.physicalPageCount)
+        } else {
+            const target = documentSession.documentUrl.toString()
+                .replace(/\.(odt|docx)$/i, ".pdf")
+            openFilePicker(target, "pdf", documentSession.documentEpoch, true)
+        }
     }
     function requestEpubExport() {
         const command = commandRegistry.get("file.exportEpub")
@@ -852,12 +859,19 @@ LmApplicationWindow {
                                                picker.acceptLabel)
         })
     }
-    function openFilePicker(target, format, epoch, pdf, copy, epub, genericExport) {
+    function openFilePicker(target, format, epoch, pdf, copy, epub, genericExport,
+                            pdfOptions) {
         if (root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || !documentSession.ready || epoch !== documentSession.documentEpoch) return
         // Qt 6.11's fallback caches a ComboBox index across opens even when
         // the public name-filter changes. Use a fresh public FileDialog and
         // put the current format first so displayed filter and proxy agree.
-        const picker = saveAsComponent.createObject(root, {initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf, saveCopyMode: copy === true, epubExportMode: epub === true, genericExportMode: genericExport === true})
+        const picker = saveAsComponent.createObject(root, {
+            initialFormat: format, requestEpoch: epoch, pdfExportMode: pdf,
+            saveCopyMode: copy === true, epubExportMode: epub === true,
+            genericExportMode: genericExport === true, pdfOptionsMode: !!pdfOptions,
+            pdfPageRange: pdfOptions ? pdfOptions.range : "",
+            pdfPageCount: pdfOptions ? pdfOptions.count : 0
+        })
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
         else if (epub === true) root.epubExportDialog = picker
@@ -924,6 +938,7 @@ LmApplicationWindow {
         function onSaveAsRequested() { root.requestSaveAs() }
         function onSaveCopyRequested() { root.requestSaveCopy() }
         function onExportPdfRequested() { root.requestPdfExport() }
+        function onExportPdfOptionsRequested() { root.requestPdfExport(true) }
         function onExportEpubRequested() { root.requestEpubExport() }
         function onExportRequested() { root.requestGenericExport() }
     }
@@ -1924,6 +1939,21 @@ LmApplicationWindow {
                 root.restoreSaveAsFocus()
             })
         }
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
+    }
+    LmPdfExportOptionsDialog {
+        id: pdfOptionsPopup
+        session: documentSession
+        onTargetRequested: (range, count, epoch) => Qt.callLater(function() {
+            if (!documentSession.ready || documentSession.documentEpoch !== epoch) {
+                root.restoreSaveAsFocus()
+                return
+            }
+            const target = documentSession.documentUrl.toString()
+                .replace(/\.(odt|docx)$/i, ".pdf")
+            root.openFilePicker(target, "pdf", epoch, true, false, false,
+                                false, {range: range, count: count})
+        })
         onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
     LmReplaceDialog {
@@ -4340,6 +4370,9 @@ LmApplicationWindow {
     Component { id: saveAsComponent; FileDialog {
         id: picker; objectName: pdfExportMode ? "pdfExportDialog" : epubExportMode ? "epubExportDialog" : genericExportMode ? "genericExportDialog" : saveCopyMode ? "saveCopyDialog" : "saveAsDialog"
         property bool pdfExportMode: false
+        property bool pdfOptionsMode: false
+        property string pdfPageRange: ""
+        property int pdfPageCount: 0
         property bool epubExportMode: false
         property bool genericExportMode: false
         property bool saveCopyMode: false
@@ -4350,7 +4383,7 @@ LmApplicationWindow {
         popupType: Popup.Item
         property double requestEpoch: -1
         property string initialFormat: "odt"
-        title: pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
+        title: pdfOptionsMode ? qsTr("Export as PDF") : pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
         fileMode: FileDialog.SaveFile
         nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : genericExportMode ? [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
@@ -4368,7 +4401,13 @@ LmApplicationWindow {
                 else if (format === "epub") documentSession.exportEpub(selectedFile, requestEpoch)
                 else root.protectionError = qsTr("The selected export format is not available.")
             }
-            else if (pdfExportMode) documentSession.exportPdf(selectedFile, requestEpoch)
+            else if (pdfExportMode) {
+                if (pdfOptionsMode && pdfPageCount !== 0)
+                    documentSession.exportPdfPages(selectedFile, pdfPageRange,
+                                                   pdfPageCount, requestEpoch)
+                else
+                    documentSession.exportPdf(selectedFile, requestEpoch)
+            }
             else if (epubExportMode) documentSession.exportEpub(selectedFile, requestEpoch)
             else if (saveCopyMode) documentSession.saveCopy(selectedFile, requestEpoch)
             else if (format === "docx") {

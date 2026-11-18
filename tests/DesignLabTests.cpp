@@ -14368,8 +14368,8 @@ private slots:
     session->open(url);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(!session->dirty());
     selection.clear();commands->trigger("edit.selectAll");session->requestSelection();QTRY_VERIFY(!selection.isEmpty());
     QCOMPARE(selection.last()[0].toString().trimmed(),QString("PDF export 中文\nSecond line Later edit"));capture("classic-pdf-export-editable-reopened");
-    // Palette and official nested menu use this Registry identity; the full
-    // export-options command remains an explicitly disabled reference.
+    // Palette and official nested menu use the direct Registry identity,
+    // separate from the options entry.
     document->forceActiveFocus();QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
     auto *search=findItem("paletteSearch");QTRY_VERIFY(search && search->hasActiveFocus());
     QGuiApplication::clipboard()->setText("Export Directly as PDF");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTest::keyClick(window,Qt::Key_Return);
@@ -14387,7 +14387,9 @@ private slots:
     QVERIFY(exportIndex>=0);QVERIFY(QMetaObject::invokeMethod(entries,"positionViewAtIndex",Q_ARG(int,exportIndex),Q_ARG(int,0)));
     QQuickItem *submenu=nullptr;QTRY_VERIFY((submenu=findItem("classic-menu-entry-.uno:ExportAsMenu")) && submenu->isVisible());pressRenderedButton(submenu);
     QQuickItem *entry=nullptr;QTRY_VERIFY((entry=findItem("classic-menu-entry-file.exportPdf")) && entry->isVisible());
-    QVERIFY(!findItem("classic-menu-entry-.uno:ExportToPDF")->isEnabled());capture("classic-pdf-export-official-menu");pressRenderedButton(entry);
+    auto *options = findItem("classic-menu-entry-file.exportPdfOptions");
+    QVERIFY(options && options->isEnabled());
+    capture("classic-pdf-export-official-menu");pressRenderedButton(entry);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
     const auto epoch=session->documentEpoch();session->open(url);QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->documentEpoch()!=epoch);QTRY_VERIFY(!picker || !picker->property("visible").toBool());QCOMPARE(exported.size(),3);
@@ -14415,6 +14417,126 @@ private slots:
     }
     session->close();QTRY_VERIFY(!session->ready());QVERIFY(!action->enabled);QTRY_VERIFY(currentPicker()==nullptr);
     QTRY_COMPARE(window->findChildren<QObject *>("pdfExportDialog").size(),0);
+  }
+
+  void classicPdfPageOptionsWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->resize(1440, 900);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = QUrl::fromLocalFile(temporary.path() + "/PDF page range source.odt");
+    QVERIFY(QFile::copy(dir.filePath("readonly pdf page range.odt"), source.toLocalFile()));
+    session->open(source);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->physicalPageCount(), 3);
+    QVERIFY(session->readOnly());
+    const auto epoch = session->documentEpoch();
+    QSignalSpy exported(session.get(), &lm::DocumentSession::exportedPdf);
+    auto *options = window->findChild<QObject *>("pdfExportOptionsDialog");
+    auto *document = findItem("documentView");
+    QVERIFY(options && document);
+    const auto picker = [&] {
+      return window->property("pdfExportDialog").value<QObject *>();
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed()) capture("pdf-page-options-failure");
+      if (auto *target = picker()) QMetaObject::invokeMethod(target, "close");
+      QMetaObject::invokeMethod(options, "close");
+      session->close(true);
+    });
+
+    pressRenderedButton(findItem("classic-menu-0"));
+    auto *chrome = findItem("classicChrome");
+    auto *entries = findItem("classicMenuEntries");
+    QVERIFY(chrome && entries);
+    const auto menus = chrome->property("menus").value<QJSValue>().toVariant().toList();
+    QVERIFY(!menus.isEmpty());
+    const auto rows = menus.first().toMap()["children"].toList();
+    int exportIndex = -1;
+    for (int i = 0; i < rows.size(); ++i)
+      if (rows[i].toMap()["uno"].toString() == ".uno:ExportAsMenu")
+        exportIndex = i;
+    QVERIFY(exportIndex >= 0);
+    QVERIFY(QMetaObject::invokeMethod(entries, "positionViewAtIndex",
+                                      Q_ARG(int, exportIndex), Q_ARG(int, 0)));
+    QQuickItem *submenu = nullptr;
+    QTRY_VERIFY((submenu = findItem("classic-menu-entry-.uno:ExportAsMenu")) &&
+                submenu->isVisible());
+    pressRenderedButton(submenu);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-file.exportPdfOptions")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY(options->property("visible").toBool());
+    QCOMPARE(options->property("title").toString(), QString("PDF Options"));
+
+    auto *all = findItem("pdfExportAllPages");
+    auto *pages = findItem("pdfExportSelectedPages");
+    auto *range = findItem("pdfExportPageRange");
+    auto *next = findItem("pdfExportOptionsAccept");
+    auto *cancel = findItem("pdfExportOptionsCancel");
+    QVERIFY(all && pages && range && next && cancel);
+    QTRY_VERIFY(all->hasActiveFocus() && all->property("checked").toBool());
+    QVERIFY(!range->isEnabled() && next->isEnabled() && !picker());
+    capture("classic-pdf-page-options-all");
+    pressRenderedButton(pages);
+    QTRY_VERIFY(range->hasActiveFocus() && !next->isEnabled());
+    const auto *accessible = QAccessible::queryAccessibleInterface(range);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Page range"));
+    QTest::keyClick(window, Qt::Key_4);
+    QCOMPARE(range->property("text").toString(), QString("4"));
+    QVERIFY(!next->isEnabled());
+    QTest::keyClick(window, Qt::Key_Return);
+    QVERIFY(!picker() && options->property("visible").toBool());
+    capture("classic-pdf-page-options-invalid");
+    cancel->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!options->property("visible").toBool() && document->hasActiveFocus());
+    QVERIFY(exported.isEmpty());
+
+    QVERIFY(commands->trigger("file.exportPdfOptions"));
+    QTRY_VERIFY(options->property("visible").toBool());
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(options->property("title").toString(), QString::fromUtf8("PDF 选项"));
+    pressRenderedButton(pages);
+    QTRY_VERIFY(range->hasActiveFocus());
+    QCOMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("页码范围"));
+    QTest::keyClick(window, Qt::Key_3);
+    QTRY_VERIFY(next->isEnabled());
+    capture("classic-pdf-page-options-zh-cn");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(picker() && picker()->property("visible").toBool());
+    QCOMPARE(picker()->property("pdfPageRange").toString(), QString("3"));
+    QQuickItem *filename = nullptr;
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    const QString name = "Selected Writer page.pdf";
+    filename->forceActiveFocus();
+    QGuiApplication::clipboard()->setText(name);
+    QTest::keyClick(filename->window(), Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(filename->window(), Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(filename->property("text").toString(), name);
+    const auto target = QUrl::fromLocalFile(temporary.path() + "/" + name);
+    auto *accept = standardRoleButton(filename->window()->contentItem(), 0);
+    QVERIFY(accept);
+    pressRenderedButton(accept);
+    QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
+    QVERIFY(exported.last()[0].toBool());
+    QCOMPARE(exported.last()[1].toUrl(), target);
+    QProcess oracle;
+    oracle.start("pdftotext", {target.toLocalFile(), "-"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QCOMPARE(oracle.exitCode(), 0);
+    const auto rendered = QString::fromUtf8(oracle.readAllStandardOutput()).split(u'\f');
+    QCOMPARE(rendered.size(), 2);
+    QCOMPARE(rendered.first().trimmed(), QString("Right-page chapter starts here"));
+    QVERIFY(rendered.last().isEmpty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->documentUrl(), source);
+    QVERIFY(session->readOnly() && !session->dirty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(uiLanguage->setLocale("en"));
   }
 
   void classicEpubExportWorkflow() {

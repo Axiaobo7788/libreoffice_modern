@@ -683,6 +683,12 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="148"/>
+        <source>Export as PDF</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN Office/UI.po, GenericCommands.xcu .uno:ExportToPDF Label.</translatorcomment>
+        <translation>导出为 PDF</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="149"/>
         <source>Export Directly as EPUB</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished">直接导出为 EPUB</translation>
@@ -788,6 +794,50 @@
         <source>Paste Special...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>选择性粘贴...</translation>
+    </message>
+</context>
+<context>
+    <name>LmPdfExportOptionsDialog</name>
+    <message>
+        <source>PDF Options</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfoptionsdialog|PdfOptionsDialog.</translatorcomment>
+        <translation>PDF 选项</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|label1.</translatorcomment>
+        <translation>范围</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|all, without mnemonic marker.</translatorcomment>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Pages:</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|pagerange, without mnemonic marker.</translatorcomment>
+        <translation>页面:</translation>
+    </message>
+    <message>
+        <source>Page range</source>
+        <translation>页码范围</translation>
+    </message>
+    <message>
+        <source>The page count changed. Reopen PDF Options to choose pages.</source>
+        <translation>页数已变化。请重新打开 PDF 选项选择页面。</translation>
+    </message>
+    <message>
+        <source>Use physical pages 1–%1. Separate pages with commas and ranges with hyphens.</source>
+        <translation>可输入物理页码 1–%1。用逗号分隔各页，用连字符表示连续页。</translation>
+    </message>
+    <message>
+        <source>Export</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfoptionsdialog|ok, without mnemonic marker.</translatorcomment>
+        <translation>导出</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
 </context>
 <context>
@@ -4242,6 +4292,10 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>直接导出为 PDF</translation>
     </message>
     <message>
+        <source>Export as PDF</source>
+        <translation>导出为 PDF</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="4256"/>
         <source>Save As</source>
         <translation>另存为</translation>
@@ -4813,6 +4867,14 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>lm::DocumentSession</name>
+    <message>
+        <source>The page count changed; choose PDF pages again</source>
+        <translation>页数已变化，请重新选择要导出的 PDF 页面</translation>
+    </message>
+    <message>
+        <source>Choose a valid PDF page range</source>
+        <translation>请选择有效的 PDF 页码范围</translation>
+    </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="58"/>
         <source>The document changed before Clone Formatting was updated</source>

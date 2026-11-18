@@ -35,5 +35,6 @@ LmCharacterFormatDialog 1.0 LmCharacterFormatDialog.qml
 LmThesaurusDialog 1.0 LmThesaurusDialog.qml
 LmReferenceDialog 1.0 LmReferenceDialog.qml
 LmPasteSpecialDialog 1.0 LmPasteSpecialDialog.qml
+LmPdfExportOptionsDialog 1.0 LmPdfExportOptionsDialog.qml
 LmHyperlinkDialog 1.0 LmHyperlinkDialog.qml
 LmHyperlinkOpenDialog 1.0 LmHyperlinkOpenDialog.qml

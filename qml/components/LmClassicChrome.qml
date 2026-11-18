@@ -477,6 +477,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "file.exportEpub", order: entry.order,
                     attributes: entry.attributes}
+        if (entry.uno === ".uno:ExportToPDF")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "file.exportPdfOptions", order: entry.order,
+                    attributes: entry.attributes}
         if (entry.uno === ".uno:ExportTo")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
