@@ -272,21 +272,26 @@ preserved. Human/Reviewer fidelity acceptance is still pending.
 
 The structural reference is the fixed `libreoffice-25.8.3.2` source tag. The preferred
 Linux/KDE runtime is Writer 25.8.3.2 with its KF6/Qt6 VCL backend and a controlled KDE theme.
-That capture is **NOT RUN**. The available pinned runtime has GTK3 and gen VCL, while the
-locally installed KF6 backend belongs to 26.8. The secondary reference uses the manifest-bound
+The pinned Dev runtime supplied GTK3 and gen only. A signed Arch Linux `libreoffice-fresh 25.8.3-3`
+archive now provides a qualified primary reference. It reports `LibreOffice 25.8.3.2 580(Build:2)`
+and its owned Writer process loaded KF6, Qt6 Wayland and Breeze. The isolated library search path
+uses the archive's signed Boost 1.89 package. Both primary captures use the same owned Breeze Light
+scheme, Colibre small icons and the same ODT. The [Arch package archive](https://archive.archlinux.org/packages/l/libreoffice-fresh/)
+and local `kf6-archive-preflight/identity.json` preserve package provenance.
+
+The secondary reference uses the manifest-bound
 25.8.3.2 build, GTK3/Adwaita on owned Wayland, small Colibre icons, English, the controlled
 eight-page ODT at 100% zoom, Standard and Formatting toolbars, and the collapsed Sidebar.
-Both secondary reference and Qt 6.11.2 Basic captures have 1280×900 physical output at
-scale/DPR 1 and identical 1280×864 logical client crops.
+Both families use 1280×900 physical output at scale/DPR 1 and identical 1280×864 logical client crops.
 
 | Region | Classic structure and generic contract | Backend and theme | Modern and remaining evidence |
 | --- | --- | --- | --- |
 | Menubar and popup | [Writer menu XML](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/menubar/menubar.xml), [VCL popup traversal](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/menufloatingwindow.cxx#L950-L1055). Hierarchy, keyboard progression and clipped overflow remain distinct from the rendering of the scroll affordance. | [GTK3 menubar and popup](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/unx/gtk3/gtksalmenu.cxx) use GTK widgets. | `LmClassicChrome` keeps paths and rows, exposes overflow and suppresses fully clipped rows from the showing state. Menubar height and platform presentation remain PARTIAL. |
 | Standard and Formatting | [Standard](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml), [Formatting](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml) and [VCL ToolBox item measurement](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L1348-L1435). The line fits the largest item and supported native control minimums. | Native control bounds and font metrics contribute to the band height. An isolated Qt Widgets diagnostic observed Fusion/Breeze combo hints of 25/32 px and toolbar hints of 33/44 px. These are toolkit probes. | `LmClassicChrome` Compact bands are 32 px. Source-backed band allocation is PARTIAL. |
-| Formatting selectors | Controller allocation and editable field/drop-down regions are distinct. | The [shared Qt VCL control implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/qt5/QtGraphics_Controls.cxx#L846-L888) queries Qt style subcontrols. Exact border, arrow geometry and scale depend on the style. | `LmFontPicker` and `LmFontSelector` use separate field/drop-down regions with system palette roles in the desktop Classic palette path. Exact KF6 presentation is NOT RUN. |
-| Rulers and document viewport | Writer consumes its laid-out ruler and page geometry independently of work-area color. Existing real ruler and Sidebar allocation evidence is retained. | [Qt VCL frame roles](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/qt5/QtFrame.cxx#L1038-L1152) resolve `Window` and workspace `Mid` separately. | `Main.qml` uses the frame role. The workspace experiment exposed opaque white LOK tile margins and was reverted. Page top and workspace composition remain PARTIAL. |
+| Formatting selectors | Controller allocation and editable field/drop-down regions are distinct. | The [shared Qt VCL control implementation](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/qt5/QtGraphics_Controls.cxx#L846-L888) queries Qt style subcontrols. Exact border, arrow geometry and scale depend on the style. | `LmFontPicker` and `LmFontSelector` use separate field/drop-down regions with system palette roles in the desktop Classic palette path. The primary normal-state controls are 32 px high, compared with 30 in Modern. |
+| Rulers and document viewport | Writer consumes its laid-out ruler and page geometry independently of work-area color. Existing real ruler and Sidebar allocation evidence is retained. | [Qt VCL frame roles](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/qt5/QtFrame.cxx#L1038-L1152) resolve `Window` and workspace `Mid` separately. | `Main.qml` uses the frame role. The workspace experiment exposed opaque white LOK tile margins and was reverted. The bounded Writer tile alpha successor restores workspace composition. Page-top allocation and same-platform verification remain PARTIAL. |
 | Collapsed Sidebar | [TabBar](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/sidebar/TabBar.cxx#L69-L117) derives width from preferred toolbar size plus the resource border. Expansion has its own column. | Exact item size follows the backend and density. | The existing Compact rail allocation is 38 logical px. KDE qualification and deck fidelity remain PARTIAL. |
-| Status bar | [VCL status layout](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/status.cxx) and the [Writer resource](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml) define position, order and control identities. | Frame face and label rendering follow the active palette and font. | The matched scene measures 24 logical px on both surfaces. The current frame role and typed status entry points are independently evidenced. |
+| Status bar | [VCL status layout](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/status.cxx) and the [Writer resource](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml) define position, order and control identities. | Frame face and label rendering follow the active palette and font. | KF6 measures 25 logical px. GTK3 and Modern measure 24 px. The current frame role and typed status entry points are independently evidenced. |
 
 In this matched scene GTK3 reports menu/Standard/Formatting bands of 27/39/39 logical px.
 Modern reports 32/32/32. The horizontal rulers expose 26 and 22 logical px respectively.
@@ -295,6 +300,12 @@ the same edge diagnostic are 796 and 819. These remain observed deltas from two 
 presentation paths. The app continues to display the original 100% zoom.
 `scripts/ui/compare-classic-captures.py` produced reference, Modern, overlay, diff and
 provenance under `.local/classic-vertical-ruler-preflight/golden-pass1-final-comparison/`.
+The primary KF6/Breeze Light comparison reports menu/Standard/Formatting heights of 30/36/36
+logical px, compared with Modern 32/32/32. The respective ruler heights are 26 and 22 px. The
+original automated KF6 measurement selected a ruler edge. The corrected comparison starts below the
+128 px KF6 ruler boundary and at the 118 px Modern document viewport. It measures page x/y/width
+of 207/144/796 and 204/134/819 respectively, all at 100% zoom. Source and visual panels for the
+qualified pair are under `.local/classic-vertical-ruler-preflight/golden-primary-kf6-viewport-comparison/`.
 See [bounded product evidence](classic-parity.md#classic-source-and-platform-aware-convergence-pass-1).
 
 ## Formatting command preflight — 2026-10-11

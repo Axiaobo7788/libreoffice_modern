@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `1695c2f78f048406b371ef1f95c098850ae07953`
-REMAINDER_AUDIT_SOURCE: `1695c2f78f048406b371ef1f95c098850ae07953`
+CURRENT_CHECKPOINT_SOURCE: `15a9e515574eb1730826c0e0f6c74a9ef7332680`
+REMAINDER_AUDIT_SOURCE: `15a9e515574eb1730826c0e0f6c74a9ef7332680`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic Source & Platform-aware Visual Convergence Pass 1 (PARTIAL)`
-NEXT_READY: `Integrate the proven Writer tile transparency fix and regression. Verify the production canvas at the same fixed zoom, including continuous, multi-page and book layouts, then run the rendering and shared-runtime gate.`
-VALIDATION_STATUS: `1695c2f 精确构建。DPR1/DPR2 18/18 与 18/18，173/173 PNG，Shared Core 11/11，非 native 注册 CTest 36/37，唯一原有 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0，原 Qt incubation teardown 提示留档。隔离生产短菜单和字号、主题对比度已复查。同版 KF6、native Fcitx、宿主零干扰与最终 Human 视觉验收未验证。`
-CI_SOURCE: `7a7721b1156010e7390f331e14a6a031c6796435`
+NEXT_READY: `Measure regular and split Classic Standard toolbar allocations against the qualified KF6/Breeze Light scene. Replace excess production width with source-backed icon, padding and split requirements while preserving click targets, action identity and overflow traversal.`
+VALIDATION_STATUS: `15a9e51 精确构建。渲染 13/13，DPR1/DPR2 12/12 与 12/12，Shared Core 11/11。非 native 注册 CTest 36/37，唯一原有 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0。生产 A/B 页面内一致，页外恢复工作区底色。同版 KF6/Breeze Light 的正常态已测，native Fcitx、宿主零干扰和最终 Human 视觉验收未验证。`
+CI_SOURCE: `262d5c116410a704241b03beb46c95a77a8dc15e`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`1695c2f78f048406b371ef1f95c098850ae07953`
+最新验证应用 source：`15a9e515574eb1730826c0e0f6c74a9ef7332680`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/pass1-verification.json`。包含同尺寸参考、短菜单状态、真实字号/Undo、自定义主题及精确回归。
+最新验证记录：`.local/classic-vertical-ruler-preflight/canvas-alpha-verification.json`。同目录 `pass1-verification.json` 保留同尺寸参考、短菜单状态、字号/Undo、主题与前一完整回归。
 此前页码入口的证据仍在同目录 `page-number-status-verification.json`。同目录
 `word-count-status-verification.json` 保留字数与早读负证据，`quit-accelerator-verification.json`
 与 `file-menu-focus-verification.json` 保留完整注册门禁、原始可写
@@ -124,14 +124,17 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - Pass 1 先闭合窗口和选择器的系统配色。真实 Qt Classic 应用使用字号下拉与 native Undo，原 ODT
   字节不变。自定义 KDE 配色曾让状态栏次要文字降至 1.90:1，守卫后同一窗口回退到可读配色。
   跨工具包依据见 [Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
-  等尺寸黄金场景仍观察到 GTK3 与 Qt 的工具栏高度与页面位置差距。25.8.3.2 KF6/Qt6 本机
-  **NOT RUN**，待有清单绑定、同版本且可复现的 KDE runtime；GTK3/Adwaita 保持次参考。
-- 本次重新 inventory：Classic 工作区的 native tile 留白仍可独立验证。固定 runtime 在 DPR1/2
-  原始探针确认页外 alpha 与 Qt 预填白色有关，页内完全不透明像素保持一致。只改试版 helper 的
-  正反测试已验证 alpha 255→0，生产 A/B 中页内裁区逐像素一致。下一步接入最小改动并验证合成、
-  文档边界与多页模式。系统字号 15 pt 的隔离探针也暴露
-  Classic 字号和行高配置的跟随缺口，是相邻候选。Save As 仍为 HUMAN，Print / Page Style 保留
-  原失败，整体产品保持 PARTIAL，routine Reviewer 继续 REVIEW_DEFERRED。
+  最初的等尺寸黄金场景使用 GTK3/Adwaita。GTK3 保持次参考，后续同版 KF6 观察见下方。
+- `15a9e51` 保留 Writer native tile 的页外透明度。正式构建验证 DPR1/2 的
+  alpha 255→0 回归及白色纸张。生产 A/B 固定 100% 缩放、同一 ODT 和窗口，纸张内部一致，原白带
+  恢复为工作区底色。试版、原始块、回归失败和精确源码截图均留档。整体页顶和工具栏尺寸仍 PARTIAL。
+- 同版本签名 Arch Writer `25.8.3.2 580(Build:2)` 已在隔离 Wayland 加载 KF6、Qt6 与 Breeze。
+  双方使用同一 Breeze Light 设置与 1280×864 logical viewport。参考菜单/两工具栏 30/36/36 px，
+  Modern 32/32/32 px。旧测量误取标尺，已依据实测搜索边界修正为页顶 144/134 px，缩放仍 100%。
+- 本次重新 inventory：参考 Standard 工具栏在相同宽度显示更多原有按钮，Modern 的每个普通工具
+  至少 40 px 宽并触发溢出。先按 VCL 分区测量按钮，再验证有界宽度修复对触发、溢出和焦点的影响。
+  隔离 15 pt 字体探针与页位置仍为相邻候选。Save As 仍为 HUMAN，Print / Page Style 保留原失败，
+  整体产品保持 PARTIAL，routine Reviewer 继续 REVIEW_DEFERRED。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -143,7 +146,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `7a7721b1156010e7390f331e14a6a031c6796435` |
+| origin/main | `262d5c116410a704241b03beb46c95a77a8dc15e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

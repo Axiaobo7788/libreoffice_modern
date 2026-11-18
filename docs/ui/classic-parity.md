@@ -4402,11 +4402,37 @@ experiment made the native white tile surround prominent and remains in the evid
 
 The [reference matrix](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)
 separates source structure, VCL layout, backend and theme. The source-pinned GTK3 pair uses identical
-1280×864 clients at scale/DPR 1. The menu/toolbar bands and page top still differ. Matching
-25.8.3.2 KF6/Qt6 is **NOT RUN**. The application remains **PARTIAL**, with routine visual review
+1280×864 clients at scale/DPR 1. The menu/toolbar bands and page top still differ. The initial
+checkpoint used GTK3 for runtime comparison. The primary KDE successor is recorded below.
+The application remains **PARTIAL**, with routine visual review
 **REVIEW_DEFERRED** and native Fcitx **NOT RUN**. See STATE for exact-source validation and
 `.local/classic-vertical-ruler-preflight/golden-pass1-final-comparison/` for the diagnostic
 overlay/diff.
+
+### Writer canvas workspace compositing bounded v1
+
+The pinned Writer [desktop paint path](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/core/view/viewsh.cxx#L1709-L1716)
+leaves the workspace to the client in LOK mode. Before source `15a9e51`, the helper prefilled
+each tile with white. The transparent fill now preserves the unpainted pixels so the workspace
+shows through. The independent regression failed on the old helper with alpha 255 and passed
+with alpha 0 at both raster scales. Fully painted paper remains opaque white.
+
+A matched production pair at fixed 100% uses the same 1280×864 logical viewport and ODT.
+The rendered page top edge, width and horizontal position stay fixed. The workspace sample
+changes from white to the existing Qt workspace color. Native zoom, Single Page, multiple pages,
+Book View, readonly rendering, tile cancellation and helper recovery have related evidence.
+The source identity, exact gate and retained old white matte are recorded in `.local/classic-vertical-ruler-preflight/canvas-alpha-verification.json`.
+Platform colors and the remaining structural geometry keep their separate qualifications.
+
+### Same-version KF6 Classic normal-state comparison
+
+The signed Arch package starts Writer `25.8.3.2 580(Build:2)` on owned Wayland. Its process
+maps confirm KF6, Qt6 Wayland and Breeze. The matched production pair uses identical Breeze Light
+settings and a 1280×864 logical viewport at DPR 1. The official menu/Standard/Formatting heights
+are 30/36/36 px. Modern uses 32/32/32. Toolbar selector heights are 32 and 30 respectively.
+The old automatic detector returned the ruler top as the page. With each measured viewport
+start, the page top is 144 and 134 px respectively. The rejected detector result remains in
+the evidence. Toolbar widths, workspace palette, advanced states and visual acceptance remain PARTIAL.
 
 ### Classic Word Count status entry（2026-11-18）
 
