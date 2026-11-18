@@ -6,7 +6,8 @@
 ## 构建和运行
 
 依赖：Qt ≥ 6.10（Core、Gui、Quick、QuickControls2、Network）、仓库内匹配的 LOK headers、
-C++20 编译器、CMake ≥ 3.24。测试另外需要 Qt Test、DBus、Python 3；
+C++20 编译器、CMake ≥ 3.24、libarchive 开发库（helper 的 ODT 导入包检查）。
+测试另外需要 Qt Test、DBus、Python 3。
 Qt GuiPrivate 仅用于可选的 fcitx 平台插件注入测试，应用和 renderer 不依赖私有 Qt API。
 可选 `Fcitx5Qt6DBusAddons` SDK 仅链接验证目标：从实际 input-context 的候选回调读取目标
 词，在受控测试中选择其真实 index。缺 SDK 时保留原生 Space 路径和原断言，不假装已验证候选身份；

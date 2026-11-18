@@ -6040,6 +6040,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 errorCode == "stale-context" || errorCode == "unavailable" ||
                 errorCode == "invalid-source" ||
                 errorCode == "source-changed" ||
+                errorCode == "source-page-header-footer" ||
+                errorCode == "source-package-unverified" ||
                 errorCode == "snapshot-failed" ||
                 errorCode == "native-rejected" ||
                 errorCode == "unconfirmed" || errorCode == "timeout" ||
@@ -6059,6 +6061,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               problem = tr("Choose a valid local OpenDocument Text file within 32 MiB.");
             else if (code == "source-changed")
               problem = tr("The selected document changed before it could be imported. Choose it again.");
+            else if (code == "source-page-header-footer")
+              problem = tr("Text from File cannot insert documents containing page headers or footers without risking Undo history.");
+            else if (code == "source-package-unverified")
+              problem = tr("The selected document could not be checked for safe insertion.");
             else if (code == "snapshot-failed")
               problem = tr("The selected document could not be copied into the isolated import profile.");
             else if (code == "native-rejected")

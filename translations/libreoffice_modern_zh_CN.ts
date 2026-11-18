@@ -4868,6 +4868,14 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::DocumentSession</name>
     <message>
+        <source>Text from File cannot insert documents containing page headers or footers without risking Undo history.</source>
+        <translation>含页眉或页脚的文档可能会清空撤销历史，无法通过「从文件插入文本」插入。</translation>
+    </message>
+    <message>
+        <source>The selected document could not be checked for safe insertion.</source>
+        <translation>无法确认所选文档可以安全插入。</translation>
+    </message>
+    <message>
         <source>The page count changed; choose PDF pages again</source>
         <translation>页数已变化，请重新选择要导出的 PDF 页面</translation>
     </message>

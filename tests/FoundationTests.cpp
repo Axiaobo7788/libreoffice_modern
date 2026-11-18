@@ -2099,6 +2099,81 @@ private slots:
     QVERIFY(!owned.dirty());
 #endif
   }
+  void documentImportPreservesUndoOnUnsupportedPageStyle() {
+    const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto path = work.path() + "/import history target.odt";
+    QVERIFY(QFile::copy(fixtures.filePath("mixed script formatting.odt"), path));
+    QFile existing(path);
+    QVERIFY(existing.open(QIODevice::ReadOnly));
+    const auto sourceBytes = existing.readAll();
+    existing.close();
+    const auto target = QUrl::fromLocalFile(path);
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/import-history-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy inserted(&owned, &lm::DocumentSession::documentInsertionFinished);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    owned.open(target);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.documentInsertionAvailable() &&
+                             owned.undoRedoHistoryKnown(), 20000);
+    const auto epoch = owned.documentEpoch();
+    const auto decline = [&](const char *variant, const char *message) {
+      const auto url = QUrl::fromLocalFile(
+          fixtures.filePath(QString("import page-style %1.odt").arg(variant)));
+      QVERIFY(QFileInfo::exists(url.toLocalFile()));
+      const auto priorCount = inserted.size();
+      const auto undo = owned.undoHistory();
+      const auto redo = owned.redoHistory();
+      const bool dirty = owned.dirty();
+      QVERIFY(owned.insertDocument(url, epoch));
+      QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), priorCount + 1, 10000);
+      QVERIFY(!inserted.last()[2].toBool());
+      QVERIFY(inserted.last()[3].toString().contains(QString::fromLatin1(message)));
+      QTRY_VERIFY(owned.ready() && owned.documentInsertionAvailable() &&
+                  owned.undoRedoHistoryKnown() && owned.dirty() == dirty);
+      QCOMPARE(owned.undoHistory(), undo);
+      QCOMPARE(owned.redoHistory(), redo);
+      QCOMPARE(owned.documentEpoch(), epoch);
+      QCOMPARE(owned.documentUrl(), target);
+      QVERIFY(saved.isEmpty());
+      QVERIFY(existing.open(QIODevice::ReadOnly));
+      QCOMPARE(existing.readAll(), sourceBytes);
+      existing.close();
+    };
+
+    QVERIFY(!owned.dirty() && owned.undoHistory().isEmpty());
+    decline("header", "page headers or footers");
+    owned.paste("Prior editable text");
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown() &&
+                owned.undoHistory().size() == 1 && owned.documentInsertionAvailable());
+    const auto originalUndo = owned.undoHistory();
+    decline("header", "page headers or footers");
+    decline("footer", "page headers or footers");
+    decline("malformed", "could not be checked for safe insertion");
+
+    owned.save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last().first().toBool() && !owned.dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), {
+        "-c",
+        "import sys, zipfile\n"
+        "with zipfile.ZipFile(sys.argv[1]) as doc:\n"
+        "    body = doc.read('content.xml')\n"
+        "    assert b'Prior editable text' in body\n"
+        "    assert b'Right-page chapter starts here' not in body\n"
+        "    assert b'Controlled imported page' not in doc.read('styles.xml')\n",
+        path});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    QCOMPARE(owned.undoHistory(), originalUndo);
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_COMPARE(owned.redoHistory(), originalUndo);
+    QVERIFY(owned.undoHistory().isEmpty());
+    QVERIFY(owned.dirty());
+  }
   void embeddedImageApiWorkflow() {
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture = dir.filePath("mixed script formatting.odt");

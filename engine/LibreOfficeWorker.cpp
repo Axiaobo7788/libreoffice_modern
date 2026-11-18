@@ -1,4 +1,5 @@
 #include "LibreOfficeWorker.h"
+#include "DocumentImportSafety.h"
 #include "engine/writer/spelling/DictionaryProfileProvisioner.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
@@ -11658,6 +11659,19 @@ void LibreOfficeWorker::insertDocument(
           QByteArray(Mime, int(sizeof(Mime) - 1))) {
     reject("invalid-source");
     return;
+  }
+  // Writer 25.8.3.2 InsertMedium clears Undo when the number of page styles
+  // with active headers or footers changes. Detect incompatible sources
+  // before the native command can change the live document or its history.
+  switch (inspectOdtForInsertion(bytes)) {
+  case OdtImportSafety::PageHeaderOrFooter:
+    reject("source-page-header-footer");
+    return;
+  case OdtImportSafety::Unverified:
+    reject("source-package-unverified");
+    return;
+  case OdtImportSafety::Safe:
+    break;
   }
   auto snapshot = std::make_unique<QTemporaryFile>(
       QDir(m_config.profile).filePath("insert-document-XXXXXX.odt"));

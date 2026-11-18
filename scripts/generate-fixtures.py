@@ -71,6 +71,27 @@ with ZipFile(args.output/'readonly pdf page range.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('META-INF/manifest.xml', manifest.replace(
         '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Text from File must check page styles before Writer can clear its Undo stack.
+for variant in ('header', 'footer', 'malformed'):
+    styles = pdf_range_styles.replace(
+        'office:version="1.3"',
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"')
+    if variant == 'malformed':
+        styles = styles.removesuffix('</office:document-styles>')
+    else:
+        styles = styles.replace(
+            'style:name="RightOnly" style:page-layout-name="Odd"/>',
+            'style:name="RightOnly" style:page-layout-name="Odd">'
+            f'<style:{variant}><text:p>Controlled imported page {variant}</text:p>'
+            f'</style:{variant}></style:master-page>')
+    with ZipFile(args.output/f'import page-style {variant}.odt', 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+        z.writestr('content.xml', pdf_range_content)
+        z.writestr('styles.xml', styles)
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>',
+            '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>'))
+
 with ZipFile(args.output/'readonly validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
     z.writestr('content.xml', content)

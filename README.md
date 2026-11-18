@@ -4,7 +4,7 @@ A Qt 6 / Qt Quick (QML) and C++ frontend for LibreOfficeKit. This repository is 
 
 ## Build
 
-Requirements: Qt 6.10+, CMake 3.24+, C++20, Ninja. Validated LibreOffice runtime and matching LOK headers are required for actual document rendering; the UI Design Lab can run without a runtime.
+The build requires Qt 6.10+, CMake 3.24+, C++20, Ninja and the libarchive development library. Actual document rendering requires the validated LibreOffice runtime and matching LOK headers. The UI Design Lab can run without a runtime.
 
 ```sh
 cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
