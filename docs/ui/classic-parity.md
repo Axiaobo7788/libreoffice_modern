@@ -1619,8 +1619,8 @@ its native identity/dirty preflight passed, application export remains unimpleme
 
 Application source `0d7194fd2ca6119ae858f1e80267ef6b9617c9e8` connects the official
 Standard / File > Export As > Export Directly as PDF identity and palette to a local
-verified export API. Original ordering/resources/default visibility stay intact;
-ExportToPDF advanced options remain disabled. Default export preserves original
+verified export API. Original ordering/resources/default visibility stayed intact.
+ExportToPDF options were disabled at this checkpoint. Default export preserves original
 editable identity, unsaved state and save confirmation. Actual picker cancel/overwrite,
 mouse/Return/Space/Accessible/focus, readonly, late-edit PDF snapshot/ODT save/reopen and
 pending-close disabled controls are tested. Full CTest14/14 (519.11s), Foundation14,
@@ -3656,6 +3656,26 @@ typed export，文件后缀与所选格式不匹配时由 session 拒绝。最�
 `bd0e23c` 的组合截图报告在两种 DPR 均无运行时 binding warning。DPR2 组合与 DPR1 完整
 Design Lab 结束时，原始日志仍有历史见过的 Qt engine destruction pending-item 警告，截图报告未覆盖
 销毁阶段。原始日志保留在 `.local/classic-safety-bd0e23c/` 及对应隔离 launcher 记录中。
+
+### Export as PDF — bounded All/physical Pages（2026-11-18）
+
+`f8cc2ca` 连接原 Classic File > Export As > Export as PDF。原 PDF Options 的 Range 组提供
+All 与 Pages。All 延续默认过滤器。Pages 用当前物理页数校验完整输入，支持单页、逗号列表与页段，
+保留原有顺序及重复页。选择页码后仍由 Qt 文件对话框确认输出目标，已有文件身份和非拥有型导出保护
+适用于两个入口。菜单、范围控件及中文标签来自同一固定版本。
+[官方 PDF General 布局](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/uiconfig/ui/pdfgeneralpage.ui)
+[官方中文译名](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/filter/messages.po)
+
+固定 runtime 的默认过滤器会省略自动空白页，导致右页章节文档的第 2 页和第 3 页错位。Pages 使用
+经验证的 `PageRange` 与 `IsSkipEmptyPages=false`。独立 PDF 解析确认第 2 页为空白，第 3 页包含
+右页章节。相邻测试检查越界、错误语法、页数或 epoch 变化、已存在目标的字节、只读源和 Undo/Redo。
+[官方 PDF 过滤器](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/source/pdf/pdfexport.cxx)
+
+exact DPR1/DPR2 的菜单、英文非法输入、键盘取消、中文 Accessible 名称与只读实导出各 **5/5**，
+各 20 PNG。Shared Core Smoke **11/11**。完整 DPR1 Design Lab **221/222**，另有预期独立 Wayland
+skip，946 PNG。唯一失败指纹为已知 Save As picker，原日志保留历史同类 Qt engine teardown 警告。
+exact 非 native 注册 CTest **36/37**。选区导出、PDF/A、签名、高级选项和产品视觉验收继续
+**PARTIAL**。本地证据索引为 `.local/classic-pdf-range-candidate/verification.json`。
 
 ### File > Reload typed contract preflight（2026-10-19）
 

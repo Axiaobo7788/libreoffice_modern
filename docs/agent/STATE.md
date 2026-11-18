@@ -15,19 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
-REMAINDER_AUDIT_SOURCE: `bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
+CURRENT_CHECKPOINT_SOURCE: `f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
+REMAINDER_AUDIT_SOURCE: `f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Paste Special HTML/plain + Generic Export confirmed-destination safety — bounded machine v1 validated with known Save As qualification`
-NEXT_READY: `Classic File > Export As > Export as PDF. Reuse the pinned filter preflight to validate All/Pages input against current physical page count, preserve automatic blank pages for Pages, then use the existing guarded destination picker and independently verify PDF page contents.`
-VALIDATION_STATUS: `应用 bd0e23c 构建 PASS；实际 DPR1/DPR2 各 11/11（各 48 PNG），Shared Core Smoke 11/11，Writer Formatting 161/161，Logic Hardening 79/79，Foundation Safety 29/29。原始注册非 native-Fcitx CTest 35/37，两项失败分别为已知 Save As 与旧快捷键总数。c83bbb8 只加强测试断言，复核 Architecture Runtime 15/15（native 专项另行注册），合并证据 36/37，仅 Save As 仍失败。DPR1 完整 Design Lab 220/221、943 PNG、另有独立 Wayland 案例的预期 skip。截图报告无运行期 QML binding warning，原日志保留 Qt engine teardown warning。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `b5500e14d5d5ccd3027c66dcfd092ed0e3027639`
+CURRENT_PRODUCT_BATCH: `Classic File > Export As > Export as PDF, bounded All/Pages — machine verified with known Save As qualification`
+NEXT_READY: `Close the reproduced P1 Text from File Undo loss. Verify the source ODT styles before native dispatch, reject header/footer-bearing or unreadable packages, and prove the prior Undo chain and ordinary ODT import still work.`
+VALIDATION_STATUS: `f8cc2ca exact 完整构建 PASS，注册非 native CTest 36/37，唯一失败为已知 Save As 预选 profile.odt 指纹。DPR1 和 DPR2 实际 Options/直接/通用导出组合各 5/5（各 20 PNG）。Shared Core Smoke 11/11，Writer Formatting 161/161，Logic Hardening 79/79，Foundation Safety 30/30，Architecture Runtime 15/15。完整 DPR1 Design Lab 221/222（另有独立 Wayland 案例的预期 skip），946 PNG。原始日志保留 Qt engine teardown warning。单页、范围、自动空白页和非法范围目标保护均由实际输出或独立文件检查验证。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `71db07b3db3b609574ed4844aa58a03da0c5a51b`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`bd0e23c6eb7998dcddfbc7fa1ad24188f3b2c7d7`
+最新验证应用 source：`f8cc2ca3dbe8d01009ff26d389a98665b59bf2bf`
 
-最新验证记录：`.local/classic-safety-bd0e23c/verification.json`。同目录保留两种 DPR 截图、原始
-CTest JUnit、Architecture Runtime 复核与早期失败。复核 harness 为 `c83bbb8596ccf4cea092c0c2f2607041a6d9b958`。
+最新验证记录：`.local/classic-pdf-range-candidate/verification.json`。同目录保留两种 DPR 截图、
+原始注册 CTest JUnit、实际 Writer 日志及早期失败。应用与验证 harness 均为 `f8cc2ca`。
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -71,16 +71,21 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   page grouping/count 与 navigation，而当前 typed Find All 只有 aggregate count/bounds，故也 **PARKED**，
   不用静态 fixture 冒充 deck。Properties Line Spacing popup 两次有界实现均未通过真实点击可见性断言，
   增量已完整回退并保留负证据；既有 Formatting toolbar/menu Line Spacing 不受影响。
-- Strategic Review：当前增量覆盖常用选择性粘贴与导出确认目标。早期聚焦 Cancel 误粘贴、高对比度选中行不可读、
-  DPR2 右键委托查找失败、Generic Export 覆盖确认错误及架构 suite 旧快捷键总数断言均有负证据。
-  已登记 Save As 预选仍 **PARKED / HUMAN**；恢复条件沿用下表。下一步独立推进可见 PDF 页范围。
-- 下一可见入口的固定 runtime 预检确认 PDF 单页、范围和离散列表。Core 会静默截断越界范围并部分接受
+- Strategic Review：选择性粘贴与导出目标安全已进入 `71db07b`，该提交的 hosted Static quality **SUCCESS**。
+  早期聚焦 Cancel 误粘贴、高对比度选中行不可读、DPR2 右键委托查找失败、Generic Export 覆盖确认错误及
+  架构 suite 旧快捷键总数断言均有负证据。已登记 Save As 预选仍 **PARKED / HUMAN**。
+- 可见 PDF 页范围的固定 runtime 预检确认单页、范围和离散列表。Core 会静默截断越界范围并部分接受
   错误语法，产品需完整校验范围再调用 typed export。右页样式的真实空白页 fixture 另外证明默认 filter
   跳过自动空白页，导致 PDF 页码与 Writer 物理页码错位。指定页码时使用经验证的
   `IsSkipEmptyPages=false`，第 2 页输出空白，第 3 页输出正确章节。原始页数/逐页文本见
   `.local/classic-pdf-page-range-preflight/oracle.log` 和
   `.local/classic-pdf-page-range-preflight/right-page-blank-option-oracle.log`。正式 Classic 视觉验收、普通 disabled/partial
   工作流与 public LOK state/history/lifecycle 缺口仍是三个产品瓶颈。整体 **PARTIAL / REVIEW_DEFERRED**。
+- 独立可见路径 **P1 READY**。应用的「从文件插入文本」导入带页眉的源 ODT 时，已有的 Paste Undo 被清空，
+  应用报告无法确认插入，但保存后的独立 ODF 检查证明正文和页眉已实际写入。逆向案例（目标已有页眉、源无页眉）
+  保留原 Undo。产品复现与有界 ZIP/XML 识别预检见
+  `.local/classic-word-text-import-preflight/app-history-oracle.json` 和同目录 `odt-style-oracle.log`。
+  优先验证可逆导入保护，Word 格式扩展仍只完成 native preflight。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -92,7 +97,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `b5500e14d5d5ccd3027c66dcfd092ed0e3027639` |
+| origin/main | `71db07b3db3b609574ed4844aa58a03da0c5a51b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
