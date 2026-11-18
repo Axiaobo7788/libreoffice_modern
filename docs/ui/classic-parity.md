@@ -4517,6 +4517,27 @@ case assumed the old viewport always needed displacement. The test-only harness 
 It preserves the original assertions and captures complete corrected Design Safety and affected
 DPR 1/2 workflows separately. This combination leaves the known Save As gate open.
 
+### Compact Formatting Line Spacing direct access
+
+In source `6325cc95b3b5197f229d12a4d1e671b51d4c9415`, the Line Spacing dropdown is directly
+accessible in Compact Formatting at 1280 logical px. The 16 px symbol keeps a 30 px primary hit
+target and the arrow keeps its own allocation. The original order, row height and selectors are stable.
+At 1140 logical px, keyboard users can open the same options from More commands.
+[Writer Formatting definition](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/textobjectbar.xml#L64-L75).
+
+In the private Wayland production scene, both pinned KF6 and Modern applied 1.5, reopened the
+popup, used Escape and returned to the editing caret. Ctrl+Z then restored single spacing.
+Modern's pointer path previously left focus on the arrow and Ctrl+Z did not reach the editor.
+Keyboard activation from the toolbar retains its own focus return. The controlled ODT bytes stayed
+identical. The compared images and actual journey are indexed by
+`.local/classic-vertical-ruler-preflight/paragraph-tools-strong-verification.json`. The original
+nondispatch, a first selected DPR group that inherited 200% zoom, and the known Save As selection
+failure remain in the evidence. The official popup reads its current paragraph spacing from
+the native spacing item before enabling its four presets and Custom Value controls. The 1.15
+toolbar preset remains disabled in Modern. Format > Paragraph already supports 1.15 through its
+typed transaction for a collapsed writable paragraph.
+[Official spacing state and action](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/sidebar/paragraph/ParaLineSpacingControl.cxx#L116-L155).
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示

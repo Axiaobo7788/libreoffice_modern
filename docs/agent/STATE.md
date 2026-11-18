@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `08ab5c9402424f7fa13ebb5764b875dcb63b9e36`
-REMAINDER_AUDIT_SOURCE: `08ab5c9402424f7fa13ebb5764b875dcb63b9e36`
+CURRENT_CHECKPOINT_SOURCE: `6325cc95b3b5197f229d12a4d1e671b51d4c9415`
+REMAINDER_AUDIT_SOURCE: `6325cc95b3b5197f229d12a4d1e671b51d4c9415`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic direct paragraph tools follow-up (READY)`
-NEXT_READY: `Restore direct access to the existing Line Spacing control in 1280 px Compact Formatting by packing adjacent official items at the density minimum. Keep selector widths, split controls and command order. Check native spacing, Undo and keyboard overflow at both DPRs.`
-VALIDATION_STATUS: `b8ef2ae 精确构建。两档 DPR 定向 21/21 与 21/21，Shared Core 11/11，Writer Formatting 161/161。非 native 原始 CTest 35/37。仅测试提交 08ab5c9 复测 DesignSafety 14/14、双 DPR 受影响 Design Lab 各 15/15，综合证据余一项已知 Save As。原始 Design Lab 222/224，946 PNG，QML engine warnings 0。相同 Letter ODT 的 KF6/GTK3/Qt 页顶为 144/145/146 px；大字号、原生 Undo、滚动拖动有生产证据。Native Fcitx 和最终 Human 视觉验收未运行。`
-CI_SOURCE: `6d4e611d3a0f718e5aeef553e785db7cd757b2f1`
+CURRENT_PRODUCT_BATCH: `Classic Formatting Line Spacing (direct presets verified, full popup PARTIAL)`
+NEXT_READY: `Preflight the visible 1.15 Line Spacing preset against the existing typed Paragraph preparation, context and Undo contract. Keep the direct entry disabled until current state can be demonstrated without guessing or widening the selection guard.`
+VALIDATION_STATUS: `6325cc9 精确构建。Compact 工具栏 1280 px 直接行距、1140 px 键盘溢出、退出菜单后 Ctrl+Z 已验证。相关 DPR1/2 各 21/21，Shared Core 11/11。非 native 注册 CTest 36/37，唯一已知 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0。Native Fcitx 和最终 Human 视觉验收未运行。`
+CI_SOURCE: `66625d137405209ec4e671a78bf4becf9612365f`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b8ef2ae9750e4d8cbbdec8eeb9d07def19706726`
+最新验证应用 source：`6325cc95b3b5197f229d12a4d1e671b51d4c9415`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/classic-shell-pass-accepted-verification.json`。同目录
+最新验证记录：`.local/classic-vertical-ruler-preflight/paragraph-tools-strong-verification.json`。
+此前 Pass 1 精确记录保存在同目录 `classic-shell-pass-accepted-verification.json`。同目录
 `classic-font-and-scroll-verification.json`、`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
 字号/Undo、主题与前一完整回归。
 此前页码入口的证据仍在同目录 `page-number-status-verification.json`。同目录
@@ -157,9 +158,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   列表控件准确反映原生权限。测试独立打开受控可写副本，维持所有原断言。段落间距的
   测试也改用实际工具栏可视宽度，仍验证必要平移、真实可见、鼠标与键盘操作。
   原始运行记录和测试身份分开保存，原生文档锁从未删除。
-- 同宽 KDE 参考与生产截图已确认行距入口的差异。1280 px Compact Formatting 中，现有
-  Line Spacing 的位置会被工具栏裁剪。相邻对齐按钮在当前 Qt 中步进 35 px，KF6 中为 25 px。
-  优先收紧多出的项目间隙和普通图标横向留白，保留密度最小点击目标。窄窗继续通过现有溢出入口验证。
+- `14ad4d3` 让现有 Line Spacing 在 1280 px Compact Formatting 直接可达。
+  保留 30 px 主点击目标、独立箭头和选择器，1140 px 可通过更多命令键盘打开。`6325cc9` 仅在正文
+  原先拥有焦点且用鼠标打开行距后，按 Escape 恢复正文焦点。真实 KF6 与 Qt 均从 1.5 返回单倍行距，
+  文档字节保持不变。键盘从工具栏打开仍返回原按钮。未修复前 Ctrl+Z 没有到达正文，原始证据保留。
+- 官方同版弹出框实际显示 1.15 和自定义值。已有 Format > Paragraph 的 typed 工作流可验证 1.15，
+  工具栏缺少相同范围的实时状态。现状仍限制在三个已验证预设；后续只调查可信复用，并保留选区与只读边界。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -171,7 +175,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `6d4e611d3a0f718e5aeef553e785db7cd757b2f1` |
+| origin/main | `66625d137405209ec4e671a78bf4becf9612365f` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

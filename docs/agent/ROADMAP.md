@@ -255,6 +255,8 @@ Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 
 窗口和工作区色、菜单字体、标尺与工具栏分配和真实字号／滚动操作已有生产证据。GTK3 作为独立次参考，
 同一显式 Letter ODT 的页宽一致。普通 Formatting 入口密度、Sidebar 分配、特定状态画法与最终视觉验收仍 PARTIAL。
 结构、VCL 布局、平台和主题差异见 [Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
+普通 Compact Formatting 现在直接显示已有行距入口，窄窗通过更多命令可达。正文焦点与 Ctrl+Z
+已用同版本 KF6 参考和 Qt 生产路径验证。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
