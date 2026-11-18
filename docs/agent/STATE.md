@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `7a2d6d011ce2eee40352315862087543c2332f2b`
-REMAINDER_AUDIT_SOURCE: `7a2d6d011ce2eee40352315862087543c2332f2b`
+CURRENT_CHECKPOINT_SOURCE: `1695c2f78f048406b371ef1f95c098850ae07953`
+REMAINDER_AUDIT_SOURCE: `1695c2f78f048406b371ef1f95c098850ae07953`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Status Bar — Word Count and Page Number visible entry points verified`
-NEXT_READY: `Verify the short Classic File menu viewport and AT-SPI exposure with matching owned Qt and Writer windows. The observed Qt Home/End trace leaves an off-viewport item exposed; distinguish scroll discoverability from accessibility semantics and preserve mouse, keyboard and assistive traversal.`
-VALIDATION_STATUS: `7a2d6d0 精确构建，DPR1/DPR2 各 11/11（32/32 PNG，QML warnings 0），Shared Core 11/11。隔离生产状态栏单击打开 Go to Page、跳到第 3 页、ODT 字节不变。已有双 DPR 页、字数、只读与焦点复查通过。完整 CTest 此切片 NOT RUN，319d8af 的强门为 36/37，唯一已知 Save As。native Fcitx、宿主零干扰和 Human 最终视觉均未验证。`
-CI_SOURCE: `919c4c7ce34890bb51a2400553409adf72706dfa`
+CURRENT_PRODUCT_BATCH: `Classic Source & Platform-aware Visual Convergence Pass 1 (PARTIAL)`
+NEXT_READY: `Integrate the proven Writer tile transparency fix and regression. Verify the production canvas at the same fixed zoom, including continuous, multi-page and book layouts, then run the rendering and shared-runtime gate.`
+VALIDATION_STATUS: `1695c2f 精确构建。DPR1/DPR2 18/18 与 18/18，173/173 PNG，Shared Core 11/11，非 native 注册 CTest 36/37，唯一原有 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0，原 Qt incubation teardown 提示留档。隔离生产短菜单和字号、主题对比度已复查。同版 KF6、native Fcitx、宿主零干扰与最终 Human 视觉验收未验证。`
+CI_SOURCE: `7a7721b1156010e7390f331e14a6a031c6796435`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`7a2d6d011ce2eee40352315862087543c2332f2b`
+最新验证应用 source：`1695c2f78f048406b371ef1f95c098850ae07953`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/page-number-status-verification.json`。同目录
+最新验证记录：`.local/classic-vertical-ruler-preflight/pass1-verification.json`。包含同尺寸参考、短菜单状态、真实字号/Undo、自定义主题及精确回归。
+此前页码入口的证据仍在同目录 `page-number-status-verification.json`。同目录
 `word-count-status-verification.json` 保留字数与早读负证据，`quit-accelerator-verification.json`
 与 `file-menu-focus-verification.json` 保留完整注册门禁、原始可写
 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
@@ -109,7 +110,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   监视无缓存事件。原始失败保留，manifest 校验继续严格执行。
 - `319d8af` 接通原 `File > Exit` 显示的 Ctrl+Q。真实私有生产界面确认 About 阻止退出，
   脏文档进入原保存保护，取消后 Ctrl+S 写入受控 ODT 并通过 XML 检查，再次 Ctrl+Q 正常退出。
-  原先快捷键无反应的证据仍保留。短窗口菜单滚动提示和视口外 AT-SPI 状态继续 **PARTIAL**。
+  原先快捷键无反应的证据仍保留。短窗口滚动及 AT-SPI 后续增量见下方。
 - `37a5e41` 接通状态栏字数单击，复用现有 Tools > Word Count 的 native snapshot。
   实际生产验证 15 字词、46 字符的文档与选区统计、Esc 恢复正文焦点和 ODT 字节不变。
   只读、Tab/Space、Accessible、中英切换及相邻状态区宽度已在两档 DPR 验证。首次 DPR1
@@ -117,10 +118,20 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `7a2d6d0` 接通状态栏页码原入口。固定 Writer 25.8.3.2 单击打开 Go to Page，Qt 原先只有文本。
   当前生产验证单击、输入 3、正文和 native 页码到第 3 页，受控 ODT 字节不变。双 DPR 中覆盖
   Tab/Space、鼠标、只读、范围/焦点与字数入口相邻路径。页码书签右键菜单是独立范围。
-- 本次重新 inventory：Save As 仍是常用 workflow 的 HUMAN 边界，Print / Page Style 等可见项仍有
-  runtime 失败证据，整体 Classic 视觉仍待验收。下一可独立 **READY** 是短窗口菜单的滚动提示和
-  AT-SPI。旧 Qt File 菜单 End 证据中 New 行仍被暴露于菜单视口上方，须在当前源码和同尺寸官方
-  Writer 核对实际呈现与辅助遍历。现有 Home/End 和 toolbar overflow 均独立保留。
+- `8e63f88` 改进短 Classic File 菜单。在双方 853×564 logical client 的对照中，Modern 有持续
+  滚动提示，完全裁掉的行不再报 AT-SPI SHOWING，键盘仍能带回启用项并打开 New 子菜单。官方 GTK3
+  裁剪行的 AT-SPI 暴露差异和早期 Up 失败均留档。完整读屏与平台验收仍 PARTIAL。
+- Pass 1 先闭合窗口和选择器的系统配色。真实 Qt Classic 应用使用字号下拉与 native Undo，原 ODT
+  字节不变。自定义 KDE 配色曾让状态栏次要文字降至 1.90:1，守卫后同一窗口回退到可读配色。
+  跨工具包依据见 [Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
+  等尺寸黄金场景仍观察到 GTK3 与 Qt 的工具栏高度与页面位置差距。25.8.3.2 KF6/Qt6 本机
+  **NOT RUN**，待有清单绑定、同版本且可复现的 KDE runtime；GTK3/Adwaita 保持次参考。
+- 本次重新 inventory：Classic 工作区的 native tile 留白仍可独立验证。固定 runtime 在 DPR1/2
+  原始探针确认页外 alpha 与 Qt 预填白色有关，页内完全不透明像素保持一致。只改试版 helper 的
+  正反测试已验证 alpha 255→0，生产 A/B 中页内裁区逐像素一致。下一步接入最小改动并验证合成、
+  文档边界与多页模式。系统字号 15 pt 的隔离探针也暴露
+  Classic 字号和行高配置的跟随缺口，是相邻候选。Save As 仍为 HUMAN，Print / Page Style 保留
+  原失败，整体产品保持 PARTIAL，routine Reviewer 继续 REVIEW_DEFERRED。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -132,7 +143,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `919c4c7ce34890bb51a2400553409adf72706dfa` |
+| origin/main | `7a7721b1156010e7390f331e14a6a031c6796435` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

@@ -251,6 +251,12 @@ ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hy
 Breaks 与高级 hyphenation 继续 PARTIAL；Tabs 因 product readback 稳定回到 1.50in default 而 PARKED，
 不发布焦点/时序启发式。下一 READY 以 STATE 的 visible Text Flow Breaks preflight 为准。
 
+Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 Pass 1 为 **IN PROGRESS**。
+窗口色与格式选择器分区已有私有生产证据，菜单与工具栏逻辑高度及页面位置仍待收敛。现有 GTK3
+同尺寸对照是次参考，25.8.3.2 KF6/Qt6 **NOT RUN**。结构、VCL 布局、平台和主题差异见
+[Classic 参考矩阵](../ui/classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)。
+当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
+
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。
 只维护这张依赖索引与现有领域文档，不建立第二份功能 Registry 或历史日志。
 

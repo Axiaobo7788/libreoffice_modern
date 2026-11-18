@@ -4361,8 +4361,52 @@ ODF content before a clean Ctrl+Q exit. DPR1/DPR2 each **5/5**, Shared Core **11
 read-only-runtime non-native CTest **36/37**, with the known Save As failure retained.
 Design Lab produced 949 PNGs with zero QML warnings. Full evidence remains in
 `.local/classic-vertical-ruler-preflight/quit-accelerator-verification.json`.
-Scroll discoverability and assistive-technology visibility for clipped rows remain **PARTIAL**.
+At `319d8af`, scroll discoverability and assistive-technology visibility for clipped rows were **PARTIAL**.
 
+
+### Short Classic File menu viewport and AT-SPI（2026-11-18）
+
+At 853×564 logical client px on a private 1.5-scale Wayland output, fixed GTK3 Writer displays
+scroll arrows and supports Home/End, Up/Down and a native side cascade. Its AT-SPI bridge also
+reported a clipped entry `SHOWING`/visible with off-viewport bounds. The prior Qt menu exposed
+the same kind of false showing state. Qt 6.11.2's Quick accessible state checks opacity and the
+window intersection. The official native VCL and GTK paths have separate adapters.
+See [Qt Quick state](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quick/accessible/qaccessiblequickitem.cpp#L426-L444)
+and [Qt AT-SPI mapping](https://github.com/qt/qtbase/blob/v6.11.2/src/gui/accessible/linux/qspi_constant_mappings.cpp#L58-L63).
+
+Source `8e63f88` keeps fully clipped rows in the model and sets their presentation opacity to
+zero in the real root and cascades. A persistent scrollbar with its own gutter marks desktop
+overflow and separates the submenu arrow. Production Home/End and Up/Down reveal the appropriate
+enabled rows. Right opens New > Text Document and Left returns. Fully clipped Exit/New report
+neither `VISIBLE` nor `SHOWING`, while the targeted rows become visible and focused.
+The normal-size overflow path and independent DPR1/DPR2 QAccessible regressions passed.
+The test-owned ODT bytes are unchanged. The earlier failed Up transition and the reference GTK
+bridge difference remain recorded. This is a bounded Modern exposure rule with platform
+scrollbar rendering. Full screen-reader or per-platform accessibility qualification remains PARTIAL.
+
+### Classic source and platform-aware convergence Pass 1
+
+Source `e072673` resolves the production desktop Classic frame surface from the active Qt
+`Window` palette in compatible appearance modes. Formatting selectors distinguish the editable
+face and drop-down using existing control allocation, keyboard routes and Qt palette roles.
+Private production mouse interaction selected 16 pt from Font Size, made native Undo available,
+then restored the original value with Ctrl+Z and exposed Redo. The controlled ODT bytes were unchanged.
+The captured system frame changed from `#ffffff` to `#efefef`. Secondary GTK3/Adwaita is `#f6f5f4`.
+The page and ruler positions stayed fixed.
+An owned KDE scheme with Window `#919191` exposed a 1.90:1 pairing with retained secondary label text.
+Source `7859cc4` checks the existing foregrounds against the platform faces and restores the Classic
+palette when the contrast falls below 4.5:1. The same production scheme and both DPR QML tests passed
+with the compatibility guard. The default-theme capture remained pixel-identical after the guard.
+See [W3C contrast guidance](https://www.w3.org/TR/WCAG22/#contrast-minimum). A rejected workspace-color
+experiment made the native white tile surround prominent and remains in the evidence.
+
+The [reference matrix](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)
+separates source structure, VCL layout, backend and theme. The source-pinned GTK3 pair uses identical
+1280×864 clients at scale/DPR 1. The menu/toolbar bands and page top still differ. Matching
+25.8.3.2 KF6/Qt6 is **NOT RUN**. The application remains **PARTIAL**, with routine visual review
+**REVIEW_DEFERRED** and native Fcitx **NOT RUN**. See STATE for exact-source validation and
+`.local/classic-vertical-ruler-preflight/golden-pass1-final-comparison/` for the diagnostic
+overlay/diff.
 
 ### Classic Word Count status entry（2026-11-18）
 
