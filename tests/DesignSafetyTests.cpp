@@ -442,6 +442,9 @@ private slots:
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Exit"));
+    auto *shortcut = findItem("classic-menu-shortcut-.uno:Quit");
+    QVERIFY(shortcut && shortcut->isVisible());
+    QCOMPARE(shortcut->property("text").toString(), QString("Ctrl+Q"));
     list->forceActiveFocus();
     QTRY_VERIFY(list->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
@@ -507,6 +510,25 @@ private slots:
     QCOMPARE(session->documentEpoch(), dirtyEpoch);
     QVERIFY(session->ready() && session->dirty() && undo->enabled &&
             !redo->enabled);
+    QCOMPARE(bytes(editable), beforeEdit);
+
+    auto *about = window->findChild<QObject *>("classicAboutDialog");
+    QVERIFY(about && QMetaObject::invokeMethod(about, "open"));
+    QTRY_VERIFY(about->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+    QVERIFY(window->isVisible() && about->property("visible").toBool());
+    QVERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(QMetaObject::invokeMethod(about, "close"));
+    QTRY_VERIFY(!about->property("visible").toBool());
+
+    QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
+    QTRY_VERIFY(dialog()->property("opened").toBool());
+    QCOMPARE(window->property("pendingAction").toString(), QString("quit"));
+    click("protectionCancel");
+    QTRY_VERIFY(!dialog()->property("visible").toBool());
+    QVERIFY(window->isVisible() && session->ready() && session->dirty() &&
+            undo->enabled && !redo->enabled);
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
     QCOMPARE(bytes(editable), beforeEdit);
 
     // Save-before-Exit persists the edit, closes the typed session and only

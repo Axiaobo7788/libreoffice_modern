@@ -577,6 +577,11 @@ Rectangle {
                     registryId: "", order: entry.order,
                     attributes: entry.attributes,
                     viewportZoomDialog: true}
+        if (entry.uno === ".uno:Quit")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes, shortcut: "Ctrl+Q"}
         if (entry.uno === ".uno:FullScreen")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,

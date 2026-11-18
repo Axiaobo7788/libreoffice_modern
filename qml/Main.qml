@@ -1571,6 +1571,13 @@ LmApplicationWindow {
     }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
+        Shortcut {
+            sequence: "Ctrl+Q"
+            context: Qt.WindowShortcut
+            autoRepeat: false
+            enabled: root.layoutMode === 0 && !root.designMode && !root.scaleMode
+            onActivated: root.close()
+        }
         Rectangle {
             objectName: "developmentHeader"
             visible: root.developmentToolsVisible && !root.classicFullScreen
