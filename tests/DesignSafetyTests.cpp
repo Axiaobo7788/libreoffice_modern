@@ -491,6 +491,18 @@ private slots:
     QCOMPARE(accessible->text(QAccessible::Name), QString("File"));
   }
   void classicCompactToolbarControlWidths() {
+    // Killing Core can leave the previous fixture locked. Open a separate
+    // writable document for the toolbar assertions without removing that lock.
+    const auto editable = work.filePath("Compact formatting toolbar.odt");
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), editable));
+    const auto editableUrl = QUrl::fromLocalFile(editable);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    session->open(editableUrl);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->ready() && session->documentUrl() == editableUrl &&
+            !session->readOnly() && session->textContextValid(),
+        15000);
+
     const QSize previousSize = window->size();
     window->resize(1280, 864);
     auto *chrome = findItem("classicChrome");

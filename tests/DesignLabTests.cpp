@@ -203,24 +203,27 @@ class DesignLabTests : public QObject {
     // Product users reach clipped commands through the tested overflow menu.
     // Feature-specific tests still need the original delegate so they can
     // exercise the command itself; move only this private fixture viewport.
-    const auto outside = [&] {
-      return increase->mapToScene(QPointF()).x() < 0 ||
-             decrease->mapToScene(QPointF(decrease->width(), 0)).x() > window->width();
+    const auto left = [&] {
+      return increase->mapToItem(bar, QPointF()).x();
     };
-    if (outside()) {
-      const double left = increase->mapToScene(QPointF()).x();
-      const double right = decrease->mapToScene(QPointF(decrease->width(), 0)).x();
+    const auto right = [&] {
+      return decrease->mapToItem(bar, QPointF(decrease->width(), 0)).x();
+    };
+    // The overflow button reserves part of the window outside the Flickable.
+    if (left() < 0 || right() > bar->width()) {
       const double maximum = bar->property("contentWidth").toDouble() - bar->width();
-      QVERIFY(maximum > 0 && right-left <= bar->width());
+      QVERIFY(maximum > 0 && right() - left() <= bar->width());
       const double desired = std::clamp(bar->property("contentX").toDouble() +
-                                       (left+right-bar->width())/2, 0.0, maximum);
+                                       (left() + right() - bar->width()) / 2,
+                                       0.0, maximum);
       bar->setProperty("contentX", desired);
       QTRY_VERIFY(!bar->property("moving").toBool());
     }
-    QVERIFY2(increase->mapToScene(QPointF()).x() >= 0,
+    QVERIFY2(left() >= 0,
              qPrintable(QString("toolbar left=%1 contentX=%2 viewport=%3")
-                 .arg(increase->mapToScene(QPointF()).x()).arg(bar->property("contentX").toDouble()).arg(window->width())));
-    QVERIFY(decrease->mapToScene(QPointF(decrease->width(), 0)).x() <= window->width());
+                 .arg(left()).arg(bar->property("contentX").toDouble()).arg(bar->width())));
+    QVERIFY(right() <= bar->width());
+    QTRY_VERIFY(increase->isVisible() && decrease->isVisible());
   }
   void revealStandardToolbarButton(QQuickItem *button, QQuickItem *bar) {
     const auto outside = [&] {
@@ -17870,8 +17873,12 @@ private slots:
     QCOMPARE(d->text(QAccessible::Name), QString("Decrease Paragraph Spacing"));
     auto *bar = findItem("classicFormatToolbar");
     QVERIFY(bar);
+    QTRY_COMPARE(qRound(bar->parentItem()->width()), window->width());
+    bar->setProperty("contentX", 0.0);
+    const bool initiallyClipped =
+        decrease->mapToItem(bar, QPointF(decrease->width(), 0)).x() > bar->width();
     revealFormatEntries(increase, decrease, bar);
-    QVERIFY(bar->property("contentX").toReal() > 0);
+    QCOMPARE(bar->property("contentX").toReal() > 0, initiallyClipped);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
     capture("classic-paragraph-spacing-initial");
     QVERIFY(commands->trigger("edit.selectAll"));
