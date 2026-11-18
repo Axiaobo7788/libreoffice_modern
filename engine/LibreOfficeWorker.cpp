@@ -4780,7 +4780,9 @@ void LibreOfficeWorker::paint(const QList<TileRequest> &requests, quint64 epoch,
       emit failed(epoch, "Tile image allocation failed");
       break;
     }
-    image.fill(Qt::white);
+    // Writer's tiled renderer leaves the surrounding workspace transparent.
+    // Preserve it so the view background can show outside the actual pages.
+    image.fill(Qt::transparent);
     d->pClass->paintTile(d, image.bits(), r.pixels.width(), r.pixels.height(),
                          r.twips.x(), r.twips.y(), r.twips.width(),
                          r.twips.height());

@@ -152,6 +152,20 @@ private slots:
     QVERIFY(output.open(QIODevice::WriteOnly));
     output.write(QJsonDocument(metrics).toJson());
   }
+  void nativeWriterTilesPreserveWorkspaceAlpha() {
+    const QList<lm::TileRequest> tiles{
+        {"paper-dpr1", QRect(0, 0, 3840, 3840), QSize(256, 256)},
+        {"paper-dpr2", QRect(0, 0, 3840, 3840), QSize(512, 512)}};
+    session->setVisibleTiles(tiles);
+    for (const auto &request : tiles) {
+      QTRY_VERIFY_WITH_TIMEOUT(!session->tile(request.key).isNull(), 10000);
+      const auto image = session->tile(request.key);
+      QCOMPARE(image.size(), request.pixels);
+      QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+      const int interior = image.width() / 4;
+      QCOMPARE(image.pixelColor(interior, interior), QColor(Qt::white));
+    }
+  }
   void visibleCacheConverges() {
     QList<lm::TileRequest> visible;
     // Deterministic simulated high-DPR viewport, actual Core pixels. 56 MiB
