@@ -174,6 +174,14 @@ failure until green. It proves only the named shared invariants, not Feature com
 Repository Health. The runner requires the launcher's manifest/token and exact environment;
 a caller marker is not accepted as proof. Evidence MUST confirm the private bus, compositor
 PID, absence of Fcitx, owned profile, and cleanup.
+For parallel manifest-bound runs, use a test-owned read-only runtime copy and a separate writable
+profile for each helper. LibreOffice 25.8.3.2 probes shared UNO cache writability by creating
+and removing `stamp.sys`. The strict inventory can correctly reject that transient file if helpers
+share a writable copy. Source `f546679` reproduced the race and verified the complete affected
+Design Lab on an independent, byte-identical read-only copy. Preserve the original log and
+verify the clone's manifest before and after the run. Keep required manifests and existing
+optional release-dependency qualifications. Leave source installations and personal profiles
+under their original ownership and permissions.
 2026-10-13 source8854 smoke 实测 **25.33s**：Foundation5、Writer3、Design3 Qt totals全部通过；
 当前完整 baseline sourcef5 CTest **939.08s**。这两者覆盖不同，仅说明普通 checkpoint 可避免无关全量成本。
 

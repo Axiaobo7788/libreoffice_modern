@@ -4338,6 +4338,25 @@ reference 4/4、Shared Core Smoke **11/11 PASS**。证据：
 该结果只闭合可见路径反馈；跨 toolkit 主观颜色验收、完整菜单状态和整体 Classic 仍为
 **PARTIAL / REVIEW_PENDING**。
 
+### Classic menu endpoints and Exit cancellation（2026-11-18）
+
+Source `c00b69c` connects Home and End to the first or last enabled row of the focused
+Classic menu. The File menu initially clipped Exit and End left focus on New. The corrected
+production window scrolls Exit into view, activates it with Enter, and returns to New with Home.
+The disabled vertical-ruler submenu row is covered by the adjacent test. The official endpoint
+behavior is visible in the fixed Writer runtime and matches the
+[25.8.3.2 VCL menu key path](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/menufloatingwindow.cxx#L962-L979).
+
+Source `f546679` restores editor focus when File > Exit opens the existing unsaved protection.
+In the private production window, Cancel keeps the document open, then Ctrl+S writes the edit.
+An independent ODF XML check and a subsequent normal Exit passed. The original focus-loss
+path, writable runtime refusal, and strict manifest behavior are preserved in the
+`.local/classic-vertical-ruler-preflight/file-menu-focus-verification.json` index.
+DPR1/DPR2 each **5/5**, Shared Core **11/11**, and non-native registered CTest **36/37**.
+The identical-manifest read-only Design Lab recheck retained only the known Save As failure.
+The official Ctrl+Q accelerator remains the next visible gap. Scroll discoverability and
+assistive-technology visibility for clipped rows remain **PARTIAL**.
+
 ## Classic desktop text-context side cascade — 2026-11-03
 
 固定 Writer 25.8.3.2 `text.xml` 的 Character、Paragraph 与 Paste Special 是正式桌面右键子菜单；

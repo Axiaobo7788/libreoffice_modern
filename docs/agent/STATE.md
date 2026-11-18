@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `4b6889d86c63dedc436b0109489ffcdb87a10074`
-REMAINDER_AUDIT_SOURCE: `4b6889d86c63dedc436b0109489ffcdb87a10074`
+CURRENT_CHECKPOINT_SOURCE: `f546679700f2abcdf2c29add32b6b8980510c0b4`
+REMAINDER_AUDIT_SOURCE: `f546679700f2abcdf2c29add32b6b8980510c0b4`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic View controls — native read-only vertical ruler with known Save As qualification`
-NEXT_READY: `Restore Home and End navigation in the visible Classic File menu. Verify the previously clipped Exit row becomes fully visible and actionable, preserve submenu focus and disabled entries, and scope changes to the active menu.`
-VALIDATION_STATUS: `4b6889d 精确构建，DPR1/DPR2 各 5/5（各 16 PNG），Shared Core 11/11，Formatting 161/161，Foundation 31/31，Logic 79/79，Architecture 15/15。原始注册非 native CTest 35/37，完整 Design Lab 222 PASS、已知 Save As FAIL、另有单独注册的 Wayland 案例。生产全屏键盘往返 2/2 后，test-only 4b88440 修正 Wayland configure 等待，独立注册复测 2/2；组合 36/37，剩余已知 Save As。原始失败及 Qt teardown warning 保留。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `33314a9d79b160934ec5340671e6e000af3bacbc`
+CURRENT_PRODUCT_BATCH: `Classic File keyboard workflow — Home/End and guarded Exit cancellation`
+NEXT_READY: `Connect the official Classic Ctrl+Q accelerator to the existing guarded Qt window close. Keep it blocked by modal dialogs, display it on the original Exit row, and verify dirty, Cancel, Save and clean exit in an owned production window.`
+VALIDATION_STATUS: `f546679 精确构建，DPR1/DPR2 各 5/5（各 17 PNG），Shared Core 11/11，Formatting 161/161，Foundation 31/31，Logic 79/79，Architecture 15/15。原始非 native CTest 36/37，Design Lab 内为 Save As 与可写 runtime stamp.sys 两项失败。清单同哈希只读副本完整复查 Design Lab 222/223，唯一剩余 Save As，另有独立 Wayland fullscreen。只读 Shared Core、Render Hardening 与清单复核通过，缓存事件 0。生产 End/Enter、Cancel、Ctrl+S 与真实 ODF 校验通过。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `d746a968907ebd343f5c5267cf26749cd27b503a`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`4b6889d86c63dedc436b0109489ffcdb87a10074`
+最新验证应用 source：`f546679700f2abcdf2c29add32b6b8980510c0b4`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/verification.json`。同目录保留两种 DPR 截图、
-官方参考、生产菜单和关闭文档、原始 CTest 与全屏复测。增量 test harness `4b88440`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/file-menu-focus-verification.json`。同目录保留原始
+可写 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
+的完整记录仍在同目录 `verification.json`。
 启动焦点 `145f55e`、test-only `e41a7ed` 的历史验证仍在 `.local/classic-file-startup-focus-candidate/verification.json`。
 ODT `d456421` 与 PDF `f8cc2ca` 的独立历史证据分别在 `.local/classic-odt-import-safety-candidate/verification.json`
 和 `.local/classic-pdf-range-candidate/verification.json`。
@@ -98,10 +99,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   同机参考与 Qt 的白页均右移 13 px，各自宽度不变。已验证普通 `File > Close` 和文件字节未变。
   两项早期 raw 几何探针 teardown 失败、原始全屏失败和使用 Alt+F4 退出未生效均留档。
   尺面拖动、跨重启配置与产品视觉验收仍待完成，Save As、DOCX 导入与 EPUB 选项原阻碍仍有效。
-- 下一独立 **READY** 是短窗口 Classic 文件菜单的 Home/End。私有生产窗口中 `Exit` 在裁剪区外，
-  End 后焦点仍在 `New` 且菜单 PNG 就该区域逐像素不变。固定 25.8.3.2 的 VCL 菜单提供端点移动。
-  证据位于 `.local/classic-vertical-ruler-preflight/file-menu-home-end-4b6889d/`。当前可在不改变文档语义
-  或已登记 blocker 的情况下用原菜单和真实键盘验证。
+- `c00b69c` 闭合短窗口 Classic 文件菜单的 Home/End。实图确认 End 把 `Exit` 带入可见区，
+  Home 返回 `New`。`f546679` 又实测修复取消退出后焦点停在文件按钮的问题，沿原保存保护路径保留
+  编辑，Ctrl+S 更新受控 ODT 并由独立 XML 检查验证。首版 Ctrl+S 无效的截图和日志留档。
+- 可写测试 runtime 的 manifest 曾拒绝短暂的 `share/uno_packages/cache/stamp.sys`。被动监视捕获
+  8 次创建和删除。清单同哈希的独立只读副本复跑整套 Design Lab 后，无断空格初次打开用例通过，
+  监视无缓存事件。原始失败保留，manifest 校验继续严格执行。
+- 下一独立 **READY** 是原 `File > Exit` 的 Ctrl+Q。固定 25.8.3.2 的同机截图与真实操作都确认
+  加速键和保存确认。当前 Qt 在相同受控编辑下按 Ctrl+Q 没有反应。可复用已有窗口关闭保护验证
+  模态、取消及保存。短窗口菜单滚动提示和视口外 AT-SPI 状态继续 **PARTIAL**。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -113,7 +119,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `33314a9d79b160934ec5340671e6e000af3bacbc` |
+| origin/main | `d746a968907ebd343f5c5267cf26749cd27b503a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
