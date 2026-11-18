@@ -457,6 +457,45 @@ private slots:
     QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
     QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
   }
+  void classicCompactStandardControlWidths() {
+    const QSize previousSize = window->size();
+    window->resize(1280, 864);
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    const bool trackChangesShown =
+        chrome->property("trackChangesToolbarVisible").toBool();
+    auto restore = qScopeGuard([&] {
+      chrome->setProperty("trackChangesToolbarVisible", trackChangesShown);
+      window->resize(previousSize);
+    });
+    auto *standard = findItem("classicStandardToolbar", chrome);
+    auto *formatting = findItem("classicFormatToolbar", chrome);
+    QVERIFY(standard && formatting);
+    auto *preview = findItem("classic-reference-.uno:PrintPreview", standard);
+    auto *newDocument = findItem("classic-reference-.uno:AddDirect", standard);
+    auto *newOptions = findItem("classic-dropdown-.uno:AddDirect", standard);
+    auto *bold = findItem("tool-writer.bold", formatting);
+    auto *trackChanges = findItem("classicTrackChangesToolbar", chrome);
+    auto *toggle = findItem("classic-reference-.uno:TrackChangesBar", standard);
+    QVERIFY(preview && newDocument && newOptions && bold && trackChanges && toggle);
+
+    QTRY_COMPARE(preview->width(), 32.0);
+    QCOMPARE(preview->height(), 30.0);
+    QCOMPARE(newDocument->width(), 32.0);
+    QCOMPARE(newOptions->width(), 10.0);
+    QCOMPARE(bold->width(), 40.0);
+    QTRY_VERIFY(toggle->isVisible());
+    auto *accessible = QAccessible::queryAccessibleInterface(toggle);
+    QVERIFY(accessible && !accessible->state().invisible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Track Changes Functions"));
+    QTRY_VERIFY(!trackChanges->isVisible());
+    click(toggle->objectName());
+    QTRY_VERIFY(trackChanges->isVisible());
+
+    window->resize(1000, 800);
+    QTRY_COMPARE(preview->width(), 40.0);
+    QVERIFY(!session->dirty());
+  }
   void classicMenuViewportAccessibility() {
     const QSize previousSize = window->size();
     window->resize(1280, 820);

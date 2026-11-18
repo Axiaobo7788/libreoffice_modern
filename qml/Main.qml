@@ -49,12 +49,14 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
+    readonly property bool classicDesktopPresentation: classicDesktopSurface
+        && !designMode && !scaleMode && LmTheme.skin === 0
     // Writer's Qt VCL backend maps the menubar and frame face to Window.
     // Keep the selected appearance when it differs from the OS or uses
     // the explicit Modern/MD3 or high-contrast palette. The shell still
     // uses its own foreground roles, which must remain legible on both faces.
-    readonly property bool classicPlatformPalette: classicDesktopSurface
-        && !designMode && !scaleMode && LmTheme.skin === 0 && !LmTheme.highContrast
+    readonly property bool classicPlatformPalette: classicDesktopPresentation
+        && !LmTheme.highContrast
         && (LmTheme.systemPalette.window.hslLightness < 0.5) === LmTheme.effectiveDark
         && classicFaceReadable(LmTheme.systemPalette.window)
         && classicFaceReadable(LmTheme.systemPalette.base)
@@ -1623,6 +1625,7 @@ LmApplicationWindow {
             id: classicChrome
             color: root.classicFrameFace
             platformPalette: root.classicPlatformPalette
+            compactStandardControls: root.classicDesktopPresentation && LmTheme.density === 0
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)

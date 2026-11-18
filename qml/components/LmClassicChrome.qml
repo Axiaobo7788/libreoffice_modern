@@ -8,6 +8,7 @@ import "../ClassicAnchorPopup.js" as AnchorPopup
 Rectangle {
     id: root
     property bool platformPalette: false
+    property bool compactStandardControls: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
     required property var recentDocuments
@@ -1810,9 +1811,12 @@ Rectangle {
                                         // A split ToolBox item adds its arrow allocation to the
                                         // primary button. Do not shrink the 16 px Colibre icon
                                         // into the primary button's horizontal padding.
-                                        implicitWidth: Math.max(primary.implicitWidth
-                                                                + (hasDropDown ? dropDown.width : 0),
-                                                                LmTheme.controlHeight + 10)
+                                        // Compact Standard can use the icon's natural padded
+                                        // width while keeping its 30 px control minimum.
+                                        implicitWidth: Math.max(
+                                            primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
+                                            LmTheme.controlHeight + (root.compactStandardControls
+                                                && toolbarBand.index === 0 ? 0 : 10))
                                         implicitHeight: LmTheme.controlHeight
                                         width: implicitWidth
                                         height: implicitHeight
