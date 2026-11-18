@@ -1625,6 +1625,7 @@ LmApplicationWindow {
             id: classicChrome
             color: root.classicFrameFace
             platformPalette: root.classicPlatformPalette
+            platformMenubarFont: !root.designMode && LmTheme.skin === 0
             compactStandardControls: root.classicDesktopPresentation && LmTheme.density === 0
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&

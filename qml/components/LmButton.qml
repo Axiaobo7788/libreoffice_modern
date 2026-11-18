@@ -15,6 +15,7 @@ Button {
     verticalPadding: LmTheme.spacing / 2
     readonly property bool labelClipped: contentItem.truncated
     font.pixelSize: LmTheme.bodySize
+    property font labelFont: root.font
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     Accessible.name: text
@@ -43,7 +44,7 @@ Button {
             visible: !parent.hasIcon
             text: root.text
             color: root.enabled ? (root.destructive ? LmTheme.error : LmTheme.text) : LmTheme.muted
-            font: root.font
+            font: root.labelFont
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }

@@ -6,6 +6,7 @@
 #include <QAccessible>
 #include <QClipboard>
 #include <QFile>
+#include <QFontInfo>
 #include <QJSValue>
 #include <QLibraryInfo>
 #include <QPalette>
@@ -466,6 +467,22 @@ private slots:
     QGuiApplication::setPalette(palette);
     QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
     QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
+  }
+  void classicMenubarUsesApplicationFont() {
+    auto *fileMenu = findItem("classic-menu-0");
+    QVERIFY(fileMenu && fileMenu->isVisible());
+    auto *content = fileMenu->property("contentItem").value<QQuickItem *>();
+    QVERIFY(content && !content->childItems().isEmpty());
+    auto *label = content->childItems().constFirst();
+    QVERIFY(label->isVisible());
+    const QFontInfo actual(label->property("font").value<QFont>());
+    const QFontInfo system(QGuiApplication::font());
+    QCOMPARE(actual.family(), system.family());
+    QCOMPARE(actual.pixelSize(), system.pixelSize());
+    QTRY_VERIFY(label->height() >= label->implicitHeight());
+    auto *accessible = QAccessible::queryAccessibleInterface(fileMenu);
+    QVERIFY(accessible && !accessible->state().invisible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("File"));
   }
   void classicCompactStandardControlWidths() {
     const QSize previousSize = window->size();

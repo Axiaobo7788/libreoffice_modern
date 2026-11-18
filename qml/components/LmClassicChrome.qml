@@ -8,6 +8,7 @@ import "../ClassicAnchorPopup.js" as AnchorPopup
 Rectangle {
     id: root
     property bool platformPalette: false
+    property bool platformMenubarFont: false
     property bool compactStandardControls: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
@@ -208,7 +209,7 @@ Rectangle {
     }
     FontMetrics {
         id: classicMenuFontMetrics
-        font.pixelSize: LmTheme.bodySize
+        font: root.platformMenubarFont ? Application.font : Qt.font({ pixelSize: LmTheme.bodySize })
     }
     Timer {
         id: desktopSubmenuHoverTimer
@@ -297,6 +298,13 @@ Rectangle {
     // and Touch retain their independent density spacing.
     readonly property int bandPadding: LmTheme.density === 0 ? 2 : 8
     readonly property int bandHeight: LmTheme.controlHeight + bandPadding
+    // The Qt VCL menubar takes its UI font from the platform. Give the
+    // label the current font height and normal vertical button padding,
+    // while retaining the density's minimum interaction area.
+    readonly property int menubarControlHeight: platformMenubarFont
+        ? Math.max(LmTheme.controlHeight, Math.ceil(classicMenuFontMetrics.height + LmTheme.spacing))
+        : LmTheme.controlHeight
+    readonly property int menubarHeight: menubarControlHeight + bandPadding
     // Writer 25.8.3.2 preserves distinct traditional widths for the style and
     // font-name boxes (21 and 23 character requests). The same-machine GTK3
     // reference, normalized from its 1.25 capture scale, also gives the size
@@ -317,7 +325,7 @@ Rectangle {
         ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
         ".uno:InsertAnnotation", ".uno:PageDialog"
     ]
-    implicitHeight: (1 + (standardToolbarVisible ? 1 : 0)
+    implicitHeight: menubarHeight + ((standardToolbarVisible ? 1 : 0)
                      + (formattingToolbarVisible ? 1 : 0)
                      + (trackChangesToolbarVisible ? 1 : 0)) * bandHeight
     color: LmTheme.surface
@@ -1679,11 +1687,13 @@ Rectangle {
     Column {
         anchors.fill: parent; spacing: 0
         Row {
-            objectName: "classicMenubar"; width: parent.width; height: root.bandHeight; spacing: 2
+            objectName: "classicMenubar"; width: parent.width; height: root.menubarHeight; spacing: 2
             LmButton {
                 objectName: "classicCollapsedMenu"; visible: root.narrow; text: qsTr("Menus")
                 flatWhenIdle: true
-                height: LmTheme.controlHeight; anchors.verticalCenter: parent.verticalCenter
+                labelFont: classicMenuFontMetrics.font
+                height: root.menubarControlHeight
+                anchors.verticalCenter: parent.verticalCenter
                 onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
             }
             Repeater {
@@ -1694,7 +1704,9 @@ Rectangle {
                     required property int index
                     objectName: "classic-menu-" + index
                     flatWhenIdle: true
-                    text: root.menuNames[index]; height: LmTheme.controlHeight
+                    text: root.menuNames[index]
+                    labelFont: classicMenuFontMetrics.font
+                    height: root.menubarControlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: root.openMenu(modelData.children, text, this)
                     onHoveredChanged: if (hovered)
