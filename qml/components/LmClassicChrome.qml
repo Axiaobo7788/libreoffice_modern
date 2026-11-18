@@ -1738,6 +1738,7 @@ Rectangle {
                     ? root.standardToolbarVisible
                     : index === 1 ? root.formattingToolbarVisible
                     : root.trackChangesToolbarVisible
+                readonly property bool compactFormatting: root.platformCompactToolbars && index === 1
                 visible: rowVisible
                 width: root.width
                 height: rowVisible ? root.toolbarBandHeight : 0
@@ -1768,7 +1769,10 @@ Rectangle {
                         return result
                     }
                     Row {
-                        id: toolbarRow; spacing: 3; height: root.toolbarControlHeight
+                        id: toolbarRow
+                        // VCL advances by the item or separator width itself.
+                        spacing: toolbarBand.compactFormatting ? 0 : 3
+                        height: root.toolbarControlHeight
                         anchors.verticalCenter: parent.verticalCenter
                         Repeater {
                             id: toolbarRepeater
@@ -1838,8 +1842,8 @@ Rectangle {
                                         // A split ToolBox item adds its arrow allocation to the
                                         // primary button. Do not shrink the 16 px Colibre icon
                                         // into the primary button's horizontal padding.
-                                        // Compact Standard and Formatting use the icon's natural padded
-                                        // width while keeping its 30 px control minimum.
+                                        // Compact rows keep the density minimum and add any split
+                                        // arrow outside the primary icon target.
                                         implicitWidth: Math.max(
                                             primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
                                             LmTheme.controlHeight + (root.platformCompactToolbars
@@ -1866,6 +1870,9 @@ Rectangle {
                                             text: entry.label
                                             icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.changes[entry.uno]) + ".svg")
                                             icon.width: 16; icon.height: 16
+                                            horizontalPadding: toolbarBand.compactFormatting
+                                                ? Math.floor((LmTheme.controlHeight - icon.width) / 2)
+                                                : LmTheme.controlPadding
                                             font.pixelSize: 13
                                             enabled: entry.uno === ".uno:TrackChangesBar" ? true
                                                 : toolRoot.dropDownOnly

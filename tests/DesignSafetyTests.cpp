@@ -19,6 +19,7 @@
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 #ifdef Q_OS_UNIX
 #include <csignal>
 #include <unistd.h>
@@ -522,18 +523,23 @@ private slots:
     auto *bold = findItem("tool-writer.bold", formatting);
     auto *bullets = findItem("tool-writer.bullets", formatting);
     auto *numbering = findItem("tool-writer.numbering", formatting);
+    auto *spacing = findItem("classic-reference-.uno:LineSpacing", formatting);
+    auto *spacingOptions = findItem("classic-dropdown-.uno:LineSpacing", formatting);
     auto *trackChanges = findItem("classicTrackChangesToolbar", chrome);
     auto *toggle = findItem("classic-reference-.uno:TrackChangesBar", standard);
     QVERIFY(preview && newDocument && newOptions && bold && bullets &&
-            numbering && trackChanges && toggle);
+            numbering && spacing && spacingOptions && trackChanges && toggle);
 
     QTRY_COMPARE(preview->width(), 32.0);
     QCOMPARE(preview->height(), 32.0);
     QCOMPARE(newDocument->width(), 32.0);
     QCOMPARE(newOptions->width(), 10.0);
-    QTRY_COMPARE(bold->width(), 32.0);
-    QTRY_VERIFY(bullets->isVisible() && numbering->isVisible());
-    for (auto *command : {bullets, numbering}) {
+    QTRY_COMPARE(bold->width(), 30.0);
+    QCOMPARE(spacing->width(), 30.0);
+    QCOMPARE(spacingOptions->width(), 10.0);
+    QCOMPARE(formatting->property("contentX").toReal(), 0.0);
+    for (auto *command : {bullets, numbering, spacing, spacingOptions}) {
+      QTRY_VERIFY(command->isVisible());
       auto *entry = QAccessible::queryAccessibleInterface(command);
       QTRY_VERIFY(entry && !entry->state().invisible && !entry->state().disabled);
     }
@@ -544,6 +550,36 @@ private slots:
     QTRY_VERIFY(!trackChanges->isVisible());
     click(toggle->objectName());
     QTRY_VERIFY(trackChanges->isVisible());
+
+    window->resize(1140, 820);
+    auto *more = findItem("classicFormatOverflow", formatting->parentItem());
+    QVERIFY(more);
+    QTRY_VERIFY(!spacing->isVisible() && more->isVisible());
+    more->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(more->property("overflowMenuOpen").toBool());
+    auto *menu = findItem("classicMenuEntries");
+    QVERIFY(menu);
+    const auto entries = scriptVariant(more->property("overflowMenuItems")).toList();
+    const auto lineSpacing = std::find_if(entries.cbegin(), entries.cend(),
+        [](const QVariant &entry) {
+          return entry.toMap().value("uno").toString() == ".uno:LineSpacing";
+        });
+    QVERIFY(lineSpacing != entries.cend());
+    const int spacingIndex = int(lineSpacing - entries.cbegin());
+    menu->setProperty("currentIndex", spacingIndex);
+    QVERIFY(QMetaObject::invokeMethod(menu, "positionViewAtIndex",
+                                     Q_ARG(int, spacingIndex), Q_ARG(int, 1)));
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = menu->property("currentItem").value<QQuickItem *>()) &&
+                entry->objectName() == "classic-menu-entry-.uno:LineSpacing" &&
+                entry->isVisible() && entry->isEnabled());
+    menu->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(findItem("classic-menu-entry-writer.lineSpacing15", menu));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!more->property("overflowMenuOpen").toBool());
+    QTRY_VERIFY(more->hasActiveFocus());
 
     window->resize(1000, 800);
     QTRY_COMPARE(preview->width(), 40.0);
