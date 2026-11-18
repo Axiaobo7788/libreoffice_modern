@@ -5596,10 +5596,16 @@ private slots:
 
     // The official accelerator must be a complete round trip too, not just
     // decorative menu text.
+    // Visibility alone does not establish keyboard focus on Wayland. Wait
+    // for the shortcut's window to actually receive keyboard input.
+    QTRY_COMPARE(QGuiApplication::focusWindow(),
+                 static_cast<QWindow *>(window));
     QVERIFY(!window->grabWindow().isNull());
     QTest::keyClick(window, Qt::Key_J,
                     Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    QTRY_COMPARE(QGuiApplication::focusWindow(),
+                 static_cast<QWindow *>(window));
     QVERIFY(!window->grabWindow().isNull());
     QTest::keyClick(window, Qt::Key_J,
                     Qt::ControlModifier | Qt::ShiftModifier);
