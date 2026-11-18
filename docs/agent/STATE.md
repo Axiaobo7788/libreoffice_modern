@@ -15,20 +15,21 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d4564212c7036a43899b0c69f7189634f23db946`
-REMAINDER_AUDIT_SOURCE: `d4564212c7036a43899b0c69f7189634f23db946`
+CURRENT_CHECKPOINT_SOURCE: `145f55ea3eadcfa1a5c41073d62314285afc45ea`
+REMAINDER_AUDIT_SOURCE: `145f55ea3eadcfa1a5c41073d62314285afc45ea`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Text from File P1 Undo protection — machine verified with known Save As qualification`
-NEXT_READY: `Restore initial editing focus for a Writer document opened by file argument. Bind the focus request to the accepted document epoch and verify direct typing, unchanged New and readonly behavior in the owned production window.`
-VALIDATION_STATUS: `d456421 完整构建、Foundation 31/31、Shared Core 11/11、Writer Formatting 161/161、Logic Hardening 79/79、Architecture Runtime 15/15。DPR1/DPR2 各 5/5、各 15 PNG。私有生产窗口实际验证 ODT 拒绝提示与保留的 Undo。原始非 native CTest 35/37，失败为已知 Save As 预选与私有 Wayland 全屏快捷键；生产窗口有／无文档时实际 EIS 往返通过。4a142a7 test-only 精确修正及注册全屏复测通过，合并证据 36/37，唯一剩余已知 Save As。完整 DPR1 Design Lab 221/222、946 PNG，另有独立注册 Wayland 案例的预期 skip。保留 Qt teardown warning 与原始失败。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `f1085deff05c6f4b13a5483f4df5c656205a075e`
+CURRENT_PRODUCT_BATCH: `Classic Writer explicit-file startup focus — machine verified with known Save As qualification`
+NEXT_READY: `Implement the optional official View > Rulers > Vertical Ruler as a default-off, read-only Classic rail. Use the validated epoch-scoped native geometry and existing viewport mapping. Verify real first/last page alignment and ordinary helper teardown.`
+VALIDATION_STATUS: `145f55e 精确构建、注册非 native CTest 36/37、DPR1/DPR2 各 6/6（各 9 PNG）、Shared Core 11/11、Formatting 161/161、Foundation 31/31、Logic 79/79、Architecture 15/15。文件打开焦点的私有生产 5/5，真实 ODT 写入与只读字节均已检查。原始完整 Design Lab 221 PASS、2 FAIL，另有单独注册 Wayland 案例的预期 skip。真实键盘保存证实 Quick Styles 路径，e41a7ed test-only 复测两种 DPR 各 5/5，组合为 222/223，唯一剩余已知 Save As 预选。原始 Qt teardown warning 和失败保留。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `e74f29de128d013e13cfc5ddbbfc77de18638939`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`d4564212c7036a43899b0c69f7189634f23db946`
+最新验证应用 source：`145f55ea3eadcfa1a5c41073d62314285afc45ea`
 
-最新验证记录：`.local/classic-odt-import-safety-candidate/verification.json`。同目录保留两种 DPR 截图、
-真实生产走查、原始注册 CTest JUnit 及全屏复测。应用为 `d456421`，增量 test harness 为 `4a142a7`。
-上一个 PDF 应用 `f8cc2ca` 的原证据仍在 `.local/classic-pdf-range-candidate/verification.json`。
+最新验证记录：`.local/classic-file-startup-focus-candidate/verification.json`。同目录保留两种 DPR 截图、
+真实生产路径、原始 CTest JUnit 和修正后的 Quick Styles 复测。应用 `145f55e`，增量 test harness `e41a7ed`。
+ODT `d456421` 与 PDF `f8cc2ca` 的独立历史证据分别在 `.local/classic-odt-import-safety-candidate/verification.json`
+和 `.local/classic-pdf-range-candidate/verification.json`。
 
 Whole Page 产品增量来自
 `054e7f458e273a09b25d716c1658f41cfe4a67e4`；Optimal 产品增量来自 `0ad74c2`。
@@ -88,9 +89,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   `.local/classic-word-text-import-preflight/app-history-oracle.json` 和同目录 `odt-style-oracle.log`。
   `d456421` 的 worker 写前验证已在真实 Foundation 与私有生产窗口验收。DOCX 预检发现目标在原生
   Undo 后会丢失原有首段；对照的普通 ODT 不丢失。全屏原始失败、生产复查与注册复测均已保留。
-- 独立 **READY**：明确文件参数打开时，私有生产 Writer 已显示 `Page 1 of 1`，直接键入仍未进入正文，
+- 当前用户路径：明确文件参数打开时，旧私有生产 Writer 已显示 `Page 1 of 1`，直接键入仍未进入正文，
   点击画布后同样输入生效。证据在 `.local/classic-odt-import-safety-candidate/explicit-open-focus/`。
-  复用现有 New 的 epoch-bound 焦点策略，保护 late document、readonly 和真实关闭／重开边界。
+  `145f55e` 复用 epoch-bound 焦点，已通过私有生产、精确 DPR、强回归与相邻用例。证据在
+  `.local/classic-file-startup-focus-candidate/`。
+- 下一独立 **READY** 是 `View > Rulers > Vertical Ruler`，官方开／关参考和 native 首／末页坐标均已采证，
+  默认仍关闭。两项独立 raw 几何探针报告 teardown 信号，保留负证据并用现有 helper 验证后续集成。
+  见 `.local/classic-vertical-ruler-preflight/`。Save As、DOCX 与 EPUB 原阻碍仍有效。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -102,7 +107,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `f1085deff05c6f4b13a5483f4df5c656205a075e` |
+| origin/main | `e74f29de128d013e13cfc5ddbbfc77de18638939` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

@@ -190,6 +190,15 @@ bus/XDG/HOME/profile/KWin/EIS/Spectacle，没有启动或观察 Fcitx，也没�
 workflow，完整八项 journey 和 Human/固定 Reviewer 视觉验收仍为
 **PARTIAL / REVIEW_PENDING**。
 
+### 显式文件启动的生产复查（2026-11-18）
+
+旧 source `d456421` 通过文件参数启动，已显示 `Page 1 of 1`，但第一次输入仍需点正文。
+source `145f55e` 按被接受的文档 epoch 在 ready 时聚焦画布，文件打开路径不再次请求顶层窗口激活。
+私有生产窗口复查了可写 ODT 直接输入并保存、新建、只读、DOCX 直接输入和从 Recent Documents
+重开。独立 ZIP/XML 验证了保存的可写 ODT 文本，readonly 副本字节未变。精确 DPR1/DPR2 新用例均
+验证旧 epoch 的焦点请求不能抢走后来文档的焦点。证据位于 ignored
+`.local/classic-file-startup-focus-candidate/verification.json`。
+
 ## 当前工具能力审计（2026-10-23）
 
 | 能力 | 当前事实 | 结论 |
