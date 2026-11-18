@@ -1878,6 +1878,9 @@ LmApplicationWindow {
             saveEnabled: commandRegistry.get("file.save").enabled
             pageDetail: documentSession.ready ? documentSession.pageStatus : ""
             detail: documentSession.ready ? documentSession.wordCountStatus : documentSession.cacheKiB + " KiB"
+            wordCountEnabled: root.layoutMode === 0 && !root.designMode && !root.scaleMode
+                && !root.wordCountOpen && commandRegistry.get("writer.wordCount").enabled
+            onWordCountRequested: commandRegistry.trigger("writer.wordCount")
             pageStyleName: documentSession.ready && documentSession.pageStyleNameObserved ? documentSession.pageStyleName : ""
             languageStatus: documentSession.ready ? documentSession.languageStatus : ""
             languageEnabled: documentSession.languageSelectionAvailable

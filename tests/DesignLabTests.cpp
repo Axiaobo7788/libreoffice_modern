@@ -3583,11 +3583,14 @@ private slots:
     QTRY_COMPARE(pageStyle->property("text").toString(),
                  session->pageStyleName());
     QVERIFY(!detail->property("text").toString().contains("KiB"));
-    auto *accessible = QAccessible::queryAccessibleInterface(detail);
-    QVERIFY(accessible);
-    QCOMPARE(accessible->text(QAccessible::Name),
+    QTRY_VERIFY(detail->isEnabled());
+    auto *countAccessible = QAccessible::queryAccessibleInterface(detail);
+    QVERIFY(countAccessible);
+    QCOMPARE(countAccessible->text(QAccessible::Name),
              session->wordCountStatus());
-    accessible = QAccessible::queryAccessibleInterface(page);
+    QCOMPARE(countAccessible->text(QAccessible::Description),
+             QString("Open word count statistics"));
+    auto *accessible = QAccessible::queryAccessibleInterface(page);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), session->pageStatus());
     accessible = QAccessible::queryAccessibleInterface(pageStyle);
@@ -3608,6 +3611,9 @@ private slots:
     QCOMPARE(saved.size(), 0);
     QVERIFY(!session->savePending());
     QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(countAccessible->text(QAccessible::Description),
+                 QString::fromUtf8("打开字数统计"));
+    QCOMPARE(countAccessible->text(QAccessible::Name), session->wordCountStatus());
     QTRY_COMPARE(accessible->text(QAccessible::Name),
                  QString::fromUtf8("页面样式：Default Page Style"));
     QTRY_COMPARE(accessible->text(QAccessible::Description),
@@ -19085,7 +19091,34 @@ private slots:
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
     capture("classic-word-count-selection");
-    QMetaObject::invokeMethod(dialog, "close");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+
+    auto *statusCount = findItem("statusBarDetail");
+    auto *modifiedStatus = findItem("statusBarModifiedStatus");
+    QVERIFY(statusCount && modifiedStatus);
+    QTRY_VERIFY_WITH_TIMEOUT(statusCount->isEnabled(), 10000);
+    accessible = QAccessible::queryAccessibleInterface(statusCount);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->role(), QAccessible::PushButton);
+    QCOMPARE(accessible->text(QAccessible::Name), session->wordCountStatus());
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("Open word count statistics"));
+    modifiedStatus->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(statusCount->hasActiveFocus() && accessible->state().focused);
+    capture("classic-word-count-status-focus");
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(dialog->property("data").toMap().value("selectionWords").toString(),
+             QString("3"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
 
     QVERIFY(QFile::copy(baseline, readonly));
     QVERIFY(QFile::setPermissions(
@@ -19095,8 +19128,13 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
     QVERIFY(commands->get("writer.wordCount")->enabled);
-    QVERIFY(commands->trigger("writer.wordCount"));
-    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(statusCount->isVisible() && statusCount->isEnabled(),
+                             10000);
+    const auto statusTriggerCount = triggered.size();
+    pressRenderedButton(statusCount);
+    QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), statusTriggerCount + 1, 10000);
+    QCOMPARE(triggered.last()[0].toString(), QString("writer.wordCount"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 10000);
     QVERIFY2(finished.last()[4].toBool(),
              qPrintable(finished.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
@@ -19104,6 +19142,10 @@ private slots:
     QCOMPARE(bytes(baseline), baselineBytes);
     QCOMPARE(bytes(readonly), baselineBytes);
     capture("classic-word-count-readonly");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    session->close(true);
+    QTRY_VERIFY(!session->ready() && !statusCount->isEnabled());
   }
   void classicDocumentPropertiesWorkflow() {
     configure(0, 0, false, false, "en");

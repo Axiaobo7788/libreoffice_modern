@@ -18,6 +18,7 @@ Rectangle {
     property string status: ""
     property string pageDetail: ""
     property string detail: ""
+    property bool wordCountEnabled: false
     property string pageStyleName: ""
     property string languageStatus: ""
     property bool languageEnabled: false
@@ -54,6 +55,7 @@ Rectangle {
     signal fitRequested()
     signal languageRequested(string scope, string language)
     signal saveRequested()
+    signal wordCountRequested()
     signal viewLayoutRequested(string mode)
     signal selectionModeRequested(int mode)
     signal focusRestoreRequested()
@@ -197,19 +199,34 @@ Rectangle {
             objectName: "statusDividerPageDetail"
             visible: pageDetailStatus.visible
         }
-        Text {
+        LmButton {
             id: detailStatus
             objectName: "statusBarDetail"
             text: root.detail
-            color: LmTheme.muted
             font.pixelSize: LmTheme.smallSize
             visible: !root.narrow
-            elide: Text.ElideRight
+            enabled: root.wordCountEnabled && text.length > 0
+            focusPolicy: enabled ? Qt.StrongFocus : Qt.NoFocus
+            flatWhenIdle: true
+            padding: 0
+            horizontalPadding: 0
+            verticalPadding: 0
             clip: true
+            Layout.fillHeight: true
             Layout.minimumWidth: 60
-            Layout.preferredWidth: Math.min(260, Math.max(60, implicitWidth))
+            Layout.preferredWidth: Math.min(260, Math.max(60, implicitContentWidth))
             Layout.maximumWidth: 260
+            Accessible.role: enabled ? Accessible.Button : Accessible.StaticText
             Accessible.name: text
+            Accessible.description: enabled ? qsTr("Open word count statistics") : ""
+            contentItem: Text {
+                text: detailStatus.text
+                color: LmTheme.muted
+                font: detailStatus.font
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            onClicked: root.wordCountRequested()
         }
         StatusDivider {
             objectName: "statusDividerDetail"
