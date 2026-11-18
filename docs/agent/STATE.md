@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `319d8af5cf6081e186d70c96c0176552889684cc`
-REMAINDER_AUDIT_SOURCE: `319d8af5cf6081e186d70c96c0176552889684cc`
+CURRENT_CHECKPOINT_SOURCE: `6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
+REMAINDER_AUDIT_SOURCE: `6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic File keyboard workflow — Home/End, guarded Exit and Ctrl+Q`
-NEXT_READY: `Make the native word count status segment open the existing Writer Word Count snapshot. Prove mouse and keyboard activation, selection and readonly counts, visible focus and Accessible role, and preserved document bytes in the owned Classic surface.`
-VALIDATION_STATUS: `319d8af 精确构建，DPR1/DPR2 各 5/5（各 17 PNG），Shared Core 11/11，Design Safety 2/2。清单同哈希的只读 runtime 上非 native CTest 36/37，Design Lab 222/223（949 PNG，QML warnings 0），唯一失败为已知 Save As picker。隔离生产 Qt 确认 About 阻止 Ctrl+Q，脏文档显示保护，取消后 Ctrl+S 更新实际 ODF，再次 Ctrl+Q 退出。native Fcitx NOT RUN，Human 视觉验收和宿主零干扰未证实。`
-CI_SOURCE: `60f2271bd532627aa0823f1576800d21aed84306`
+CURRENT_PRODUCT_BATCH: `Classic Status Bar — statistics and page navigation entry points`
+NEXT_READY: `Route the existing Classic Page Number status segment to Go to Page. The fixed Writer runtime opened it with a single click and navigated to physical page 3. Reuse the typed route; verify bounds, focus, readonly and unchanged bytes. Leave the bookmarks context menu separate.`
+VALIDATION_STATUS: `37a5e41 产品源码、6a39804 精确测试源码。DPR1/DPR2 各 6/6（22/22 PNG，QML warnings 0），Shared Core 11/11。隔离生产验证真实状态单击、文档及选区统计、Esc 焦点与 ODT 字节不变。首次 DPR1 分隔线早读失败保留。完整 CTest 此切片 NOT RUN，前一源码 319d8af 36/37 仅已知 Save As。native Fcitx、宿主零干扰及 Human 视觉验收未验证。`
+CI_SOURCE: `2d5053794d9341e4bb0d77af1e92fea50fa72a79`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`319d8af5cf6081e186d70c96c0176552889684cc`
+最新验证应用 source：`6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/quit-accelerator-verification.json`。同目录
-`file-menu-focus-verification.json` 保存原始可写 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
+最新验证记录：`.local/classic-vertical-ruler-preflight/word-count-status-verification.json`。同目录
+`quit-accelerator-verification.json` 与 `file-menu-focus-verification.json` 保留完整注册门禁、原始可写
+runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
 的完整记录仍在同目录 `verification.json`。
 启动焦点 `145f55e`、test-only `e41a7ed` 的历史验证仍在 `.local/classic-file-startup-focus-candidate/verification.json`。
 ODT `d456421` 与 PDF `f8cc2ca` 的独立历史证据分别在 `.local/classic-odt-import-safety-candidate/verification.json`
@@ -108,10 +109,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `319d8af` 接通原 `File > Exit` 显示的 Ctrl+Q。真实私有生产界面确认 About 阻止退出，
   脏文档进入原保存保护，取消后 Ctrl+S 写入受控 ODT 并通过 XML 检查，再次 Ctrl+Q 正常退出。
   原先快捷键无反应的证据仍保留。短窗口菜单滚动提示和视口外 AT-SPI 状态继续 **PARTIAL**。
-- 下一独立 **READY** 为状态栏字数入口。固定 25.8.3.2 和当前 Qt 在同受控内容均显示 15 字词、
-  46 字符，官方单击打开 Word Count，Qt 单击无反应，实图位于 ignored `official-word-count-status/`
-  及 `qt-word-count-status/`。复用现有 Tools > Word Count 的 typed snapshot。实时 modeless、
-  主观视觉验收和其它状态栏控件仍不在本切片的验证结论内。
+- `37a5e41` 接通状态栏字数单击，复用现有 Tools > Word Count 的 native snapshot。
+  实际生产验证 15 字词、46 字符的文档与选区统计、Esc 恢复正文焦点和 ODT 字节不变。
+  只读、Tab/Space、Accessible、中英切换及相邻状态区宽度已在两档 DPR 验证。首次 DPR1
+  早读分隔线宽度 0 的记录保留，测试同步提交仍验证 1 像素。实时 modeless 继续 DEFERRED。
+- 下一独立 **READY** 是状态栏页码。固定 Writer 单击打开 Go to Page，输入 3 后到达真实第 3 页。
+  Qt 同样显示 Page 1 of 8，但单击无响应。受控私有实图在 ignored `official-page-number-status/`
+  和 `qt-page-number-status/`。复用现有 typed navigation，书签右键菜单是独立范围。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -123,7 +127,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `60f2271bd532627aa0823f1576800d21aed84306` |
+| origin/main | `2d5053794d9341e4bb0d77af1e92fea50fa72a79` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

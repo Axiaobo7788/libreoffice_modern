@@ -4363,6 +4363,19 @@ Design Lab produced 949 PNGs with zero QML warnings. Full evidence remains in
 `.local/classic-vertical-ruler-preflight/quit-accelerator-verification.json`.
 Scroll discoverability and assistive-technology visibility for clipped rows remain **PARTIAL**.
 
+
+### Classic Word Count status entry（2026-11-18）
+
+固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
+native 文本。产品 `37a5e41` 用同一 `writer.wordCount` identity 接回原有快照对话框。
+隔离生产窗口实测 15 字词、46 字符，Esc 回正文后 Ctrl+A 并再次打开可见相同选区统计，
+受控 ODT 字节一致。已有 Tools 菜单、native 数据与只读边界继续适用。
+精确测试 `6a39804` 两档 DPR 各 **6/6**、Shared Core **11/11**，覆盖 Tab/Space、真实鼠标、
+狭宽布局、Accessible 与 zh_CN 切换。首次 DPR1 在刚可见时分隔线仍为 0 宽的失败保留，
+修正测试时仍要求呈现为 1 px。快照入口验证通过，modeless 实时更新继续 **DEFERRED**。
+本切片完整 CTest **NOT RUN**，精确 PNG 和日志见
+`.local/classic-vertical-ruler-preflight/word-count-status-verification.json`。
+
 ## Classic desktop text-context side cascade — 2026-11-03
 
 固定 Writer 25.8.3.2 `text.xml` 的 Character、Paragraph 与 Paste Special 是正式桌面右键子菜单；
