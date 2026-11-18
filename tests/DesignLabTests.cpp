@@ -6213,6 +6213,9 @@ private slots:
     window->resize(1440, 900);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
+    const bool developmentToolsVisible =
+        window->property("developmentToolsVisible").toBool();
+    window->setProperty("developmentToolsVisible", false);
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto source = temporary.path() + "/Paste Special UI source.odt";
@@ -6233,6 +6236,7 @@ private slots:
       if (QTest::currentTestFailed())
         capture("classic-paste-special-failure");
       session->close(true);
+      window->setProperty("developmentToolsVisible", developmentToolsVisible);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
       QCoreApplication::processEvents();
@@ -6263,6 +6267,9 @@ private slots:
     // modify the document or history.
     const auto initialEpoch = session->documentEpoch();
     const bool initialDirty = session->dirty();
+    QTRY_VERIFY(session->undoRedoHistoryKnown());
+    const auto initialUndo = session->undoHistory();
+    const auto initialRedo = session->redoHistory();
     QTest::keyClick(window, Qt::Key_V,
                     Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
@@ -6271,7 +6278,8 @@ private slots:
     auto *html = findItem("pasteSpecialFormat-html");
     auto *plain = findItem("pasteSpecialFormat-plain");
     auto *accept = findItem("pasteSpecialAccept");
-    QVERIFY(dialog && list && html && plain && accept);
+    auto *cancel = findItem("pasteSpecialCancel");
+    QVERIFY(dialog && list && html && plain && accept && cancel);
     QCOMPARE(list->property("count").toInt(), 2);
     QCOMPARE(list->property("currentIndex").toInt(), 0);
     QVERIFY(list->hasActiveFocus());
@@ -6286,6 +6294,28 @@ private slots:
     QCOMPARE(accessible->text(QAccessible::Name),
              QString("Unformatted text"));
     capture("classic-paste-special-html-choice");
+
+    // Return belongs to the focused control. From the format list, two Tabs
+    // reach Cancel, where Return must never run either paste command.
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(cancel->hasActiveFocus());
+    const auto dispatchesBeforeCancel = triggered.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(triggered.size(), dispatchesBeforeCancel);
+    QCOMPARE(session->documentEpoch(), initialEpoch);
+    QCOMPARE(session->dirty(), initialDirty);
+    QCOMPARE(session->undoHistory(), initialUndo);
+    QCOMPARE(session->redoHistory(), initialRedo);
+    QVERIFY(session->textSelectionValid());
+
+    QTest::keyClick(window, Qt::Key_V,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(list->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
     QTRY_VERIFY(!triggered.isEmpty() &&

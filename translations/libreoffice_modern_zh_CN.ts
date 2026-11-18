@@ -793,7 +793,7 @@
 <context>
     <name>LmPasteSpecialDialog</name>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="39"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="40"/>
         <source>Paste Special</source>
         <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 pastespecial.ui title. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>选择性粘贴</translation>
@@ -816,28 +816,28 @@
         <translation>选择如何将剪贴板内容插入文档</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="135"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="134"/>
         <source>Selection</source>
         <translatorcomment>Temporary compatibility translation for LibreOffice Writer 25.8.3.2 pastespecial.ui label1. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>选择</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="149"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="158"/>
         <source>Available clipboard formats</source>
         <translation>可用的剪贴板格式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="171"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="173"/>
         <source>Clipboard format option</source>
         <translation>剪贴板格式选项</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="191"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="199"/>
         <source>OK</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="197"/>
+        <location filename="../qml/components/LmPasteSpecialDialog.qml" line="211"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>

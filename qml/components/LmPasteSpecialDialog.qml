@@ -124,12 +124,6 @@ LmDialog {
         }
     }
 
-    Shortcut {
-        sequences: ["Return", "Enter"]
-        enabled: dialog.visible && dialog.canApply
-        onActivated: dialog.submit()
-    }
-
     ColumnLayout {
         width: parent.width
         spacing: LmTheme.spacing
@@ -155,6 +149,12 @@ LmDialog {
                 currentIndex: -1
                 keyNavigationEnabled: true
                 keyNavigationWraps: false
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat) dialog.submit()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat) dialog.submit()
+                }
                 Accessible.name: qsTr("Available clipboard formats")
                 Accessible.role: Accessible.List
 
@@ -198,11 +198,23 @@ LmDialog {
                 objectName: "pasteSpecialAccept"
                 text: qsTr("OK")
                 enabled: dialog.canApply
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat) click()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat) click()
+                }
                 onClicked: dialog.submit()
             }
             LmButton {
                 objectName: "pasteSpecialCancel"
                 text: qsTr("Cancel")
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat) click()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat) click()
+                }
                 onClicked: dialog.close()
             }
         }
