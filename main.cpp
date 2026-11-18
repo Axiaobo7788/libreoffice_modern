@@ -143,8 +143,12 @@ int main(int argc, char **argv) {
     QTimer::singleShot(30000, &app, [&] { app.exit(4); });
   }
   if (!documents.isEmpty()) {
+    const auto previousEpoch = session.documentEpoch();
     session.open(QUrl::fromLocalFile(
         QFileInfo(documents.first()).absoluteFilePath()));
+    if (!parser.isSet("design-lab") && session.documentEpoch() != previousEpoch)
+      rootObject->setProperty("pendingDocumentFocusEpoch",
+                              static_cast<double>(session.documentEpoch()));
   }
   return app.exec();
 }

@@ -5783,6 +5783,49 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
   }
+  void classicFileStartupFocusWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = qEnvironmentVariable("LM_TEST_DOCUMENT");
+    const auto first = temporary.path() + "/Explicit startup first.odt";
+    const auto second = temporary.path() + "/Explicit startup second.odt";
+    QVERIFY(QFile::copy(source, first));
+    QVERIFY(QFile::copy(source, second));
+    auto *document = findItem("documentView");
+    auto *fileMenu = findItem("classic-menu-0");
+    QVERIFY(document && fileMenu);
+    const auto cleanup = qScopeGuard([&] {
+      window->setProperty("pendingDocumentFocusEpoch", -1.0);
+      session->close(true);
+    });
+
+    // Match the explicit-file application entry: open first, then associate
+    // the accepted epoch with the shell's one-shot document focus request.
+    fileMenu->forceActiveFocus();
+    QTRY_VERIFY(fileMenu->hasActiveFocus());
+    session->open(QUrl::fromLocalFile(first));
+    QVERIFY(window->setProperty("pendingDocumentFocusEpoch",
+                                static_cast<double>(session->documentEpoch())));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(first));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(window->property("pendingDocumentFocusEpoch").toDouble(), -1.0);
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_VERIFY(session->dirty());
+    capture("classic-explicit-file-startup-focus");
+
+    fileMenu->forceActiveFocus();
+    QTRY_VERIFY(fileMenu->hasActiveFocus());
+    QVERIFY(window->setProperty("pendingDocumentFocusEpoch",
+                                static_cast<double>(session->documentEpoch())));
+    session->open(QUrl::fromLocalFile(second), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(second));
+    QCOMPARE(window->property("pendingDocumentFocusEpoch").toDouble(), -1.0);
+    QVERIFY(fileMenu->hasActiveFocus());
+    QVERIFY(!document->hasActiveFocus() && !session->dirty());
+  }
   void classicNewWriterWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

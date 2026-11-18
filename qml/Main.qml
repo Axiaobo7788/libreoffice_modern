@@ -58,7 +58,10 @@ LmApplicationWindow {
     property bool allowWindowClose: false
     property string protectionError: ""
     property string applicationError: ""
-    property double pendingNewFocusEpoch: -1
+    // File launches focus the canvas without activating the top-level window
+    // again after a slow load. Explicit New retains its activation behavior.
+    property double pendingDocumentFocusEpoch: -1
+    property bool activateWindowForDocumentFocus: false
     property QtObject saveAsDialog: null
     property QtObject saveCopyDialog: null
     readonly property bool saveCopyOpen: saveCopyDialog !== null && saveCopyDialog.visible
@@ -203,8 +206,10 @@ LmApplicationWindow {
     function requestNewDocument() {
         const before = documentSession.documentEpoch
         documentSession.createWriter()
-        if (documentSession.documentEpoch !== before)
-            pendingNewFocusEpoch = documentSession.documentEpoch
+        if (documentSession.documentEpoch !== before) {
+            activateWindowForDocumentFocus = true
+            pendingDocumentFocusEpoch = documentSession.documentEpoch
+        }
     }
     function continueProtectedAction(discard) {
         const action = pendingAction; const target = pendingTarget
@@ -213,8 +218,10 @@ LmApplicationWindow {
         else if (action === "new") {
             const before = documentSession.documentEpoch
             documentSession.createWriter(discard)
-            if (documentSession.documentEpoch !== before)
-                pendingNewFocusEpoch = documentSession.documentEpoch
+            if (documentSession.documentEpoch !== before) {
+                activateWindowForDocumentFocus = true
+                pendingDocumentFocusEpoch = documentSession.documentEpoch
+            }
         }
         else if (action === "close") documentSession.close(discard)
         else if (action === "stop") documentSession.stop(discard)
@@ -1363,18 +1370,25 @@ LmApplicationWindow {
             if (inserted) commentDialog.close()
         }
         function onChanged() {
-            if (root.pendingNewFocusEpoch === documentSession.documentEpoch &&
+            if (root.pendingDocumentFocusEpoch === documentSession.documentEpoch &&
                     documentSession.ready) {
-                root.pendingNewFocusEpoch = -1
+                const epoch = root.pendingDocumentFocusEpoch
+                const activateWindow = root.activateWindowForDocumentFocus
+                root.pendingDocumentFocusEpoch = -1
+                root.activateWindowForDocumentFocus = false
                 Qt.callLater(function() {
-                    if (!root.designMode && !root.scaleMode && !unsaved.visible) {
-                        root.requestActivate()
+                    if (epoch === documentSession.documentEpoch &&
+                            documentSession.ready && root.visible &&
+                            !root.designMode && !root.scaleMode && !unsaved.visible) {
+                        if (activateWindow)
+                            root.requestActivate()
                         document.forceActiveFocus()
                     }
                 })
-            } else if (root.pendingNewFocusEpoch >= 0 &&
-                       root.pendingNewFocusEpoch !== documentSession.documentEpoch) {
-                root.pendingNewFocusEpoch = -1
+            } else if (root.pendingDocumentFocusEpoch >= 0 &&
+                       root.pendingDocumentFocusEpoch !== documentSession.documentEpoch) {
+                root.pendingDocumentFocusEpoch = -1
+                root.activateWindowForDocumentFocus = false
             }
             if (root.goToPageOpen && (!documentSession.ready || pageDialog.requestEpoch !== documentSession.documentEpoch)) pageDialog.close()
             if (!documentSession.ready || findBar.requestEpoch !== documentSession.documentEpoch) findBar.visible = false
