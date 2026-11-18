@@ -1437,6 +1437,9 @@ private slots:
       QTRY_VERIFY(popup->property("visible").toBool());
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
                    QString("Styles"));
+      // The Popup's opened handler resets the ListView to the first row.
+      // Select the target only after that handler has completed.
+      QTRY_VERIFY(popup->property("opened").toBool());
       menuList = findItem("classicMenuEntries");
       QVERIFY(menuList && menuList->isVisible());
       const auto items = scriptVariant(
@@ -1512,7 +1515,11 @@ private slots:
     QVERIFY(menuList && menuList->isVisible());
     menuList->forceActiveFocus();
     QTRY_VERIFY(menuList->hasActiveFocus() && entry->isEnabled());
-    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>(),
+                 entry);
+    auto *menuWindow = menuList->window();
+    QVERIFY(menuWindow);
+    QTest::keyClick(menuWindow, Qt::Key_Return);
     QTRY_COMPARE(characterRequested.size(), 1);
     QCOMPARE(characterRequested.last()[0].toString(),
              QString("Strong Emphasis"));
