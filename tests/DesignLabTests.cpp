@@ -5226,13 +5226,14 @@ private slots:
              QString("Scan"));
     QVERIFY(popup->property("visible").toBool());
     QVERIFY(cascade->property("visible").toBool());
-    auto *nestedList = findItem("classicNestedMenuEntries");
-    auto *selectSource =
-        findItem("classic-nested-menu-entry-.uno:TwainSelect");
-    auto *requestScan =
-        findItem("classic-nested-menu-entry-.uno:TwainTransfer");
-    QVERIFY(nestedList && selectSource && requestScan);
-    QVERIFY(selectSource->isVisible() && requestScan->isVisible());
+    // Popup visibility can update before ListView instantiates its rows.
+    QQuickItem *nestedList = nullptr;
+    QQuickItem *selectSource = nullptr;
+    QQuickItem *requestScan = nullptr;
+    QTRY_VERIFY((nestedList = findItem("classicNestedMenuEntries")) &&
+                (selectSource = findItem("classic-nested-menu-entry-.uno:TwainSelect")) &&
+                (requestScan = findItem("classic-nested-menu-entry-.uno:TwainTransfer")) &&
+                selectSource->isVisible() && requestScan->isVisible());
     QVERIFY(!selectSource->isEnabled() && !requestScan->isEnabled());
     QVERIFY(nestedCascade->property("x").toReal()
             >= cascade->property("x").toReal()
