@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `145f55ea3eadcfa1a5c41073d62314285afc45ea`
-REMAINDER_AUDIT_SOURCE: `145f55ea3eadcfa1a5c41073d62314285afc45ea`
+CURRENT_CHECKPOINT_SOURCE: `4b6889d86c63dedc436b0109489ffcdb87a10074`
+REMAINDER_AUDIT_SOURCE: `4b6889d86c63dedc436b0109489ffcdb87a10074`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer explicit-file startup focus — machine verified with known Save As qualification`
-NEXT_READY: `Implement the optional official View > Rulers > Vertical Ruler as a default-off, read-only Classic rail. Use the validated epoch-scoped native geometry and existing viewport mapping. Verify real first/last page alignment and ordinary helper teardown.`
-VALIDATION_STATUS: `145f55e 精确构建、注册非 native CTest 36/37、DPR1/DPR2 各 6/6（各 9 PNG）、Shared Core 11/11、Formatting 161/161、Foundation 31/31、Logic 79/79、Architecture 15/15。文件打开焦点的私有生产 5/5，真实 ODT 写入与只读字节均已检查。原始完整 Design Lab 221 PASS、2 FAIL，另有单独注册 Wayland 案例的预期 skip。真实键盘保存证实 Quick Styles 路径，e41a7ed test-only 复测两种 DPR 各 5/5，组合为 222/223，唯一剩余已知 Save As 预选。原始 Qt teardown warning 和失败保留。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
-CI_SOURCE: `e74f29de128d013e13cfc5ddbbfc77de18638939`
+CURRENT_PRODUCT_BATCH: `Classic View controls — native read-only vertical ruler with known Save As qualification`
+NEXT_READY: `Restore Home and End navigation in the visible Classic File menu. Verify the previously clipped Exit row becomes fully visible and actionable, preserve submenu focus and disabled entries, and scope changes to the active menu.`
+VALIDATION_STATUS: `4b6889d 精确构建，DPR1/DPR2 各 5/5（各 16 PNG），Shared Core 11/11，Formatting 161/161，Foundation 31/31，Logic 79/79，Architecture 15/15。原始注册非 native CTest 35/37，完整 Design Lab 222 PASS、已知 Save As FAIL、另有单独注册的 Wayland 案例。生产全屏键盘往返 2/2 后，test-only 4b88440 修正 Wayland configure 等待，独立注册复测 2/2；组合 36/37，剩余已知 Save As。原始失败及 Qt teardown warning 保留。native Fcitx NOT RUN，宿主零干扰与 Human 视觉验收未证实。`
+CI_SOURCE: `33314a9d79b160934ec5340671e6e000af3bacbc`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`145f55ea3eadcfa1a5c41073d62314285afc45ea`
+最新验证应用 source：`4b6889d86c63dedc436b0109489ffcdb87a10074`
 
-最新验证记录：`.local/classic-file-startup-focus-candidate/verification.json`。同目录保留两种 DPR 截图、
-真实生产路径、原始 CTest JUnit 和修正后的 Quick Styles 复测。应用 `145f55e`，增量 test harness `e41a7ed`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/verification.json`。同目录保留两种 DPR 截图、
+官方参考、生产菜单和关闭文档、原始 CTest 与全屏复测。增量 test harness `4b88440`。
+启动焦点 `145f55e`、test-only `e41a7ed` 的历史验证仍在 `.local/classic-file-startup-focus-candidate/verification.json`。
 ODT `d456421` 与 PDF `f8cc2ca` 的独立历史证据分别在 `.local/classic-odt-import-safety-candidate/verification.json`
 和 `.local/classic-pdf-range-candidate/verification.json`。
 
@@ -93,9 +94,14 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   点击画布后同样输入生效。证据在 `.local/classic-odt-import-safety-candidate/explicit-open-focus/`。
   `145f55e` 复用 epoch-bound 焦点，已通过私有生产、精确 DPR、强回归与相邻用例。证据在
   `.local/classic-file-startup-focus-candidate/`。
-- 下一独立 **READY** 是 `View > Rulers > Vertical Ruler`，官方开／关参考和 native 首／末页坐标均已采证，
-  默认仍关闭。两项独立 raw 几何探针报告 teardown 信号，保留负证据并用现有 helper 验证后续集成。
-  见 `.local/classic-vertical-ruler-preflight/`。Save As、DOCX 与 EPUB 原阻碍仍有效。
+- `4b6889d` 已闭合从 `View > Rulers > Vertical Ruler` 打开与关闭只读尺、总开关及真实首末页定位。
+  同机参考与 Qt 的白页均右移 13 px，各自宽度不变。已验证普通 `File > Close` 和文件字节未变。
+  两项早期 raw 几何探针 teardown 失败、原始全屏失败和使用 Alt+F4 退出未生效均留档。
+  尺面拖动、跨重启配置与产品视觉验收仍待完成，Save As、DOCX 导入与 EPUB 选项原阻碍仍有效。
+- 下一独立 **READY** 是短窗口 Classic 文件菜单的 Home/End。私有生产窗口中 `Exit` 在裁剪区外，
+  End 后焦点仍在 `New` 且菜单 PNG 就该区域逐像素不变。固定 25.8.3.2 的 VCL 菜单提供端点移动。
+  证据位于 `.local/classic-vertical-ruler-preflight/file-menu-home-end-4b6889d/`。当前可在不改变文档语义
+  或已登记 blocker 的情况下用原菜单和真实键盘验证。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -107,7 +113,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `e74f29de128d013e13cfc5ddbbfc77de18638939` |
+| origin/main | `33314a9d79b160934ec5340671e6e000af3bacbc` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
