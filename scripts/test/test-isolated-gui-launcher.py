@@ -30,6 +30,50 @@ SPEC.loader.exec_module(launcher)
 
 
 class IsolatedGuiLauncherTests(unittest.TestCase):
+    def test_compositor_identity_waits_for_intended_executable(self):
+        child = mock.Mock(pid=123)
+        child.poll.return_value = None
+        with (mock.patch.object(
+                launcher, "process_executable",
+                side_effect=["python3.14", "setpriv", "kwin_wayland"]
+        ) as executable, mock.patch.object(launcher.time, "sleep")):
+            self.assertEqual(
+                launcher.wait_for_owned_exec(
+                    child, expected_executable="kwin_wayland"
+                ),
+                "kwin_wayland",
+            )
+        self.assertEqual(executable.call_args_list, [mock.call(123)] * 3)
+
+    def test_compositor_identity_refuses_unexpected_executable(self):
+        child = mock.Mock(pid=123)
+        child.poll.return_value = None
+        with (mock.patch.object(launcher.time, "monotonic", side_effect=[0, 0.01, 0.03]),
+              mock.patch.object(launcher.time, "sleep"),
+              mock.patch.object(launcher, "process_executable", return_value="python3.14")):
+            with self.assertRaisesRegex(RuntimeError, "waiting for owned kwin_wayland"):
+                launcher.wait_for_owned_exec(
+                    child, timeout=0.02, expected_executable="kwin_wayland"
+                )
+
+    def test_unverified_compositor_is_never_signaled_or_reported_dead(self):
+        child = mock.Mock(pid=123)
+        child.poll.return_value = None
+        with (mock.patch.object(launcher, "process_identity_matches", return_value=False),
+              mock.patch.object(launcher.os, "killpg") as signal_group):
+            with self.assertRaisesRegex(RuntimeError, "refusing to signal changed"):
+                launcher.terminate_owned_group(child, 456, "kwin_wayland")
+            signal_group.assert_not_called()
+            self.assertEqual(
+                launcher.direct_children_alive(compositor=child, dbus=None),
+                {"compositor": True, "dbus": False},
+            )
+        child.poll.return_value = 0
+        self.assertEqual(
+            launcher.direct_children_alive(compositor=child),
+            {"compositor": False},
+        )
+
     def make_environment(self, mode: str):
         temporary = tempfile.TemporaryDirectory()
         root = Path(temporary.name)

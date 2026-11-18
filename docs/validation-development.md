@@ -239,8 +239,10 @@ executable and run-specific command identity and never uses broad process matchi
 cannot start, the affected gate is INFRA / NOT RUN and MUST NOT fall back to the host desktop.
 Each direct owned process is also launched with a Linux parent-death signal, and the private bus
 runs in the foreground as an owned child. Shared Core Smoke applies the same boundary to its nested
-Qt Test processes. This closes the CTest-interrupt case where the Python launcher can be killed
-before `finally` executes; ordinary cleanup still uses the recorded process identity and group.
+Qt Test processes. The offscreen regression covers interruption before the launcher reaches
+`finally`. The Wayland launcher waits for the expected KWin executable before recording its
+identity. Cleanup requires that identity and the private socket argument. A direct child still
+running after refused cleanup keeps its private directory and the run fails.
 
 The earlier host-before/after comparison is retained only as **HOST FINAL OBSERVATION UNCHANGED**.
 Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference and invalidated the

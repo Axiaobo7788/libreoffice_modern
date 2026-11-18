@@ -93,20 +93,38 @@ def owned_command(command: Sequence[str]) -> list[str]:
     return ["setpriv", "--pdeathsig", "SIGKILL", *command]
 
 
-def wait_for_owned_exec(process: subprocess.Popen[Any], timeout: float = 2.0) -> str:
-    """Wait until setpriv has exec'd the intended owned process."""
+def wait_for_owned_exec(
+    process: subprocess.Popen[Any], timeout: float = 2.0, *,
+    expected_executable: str | None = None,
+) -> str:
+    """Wait for a direct child to finish exec before recording its identity."""
     deadline = time.monotonic() + timeout
-    executable = process_executable(process.pid)
-    while executable == "setpriv" and time.monotonic() < deadline:
+    while time.monotonic() < deadline:
         if process.poll() is not None:
             raise RuntimeError(
                 f"owned process exited before exec with {process.returncode}"
             )
-        time.sleep(0.01)
         executable = process_executable(process.pid)
-    if executable == "setpriv":
-        raise RuntimeError("timed out waiting for owned process exec")
-    return executable
+        if expected_executable is not None:
+            if executable == expected_executable:
+                return executable
+        elif executable != "setpriv":
+            return executable
+        time.sleep(0.01)
+    raise RuntimeError(
+        f"timed out waiting for owned {expected_executable or 'process'} exec"
+    )
+
+
+def direct_children_alive(
+    **owned: subprocess.Popen[Any] | None,
+) -> dict[str, bool]:
+    # A failed identity comparison prevents signaling. It cannot prove that
+    # a child is dead or make it safe to remove the child's private directory.
+    return {
+        name: process is not None and process.poll() is None
+        for name, process in owned.items()
+    }
 
 
 def process_environment(pid: int) -> dict[str, str]:
@@ -720,8 +738,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
-            compositor_executable = wait_for_owned_exec(compositor)
             compositor_start_ticks = process_start_ticks(compositor.pid)
+            wait_for_owned_exec(compositor, expected_executable=compositor_executable)
             wait_for(
                 lambda: wayland_socket.exists()
                 and stat.S_ISSOCK(wayland_socket.stat().st_mode),
@@ -993,25 +1011,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not failure:
                 failure = "persistent host Fcitx service identity changed during isolated run"
             result = 127
-        owned_processes_alive = {
-            "child": bool(child and process_identity_matches(
-                child.pid, child_start_ticks, child_executable
-            )),
-            "fcitxBusMonitor": bool(bus_monitor and process_identity_matches(
-                bus_monitor.pid, bus_monitor_start_ticks, bus_monitor_executable
-            )),
-            "fcitx": bool(fcitx and process_identity_matches(
-                fcitx.pid, fcitx_start_ticks, fcitx_executable
-            )),
-            "compositor": bool(compositor and process_identity_matches(
-                compositor.pid, compositor_start_ticks, compositor_executable,
-                required_command_token=socket_name,
-            )),
-            "dbus": bool(bus and process_identity_matches(
-                bus.pid, bus_start_ticks, bus_executable,
-                required_command_token=f"--config-file={runtime / 'session-bus.conf'}",
-            )),
-        }
+        owned_processes_alive = direct_children_alive(
+            child=child, fcitxBusMonitor=bus_monitor, fcitx=fcitx,
+            compositor=compositor, dbus=bus,
+        )
         if any(owned_processes_alive.values()):
             failure = (failure + "; " if failure else "") + (
                 "owned process remained alive after cleanup"
