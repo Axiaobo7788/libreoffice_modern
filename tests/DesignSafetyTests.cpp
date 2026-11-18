@@ -398,7 +398,9 @@ private slots:
     auto *canvas = findItem("documentCanvas");
     auto *rail = findItem("classicSidebarRail");
     auto *status = findItem("statusBar");
-    QVERIFY(chrome && canvas && rail && status);
+    auto *horizontalRuler = findItem("classicHorizontalRuler");
+    auto *verticalRuler = findItem("classicVerticalRuler");
+    QVERIFY(chrome && canvas && rail && status && horizontalRuler && verticalRuler);
 
     const QColor frame("#e9e6e0");
     const QColor field("#fffefd");
@@ -413,6 +415,8 @@ private slots:
     for (const auto *surface : {chrome, rail, status})
       QTRY_COMPARE(surface->property("color").value<QColor>(), frame);
     QCOMPARE(canvas->property("color").value<QColor>(), workspace);
+    for (const auto *ruler : {horizontalRuler, verticalRuler})
+      QTRY_COMPARE(ruler->property("color").value<QColor>(), workspace);
 
     auto *selector = findItem("classic-reference-.uno:CharFontName");
     QVERIFY(selector && selector->property("platformPalette").toBool());
@@ -438,6 +442,8 @@ private slots:
     palette.setColor(QPalette::Active, QPalette::Mid, translucentWorkspace);
     QGuiApplication::setPalette(palette);
     QTRY_COMPARE(canvas->property("color").value<QColor>(), canvasFace);
+    for (const auto *ruler : {horizontalRuler, verticalRuler})
+      QTRY_COMPARE(ruler->property("color").value<QColor>(), canvasFace);
     palette.setColor(QPalette::Active, QPalette::Mid, workspace);
     QGuiApplication::setPalette(palette);
     QTRY_COMPARE(canvas->property("color").value<QColor>(), workspace);

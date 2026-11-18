@@ -1758,6 +1758,7 @@ LmApplicationWindow {
         RowLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0; visible: !root.scaleMode && !root.designMode
             Rectangle {
+                id: writerCanvas
                 objectName: "documentCanvas"
                 Layout.fillWidth: true; Layout.fillHeight: true
                 // Qt VCL uses Mid for the workspace. Native tile alpha keeps
@@ -1768,6 +1769,7 @@ LmApplicationWindow {
                     anchors.fill: parent
                     spacing: 0
                     LmClassicHorizontalRuler {
+                        color: writerCanvas.color
                         Layout.fillWidth: true
                         Layout.leftMargin: verticalRuler.visible ? verticalRuler.width : 0
                         visible: root.classicDesktopSurface
@@ -1782,6 +1784,7 @@ LmApplicationWindow {
                         Layout.fillHeight: true
                         LmClassicVerticalRuler {
                             id: verticalRuler
+                            color: writerCanvas.color
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.bottom: documentHorizontalScrollbar.visible
