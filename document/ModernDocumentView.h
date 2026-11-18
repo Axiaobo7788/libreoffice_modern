@@ -16,6 +16,8 @@ class ModernDocumentView : public QQuickItem {
                  setDocumentTopMargin NOTIFY viewportChanged)
   Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY viewportChanged)
   Q_PROPERTY(qreal documentOriginX READ documentOriginX NOTIFY viewportChanged)
+  Q_PROPERTY(qreal documentOriginY READ documentOriginY NOTIFY viewportChanged)
+  Q_PROPERTY(qreal documentTwipScale READ documentTwipScale NOTIFY viewportChanged)
   Q_PROPERTY(qreal documentWidth READ documentWidth NOTIFY viewportChanged)
   Q_PROPERTY(bool wholePageZoomAvailable READ wholePageZoomAvailable NOTIFY
                  viewportChanged)
@@ -51,6 +53,8 @@ public:
   qreal documentTopMargin() const { return m_documentTopMargin; }
   qreal contentHeight() const;
   qreal documentOriginX() const { return origin().x(); }
+  qreal documentOriginY() const { return origin().y(); }
+  qreal documentTwipScale() const { return m_zoom / 15.0; }
   qreal documentWidth() const;
   bool wholePageZoomAvailable() const;
   bool optimalZoomAvailable() const;

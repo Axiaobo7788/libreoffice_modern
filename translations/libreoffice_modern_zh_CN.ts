@@ -1915,6 +1915,21 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LmClassicVerticalRuler</name>
+    <message>
+        <source>Vertical ruler</source>
+        <translation>垂直标尺</translation>
+    </message>
+    <message>
+        <source>Read-only Writer vertical ruler</source>
+        <translation>Writer 只读垂直标尺</translation>
+    </message>
+    <message>
+        <source>Writer ruler state unavailable</source>
+        <translation>Writer 标尺状态不可用</translation>
+    </message>
+</context>
+<context>
     <name>LmClassicSidebar</name>
     <message>
         <location filename="../qml/components/LmClassicSidebar.qml" line="41"/>

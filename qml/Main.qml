@@ -29,7 +29,9 @@ LmApplicationWindow {
     property bool developmentToolsVisible: false
     property int layoutMode: 0 // 0 Classic Reference, 1 existing Modern experiment
     property bool classicStatusBarVisible: true
+    // The Classic Rulers command governs both optional rails.
     property bool classicHorizontalRulerVisible: true
+    property bool classicVerticalRulerVisible: false
     property bool classicHorizontalScrollbarVisible: true
     property bool classicVerticalScrollbarVisible: true
     readonly property bool classicFullScreen: visibility === Window.FullScreen
@@ -1597,6 +1599,10 @@ LmApplicationWindow {
             statusBarVisible: root.classicStatusBarVisible
             rulerToggleAvailable: root.classicDesktopSurface
             rulerVisible: root.classicHorizontalRulerVisible
+            verticalRulerVisible: root.classicVerticalRulerVisible
+            verticalRulerToggleAvailable: root.classicDesktopSurface
+                && documentSession.ready && !documentSession.readOnly
+                && documentSession.verticalRulerGeometry.pageHeightMm100 > 0
             scrollbarToggleAvailable: root.classicDesktopSurface
             horizontalScrollbarVisible: root.classicHorizontalScrollbarVisible
             verticalScrollbarVisible: root.classicVerticalScrollbarVisible
@@ -1637,6 +1643,9 @@ LmApplicationWindow {
             onCommandPaletteRequested: palette.open()
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible
             onRulerVisibilityRequested: root.classicHorizontalRulerVisible = !root.classicHorizontalRulerVisible
+            onVerticalRulerVisibilityRequested: {
+                root.classicVerticalRulerVisible = !root.classicVerticalRulerVisible
+            }
             onHorizontalScrollbarVisibilityRequested: root.classicHorizontalScrollbarVisible = !root.classicHorizontalScrollbarVisible
             onVerticalScrollbarVisibilityRequested: root.classicVerticalScrollbarVisible = !root.classicVerticalScrollbarVisible
             onFullScreenRequested: root.toggleClassicFullScreen()
@@ -1717,6 +1726,7 @@ LmApplicationWindow {
                     spacing: 0
                     LmClassicHorizontalRuler {
                         Layout.fillWidth: true
+                        Layout.leftMargin: verticalRuler.visible ? verticalRuler.width : 0
                         visible: root.classicDesktopSurface
                                  && root.classicHorizontalRulerVisible
                                  && !root.classicFullScreen
@@ -1727,8 +1737,24 @@ LmApplicationWindow {
                         id: documentViewport
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        LmClassicVerticalRuler {
+                            id: verticalRuler
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: documentHorizontalScrollbar.visible
+                                ? documentHorizontalScrollbar.top : parent.bottom
+                            width: implicitWidth
+                            visible: root.classicDesktopSurface
+                                && root.classicHorizontalRulerVisible
+                                && root.classicVerticalRulerVisible
+                                && !root.classicFullScreen
+                            documentView: document
+                            ruler: documentSession.verticalRulerGeometry
+                        }
                         LmDocumentView {
                             id: document; objectName: "documentView"; anchors.fill: parent
+                            anchors.leftMargin: verticalRuler.visible
+                                ? verticalRuler.width : 0
                             anchors.rightMargin: documentVerticalScrollbar.visible
                                 ? documentVerticalScrollbar.width : 0
                             anchors.bottomMargin: documentHorizontalScrollbar.visible
@@ -1763,7 +1789,7 @@ LmApplicationWindow {
                         ScrollBar {
                             id: documentHorizontalScrollbar
                             objectName: "classicDocumentHorizontalScrollbar"
-                            anchors.left: parent.left
+                            anchors.left: document.left
                             anchors.right: documentVerticalScrollbar.visible
                                 ? documentVerticalScrollbar.left : parent.right
                             anchors.bottom: parent.bottom

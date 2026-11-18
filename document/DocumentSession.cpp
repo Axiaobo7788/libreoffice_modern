@@ -6138,6 +6138,17 @@ DocumentSession::~DocumentSession() {
   m_thread.quit();
   m_thread.wait();
 }
+QVariantMap DocumentSession::verticalRulerGeometry() const {
+  if (!m_ready || !m_verticalRuler.valid)
+    return {};
+  const auto &ruler = m_verticalRuler;
+  return {{QStringLiteral("pageHeightMm100"), ruler.pageWidthMm100},
+          {QStringLiteral("pageOffsetMm100"), ruler.pageOffsetMm100},
+          {QStringLiteral("topOffsetMm100"), ruler.leftOffsetMm100},
+          {QStringLiteral("margin1Mm100"), ruler.margin1Mm100},
+          {QStringLiteral("margin2Mm100"), ruler.margin2Mm100},
+          {QStringLiteral("unit"), ruler.unit}};
+}
 void DocumentSession::open(const QUrl &url, bool discardChanges) {
   // A storeToURL request cannot be cancelled after it reaches Core. Replacing
   // the document here would only discard its receipt while the old helper can
@@ -6322,6 +6333,7 @@ void DocumentSession::resetDocument() {
   m_visibleBytes = 0;
   m_size = {};
   m_horizontalRuler.reset();
+  m_verticalRuler.reset();
   m_caret = {};
   m_currentWordMisspelled = false;
   m_pageStatus.clear();
@@ -13040,13 +13052,15 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     }
     break;
   }
-  case LOK_CALLBACK_RULER_UPDATE: {
+  case LOK_CALLBACK_RULER_UPDATE:
+  case LOK_CALLBACK_VERTICAL_RULER_UPDATE: {
+    auto &ruler = type == LOK_CALLBACK_VERTICAL_RULER_UPDATE
+                      ? m_verticalRuler : m_horizontalRuler;
     HorizontalRulerState next;
-    QString problem;
-    if (HorizontalRulerState::parse(payload, &next, &problem))
-      m_horizontalRuler = std::move(next);
+    if (HorizontalRulerState::parse(payload, &next))
+      ruler = std::move(next);
     else
-      m_horizontalRuler.reset();
+      ruler.reset();
     emit changed();
     break;
   }

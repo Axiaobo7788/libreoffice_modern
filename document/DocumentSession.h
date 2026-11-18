@@ -297,6 +297,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(int horizontalRulerPageWidthMm100 READ horizontalRulerPageWidthMm100 NOTIFY changed)
   Q_PROPERTY(QString horizontalRulerUnit READ horizontalRulerUnit NOTIFY changed)
   Q_PROPERTY(QVariantList horizontalRulerTabs READ horizontalRulerTabs NOTIFY changed)
+  Q_PROPERTY(QVariantMap verticalRulerGeometry READ verticalRulerGeometry NOTIFY changed)
   Q_PROPERTY(QRectF caret READ caret NOTIFY caretChanged)
   Q_PROPERTY(bool currentWordMisspelled READ currentWordMisspelled NOTIFY changed)
   Q_PROPERTY(int cacheKiB READ cacheKiB NOTIFY tilesChanged)
@@ -666,6 +667,7 @@ public:
     return m_ready && m_pageStyleNameObserved;
   }
   QSize documentSize() const { return m_size; }
+  QVariantMap verticalRulerGeometry() const;
   bool horizontalRulerAvailable() const {
     return m_ready && m_horizontalRuler.valid;
   }
@@ -2150,7 +2152,8 @@ private:
   quint64 m_undoRedoHistoryGeneration = 0;
   QString m_undoRedoHistoryError;
   QSize m_size;
-  HorizontalRulerState m_horizontalRuler;
+  // The public callback uses the same geometry keys for each axis.
+  HorizontalRulerState m_horizontalRuler, m_verticalRuler;
   QRectF m_caret;
   bool m_currentWordMisspelled = false;
   quint64 m_epoch = 0, m_revision = 0;

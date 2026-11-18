@@ -43,6 +43,8 @@ Rectangle {
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
     property bool rulerVisible: true
+    property bool verticalRulerVisible: false
+    property bool verticalRulerToggleAvailable: false
     property bool scrollbarToggleAvailable: true
     property bool horizontalScrollbarVisible: true
     property bool verticalScrollbarVisible: true
@@ -267,6 +269,7 @@ Rectangle {
     signal aboutRequested()
     signal statusBarVisibilityRequested()
     signal rulerVisibilityRequested()
+    signal verticalRulerVisibilityRequested()
     signal horizontalScrollbarVisibilityRequested()
     signal verticalScrollbarVisibilityRequested()
     signal fullScreenRequested()
@@ -1093,7 +1096,7 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined) return true
@@ -1120,6 +1123,7 @@ Rectangle {
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
+        if (entry.uno === ".uno:VRuler") return verticalRulerToggleAvailable
         if (entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll")
             return scrollbarToggleAvailable
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
@@ -1311,17 +1315,20 @@ Rectangle {
             return
         }
         if (entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler"
-                || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll") {
+                || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll") {
             returnToDocument = documentSession.ready
             const statusBar = entry.uno === ".uno:StatusBarVisible"
             const horizontalScrollbar = entry.uno === ".uno:HScroll"
             const verticalScrollbar = entry.uno === ".uno:VScroll"
+            const verticalRuler = entry.uno === ".uno:VRuler"
             afterMenuClose = function() {
                 if (statusBar) root.statusBarVisibilityRequested()
                 else if (horizontalScrollbar)
                     root.horizontalScrollbarVisibilityRequested()
                 else if (verticalScrollbar)
                     root.verticalScrollbarVisibilityRequested()
+                else if (verticalRuler)
+                    root.verticalRulerVisibilityRequested()
                 else root.rulerVisibilityRequested()
             }
             referenceMenu.close()
@@ -2040,6 +2047,7 @@ Rectangle {
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
+                        : modelData.uno === ".uno:VRuler" ? root.verticalRulerVisible
                         : modelData.uno === ".uno:HScroll" ? root.horizontalScrollbarVisible
                         : modelData.uno === ".uno:VScroll" ? root.verticalScrollbarVisible
                         : modelData.uno === ".uno:TrackChangesBar" ? root.trackChangesToolbarVisible
@@ -2060,6 +2068,7 @@ Rectangle {
                         : command ? command.checked : false
                     readonly property bool menuCheckable: modelData.uno === ".uno:Sidebar" ? true
                         : modelData.uno === ".uno:StatusBarVisible" || modelData.uno === ".uno:Ruler"
+                          || modelData.uno === ".uno:VRuler"
                           || modelData.uno === ".uno:HScroll" || modelData.uno === ".uno:VScroll"
                           || modelData.uno === ".uno:TrackChangesBar" ? true
                         : modelData.toolbarIdentity !== undefined ? true
@@ -2327,6 +2336,8 @@ Rectangle {
                         ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler"
                         ? root.rulerVisible
+                        : modelData.uno === ".uno:VRuler"
+                        ? root.verticalRulerVisible
                         : modelData.uno === ".uno:HScroll"
                         ? root.horizontalScrollbarVisible
                         : modelData.uno === ".uno:VScroll"
@@ -2361,6 +2372,7 @@ Rectangle {
                         modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:VRuler"
                         || modelData.uno === ".uno:HScroll"
                         || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"
@@ -2619,6 +2631,8 @@ Rectangle {
                         ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler"
                         ? root.rulerVisible
+                        : modelData.uno === ".uno:VRuler"
+                        ? root.verticalRulerVisible
                         : modelData.uno === ".uno:HScroll"
                         ? root.horizontalScrollbarVisible
                         : modelData.uno === ".uno:VScroll"
@@ -2653,6 +2667,7 @@ Rectangle {
                         modelData.uno === ".uno:Sidebar"
                         || modelData.uno === ".uno:StatusBarVisible"
                         || modelData.uno === ".uno:Ruler"
+                        || modelData.uno === ".uno:VRuler"
                         || modelData.uno === ".uno:HScroll"
                         || modelData.uno === ".uno:VScroll"
                         || modelData.uno === ".uno:TrackChangesBar"

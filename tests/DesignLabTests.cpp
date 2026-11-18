@@ -2836,6 +2836,7 @@ private slots:
     window->setProperty("developmentToolsVisible", false);
     window->setProperty("classicStatusBarVisible", true);
     window->setProperty("classicHorizontalRulerVisible", true);
+    window->setProperty("classicVerticalRulerVisible", false);
     window->setProperty("classicHorizontalScrollbarVisible", true);
     window->setProperty("classicVerticalScrollbarVisible", true);
     const auto fixtureDir =
@@ -2848,6 +2849,7 @@ private slots:
         QMetaObject::invokeMethod(popup, "close");
       window->setProperty("classicStatusBarVisible", true);
       window->setProperty("classicHorizontalRulerVisible", true);
+      window->setProperty("classicVerticalRulerVisible", false);
       window->setProperty("classicHorizontalScrollbarVisible", true);
       window->setProperty("classicVerticalScrollbarVisible", true);
       session->close(true);
@@ -2862,17 +2864,20 @@ private slots:
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
     auto *chrome = findItem("classicChrome");
     auto *statusBar = findItem("statusBar");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
     auto *ruler = findItem("classicHorizontalRuler");
+    auto *verticalRuler = findItem("classicVerticalRuler");
     auto *horizontalScrollbar =
         findItem("classicDocumentHorizontalScrollbar");
     auto *verticalScrollbar = findItem("classicDocumentVerticalScrollbar");
     auto *canvas = findItem("documentCanvas");
-    QVERIFY(document && popup && chrome && statusBar && ruler && canvas &&
-            horizontalScrollbar && verticalScrollbar);
+    QVERIFY(document && popup && chrome && statusBar && cascade && ruler &&
+            verticalRuler && canvas && horizontalScrollbar && verticalScrollbar);
     document->forceActiveFocus();
     QTRY_VERIFY(statusBar->isVisible() && ruler->isVisible() &&
                 horizontalScrollbar->isVisible() &&
                 verticalScrollbar->isVisible());
+    QVERIFY(!verticalRuler->isVisible());
     auto *horizontalAccessible =
         QAccessible::queryAccessibleInterface(horizontalScrollbar);
     auto *verticalAccessible =
@@ -2887,6 +2892,7 @@ private slots:
             !commands->get("edit.redo")->enabled);
     const auto initialCanvasHeight = canvas->height();
     const auto initialDocumentHeight = document->height();
+    const auto initialDocumentX = document->x();
     capture("classic-view-controls-default");
 
     auto selectCurrentEntry = [&](const QString &uno, QQuickItem *&entry) {
@@ -2909,17 +2915,18 @@ private slots:
     };
     auto openViewEntry = [&](const QString &uno, QQuickItem *&entry) {
       pressRenderedButton(findItem("classic-menu-2"));
-      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_VERIFY(popup->property("opened").toBool());
       selectCurrentEntry(uno, entry);
     };
-    auto openRulerEntry = [&](QQuickItem *&entry) {
+    auto openRulerEntry = [&](const QString &uno, QQuickItem *&entry) {
       QQuickItem *submenu = nullptr;
       openViewEntry(QStringLiteral(".uno:RulerMenu"), submenu);
       QVERIFY(submenu && submenu->isEnabled());
       pressRenderedButton(submenu);
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
                    QString("Rulers"));
-      selectCurrentEntry(QStringLiteral(".uno:Ruler"), entry);
+      QTRY_VERIFY(cascade->property("opened").toBool());
+      selectCurrentEntry(uno, entry);
     };
     auto openScrollbarEntry = [&](const QString &uno, QQuickItem *&entry) {
       QQuickItem *submenu = nullptr;
@@ -2928,6 +2935,7 @@ private slots:
       pressRenderedButton(submenu);
       QTRY_COMPARE(chrome->property("menuTitle").toString(),
                    QString("Scrollbars"));
+      QTRY_VERIFY(cascade->property("opened").toBool());
       selectCurrentEntry(uno, entry);
     };
     auto verifyViewEntry = [&](QQuickItem *entry, const QString &name,
@@ -2952,11 +2960,27 @@ private slots:
     const auto statusHiddenDocumentHeight = document->height();
 
     QQuickItem *rulerEntry = nullptr;
-    openRulerEntry(rulerEntry);
+    QQuickItem *verticalRulerEntry = nullptr;
+    QTRY_VERIFY(!session->verticalRulerGeometry().isEmpty());
+    const auto initialZoom = document->zoom();
+    openRulerEntry(QStringLiteral(".uno:VRuler"), verticalRulerEntry);
+    verifyViewEntry(verticalRulerEntry, QString("Vertical Ruler"), false);
+    pressRenderedButton(verticalRulerEntry);
+    QTRY_VERIFY(verticalRuler->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->x(), initialDocumentX + verticalRuler->width());
+    QVERIFY(verticalRuler->property("available").toBool());
+    auto *accessibleRuler = QAccessible::queryAccessibleInterface(verticalRuler);
+    QVERIFY(accessibleRuler);
+    QCOMPARE(accessibleRuler->text(QAccessible::Name), QString("Vertical ruler"));
+    QCOMPARE(document->zoom(), initialZoom);
+    capture("classic-view-vertical-ruler-on");
+
+    openRulerEntry(QStringLiteral(".uno:Ruler"), rulerEntry);
     verifyViewEntry(rulerEntry, QString("Rulers"), true);
     capture("classic-view-rulers-menu");
     pressRenderedButton(rulerEntry);
-    QTRY_VERIFY(!ruler->isVisible());
+    QTRY_VERIFY(!ruler->isVisible() && !verticalRuler->isVisible());
+    QTRY_COMPARE(document->x(), initialDocumentX);
     QTRY_VERIFY(document->hasActiveFocus());
     QTRY_VERIFY(document->height() > statusHiddenDocumentHeight);
     capture("classic-view-controls-hidden");
@@ -2974,14 +2998,14 @@ private slots:
     QTRY_VERIFY(statusBar->isVisible());
     QTRY_VERIFY(document->hasActiveFocus());
 
-    openRulerEntry(rulerEntry);
+    openRulerEntry(QStringLiteral(".uno:Ruler"), rulerEntry);
     verifyViewEntry(rulerEntry, QString("Rulers"), false);
     list = findItem("classicMenuEntries");
     QVERIFY(list);
     list->forceActiveFocus();
     QTRY_VERIFY(list->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
-    QTRY_VERIFY(ruler->isVisible());
+    QTRY_VERIFY(ruler->isVisible() && verticalRuler->isVisible());
     QTRY_VERIFY(document->hasActiveFocus());
     QTRY_VERIFY(std::abs(canvas->height() - initialCanvasHeight) < 0.5);
     QTRY_VERIFY(std::abs(document->height() - initialDocumentHeight) < 0.5);
@@ -3063,13 +3087,60 @@ private slots:
                 0.5);
     document->setZoom(1.0);
 
+    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->physicalPageCount() > 1 &&
+                                 !session->verticalRulerGeometry().isEmpty(),
+                             20000);
+    const auto initialPageOffset =
+        session->verticalRulerGeometry().value("pageOffsetMm100").toInt();
+    const auto lastPage = session->physicalPageCount();
+    const auto rulerMatchesPageExtent = [&] {
+      const auto geometry = session->verticalRulerGeometry();
+      const auto page = session->currentPhysicalPageExtent();
+      constexpr double twipsPerMm100 = 1440.0 / 2540.0;
+      return !page.isEmpty() &&
+          std::abs(geometry.value("pageOffsetMm100").toInt() * twipsPerMm100 -
+                   page.top()) < 1.0 &&
+          std::abs(geometry.value("pageHeightMm100").toInt() * twipsPerMm100 -
+                   page.height()) < 1.0;
+    };
+    QTRY_VERIFY(session->pageNavigationAvailable());
+    QTRY_VERIFY(rulerMatchesPageExtent());
+    QVERIFY(session->goToPage(lastPage, session->documentEpoch()));
+    QTRY_COMPARE(session->currentPhysicalPage(), lastPage);
+    QTRY_VERIFY(rulerMatchesPageExtent());
+    QVERIFY(session->verticalRulerGeometry().value("pageOffsetMm100").toInt() >
+            initialPageOffset);
+    capture("classic-view-vertical-ruler-last-page");
+    openRulerEntry(QStringLiteral(".uno:VRuler"), verticalRulerEntry);
+    verifyViewEntry(verticalRulerEntry, QString("Vertical Ruler"), true);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list && list->window());
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(list->window(), Qt::Key_Return);
+    QTRY_VERIFY(!verticalRuler->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->x(), initialDocumentX);
+
     session->close(true);
+    QVERIFY(session->verticalRulerGeometry().isEmpty());
     const auto readonlySource =
         temporary.path() + "/View controls readonly.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("readonly mixed script.odt"),
                         readonlySource));
     session->open(QUrl::fromLocalFile(readonlySource));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    openRulerEntry(QStringLiteral(".uno:VRuler"), verticalRulerEntry);
+    QVERIFY(verticalRulerEntry && !verticalRulerEntry->isEnabled());
+    const QPointer<QQuickItem> readonlyVerticalEntry = verticalRulerEntry;
+    QVERIFY(verticalRulerEntry->window());
+    QTest::keyClick(verticalRulerEntry->window(), Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    QVERIFY(!readonlyVerticalEntry || !readonlyVerticalEntry->isVisible());
+    if (popup->property("visible").toBool())
+      QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
     openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
     verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), true);
     pressRenderedButton(horizontalEntry);
