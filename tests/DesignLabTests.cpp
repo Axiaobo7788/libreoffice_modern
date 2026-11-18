@@ -718,7 +718,8 @@ private slots:
             page && inspector && changes && comments && accessibility && find && settings);
     QTRY_VERIFY(rail->isVisible());
     QTRY_VERIFY(ruler->isVisible());
-    QCOMPARE(rail->width(), 38.);
+    // Density updates the preferred width before RowLayout is polished.
+    QTRY_COMPARE(rail->width(), 38.);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
     QTRY_COMPARE(canvas->width(), 1242.);
     QTRY_COMPARE(ruler->width(), 1242.);
@@ -3525,9 +3526,9 @@ private slots:
                           pageStyleDivider, viewLayoutDivider}) {
       QTRY_VERIFY(divider->isVisible());
       // Native status changes can make a segment visible before the RowLayout
-      // applies its geometry. Assert the rendered width after that layout pass.
+      // applies its geometry. Wait for both dimensions of the rendered divider.
       QTRY_COMPARE(qRound(divider->width()), 1);
-      QVERIFY(divider->height() >= 20.0);
+      QTRY_VERIFY(divider->height() >= 20.0);
     }
     QCOMPARE(qRound(viewLayout->width()), 74);
     QCOMPARE(qRound(singleView->width()), 18);
