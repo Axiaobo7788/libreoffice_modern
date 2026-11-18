@@ -401,16 +401,17 @@ private slots:
 
     const QColor frame("#e9e6e0");
     const QColor field("#fffefd");
-    const QColor canvasFace = canvas->property("color").value<QColor>();
+    const QColor workspace("#c4c8cc");
     QPalette palette(originalPalette);
     palette.setColor(QPalette::Active, QPalette::Window, frame);
     palette.setColor(QPalette::Active, QPalette::Base, field);
     palette.setColor(QPalette::Active, QPalette::ButtonText, Qt::black);
+    palette.setColor(QPalette::Active, QPalette::Mid, workspace);
     QGuiApplication::setPalette(palette);
     QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
     for (const auto *surface : {chrome, rail, status})
       QTRY_COMPARE(surface->property("color").value<QColor>(), frame);
-    QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
+    QCOMPARE(canvas->property("color").value<QColor>(), workspace);
 
     auto *selector = findItem("classic-reference-.uno:CharFontName");
     QVERIFY(selector && selector->property("platformPalette").toBool());
@@ -425,11 +426,20 @@ private slots:
 
     window->setProperty("layoutMode", 1);
     QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
-    QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
+    const QColor canvasFace = canvas->property("color").value<QColor>();
+    QVERIFY(canvasFace != workspace);
     QVERIFY(status->property("color").value<QColor>() != frame);
 
     window->setProperty("layoutMode", originalLayout);
     QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
+    QColor translucentWorkspace(workspace);
+    translucentWorkspace.setAlpha(127);
+    palette.setColor(QPalette::Active, QPalette::Mid, translucentWorkspace);
+    QGuiApplication::setPalette(palette);
+    QTRY_COMPARE(canvas->property("color").value<QColor>(), canvasFace);
+    palette.setColor(QPalette::Active, QPalette::Mid, workspace);
+    QGuiApplication::setPalette(palette);
+    QTRY_COMPARE(canvas->property("color").value<QColor>(), workspace);
 
     // A valid system scheme can pair a mid-gray Window with black text.
     // The retained Classic secondary labels are lighter and need a fallback.

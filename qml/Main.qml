@@ -1758,7 +1758,11 @@ LmApplicationWindow {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0; visible: !root.scaleMode && !root.designMode
             Rectangle {
                 objectName: "documentCanvas"
-                Layout.fillWidth: true; Layout.fillHeight: true; color: LmTheme.background
+                Layout.fillWidth: true; Layout.fillHeight: true
+                // Qt VCL uses Mid for the workspace. Native tile alpha keeps
+                // it separate from the painted page and its document colors.
+                color: root.classicPlatformPalette && LmTheme.systemPalette.mid.a === 1
+                    ? LmTheme.systemPalette.mid : LmTheme.background
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
