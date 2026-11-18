@@ -7,6 +7,7 @@ import "../ClassicFieldPopup.js" as FieldPopup
 import "../ClassicAnchorPopup.js" as AnchorPopup
 Rectangle {
     id: root
+    property bool platformPalette: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
     required property var recentDocuments
@@ -1757,6 +1758,7 @@ Rectangle {
                                 Component {
                                     id: fontSelector
                                     LmFontSelector {
+                                        platformPalette: root.platformPalette
                                         readonly property var entry: parent.entry
                                         visible: !parent.clipped
                                         pointSize: entry.uno === ".uno:FontHeight"

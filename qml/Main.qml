@@ -49,6 +49,14 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
+    // Writer's Qt VCL backend maps the menubar and frame face to Window.
+    // Keep the selected appearance when it differs from the OS or uses
+    // the explicit Modern/MD3 or high-contrast palette.
+    readonly property bool classicPlatformPalette: classicDesktopSurface
+        && !designMode && !scaleMode && LmTheme.skin === 0 && !LmTheme.highContrast
+        && (LmTheme.systemPalette.window.hslLightness < 0.5) === LmTheme.effectiveDark
+    readonly property color classicFrameFace: classicPlatformPalette
+        ? LmTheme.systemPalette.window : LmTheme.surface
     readonly property bool desktopSidebarAvailable: !phone && (!tablet || classicDesktopSurface)
     property alias documentView: document
     property alias scaleLab: scale
@@ -1595,6 +1603,8 @@ LmApplicationWindow {
         }
         LmClassicChrome {
             id: classicChrome
+            color: root.classicFrameFace
+            platformPalette: root.classicPlatformPalette
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
@@ -1829,6 +1839,7 @@ LmApplicationWindow {
             LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.classicSidebarVisible && root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
             LmClassicSidebarRail {
                 id: sidebarRail
+                color: root.classicFrameFace
                 Layout.preferredWidth: implicitWidth
                 Layout.fillHeight: true
                 visible: root.classicSidebarVisible && root.classicDesktopSurface
@@ -1866,6 +1877,7 @@ LmApplicationWindow {
         LmStatusBar {
             id: statusBar
             objectName: "statusBar"
+            color: root.classicFrameFace
             visible: root.classicStatusBarVisible && !root.classicFullScreen
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("No document open")

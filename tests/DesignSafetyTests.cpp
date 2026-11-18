@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QJSValue>
 #include <QLibraryInfo>
+#include <QPalette>
 #include <QPointer>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -384,6 +385,53 @@ private slots:
 #else
     QSKIP("Process termination fixture requires a supported platform adapter");
 #endif
+  }
+  void classicPlatformPaletteBindings() {
+    const QPalette originalPalette = QGuiApplication::palette();
+    const int originalLayout = window->property("layoutMode").toInt();
+    auto cleanup = qScopeGuard([&] {
+      window->setProperty("layoutMode", originalLayout);
+      QGuiApplication::setPalette(originalPalette);
+    });
+    auto *chrome = findItem("classicChrome");
+    auto *canvas = findItem("documentCanvas");
+    auto *rail = findItem("classicSidebarRail");
+    auto *status = findItem("statusBar");
+    QVERIFY(chrome && canvas && rail && status);
+
+    const QColor frame("#e9e6e0");
+    const QColor field("#fffefd");
+    const QColor canvasFace = canvas->property("color").value<QColor>();
+    QPalette palette(originalPalette);
+    palette.setColor(QPalette::Active, QPalette::Window, frame);
+    palette.setColor(QPalette::Active, QPalette::Base, field);
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(window->property("classicPlatformPalette").toBool());
+    for (const auto *surface : {chrome, rail, status})
+      QTRY_COMPARE(surface->property("color").value<QColor>(), frame);
+    QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
+
+    auto *selector = findItem("classic-reference-.uno:CharFontName");
+    QVERIFY(selector && selector->property("platformPalette").toBool());
+    auto *indicator = selector->property("indicator").value<QQuickItem *>();
+    auto *editor = selector->property("contentItem").value<QQuickItem *>();
+    auto *background = selector->property("background").value<QQuickItem *>();
+    QVERIFY(indicator && editor && background);
+    QCOMPARE(background->property("color").value<QColor>(), field);
+    QCOMPARE(indicator->width(), selector->property("rightPadding").toReal());
+    QCOMPARE(indicator->x() + indicator->width(), selector->width());
+    QVERIFY(editor->x() + editor->width() <= indicator->x());
+
+    window->setProperty("layoutMode", 1);
+    QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
+    QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
+    QVERIFY(status->property("color").value<QColor>() != frame);
+
+    window->setProperty("layoutMode", originalLayout);
+    palette.setColor(QPalette::Active, QPalette::Window, QColor("#242424"));
+    QGuiApplication::setPalette(palette);
+    QTRY_VERIFY(!window->property("classicPlatformPalette").toBool());
+    QCOMPARE(canvas->property("color").value<QColor>(), canvasFace);
   }
   void classicMenuViewportAccessibility() {
     const QSize previousSize = window->size();

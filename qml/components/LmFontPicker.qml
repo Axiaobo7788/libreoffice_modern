@@ -4,6 +4,7 @@ ComboBox {
     id: root
     // Model and activation are semantic. Writer binding requires a typed command.
     property string accessibleLabel: qsTr("Font family")
+    property bool platformPalette: false
     implicitHeight: LmTheme.controlHeight
     implicitWidth: 180
     font.pixelSize: LmTheme.bodySize
@@ -13,9 +14,31 @@ ComboBox {
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     contentItem: Text { text: root.displayText; color: root.enabled ? LmTheme.text : LmTheme.muted; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; leftPadding: 0; rightPadding: 0 }
-    indicator: Text {
-        text: "▾"; color: root.enabled ? LmTheme.muted : LmTheme.border; font.pixelSize: LmTheme.iconSize
-        x: root.width - width - LmTheme.controlPadding; y: (root.height - height) / 2
+    indicator: Item {
+        // The Qt VCL combo has distinct edit and arrow subcontrols. Share
+        // the ComboBox's reserved padding so neither can cover the other.
+        width: root.platformPalette ? root.rightPadding : arrow.implicitWidth
+        height: root.height
+        x: root.width - width - (root.platformPalette ? 0 : LmTheme.controlPadding)
+        Accessible.ignored: true
+        Rectangle {
+            visible: root.platformPalette
+            width: 1
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.topMargin: 2
+            anchors.bottomMargin: 2
+            color: LmTheme.systemPalette.mid
+        }
+        Text {
+            id: arrow
+            anchors.centerIn: parent
+            text: "▾"
+            color: !root.enabled ? LmTheme.border
+                : root.platformPalette ? LmTheme.systemPalette.buttonText : LmTheme.muted
+            font.pixelSize: LmTheme.iconSize
+        }
     }
     background: Rectangle { color: root.hovered ? LmTheme.elevated : LmTheme.surface; radius: LmTheme.radius; border.color: root.activeFocus ? LmTheme.accent : LmTheme.border; border.width: root.activeFocus ? LmTheme.focusWidth : 1 }
     delegate: ItemDelegate {

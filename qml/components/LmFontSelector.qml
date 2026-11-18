@@ -128,9 +128,12 @@ LmFontPicker {
         }
     }
     background: Rectangle {
-        color: root.hovered ? LmTheme.elevated : LmTheme.surface
+        color: root.platformPalette ? LmTheme.systemPalette.base
+            : root.hovered ? LmTheme.elevated : LmTheme.surface
         radius: LmTheme.radius
-        border.color: root.inputError ? LmTheme.error : editor.activeFocus || root.activeFocus ? LmTheme.accent : LmTheme.border
+        border.color: root.inputError ? LmTheme.error
+            : editor.activeFocus || root.activeFocus ? LmTheme.accent
+            : root.platformPalette ? LmTheme.systemPalette.mid : LmTheme.border
         border.width: editor.activeFocus || root.activeFocus ? LmTheme.focusWidth : 1
     }
     ToolTip.visible: hovered || inputError
