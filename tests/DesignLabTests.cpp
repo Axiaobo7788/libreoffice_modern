@@ -723,7 +723,7 @@ private slots:
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
     QTRY_COMPARE(canvas->width(), 1242.);
     QTRY_COMPARE(ruler->width(), 1242.);
-    QCOMPARE(ruler->height(), 22.);
+    QTRY_COMPARE(ruler->height(), 26.);
     QVERIFY(!ruler->property("stateAvailable").toBool());
     auto *rulerAccessible = QAccessible::queryAccessibleInterface(ruler);
     QVERIFY(rulerAccessible);
@@ -4683,8 +4683,8 @@ private slots:
     QCOMPARE(format->height(), 32.0);
     QTRY_COMPARE(menubar->mapToScene(QPointF()).y(), 0.0);
     QCOMPARE(canvas->mapToScene(QPointF()).y(), 96.0);
-    QCOMPARE(ruler->height(), 22.0); // Ruler fidelity remains independent.
-    QCOMPARE(document->mapToScene(QPointF()).y(), 118.0);
+    QTRY_COMPARE(ruler->height(), 26.0); // The ruler follows its own font and insets.
+    QCOMPARE(document->mapToScene(QPointF()).y(), 122.0);
 
     for (auto *bar : {standard, format}) {
       for (auto *loader : toolbarEntries(bar)) {

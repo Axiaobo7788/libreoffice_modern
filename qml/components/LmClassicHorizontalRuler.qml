@@ -7,8 +7,28 @@ Rectangle {
     required property var documentView
     required property var session
 
-    implicitHeight: LmTheme.density === 2 ? 30
+    property bool platformTypography: false
+    readonly property int densityHeight: LmTheme.density === 2 ? 30
                                           : LmTheme.density === 1 ? 26 : 22
+    readonly property font rulerFont: platformTypography && Application.font.pixelSize > 0
+        ? Qt.font({ family: Application.font.family,
+                    pixelSize: Math.max(1, Math.round(Application.font.pixelSize * 0.75)) })
+        : platformTypography && Application.font.pointSize > 0
+        ? Qt.font({ family: Application.font.family, pointSize: Application.font.pointSize * 0.75 })
+        : Qt.font({ pixelSize: Math.max(8, LmTheme.smallSize - 2) })
+
+    // VCL sizes the ruler from numeral ink, two 3 px edge insets,
+    // two 5 px label offsets and a border. Maintain a usable desktop
+    // minimum while adapting the scale to a larger platform font.
+    implicitHeight: platformTypography
+        ? Math.max(densityHeight, 26, Math.ceil(rulerDigits.tightBoundingRect.height) + 17)
+        : densityHeight
+    TextMetrics {
+        id: rulerDigits
+        text: "0123456789"
+        font: root.rulerFont
+    }
+
     color: LmTheme.background
     clip: true
 
@@ -129,7 +149,7 @@ Rectangle {
                 anchors.topMargin: 1
                 text: Math.abs(parent.ordinal / root.minorDivisions).toString()
                 color: root.tickColor
-                font.pixelSize: Math.max(8, LmTheme.smallSize - 2)
+                font: root.rulerFont
             }
         }
     }

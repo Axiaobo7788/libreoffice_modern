@@ -1770,6 +1770,7 @@ LmApplicationWindow {
                     spacing: 0
                     LmClassicHorizontalRuler {
                         color: writerCanvas.color
+                        platformTypography: root.classicDesktopPresentation
                         Layout.fillWidth: true
                         Layout.leftMargin: verticalRuler.visible ? verticalRuler.width : 0
                         visible: root.classicDesktopSurface
