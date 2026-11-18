@@ -4376,6 +4376,16 @@ native 文本。产品 `37a5e41` 用同一 `writer.wordCount` identity 接回原
 本切片完整 CTest **NOT RUN**，精确 PNG 和日志见
 `.local/classic-vertical-ruler-preflight/word-count-status-verification.json`。
 
+### Classic Page Number status entry（2026-11-18）
+
+固定 Writer 25.8.3.2 的状态栏页码单击打开 Go to Page，输入 3 跳到第三页。
+原 Qt 此处只显示原生页码。产品 `7a2d6d0` 接通同一 `edit.gotoPage` identity，
+复用现有 typed physical-page navigation 和焦点复位。生产隔离验证状态栏单击、第三页正文、
+native 页码变化和原 ODT 字节不变。两档 DPR 各 **11/11**、Shared Core **11/11**，覆盖状态栏
+Tab/Space、只读、页码边界和相邻的 Word Count 路径。此切片完整 CTest **NOT RUN**；
+状态栏右键书签和 VCL 精确滚动位置继续独立。PNG 和原始记录见
+`.local/classic-vertical-ruler-preflight/page-number-status-verification.json`。
+
 ## Classic desktop text-context side cascade — 2026-11-03
 
 固定 Writer 25.8.3.2 `text.xml` 的 Character、Paragraph 与 Paste Special 是正式桌面右键子菜单；

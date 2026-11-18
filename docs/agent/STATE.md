@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
-REMAINDER_AUDIT_SOURCE: `6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
+CURRENT_CHECKPOINT_SOURCE: `7a2d6d011ce2eee40352315862087543c2332f2b`
+REMAINDER_AUDIT_SOURCE: `7a2d6d011ce2eee40352315862087543c2332f2b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Status Bar — statistics and page navigation entry points`
-NEXT_READY: `Route the existing Classic Page Number status segment to Go to Page. The fixed Writer runtime opened it with a single click and navigated to physical page 3. Reuse the typed route; verify bounds, focus, readonly and unchanged bytes. Leave the bookmarks context menu separate.`
-VALIDATION_STATUS: `37a5e41 产品源码、6a39804 精确测试源码。DPR1/DPR2 各 6/6（22/22 PNG，QML warnings 0），Shared Core 11/11。隔离生产验证真实状态单击、文档及选区统计、Esc 焦点与 ODT 字节不变。首次 DPR1 分隔线早读失败保留。完整 CTest 此切片 NOT RUN，前一源码 319d8af 36/37 仅已知 Save As。native Fcitx、宿主零干扰及 Human 视觉验收未验证。`
-CI_SOURCE: `2d5053794d9341e4bb0d77af1e92fea50fa72a79`
+CURRENT_PRODUCT_BATCH: `Classic Status Bar — Word Count and Page Number visible entry points verified`
+NEXT_READY: `Verify the short Classic File menu viewport and AT-SPI exposure with matching owned Qt and Writer windows. The observed Qt Home/End trace leaves an off-viewport item exposed; distinguish scroll discoverability from accessibility semantics and preserve mouse, keyboard and assistive traversal.`
+VALIDATION_STATUS: `7a2d6d0 精确构建，DPR1/DPR2 各 11/11（32/32 PNG，QML warnings 0），Shared Core 11/11。隔离生产状态栏单击打开 Go to Page、跳到第 3 页、ODT 字节不变。已有双 DPR 页、字数、只读与焦点复查通过。完整 CTest 此切片 NOT RUN，319d8af 的强门为 36/37，唯一已知 Save As。native Fcitx、宿主零干扰和 Human 最终视觉均未验证。`
+CI_SOURCE: `919c4c7ce34890bb51a2400553409adf72706dfa`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6a398041ba8c2c9dae948d3f0de0c6b6a130b1a1`
+最新验证应用 source：`7a2d6d011ce2eee40352315862087543c2332f2b`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/word-count-status-verification.json`。同目录
-`quit-accelerator-verification.json` 与 `file-menu-focus-verification.json` 保留完整注册门禁、原始可写
+最新验证记录：`.local/classic-vertical-ruler-preflight/page-number-status-verification.json`。同目录
+`word-count-status-verification.json` 保留字数与早读负证据，`quit-accelerator-verification.json`
+与 `file-menu-focus-verification.json` 保留完整注册门禁、原始可写
 runtime、只读复测、真实菜单与保存证据。上一版垂直标尺 `4b6889d` 和 test-only `4b88440`
 的完整记录仍在同目录 `verification.json`。
 启动焦点 `145f55e`、test-only `e41a7ed` 的历史验证仍在 `.local/classic-file-startup-focus-candidate/verification.json`。
@@ -113,9 +114,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   实际生产验证 15 字词、46 字符的文档与选区统计、Esc 恢复正文焦点和 ODT 字节不变。
   只读、Tab/Space、Accessible、中英切换及相邻状态区宽度已在两档 DPR 验证。首次 DPR1
   早读分隔线宽度 0 的记录保留，测试同步提交仍验证 1 像素。实时 modeless 继续 DEFERRED。
-- 下一独立 **READY** 是状态栏页码。固定 Writer 单击打开 Go to Page，输入 3 后到达真实第 3 页。
-  Qt 同样显示 Page 1 of 8，但单击无响应。受控私有实图在 ignored `official-page-number-status/`
-  和 `qt-page-number-status/`。复用现有 typed navigation，书签右键菜单是独立范围。
+- `7a2d6d0` 接通状态栏页码原入口。固定 Writer 25.8.3.2 单击打开 Go to Page，Qt 原先只有文本。
+  当前生产验证单击、输入 3、正文和 native 页码到第 3 页，受控 ODT 字节不变。双 DPR 中覆盖
+  Tab/Space、鼠标、只读、范围/焦点与字数入口相邻路径。页码书签右键菜单是独立范围。
+- 本次重新 inventory：Save As 仍是常用 workflow 的 HUMAN 边界，Print / Page Style 等可见项仍有
+  runtime 失败证据，整体 Classic 视觉仍待验收。下一可独立 **READY** 是短窗口菜单的滚动提示和
+  AT-SPI。旧 Qt File 菜单 End 证据中 New 行仍被暴露于菜单视口上方，须在当前源码和同尺寸官方
+  Writer 核对实际呈现与辅助遍历。现有 Home/End 和 toolbar overflow 均独立保留。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -127,7 +132,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `2d5053794d9341e4bb0d77af1e92fea50fa72a79` |
+| origin/main | `919c4c7ce34890bb51a2400553409adf72706dfa` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
