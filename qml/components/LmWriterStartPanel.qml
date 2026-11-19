@@ -17,8 +17,6 @@ Item {
         openFile.forceActiveFocus(Qt.OtherFocusReason)
     }
 
-    Component.onCompleted: recentDocuments.refreshAvailability()
-
     GridLayout {
         anchors.fill: parent
         anchors.margins: LmTheme.pageMargin

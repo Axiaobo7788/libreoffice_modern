@@ -1072,6 +1072,40 @@ private slots:
     QCOMPARE(window->property("classicSidebarVisible"), sidebarVisible);
     QVERIFY(!window->property("classicFullScreen").toBool());
     QVERIFY(openFile->hasActiveFocus());
+    auto *chrome = visualItem("classicChrome");
+    auto *referenceMenu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && referenceMenu);
+    const auto startEpoch = session->documentEpoch();
+    for (const auto &[rootName, uno] :
+         QList<QPair<QString, QString>>{
+             {"classic-menu-2", ".uno:ViewSidebarStyles"},
+             {"classic-menu-5", ".uno:DesignerDialog"}}) {
+      auto *menuButton = renderedItem(rootName);
+      QVERIFY(menuButton && menuButton->isVisible());
+      clickItem(menuButton);
+      QTRY_VERIFY(referenceMenu->property("opened").toBool());
+      auto *list = renderedItem("classicMenuEntries");
+      QVERIFY(list && list->isVisible());
+      const auto items = scriptVariant(chrome->property("currentItems")).toList();
+      int index = -1;
+      for (int row = 0; row < items.size(); ++row)
+        if (scriptVariant(items[row]).toMap().value("uno").toString() == uno)
+          index = row;
+      QVERIFY(index >= 0);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index),
+                                        Q_ARG(int, 0)));
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = renderedItem("classic-menu-entry-" + uno)) &&
+                  entry->isVisible() && !entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Styles"));
+      QVERIFY(!window->property("inspectorOpen").toBool());
+      QCOMPARE(session->documentEpoch(), startEpoch);
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!referenceMenu->property("visible").toBool());
+    }
+    openFile->forceActiveFocus();
     auto *create = visualItem("startWriterNewDocument");
     auto *recent = visualItem("startWriterRecentList");
     QVERIFY(create && recent);

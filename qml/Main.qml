@@ -1781,6 +1781,8 @@ LmApplicationWindow {
                     root.classicSidebarVisible = !root.classicSidebarVisible
             }
             onStylesRequested: {
+                if (root.writerStartPanelVisible)
+                    return
                 desktopSidebar.deck = 1
                 root.classicSidebarVisible = true
                 root.inspectorOpen = true
@@ -1982,7 +1984,16 @@ LmApplicationWindow {
                         Loader {
                             id: writerStartPanel
                             anchors.fill: parent
-                            active: root.writerStartPanelVisible
+                            active: false
+                            visible: root.writerStartPanelVisible
+                            // Close and a queued Open can publish a transient empty
+                            // state. Defer activation past that signal sequence.
+                            Binding {
+                                target: writerStartPanel
+                                property: "active"
+                                delayed: true
+                                value: root.writerStartPanelVisible
+                            }
                             sourceComponent: LmWriterStartPanel {
                                 classicStyle: classicPresentation
                                 recentDocuments: recentDocumentsModel
@@ -1991,9 +2002,11 @@ LmApplicationWindow {
                                 onRecentDocumentRequested: target => root.requestOpenDocument(target)
                             }
                             onLoaded: Qt.callLater(() => {
+                                if (!root.writerStartPanelVisible || !writerStartPanel.item)
+                                    return
+                                recentDocumentsModel.refreshAvailability()
                                 // A user can enter File while the helper is still closing.
-                                if (writerStartPanel.active && writerStartPanel.item && root.active
-                                        && !classicChrome.menuVisible && !openDialog.visible
+                                if (root.active && !classicChrome.menuVisible && !openDialog.visible
                                         && !unsaved.visible && !root.aboutOpen)
                                     writerStartPanel.item.focusOpenFile()
                             })
