@@ -4614,6 +4614,16 @@ fix disables delegate reuse only for paragraph styles. Both DPR groups passed 9 
 cases, and the controlled document stayed byte-identical. See
 `.local/classic-vertical-ruler-preflight/styles-reveal/verification.json`.
 
+The desktop Classic F11 route in `7e13a3c` follows the pinned Writer's observed cycle.
+It opens Styles and focuses the current row, hides the whole Sidebar and returns focus
+to Writer, then reopens Styles. This is a window shortcut for Writer's Linux/Windows mapping.
+The private Linux production run kept the ODT byte-identical. Existing menu and rail checks
+continued to pass. `133b4a7` keeps the opening row visible when the dock lays out at a
+shorter final height. The related Wayland suite had 17 passing Qt Test functions with native
+Fcitx registered separately. Both scoped DPR groups and Shared Core passed. The private 2×
+Wayland output had only 640 logical px, so the desktop DPR2 shortcut checks used the owned
+offscreen session. See `.local/classic-vertical-ruler-preflight/styles-reveal/f11-verification.json`.
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示

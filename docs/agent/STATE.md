@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
-REMAINDER_AUDIT_SOURCE: `3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
+CURRENT_CHECKPOINT_SOURCE: `133b4a7003b11c229120d588d457b325525b6ab9`
+REMAINDER_AUDIT_SOURCE: `133b4a7003b11c229120d588d457b325525b6ab9`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop viewport and Sidebar allocation (bounded pointer resize verified; full dock parity PARTIAL)`
-NEXT_READY: `Restore the official desktop F11 shortcut for the visible Styles deck. The pinned Writer opens Styles, hides the complete Sidebar on a second press, then opens it again. Qt does not act on F11. Inspect the verified deck identity and preserve the existing menu and rail behaviors.`
-VALIDATION_STATUS: `ca806bb 生产 Styles 首开和重开均显示原生当前样式，AT-SPI 通过；相关 DPR1/2 各 9 个用例。3ac16e8 修正私有总线监视进程身份记录后，隔离工具 19/19、两模式验证和 Shared Core 11/11。完整新源码 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `39568be51ddc6c6b99726e7aafac5c29d4446286`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style and F11 workflow machine-verified; default allocation PARTIAL)`
+NEXT_READY: `Restore the visible Classic Styles actions menu using the already verified paragraph-style creation and update workflows. The pinned Writer menu contains New Style from Selection, Update Selected Style and Load Styles from Template. Keep template loading disabled until its contract is verified.`
+VALIDATION_STATUS: `133b4a7 生产 F11 打开／隐藏／重开和焦点通过；相关 DPR1/2 各 9，Wayland architecture 17 通过、native Fcitx 单独未运行，2× desktop shortcut 5 通过，Shared Core 11/11。完整 CTest、真实 2× 桌面 Wayland 和 Human 最终视觉 NOT RUN。`
+CI_SOURCE: `1e03c5be6102b960e38143c7230e74944e916a86`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
+最新验证应用 source：`133b4a7003b11c229120d588d457b325525b6ab9`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/f11-verification.json`。
+侧栏定位和隔离器前一证据保留在同目录 `verification.json`。
 最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
 前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
 `horizontal-ruler-physical-exact-abdd3f6/verification.json` 与 `scrollbar-allocation-harness-6b3059a/verification.json`。
@@ -185,9 +186,19 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   保留原始屏外断言失败以及复用 delegate 时重开遗失 AT-SPI 前几行的失败。
 - 私有总线监视器启动身份竞争已由 `3ac16e8` 闭合。清理检查曾拒绝向身份不匹配的 PID 发信号，本轮保留该失败；
   现仅在看到 dbus-monitor 实际可执行文件后才记录身份。无宿主会话访问，native Fcitx 未运行。
-- 同版 Writer 生产 F11 实测“打开 Styles 并聚焦、隐藏整个 Sidebar 并回正文、再次打开”。同文档 Qt 的
-  三次按键均未打开 Styles。对照位于 `.local/classic-vertical-ruler-preflight/styles-reveal/` 的
-  `official-f11` 与 `modern-f11` 目录。
+- `7e13a3c` 接通桌面 Classic F11。正反例均保留。生产窗口验证三次按键依次打开并聚焦
+  SampleStyle40、隐藏整条 Sidebar 回到正文、再次打开。菜单、rail 行为及受控文档字节一致。
+  `133b4a7` 修复菜单用例后侧栏延迟变矮而裁掉当前行。2× 私有 Wayland 实际只有 640 逻辑 px，
+  保存该窄屏失败，以隔离 offscreen 的桌面逻辑尺寸验证相同断言。
+- 独立 Wayland 客户端读回 Ctrl+C 和标准工具栏 Copy 的两段文字。反向发送 HTML，Ctrl+V 后保存的
+  ODF 确认文字及 `Strong Emphasis` 粗体。原 Wayland 失败以及先按焦点段读文本的观察器失败保留。
+  新证据只覆盖同一 test-owned KWin 和受控文档，见 Styles evidence 目录的
+  `writer-clipboard-owned-client`、`clipboard-inbound-save`。
+- 同文档独立新 profile 下，官方首次 rail 点击与首次 F11 分别增加 211 和 329 逻辑 px。先点击 rail 后
+  在同窗口用 F11，两次展开均保留 211 px。Qt 两条入口均为 260 px。见 `next-sidebar-allocation-ready.json`。
+  先对齐可见 Styles controls，再分辨内容最小值与保存宽度。
+- 官方 Styles actions 按钮已实际打开并记录菜单。Qt 对应位置只有直接创建按钮。下一项复用通过验证的
+  paragraph-style New 和 Update。模板载入保持 disabled。证据在 `official-styles-actions`。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -199,7 +210,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `39568be51ddc6c6b99726e7aafac5c29d4446286` |
+| origin/main | `1e03c5be6102b960e38143c7230e74944e916a86` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -247,7 +258,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P1 native history | Text from File DOCX 扩展 | 已试普通 DOCX、带页眉源及带页眉目标；有页眉的目标原有首段在原生 Undo 后消失，尽管历史条目正常；得到能独立恢复原正文的导入与 Undo 契约后恢复 |
 | PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
-| PARKED / P3 repository health | Wayland clipboard roundtrip | 当前 source 与无本批改动的基线都无法读回 Ctrl+C；在可控 clipboard owner/compositor 中定位后恢复 |
+| PARTIAL / P3 repository health | Wayland clipboard roundtrip | 历史 Ctrl+C 负证据保留。当前私有 KWin 已有独立进程读回双路纯文本及反向 HTML 保存；其它 compositor、格式与宿主环境仍未验收 |
 | PARKED | Table Merge Undo 丢失格式 | native Core 负例；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED / P1 native history | Current-cell Table Formula | 一次 Undo 移除 formula 后保留计算结果为文字；Core 修复或 public API 提供正确 history 后恢复 |
 | PARKED | Optimal/Minimal table row/column sizing | pinned public LOK 无 state、receipt、history/dirty/ODF mutation；出现可验证 public path 时恢复 |
