@@ -648,6 +648,7 @@ private slots:
     window->setProperty("inspectorOpen", false);
     view->forceActiveFocus();
     QTRY_VERIFY(view->hasActiveFocus() && navigatorRail->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
     // Record the collapsed canvas only after the previous test's deck width is released.
     QTRY_COMPARE(view->mapToScene(QPointF(view->width(), 0)).x() +
                      (scrollbar->isVisible() ? scrollbar->width() : 0),
@@ -677,16 +678,21 @@ private slots:
     QTRY_COMPARE(session->currentPhysicalPage(), targetPage);
     QTest::keyClick(floating, Qt::Key_F5);
     QTRY_VERIFY(!floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
     QTRY_VERIFY(view->hasActiveFocus());
 
     clickItem(navigatorRail);
     QTRY_VERIFY(drawer->isVisible() && navigatorRail->hasActiveFocus());
     QCOMPARE(drawer->property("deck").toInt(), 3);
     QTest::keyClick(window, Qt::Key_F5);
-    QTRY_VERIFY(floating->isVisible() && contentsFocused());
+    QTRY_VERIFY(floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    QTRY_VERIFY(contentsFocused());
     QVERIFY(drawer->isVisible());
     QTest::keyClick(floating, Qt::Key_F5);
-    QTRY_VERIFY(!floating->isVisible() && drawer->isVisible() && navigatorRail->hasActiveFocus());
+    QTRY_VERIFY(!floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(drawer->isVisible() && navigatorRail->hasActiveFocus());
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
