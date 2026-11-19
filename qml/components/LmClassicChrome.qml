@@ -48,6 +48,20 @@ Rectangle {
     readonly property bool classicDesktopAccelerators: Qt.platform.os === "linux" || Qt.platform.os === "windows"
     readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
     readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
+    readonly property int toolbarBandCount: desktopToolbarRepeater.count
+
+    function toolbarBandOf(item) {
+        for (let ancestor = item; ancestor && ancestor !== root; ancestor = ancestor.parent) {
+            if (ancestor.classicFocusBand !== undefined)
+                return ancestor.classicFocusBand
+        }
+        return -1
+    }
+
+    function focusToolbarBand(index) {
+        const band = desktopToolbarRepeater.itemAt(index)
+        return band && band.visible && band.focusFirstControl()
+    }
     property bool statusBarToggleAvailable: true
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
@@ -1747,11 +1761,13 @@ Rectangle {
             }
         }
         Repeater {
+            id: desktopToolbarRepeater
             model: root.toolbarBands()
             delegate: Item {
                 id: toolbarBand
                 required property var modelData
                 required property int index
+                readonly property int classicFocusBand: index
                 readonly property bool rowVisible: index === 0
                     ? root.standardToolbarVisible
                     : index === 1 ? root.formattingToolbarVisible
@@ -1762,6 +1778,25 @@ Rectangle {
                 height: rowVisible ? root.toolbarBandHeight : 0
                 clip: true
                 readonly property bool overflowed: toolbarRow.width > width
+                function focusFirstControl() {
+                    for (let i = 0; i < toolbarRepeater.count; ++i) {
+                        const loader = toolbarRepeater.itemAt(i)
+                        if (!loader || loader.clipped || loader.entry.separator || !loader.item)
+                            continue
+                        const target = loader.item.toolbarFocusItem || loader.item
+                        // An editable ComboBox is one Tab stop. Its explicit
+                        // pane entry is the field inside that control.
+                        if (target.visible && target.enabled
+                                && (target !== loader.item || target.activeFocusOnTab)) {
+                            target.forceActiveFocus(Qt.ShortcutFocusReason)
+                            return true
+                        }
+                    }
+                    if (!overflowButton.visible || !overflowButton.enabled)
+                        return false
+                    overflowButton.forceActiveFocus(Qt.ShortcutFocusReason)
+                    return true
+                }
                 Flickable {
                     id: bar
                     property var modelData: toolbarBand.modelData
@@ -1856,6 +1891,7 @@ Rectangle {
                                             ? translatedCommandLabel : entry.label)
                                         readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
                                         readonly property bool commandEnabled: primary.enabled
+                                        readonly property Item toolbarFocusItem: primary.enabled ? primary : dropDown
                                         readonly property bool checked: primary.checked
                                         // A split ToolBox item adds its arrow allocation to the
                                         // primary button. Do not shrink the 16 px Colibre icon

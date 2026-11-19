@@ -9,6 +9,7 @@ LmFontPicker {
     property bool inputError: false
     property bool tabTraversal: false
     property bool userEdited: false
+    readonly property Item toolbarFocusItem: editor
     // LibreOffice's FontSizeBox displays its POINT unit while dispatching the
     // numeric FontHeight.Height value. Keep that presentation detail out of
     // the typed command contract.

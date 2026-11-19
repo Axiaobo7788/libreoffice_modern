@@ -63,6 +63,11 @@ Rectangle {
             root.paragraphStyleApplicationRequested(styleName)
     }
 
+    function focusHeader() {
+        if (visible)
+            closeDeckButton.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
     function focusStyles() {
         if (!paragraphStyleList.visible)
             return
@@ -149,6 +154,7 @@ Rectangle {
                     Accessible.role: Accessible.StaticText
                 }
                 LmButton {
+                    id: closeDeckButton
                     objectName: "classicSidebarClose"
                     implicitWidth: LmTheme.controlHeight
                     implicitHeight: LmTheme.controlHeight

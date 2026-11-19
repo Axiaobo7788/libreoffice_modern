@@ -52,6 +52,35 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
+    function moveClassicPaneFocus(step) {
+        // Writer's desktop cycle follows the visible toolbars and Sidebar.
+        const documentPane = 0
+        const sidebarPane = classicChrome.toolbarBandCount + 1
+        const paneCount = sidebarPane + 1
+        let pane = classicChrome.toolbarBandOf(root.activeFocusItem) + 1
+        for (let item = root.activeFocusItem; item; item = item.parent) {
+            if (item === desktopSidebar || item === sidebarRail) {
+                pane = sidebarPane
+                break
+            }
+        }
+        for (let offset = 1; offset <= paneCount; ++offset) {
+            const next = (pane + step * offset + paneCount) % paneCount
+            if (next === documentPane) {
+                document.forceActiveFocus(Qt.ShortcutFocusReason)
+                return
+            }
+            if (next === sidebarPane) {
+                if (sidebarRail.visible) {
+                    root.inspectorOpen = true
+                    Qt.callLater(desktopSidebar.focusHeader)
+                    return
+                }
+            } else if (classicChrome.focusToolbarBand(next - 1)) {
+                return
+            }
+        }
+    }
     readonly property bool classicDesktopPresentation: classicDesktopSurface
         && !designMode && !scaleMode && LmTheme.skin === 0
     // Writer's Qt VCL backend maps the menubar and frame face to Window.
@@ -1640,6 +1669,7 @@ LmApplicationWindow {
         onActivated: classicChrome.navigatorRequested()
     }
     Shortcut {
+        id: editorFocusShortcut
         sequence: "Ctrl+F6"
         context: Qt.WindowShortcut
         autoRepeat: false
@@ -1647,6 +1677,20 @@ LmApplicationWindow {
             && root.classicDesktopSurface && !root.classicFullScreen && !root.designMode
             && documentSession.ready && !floatingNavigator.active
         onActivated: document.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+    Shortcut {
+        sequence: "F6"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: editorFocusShortcut.enabled
+        onActivated: root.moveClassicPaneFocus(1)
+    }
+    Shortcut {
+        sequence: "Shift+F6"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: editorFocusShortcut.enabled
+        onActivated: root.moveClassicPaneFocus(-1)
     }
     LmFloatingNavigator {
         id: floatingNavigator

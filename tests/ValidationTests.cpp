@@ -625,6 +625,11 @@ private slots:
     QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
     QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
     QVERIFY(about->property("visible").toBool() && !view->hasActiveFocus());
+    auto *modalFocus = window->activeFocusItem();
+    QTest::keyClick(window, Qt::Key_F6);
+    QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QVERIFY(about->property("visible").toBool() && !view->hasActiveFocus());
+    QCOMPARE(window->activeFocusItem(), modalFocus);
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->dirty(), wasDirty);
     QCOMPARE(commands->get("edit.undo")->enabled, couldUndo);
@@ -671,6 +676,8 @@ private slots:
     };
     QTRY_VERIFY(contentsFocused());
     QTest::keyClick(floating, Qt::Key_F6, Qt::ControlModifier);
+    QTest::keyClick(floating, Qt::Key_F6);
+    QTest::keyClick(floating, Qt::Key_F6, Qt::ShiftModifier);
     QCOMPARE(QGuiApplication::focusWindow(), floating);
     QVERIFY(contentsFocused());
     QCOMPARE(view->width(), documentWidth);
@@ -714,6 +721,64 @@ private slots:
     QVERIFY(!session->dirty());
     session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
+  }
+  void classicDesktopPaneFocusCycle() {
+    auto *chrome = visualItem("classicChrome");
+    auto *standard = visualItem("classicStandardToolbar");
+    auto *format = visualItem("classicFormatToolbar");
+    auto *styleEditor = visualItem("fontSelectorEditor-writer.paragraphStyle", format);
+    auto *sidebar = visualItem("classicSidebar");
+    auto *closeDeck = visualItem("classicSidebarClose", sidebar);
+    QVERIFY(chrome && standard && format && styleEditor && sidebar && closeDeck);
+    const auto open = window->property("inspectorOpen");
+    const auto visible = window->property("classicSidebarVisible");
+    const auto changes = chrome->property("trackChangesToolbarVisible");
+    auto restore = qScopeGuard([&] {
+      window->setProperty("inspectorOpen", open);
+      window->setProperty("classicSidebarVisible", visible);
+      chrome->setProperty("trackChangesToolbarVisible", changes);
+      view->forceActiveFocus();
+    });
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
+    chrome->setProperty("trackChangesToolbarVisible", false);
+    view->forceActiveFocus();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus() && !sidebar->isVisible());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    // The initial frame can precede the native catalogue and text context.
+    QTRY_VERIFY(styleEditor->isVisible() && styleEditor->isEnabled());
+    const auto epoch = session->documentEpoch();
+    const auto dirty = session->dirty();
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    const auto focusWithin = [&](QQuickItem *item) {
+      auto *focused = window->activeFocusItem();
+      return focused && (focused == item || item->isAncestorOf(focused));
+    };
+
+    QTest::keyClick(window, Qt::Key_F6);
+    QTRY_VERIFY(focusWithin(standard));
+    QTest::keyClick(window, Qt::Key_F6);
+    QTRY_VERIFY(focusWithin(format) && styleEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F6);
+    QTRY_VERIFY(sidebar->isVisible() && closeDeck->hasActiveFocus());
+    screenshot("classic-f6-sidebar-focus");
+    QTest::keyClick(window, Qt::Key_F6);
+    QTRY_VERIFY(view->hasActiveFocus() && sidebar->isVisible());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QTRY_VERIFY(closeDeck->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QTRY_VERIFY(focusWithin(format));
+
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(!sidebar->isVisible() && view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QTRY_VERIFY(focusWithin(format) && !sidebar->isVisible());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->dirty(), dirty);
   }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
