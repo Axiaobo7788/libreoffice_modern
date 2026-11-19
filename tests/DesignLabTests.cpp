@@ -20689,7 +20689,9 @@ private slots:
       list = nullptr;
       pressRenderedButton(findItem("classic-menu-0"));
       auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+      auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
       QTRY_VERIFY(popup && popup->property("visible").toBool());
+      QVERIFY(cascade);
       QVERIFY2(popup->property("height").toReal() > 400.0,
                "The parent File menu must retain the generic scrollable height");
       QQuickItem *parent = nullptr;
@@ -20699,8 +20701,11 @@ private slots:
       auto *accessible = QAccessible::queryAccessibleInterface(parent);
       QVERIFY(accessible && !accessible->state().disabled);
       pressRenderedButton(parent);
-      list = findItem("classicMenuEntries");
-      QTRY_VERIFY(list && list->isVisible());
+      QTRY_VERIFY(cascade->property("visible").toBool());
+      auto *content = cascade->property("contentItem").value<QQuickItem *>();
+      QVERIFY(content);
+      QTRY_VERIFY((list = findItem("classicMenuEntries", content)) &&
+                  list->isVisible());
     };
     const auto closeRecentMenu = [&] {
       auto *popup = window->findChild<QObject *>("classicReferenceMenu");
@@ -20731,9 +20736,12 @@ private slots:
     QVERIFY(recentPopup);
     QVERIFY2(recentPopup->property("height").toReal() < 240.0,
              "Recent Documents must size to its entries, not the generic menu height");
-    auto *secondEntry = findItem("classic-menu-entry-recent-document-0");
-    auto *firstEntry = findItem("classic-menu-entry-recent-document-1");
-    QVERIFY(secondEntry && firstEntry);
+    QQuickItem *secondEntry = nullptr;
+    QQuickItem *firstEntry = nullptr;
+    QTRY_VERIFY((secondEntry = findItem("classic-menu-entry-recent-document-0", list)) &&
+                secondEntry->isVisible() &&
+                (firstEntry = findItem("classic-menu-entry-recent-document-1", list)) &&
+                firstEntry->isVisible());
     QCOMPARE(QAccessible::queryAccessibleInterface(secondEntry)
                  ->text(QAccessible::Name),
              QString("1. Recent Second.odt"));
