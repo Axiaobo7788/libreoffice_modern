@@ -1618,6 +1618,19 @@ LmApplicationWindow {
             Qt.callLater(desktopSidebar.focusStyles)
         }
     }
+    Shortcut {
+        sequence: classicChrome.sidebarShortcut
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: classicChrome.sidebarShortcut.length > 0 && classicChrome.sidebarAvailable
+            && classicChrome.visible && root.classicDesktopSurface && !root.classicFullScreen
+            && !root.designMode
+        onActivated: {
+            classicChrome.sidebarRequested()
+            if (!root.classicSidebarVisible && documentSession.ready)
+                Qt.callLater(document.forceActiveFocus)
+        }
+    }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         Shortcut {

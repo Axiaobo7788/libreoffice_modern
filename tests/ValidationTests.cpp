@@ -551,6 +551,12 @@ private slots:
     const bool couldUndo = commands->get("edit.undo")->enabled;
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
 
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(!rail->isVisible() && view->hasActiveFocus());
+    QVERIFY(!window->property("inspectorOpen").toBool());
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(rail->isVisible() && !sidebar->isVisible() && view->hasActiveFocus());
+
     const auto stylesFocused = [&] {
       auto *item = window->activeFocusItem();
       return styles->isVisible() && item &&
@@ -565,6 +571,15 @@ private slots:
     screenshot("classic-styles-f11-hide");
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY(rail->isVisible() && stylesFocused());
+
+    const auto expandedWidth = sidebar->width();
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(!rail->isVisible() && !sidebar->isVisible() && view->hasActiveFocus());
+    QVERIFY(window->property("inspectorOpen").toBool());
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(rail->isVisible() && sidebar->isVisible() && view->hasActiveFocus());
+    QCOMPARE(sidebar->property("deck").toInt(), 1);
+    QTRY_COMPARE(sidebar->width(), expandedWidth);
 
     auto *actions = visualItem("classicStylesActions", sidebar);
     QVERIFY(actions);
@@ -603,6 +618,8 @@ private slots:
     QVERIFY(QMetaObject::invokeMethod(about, "open"));
     QTRY_VERIFY(about->property("visible").toBool());
     QTest::keyClick(window, Qt::Key_F11);
+    QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
     QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->dirty(), wasDirty);

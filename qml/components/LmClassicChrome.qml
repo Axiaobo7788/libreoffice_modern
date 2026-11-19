@@ -43,6 +43,9 @@ Rectangle {
     property Item tableQuickAnchor
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
+    // The Writer accelerator table maps F5_MOD1 to .uno:Sidebar.
+    readonly property string sidebarShortcut: Qt.platform.os === "linux" || Qt.platform.os === "windows"
+        ? "Ctrl+F5" : ""
     property bool statusBarToggleAvailable: true
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
@@ -616,6 +619,11 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "", order: entry.order,
                     attributes: entry.attributes, shortcut: "Ctrl+Q"}
+        if (entry.uno === ".uno:Sidebar")
+            return {uno: entry.uno, label: entry.label,
+                    separator: entry.separator, visible: entry.visible,
+                    registryId: "", order: entry.order,
+                    attributes: entry.attributes, shortcut: root.sidebarShortcut}
         if (entry.uno === ".uno:FullScreen")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
