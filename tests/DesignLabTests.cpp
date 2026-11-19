@@ -6686,6 +6686,9 @@ private slots:
       QTRY_COMPARE(qRound(bar->parentItem()->width()), window->width());
       QTRY_COMPARE(qRound(bar->width()),
                    window->width() - qRound(button->width()));
+      // The band can have the new width before its Loader children are
+      // positioned. Measure clipping from the rendered toolbar.
+      QVERIFY(!window->grabWindow().isNull());
       QVERIFY(bar->property("contentWidth").toReal() > bar->width());
       QVERIFY(!findItem(toolbarName == "classicStandardToolbar"
                             ? "classicStandardScrollbar"
