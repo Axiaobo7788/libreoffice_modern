@@ -36,15 +36,18 @@ Rectangle {
                                                    && session.horizontalRulerAvailable
                                                    && session.horizontalRulerPageWidthMm100 > 0
                                                    && documentView.documentWidth > 0
-    readonly property real pageX: documentView ? documentView.documentOriginX : 0
-    readonly property real pageWidth: documentView ? documentView.documentWidth : 0
-    readonly property real scale: stateAvailable
-                                          ? pageWidth / session.horizontalRulerPageWidthMm100
-                                          : 0
+    // SvxRuler reports the physical page and the ruler's zero relative to
+    // the page in hundredths of a millimetre. The rendered document extends
+    // beyond that page and is only used to locate the document origin.
+    readonly property real pixelScale: stateAvailable
+        ? documentView.documentTwipScale * 1440 / 2540 : 0
+    readonly property real pageX: stateAvailable
+        ? documentView.documentOriginX
+            + session.horizontalRulerPageOffsetMm100 * pixelScale : 0
+    readonly property real pageWidth: stateAvailable
+        ? session.horizontalRulerPageWidthMm100 * pixelScale : 0
     readonly property real zeroX: pageX
-                                      + (stateAvailable
-                                         ? session.horizontalRulerLeftOffsetMm100 * scale
-                                         : 0)
+        + (stateAvailable ? session.horizontalRulerLeftOffsetMm100 * pixelScale : 0)
     readonly property bool metricUnit: stateAvailable
                                        && session.horizontalRulerUnit === "cm"
     readonly property bool inchUnit: stateAvailable
@@ -97,7 +100,7 @@ Rectangle {
         x: root.pageX + 1
         y: 1
         width: Math.max(0, root.zeroX
-                           + root.session.horizontalRulerMargin1Mm100 * root.scale
+                           + root.session.horizontalRulerMargin1Mm100 * root.pixelScale
                            - x)
         height: Math.max(0, root.height - 2)
         color: root.stateAvailable ? LmTheme.elevated : "transparent"
@@ -107,7 +110,7 @@ Rectangle {
         id: rightMargin
         objectName: "classicHorizontalRulerRightMargin"
         z: 2
-        x: root.zeroX + root.session.horizontalRulerMargin2Mm100 * root.scale
+        x: root.zeroX + root.session.horizontalRulerMargin2Mm100 * root.pixelScale
         y: 1
         width: Math.max(0, root.pageX + root.pageWidth - 1 - x)
         height: Math.max(0, root.height - 2)
@@ -126,7 +129,7 @@ Rectangle {
             readonly property bool middle: root.minorDivisions % 2 === 0
                                                    && Math.abs(ordinal)
                                                       % (root.minorDivisions / 2) === 0
-            x: Math.round(root.zeroX + valueMm100 * root.scale)
+            x: Math.round(root.zeroX + valueMm100 * root.pixelScale)
             y: 1
             width: 1
             height: root.height - 2
@@ -171,7 +174,7 @@ Rectangle {
             readonly property bool invisible: (Number(modelData.style) & 0x2000) !== 0
             readonly property bool defaultTab: tabStyle === 4
             readonly property real markerX: root.zeroX
-                                                   + positionMm100 * root.scale
+                                                   + positionMm100 * root.pixelScale
             visible: root.stateAvailable && !invisible
                      && markerX >= root.pageX
                      && markerX <= root.pageX + root.pageWidth

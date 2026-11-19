@@ -268,6 +268,20 @@ private slots:
     QVERIFY(rulerTicks && rulerTabs);
     auto *rulerPage = visualItem("classicHorizontalRulerPage", ruler);
     QVERIFY(rulerPage && rulerPage->isVisible());
+    QTRY_VERIFY(session->horizontalRulerPageOffsetMm100() > 0);
+    const auto rulerMatchesNativePage = [&] {
+      const auto pixelsPerMm100 = view->documentTwipScale() * 1440.0 / 2540.0;
+      const auto expectedPageX = view->documentOriginX() +
+          session->horizontalRulerPageOffsetMm100() * pixelsPerMm100;
+      const auto expectedWidth =
+          session->horizontalRulerPageWidthMm100() * pixelsPerMm100;
+      const auto expectedZeroX = expectedPageX +
+          session->horizontalRulerLeftOffsetMm100() * pixelsPerMm100;
+      return qFuzzyCompare(rulerPage->x(), expectedPageX) &&
+          qFuzzyCompare(rulerPage->width(), expectedWidth) &&
+          qFuzzyCompare(ruler->property("zeroX").toDouble(), expectedZeroX);
+    };
+    QTRY_VERIFY(rulerMatchesNativePage());
     const int expectedTickCount = ruler->property("tickCount").toInt();
     QTRY_COMPARE_WITH_TIMEOUT(rulerTicks->property("count").toInt(),
                               expectedTickCount, 5000);
@@ -371,6 +385,11 @@ private slots:
     QSignalSpy tiles(session.get(), &lm::DocumentSession::tilesChanged);
     QVERIFY(tiles.wait(10000));
     metrics["zoomFirstBatchMs"] = clock.nsecsElapsed() / 1e6;
+    QTRY_VERIFY(rulerMatchesNativePage());
+    view->setScrollX(40);
+    QTRY_VERIFY(view->scrollX() > 0);
+    QTRY_VERIFY(rulerMatchesNativePage());
+    view->setScrollX(0);
     for (int i = 0; i < 24; ++i) {
       view->setZoom(i % 2 ? 0.75 : 1.75);
       QTest::qWait(8);
@@ -380,6 +399,15 @@ private slots:
     QTest::qWait(300);
     QVERIFY(session->cacheKiB() <= 48 * 1024);
     metrics["tileCacheKiB"] = session->cacheKiB();
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus() && session->physicalPageCount() > 1);
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_COMPARE(session->currentPhysicalPage(), session->physicalPageCount());
+    QTRY_VERIFY(rulerMatchesNativePage());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+    QTRY_VERIFY(rulerMatchesNativePage());
+    QVERIFY(!session->dirty());
     window->resize(800, 760);
     QTest::qWait(150);
     screenshot("document-tablet");
