@@ -518,6 +518,19 @@ private slots:
     QTest::keyClick(window, Qt::Key_F11);
     QTRY_VERIFY(rail->isVisible() && stylesFocused());
 
+    auto *actions = visualItem("classicStylesActions", sidebar);
+    QVERIFY(actions);
+    auto *actionsMenu = actions->findChild<QObject *>("classicStylesActionsMenu");
+    QVERIFY(actionsMenu);
+    auto *load = actionsMenu->findChild<QObject *>("classicStylesLoadTemplate");
+    QVERIFY(load);
+    QTRY_VERIFY(actions->isVisible() && actions->isEnabled());
+    clickItem(actions);
+    QTRY_VERIFY(actionsMenu->property("visible").toBool());
+    QVERIFY(!load->property("enabled").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!actionsMenu->property("visible").toBool() && actions->hasActiveFocus());
+
     QVERIFY(QMetaObject::invokeMethod(about, "open"));
     QTRY_VERIFY(about->property("visible").toBool());
     QTest::keyClick(window, Qt::Key_F11);

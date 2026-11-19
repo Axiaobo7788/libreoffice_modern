@@ -312,13 +312,64 @@ Rectangle {
                 }
                 Item { Layout.fillWidth: true }
                 LmButton {
+                    id: stylesActions
                     objectName: "classicStylesActions"
-                    text: "+"
+                    flatWhenIdle: true
+                    checked: stylesActionsMenu.visible
                     enabled: root.styleFamily === "Paragraph"
-                             && commandRegistry.get("writer.createParagraphStyle").enabled
-                    Accessible.name: qsTr("New Style from Selection")
+                             && documentSession.ready
+                    // Colibre maps templatepanel.ui's sc05555 to StyleNewByExample.
+                    icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
+                        + (LmTheme.effectiveDark ? "dark/" : "light/")
+                        + Icons.formatting[".uno:StyleNewByExample"] + ".svg")
+                    icon.width: LmTheme.iconSize
+                    icon.height: LmTheme.iconSize
+                    Accessible.name: qsTr("Styles actions")
                     ToolTip.visible: hovered; ToolTip.text: Accessible.name
-                    onClicked: root.paragraphStyleCreationRequested()
+                    onClicked: {
+                        const anchor = mapToItem(null, width, height)
+                        stylesActionsMenu.popup(Qt.point(
+                            Math.max(4, anchor.x - stylesActionsMenu.width), anchor.y))
+                    }
+                    onVisibleChanged: if (!visible) stylesActionsMenu.close()
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "▾"
+                        font.pixelSize: LmTheme.smallSize
+                        color: stylesActions.enabled ? LmTheme.text : LmTheme.muted
+                        Accessible.ignored: true
+                    }
+                    Menu {
+                        id: stylesActionsMenu
+                        objectName: "classicStylesActionsMenu"
+                        parent: Overlay.overlay
+                        width: 240
+                        onClosed: if (stylesActions.visible) stylesActions.forceActiveFocus()
+                        MenuItem {
+                            objectName: "classicStylesNewFromSelection"
+                            text: qsTr("New Style from Selection")
+                            enabled: commandRegistry.get("writer.createParagraphStyle").enabled
+                            onTriggered: Qt.callLater(root.paragraphStyleCreationRequested)
+                        }
+                        MenuItem {
+                            objectName: "classicStylesUpdateSelected"
+                            text: qsTr("Update Selected Style")
+                            enabled: commandRegistry.get("writer.updateParagraphStyle").enabled
+                            onTriggered: {
+                                if (commandRegistry.trigger("writer.updateParagraphStyle"))
+                                    Qt.callLater(root.formattingCompleted)
+                            }
+                        }
+                        MenuSeparator {}
+                        MenuItem {
+                            objectName: "classicStylesLoadTemplate"
+                            text: qsTr("Load Styles from Template")
+                            Accessible.description: qsTr("Not implemented")
+                            enabled: false
+                        }
+                    }
                 }
             }
             Text {
