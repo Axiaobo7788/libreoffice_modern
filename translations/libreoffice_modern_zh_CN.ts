@@ -3204,6 +3204,28 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LmWriterStartPanel</name>
+    <message>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="36"/>
+        <source>Open File</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|open_all. The VCL mnemonic is omitted.</translatorcomment>
+        <translation>打开文件</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="44"/>
+        <source>Writer Document</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|writer_all. The VCL mnemonic is omitted.</translatorcomment>
+        <translation>Writer 文本文档</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="61"/>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="74"/>
+        <source>Recent Documents</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|open_recent. The VCL mnemonic is omitted.</translatorcomment>
+        <translation>最近的文档</translation>
+    </message>
+</context>
+<context>
     <name>LmZoomDialog</name>
     <message>
         <location filename="../qml/components/LmZoomDialog.qml" line="32"/>

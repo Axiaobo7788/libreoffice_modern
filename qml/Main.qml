@@ -52,6 +52,9 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
+    readonly property bool writerStartPanelVisible: classicDesktopPresentation
+        && !classicFullScreen && documentSession.lifecycle === DocumentSession.Ready
+        && !documentSession.ready && !documentSession.title.length && !documentSession.error.length
     function moveClassicPaneFocus(step) {
         // Writer's desktop cycle follows the visible toolbars and Sidebar.
         const documentPane = 0
@@ -270,6 +273,15 @@ LmApplicationWindow {
         documentSession.createWriter()
         if (documentSession.documentEpoch !== before) {
             activateWindowForDocumentFocus = true
+            pendingDocumentFocusEpoch = documentSession.documentEpoch
+        }
+    }
+    function requestOpenDocument(target) {
+        const fromStartPanel = writerStartPanelVisible
+        const before = documentSession.documentEpoch
+        documentSession.open(target)
+        if (fromStartPanel && documentSession.documentEpoch !== before) {
+            activateWindowForDocumentFocus = false
             pendingDocumentFocusEpoch = documentSession.documentEpoch
         }
     }
@@ -1774,7 +1786,7 @@ LmApplicationWindow {
             viewportZoom: document.zoom
             onNewDocumentRequested: root.requestNewDocument()
             onOpenRequested: openDialog.open()
-            onRecentDocumentRequested: target => documentSession.open(target)
+            onRecentDocumentRequested: target => root.requestOpenDocument(target)
             onClearRecentDocumentsRequested: recentDocumentsModel.clear()
             onCloseDocumentRequested: documentSession.close()
             onQuitRequested: root.close()
@@ -1966,8 +1978,25 @@ LmApplicationWindow {
                             objectName: "emptyDocumentMessage"
                             anchors.centerIn: parent; width: parent.width - 2 * LmTheme.pageMargin; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                             text: documentSession.error || (documentSession.title ? qsTr("Opening document…") : qsTr("Create a new Writer document, or open an ODT or DOCX file."))
-                            color: documentSession.error ? LmTheme.error : LmTheme.muted; visible: !documentSession.ready
+                            color: documentSession.error ? LmTheme.error : LmTheme.muted
+                            visible: !documentSession.ready && !root.writerStartPanelVisible
                             Accessible.name: text
+                        }
+                        Loader {
+                            id: writerStartPanel
+                            anchors.fill: parent
+                            active: root.writerStartPanelVisible
+                            focus: active
+                            sourceComponent: LmWriterStartPanel {
+                                recentDocuments: recentDocumentsModel
+                                onOpenFileRequested: openDialog.open()
+                                onNewWriterRequested: root.requestNewDocument()
+                                onRecentDocumentRequested: target => root.requestOpenDocument(target)
+                            }
+                            onLoaded: Qt.callLater(() => {
+                                if (writerStartPanel.active && writerStartPanel.item && root.active)
+                                    writerStartPanel.item.focusOpenFile()
+                            })
                         }
                     }
                 }
@@ -2149,7 +2178,7 @@ LmApplicationWindow {
                  && root.activeFocusItem.DialogButtonBox.buttonRole !== DialogButtonBox.InvalidRole
         onActivated: root.activeFocusItem.click()
     }
-    FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: qsTr("Open document"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: documentSession.open(selectedFile) }
+    FileDialog { id: openDialog; objectName: "openDocumentDialog"; title: qsTr("Open document"); nameFilters: ["Writer documents (*.odt *.docx)"]; onAccepted: root.requestOpenDocument(selectedFile) }
     LmManualBreakDialog {
         id: breakDialog
         session: documentSession

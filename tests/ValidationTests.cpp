@@ -1022,6 +1022,89 @@ private slots:
     session->open(QUrl::fromLocalFile(document));
     QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
   }
+  void classicWriterStartPanelReopensRecent() {
+    const QString source = work.path() + "/Writer start source.odt";
+    const QString missing = work.path() + "/Writer start unavailable.odt";
+    QVERIFY(QFile::copy(document, source));
+    QVERIFY(QFile::copy(document, missing));
+    const auto url = QUrl::fromLocalFile(source);
+    const auto bytes = [&] {
+      QFile file(source);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const QByteArray original = bytes();
+    QVERIFY(!original.isEmpty());
+    const auto locale = uiLanguage->locale();
+    auto cleanup = qScopeGuard([&] {
+      uiLanguage->setLocale(locale);
+      if (session->documentUrl() != QUrl::fromLocalFile(document))
+        session->open(QUrl::fromLocalFile(document), true);
+    });
+    uiLanguage->setLocale("en");
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(missing)));
+    QVERIFY(QFile::remove(missing));
+    session->open(url, true);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url);
+    QVERIFY(!visualItem("startWriterOpenFile"));
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_COMPARE(session->lifecycle(), lm::DocumentSession::Ready);
+    QQuickItem *openFile = nullptr;
+    QTRY_VERIFY((openFile = visualItem("startWriterOpenFile")) &&
+                openFile->hasActiveFocus());
+    auto *create = visualItem("startWriterNewDocument");
+    auto *recent = visualItem("startWriterRecentList");
+    QVERIFY(create && recent);
+    QTRY_VERIFY(recent->property("count").toInt() >= 2);
+    const auto entries = recentDocuments->entries();
+    QCOMPARE(entries.at(0).toMap().value("url").toUrl(), url);
+    QCOMPARE(entries.at(1).toMap().value("url").toUrl(), QUrl::fromLocalFile(missing));
+    QVERIFY(!entries.at(1).toMap().value("available").toBool());
+    auto *accessible = QAccessible::queryAccessibleInterface(openFile);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Open File"));
+    screenshot("classic-start-after-close");
+    uiLanguage->setLocale("zh_CN");
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("打开文件"));
+    uiLanguage->setLocale("en");
+
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(create->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(recent->hasActiveFocus());
+    QTRY_COMPARE(recent->property("currentIndex").toInt(), 0);
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(recent->property("currentIndex").toInt(), 1);
+    const auto emptyEpoch = session->documentEpoch();
+    QTest::keyClick(window, Qt::Key_Return);
+    QVERIFY(!session->ready());
+    QCOMPARE(session->documentEpoch(), emptyEpoch);
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_COMPARE(recent->property("currentIndex").toInt(), 0);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!visualItem("startWriterOpenFile"));
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(), original);
+
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY((openFile = visualItem("startWriterOpenFile")) &&
+                openFile->hasActiveFocus());
+    create = visualItem("startWriterNewDocument");
+    QVERIFY(create);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(create->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(session->ready() && session->documentUrl().isEmpty());
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    QCOMPARE(bytes(), original);
+
+    session->open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
+  }
   void classicPropertiesStylePanelWorkflow() {
     auto *rail = visualItem("classicSidebarRail-PropertyDeck");
     auto *sidebar = visualItem("classicSidebar");
