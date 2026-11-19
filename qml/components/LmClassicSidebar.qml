@@ -358,20 +358,32 @@ Rectangle {
                 readonly property int currentParagraphIndex: currentParagraphName !== ""
                     ? documentSession.paragraphStyles.indexOf(currentParagraphName) : -1
                 property bool revealPending: false
-                readonly property bool canReveal: revealPending && paragraphListVisible &&
-                    currentParagraphIndex >= 0 && currentParagraphIndex < count && height > 0
+                property string revealedParagraph: ""
+                readonly property bool canReveal: paragraphListVisible &&
+                    currentParagraphIndex >= 0 && currentParagraphIndex < count && height > 0 &&
+                    (revealPending || revealedParagraph === currentParagraphName)
 
-                // One reveal per opening. Leave manual scrolling and keyboard focus alone.
+                // The dock can relayout after it becomes visible. Keep the opening
+                // row in view across that resize until the user scrolls or moves the caret.
                 function revealCurrentParagraph() {
                     if (!canReveal)
                         return
+                    revealedParagraph = currentParagraphName
                     revealPending = false
                     positionViewAtIndex(currentParagraphIndex, ListView.Contain)
                 }
-                onParagraphListVisibleChanged: revealPending = paragraphListVisible
+                onParagraphListVisibleChanged: {
+                    revealedParagraph = ""
+                    revealPending = paragraphListVisible
+                }
+                onCurrentParagraphNameChanged: revealedParagraph = ""
                 onCanRevealChanged: if (canReveal) Qt.callLater(revealCurrentParagraph)
+                onHeightChanged: if (canReveal) Qt.callLater(revealCurrentParagraph)
                 Component.onCompleted: revealPending = paragraphListVisible
-                onMovementStarted: revealPending = false
+                onMovementStarted: {
+                    revealPending = false
+                    revealedParagraph = ""
+                }
 
                 Accessible.name: qsTr("Style List")
                 delegate: ItemDelegate {
