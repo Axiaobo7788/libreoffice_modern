@@ -938,13 +938,40 @@ Rectangle {
             result.pop()
         return result
     }
+    function navigableMenuIndex(items, start, direction) {
+        for (let index = start; index >= 0 && index < items.length; index += direction) {
+            const entry = items[index]
+            const command = entry.registryId ? commandRegistry.get(entry.registryId) : null
+            if (!entry.separator && (entry.children
+                    || (command ? command.enabled : available(entry))))
+                return index
+        }
+        return -1
+    }
+    function advanceUnavailableKeyboardRow() {
+        const current = menuList.currentItem
+        const index = menuList.currentIndex
+        if (!referenceMenu.visible || !currentMenuIsDesktopMenubarRoot
+                || !referenceMenu.openedFromF10 || index < 0 || !current || current.enabled)
+            return
+        const items = referenceMenu.displayItems
+        const next = navigableMenuIndex(items, index + 1, 1)
+        const replacement = next >= 0 ? next : navigableMenuIndex(items, index - 1, -1)
+        if (replacement >= 0) {
+            menuList.currentIndex = replacement
+            menuList.positionViewAtIndex(replacement, ListView.Contain)
+        } else {
+            resetMenuViewport(true, -1)
+        }
+    }
     function handleMenuNavigationKey(list, event) {
         const boundary = event.key === Qt.Key_Home || event.key === Qt.Key_End
         const arrow = event.key === Qt.Key_Up || event.key === Qt.Key_Down
         // The bounded desktop scroll path follows Writer's non-wrapping
         // traversal. Other menus retain their existing arrow navigation.
+        const keyboardRoot = list === menuList && referenceMenu.openedFromF10
         if (!boundary && !(arrow && currentMenuIsDesktopMenubarRoot
-                           && list.contentHeight > list.height))
+                           && (keyboardRoot || list.contentHeight > list.height)))
             return
         event.accepted = true
         const items = list.model
@@ -952,22 +979,27 @@ Rectangle {
         const start = boundary || list.currentIndex < 0
             ? (direction < 0 ? items.length - 1 : 0)
             : list.currentIndex + direction
-        for (let index = start; index >= 0 && index < items.length; index += direction) {
-            const entry = items[index]
-            const command = entry.registryId ? commandRegistry.get(entry.registryId) : null
-            if (entry.separator || !(entry.children
-                    || (command ? command.enabled : available(entry))))
-                continue
+        const index = navigableMenuIndex(items, start, direction)
+        if (index >= 0) {
             list.currentIndex = index
             list.positionViewAtIndex(index, ListView.Contain)
-            return
         }
     }
-    function resetMenuViewport(focusMenu) {
-        menuList.currentIndex = 0
+    function resetMenuViewport(focusMenu, selectedRow) {
+        menuList.currentIndex = selectedRow === undefined ? 0 : selectedRow
         menuList.positionViewAtBeginning()
-        if (focusMenu && referenceMenu.visible)
+        if (menuList.currentIndex > 0)
+            menuList.positionViewAtIndex(menuList.currentIndex, ListView.Contain)
+        if (focusMenu && referenceMenu.visible) {
             menuList.forceActiveFocus()
+            // ListView can keep focus in its old delegate with index -1.
+            // An unopened keyboard row must leave focus on the list itself.
+            if (menuList.currentIndex < 0) {
+                const focused = menuList.Window.window?.activeFocusItem
+                if (focused && focused.viewport === menuList)
+                    focused.focus = false
+            }
+        }
     }
     function resetCascadeViewport(focusMenu) {
         cascadeList.currentIndex = 0
@@ -1113,7 +1145,8 @@ Rectangle {
         cascadeAncestors = []
         menuAnchor = anchor
         cascadeAnchor = null
-        resetMenuViewport(focusMenu)
+        resetMenuViewport(focusMenu, referenceMenu.openedFromF10
+                          ? navigableMenuIndex(currentItems, 0, 1) : 0)
         return true
     }
     function switchDesktopMenuByOffset(offset, focusMenu) {
@@ -1128,13 +1161,21 @@ Rectangle {
             % root.menus.length
         return switchDesktopMenu(target, focusMenu)
     }
-    function openMenu(items, title, anchor, restoreDocumentOnEscape) {
+    function openFileMenuFromKeyboard() {
+        if (root.narrow || referenceMenu.visible)
+            return
+        const file = desktopMenuRepeater.itemAt(0)
+        if (file)
+            openMenu(root.menus[0].children, root.menuNames[0], file, true, true)
+    }
+    function openMenu(items, title, anchor, restoreDocumentOnEscape, fromF10) {
         cancelDesktopSubmenuHover(pendingDesktopHoverAnchor)
         for (const item of items)
             if (item.uno === ".uno:RecentFileList" && recentDocuments)
                 recentDocuments.refreshAvailability()
         returnToDocument = false
         referenceMenu.restoreDocumentOnEscape = restoreDocumentOnEscape === true
+        referenceMenu.openedFromF10 = fromF10 === true
         closeDesktopCascade()
         currentItems = resolveEntries(items); rootMenuItems = currentItems
         menuTitle = title; rootMenuTitle = title; ancestors = []
@@ -1151,6 +1192,7 @@ Rectangle {
                                         position.x, position.y)
         returnToDocument = documentSession.ready
         referenceMenu.restoreDocumentOnEscape = false
+        referenceMenu.openedFromF10 = false
         currentItems = textContextEntries(Official.data.textContext)
         rootMenuItems = currentItems
         menuTitle = qsTr("Text context menu")
@@ -2028,6 +2070,7 @@ Rectangle {
         readonly property bool toolbarPresentation: root.currentMenuUsesToolbarPresentation
         property bool restoreAnchorOnClose: true
         property bool restoreDocumentOnEscape: false
+        property bool openedFromF10: false
         // A newly shown Popup can report a transient focus loss before its
         // ListView receives focus. Only auto-close a generation that really
         // owned active focus, otherwise the menu can close on its first frame.
@@ -2087,7 +2130,7 @@ Rectangle {
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: {
             restoreAnchorOnClose = true
-            root.resetMenuViewport(true)
+            root.resetMenuViewport(true, openedFromF10 ? -1 : 0)
             if (activeFocus)
                 focusedGeneration = root.menuOpenGeneration
         }
@@ -2127,6 +2170,7 @@ Rectangle {
                 root.menuAnchor.forceActiveFocus()
             restoreAnchorOnClose = true
             restoreDocumentOnEscape = false
+            openedFromF10 = false
             focusedGeneration = -1
             root.returnToDocument = false
             root.documentContextMenu = false
@@ -2162,7 +2206,7 @@ Rectangle {
                 Keys.onReturnPressed: if (currentItem && currentItem.enabled)
                     root.activateFrom(currentItem.modelData, currentItem, false)
                 Keys.onRightPressed: event => {
-                    if (currentItem && currentItem.enabled
+                    if (currentIndex >= 0 && currentItem && currentItem.enabled
                             && currentItem.modelData.children) {
                         root.activateFrom(currentItem.modelData, currentItem, false)
                         event.accepted = true
@@ -2247,6 +2291,10 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
+                    onEnabledChanged: {
+                        if (!enabled && referenceMenu.openedFromF10 && ListView.isCurrentItem)
+                            Qt.callLater(root.advanceUnavailableKeyboardRow)
+                    }
                     onClicked: root.activateFrom(modelData, this, false)
                     onHoveredChanged: {
                         if (hovered)
@@ -2258,10 +2306,10 @@ Rectangle {
                     Keys.onEnterPressed: if (enabled) root.activateFrom(modelData, this, false)
                     Keys.onSpacePressed: if (enabled) root.activateFrom(modelData, this, false)
                     Keys.onRightPressed: event => {
-                        if (enabled && modelData.children) {
+                        event.accepted = menuList.currentIndex >= 0
+                            && enabled && !!modelData.children
+                        if (event.accepted)
                             root.activateFrom(modelData, this, false)
-                            event.accepted = true
-                        }
                     }
                     hoverEnabled: true
                     ToolTip.visible: hovered && !!modelData.toolTip

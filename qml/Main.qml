@@ -1692,6 +1692,13 @@ LmApplicationWindow {
         enabled: editorFocusShortcut.enabled
         onActivated: root.moveClassicPaneFocus(-1)
     }
+    Shortcut {
+        sequence: "F10"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: editorFocusShortcut.enabled
+        onActivated: classicChrome.openFileMenuFromKeyboard()
+    }
     LmFloatingNavigator {
         id: floatingNavigator
         transientParent: root

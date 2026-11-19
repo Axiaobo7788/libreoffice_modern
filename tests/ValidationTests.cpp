@@ -628,6 +628,7 @@ private slots:
     auto *modalFocus = window->activeFocusItem();
     QTest::keyClick(window, Qt::Key_F6);
     QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_F10);
     QVERIFY(about->property("visible").toBool() && !view->hasActiveFocus());
     QCOMPARE(window->activeFocusItem(), modalFocus);
     QCOMPARE(dispatched.size(), 0);
@@ -779,6 +780,59 @@ private slots:
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
+  }
+  void classicDesktopFileMenuKeyboardEntry() {
+    auto *chrome = visualItem("classicChrome");
+    auto *file = visualItem("classic-menu-0");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && file && menu);
+    auto restore = qScopeGuard([&] {
+      QMetaObject::invokeMethod(menu, "close");
+      view->forceActiveFocus();
+    });
+    view->forceActiveFocus();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus());
+    const auto epoch = session->documentEpoch();
+    const auto dirty = session->dirty();
+    const auto unknown = session->dirtyStateUnknown();
+    const auto undo = commands->get("edit.undo")->enabled;
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+
+    QTest::keyClick(window, Qt::Key_F10);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QQuickItem *list = nullptr;
+    QTRY_VERIFY((list = visualItem("classicMenuEntries")) && window->activeFocusItem() == list);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("File"));
+    QCOMPARE(list->property("currentIndex").toInt(), -1);
+    screenshot("classic-f10-file-no-row-selected");
+    QTest::keyClick(window, Qt::Key_F10);
+    QVERIFY(menu->property("visible").toBool());
+    QCOMPARE(list->property("currentIndex").toInt(), -1);
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Edit"));
+    const auto selectedEnabledRow = [&] {
+      auto *row = list->property("currentItem").value<QQuickItem *>();
+      return row && row->isEnabled();
+    };
+    QTRY_VERIFY(selectedEnabledRow());
+    const auto first = list->property("currentIndex").toInt();
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(list->property("currentIndex").toInt() > first && selectedEnabledRow());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && view->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_F10);
+    QTRY_VERIFY(menu->property("visible").toBool() && list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(list->property("currentIndex").toInt() == 0 && selectedEnabledRow());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && view->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->dirty(), dirty);
+    QCOMPARE(session->dirtyStateUnknown(), unknown);
+    QCOMPARE(commands->get("edit.undo")->enabled, undo);
   }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
