@@ -1345,6 +1345,11 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeSidebar</name>
     <message>
+        <source>Style</source>
+        <translatorcomment>LibreOffice 25.8.3.2 Office/UI.po, Sidebar.xcu StylesPropertyPanel Title.</translatorcomment>
+        <translation>样式</translation>
+    </message>
+    <message>
         <source>Styles actions</source>
         <translatorcomment>LibreOffice 25.8.3.2 sfx2 messages.po, templatepanel|accessible_name|newmenu.</translatorcomment>
         <translation>样式操作</translation>

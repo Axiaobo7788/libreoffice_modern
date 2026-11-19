@@ -103,6 +103,7 @@ Rectangle {
         required property string uno
         readonly property QtObject command: commandRegistry.get(commandId)
         readonly property string iconSource: icon.source.toString()
+        readonly property string iconName: Icons.formatting[uno] || Icons.standard[uno]
         objectName: "classicSidebar-" + commandId
         Layout.preferredWidth: LmTheme.controlHeight
         flatWhenIdle: true
@@ -111,7 +112,7 @@ Rectangle {
         enabled: command.enabled
         icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
                                     + (LmTheme.effectiveDark ? "dark/" : "light/")
-                                    + Icons.formatting[uno] + ".svg")
+                                    + iconName + ".svg")
         icon.width: LmTheme.iconSize
         icon.height: LmTheme.iconSize
         Accessible.name: qsTranslate("CommandLabels", command.label)
@@ -172,10 +173,37 @@ Rectangle {
             Layout.margins: root.contentMargin
             spacing: LmTheme.spacing
         ColumnLayout {
+            id: propertiesDeck
+            readonly property bool classicStylePanel: root.resizeEnabled && LmTheme.skin === 0
             visible: root.deck === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 4
+            // Sidebar.xcu puts the Style panel before Character. Its toolbar
+            // order follows the pinned svx sidebarstylespanel.ui.
+            PropertySectionHeader {
+                objectName: "classicSidebarStyleHeader"
+                visible: propertiesDeck.classicStylePanel
+                title: qsTranslate("LibreOfficeSidebar", "Style")
+            }
+            RowLayout {
+                objectName: "classicSidebarStyleControls"
+                visible: propertiesDeck.classicStylePanel
+                Layout.fillWidth: true
+                spacing: 2
+                LmFontSelector {
+                    objectName: "classicSidebarParagraphStyle"
+                    objectNamePrefix: "classicSidebar-"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 70
+                    paragraphStyle: true
+                    command: commandRegistry.get("writer.paragraphStyle")
+                    onCompleted: root.formattingCompleted()
+                }
+                PropertyCommandButton { commandId: "writer.formatPaintbrush"; uno: ".uno:FormatPaintbrush" }
+                PropertyCommandButton { commandId: "writer.updateParagraphStyle"; uno: ".uno:StyleUpdateByExample" }
+                PropertyCommandButton { commandId: "writer.createParagraphStyle"; uno: ".uno:StyleNewByExample" }
+            }
             PropertySectionHeader {
                 objectName: "classicSidebarCharacterHeader"
                 //: LibreOffice-originated Sidebar panel title; temporary

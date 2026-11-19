@@ -781,6 +781,72 @@ private slots:
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
   }
+  void classicPropertiesStylePanelWorkflow() {
+    auto *rail = visualItem("classicSidebarRail-PropertyDeck");
+    auto *sidebar = visualItem("classicSidebar");
+    QVERIFY(rail && sidebar);
+    const auto visible = window->property("classicSidebarVisible");
+    const auto expanded = window->property("inspectorOpen");
+    const auto deck = sidebar->property("deck");
+    const auto locale = uiLanguage->locale();
+    auto restore = qScopeGuard([&] {
+      uiLanguage->setLocale(locale);
+      window->setProperty("classicSidebarVisible", visible);
+      window->setProperty("inspectorOpen", expanded);
+      sidebar->setProperty("deck", deck);
+      view->forceActiveFocus();
+    });
+    uiLanguage->setLocale("en");
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY(session->ready() && !session->dirty());
+    view->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    window->setProperty("classicSidebarVisible", true);
+    window->setProperty("inspectorOpen", false);
+    QTRY_VERIFY(rail->isVisible() && !sidebar->isVisible());
+    clickItem(rail);
+    QTRY_VERIFY(sidebar->isVisible() && sidebar->property("deck").toInt() == 0);
+
+    auto *header = visualItem("classicSidebarStyleHeader", sidebar);
+    auto *character = visualItem("classicSidebarCharacterHeader", sidebar);
+    auto *selector = visualItem("classicSidebarParagraphStyle", sidebar);
+    auto *editor = visualItem("classicSidebar-fontSelectorEditor-writer.paragraphStyle", sidebar);
+    auto *clone = visualItem("classicSidebar-writer.formatPaintbrush", sidebar);
+    auto *update = visualItem("classicSidebar-writer.updateParagraphStyle", sidebar);
+    auto *create = visualItem("classicSidebar-writer.createParagraphStyle", sidebar);
+    QVERIFY(header && character && selector && editor && clone && update && create);
+    QVERIFY(header->isVisible() && editor->isVisible() && create->isVisible());
+    QVERIFY(header->mapToScene({}).y() < character->mapToScene({}).y());
+    QVERIFY(selector->mapToScene({}).x() < clone->mapToScene({}).x());
+    QVERIFY(clone->mapToScene({}).x() < update->mapToScene({}).x());
+    QVERIFY(update->mapToScene({}).x() < create->mapToScene({}).x());
+    QVERIFY(create->mapToItem(sidebar, QPointF(create->width(), 0)).x() <= sidebar->width());
+    auto *accessible = QAccessible::queryAccessibleInterface(editor);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph style"));
+    QCOMPARE(header->property("title").toString(), QString("Style"));
+    auto *style = commands->get("writer.paragraphStyle");
+    QTRY_VERIFY(style->stateObserved && !style->value.isEmpty() && editor->isEnabled());
+    const auto previous = style->value;
+    const QString target = previous == "Heading 1" ? "Heading 2" : "Heading 1";
+    QVERIFY(session->paragraphStyles().contains(target));
+    clickItem(editor);
+    QTRY_VERIFY(editor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (const char c : target.toLatin1())
+      QTest::keyClick(window, c);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(style->value, target);
+    QTRY_VERIFY(view->hasActiveFocus() && session->dirty());
+    QCOMPARE(selector->property("editText").toString(), target);
+    screenshot("classic-properties-style-panel");
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(style->value, previous);
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(header->property("title").toString(), QStringLiteral("样式"));
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY(session->ready() && !session->dirty());
+  }
   void classicDesktopFileMenuKeyboardEntry() {
     auto *chrome = visualItem("classicChrome");
     auto *file = visualItem("classic-menu-0");
