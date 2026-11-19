@@ -4676,6 +4676,21 @@ and the `5b7f4f4` focus synchronization are recorded in
 `.local/styles-splitter-content/floating-navigator-verification.json`. Dock/undock, native window
 decoration fidelity and unsupported Navigator categories remain open.
 
+`41bc5e7` and `e6f5627` give Classic Writer a desktop pane cycle. Private production F6 goes
+from Writer to Standard New, the Formatting paragraph-style editor, the expanded Sidebar,
+and back to Writer. Shift+F6 reverses the cycle. Ctrl+F6 returns to Writer and preserves the
+expanded deck. The modal and independent floating Navigator keep their own focus. The running
+25.8.3.2 KF6 reference focuses Sidebar Deck Help, while Qt uses its existing Close Sidebar
+Deck button. The controlled ODT bytes matched. Menu entry and arrow movement inside a toolbar
+are separate work. [Pinned accessibility keys](https://github.com/LibreOffice/help/blob/libreoffice-25.8.3.2/source/text/shared/guide/keyboard.xhp#L36-L65).
+
+The registered non-IME architecture suite passed 19 assertions and retained `DelegateModel::cancel`
+and pending-delegate teardown warnings. Related Design Lab passed 11 cases at each DPR and Shared
+Core passed 11. Scale-2 offscreen main-window tests passed. A transient-window focus failure in
+that environment and the narrow-client failure using scale 2 with a fixed 1280 px private Wayland
+output are preserved in `.local/styles-splitter-content/f6-pane-focus-verification.json`. Native
+scale-2 floating focus and full CTest have no acceptance claim here.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,

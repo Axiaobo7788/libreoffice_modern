@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
-REMAINDER_AUDIT_SOURCE: `876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
+CURRENT_CHECKPOINT_SOURCE: `e6f56272306e8f497652868a0d3fe49b593120e3`
+REMAINDER_AUDIT_SOURCE: `e6f56272306e8f497652868a0d3fe49b593120e3`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar and Navigator (separate floating and docked routes machine-verified; keyboard focus traversal PARTIAL)`
-NEXT_READY: `Compare the Qt Classic Ctrl+F6 path with the observed KF6 return from dock/toolbar focus to the Writer canvas. Scope first to Ctrl+F6 in the main shell; pinned KF6 leaves the independent floating Navigator focused. Plain/Shift+F6 cycle and Sidebar auto-expansion need separate assertions.`
-VALIDATION_STATUS: `浮动和停靠 Navigator 可共存，生产 F5 焦点与文档字节通过；注册 architecture-runtime 18 通过、独立 native Fcitx 未运行，相关 Design Lab DPR1/2 各 11/11，Shared Core 11/11。完整 CTest 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `2d5571d9cb2cf8c2a6878f1a40742e2ab455e8d1`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar and Navigator (floating/docked routes, desktop pane traversal and return to Writer machine-verified in the main shell)`
+NEXT_READY: `Compare pinned KF6 Writer and Qt keyboard access to the visible menubar via F10 and the arrow keys, then close the first verified common-path gap without changing command semantics. The in-toolbar arrow traversal and sidebar Properties Style group are separate visible gaps.`
+VALIDATION_STATUS: `生产 F6／Shift+F6 与 Ctrl+F6、19 项注册架构断言、Design Lab DPR1/2 各 11/11 和 Shared Core 11/11 通过。注册日志保留两个委托相关警告；倍率 2 浮窗原生焦点、完整 CTest、native Fcitx 与 Human 视觉 NOT RUN 或未验收。`
+CI_SOURCE: `fefc6329c265365cf1241f99f29bfeddcd200183`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
+最新验证应用 source：`e6f56272306e8f497652868a0d3fe49b593120e3`
 
-最新验证记录：`.local/styles-splitter-content/floating-navigator-verification.json`。
+最新验证记录：`.local/styles-splitter-content/f6-pane-focus-verification.json`。
+同目录 `floating-navigator-verification.json` 保留原 F5 与双窗口验证。
 Ctrl+F5 与菜单提前验证保留在同目录 `sidebar-shortcut-verification.json`。
 同目录 `verification.json` 保留 `de19fdb` 的分隔器下限验证，`official-navigator-routes` 保留原生入口对照。
 此前 Compact 按钮记录保留在 `.local/classic-vertical-ruler-preflight/styles-reveal/styles-compact-controls-verification.json`。
@@ -228,6 +229,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - KF6 同窗口实测 F6 从正文依次进入 Standard、Formatting、Sidebar、正文，首次到 Sidebar 会展开。主窗口 Ctrl+F6 恢复
   正文，独立浮动 Navigator 内 Ctrl+F6 保持原焦点。证据在 `.local/styles-splitter-content/official-focus-cycle`。
   **DEFERRED** KWin 窄浮动标题截断。单窗 flags 尝试未改善且失去鼠标关闭按钮，已撤回。模板导入和 Save As 仍各自 PARKED／HUMAN。
+- `41bc5e7`、`e6f5627` 接通主窗 Ctrl+F6 与默认 F6／Shift+F6。私有生产窗口验证正反焦点轨迹、自动展开侧栏和 ODT 字节
+  一致。同时验证原 About 和独立浮窗焦点。Qt 复用 Close Sidebar Deck，原版落在 Sidebar Deck Help。完整套件的委托索引
+  与销毁期 warning、样式目录未就绪的两次失败、倍率 2 offscreen 浮窗焦点及固定宽 Wayland 前提失败均留档。
+  F10 是下一项菜单键盘入口。工具栏内部方向键、Properties 的 Style 区和 Save As picker 仍是独立的可见缺口。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
