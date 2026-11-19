@@ -357,6 +357,7 @@ Rectangle {
                                  !commandRegistry.get("writer.paragraphStyle").indeterminate &&
                                  commandRegistry.get("writer.paragraphStyle").value === modelData
                     Accessible.name: modelData
+                    Accessible.selected: highlighted
                     Accessible.description: root.styleFamily === "Paragraph"
                         ? (highlighted
                            ? qsTr("Current paragraph style; double-click to apply")

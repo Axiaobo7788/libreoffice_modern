@@ -17190,6 +17190,7 @@ private slots:
     auto *rowAccessible = QAccessible::queryAccessibleInterface(row);
     QVERIFY(rowAccessible);
     QCOMPARE(rowAccessible->text(QAccessible::Name), QString("LMBodyB"));
+    QVERIFY(!rowAccessible->state().selected);
     capture("classic-style-sidebar-ready");
 
     // Official StyleList activates a style from the list. Select through the
@@ -17219,6 +17220,8 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(
         commands->get("writer.paragraphStyle")->value,
         QString("LMBodyB"), 10000);
+    QTRY_VERIFY(row->property("highlighted").toBool());
+    QTRY_VERIFY(rowAccessible->state().selected);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
 
     // The official second family is now backed by the native
@@ -17269,6 +17272,7 @@ private slots:
     auto *familyHeading = findItem("classicStylesFamilyHeading");
     auto *characterRowAccessible = QAccessible::queryAccessibleInterface(row);
     QVERIFY(familyHeading && characterRowAccessible);
+    QVERIFY(!characterRowAccessible->state().selected);
     QCOMPARE(familyHeading->property("text").toString(),
              QString("Character Styles · All Styles"));
     QCOMPARE(characterRowAccessible->text(QAccessible::Description),
