@@ -15,19 +15,21 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6325cc95b3b5197f229d12a4d1e671b51d4c9415`
-REMAINDER_AUDIT_SOURCE: `6325cc95b3b5197f229d12a4d1e671b51d4c9415`
+CURRENT_CHECKPOINT_SOURCE: `81a58189146557f44748c2b1563ce78653a585bf`
+REMAINDER_AUDIT_SOURCE: `81a58189146557f44748c2b1563ce78653a585bf`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Formatting Line Spacing (direct presets verified, full popup PARTIAL)`
-NEXT_READY: `Preflight the visible 1.15 Line Spacing preset against the existing typed Paragraph preparation, context and Undo contract. Keep the direct entry disabled until current state can be demonstrated without guessing or widening the selection guard.`
-VALIDATION_STATUS: `6325cc9 精确构建。Compact 工具栏 1280 px 直接行距、1140 px 键盘溢出、退出菜单后 Ctrl+Z 已验证。相关 DPR1/2 各 21/21，Shared Core 11/11。非 native 注册 CTest 36/37，唯一已知 Save As。全 Design Lab 223/224，952 PNG，QML engine warnings 0。Native Fcitx 和最终 Human 视觉验收未运行。`
-CI_SOURCE: `66625d137405209ec4e671a78bf4becf9612365f`
+CURRENT_PRODUCT_BATCH: `Classic Writer viewport allocation (scrollbar gutter verified; horizontal ruler geometry PARTIAL)`
+NEXT_READY: `Align the read-only horizontal ruler to the native physical page width and page offset. Confirm the ruler and paper stay aligned at zoom, horizontal scroll, and a page/context transition.`
+VALIDATION_STATUS: `81a5818 应用、6b3059a test-only harness。原注册回归 36/37，修正后的完整 Design Lab 223/224，仅已知 Save As。相关 DPR1/2 各 9/9，Writer Formatting 161/161，Shared Core 11/11。Native Fcitx、host zero-interference 和 Human 最终视觉未验证。`
+CI_SOURCE: `7456241dd7014cdccbb0fe9e1b9a98199b6ad47b`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6325cc95b3b5197f229d12a4d1e671b51d4c9415`
+最新验证应用 source：`81a58189146557f44748c2b1563ce78653a585bf`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/paragraph-tools-strong-verification.json`。
-此前 Pass 1 精确记录保存在同目录 `classic-shell-pass-accepted-verification.json`。同目录
+最新验证记录：`.local/classic-vertical-ruler-preflight/scrollbar-allocation-harness-6b3059a/verification.json`。
+测试 harness 为 `6b3059a25f71a4b520f17ea3010e628e90aa5482`。
+此前行距和 Pass 1 精确记录在 `.local/classic-vertical-ruler-preflight/`，分别为
+`paragraph-tools-strong-verification.json` 和 `classic-shell-pass-accepted-verification.json`。同目录
 `classic-font-and-scroll-verification.json`、`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
 字号/Undo、主题与前一完整回归。
 此前页码入口的证据仍在同目录 `page-number-status-verification.json`。同目录
@@ -162,8 +164,14 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   保留 30 px 主点击目标、独立箭头和选择器，1140 px 可通过更多命令键盘打开。`6325cc9` 仅在正文
   原先拥有焦点且用鼠标打开行距后，按 Escape 恢复正文焦点。真实 KF6 与 Qt 均从 1.5 返回单倍行距，
   文档字节保持不变。键盘从工具栏打开仍返回原按钮。未修复前 Ctrl+Z 没有到达正文，原始证据保留。
-- 官方同版弹出框实际显示 1.15 和自定义值。已有 Format > Paragraph 的 typed 工作流可验证 1.15，
-  工具栏缺少相同范围的实时状态。现状仍限制在三个已验证预设；后续只调查可信复用，并保留选区与只读边界。
+- 已通过私有生产 Format > Paragraph 选择 1.15，鼠标保存和等待正文／Save 可用后的 Ctrl+S 均写入
+  `fo:line-height="115%"`，Undo 后再保存恢复原值。保留早按 Ctrl+S 没写盘的原始结果。固定 LOK
+  仍不发布 `.uno:SpacePara115` checked state，直接工具栏项目继续 PARKED。
+- Qt 纵向滚动条原比横标尺晚开始 26 逻辑像素。`81a5818` 让两者同起，横标尺和正文共享右侧边界。
+  生产窗口验证横向拖动、缩回页宽及 ODT 哈希不变。侧栏边界的早期断言和原生 Find 就绪失败均留档。
+- 当前下一项是横标尺的物理页校准。在同一 Letter 场景，Qt 以 853.87 px 幅面绘制标尺；以 native
+  `pageWidth=21590`、`pageOffset=501` 投影得到 816 px 纸面和 x≈206，正好匹配生产 PNG 白纸区域。
+  KDE 样式宽度与侧栏 dock 留白是独立差异。当前目标不改文档缩放。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -175,7 +183,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `66625d137405209ec4e671a78bf4becf9612365f` |
+| origin/main | `7456241dd7014cdccbb0fe9e1b9a98199b6ad47b` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -218,6 +226,7 @@ checkpoint 覆盖或重跑。
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
 | PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |
 | DEFERRED | Properties Sidebar Line Spacing popup | 两次真实 QML 点击尝试分别未找到 popup children、随后 popup 未保持 visible；增量已回退。现有 toolbar/menu Line Spacing 继续可用；在收益高于新的 direct-control 能力且能闭合 popup lifecycle 时恢复 |
+| PARKED | 直接 Line Spacing 1.15 | pinned callback 未发布当前 1.15 选中状态。实际 typed Paragraph 可保存／撤销。获得同步状态及有界当前段落分发后恢复 |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED / P1 native history | Text from File DOCX 扩展 | 已试普通 DOCX、带页眉源及带页眉目标；有页眉的目标原有首段在原生 Undo 后消失，尽管历史条目正常；得到能独立恢复原正文的导入与 Undo 契约后恢复 |
 | PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |

@@ -4538,6 +4538,32 @@ toolbar preset remains disabled in Modern. Format > Paragraph already supports 1
 typed transaction for a collapsed writable paragraph.
 [Official spacing state and action](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/sidebar/paragraph/ParaLineSpacingControl.cxx#L116-L155).
 
+### Classic document scrollbar gutter and horizontal ruler allocation
+
+Writer 25.8.3.2 allocates the vertical scrollbar from the top of the edit group beside its left-side
+rulers. Its horizontal ruler excludes the scrollbar column. Qt source `81a5818` now gives the
+horizontal ruler and editor the same right edge. In matched 1280 logical px production captures
+the vertical bar moved from client y=130 to y=104, matching the Modern horizontal ruler. The
+existing 14 px Qt gutter and Sidebar positions are preserved. The real 100→200→100% zoom and
+pointer drag journey leaves the controlled ODT unchanged.
+[Writer ViewResizePixel](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/viewport.cxx#L801-L875).
+
+The original full registration and the complete Design Lab repeat using test-only `6b3059a`
+are indexed by `.local/classic-vertical-ruler-preflight/scrollbar-allocation-harness-6b3059a/verification.json`. Both affected DPR groups pass 9/9 and Shared Core passes 11/11.
+The initial failed full Design Lab is retained, including stale Sidebar allocation and early Find
+readiness assertions. The corrected full repeat leaves the known Save As qualification.
+
+The read-only horizontal ruler still uses aggregate document width for its scale. Its measured
+853.87 logical px band is wider than the 816 px white area of the same controlled Letter page.
+Native `pageWidth` and `pageOffset` provide the bounded next correction. The 21 px KF6 scrollbar
+and 48 px complete dock are separate style and container observations.
+
+The existing Format > Paragraph route saved `115%` and restored its original ODF spacing after
+Undo with the toolbar and readiness-verified Ctrl+S. The raw LOK checked callback still excludes
+1.15, so the direct toolbar entry stays PARKED. An early Ctrl+S that did not write and the original
+Accessible-name lookup failure are recorded.
+[LOK checked-state catalogue](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/unoctitm.cxx#L1090-L1132).
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
