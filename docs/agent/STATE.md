@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
-REMAINDER_AUDIT_SOURCE: `fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
+CURRENT_CHECKPOINT_SOURCE: `9d18085a37c84a023627a3bf690cbdbfccb3e5a9`
+REMAINDER_AUDIT_SOURCE: `9d18085a37c84a023627a3bf690cbdbfccb3e5a9`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Style Pack Foundation — DONE. Routine review and final visual acceptance remain REVIEW_DEFERRED.`
-NEXT_READY: `Classic File > Open from a known local path. Verify the existing Qt fallback keyboard route and its visible focus, invalid path and valid ODT behavior before choosing the smallest grounded product change. Keep native picker and file protection.`
-VALIDATION_STATUS: `已核对应用与测试 source。构建、三套生产样式、同一 Letter 文档的字号及 Undo/Redo、两档 DPR 样式专项和 Shared Core Smoke 11/11 已验证。注册 CTest 36/37，Design Lab DPR1 222/223、DPR2 专项 30/30，唯一失败是已知 Save As picker。原生 Fcitx NOT RUN，Windows/macOS NOT QUALIFIED。`
-CI_SOURCE: `7e47046b5be9bcf33e0a814d5307d90ba7f55fbc`
+CURRENT_PRODUCT_BATCH: `Classic image file workflows. Embedded PNG/JPEG v1 VERIFIED; selected-image JPEG replacement is next.`
+NEXT_READY: `Classic Format > Image > Replace Image with JPEG. The current visible chooser offers PNG only; pinned selection preflight preserves image frame, undo/redo and reopened ODT bytes. Keep exact graphic generation and private snapshot checks.`
+VALIDATION_STATUS: `JPEG 插入应用和测试源码已核对。注册 CTest 36/37，唯一失败为已有 Save As picker。Writer 159/159，DPR1 Design Lab 225 PASS（含 init/cleanup）、1 已知失败、1 既有全屏独立注册；DPR2 图片专项 8/8，Shared Core 11/11。私有生产窗已验证插入、保存、撤销、重做和移走原图后重开。native Fcitx NOT RUN。`
+CI_SOURCE: `7b3c8aa6dc47634cc3efb62974069bf6e1f10a86`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
+最新验证应用 source：`9d18085a37c84a023627a3bf690cbdbfccb3e5a9`
 
-最新验证记录：`.local/classic-style-pack-foundation/verification.json`。上一项工作区闭环保留在
+最新验证记录：`.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包上一完整验证保留在
+`.local/classic-style-pack-foundation/verification.json`。起始工作区闭环保留在
 `.local/styles-splitter-content/last-close-ready-work/verification.json`。
 前一强门禁 `.local/styles-splitter-content/close-keyboard-strong-85737e5/verification.json` 保留 36/37、
 已知 Save As picker、早读菜单项的失败和修复。
@@ -77,6 +78,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `9d18085` 在原 Classic 插图工作流同时接收 PNG、JPG、JPEG，并把已检验字节交给现有 native 嵌入动作。
+  原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
+  导航偏一格和首轮生产 AT-SPI 角色误判保留。注册顺序下的图片锚定、插入与替换全部通过。
+- 当前相邻可见缺口是同一格式在「替换图像」仍被过滤。固定 Writer 已用 JPEG 替换所选 PNG，原框架、锚点、正文、
+  Undo/Redo 和重开验证通过。继续原 typed replacement API 及原菜单，草稿测试属于预检。
+  证据在 `.local/classic-jpeg-replace-preflight/`。完整图片管理、跨平台和 Human 视觉验收继续 PARTIAL。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
   Sidebar 和状态栏结构。Auto 在未知桌面使用 Qt Generic。Styles 与 Reference 测试各自准备 editor fixture。
   起始页首次使用时加载，之后保留同一个实例，隐藏时禁用输入并退出焦点和无障碍导航。无文档的 Styles 入口显示为禁用。
@@ -84,10 +91,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 生产按包的菜单、字号和撤销记录已有可复核实图。主要差距仍在原版 Sidebar/画布分配、控件状态的
   完整视觉、文件选择和尚未闭合的普通 Writer 工作流。样式包开发回到需要它们的可见功能，暂不展开
   Dark/High Contrast 像素收敛、Windows/macOS 或实验皮肤。Windows/macOS 的恢复条件见主题架构。
-- 关闭后 Open File、Writer Document 与真实最近文档已在 `6a1596d` 证实。从可见产品面选择「已知路径打开」
-  作为下一项。Qt 6.11.2 fallback 有 Ctrl+L 的源码依据，实际键盘路径、可发现性和输入错误反馈待测。
-  显式只读打开还需要可信的 load-time native contract。原 Sidebar Help 焦点和 Draw Functions
-  继续 PARTIAL。高级 Edit Style 和 Save As 保持原恢复条件。
+- 关闭后 Open File、Writer Document 与真实最近文档已在 `6a1596d` 证实。产品 `fa7e26e` 的实际走查
+  验证 Ctrl+L 输入已知路径可打开受控 ODT 并把焦点还给正文。无效路径使路径栏静默收起；反馈改进 PARKED，
+  待 Qt 提供受支持的无效路径通知或 Human 授权应用独立路径入口。显式只读打开仍待可信的 load-time native contract。
+  原 Sidebar Help 焦点、Draw Functions、高级 Edit Style 和 Save As 保留原状态与恢复条件。
 - Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
   可跨 Task、Feature、Product Batch 和 checkpoint 继续；launcher 对 token/scope/active-host 仍 fail closed，
   `--with-fcitx` 仍只接受 Human `single-run` scope，宿主窗口/session bus/Fcitx 仍不在自治范围。历史

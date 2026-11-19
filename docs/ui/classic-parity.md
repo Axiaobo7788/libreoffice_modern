@@ -1716,6 +1716,23 @@ Strategic re-plan selects Table typed/context API from actual2x2/cell/ODF/readon
 preflight; native Void success=false does not imply unchanged. Full architecture remains
 ACCEPT WITH CONDITIONS, full Classic/Writer PARTIAL.
 
+### Classic JPEG 插入 — bounded image v1（2026-11-20）
+
+产品 `9d18085a37c84a023627a3bf690cbdbfccb3e5a9` 在原 Standard、Insert 菜单及命令搜索的插图入口接收 `.png`、`.jpg` 和
+`.jpeg`。PNG 和 JPEG 共用当前可写正文光标、epoch、选区与 dirty/history 防线。Helper 先验证真实格式，
+限制 16 MiB 输入、64 MiB 解码，再把经过验证的字节写入私有副本。固定 Writer 继续使用已验证的
+`.uno:InsertGraphic` 和 `AsLink=false`，收到原生结果或销毁文档后释放副本。Classic 菜单的标准标签取自
+[固定版 GenericCommands.xcu](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu)，
+命令搜索的简体中文 PopupLabel 来自[对应上游目录](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po#L21085-L21093)。
+
+两个格式的 API 和 QML 测试覆盖失效 selection/epoch、只读、扩展名和内容不符、预算与焦点。
+私有生产窗用工具栏和 Qt 文件选择器完成 JPEG 插入、Ctrl+S、Undo/Redo 及移走源图后重开。
+独立 ODT oracle 验证正文、嵌入像素与原始 JPEG 字节。注册 CTest **36/37**，唯一失败是既有 Save As picker。
+DPR1 注册 Design Lab 含 **962 PNG**；DPR2 图片专项 **8/8**、
+**25 PNG**，两次 Qt 报告均无 QML engine warnings。原始 teardown warning、额外逆序 DPR1
+锚定偏一格和生产观察器的首次 dialog 角色误判均保留。Shared Core **11/11**，Writer **159/159**。
+证据见 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。当前选中图片替换仍接收 PNG，其他图像格式、链接图片与 Human 视觉验收留待后续。
+
 ## Bounded Table workflow — 2026-10-13
 
 Verified source `05a264337692830988f9e787a618c45f3955de62`: real Classic Standard/Table-menu/palette insertion, native
@@ -2810,6 +2827,15 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 证据：`.local/styles-splitter-content/last-close-ready-work/verification.json`。
 
 范围限桌面 Writer。完整应用启动器、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
+
+#### 从已知路径打开（2026-11-20）
+
+生产 source `fa7e26e` 的 Qt fallback 选择器支持 Ctrl+L。私有 Wayland 走查从 Ctrl+W 后的
+Open File 进入选择器，用键盘输入带空格的受控 ODT 绝对路径，Enter 后焦点返回正文，两份源文件字节均未变。
+输入不存在的路径时，选择器保留，但路径编辑栏静默收起。Qt 6.11.2 的 [breadcrumb 实现](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quickdialogs/quickdialogsquickimpl/qquickfolderbreadcrumbbar.cpp#L246-L288)
+在内部校验该路径，公开 FileDialog 尚无可用的无效路径反馈接口。反馈改进保持 **PARKED**，待有受支持的
+接口或 Human 同意应用自有的路径输入面后恢复。显式只读打开仍需可信的 load-time native contract。
+截图、真实键盘步骤与早期焦点观察失败保留在 `.local/classic-open-path-preflight/`。
 
 ### Classic File > Exit workflow — bounded v1（2026-10-22）
 
