@@ -3350,6 +3350,26 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>Main</name>
     <message>
+        <location filename="../qml/Main.qml" line="4798"/>
+        <source>Classic style: %1</source>
+        <translation>经典样式：%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="4797"/>
+        <source>Classic style</source>
+        <translation>经典样式</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="4802"/>
+        <source>Auto</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="4805"/>
+        <source>Qt Generic</source>
+        <translation>Qt 通用</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="192"/>
         <source>Could not open LibreOffice Writer Help.</source>
         <translation>无法打开 LibreOffice Writer 帮助。</translation>

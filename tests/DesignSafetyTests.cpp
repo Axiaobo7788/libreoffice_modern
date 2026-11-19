@@ -14,12 +14,14 @@
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <algorithm>
+#include <tuple>
 #ifdef Q_OS_UNIX
 #include <csignal>
 #include <unistd.h>
@@ -505,12 +507,15 @@ private slots:
         15000);
 
     const QSize previousSize = window->size();
+    const auto previousStyle = window->property("classicStyleSelection");
+    QVERIFY(window->setProperty("classicStyleSelection", QStringLiteral("breeze")));
     window->resize(1280, 864);
     auto *chrome = findItem("classicChrome");
     QVERIFY(chrome);
     const bool trackChangesShown =
         chrome->property("trackChangesToolbarVisible").toBool();
     auto restore = qScopeGuard([&] {
+      window->setProperty("classicStyleSelection", previousStyle);
       chrome->setProperty("trackChangesToolbarVisible", trackChangesShown);
       window->resize(previousSize);
     });
@@ -603,6 +608,116 @@ private slots:
     QTRY_COMPARE(bold->width(), 40.0);
     QCOMPARE(preview->height(), 30.0);
     QVERIFY(!session->dirty());
+  }
+  void classicStylePackSwitchKeepsWriterState() {
+    const auto preferred = window->property("classicStyleSelection");
+    const auto desktopHint = window->property("classicDesktopStyleHint");
+    const auto locale = uiLanguage->locale();
+    const auto developmentTools = window->property("developmentToolsVisible");
+    const auto size = window->size();
+    auto restore = qScopeGuard([&] {
+      window->setProperty("classicStyleSelection", preferred);
+      window->setProperty("classicDesktopStyleHint", desktopHint);
+      window->setProperty("developmentToolsVisible", developmentTools);
+      window->resize(size);
+      uiLanguage->setLocale(locale);
+    });
+    window->resize(1440, 900);
+    QVERIFY(uiLanguage->setLocale("en"));
+    const auto path = work.filePath("Style pack controlled.odt");
+    QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), path));
+    const auto readFile = [&] {
+      QFile bytes(path);
+      return bytes.open(QIODevice::ReadOnly) ? bytes.readAll() : QByteArray();
+    };
+    const auto original = readFile();
+    QVERIFY(!original.isEmpty());
+    const auto url = QUrl::fromLocalFile(path);
+    session->open(url, true);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url && !session->readOnly());
+    auto *view = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *canvas = findItem("documentCanvas");
+    auto *standard = findItem("classicStandardToolbar");
+    auto *fileMenu = findItem("classic-menu-0");
+    QVERIFY(view && canvas && standard && fileMenu);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    const auto epoch = session->documentEpoch();
+    const auto helper = session->engineProcessId();
+    const auto text = session->surroundingText();
+    const bool bold = commands->get("writer.bold")->checked;
+    QSignalSpy requests(session.get(), &lm::DocumentSession::protectedAction);
+    for (const auto &[hint, requested, label, toolbarHeight] :
+         QList<std::tuple<QString, QString, QString, qreal>>{
+             {"unknown", "auto", "qt-generic", 32.0},
+             {"breeze", "auto", "breeze", 36.0},
+             {"adwaita", "auto", "adwaita", 39.0},
+             {"windows", "auto", "qt-generic", 32.0},
+             {"qt-generic", "macos", "qt-generic", 32.0},
+             {"breeze", "adwaita", "adwaita", 39.0},
+         }) {
+      QVERIFY(window->setProperty("classicDesktopStyleHint", hint));
+      QVERIFY(window->setProperty("classicStyleSelection", requested));
+      QTRY_COMPARE(window->property("classicEffectiveStyle").toString(), label);
+      QTRY_COMPARE(standard->height(), toolbarHeight);
+      QTRY_VERIFY(view->hasActiveFocus() && session->dirty());
+      QCOMPARE(session->documentEpoch(), epoch);
+      QCOMPARE(session->engineProcessId(), helper);
+      QCOMPARE(session->documentUrl(), url);
+      QCOMPARE(session->surroundingText(), text);
+      QCOMPARE(commands->get("writer.bold")->checked, bold);
+      QVERIFY(commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+      QCOMPARE(readFile(), original);
+      QVERIFY(requests.isEmpty());
+    }
+    QCOMPARE(canvas->property("color").value<QColor>(), QColor("#f6f5f4"));
+    auto *accessible = QAccessible::queryAccessibleInterface(fileMenu);
+    QVERIFY(accessible && !accessible->state().invisible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("File"));
+    auto *background = fileMenu->property("background").value<QQuickItem *>();
+    QVERIFY(background);
+    fileMenu->forceActiveFocus();
+    QTRY_VERIFY(fileMenu->hasActiveFocus());
+    QTRY_COMPARE(QQmlProperty::read(background, QStringLiteral("border.color")).value<QColor>(),
+                 QColor("#1b6acb"));
+    const auto menuPoint = fileMenu->mapToScene(
+        QPointF(fileMenu->width() / 2, fileMenu->height() / 2)).toPoint();
+    QTest::mouseMove(window, menuPoint);
+    QTRY_COMPARE(background->property("color").value<QColor>(), QColor("#f8f8f7"));
+    QTest::mousePress(window, Qt::LeftButton, {}, menuPoint);
+    QTRY_COMPARE(background->property("color").value<QColor>(), QColor("#d6d1cd"));
+    QTest::mouseRelease(window, Qt::LeftButton, {}, menuPoint);
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QTRY_VERIFY(menu && menu->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    view->forceActiveFocus();
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("文件"));
+    QCOMPARE(window->property("classicEffectiveStyle").toString(), QString("adwaita"));
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(session->dirty());
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QString("File"));
+    QVERIFY(window->setProperty("developmentToolsVisible", true));
+    auto *appearance = findItem("appearanceButton");
+    QTRY_VERIFY(appearance && appearance->isVisible() && appearance->width() > 0);
+    QVERIFY(!window->grabWindow().isNull());
+    click("appearanceButton");
+    QQuickItem *picker = nullptr;
+    QTRY_VERIFY((picker = findItem("classicStylePicker")) && picker->isVisible());
+    QCOMPARE(picker->property("currentValue").toString(), QString("adwaita"));
+    picker->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(window->property("classicEffectiveStyle").toString(), QString("qt-generic"));
+    click("appearanceAccept");
+    QVERIFY(session->dirty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(readFile(), original);
+    session->open(QUrl::fromLocalFile(file), true);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(file));
   }
   void classicMenuViewportAccessibility() {
     const QSize previousSize = window->size();

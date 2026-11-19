@@ -14,6 +14,29 @@
 #include <QSet>
 #include <QTimer>
 namespace {
+QString classicDesktopStyleHint() {
+  const auto platform = QGuiApplication::platformName();
+#ifdef Q_OS_WIN
+  if (platform == QStringLiteral("windows"))
+    return QStringLiteral("windows");
+#elif defined(Q_OS_MACOS)
+  if (platform == QStringLiteral("cocoa"))
+    return QStringLiteral("macos");
+#elif defined(Q_OS_LINUX)
+  if (platform == QStringLiteral("xcb") || platform.startsWith(QStringLiteral("wayland"))) {
+    const auto desktops = qgetenv("XDG_CURRENT_DESKTOP").toLower().split(':');
+    const bool kde = desktops.contains("kde") || desktops.contains("plasma");
+    const bool gnome = desktops.contains("gnome");
+    if (kde != gnome)
+      return kde ? QStringLiteral("breeze") : QStringLiteral("adwaita");
+    if (!kde && qEnvironmentVariableIsEmpty("XDG_CURRENT_DESKTOP") &&
+        qgetenv("QT_QPA_PLATFORMTHEME") == "kde")
+      return QStringLiteral("breeze");
+  }
+#endif
+  return QStringLiteral("qt-generic");
+}
+
 QString auditBundledQt() {
 #ifdef Q_OS_LINUX
   QFile maps("/proc/self/maps");
@@ -100,6 +123,7 @@ int main(int argc, char **argv) {
       &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
       [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
   engine.setInitialProperties({
+      {QStringLiteral("classicDesktopStyleHint"), classicDesktopStyleHint()},
       {QStringLiteral("automaticStartupDocument"),
        documents.isEmpty() && !parser.isSet("design-lab")},
   });

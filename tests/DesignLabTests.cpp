@@ -4658,6 +4658,7 @@ private slots:
     QCOMPARE(bytes(source), originalBytes);
   }
   void classicCompactToolbarGeometry() {
+    const auto previousStyle = window->property("classicStyleSelection");
     const bool previousDevelopmentTools =
         window->property("developmentToolsVisible").toBool();
     const bool previousDesignMode = window->property("designMode").toBool();
@@ -4665,11 +4666,13 @@ private slots:
     auto restore = qScopeGuard([&] {
       if (session->ready())
         session->close(true);
+      window->setProperty("classicStyleSelection", previousStyle);
       window->setProperty("developmentToolsVisible", previousDevelopmentTools);
       window->setProperty("designMode", previousDesignMode);
       window->setProperty("scaleMode", previousScaleMode);
     });
     configure(0, 0, false, false, "en");
+    QVERIFY(window->setProperty("classicStyleSelection", QStringLiteral("breeze")));
     window->resize(1280, 800);
     window->setProperty("scaleMode", false);
     window->setProperty("designMode", false);

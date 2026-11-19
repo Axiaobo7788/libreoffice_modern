@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 Button {
     id: root
+    property LmClassicStyle classicStyle: null
     property bool destructive: false
     // Classic VCL toolboxes and menubars have no persistent button plate in
     // their normal state. Keep this opt-in so dialogs and the experimental
@@ -21,13 +22,14 @@ Button {
     Accessible.name: text
     Accessible.role: Accessible.Button
     background: Rectangle {
-        radius: LmTheme.radius
-        color: root.checked || root.down ? LmTheme.selected
-            : root.hovered ? LmTheme.elevated
+        radius: root.classicStyle?.controlRadius ?? LmTheme.radius
+        color: root.down ? (root.classicStyle?.controlPressed ?? LmTheme.selected)
+            : root.checked ? (root.classicStyle?.controlChecked ?? LmTheme.selected)
+            : root.hovered ? (root.classicStyle?.controlHover ?? LmTheme.elevated)
             : root.flatWhenIdle ? "transparent" : LmTheme.surface
-        border.color: root.activeFocus ? LmTheme.accent
+        border.color: root.activeFocus ? (root.classicStyle?.controlFocus ?? LmTheme.accent)
             : root.destructive ? LmTheme.error
-            : root.flatWhenIdle && !root.chromeEmphasized ? "transparent" : LmTheme.border
+            : root.flatWhenIdle && !root.chromeEmphasized ? "transparent" : (root.classicStyle?.controlBorder ?? LmTheme.border)
         border.width: root.activeFocus ? LmTheme.focusWidth
             : root.flatWhenIdle && !root.chromeEmphasized ? 0 : 1
         // Disabled state retains readable text rather than fading the whole control.

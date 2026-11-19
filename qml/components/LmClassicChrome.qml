@@ -7,9 +7,7 @@ import "../ClassicFieldPopup.js" as FieldPopup
 import "../ClassicAnchorPopup.js" as AnchorPopup
 Rectangle {
     id: root
-    property bool platformPalette: false
-    property bool platformMenubarFont: false
-    property bool platformCompactToolbars: false
+    required property LmClassicStyle presentation
     property bool desktopToolbarKeyboardNavigation: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
@@ -135,6 +133,7 @@ Rectangle {
     }
     component ClassicMenuRow: RowLayout {
         id: menuRow
+        required property LmClassicStyle presentation
         required property string entryIdentity
         required property string displayLabel
         required property string shortcut
@@ -167,7 +166,7 @@ Rectangle {
                 color: "transparent"
                 border.width: 1
                 border.color: menuRow.rowActive
-                    ? LmTheme.classicMenuHighlightedText
+                    ? menuRow.presentation.menuHighlightedText
                     : menuRow.rowEnabled ? LmTheme.muted : LmTheme.border
 
                 Rectangle {
@@ -177,14 +176,14 @@ Rectangle {
                     radius: width / 2
                     visible: menuRow.checked && menuRow.radioIndicator
                     color: menuRow.rowActive
-                        ? LmTheme.classicMenuHighlightedText : LmTheme.text
+                        ? menuRow.presentation.menuHighlightedText : LmTheme.text
                 }
                 Text {
                     anchors.centerIn: parent
                     visible: menuRow.checked && !menuRow.radioIndicator
                     text: "✓"
                     color: menuRow.rowActive
-                        ? LmTheme.classicMenuHighlightedText : LmTheme.text
+                        ? menuRow.presentation.menuHighlightedText : LmTheme.text
                     font.pixelSize: 11
                     font.bold: true
                 }
@@ -196,7 +195,7 @@ Rectangle {
             text: menuRow.displayLabel
             elide: Text.ElideRight
             color: menuRow.rowActive
-                ? LmTheme.classicMenuHighlightedText
+                ? menuRow.presentation.menuHighlightedText
                 : menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: LmTheme.bodySize
@@ -208,7 +207,7 @@ Rectangle {
             visible: !menuRow.hasChildren && menuRow.shortcut.length > 0
             text: menuRow.shortcut
             color: menuRow.rowActive
-                ? LmTheme.classicMenuHighlightedText : LmTheme.muted
+                ? menuRow.presentation.menuHighlightedText : LmTheme.muted
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: LmTheme.bodySize
         }
@@ -226,15 +225,11 @@ Rectangle {
                 visible: menuRow.hasChildren
                 text: "›"
                 color: menuRow.rowActive
-                    ? LmTheme.classicMenuHighlightedText
+                    ? menuRow.presentation.menuHighlightedText
                     : menuRow.rowEnabled ? LmTheme.text : LmTheme.muted
                 font.pixelSize: LmTheme.bodySize
             }
         }
-    }
-    FontMetrics {
-        id: classicMenuFontMetrics
-        font: root.platformMenubarFont ? Application.font : Qt.font({ pixelSize: LmTheme.bodySize })
     }
     Timer {
         id: desktopSubmenuHoverTimer
@@ -283,7 +278,7 @@ Rectangle {
     function fullMenuWidth() {
         let result = Math.max(0, menuNames.length - 1) * 2 // Row spacing.
         for (const label of menuNames)
-            result += Math.max(Math.ceil(classicMenuFontMetrics.advanceWidth(label)
+            result += Math.max(Math.ceil(presentation.menuMetrics.advanceWidth(label)
                                          + 2 * LmTheme.controlPadding),
                                LmTheme.controlHeight)
         return result
@@ -317,41 +312,20 @@ Rectangle {
     signal viewportZoomDialogRequested()
     signal manualBreakRequested(real epoch)
     signal formattingCompleted()
-    // The same-machine Writer reference puts the menu and the two Classic
-    // toolbars on compact rows. Keep the 30 px Compact click target, but do
-    // not add the dialog-style 8 px band padding around every row. Standard
-    // and Touch retain their independent density spacing.
-    readonly property int bandPadding: LmTheme.density === 0 ? 2 : 8
+    readonly property int bandPadding: presentation.bandPadding
     readonly property int bandHeight: LmTheme.controlHeight + bandPadding
-    // The Qt VCL menubar takes its UI font from the platform. Give the
-    // label the current font height and normal vertical button padding,
-    // while retaining the density's minimum interaction area.
-    readonly property int menubarControlHeight: platformMenubarFont
-        ? Math.max(LmTheme.controlHeight, Math.ceil(classicMenuFontMetrics.height + LmTheme.spacing))
-        : LmTheme.controlHeight
+    readonly property int menubarControlHeight: presentation.menubarControlHeight
     readonly property int menubarHeight: menubarControlHeight + bandPadding
-    // VCL reserves the native field minimum for every ToolBox row.
-    // The compact desktop allocation keeps text height and field insets
-    // separate, so a larger UI font does not cut off the editable value.
-    readonly property int toolbarControlHeight: platformCompactToolbars
-        ? Math.max(32, Math.round(classicMenuFontMetrics.height) + 12)
-        : LmTheme.controlHeight
-    readonly property int toolbarBandHeight: toolbarControlHeight
-        + (platformCompactToolbars ? 4 : bandPadding)
-    function toolbarSelectorWidth(minimum, characters) {
-        if (!platformCompactToolbars)
-            return minimum
-        const text = classicMenuFontMetrics.averageCharacterWidth * characters
-        return Math.max(minimum, Math.ceil(text) + 2 * LmTheme.controlPadding + 16)
-    }
+    readonly property int toolbarControlHeight: presentation.toolbarControlHeight
+    readonly property int toolbarBandHeight: presentation.toolbarBandHeight
     // Writer 25.8.3.2 preserves distinct traditional widths for the style and
     // font-name boxes (21 and 23 character requests). The same-machine GTK3
     // reference, normalized from its 1.25 capture scale, also gives the size
     // box enough room for the localized point suffix. These are Classic
     // toolbar allocations only; Sidebar selectors keep their own layout.
-    readonly property int paragraphStyleSelectorWidth: toolbarSelectorWidth(194, 21)
-    readonly property int fontFamilySelectorWidth: toolbarSelectorWidth(214, 23)
-    readonly property int fontSizeSelectorWidth: toolbarSelectorWidth(89, 8)
+    readonly property int paragraphStyleSelectorWidth: presentation.selectorWidth(194, 21)
+    readonly property int fontFamilySelectorWidth: presentation.selectorWidth(214, 23)
+    readonly property int fontSizeSelectorWidth: presentation.selectorWidth(89, 8)
     readonly property int toolbarOverflowMenuMaximumHeight: 288
     readonly property string productDisplayName: Qt.application.displayName.length > 0
         ? Qt.application.displayName : "LibreOffice Modern"
@@ -1767,6 +1741,7 @@ Rectangle {
                 font.pixelSize: LmTheme.bodySize
             }
             LmButton {
+                classicStyle: root.presentation
                 objectName: "classicTableQuickMoreOptions"
                 width: parent.width
                 height: LmTheme.controlHeight
@@ -1784,9 +1759,10 @@ Rectangle {
         Row {
             objectName: "classicMenubar"; width: parent.width; height: root.menubarHeight; spacing: 2
             LmButton {
+                classicStyle: root.presentation
                 objectName: "classicCollapsedMenu"; visible: root.narrow; text: qsTr("Menus")
                 flatWhenIdle: true
-                labelFont: classicMenuFontMetrics.font
+                labelFont: root.presentation.menuFont
                 height: root.menubarControlHeight
                 anchors.verticalCenter: parent.verticalCenter
                 onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
@@ -1795,12 +1771,13 @@ Rectangle {
                 id: desktopMenuRepeater
                 model: root.narrow ? 0 : root.menus
                 delegate: LmButton {
+                    classicStyle: root.presentation
                     required property var modelData
                     required property int index
                     objectName: "classic-menu-" + index
                     flatWhenIdle: true
                     text: root.menuNames[index]
-                    labelFont: classicMenuFontMetrics.font
+                    labelFont: root.presentation.menuFont
                     height: root.menubarControlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: root.openMenu(modelData.children, text, this)
@@ -1821,7 +1798,7 @@ Rectangle {
                     && (index === 0 ? root.standardToolbarVisible
                         : index === 1 ? root.formattingToolbarVisible
                         : root.trackChangesToolbarVisible)
-                readonly property bool compactFormatting: root.platformCompactToolbars && index === 1
+                readonly property bool compactFormatting: root.presentation.compactFields && index === 1
                 visible: rowVisible
                 width: root.width
                 height: rowVisible ? root.toolbarBandHeight : 0
@@ -1926,8 +1903,7 @@ Rectangle {
                                 Component {
                                     id: fontSelector
                                     LmFontSelector {
-                                        platformPalette: root.platformPalette
-                                        platformFont: root.platformCompactToolbars
+                                        classicStyle: root.presentation
                                         readonly property var entry: parent.entry
                                         visible: !parent.clipped
                                         pointSize: entry.uno === ".uno:FontHeight"
@@ -1944,6 +1920,7 @@ Rectangle {
                                 Component {
                                     id: colorSelector
                                     LmClassicColorPicker {
+                                        classicStyle: root.presentation
                                         visible: !parent.clipped
                                         entry: parent.entry
                                         command: commandRegistry.get("writer.fontColor")
@@ -1984,13 +1961,14 @@ Rectangle {
                                         // arrow outside the primary icon target.
                                         implicitWidth: Math.max(
                                             primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
-                                            LmTheme.controlHeight + (root.platformCompactToolbars
+                                            LmTheme.controlHeight + (root.presentation.compactFields
                                                 && toolbarBand.index < 2 ? 0 : 10))
                                         implicitHeight: root.toolbarControlHeight
                                         width: implicitWidth
                                         height: implicitHeight
                                         visible: !parent.clipped
                                         LmButton {
+                                            classicStyle: root.presentation
                                             id: primary
                                             readonly property var entry: toolRoot.entry
                                             objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
@@ -2054,6 +2032,7 @@ Rectangle {
                                                 : root.activate(entry)
                                         }
                                         LmButton {
+                                            classicStyle: root.presentation
                                             id: dropDown
                                             objectName: "classic-dropdown-" + entry.uno
                                             visible: toolRoot.hasDropDown
@@ -2083,6 +2062,7 @@ Rectangle {
                     }
                 }
                 LmButton {
+                    classicStyle: root.presentation
                     id: overflowButton
                     objectName: toolbarBand.index === 0 ? "classicStandardOverflow"
                         : toolbarBand.index === 1 ? "classicFormatOverflow"
@@ -2180,7 +2160,11 @@ Rectangle {
         // outside and close before the command can activate.
         closePolicy: cascadeMenu.visible ? Popup.NoAutoClose
                                          : Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
+        background: Rectangle {
+            color: root.presentation.menuSurface
+            radius: root.presentation.controlRadius
+            border.color: root.presentation.controlBorder
+        }
         onOpened: {
             restoreAnchorOnClose = true
             root.resetMenuViewport(true, openedFromF10 || root.keyboardOpenRecent ? -1 : 0)
@@ -2237,9 +2221,9 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
-                LmButton { text: "‹"; Accessible.name: qsTr("Back"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport(true) } }
+                LmButton { classicStyle: root.presentation; text: "‹"; Accessible.name: qsTr("Back"); visible: root.ancestors.length > 0; onClicked: { const previous = root.ancestors[root.ancestors.length - 1]; root.ancestors = root.ancestors.slice(0,-1); root.currentItems = previous.items; root.menuTitle = previous.title; root.resetMenuViewport(true) } }
                 Text { Layout.fillWidth: true; text: root.menuTitle; font.bold: true; color: LmTheme.text; elide: Text.ElideRight }
-                LmButton { text: "×"; Accessible.name: qsTr("Close menu"); onClicked: referenceMenu.close() }
+                LmButton { classicStyle: root.presentation; text: "×"; Accessible.name: qsTr("Close menu"); onClicked: referenceMenu.close() }
             }
             ListView {
                 id: menuList
@@ -2372,6 +2356,7 @@ Rectangle {
                         : root.supported(modelData) || modelData.children
                         ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
                     contentItem: ClassicMenuRow {
+                        presentation: root.presentation
                         visible: !modelData.separator
                         entryIdentity: rootMenuEntry.entryIdentity
                         displayLabel: rootMenuEntry.displayLabel
@@ -2388,7 +2373,7 @@ Rectangle {
                         objectName: "classic-menu-background-"
                             + rootMenuEntry.entryIdentity
                         color: rootMenuEntry.menuVisualActive
-                            ? LmTheme.classicMenuHighlight : "transparent"
+                            ? root.presentation.menuHighlight : "transparent"
                         border.color: "transparent"
                         border.width: 0
                         Rectangle {
@@ -2447,9 +2432,9 @@ Rectangle {
         closePolicy: nestedCascadeMenu.visible ? Popup.NoAutoClose
                                                : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: LmTheme.surface
-            radius: LmTheme.radius
-            border.color: LmTheme.border
+            color: root.presentation.menuSurface
+            radius: root.presentation.controlRadius
+            border.color: root.presentation.controlBorder
         }
         onOpened: {
             keepParentOnClose = false
@@ -2494,6 +2479,7 @@ Rectangle {
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
                 LmButton {
+                    classicStyle: root.presentation
                     text: "‹"
                     Accessible.name: qsTr("Back")
                     visible: root.cascadeAncestors.length > 0
@@ -2514,6 +2500,7 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 LmButton {
+                    classicStyle: root.presentation
                     text: "×"
                     Accessible.name: qsTr("Close submenu")
                     onClicked: root.closeDesktopCascade()
@@ -2686,6 +2673,7 @@ Rectangle {
                         ? displayLabel
                         : qsTr("%1 — not implemented").arg(displayLabel)
                     contentItem: ClassicMenuRow {
+                        presentation: root.presentation
                         visible: !modelData.separator
                         entryIdentity: cascadeMenuEntry.entryIdentity
                         displayLabel: cascadeMenuEntry.displayLabel
@@ -2702,7 +2690,7 @@ Rectangle {
                         objectName: "classic-menu-background-"
                             + cascadeMenuEntry.entryIdentity
                         color: cascadeMenuEntry.menuVisualActive
-                            ? LmTheme.classicMenuHighlight : "transparent"
+                            ? root.presentation.menuHighlight : "transparent"
                         border.color: "transparent"
                         border.width: 0
                         Rectangle {
@@ -2750,9 +2738,9 @@ Rectangle {
         padding: 8
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
-            color: LmTheme.surface
-            radius: LmTheme.radius
-            border.color: LmTheme.border
+            color: root.presentation.menuSurface
+            radius: root.presentation.controlRadius
+            border.color: root.presentation.controlBorder
         }
         onOpened: {
             keepParentOnClose = false
@@ -2786,6 +2774,7 @@ Rectangle {
                 Layout.preferredHeight: visible ? implicitHeight : 0
                 Layout.maximumHeight: Layout.preferredHeight
                 LmButton {
+                    classicStyle: root.presentation
                     text: "‹"
                     Accessible.name: qsTr("Back")
                     visible: root.nestedCascadeAncestors.length > 0
@@ -2807,6 +2796,7 @@ Rectangle {
                     elide: Text.ElideRight
                 }
                 LmButton {
+                    classicStyle: root.presentation
                     text: "×"
                     Accessible.name: qsTr("Close submenu")
                     onClicked: root.closeNestedCascade(true, true)
@@ -2973,6 +2963,7 @@ Rectangle {
                         ? displayLabel
                         : qsTr("%1 — not implemented").arg(displayLabel)
                     contentItem: ClassicMenuRow {
+                        presentation: root.presentation
                         visible: !modelData.separator
                         entryIdentity: nestedMenuEntry.entryIdentity
                         displayLabel: nestedMenuEntry.displayLabel
@@ -2989,7 +2980,7 @@ Rectangle {
                         objectName: "classic-nested-menu-background-"
                             + nestedMenuEntry.entryIdentity
                         color: nestedMenuEntry.menuVisualActive
-                            ? LmTheme.classicMenuHighlight : "transparent"
+                            ? root.presentation.menuHighlight : "transparent"
                         border.color: "transparent"
                         border.width: 0
                         Rectangle {

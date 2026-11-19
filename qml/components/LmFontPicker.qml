@@ -4,12 +4,12 @@ ComboBox {
     id: root
     // Model and activation are semantic. Writer binding requires a typed command.
     property string accessibleLabel: qsTr("Font family")
-    property bool platformPalette: false
+    property LmClassicStyle classicStyle: null
+    readonly property bool platformPalette: classicStyle?.separatedFieldArrow ?? false
     implicitHeight: LmTheme.controlHeight
     implicitWidth: 180
-    property bool platformFont: false
     property int fontPixelSize: LmTheme.bodySize
-    font: platformFont ? Application.font : Qt.font({ pixelSize: fontPixelSize })
+    font: classicStyle?.compactFields ? classicStyle.menuFont : Qt.font({ pixelSize: fontPixelSize })
     leftPadding: LmTheme.controlPadding
     rightPadding: LmTheme.controlPadding + LmTheme.iconSize + LmTheme.spacing
     Accessible.name: accessibleLabel
@@ -31,14 +31,14 @@ ComboBox {
             anchors.bottom: parent.bottom
             anchors.topMargin: 2
             anchors.bottomMargin: 2
-            color: LmTheme.systemPalette.mid
+            color: root.classicStyle?.fieldBorder ?? LmTheme.border
         }
         Text {
             id: arrow
             anchors.centerIn: parent
             text: "▾"
             color: !root.enabled ? LmTheme.border
-                : root.platformPalette ? LmTheme.systemPalette.buttonText : LmTheme.muted
+                : root.classicStyle?.fieldArrow ?? LmTheme.muted
             font.pixelSize: LmTheme.iconSize
         }
     }

@@ -86,31 +86,16 @@ LmApplicationWindow {
     }
     readonly property bool classicDesktopPresentation: classicDesktopSurface
         && !designMode && !scaleMode && LmTheme.skin === 0
-    // Writer's Qt VCL backend maps the menubar and frame face to Window.
-    // Keep the selected appearance when it differs from the OS or uses
-    // the explicit Modern/MD3 or high-contrast palette. The shell still
-    // uses its own foreground roles, which must remain legible on both faces.
-    readonly property bool classicPlatformPalette: classicDesktopPresentation
-        && !LmTheme.highContrast
-        && (LmTheme.systemPalette.window.hslLightness < 0.5) === LmTheme.effectiveDark
-        && classicFaceReadable(LmTheme.systemPalette.window)
-        && classicFaceReadable(LmTheme.systemPalette.base)
-        && classicContrast(LmTheme.systemPalette.buttonText, LmTheme.systemPalette.base) >= 4.5
-    readonly property color classicFrameFace: classicPlatformPalette
-        ? LmTheme.systemPalette.window : LmTheme.surface
-    function classicLuminance(face: color): real {
-        const linear = channel => channel <= 0.04045
-            ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
-        return 0.2126 * linear(face.r) + 0.7152 * linear(face.g) + 0.0722 * linear(face.b)
-    }
-    function classicContrast(foreground: color, background: color): real {
-        const text = classicLuminance(foreground)
-        const face = classicLuminance(background)
-        return (Math.max(text, face) + 0.05) / (Math.min(text, face) + 0.05)
-    }
-    function classicFaceReadable(face: color): bool {
-        return face.a === 1 && classicContrast(LmTheme.text, face) >= 4.5
-            && classicContrast(LmTheme.muted, face) >= 4.5
+    property string classicDesktopStyleHint: "qt-generic"
+    property alias classicStyleSelection: classicPresentation.requested
+    readonly property string classicEffectiveStyle: classicPresentation.effectiveIdentity
+    readonly property bool classicPlatformPalette: classicPresentation.usesSystemPalette
+    readonly property color classicFrameFace: classicPresentation.frame
+    LmClassicStyle {
+        id: classicPresentation
+        desktopHint: root.classicDesktopStyleHint
+        desktopPresentation: root.classicDesktopPresentation
+        useApplicationMenuFont: !root.designMode && LmTheme.skin === 0
     }
     readonly property bool desktopSidebarAvailable: !phone && (!tablet || classicDesktopSurface)
     property alias documentView: document
@@ -1757,9 +1742,7 @@ LmApplicationWindow {
             desktopToolbarKeyboardNavigation: editorFocusShortcut.enabled
             documentActiveFocus: document.activeFocus
             color: root.classicFrameFace
-            platformPalette: root.classicPlatformPalette
-            platformMenubarFont: !root.designMode && LmTheme.skin === 0
-            platformCompactToolbars: root.classicDesktopPresentation && LmTheme.density === 0
+            presentation: classicPresentation
             writerToolbarsAvailable: !root.writerStartPanelVisible
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
@@ -1895,8 +1878,7 @@ LmApplicationWindow {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 // Qt VCL uses Mid for the workspace. Native tile alpha keeps
                 // it separate from the painted page and its document colors.
-                color: root.classicPlatformPalette && LmTheme.systemPalette.mid.a === 1
-                    ? LmTheme.systemPalette.mid : LmTheme.background
+                color: classicPresentation.workspace
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.rightMargin: documentVerticalScrollbar.visible
@@ -1957,6 +1939,14 @@ LmApplicationWindow {
                             height: 14
                             orientation: Qt.Horizontal
                             policy: ScrollBar.AlwaysOn
+                            Binding on palette.mid {
+                                when: classicPresentation.useAdwaitaColors
+                                value: classicPresentation.scrollbarThumb
+                            }
+                            Binding on palette.dark {
+                                when: classicPresentation.useAdwaitaColors
+                                value: classicPresentation.scrollbarPressed
+                            }
                             // Visibility changes the document height, which
                             // also invalidates its aggregate viewport metrics.
                             // Apply the decision once the layout has settled.
@@ -1994,6 +1984,7 @@ LmApplicationWindow {
                             anchors.fill: parent
                             active: root.writerStartPanelVisible
                             sourceComponent: LmWriterStartPanel {
+                                classicStyle: classicPresentation
                                 recentDocuments: recentDocumentsModel
                                 onOpenFileRequested: openDialog.open()
                                 onNewWriterRequested: root.requestNewDocument()
@@ -2022,6 +2013,14 @@ LmApplicationWindow {
                     width: 14
                     orientation: Qt.Vertical
                     policy: ScrollBar.AlwaysOn
+                    Binding on palette.mid {
+                        when: classicPresentation.useAdwaitaColors
+                        value: classicPresentation.scrollbarThumb
+                    }
+                    Binding on palette.dark {
+                        when: classicPresentation.useAdwaitaColors
+                        value: classicPresentation.scrollbarPressed
+                    }
                     visible: root.classicDesktopSurface
                              && root.classicVerticalScrollbarVisible
                              && !root.writerStartPanelVisible
@@ -2066,6 +2065,7 @@ LmApplicationWindow {
             }
             LmClassicSidebarRail {
                 id: sidebarRail
+                classicStyle: classicPresentation
                 color: root.classicFrameFace
                 Layout.preferredWidth: implicitWidth
                 Layout.fillHeight: true
@@ -2105,6 +2105,7 @@ LmApplicationWindow {
         LmStatusBar {
             id: statusBar
             objectName: "statusBar"
+            classicStyle: classicPresentation
             color: root.classicFrameFace
             visible: root.classicStatusBarVisible && !root.classicFullScreen
                      && !root.writerStartPanelVisible
@@ -4788,6 +4789,24 @@ LmApplicationWindow {
             width: parent.width
             LmButton { Layout.fillWidth: true; text: qsTr("Layout: %1").arg(root.layoutMode === 0 ? "Classic Reference" : "Modern experiment"); onClicked: root.layoutMode = 1 - root.layoutMode }
             LmButton { Layout.fillWidth: true; text: qsTr("Skin: %1").arg(LmTheme.skin === 0 ? "LO Modern" : "Material 3"); onClicked: LmTheme.skin = 1 - LmTheme.skin }
+            ComboBox {
+                objectName: "classicStylePicker"
+                Layout.fillWidth: true
+                Layout.minimumHeight: LmTheme.controlHeight
+                visible: root.layoutMode === 0 && LmTheme.skin === 0
+                Accessible.name: qsTr("Classic style")
+                displayText: qsTr("Classic style: %1").arg(currentText)
+                textRole: "label"
+                valueRole: "identity"
+                model: [
+                    {identity: "auto", label: qsTr("Auto")},
+                    {identity: "breeze", label: "Breeze"},
+                    {identity: "adwaita", label: "Adwaita"},
+                    {identity: "qt-generic", label: qsTr("Qt Generic")}
+                ]
+                currentValue: root.classicStyleSelection
+                onActivated: root.classicStyleSelection = currentValue
+            }
             LmButton { Layout.fillWidth: true; text: qsTr("Density: %1").arg([qsTr("Compact"), qsTr("Standard"), qsTr("Touch")][LmTheme.density]); onClicked: LmTheme.density = (LmTheme.density + 1) % 3 }
             LmButton { Layout.fillWidth: true; text: qsTr("Color: %1").arg(LmTheme.colorMode === 2 ? qsTr("Follow system") : LmTheme.effectiveDark ? qsTr("Dark") : qsTr("Light")); onClicked: LmTheme.colorMode = (LmTheme.colorMode + 1) % 3 }
             LmButton { Layout.fillWidth: true; text: qsTr("High contrast"); checked: LmTheme.highContrast; onClicked: LmTheme.highContrast = !LmTheme.highContrast }

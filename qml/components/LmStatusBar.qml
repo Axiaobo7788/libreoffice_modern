@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 Rectangle {
     id: root
+    property LmClassicStyle classicStyle: null
     component StatusDivider: Rectangle {
         Layout.preferredWidth: 1
         Layout.minimumWidth: 1
@@ -17,6 +18,7 @@ Rectangle {
     }
     component StatusLabelAction: LmButton {
         id: labelAction
+        classicStyle: root.classicStyle
         font.pixelSize: LmTheme.smallSize
         focusPolicy: enabled ? Qt.StrongFocus : Qt.NoFocus
         flatWhenIdle: true

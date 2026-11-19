@@ -4,6 +4,7 @@ import "../ClassicSidebar.js" as SidebarData
 
 Rectangle {
     id: root
+    property LmClassicStyle classicStyle: null
     objectName: "classicSidebarRail"
     // Writer's TabBar derives its preferred width from the vertical toolbar
     // plus the 2 px border on both sides in tabbarcontents.ui.  Keep the
@@ -85,11 +86,12 @@ Rectangle {
         Accessible.name: text
         Accessible.role: Accessible.Button
         background: Rectangle {
-            color: button.checked || button.down ? LmTheme.selected
-                  : button.hovered ? LmTheme.elevated : "transparent"
-            border.color: button.activeFocus ? LmTheme.accent : "transparent"
+            color: button.down ? (root.classicStyle?.controlPressed ?? LmTheme.selected)
+                  : button.checked ? (root.classicStyle?.controlChecked ?? LmTheme.selected)
+                  : button.hovered ? (root.classicStyle?.controlHover ?? LmTheme.elevated) : "transparent"
+            border.color: button.activeFocus ? (root.classicStyle?.controlFocus ?? LmTheme.accent) : "transparent"
             border.width: button.activeFocus ? LmTheme.focusWidth : 1
-            radius: LmTheme.radius
+            radius: root.classicStyle?.controlRadius ?? LmTheme.radius
         }
         contentItem: Image {
             objectName: "sidebarIcon"

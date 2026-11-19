@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Item {
     id: root
     required property var recentDocuments
+    property LmClassicStyle classicStyle: null
     signal openFileRequested()
     signal newWriterRequested()
     signal recentDocumentRequested(url target)
@@ -31,6 +32,7 @@ Item {
             Layout.preferredWidth: 232
             LmButton {
                 id: openFile
+                classicStyle: root.classicStyle
                 objectName: "startWriterOpenFile"
                 Layout.fillWidth: true
                 text: qsTr("Open File")
@@ -39,6 +41,7 @@ Item {
                 onClicked: root.openFileRequested()
             }
             LmButton {
+                classicStyle: root.classicStyle
                 objectName: "startWriterNewDocument"
                 Layout.fillWidth: true
                 text: qsTr("Writer Document")
@@ -51,8 +54,10 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: LmTheme.surface
-            border.color: recentList.activeFocus ? LmTheme.accent : LmTheme.border
+            color: root.classicStyle?.field ?? LmTheme.surface
+            border.color: recentList.activeFocus
+                ? (root.classicStyle?.controlFocus ?? LmTheme.accent)
+                : (root.classicStyle?.controlBorder ?? LmTheme.border)
             border.width: recentList.activeFocus ? LmTheme.focusWidth : 1
             ColumnLayout {
                 anchors.fill: parent
