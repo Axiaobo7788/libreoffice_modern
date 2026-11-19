@@ -2,6 +2,21 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="zh_CN" sourcelanguage="en">
 <context>
+    <name>ImageInsertion</name>
+    <message>
+        <source>Choose a valid PNG or JPEG within the 16 MiB file and 64 MiB decoded image limits</source>
+        <translation>请选择有效的 PNG 或 JPEG，文件须不超过 16 MiB，解码后须不超过 64 MiB</translation>
+    </message>
+    <message>
+        <source>Could not prepare a private copy of the image</source>
+        <translation>无法创建用于插入的图像副本</translation>
+    </message>
+    <message>
+        <source>Wait for the previous image operation to finish</source>
+        <translation>请等待上一次图像操作完成</translation>
+    </message>
+</context>
+<context>
     <name>CommandLabels</name>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="22"/>
@@ -659,9 +674,9 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="144"/>
-        <source>Insert Image (PNG)</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <source>Insert Image...</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:InsertGraphic PopupLabel, from the matching zh-CN UI.po.</translatorcomment>
+        <translation>插入图像...</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="145"/>
@@ -1816,8 +1831,8 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1728"/>
-        <source>Embed a PNG at the current text cursor</source>
-        <translation>在当前文本光标处嵌入 PNG</translation>
+        <source>Embed a PNG or JPEG at the current text cursor</source>
+        <translation>在当前光标位置嵌入 PNG 或 JPEG</translation>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1728"/>
@@ -4553,8 +4568,16 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4213"/>
-        <source>Insert Image (embedded PNG)</source>
-        <translation>插入图像（嵌入 PNG）</translation>
+        <source>Insert Image</source>
+        <translation>插入图像</translation>
+    </message>
+    <message>
+        <source>PNG images (*.png)</source>
+        <translation>PNG 图像 (*.png)</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg)</source>
+        <translation>图像 (*.png *.jpg *.jpeg)</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4234"/>

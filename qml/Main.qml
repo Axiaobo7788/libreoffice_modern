@@ -4648,8 +4648,10 @@ LmApplicationWindow {
         property double requestGraphicGeneration: -1
         property bool replacementMode: false
         title: replacementMode ? qsTr("Replace Image")
-                               : qsTr("Insert Image (embedded PNG)")
-        fileMode: FileDialog.OpenFile; nameFilters: ["PNG images (*.png)"]
+                               : qsTr("Insert Image")
+        fileMode: FileDialog.OpenFile
+        nameFilters: replacementMode ? [qsTr("PNG images (*.png)")]
+                                     : [qsTr("Images (*.png *.jpg *.jpeg)")]
         onAccepted: {
             if (replacementMode)
                 documentSession.replaceImage(selectedFile, requestEpoch,

@@ -1057,7 +1057,7 @@ private:
   int m_imageReplacementSelectionBefore = -1;
   QByteArray m_imageReplacementParagraphBefore;
   bool m_imageReplacementReceipt = false;
-  std::unique_ptr<QTemporaryFile> m_imageReplacementSnapshot;
+  std::unique_ptr<QTemporaryFile> m_insertGraphicSnapshot;
   QTimer *m_imageReplacementDeadline = nullptr;
   QString m_imageResizeId;
   quint64 m_imageResizeIntent = 0;

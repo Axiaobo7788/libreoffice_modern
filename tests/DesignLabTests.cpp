@@ -14004,20 +14004,32 @@ private slots:
       QCOMPARE(anchors.size(),rejected);QVERIFY(!session->dirty());capture("classic-image-anchor-readonly");
     }
   }
+  void classicEmbeddedImageWorkflow_data() {
+    QTest::addColumn<QByteArray>("encoding");
+    QTest::newRow("png") << QByteArrayLiteral("PNG");
+    QTest::newRow("jpeg") << QByteArrayLiteral("JPEG");
+  }
   void classicEmbeddedImageWorkflow() {
+    QFETCH(QByteArray, encoding);
+    const bool jpeg = encoding == "JPEG";
+    const QString suffix = jpeg ? ".jpg" : ".png";
+    const QString filePrefix = temporary.path() + (jpeg ? "/JPEG " : "/");
+    const auto imageCapture = [&](const QString &name, bool preservePointer = false) {
+      capture(jpeg ? name + "-jpeg" : name, preservePointer);
+    };
     configure(0,1,false,false,"en",0);window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
     const auto dir=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture=dir.filePath("mixed script formatting.odt");
-    const auto source=temporary.path()+"/Image UI source 中文.odt";
+    const auto source=filePrefix+"Image UI source 中文.odt";
     QVERIFY(QFile::copy(fixture,source));
     const auto bytes=[](const QString &path) {QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
-    const auto png=temporary.path()+"/UI 图像 sample.png";
+    const auto imagePath=filePrefix+"UI 图像 sample"+suffix;
     QImage image(240,120,QImage::Format_ARGB32);image.fill(QColor(220,32,48));
     for(int y=0;y<120;++y)for(int x=120;x<240;++x)image.setPixelColor(x,y,QColor(32,180,96));
-    QVERIFY(image.save(png,"PNG"));
-    QFile invalid(temporary.path()+"/UI invalid.png");QVERIFY(invalid.open(QIODevice::WriteOnly));invalid.write("Controlled invalid PNG");invalid.close();
+    QVERIFY(image.save(imagePath,encoding.constData()));
+    QFile invalid(filePrefix+"UI invalid"+suffix);QVERIFY(invalid.open(QIODevice::WriteOnly));invalid.write("Controlled invalid image");invalid.close();
     QSignalSpy rejected(session.get(),&lm::DocumentSession::imageInsertionRejected);
     QSignalSpy results(session.get(),&lm::DocumentSession::commandResult);
     QSignalSpy saved(session.get(),&lm::DocumentSession::saved);
@@ -14031,14 +14043,14 @@ private slots:
       return current ? current->property("selectedFile").toUrl() : QUrl();
     };
     const auto cleanup=qScopeGuard([&] {
-      if(QTest::currentTestFailed())capture("image-insertion-failure");
+      if(QTest::currentTestFailed())imageCapture("image-insertion-failure");
       if(auto *dialog=currentPicker())QMetaObject::invokeMethod(dialog,"close");
       session->close(true);QCoreApplication::processEvents();
     });
     auto *action=commands->get("writer.insertImage");QVERIFY(action && action->enabled);
     auto *tool=findItem("tool-writer.insertImage");QVERIFY(tool && tool->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(tool);QVERIFY(accessible);
-    QVERIFY(!accessible->text(QAccessible::Name).isEmpty());QVERIFY(accessible->text(QAccessible::Description).contains("PNG"));
+    QVERIFY(!accessible->text(QAccessible::Name).isEmpty());QVERIFY(accessible->text(QAccessible::Description).contains("PNG or JPEG"));
     pressRenderedButton(tool);QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
     QQuickItem *fileList=nullptr;
     const auto renderedList=[&]() -> QQuickItem * {
@@ -14055,8 +14067,9 @@ private slots:
     };
     QTRY_VERIFY((fileList=renderedList()));
     QCOMPARE(fileList->window(),window);QCOMPARE(picker->property("fileMode").toInt(),0);
-    QCOMPARE(picker->property("nameFilters").toStringList(),QStringList{"PNG images (*.png)"});
-    capture("classic-image-picker",true);
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{"Images (*.png *.jpg *.jpeg)"});
+    imageCapture("classic-image-picker",true);
     QQuickItem *folder=nullptr;QTRY_VERIFY((folder=rowNamed(fileList,"profile")));QVERIFY(folder->property("fileIsDir").toBool());
     pressRenderedButton(folder);QTRY_VERIFY(folder->hasActiveFocus());QTest::keyClick(window,Qt::Key_Return);
     QTRY_COMPARE(picker->property("currentFolder").toUrl().toLocalFile(),temporary.path()+"/profile");
@@ -14070,7 +14083,7 @@ private slots:
     QVERIFY(insertIndex>=0);auto *insertMenu=findItem(QString("classic-menu-%1").arg(insertIndex));QVERIFY(insertMenu);
     pressRenderedButton(insertMenu);QQuickItem *entry=nullptr;
     QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.insertImage")) && entry->isVisible());QVERIFY(entry->isEnabled());
-    capture("classic-image-official-menu");pressRenderedButton(entry);
+    imageCapture("classic-image-official-menu");pressRenderedButton(entry);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());QTRY_VERIFY((fileList=renderedList()));
     QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!picker || !picker->property("visible").toBool());
     QTest::keyClick(window,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
@@ -14098,7 +14111,7 @@ private slots:
     auto n=rejected.size();chooseName(QFileInfo(invalid.fileName()).fileName());if(QTest::currentTestFailed())return;
     auto *accept=standardRoleButton(window->contentItem(),0);QVERIFY(accept);pressRenderedButton(accept);
     QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QTRY_VERIFY(!session->dirty());QVERIFY(session->ready());QCOMPARE(bytes(source),original);
-    auto *notice=findItem("documentErrorNotice");QVERIFY(notice);QTRY_VERIFY(notice->isVisible());QCOMPARE(notice->property("severity").toString(),QString("error"));capture("classic-image-invalid-notice");
+    auto *notice=findItem("documentErrorNotice");QVERIFY(notice);QTRY_VERIFY(notice->isVisible());QCOMPARE(notice->property("severity").toString(),QString("error"));imageCapture("classic-image-invalid-notice");
     const auto hasImagePixels=[&] {
       const auto frame=window->grabWindow();if(frame.isNull())return false;
       const auto r=document->mapRectToScene(document->boundingRect());const auto scale=window->devicePixelRatio();
@@ -14106,10 +14119,10 @@ private slots:
       int red=0,green=0;for(int y=crop.top();y<=crop.bottom();++y)for(int x=crop.left();x<=crop.right();++x) {const auto c=frame.pixelColor(x,y);red+=c.red()>180 && c.green()<100 && c.blue()<100;green+=c.green()>120 && c.red()<80 && c.blue()<130;}
       return red>1000 && green>1000;
     };
-    int from=results.size();chooseName(QFileInfo(png).fileName());if(QTest::currentTestFailed())return;
-    // OpenFile has no filename editor: select the actual rendered PNG row,
+    int from=results.size();chooseName(QFileInfo(imagePath).fileName());if(QTest::currentTestFailed())return;
+    // OpenFile has no filename editor: select the actual rendered image row,
     // then Tab to its standard accept button and Return.
-    QTRY_COMPARE(selectedFile(),QUrl::fromLocalFile(png));
+    QTRY_COMPARE(selectedFile(),QUrl::fromLocalFile(imagePath));
     accept=standardRoleButton(window->contentItem(),0);QVERIFY(accept);
     for(int i=0;i<8 && !accept->hasActiveFocus();++i)QTest::keyClick(window,Qt::Key_Tab);
     QTRY_VERIFY(accept->hasActiveFocus());QTest::keyClick(window,Qt::Key_Return);
@@ -14148,39 +14161,40 @@ private slots:
                               ? QString::fromUtf8("厘米")
                               : QString::fromUtf8("英寸")));
     QTRY_COMPARE(sizeText->property("text").toString(),expectedSizeText);
-    capture("classic-image-size-status-zh");
+    imageCapture("classic-image-size-status-zh");
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_VERIFY(sizeAccessible->text(QAccessible::Name)
                     .startsWith(QStringLiteral("Object size: ")));
     QTRY_VERIFY(!action->enabled && !tool->isEnabled());QVERIFY(!commands->trigger("writer.insertImage"));QCOMPARE(saved.size(),0);
-    QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);capture("classic-image-inserted");QTRY_VERIFY(document->hasActiveFocus());
-    const auto inserted=temporary.path()+"/image UI inserted.odt",undo=temporary.path()+"/image UI undo.odt",redo=temporary.path()+"/image UI redo.odt",reopened=temporary.path()+"/image UI reopened.odt";
+    QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);imageCapture("classic-image-inserted");QTRY_VERIFY(document->hasActiveFocus());
+    const auto inserted=filePrefix+"image UI inserted.odt",undo=filePrefix+"image UI undo.odt",redo=filePrefix+"image UI redo.odt",reopened=filePrefix+"image UI reopened.odt";
     n=saved.size();session->save(QUrl::fromLocalFile(inserted));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());QCOMPARE(bytes(source),original);
     QTRY_VERIFY(commands->get("edit.undo")->enabled);QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY_WITH_TIMEOUT(!hasImagePixels(),10000);
     n=saved.size();session->save(QUrl::fromLocalFile(undo));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     QTRY_VERIFY(commands->get("edit.redo")->enabled);QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);
     n=saved.size();session->save(QUrl::fromLocalFile(redo));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
-    session->close();QTRY_VERIFY(!session->ready());const auto retired=temporary.path()+"/UI retired.png";QVERIFY(QFile::rename(png,retired));QVERIFY(!QFile::exists(png));
-    session->open(QUrl::fromLocalFile(redo));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);capture("classic-image-offline-reopened");
+    session->close();QTRY_VERIFY(!session->ready());const auto retired=filePrefix+"UI retired"+suffix;QVERIFY(QFile::rename(imagePath,retired));QVERIFY(!QFile::exists(imagePath));
+    session->open(QUrl::fromLocalFile(redo));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);imageCapture("classic-image-offline-reopened");
     n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     // Continue ordinary typing after the image workflow, using actual keys.
     document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());QTest::keyClick(window,Qt::Key_Escape);QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
     QTRY_VERIFY(!session->graphicSelectionSizeAvailable());
     QTRY_VERIFY(!sizeStatus->isVisible());
     QTRY_VERIFY(session->imageInsertionAvailable());QGuiApplication::clipboard()->setText(" Continue 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);
-    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());const auto continued=temporary.path()+"/image UI continued.odt";
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());const auto continued=filePrefix+"image UI continued.odt";
     n=saved.size();session->save(QUrl::fromLocalFile(continued));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
-    session->open(QUrl::fromLocalFile(continued));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);capture("classic-image-continued-typing");
+    session->open(QUrl::fromLocalFile(continued));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QTRY_VERIFY_WITH_TIMEOUT(hasImagePixels(),10000);imageCapture("classic-image-continued-typing");
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_image_insertion.py"),fixture,retired,inserted,undo,redo,reopened,continued});
     QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
-    if(const auto evidence=qEnvironmentVariable("LM_IMAGE_EVIDENCE");!evidence.isEmpty()) {
+    if (auto evidence = qEnvironmentVariable("LM_IMAGE_EVIDENCE"); !evidence.isEmpty()) {
+      if (jpeg) evidence += "/jpeg";
       QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,retired,inserted,undo,redo,reopened,continued})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
       QFile result(evidence+"/ui-odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
     }
-    const auto readonly=temporary.path()+"/readonly Image UI.odt";QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),readonly));const auto roBytes=bytes(readonly);
+    const auto readonly=filePrefix+"readonly Image UI.odt";QVERIFY(QFile::copy(dir.filePath("readonly mixed script.odt"),readonly));const auto roBytes=bytes(readonly);
     session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !action->enabled && !tool->isEnabled());emit session->commandState(".uno:InsertGraphic","enabled");QVERIFY(!action->enabled && !commands->trigger("writer.insertImage"));
-    QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);capture("classic-image-readonly");
+    QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),roBytes);imageCapture("classic-image-readonly");
   }
   void classicReplaceImageEntry() {
     configure(0, 1, false, false, "en", 0);

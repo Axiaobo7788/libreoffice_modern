@@ -2003,7 +2003,7 @@ Rectangle {
                                             Accessible.checkable: entry.uno === ".uno:TrackChangesBar"
                                                 || (command ? command.checkable : false)
                                             Accessible.checked: checked
-                                            Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
+                                            Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG or JPEG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
                                             // Official ContextLabel/TooltipLabel disambiguate
                                             // these short Label="Increase"/"Decrease" entries.
                                             Accessible.name: root.supported(entry) || entry.children

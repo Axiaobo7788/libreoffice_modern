@@ -2174,23 +2174,33 @@ private slots:
     QVERIFY(owned.undoHistory().isEmpty());
     QVERIFY(owned.dirty());
   }
+  void embeddedImageApiWorkflow_data() {
+    QTest::addColumn<QString>("suffix");
+    QTest::addColumn<QByteArray>("encoding");
+    QTest::newRow("png") << QStringLiteral(".png") << QByteArrayLiteral("PNG");
+    QTest::newRow("jpeg") << QStringLiteral(".JPEG") << QByteArrayLiteral("JPEG");
+  }
   void embeddedImageApiWorkflow() {
+    QFETCH(QString, suffix);
+    QFETCH(QByteArray, encoding);
+    QTemporaryDir imageFiles(work.path() + "/image-api-XXXXXX");
+    QVERIFY(imageFiles.isValid());
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto fixture = dir.filePath("mixed script formatting.odt");
-    const auto source = work.path() + "/image source 中文.odt";
+    const auto source = imageFiles.path() + "/image source 中文.odt";
     QVERIFY(QFile::copy(fixture, source));
-    auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/image-api-profile";
+    auto config=lm::RuntimeConfig::discover();config.profile=imageFiles.path()+"/image-api-profile";
     lm::DocumentSession owned(config);
     QSignalSpy rejected(&owned,&lm::DocumentSession::imageInsertionRejected);
     QSignalSpy results(&owned,&lm::DocumentSession::commandResult);
     QSignalSpy saved(&owned,&lm::DocumentSession::saved);
     const auto bytes=[](const QString &path) { QFile f(path); if(!f.open(QIODevice::ReadOnly))return QByteArray();return f.readAll(); };
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
-    const auto png=work.path()+"/图像 sample.png";
+    const auto imagePath=imageFiles.path()+"/图像 sample"+suffix;
     QImage image(240,120,QImage::Format_ARGB32);image.fill(QColor(220,32,48));
     for(int y=0;y<image.height();++y)for(int x=120;x<image.width();++x)image.setPixelColor(x,y,QColor(32,180,96));
-    QVERIFY(image.save(png,"PNG"));
-    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));QVERIFY(!owned.dirty());
+    QVERIFY(image.save(imagePath,encoding.constData()));
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(imagePath),owned.documentEpoch()));QVERIFY(!owned.dirty());
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
     const auto epoch=owned.documentEpoch();
     const auto receipt=[&](const QString &command,int from) {
@@ -2199,17 +2209,38 @@ private slots:
         if(r.value("commandName").toString()==command)return true;
       } return false;
     };
-    for(const auto &url:QList<QUrl>{{},QUrl("https://example.invalid/image.png"),QUrl::fromLocalFile(work.path()+"/missing.png"),QUrl::fromLocalFile(work.path())}) {
+    for(const auto &url:QList<QUrl>{{},QUrl("https://example.invalid/image.png"),QUrl::fromLocalFile(imageFiles.path()+"/missing.png"),QUrl::fromLocalFile(imageFiles.path())}) {
       QVERIFY(!owned.insertImage(url,epoch));QVERIFY(!owned.dirty());QCOMPARE(bytes(source),original);
     }
-    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),epoch-1));QVERIFY(!owned.dirty());
-    QFile invalid(work.path()+"/invalid.png");QVERIFY(invalid.open(QIODevice::WriteOnly));invalid.write("Controlled non-PNG bytes");invalid.close();
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(imagePath),epoch-1));QVERIFY(!owned.dirty());
+    QFile invalid(imageFiles.path()+"/invalid"+suffix);QVERIFY(invalid.open(QIODevice::WriteOnly));invalid.write("Controlled undecodable image bytes");invalid.close();
     auto n=rejected.size();QVERIFY(owned.insertImage(QUrl::fromLocalFile(invalid.fileName()),epoch));
     QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QTRY_VERIFY(!owned.dirty());QVERIFY(owned.ready());QCOMPARE(bytes(source),original);
-    QFile oversized(work.path()+"/oversized.png");QVERIFY(oversized.open(QIODevice::WriteOnly));QVERIFY(oversized.resize(16*1024*1024+1));oversized.close();
+    const auto wrongExtension = imageFiles.path() + "/mismatched" +
+        (encoding == "PNG" ? ".jpg" : ".png");
+    QVERIFY(QFile::copy(imagePath, wrongExtension));
+    n = rejected.size();
+    const auto beforeMismatch = results.size();
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(wrongExtension), epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(rejected.size(), n + 1, 10000);
+    QTRY_VERIFY(!owned.dirty());
+    QVERIFY(!receipt(".uno:InsertGraphic", beforeMismatch));
+    if (encoding == "JPEG") {
+      const auto largeImagePath = imageFiles.path() + "/over decoded budget.jpg";
+      QImage largeImage(4096, 2049, QImage::Format_Grayscale8);
+      largeImage.fill(128);
+      QVERIFY(largeImage.save(largeImagePath, "JPEG"));
+      n = rejected.size();
+      const auto beforeLargeImage = results.size();
+      QVERIFY(owned.insertImage(QUrl::fromLocalFile(largeImagePath), epoch));
+      QTRY_COMPARE_WITH_TIMEOUT(rejected.size(), n + 1, 10000);
+      QTRY_VERIFY(!owned.dirty());
+      QVERIFY(!receipt(".uno:InsertGraphic", beforeLargeImage));
+    }
+    QFile oversized(imageFiles.path()+"/oversized"+suffix);QVERIFY(oversized.open(QIODevice::WriteOnly));QVERIFY(oversized.resize(16*1024*1024+1));oversized.close();
     QVERIFY(!owned.insertImage(QUrl::fromLocalFile(oversized.fileName()),epoch));QVERIFY(!owned.dirty());
     owned.command(".uno:SelectAll");QTRY_VERIFY(owned.textSelectionValid() && owned.anchorPosition()!=owned.cursorPosition());
-    QVERIFY(!owned.imageInsertionAvailable());QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),epoch));QVERIFY(!owned.dirty());
+    QVERIFY(!owned.imageInsertionAvailable());QVERIFY(!owned.insertImage(QUrl::fromLocalFile(imagePath),epoch));QVERIFY(!owned.dirty());
     owned.open(QUrl::fromLocalFile(source));QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
 #ifdef Q_OS_UNIX
     const auto pid=owned.engineProcessId();QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
@@ -2217,19 +2248,19 @@ private slots:
     // The current UI context is still the old caret while the helper is stopped.
     // Revalidate on the native side after the queued navigation actually executes.
     owned.command(".uno:GoToEndOfDoc");n=rejected.size();
-    QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));
+    QVERIFY(owned.insertImage(QUrl::fromLocalFile(imagePath),owned.documentEpoch()));
     QVERIFY(::kill(pid,SIGCONT)==0);resume.dismiss();
     QTRY_COMPARE_WITH_TIMEOUT(rejected.size(),n+1,10000);QVERIFY(owned.ready());QCOMPARE(bytes(source),original);
     // Unknown navigation dirty may be conservative; the rejected image never mutates.
     owned.open(QUrl::fromLocalFile(source),true);QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.imageInsertionAvailable(),20000);
 #endif
-    int from=results.size();QVERIFY(owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch()));
+    int from=results.size();QVERIFY(owned.insertImage(QUrl::fromLocalFile(imagePath),owned.documentEpoch()));
     QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertGraphic",from),10000);
     bool inserted=false;for(int i=from;i<results.size();++i) { const auto r=QJsonDocument::fromJson(results[i][0].toByteArray()).object();if(r["commandName"]==QString(".uno:InsertGraphic"))inserted=r["success"]==true; }
     QVERIFY(inserted);QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());QTRY_VERIFY(!owned.imageInsertionAvailable());
-    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(png),owned.documentEpoch())); // Never silently replace the selected graphic.
+    QVERIFY(!owned.insertImage(QUrl::fromLocalFile(imagePath),owned.documentEpoch())); // Never silently replace the selected graphic.
     QVERIFY(!owned.tableInsertionAvailable() && !owned.insertTable(2,2,owned.documentEpoch()));
-    const auto insertedPath=work.path()+"/image inserted.odt",undoPath=work.path()+"/image undo.odt",redoPath=work.path()+"/image redo.odt",reopenedPath=work.path()+"/image reopened.odt";
+    const auto insertedPath=imageFiles.path()+"/image inserted.odt",undoPath=imageFiles.path()+"/image undo.odt",redoPath=imageFiles.path()+"/image redo.odt",reopenedPath=imageFiles.path()+"/image reopened.odt";
     const auto saveTo=[&](const QString &path) { owned.save(QUrl::fromLocalFile(path)); };
     n=saved.size();saveTo(insertedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(bytes(source),original);
     from=results.size();owned.command(".uno:Undo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo",from),10000);
@@ -2237,12 +2268,13 @@ private slots:
     from=results.size();owned.command(".uno:Redo");QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo",from),10000);
     n=saved.size();saveTo(redoPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     owned.close();QTRY_VERIFY(!owned.ready());
-    const auto retired=work.path()+"/retired image.png";QVERIFY(QFile::rename(png,retired));QVERIFY(!QFile::exists(png));
+    const auto retired=imageFiles.path()+"/retired image"+suffix;QVERIFY(QFile::rename(imagePath,retired));QVERIFY(!QFile::exists(imagePath));
     owned.open(QUrl::fromLocalFile(redoPath));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
     n=saved.size();saveTo(reopenedPath);QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_image_insertion.py"),fixture,retired,insertedPath,undoPath,redoPath,reopenedPath});
     QVERIFY(oracle.waitForFinished(10000));QVERIFY2(oracle.exitCode()==0,oracle.readAllStandardError().constData());
-    if(const auto evidence=qEnvironmentVariable("LM_IMAGE_EVIDENCE");!evidence.isEmpty()) {
+    if (auto evidence = qEnvironmentVariable("LM_IMAGE_EVIDENCE"); !evidence.isEmpty()) {
+      if (encoding == "JPEG") evidence += "/jpeg";
       QVERIFY(QDir().mkpath(evidence));for(const auto &path:{source,retired,insertedPath,undoPath,redoPath,reopenedPath})QVERIFY(QFile::copy(path,evidence+"/"+QFileInfo(path).fileName()));
       QFile result(evidence+"/odf-check.json");QVERIFY(result.open(QIODevice::WriteOnly));result.write(oracle.readAllStandardOutput());
     }

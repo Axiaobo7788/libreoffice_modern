@@ -5,9 +5,29 @@
 #include <QPoint>
 #include <QRect>
 #include <QString>
+#include <QtTranslation>
 #include <array>
 #include <climits>
 namespace lm {
+inline constexpr qsizetype embeddedImageFileLimit = 16 * 1024 * 1024;
+
+inline QByteArray embeddedImageFormat(const QString &suffix) {
+  const auto lower = suffix.toLower();
+  if (lower == QStringLiteral("png"))
+    return QByteArrayLiteral("png");
+  if (lower == QStringLiteral("jpg") || lower == QStringLiteral("jpeg"))
+    return QByteArrayLiteral("jpeg");
+  return {};
+}
+
+inline constexpr auto invalidEmbeddedImage = QT_TRANSLATE_NOOP(
+    "ImageInsertion",
+    "Choose a valid PNG or JPEG within the 16 MiB file and 64 MiB decoded image limits");
+inline constexpr auto embeddedImageSnapshotFailed = QT_TRANSLATE_NOOP(
+    "ImageInsertion", "Could not prepare a private copy of the image");
+inline constexpr auto embeddedImagePending = QT_TRANSLATE_NOOP(
+    "ImageInsertion", "Wait for the previous image operation to finish");
+
 // Writer25.8 direct SfxVoidItem slots; no parameters or native dialog.
 inline bool isImageWrapCommand(const QString &uno) {
   return uno == ".uno:WrapOff" || uno == ".uno:WrapOn" ||

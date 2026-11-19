@@ -20,6 +20,7 @@
 #include "engine/writer/history/UndoRedoHistory.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QFile>
@@ -6027,7 +6028,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::imageInsertionRejected, this,
           [this](quint64 epoch, const QString &reason) {
             if (epoch != m_epoch) return;
-            m_error = reason; emit changed(); emit imageInsertionRejected(reason);
+            const auto message = QCoreApplication::translate(
+                "ImageInsertion", reason.toUtf8().constData());
+            m_error = message;
+            emit changed();
+            emit imageInsertionRejected(message);
           });
   connect(m_engine, &LibreOfficeEngine::documentInsertionResult, this,
           [this](quint64 epoch, quint64 intent, const QString &sourceName,
@@ -12260,9 +12265,10 @@ bool DocumentSession::insertImage(const QUrl &url, quint64 expectedEpoch) {
     return reject(insertionUnavailableReason(expectedEpoch));
   const QFileInfo file(url.toLocalFile());
   if (url.isEmpty() || !url.isLocalFile() || !file.isFile() || !file.isReadable() ||
-      file.size() < 1 || file.size() > 16 * 1024 * 1024 || file.suffix().compare("png", Qt::CaseInsensitive) ||
+      file.size() < 1 || file.size() > embeddedImageFileLimit ||
+      embeddedImageFormat(file.suffix()).isEmpty() ||
       m_contextText.size() > 65536)
-    return reject("Choose a local PNG within the supported image and text-context budgets");
+    return reject(QCoreApplication::translate("ImageInsertion", invalidEmbeddedImage));
   const auto text = m_contextText; const int cursor = m_contextCursor;
   const auto epoch = m_epoch, intent = markEdited();
   if (epoch != m_epoch) return reject("The document changed before image insertion");

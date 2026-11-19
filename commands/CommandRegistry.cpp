@@ -142,7 +142,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.wordCount", QT_TRANSLATE_NOOP("CommandLabels", "Word Count..."), "", ".uno:WordCountDialog", "", "Tools"},
       {"writer.updateFields", QT_TRANSLATE_NOOP("CommandLabels", "Fields"), "", ".uno:UpdateFields", "F9", "Tools"},
       {"writer.tableProperties", QT_TRANSLATE_NOOP("CommandLabels", "Table Properties..."), "table", ".uno:TableDialog", "", "Table"},
-      {"writer.insertImage", QT_TRANSLATE_NOOP("CommandLabels", "Insert Image (PNG)"), "image", ".uno:InsertGraphic", "", "Insert"},
+      {"writer.insertImage", QT_TRANSLATE_NOOP("CommandLabels", "Insert Image..."), "image", ".uno:InsertGraphic", "", "Insert"},
       {"writer.replaceImage", QT_TRANSLATE_NOOP("CommandLabels", "Replace Image"), "image", ".uno:ChangePicture", "", "Image"},
       {"writer.insertDocument", QT_TRANSLATE_NOOP("CommandLabels", "Text from File..."), "insertdoc", ".uno:InsertDoc", "", "Insert"},
       {"file.exportPdf", QT_TRANSLATE_NOOP("CommandLabels", "Export Directly as PDF"), "pdf", ".uno:ExportDirectToPDF", "", "File"},

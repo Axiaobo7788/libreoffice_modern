@@ -2565,14 +2565,15 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
-      c->engine->m_imageReplacementIntent) {
+      (c->engine->m_insertGraphicSnapshot || c->engine->m_imageReplacementIntent)) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (result.value("commandName") == ".uno:InsertGraphic") {
-      if (!result.value("success").isBool()) {
+      c->engine->m_insertGraphicSnapshot.reset();
+      if (c->engine->m_imageReplacementIntent && !result.value("success").isBool()) {
         c->engine->finishImageReplacement(
             "LibreOffice returned a malformed image-replacement receipt; unsaved state remains protected");
-      } else {
+      } else if (c->engine->m_imageReplacementIntent) {
         c->engine->m_imageReplacementReceipt = true;
         QMetaObject::invokeMethod(
             c->engine,
@@ -4494,7 +4495,6 @@ void LibreOfficeWorker::close() {
       m_imageReplacementCaretBefore = m_imageReplacementSelectionBefore = -1;
   m_imageReplacementParagraphBefore.clear();
   m_imageReplacementReceipt = false;
-  m_imageReplacementSnapshot.reset();
   m_imageResizeDeadline->stop();
   m_imageResizeId.clear();
   m_imageResizeIntent = m_imageResizeGeneration = m_imageResizeEpoch = 0;
@@ -4723,6 +4723,7 @@ void LibreOfficeWorker::close() {
   m_tableCommandsEnabled.clear();
   m_documentPath.clear();
   m_document.reset();
+  m_insertGraphicSnapshot.reset();
 }
 void LibreOfficeWorker::closeAfterEmbeddedEditor(
     std::function<void()> completion) {
@@ -11451,18 +11452,54 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
   if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
     reject(error); return;
   }
-  const QFileInfo file(path);
-  QImageReader reader(path);
-  const auto size = reader.size();
-  if (!file.isFile() || !file.isReadable() || file.size() < 1 || file.size() > 16 * 1024 * 1024 ||
-      file.suffix().compare("png", Qt::CaseInsensitive) || reader.format() != "png" ||
-      !size.isValid() || qint64(size.width()) * size.height() * 8 > 64 * 1024 * 1024 || reader.read().isNull()) {
-    reject("Choose a readable PNG within the 16 MiB file / 64 MiB decoded image budget"); return;
+  if (m_insertGraphicSnapshot || m_imageReplacementIntent) {
+    reject(QString::fromLatin1(embeddedImagePending));
+    return;
   }
+  QFile source(path);
+  const QFileInfo file(source);
+  const auto format = embeddedImageFormat(file.suffix());
+  if (format.isEmpty() || !file.isAbsolute() || !file.isFile() ||
+      !file.isReadable() || file.size() < 1 ||
+      file.size() > embeddedImageFileLimit || !source.open(QIODevice::ReadOnly)) {
+    reject(QString::fromLatin1(invalidEmbeddedImage));
+    return;
+  }
+  const auto bytes = source.read(embeddedImageFileLimit + 1);
+  source.close();
+  QBuffer buffer;
+  buffer.setData(bytes);
+  buffer.open(QIODevice::ReadOnly);
+  QImageReader reader(&buffer, format);
+  reader.setAutoDetectImageFormat(false);
+  if (bytes.size() != file.size() || bytes.size() > embeddedImageFileLimit ||
+      !reader.canRead()) {
+    reject(QString::fromLatin1(invalidEmbeddedImage));
+    return;
+  }
+  const auto size = reader.size();
+  constexpr qint64 maximumPixels = (64 * 1024 * 1024) / 8;
+  if (size.isEmpty() || qint64(size.width()) * size.height() > maximumPixels ||
+      reader.read().isNull()) {
+    reject(QString::fromLatin1(invalidEmbeddedImage));
+    return;
+  }
+  const auto suffix = format == "png" ? QStringLiteral(".png") : QStringLiteral(".jpg");
+  auto snapshot = std::make_unique<QTemporaryFile>(
+      QDir(m_config.profile).filePath(QStringLiteral("insert-image-XXXXXX") + suffix));
+  if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
+      !snapshot->flush()) {
+    reject(QString::fromLatin1(embeddedImageSnapshotFailed));
+    return;
+  }
+  snapshot->close();
+  // Keep the verified bytes until the matching native result or document
+  // destruction. A second InsertGraphic cannot overtake this request.
+  m_insertGraphicSnapshot = std::move(snapshot);
   // Official 25.8.3.2 InsertGraphic SDI and Writer handler; no native picker,
   // AsLink=false embeds the image. A native result is still not a Save ack.
   const auto args = QJsonDocument(QJsonObject{
-      {"FileName", QJsonObject{{"type", "string"}, {"value", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded)}}},
+      {"FileName", QJsonObject{{"type", "string"}, {"value", QUrl::fromLocalFile(m_insertGraphicSnapshot->fileName()).toString(QUrl::FullyEncoded)}}},
       {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}}).toJson(QJsonDocument::Compact);
   d->pClass->postUnoCommand(d, ".uno:InsertGraphic", args.constData(), true);
 }
@@ -11481,7 +11518,7 @@ void LibreOfficeWorker::replaceImage(const QString &path,
       graphicId != m_writerGraphicId || !graphicGeneration ||
       graphicGeneration != m_graphicGeneration || !m_graphicSelectionKnown ||
       !m_graphicSelectionActive || m_composing || m_imageReplacementIntent ||
-      m_imageAnchorIntent) {
+      m_imageAnchorIntent || m_insertGraphicSnapshot) {
     reject("The selected image changed or image replacement is unavailable");
     return;
   }
@@ -11547,12 +11584,12 @@ void LibreOfficeWorker::replaceImage(const QString &path,
           ? document->pClass->getSelectionType(document)
           : -1;
   m_imageReplacementReceipt = false;
-  m_imageReplacementSnapshot = std::move(snapshot);
+  m_insertGraphicSnapshot = std::move(snapshot);
   m_imageReplacementDeadline->start(15000);
   const auto arguments = QJsonDocument(QJsonObject{
       {"FileName", QJsonObject{{"type", "string"},
                                 {"value", QUrl::fromLocalFile(
-                                              m_imageReplacementSnapshot->fileName())
+                                              m_insertGraphicSnapshot->fileName())
                                               .toString(QUrl::FullyEncoded)}}},
       {"AsLink", QJsonObject{{"type", "boolean"}, {"value", false}}}})
                              .toJson(QJsonDocument::Compact);
@@ -11604,7 +11641,6 @@ void LibreOfficeWorker::finishImageReplacement(const QString &failure) {
       m_imageReplacementCaretBefore = m_imageReplacementSelectionBefore = -1;
   m_imageReplacementParagraphBefore.clear();
   m_imageReplacementReceipt = false;
-  m_imageReplacementSnapshot.reset();
   emit imageReplacementResult(epoch, intent, generation, id, replaced, error);
   refreshTextContext();
 }
