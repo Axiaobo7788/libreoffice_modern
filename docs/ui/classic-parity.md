@@ -4598,6 +4598,13 @@ baseline failure are retained in `.local/classic-vertical-ruler-preflight/sideba
 minimum, keyboard splitter parity, persistence across restart and final visual acceptance remain
 open.
 
+The next scoped Task, `682368b`, exposes the existing native-confirmed paragraph highlight as
+AT-SPI selected. The production LMBodyA row changes from unselected to selected, while LMBodyB
+remains unselected. The related Sidebar, selector and rail tests pass at DPR 1 and 2. The
+official Writer tree selects “Default Paragraph Style”. Qt still lacks a reliable mapping
+between that native display name and the “Standard” catalogue identity, so that case remains
+parked. See `.local/classic-vertical-ruler-preflight/styles-current-a11y/task-verification.json`.
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示

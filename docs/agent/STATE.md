@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
-REMAINDER_AUDIT_SOURCE: `4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
+CURRENT_CHECKPOINT_SOURCE: `682368b4469718cc95e883d7f917c915dabedd43`
+REMAINDER_AUDIT_SOURCE: `682368b4469718cc95e883d7f917c915dabedd43`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic desktop viewport and Sidebar allocation (bounded pointer resize verified; full dock parity PARTIAL)`
-NEXT_READY: `Verify the visible Styles deck current-paragraph marker against the native display name and canonical catalogue identity, starting with the Default Paragraph Style/Standard pair. Keep unsupported aliases unselected.`
-VALIDATION_STATUS: `4d0a575 精确构建。注册 CTest 36/37、完整 Design Lab 223/224，仅已知 Save As。相关 DPR1/2 11/11 与 11/11，Shared Core 11/11；真实拖动和宽度恢复。Native Fcitx 与 Human 最终视觉 NOT RUN。`
-CI_SOURCE: `b17ff03012a149d5111390840f5aa6e4108c5182`
+NEXT_READY: `Bring the native-confirmed current paragraph style into view when opening the Classic Styles deck. Production evidence shows the pinned Writer reveals the distant SampleStyle40 row while Qt leaves it offscreen. Qualify reopen and keyboard focus before changing those behaviors.`
+VALIDATION_STATUS: `682368b 专项验证：生产 AT-SPI 确认原生已识别的当前段落样式暴露 selected。相关 DPR1/2 各 3 个产品用例通过，Shared Core 11/11。4d0a575 强回归记录 CTest 36/37，仅既有 Save As。新源码完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `651c9870c681a44200c24f53769462a109c6dc17`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
+最新验证应用 source：`682368b4469718cc95e883d7f917c915dabedd43`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-current-a11y/verification.json`。
+最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
 前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
 `horizontal-ruler-physical-exact-abdd3f6/verification.json` 与 `scrollbar-allocation-harness-6b3059a/verification.json`。
 此前行距和 Pass 1 精确记录在 `.local/classic-vertical-ruler-preflight/`，分别为
@@ -175,9 +176,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 同窗同 ODT 的私有生产对照确认 KF6 与 Qt 的 Styles 展开增量为 211 px 和 260 px。`4d0a575` 闭合桌面
   Classic 拖宽与同窗口收起／重开保留宽度。96 px 手势保持固定 zoom 和文件哈希；Qt 下限沿当前内容宽度，
   上限保留最小画布宽度。211 px 原生默认宽度、跨重启状态与完整键盘分隔器行为仍待独立确认。
-- 当前可见差异是 Styles 的当前段落标记。对照 ODT 实图显示工具栏 “Default Paragraph Style”，但 Qt 列表
-  “Standard” 行没有当前标记。公开目录是程序名字，回调是显示名字，需用原生身份与实际语言验证后衔接。
-  `modern-styles-current-identity-preflight` 与 `native-paragraph-style-identity-preflight` 保存可复现证据。
+- `682368b` 将 Styles 已有当前段落高亮同步到无障碍选中状态。生产 AT-SPI 前后对照显示 LMBodyA 从
+  未选中变为已选中，LMBodyB 保持未选中。原始断言失败已留档。官方对照的 “Default Paragraph Style”
+  行为 selected，但 Qt 目录里的 “Standard” 当前仍未标记。公开目录给出程序名字，回调给出显示名字。
+  **PARKED**，在可核验运行时界面语言和原生身份的可靠映射可用时恢复。同文档生产对照中，官方展开时
+  自动显示并聚焦远端 SampleStyle40，Qt 只显示在前面的行。证据是
+  `.local/classic-vertical-ruler-preflight/styles-current-a11y/far-style-opening-comparison.json`。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -189,7 +193,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `b17ff03012a149d5111390840f5aa6e4108c5182` |
+| origin/main | `651c9870c681a44200c24f53769462a109c6dc17` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
