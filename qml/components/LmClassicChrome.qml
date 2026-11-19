@@ -1855,8 +1855,9 @@ Rectangle {
                         return
                     }
                     const key = event.key
-                    if (index !== 0 || (key !== Qt.Key_Left && key !== Qt.Key_Right
-                            && key !== Qt.Key_Home && key !== Qt.Key_End))
+                    const horizontalArrow = key === Qt.Key_Left || key === Qt.Key_Right
+                    const standardEdge = index === 0 && (key === Qt.Key_Home || key === Qt.Key_End)
+                    if (!horizontalArrow && !standardEdge)
                         return
                     const stops = keyboardStops()
                     let current = -1
@@ -1864,7 +1865,9 @@ Rectangle {
                     for (let item = toolbarBand.Window.window?.activeFocusItem;
                             item && item !== toolbarBand && current < 0; item = item.parent)
                         current = stops.findIndex(stop => stop.group === item)
-                    if (current < 0)
+                    // An editable Formatting combo owns text navigation even
+                    // when its editor leaves a boundary key unhandled.
+                    if (current < 0 || stops[current].group.editable === true)
                         return
                     const last = stops.length - 1
                     const next = key === Qt.Key_Home ? 0 : key === Qt.Key_End ? last

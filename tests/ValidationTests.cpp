@@ -731,11 +731,12 @@ private slots:
     auto *styleEditor = visualItem("fontSelectorEditor-writer.paragraphStyle", format);
     auto *fontFamilyEditor = visualItem("fontSelectorEditor-writer.fontName", format);
     auto *fontSizeEditor = visualItem("fontSelectorEditor-writer.fontSize", format);
+    auto *bold = visualItem("tool-writer.bold", format);
     auto *italic = visualItem("tool-writer.italic", format);
     auto *sidebar = visualItem("classicSidebar");
     auto *closeDeck = visualItem("classicSidebarClose", sidebar);
     QVERIFY(chrome && standard && format && styleEditor && sidebar && closeDeck);
-    QVERIFY(fontFamilyEditor && fontSizeEditor && italic);
+    QVERIFY(fontFamilyEditor && fontSizeEditor && bold && italic);
     const auto open = window->property("inspectorOpen");
     const auto visible = window->property("classicSidebarVisible");
     const auto changes = chrome->property("trackChangesToolbarVisible");
@@ -754,7 +755,8 @@ private slots:
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
     // The initial frame can precede the native catalogue and text context.
     QTRY_VERIFY(styleEditor->isVisible() && styleEditor->isEnabled() &&
-                fontFamilyEditor->isEnabled() && fontSizeEditor->isEnabled() && italic->isEnabled());
+                fontFamilyEditor->isEnabled() && fontSizeEditor->isEnabled() &&
+                bold->isEnabled() && italic->isEnabled());
     const auto epoch = session->documentEpoch();
     const auto dirty = session->dirty();
     const auto undoEnabled = commands->get("edit.undo")->enabled;
@@ -792,6 +794,21 @@ private slots:
     QTRY_VERIFY(fontSizeEditor->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Tab);
     QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(italic->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(bold->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(fontSizeEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_COMPARE(fontSizeEditor->property("cursorPosition").toInt(), 0);
+    QTest::keyClick(window, Qt::Key_Left);
+    QVERIFY(fontSizeEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(fontSizeEditor->property("cursorPosition").toInt(), 1);
+    QVERIFY(fontSizeEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(bold->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
     QTRY_VERIFY(italic->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(view->hasActiveFocus());
