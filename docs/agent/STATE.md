@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `133b4a7003b11c229120d588d457b325525b6ab9`
-REMAINDER_AUDIT_SOURCE: `133b4a7003b11c229120d588d457b325525b6ab9`
+CURRENT_CHECKPOINT_SOURCE: `7886d06db548013fa3788289dd9dc14580ab6a5b`
+REMAINDER_AUDIT_SOURCE: `7886d06db548013fa3788289dd9dc14580ab6a5b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style and F11 workflow machine-verified; default allocation PARTIAL)`
-NEXT_READY: `Restore the visible Classic Styles actions menu using the already verified paragraph-style creation and update workflows. The pinned Writer menu contains New Style from Selection, Update Selected Style and Load Styles from Template. Keep template loading disabled until its contract is verified.`
-VALIDATION_STATUS: `133b4a7 生产 F11 打开／隐藏／重开和焦点通过；相关 DPR1/2 各 9，Wayland architecture 17 通过、native Fcitx 单独未运行，2× desktop shortcut 5 通过，Shared Core 11/11。完整 CTest、真实 2× 桌面 Wayland 和 Human 最终视觉 NOT RUN。`
-CI_SOURCE: `1e03c5be6102b960e38143c7230e74944e916a86`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style, F11 and Styles actions machine-verified; default allocation PARTIAL)`
+NEXT_READY: `Measure the initial desktop Styles deck allocation against pinned KF6 Writer after matching the Styles controls. Separate layout minimum from first-open and remembered width before deciding whether to change the Qt allocation.`
+VALIDATION_STATUS: `Styles actions 生产可写与只读 2/2，相关 DPR1/2 各 9/9，Wayland 焦点及分配 2/2，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `fd80d718574fa64d1e72d90738c33690a34fe7a5`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`133b4a7003b11c229120d588d457b325525b6ab9`
+最新验证应用 source：`7886d06db548013fa3788289dd9dc14580ab6a5b`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/f11-verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-verification.json`。
+F11 的独立记录保留在同目录 `f11-verification.json`。
 侧栏定位和隔离器前一证据保留在同目录 `verification.json`。
 最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
 前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
@@ -197,8 +198,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 同文档独立新 profile 下，官方首次 rail 点击与首次 F11 分别增加 211 和 329 逻辑 px。先点击 rail 后
   在同窗口用 F11，两次展开均保留 211 px。Qt 两条入口均为 260 px。见 `next-sidebar-allocation-ready.json`。
   先对齐可见 Styles controls，再分辨内容最小值与保存宽度。
-- 官方 Styles actions 按钮已实际打开并记录菜单。Qt 对应位置只有直接创建按钮。下一项复用通过验证的
-  paragraph-style New 和 Update。模板载入保持 disabled。证据在 `official-styles-actions`。
+- `67ff6a1` 在 Sidebar 恢复官方 Styles actions 菜单。New 和 Update 复用既有真实路径，可写／只读生产场景均已跑过。
+  保留 Wayland 初次匹配到隐藏 drawer 以及几何读取过早的负证据。`7886d06` 精确验证通过。
+- Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
+  文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
+  `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
+  及保存后重开契约可保证导入状态完整恢复。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -210,7 +215,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `1e03c5be6102b960e38143c7230e74944e916a86` |
+| origin/main | `fd80d718574fa64d1e72d90738c33690a34fe7a5` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

@@ -4624,6 +4624,23 @@ Fcitx registered separately. Both scoped DPR groups and Shared Core passed. The 
 Wayland output had only 640 logical px, so the desktop DPR2 shortcut checks used the owned
 offscreen session. See `.local/classic-vertical-ruler-preflight/styles-reveal/f11-verification.json`.
 
+The Styles actions menu in `67ff6a1` follows the pinned Writer's button and action order.
+It reuses the existing typed paragraph-style creation and update paths, and shows Load Styles
+from Template disabled. The private production run opened and cancelled the creation dialog,
+saved an update from 12 pt to 18.5 pt, and saved 12 pt again after Undo. On a read-only document,
+all three actions are disabled. Exact test source `7886d06` passed both targeted Wayland checks,
+nine related cases at each DPR and Shared Core 11/11. Earlier focus and geometry observations
+remain in `.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-verification.json`.
+[Pinned button and actions](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/templdlg.cxx#L617-L631).
+
+The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
+In a separate owned helper session, the documented FileName and text-style Flags imported
+LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
+yet the independent post-Undo ODT still contained LMImportedStyle. This action is PARKED
+until the native history and saved-document behavior can be reconciled. See
+`official-load-styles-preflight` and `native-load-style-undo` in the same evidence directory.
+[Pinned command arguments](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi#L3929-L3938).
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
