@@ -336,10 +336,34 @@ Rectangle {
                 id: paragraphStyleList
                 objectName: "classicParagraphStyleList"
                 Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true; reuseItems: true
+                clip: true
+                // Recycled paragraph rows can disappear from AT-SPI when the deck reopens.
+                reuseItems: root.styleFamily !== "Paragraph"
                 model: root.styleFamily === "Paragraph"
                        ? documentSession.paragraphStyles
                        : documentSession.characterStyles
+                readonly property QtObject paragraphStyle: commandRegistry.get("writer.paragraphStyle")
+                readonly property bool paragraphListVisible: visible && root.styleFamily === "Paragraph"
+                readonly property string currentParagraphName: root.styleFamily === "Paragraph" &&
+                    paragraphStyle.stateObserved && !paragraphStyle.indeterminate ? paragraphStyle.value : ""
+                readonly property int currentParagraphIndex: currentParagraphName !== ""
+                    ? documentSession.paragraphStyles.indexOf(currentParagraphName) : -1
+                property bool revealPending: false
+                readonly property bool canReveal: revealPending && paragraphListVisible &&
+                    currentParagraphIndex >= 0 && currentParagraphIndex < count && height > 0
+
+                // One reveal per opening. Leave manual scrolling and keyboard focus alone.
+                function revealCurrentParagraph() {
+                    if (!canReveal)
+                        return
+                    revealPending = false
+                    positionViewAtIndex(currentParagraphIndex, ListView.Contain)
+                }
+                onParagraphListVisibleChanged: revealPending = paragraphListVisible
+                onCanRevealChanged: if (canReveal) Qt.callLater(revealCurrentParagraph)
+                Component.onCompleted: revealPending = paragraphListVisible
+                onMovementStarted: revealPending = false
+
                 Accessible.name: qsTr("Style List")
                 delegate: ItemDelegate {
                     id: styleRow
@@ -352,10 +376,7 @@ Rectangle {
                     text: modelData
                     enabled: documentSession.ready
                     focusPolicy: Qt.StrongFocus
-                    highlighted: root.styleFamily === "Paragraph" &&
-                                 commandRegistry.get("writer.paragraphStyle").stateObserved &&
-                                 !commandRegistry.get("writer.paragraphStyle").indeterminate &&
-                                 commandRegistry.get("writer.paragraphStyle").value === modelData
+                    highlighted: paragraphStyleList.currentParagraphName === modelData
                     Accessible.name: modelData
                     Accessible.selected: highlighted
                     Accessible.description: root.styleFamily === "Paragraph"

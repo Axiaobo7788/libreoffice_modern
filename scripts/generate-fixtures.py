@@ -300,11 +300,20 @@ named_styles = '''<?xml version="1.0" encoding="UTF-8"?>
 <style:style style:name="LMBodyB" style:family="paragraph" style:parent-style-name="Standard"><style:text-properties fo:font-size="18pt"/></style:style>
 </office:styles></office:document-styles>'''
 named_content = format_content.replace('text:style-name="Uniform"', 'text:style-name="LMBodyA"').replace('text:style-name="Other"', 'text:style-name="LMBodyB"')
-for name, readonly in [('styles validation.odt', False), ('readonly styles.odt', True)]:
+scroll_styles = named_styles.replace('</office:styles>', ''.join(
+    f'<style:style style:name="SampleStyle{i:02}" style:family="paragraph" style:parent-style-name="Standard"/>'
+    for i in range(1, 41)) + '</office:styles>')
+scroll_style_content = named_content.replace('text:style-name="LMBodyA"', 'text:style-name="SampleStyle40"').replace(
+    'text:style-name="LMBodyB"', 'text:style-name="SampleStyle01"')
+for name, style_document_content, style_document_styles, readonly in [
+    ('styles validation.odt', named_content, named_styles, False),
+    ('readonly styles.odt', named_content, named_styles, True),
+    ('sidebar styles validation.odt', scroll_style_content, scroll_styles, False),
+]:
     with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
         z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
-        z.writestr('content.xml', named_content)
-        z.writestr('styles.xml', named_styles)
+        z.writestr('content.xml', style_document_content)
+        z.writestr('styles.xml', style_document_styles)
         if readonly: z.writestr('settings.xml', settings)
         extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
         if readonly: extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'

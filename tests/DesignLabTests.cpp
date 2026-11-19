@@ -17147,6 +17147,64 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-style-creation-readonly");
   }
+  void classicSidebarRevealsCurrentParagraphStyle() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("inspectorOpen", false);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-sidebar-style-reveal-failure");
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->resize(1440, 900);
+    });
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/sidebar style reveal.odt";
+    QVERIFY(QFile::copy(
+        fixtureDir.filePath("sidebar styles validation.odt"), owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *style = commands->get("writer.paragraphStyle");
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *rail = findItem("classicSidebarRail-StyleListDeck");
+    auto *list = findItem("classicParagraphStyleList");
+    QVERIFY(style && document && rail && list);
+
+    const QString firstStyle = "SampleStyle40";
+    const QString secondStyle = "SampleStyle01";
+    const int firstIndex = session->paragraphStyles().indexOf(firstStyle);
+    const int secondIndex = session->paragraphStyles().indexOf(secondStyle);
+    QVERIFY(firstIndex >= 30 && secondIndex >= 0 && firstIndex - secondIndex >= 30);
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    const auto visibleCurrentStyle = [&](int index) {
+      auto *row = findItem("classicParagraphStyle-" + QString::number(index), list);
+      if (!row || !row->isVisible())
+        return false;
+      const auto top = row->mapToItem(list, QPointF()).y();
+      auto *accessible = QAccessible::queryAccessibleInterface(row);
+      return top >= -1 && top + row->height() <= list->height() + 1 &&
+             accessible && accessible->state().selected && !row->hasActiveFocus();
+    };
+
+    QTRY_VERIFY(style->stateObserved && style->value == firstStyle);
+    pressRenderedButton(rail);
+    QTRY_VERIFY(list->isVisible() && visibleCurrentStyle(firstIndex));
+    capture("classic-sidebar-style-reveal-open");
+    pressRenderedButton(rail);
+    QTRY_VERIFY(!list->isVisible());
+
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY(style->stateObserved && style->value == secondStyle);
+    pressRenderedButton(rail);
+    QTRY_VERIFY(list->isVisible() && visibleCurrentStyle(secondIndex));
+    capture("classic-sidebar-style-reveal-reopen");
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+  }
   void classicParagraphStyleSidebarWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
