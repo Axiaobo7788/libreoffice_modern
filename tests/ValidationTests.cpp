@@ -903,6 +903,17 @@ private slots:
     QTest::keyClick(window, Qt::Key_Right);
     QTRY_COMPARE(focusedName(), QString("Open..."));
     screenshot("classic-standard-arrow-open-focus");
+    QTest::keyClick(window, Qt::Key_Down, Qt::ShiftModifier);
+    QVERIFY(!menu->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(menu->property("visible").toBool() && menu->property("toolbarPresentation").toBool());
+    auto *entries = visualItem("classicMenuEntries");
+    QVERIFY(entries);
+    QTRY_COMPARE(entries->property("currentIndex").toInt(), -1);
+    screenshot("classic-standard-open-recent-keyboard");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QTRY_COMPARE(focusedName(), QString("Open..."));
     QTest::keyClick(window, Qt::Key_Right);
     QTRY_COMPARE(focusedName(), QString("Save"));
     QTest::keyClick(window, Qt::Key_Left);

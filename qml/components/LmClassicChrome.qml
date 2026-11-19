@@ -91,8 +91,10 @@ Rectangle {
         && (menuAnchor.objectName === "classicStandardOverflow"
             || menuAnchor.objectName === "classicFormatOverflow"
             || menuAnchor.objectName === "classicTrackChangesOverflow")
+    readonly property bool keyboardOpenRecent: currentMenuIsRecent
+        && menuAnchor?.entry?.uno === ".uno:OpenFromWriter"
     readonly property bool currentMenuIsToolbarDropDown: menuAnchor
-        && menuAnchor.objectName.indexOf("classic-dropdown-") === 0
+        && (menuAnchor.objectName.indexOf("classic-dropdown-") === 0 || keyboardOpenRecent)
     readonly property bool currentMenuUsesToolbarPresentation:
         currentMenuIsToolbarOverflow || currentMenuIsToolbarDropDown
     readonly property bool currentMenuIsDesktopMenubarRoot: ancestors.length === 0
@@ -2030,6 +2032,17 @@ Rectangle {
                                             // Official ToolBox::KeyInput activates the focused item on Return.
                                             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                                             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
+                                            Keys.onDownPressed: event => {
+                                                event.accepted = false
+                                                if (entry.uno !== ".uno:OpenFromWriter" || root.narrow
+                                                        || !root.desktopToolbarKeyboardNavigation
+                                                        || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
+                                                        || !dropDown.enabled || referenceMenu.visible)
+                                                    return
+                                                // The primary focus target is also the Escape destination.
+                                                root.openToolbarDropDown(entry, primary)
+                                                event.accepted = true
+                                            }
                                             onClicked: toolRoot.dropDownOnly
                                                 ? root.openToolbarDropDown(entry, dropDown)
                                                 : entry.children && !referenceMenu.visible
@@ -2166,7 +2179,7 @@ Rectangle {
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: {
             restoreAnchorOnClose = true
-            root.resetMenuViewport(true, openedFromF10 ? -1 : 0)
+            root.resetMenuViewport(true, openedFromF10 || root.keyboardOpenRecent ? -1 : 0)
             if (activeFocus)
                 focusedGeneration = root.menuOpenGeneration
         }
