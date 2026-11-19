@@ -25,6 +25,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
+#include <QQmlIncubator>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -17465,12 +17466,14 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QVERIFY(!session->dirty());
     capture("classic-style-sidebar-readonly");
-    // Let the reused ListView release delegates before the shared QML engine
-    // is destroyed; otherwise Qt can report an in-progress incubation item.
+    // A cleared model can still have delegate work queued in the scene.
     session->close(true);
     QTRY_COMPARE(list->property("count").toInt(), 0);
     QCoreApplication::sendPostedEvents();
     QCoreApplication::processEvents();
+    auto *incubation = engine->incubationController();
+    QVERIFY(incubation);
+    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
   void classicListWorkflow() {
     configure(0, 0, false, false, "en");
