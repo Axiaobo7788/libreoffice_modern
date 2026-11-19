@@ -10,7 +10,7 @@ Rectangle {
     property bool platformPalette: false
     property bool platformMenubarFont: false
     property bool platformCompactToolbars: false
-    property bool standardKeyboardNavigation: false
+    property bool desktopToolbarKeyboardNavigation: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
     required property var recentDocuments
@@ -1846,7 +1846,7 @@ Rectangle {
                     return true
                 }
                 Keys.onPressed: event => {
-                    if (index !== 0 || !root.standardKeyboardNavigation || root.narrow
+                    if (!root.desktopToolbarKeyboardNavigation || index > 1 || root.narrow
                             || event.modifiers !== Qt.NoModifier)
                         return
                     if (event.key === Qt.Key_Escape) {
@@ -1855,7 +1855,8 @@ Rectangle {
                         return
                     }
                     const key = event.key
-                    if (key !== Qt.Key_Left && key !== Qt.Key_Right && key !== Qt.Key_Home && key !== Qt.Key_End)
+                    if (index !== 0 || (key !== Qt.Key_Left && key !== Qt.Key_Right
+                            && key !== Qt.Key_Home && key !== Qt.Key_End))
                         return
                     const stops = keyboardStops()
                     let current = -1

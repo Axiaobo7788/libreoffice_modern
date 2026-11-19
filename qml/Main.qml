@@ -1732,7 +1732,7 @@ LmApplicationWindow {
         }
         LmClassicChrome {
             id: classicChrome
-            standardKeyboardNavigation: editorFocusShortcut.enabled
+            desktopToolbarKeyboardNavigation: editorFocusShortcut.enabled
             documentActiveFocus: document.activeFocus
             color: root.classicFrameFace
             platformPalette: root.classicPlatformPalette

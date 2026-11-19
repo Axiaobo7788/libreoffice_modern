@@ -729,9 +729,13 @@ private slots:
     auto *standard = visualItem("classicStandardToolbar");
     auto *format = visualItem("classicFormatToolbar");
     auto *styleEditor = visualItem("fontSelectorEditor-writer.paragraphStyle", format);
+    auto *fontFamilyEditor = visualItem("fontSelectorEditor-writer.fontName", format);
+    auto *fontSizeEditor = visualItem("fontSelectorEditor-writer.fontSize", format);
+    auto *italic = visualItem("tool-writer.italic", format);
     auto *sidebar = visualItem("classicSidebar");
     auto *closeDeck = visualItem("classicSidebarClose", sidebar);
     QVERIFY(chrome && standard && format && styleEditor && sidebar && closeDeck);
+    QVERIFY(fontFamilyEditor && fontSizeEditor && italic);
     const auto open = window->property("inspectorOpen");
     const auto visible = window->property("classicSidebarVisible");
     const auto changes = chrome->property("trackChangesToolbarVisible");
@@ -749,9 +753,11 @@ private slots:
     QTRY_VERIFY(view->hasActiveFocus() && !sidebar->isVisible());
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
     // The initial frame can precede the native catalogue and text context.
-    QTRY_VERIFY(styleEditor->isVisible() && styleEditor->isEnabled());
+    QTRY_VERIFY(styleEditor->isVisible() && styleEditor->isEnabled() &&
+                fontFamilyEditor->isEnabled() && fontSizeEditor->isEnabled() && italic->isEnabled());
     const auto epoch = session->documentEpoch();
     const auto dirty = session->dirty();
+    const auto undoEnabled = commands->get("edit.undo")->enabled;
     QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
     const auto focusWithin = [&](QQuickItem *item) {
       auto *focused = window->activeFocusItem();
@@ -776,11 +782,27 @@ private slots:
     QTRY_VERIFY(!sidebar->isVisible() && view->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
     QTRY_VERIFY(focusWithin(format) && !sidebar->isVisible());
+    QTRY_VERIFY(styleEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(styleEditor->hasActiveFocus());
+    for (int i = 0; i < 3; ++i)
+      QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(fontFamilyEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(fontSizeEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(italic->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+    QTRY_VERIFY(focusWithin(format) && !sidebar->isVisible());
     QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
     QTRY_VERIFY(view->hasActiveFocus());
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
+    QCOMPARE(commands->get("edit.undo")->enabled, undoEnabled);
   }
   void classicShortPropertiesScroll() {
     auto *rail = visualItem("classicSidebarRail-PropertyDeck");
