@@ -6,6 +6,7 @@ LmApplicationWindow {
     required property var session
     property bool available: false
     property Item returnFocus: null
+    property bool contentsFocusPending: false
     readonly property double documentEpoch: session.documentEpoch
 
     title: qsTranslate("LibreOfficeNavigator", "Navigator")
@@ -24,20 +25,31 @@ LmApplicationWindow {
             return
         }
         returnFocus = previousFocus
+        contentsFocusPending = true
         show()
+        Qt.callLater(focusContentsWhenActive)
+    }
+
+    function focusContentsWhenActive() {
+        if (!visible || !active || !contentsFocusPending)
+            return
+        contentsFocusPending = false
         navigator.focusContents()
     }
 
     function dismissForContextChange() {
         returnFocus = null
+        contentsFocusPending = false
         hide()
     }
 
+    onActiveChanged: if (active) focusContentsWhenActive()
     onAvailableChanged: if (!available && visible) dismissForContextChange()
     onDocumentEpochChanged: if (visible) dismissForContextChange()
     onClosing: {
         const previous = returnFocus
         returnFocus = null
+        contentsFocusPending = false
         if (active && previous)
             Qt.callLater(function() {
                 if (previous && previous.visible && previous.enabled)
