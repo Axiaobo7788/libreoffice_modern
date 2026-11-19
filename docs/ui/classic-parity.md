@@ -4642,6 +4642,18 @@ Escape still restoring focus. The pinned desktop reference gives the six family 
 allocation measurements remain separate from those control sizes.
 [Pinned Chinese command labels](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po).
 
+`a44dd4c` keeps the Compact Styles family buttons square at 30×30 logical px. With the
+same ODT and 1280×864 private production client, Styles actions moved from a 4 px overlap
+with the rail boundary to 12 px inside it. The Qt drag width sequence and the document bytes
+matched before and after. The pinned KF6 Writer still reaches 211 logical px on this scene,
+while Qt reaches 260 px. This leaves the minimum and first-open allocation to be verified
+separately. See `styles-compact-controls-comparison.json` and
+`styles-splitter-minimum-comparison.json` in the Styles evidence directory.
+The first DPR2 group emitted the historical pending-incubation warning at engine teardown.
+`3aac1db` adds a wait for zero queued objects after clearing the Styles list in that workflow.
+The related DPR1 and DPR2 groups each then passed nine cases without this warning. The
+original log remains in the evidence index, and the general teardown issue remains open.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,

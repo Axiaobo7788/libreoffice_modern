@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `a8d72b1f47220e195b08db2859e0c5b126bcf581`
-REMAINDER_AUDIT_SOURCE: `a8d72b1f47220e195b08db2859e0c5b126bcf581`
+CURRENT_CHECKPOINT_SOURCE: `a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
+REMAINDER_AUDIT_SOURCE: `a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style, F11 and Styles actions machine-verified; default allocation PARTIAL)`
-NEXT_READY: `Measure the Qt Compact Styles splitter against the pinned 1280×864 KF6 drag trace that stabilizes at 211 logical px. Resolve the compact row's real minimum before changing width; preserve the user's remembered width, hit targets and focus.`
-VALIDATION_STATUS: `Styles actions 本地化及禁用态通过可写生产 ODT、Wayland DPR1／offscreen DPR2 各 2/2、相关 Design Lab 各 9/9、Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `b53b035130aa92f58340d9cc8a66031b03159ac8`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style, F11, Styles actions and compact controls machine-verified; default allocation PARTIAL)`
+NEXT_READY: `Measure the Compact Styles row's usable content minimum and evaluate a Styles-only splitter limit. The same 1280×864 controlled Writer scene reached 211 logical px with pinned KF6 and 260 with Qt. Preserve first-open and remembered width, visible actions, hit targets and focus as separate assertions.`
+VALIDATION_STATUS: `Compact Styles 操作钮生产前后对照、固定画布拖动；Wayland DPR1／offscreen DPR2 各 2/2，相关 Design Lab 各 9/9，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `91a2c1caab51ea07ac04b8a57b82b9bfa109e5fc`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`a8d72b1f47220e195b08db2859e0c5b126bcf581`
+最新验证应用 source：`a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-palette-verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-compact-controls-verification.json`。
+本地化和禁用态验证保留在同目录 `styles-actions-palette-verification.json`。
 菜单首个闭环仍在同目录 `styles-actions-verification.json`，含只读生产验证。
 F11 的独立记录保留在同目录 `f11-verification.json`。
 侧栏定位和隔离器前一证据保留在同目录 `verification.json`。
@@ -207,7 +208,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   官方同排另有 Fill Format Mode。两套控件的实际尺寸保留于 `styles-controls-geometry-review.json`。
   这仍未给出跨入口、密度或主题的固定宽度。
 - 固定 Writer 以 F11 在同尺寸、同受控文档首次打开 Styles 后，拖动序列实测 329 → 297 → 265 → 233 → 211 px，
-  后两次同方向拖动仍为 211 px。见 `official-styles-shrink`。Qt 仍需同条件生产对照与控件最小分配验证。
+  后两次同方向拖动仍为 211 px。Qt 同文档、同客户区从 260 加宽到 356 再收窄，确认下限仍为 260 px。
+  `a44dd4c` 先闭合真实挤压问题：Styles actions 按钮的右边界从越过侧栏 4 px 变为内留 12 px，六个 family
+  按钮具备 30×30 logical px 点击目标。前后生产拖动宽度序列与文档哈希一致。见
+  `styles-splitter-minimum-comparison.json` 和 `styles-compact-controls-comparison.json`。
+  首次 DPR2 保留 Qt 销毁期 incubation warning。`3aac1db` 在同一个样式工作流退出前验证待创建项为零；
+  两档重新执行均通过相关 9 项，本次未再出现该警告。通用 QML teardown 警告与完整并行矩阵仍未闭合。
+  剩余客观工作是 Styles 内容最小分配与首次打开／记忆宽度。模板导入和 Save As 仍按各自恢复条件处理，完整 Classic 视觉仍等待验收。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
@@ -223,7 +230,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `b53b035130aa92f58340d9cc8a66031b03159ac8` |
+| origin/main | `91a2c1caab51ea07ac04b8a57b82b9bfa109e5fc` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
