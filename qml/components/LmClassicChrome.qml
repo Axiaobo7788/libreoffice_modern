@@ -73,6 +73,7 @@ Rectangle {
     property bool horizontalScrollbarVisible: true
     property bool verticalScrollbarVisible: true
     property bool fullScreenAvailable: true
+    property bool writerToolbarsAvailable: true
     // WriterWindowState.xcu names the two default Writer rows Standard and
     // Formatting.  These are shell-owned visibility states, not document
     // commands, and remain recoverable through View > Toolbars.
@@ -362,9 +363,10 @@ Rectangle {
         ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
         ".uno:InsertAnnotation", ".uno:PageDialog"
     ]
-    implicitHeight: menubarHeight + ((standardToolbarVisible ? 1 : 0)
-                     + (formattingToolbarVisible ? 1 : 0)
-                     + (trackChangesToolbarVisible ? 1 : 0)) * toolbarBandHeight
+    implicitHeight: menubarHeight + toolbarBandHeight * (writerToolbarsAvailable
+        ? (standardToolbarVisible ? 1 : 0) + (formattingToolbarVisible ? 1 : 0)
+          + (trackChangesToolbarVisible ? 1 : 0)
+        : 0)
     color: LmTheme.surface
     function visibleToolbarItems(items) {
         const result = []
@@ -1238,7 +1240,8 @@ Rectangle {
     function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
-        if (entry.toolbarIdentity !== undefined) return true
+        if (entry.toolbarIdentity !== undefined || entry.uno === ".uno:TrackChangesBar")
+            return writerToolbarsAvailable
         if (entry.newWriterDocument === true) return true
         if (entry.historyCommandId !== undefined)
             return commandRegistry.get(entry.historyCommandId).enabled
@@ -1813,10 +1816,10 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property int classicFocusBand: index
-                readonly property bool rowVisible: index === 0
-                    ? root.standardToolbarVisible
-                    : index === 1 ? root.formattingToolbarVisible
-                    : root.trackChangesToolbarVisible
+                readonly property bool rowVisible: root.writerToolbarsAvailable
+                    && (index === 0 ? root.standardToolbarVisible
+                        : index === 1 ? root.formattingToolbarVisible
+                        : root.trackChangesToolbarVisible)
                 readonly property bool compactFormatting: root.platformCompactToolbars && index === 1
                 visible: rowVisible
                 width: root.width

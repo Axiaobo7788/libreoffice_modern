@@ -1613,6 +1613,7 @@ LmApplicationWindow {
         context: Qt.WindowShortcut
         enabled: root.classicFullScreen
                  || (root.layoutMode === 0 && !root.designMode
+                     && !root.writerStartPanelVisible
                      && !root.scaleMode && !root.aboutOpen && !root.saveAsOpen
                      && !root.portableExportOpen
                      && !root.documentInsertionOpen
@@ -1759,27 +1760,29 @@ LmApplicationWindow {
             platformPalette: root.classicPlatformPalette
             platformMenubarFont: !root.designMode && LmTheme.skin === 0
             platformCompactToolbars: root.classicDesktopPresentation && LmTheme.density === 0
+            writerToolbarsAvailable: !root.writerStartPanelVisible
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
                      && !root.classicFullScreen
             recentDocuments: recentDocumentsModel
-            sidebarAvailable: root.desktopSidebarAvailable
+            sidebarAvailable: root.desktopSidebarAvailable && !root.writerStartPanelVisible
             navigatorAvailable: floatingNavigator.available
             sidebarVisible: root.classicSidebarVisible && sidebarAvailable
-            statusBarToggleAvailable: true
+            statusBarToggleAvailable: !root.writerStartPanelVisible
             statusBarVisible: root.classicStatusBarVisible
-            rulerToggleAvailable: root.classicDesktopSurface
+            rulerToggleAvailable: root.classicDesktopSurface && !root.writerStartPanelVisible
             rulerVisible: root.classicHorizontalRulerVisible
             verticalRulerVisible: root.classicVerticalRulerVisible
             verticalRulerToggleAvailable: root.classicDesktopSurface
                 && documentSession.ready && !documentSession.readOnly
                 && documentSession.verticalRulerGeometry.pageHeightMm100 > 0
-            scrollbarToggleAvailable: root.classicDesktopSurface
+            scrollbarToggleAvailable: root.classicDesktopSurface && !root.writerStartPanelVisible
             horizontalScrollbarVisible: root.classicHorizontalScrollbarVisible
             verticalScrollbarVisible: root.classicVerticalScrollbarVisible
             fullScreenAvailable: root.layoutMode === 0
                                  && !root.designMode && !root.scaleMode
+                                 && !root.writerStartPanelVisible
             viewportZoomAvailable: documentSession.ready
             viewportWholePageAvailable: document.wholePageZoomAvailable
             viewportOptimalAvailable: document.optimalZoomAvailable
@@ -1907,6 +1910,7 @@ LmApplicationWindow {
                         visible: root.classicDesktopSurface
                                  && root.classicHorizontalRulerVisible
                                  && !root.classicFullScreen
+                                 && !root.writerStartPanelVisible
                         documentView: document
                         session: documentSession
                     }
@@ -1926,6 +1930,7 @@ LmApplicationWindow {
                                 && root.classicHorizontalRulerVisible
                                 && root.classicVerticalRulerVisible
                                 && !root.classicFullScreen
+                                && !root.writerStartPanelVisible
                             documentView: document
                             ruler: documentSession.verticalRulerGeometry
                         }
@@ -1935,6 +1940,7 @@ LmApplicationWindow {
                                 ? verticalRuler.width : 0
                             anchors.bottomMargin: documentHorizontalScrollbar.visible
                                 ? documentHorizontalScrollbar.height : 0
+                            visible: !root.writerStartPanelVisible
                             session: documentSession; commands: commandRegistry
                             documentTopMargin: root.layoutMode === 0 ? 0 : 16
                             onContextMenuRequested: function(position) {
@@ -1960,6 +1966,7 @@ LmApplicationWindow {
                                 delayed: true
                                 value: root.classicDesktopSurface
                                     && root.classicHorizontalScrollbarVisible
+                                    && !root.writerStartPanelVisible
                                     && (!root.classicDesktopPresentation
                                         || documentHorizontalScrollbar.size < 1)
                             }
@@ -2015,6 +2022,7 @@ LmApplicationWindow {
                     policy: ScrollBar.AlwaysOn
                     visible: root.classicDesktopSurface
                              && root.classicVerticalScrollbarVisible
+                             && !root.writerStartPanelVisible
                     size: Math.min(1, document.height /
                                    Math.max(1, document.contentHeight))
                     position: document.scrollY /
@@ -2033,6 +2041,7 @@ LmApplicationWindow {
                 Layout.fillHeight: true
                 visible: root.classicSidebarVisible && root.inspectorOpen
                          && root.desktopSidebarAvailable && !root.classicFullScreen
+                         && !root.writerStartPanelVisible
                 resizeEnabled: root.classicDesktopSurface
                 onWidthRequested: function(requestedWidth) {
                     root.classicSidebarDeckWidth = Math.round(Math.min(root.classicSidebarDeckLimit,
@@ -2060,6 +2069,7 @@ LmApplicationWindow {
                 Layout.fillHeight: true
                 visible: root.classicSidebarVisible && root.classicDesktopSurface
                          && !root.classicFullScreen
+                         && !root.writerStartPanelVisible
                 currentDeck: desktopSidebar.deck
                 expanded: root.inspectorOpen
                 onDeckRequested: function(deck) {
@@ -2095,6 +2105,7 @@ LmApplicationWindow {
             objectName: "statusBar"
             color: root.classicFrameFace
             visible: root.classicStatusBarVisible && !root.classicFullScreen
+                     && !root.writerStartPanelVisible
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("No document open")
             documentAvailable: documentSession.ready

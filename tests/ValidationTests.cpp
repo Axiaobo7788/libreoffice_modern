@@ -1046,6 +1046,16 @@ private slots:
     session->open(url, true);
     QTRY_VERIFY(session->ready() && session->documentUrl() == url);
     QVERIFY(!visualItem("startWriterOpenFile"));
+    auto *menubar = visualItem("classicMenubar");
+    QVERIFY(menubar && menubar->isVisible());
+    QList<QPair<QQuickItem *, bool>> editorChrome;
+    for (const auto *name : {"classicStandardToolbar", "classicFormatToolbar",
+                             "classicHorizontalRuler", "classicSidebarRail",
+                             "classicDocumentVerticalScrollbar", "statusBar"}) {
+      auto *item = visualItem(name);
+      QVERIFY2(item, name);
+      editorChrome.append({item, item->isVisible()});
+    }
     view->forceActiveFocus();
     QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
@@ -1053,6 +1063,15 @@ private slots:
     QQuickItem *openFile = nullptr;
     QTRY_VERIFY((openFile = visualItem("startWriterOpenFile")) &&
                 openFile->hasActiveFocus());
+    QVERIFY(menubar->isVisible() && !view->isVisible());
+    for (const auto &[item, originalVisibility] : editorChrome)
+      QTRY_VERIFY_WITH_TIMEOUT(!item->isVisible(), 1000);
+    const auto sidebarVisible = window->property("classicSidebarVisible");
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_J, Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(window->property("classicSidebarVisible"), sidebarVisible);
+    QVERIFY(!window->property("classicFullScreen").toBool());
+    QVERIFY(openFile->hasActiveFocus());
     auto *create = visualItem("startWriterNewDocument");
     auto *recent = visualItem("startWriterRecentList");
     QVERIFY(create && recent);
@@ -1085,6 +1104,8 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(session->ready() && session->documentUrl() == url);
     QTRY_VERIFY(view->hasActiveFocus());
+    for (const auto &[item, originalVisibility] : editorChrome)
+      QTRY_COMPARE(item->isVisible(), originalVisibility);
     QVERIFY(!visualItem("startWriterOpenFile"));
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(), original);
