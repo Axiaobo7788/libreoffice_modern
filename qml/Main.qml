@@ -1768,6 +1768,8 @@ LmApplicationWindow {
                     ? LmTheme.systemPalette.mid : LmTheme.background
                 ColumnLayout {
                     anchors.fill: parent
+                    anchors.rightMargin: documentVerticalScrollbar.visible
+                        ? documentVerticalScrollbar.width : 0
                     spacing: 0
                     LmClassicHorizontalRuler {
                         color: writerCanvas.color
@@ -1803,8 +1805,6 @@ LmApplicationWindow {
                             id: document; objectName: "documentView"; anchors.fill: parent
                             anchors.leftMargin: verticalRuler.visible
                                 ? verticalRuler.width : 0
-                            anchors.rightMargin: documentVerticalScrollbar.visible
-                                ? documentVerticalScrollbar.width : 0
                             anchors.bottomMargin: documentHorizontalScrollbar.visible
                                 ? documentHorizontalScrollbar.height : 0
                             session: documentSession; commands: commandRegistry
@@ -1815,31 +1815,10 @@ LmApplicationWindow {
                             }
                         }
                         ScrollBar {
-                            id: documentVerticalScrollbar
-                            objectName: "classicDocumentVerticalScrollbar"
-                            anchors.top: parent.top
-                            anchors.right: parent.right
-                            anchors.bottom: documentHorizontalScrollbar.visible
-                                ? documentHorizontalScrollbar.top : parent.bottom
-                            width: 14
-                            orientation: Qt.Vertical
-                            policy: ScrollBar.AlwaysOn
-                            visible: root.classicDesktopSurface
-                                     && root.classicVerticalScrollbarVisible
-                            size: Math.min(1, document.height /
-                                           Math.max(1, document.contentHeight))
-                            position: document.scrollY /
-                                      Math.max(1, document.contentHeight)
-                            Accessible.name: qsTr("Vertical Scroll Bar")
-                            onPositionChanged: if (pressed)
-                                document.scrollY = position * document.contentHeight
-                        }
-                        ScrollBar {
                             id: documentHorizontalScrollbar
                             objectName: "classicDocumentHorizontalScrollbar"
                             anchors.left: document.left
-                            anchors.right: documentVerticalScrollbar.visible
-                                ? documentVerticalScrollbar.left : parent.right
+                            anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: 14
                             orientation: Qt.Horizontal
@@ -1875,6 +1854,29 @@ LmApplicationWindow {
                             Accessible.name: text
                         }
                     }
+                }
+                // Writer's left-ruler layout reserves one right gutter for
+                // the full height of the ruler and edit area.
+                ScrollBar {
+                    id: documentVerticalScrollbar
+                    objectName: "classicDocumentVerticalScrollbar"
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: documentHorizontalScrollbar.visible
+                        ? documentHorizontalScrollbar.height : 0
+                    width: 14
+                    orientation: Qt.Vertical
+                    policy: ScrollBar.AlwaysOn
+                    visible: root.classicDesktopSurface
+                             && root.classicVerticalScrollbarVisible
+                    size: Math.min(1, document.height /
+                                   Math.max(1, document.contentHeight))
+                    position: document.scrollY /
+                              Math.max(1, document.contentHeight)
+                    Accessible.name: qsTr("Vertical Scroll Bar")
+                    onPositionChanged: if (pressed)
+                        document.scrollY = position * document.contentHeight
                 }
             }
             LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.classicSidebarVisible && root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }

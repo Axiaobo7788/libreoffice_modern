@@ -249,6 +249,17 @@ private slots:
     QVERIFY(!session->horizontalRulerUnit().isEmpty());
     auto *ruler = window->findChild<QQuickItem *>("classicHorizontalRuler");
     QVERIFY(ruler);
+    auto *verticalScrollbar = window->findChild<QQuickItem *>(
+        "classicDocumentVerticalScrollbar");
+    QVERIFY(verticalScrollbar && verticalScrollbar->isVisible());
+    // The vertical scrollbar starts beside the ruler and shares the same
+    // right-hand allocation throughout the Writer viewport.
+    const auto sceneBounds = [](const QQuickItem *item) {
+      return item->mapRectToScene(item->boundingRect());
+    };
+    QTRY_COMPARE(sceneBounds(verticalScrollbar).top(), sceneBounds(ruler).top());
+    QTRY_COMPARE(sceneBounds(ruler).right(), sceneBounds(view).right());
+    QTRY_COMPARE(sceneBounds(view).right(), sceneBounds(verticalScrollbar).left());
     QTRY_VERIFY_WITH_TIMEOUT(ruler->property("tickCount").toInt() > 0, 5000);
     auto *rulerTicks =
         ruler->findChild<QObject *>("classicHorizontalRulerTickRepeater");
