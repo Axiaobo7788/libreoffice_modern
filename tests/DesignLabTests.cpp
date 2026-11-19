@@ -696,10 +696,14 @@ private slots:
     window->setProperty("inspectorOpen", false);
     window->setProperty("classicSidebarVisible", true);
     window->setProperty("developmentToolsVisible", false);
+    const auto scrollbarVisible =
+        window->property("classicVerticalScrollbarVisible");
+    window->setProperty("classicVerticalScrollbarVisible", true);
     auto cleanup = qScopeGuard([&] {
       window->setProperty("inspectorOpen", false);
       window->setProperty("classicSidebarVisible", true);
       window->setProperty("developmentToolsVisible", true);
+      window->setProperty("classicVerticalScrollbarVisible", scrollbarVisible);
       configure(0, 0, false, false, "en");
       window->resize(1280, 800);
     });
@@ -707,6 +711,7 @@ private slots:
     auto *rail = findItem("classicSidebarRail");
     auto *canvas = findItem("documentCanvas");
     auto *ruler = findItem("classicHorizontalRuler");
+    auto *scrollBar = findItem("classicDocumentVerticalScrollbar");
     auto *properties = findItem("classicSidebarRail-PropertyDeck");
     auto *styles = findItem("classicSidebarRail-StyleListDeck");
     auto *gallery = findItem("classicSidebarRail-GalleryDeck");
@@ -718,15 +723,18 @@ private slots:
     auto *accessibility = findItem("classicSidebarRail-A11yCheckDeck");
     auto *find = findItem("classicSidebarRail-FindDeck");
     auto *settings = findItem("classicSidebarRail-Menu");
-    QVERIFY(rail && canvas && ruler && properties && styles && gallery && navigator &&
-            page && inspector && changes && comments && accessibility && find && settings);
+    QVERIFY(rail && canvas && ruler && scrollBar && properties && styles &&
+            gallery && navigator && page && inspector && changes && comments &&
+            accessibility && find && settings);
     QTRY_VERIFY(rail->isVisible());
     QTRY_VERIFY(ruler->isVisible());
     // Density updates the preferred width before RowLayout is polished.
     QTRY_COMPARE(rail->width(), 38.);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
     QTRY_COMPARE(canvas->width(), 1242.);
-    QTRY_COMPARE(ruler->width(), 1242.);
+    QTRY_VERIFY(scrollBar->isVisible());
+    QTRY_COMPARE(scrollBar->width(), 14.);
+    QTRY_COMPARE(ruler->width(), 1228.);
     QTRY_COMPARE(ruler->height(), 26.);
     QVERIFY(!ruler->property("stateAvailable").toBool());
     auto *rulerAccessible = QAccessible::queryAccessibleInterface(ruler);
@@ -762,7 +770,7 @@ private slots:
     QVERIFY(sidebar && sidebar->isVisible());
     QCOMPARE(sidebar->property("deck").toInt(), 1);
     QTRY_COMPARE(canvas->width(), 982.);
-    QTRY_COMPARE(ruler->width(), 982.);
+    QTRY_COMPARE(ruler->width(), 968.);
     QTRY_COMPARE(sidebar->mapToScene(QPointF()).x(), 982.);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 1242.);
     auto *titleBar = findItem("classicSidebarTitleBar");
@@ -925,7 +933,7 @@ private slots:
     QCOMPARE(window->property("desktopSidebarAvailable").toBool(), true);
     QTRY_COMPARE(rail->mapToScene(QPointF()).x(), 986.);
     QTRY_COMPARE(canvas->width(), 986.);
-    QTRY_COMPARE(ruler->width(), 986.);
+    QTRY_COMPARE(ruler->width(), 972.);
     capture("classic-sidebar-collapsed-1024");
 
     pressRenderedButton(styles);
@@ -16170,6 +16178,8 @@ private slots:
       QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
     };
     const auto select = [&](const QString &text) {
+      // Opening the document completes before the native text context arrives.
+      QTRY_VERIFY_WITH_TIMEOUT(session->findAvailable(), 10000);
       const auto count = found.size();
       QVERIFY(session->findLiteral(text, false, true,
                                    session->documentEpoch()));
