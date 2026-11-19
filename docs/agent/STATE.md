@@ -15,18 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
-REMAINDER_AUDIT_SOURCE: `a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
+CURRENT_CHECKPOINT_SOURCE: `7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
+REMAINDER_AUDIT_SOURCE: `7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style, F11, Styles actions and compact controls machine-verified; default allocation PARTIAL)`
-NEXT_READY: `Measure the Compact Styles row's usable content minimum and evaluate a Styles-only splitter limit. The same 1280×864 controlled Writer scene reached 211 logical px with pinned KF6 and 260 with Qt. Preserve first-open and remembered width, visible actions, hit targets and focus as separate assertions.`
-VALIDATION_STATUS: `Compact Styles 操作钮生产前后对照、固定画布拖动；Wayland DPR1／offscreen DPR2 各 2/2，相关 Design Lab 各 9/9，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `91a2c1caab51ea07ac04b8a57b82b9bfa109e5fc`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (Compact content-led splitter floor and Ctrl+F5 machine-verified; first-open allocation PARTIAL)`
+NEXT_READY: `Connect Writer View > Navigator and F5 to an owned modeless Navigator window using the existing live page/bookmark component. Pinned KF6 verifies separate floating and rail presentations; preserve the existing rail deck, tree focus, return to Writer and document lifecycle.`
+VALIDATION_STATUS: `Compact 下限及 Ctrl+F5 各有真实生产输入和受控 ODT；Wayland DPR1／offscreen DPR2 各 2/2，相关 Design Lab 各 11/11，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `5801a493d2da4e39ff06da7d4b7fa2c715b1a61e`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`a44dd4c1c1c037d5b7215eb60c07f81bd5f1103a`
+最新验证应用 source：`7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-compact-controls-verification.json`。
+最新验证记录：`.local/styles-splitter-content/sidebar-shortcut-verification.json`。
+同目录 `verification.json` 保留 `de19fdb` 的分隔器下限验证，`official-navigator-routes` 保留原生入口对照。
+此前 Compact 按钮记录保留在 `.local/classic-vertical-ruler-preflight/styles-reveal/styles-compact-controls-verification.json`。
 本地化和禁用态验证保留在同目录 `styles-actions-palette-verification.json`。
 菜单首个闭环仍在同目录 `styles-actions-verification.json`，含只读生产验证。
 F11 的独立记录保留在同目录 `f11-verification.json`。
@@ -214,7 +216,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   `styles-splitter-minimum-comparison.json` 和 `styles-compact-controls-comparison.json`。
   首次 DPR2 保留 Qt 销毁期 incubation warning。`3aac1db` 在同一个样式工作流退出前验证待创建项为零；
   两档重新执行均通过相关 9 项，本次未再出现该警告。通用 QML teardown 警告与完整并行矩阵仍未闭合。
-  剩余客观工作是 Styles 内容最小分配与首次打开／记忆宽度。模板导入和 Save As 仍按各自恢复条件处理，完整 Classic 视觉仍等待验收。
+  `de19fdb` 以实测 228 px 控件行和两侧 12 px 边距为 Compact Styles 的拖动下限。同文档 Qt 实测为 252 px；
+  强制 211 px 时按钮越界 29 px，负证据保留。首次 Qt 展开仍为 260 px，其他 deck 保持原限，重开记住用户宽度。
+- 固定 KF6 与 `7caa8ca` 的生产窗口均验证 Ctrl+F5 隐藏整个 Sidebar 并归还正文焦点，再按恢复已展开的面板与宽度。
+  Qt View 菜单显示快捷键，F11 与 Ctrl+F5 各有独立入口。原生产观察在 AT-SPI 应用树未读到 View popup，截图仍确认显示，
+  后续真实按键与 Qt 菜单测试留档。受控 ODT 字节一致。
+- 原版 View > Navigator 与 F5 均打开独立、可关闭的浮动窗口，实际聚焦内容树。点侧轨则展开 dock，F5 的浮动窗口可与 dock
+  同时显示。Qt View 菜单目前复用 dock 且缺 F5，下一项验证独立窗口与文档生命周期。模板导入和 Save As 仍按各自恢复条件处理。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
@@ -230,7 +238,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `91a2c1caab51ea07ac04b8a57b82b9bfa109e5fc` |
+| origin/main | `5801a493d2da4e39ff06da7d4b7fa2c715b1a61e` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

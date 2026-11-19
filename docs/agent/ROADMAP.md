@@ -263,6 +263,7 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 `ca806bb`、`7e13a3c` 与 `133b4a7` 验证 Styles 首开定位、F11 隐藏及重开、焦点与侧栏高度变化。
 `67ff6a1` 恢复 Styles actions 菜单的真实新建与更新。模板载入因原生 Undo 未恢复导入样式继续 PARKED。
 `a8d72b1` 闭合菜单的简体中文与禁用态。`a44dd4c` 修复 Compact 按钮越过侧栏边界，最小和首次展开宽度继续 PARTIAL。
+`de19fdb` 让 Compact Styles 拖动下限由控件内容决定，`7caa8ca` 接通官方 Ctrl+F5。首次展开宽度和浮动 Navigator 继续 PARTIAL。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

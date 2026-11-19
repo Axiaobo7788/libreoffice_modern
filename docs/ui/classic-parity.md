@@ -4654,6 +4654,19 @@ The first DPR2 group emitted the historical pending-incubation warning at engine
 The related DPR1 and DPR2 groups each then passed nine cases without this warning. The
 original log remains in the evidence index, and the general teardown issue remains open.
 
+`de19fdb` uses the Compact Styles action row's 228 px preferred width plus both 12 px margins
+as the splitter floor. The real Qt pointer can reach 252 logical px with 30×30 family targets,
+working actions, focus, and a remembered width after hiding and reopening. A forced 211 px
+probe overran the Qt pane by 29 px. The independent KF6 width and Qt first-open width remain
+separate measurements. See `.local/styles-splitter-content/verification.json`.
+
+With `7caa8ca`, Ctrl+F5 invokes the existing View > Sidebar action and restores the editor on
+hide. Linux private production evidence confirms that the expanded deck and width return on
+the next invocation. The View menu renders the accelerator. Bare F5 and View > Navigator in
+the pinned reference open a separate floating Navigator and focus the contents tree, including
+when the rail's Navigator is already open. That independent window remains a Classic gap.
+[Pinned Writer accelerator table](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Accelerators.xcu#L6455-L6465).
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
