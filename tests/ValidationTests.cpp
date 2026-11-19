@@ -418,6 +418,67 @@ private slots:
     screenshot("document-phone");
     window->resize(1280, 820);
   }
+  void classicSidebarResize() {
+    auto *sidebar = visualItem("classicSidebar");
+    QVERIFY(sidebar);
+    const auto inspectorOpen = window->property("inspectorOpen");
+    const auto savedWidth = window->property("classicSidebarDeckWidth");
+    const auto oldDeck = sidebar->property("deck");
+    const auto locale = uiLanguage->locale();
+    auto restore = qScopeGuard([&] {
+      window->setProperty("inspectorOpen", inspectorOpen);
+      sidebar->setProperty("deck", oldDeck);
+      if (savedWidth.isValid())
+        window->setProperty("classicSidebarDeckWidth", savedWidth);
+      uiLanguage->setLocale(locale);
+    });
+    window->setProperty("inspectorOpen", false);
+    QQuickItem *styles = nullptr;
+    QTRY_VERIFY((styles = visualItem("classicSidebarRail-StyleListDeck")));
+    QTRY_VERIFY(styles->isVisible() && !sidebar->isVisible());
+    clickItem(styles);
+    QTRY_VERIFY(sidebar->isVisible() && sidebar->width() > 0);
+    const auto sidebarWidth = sidebar->width();
+    const auto documentWidth = view->width();
+    const auto zoom = view->zoom();
+    const auto dragDivider = [&](int distance) {
+      const auto seam =
+          sidebar->mapToScene({2, sidebar->height() / 3}).toPoint();
+      const auto target = seam + QPoint(distance, 0);
+      QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, seam);
+      QTest::mouseMove(window, target);
+      QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, target);
+    };
+    dragDivider(-96);
+    QTRY_COMPARE(sidebar->width(), sidebarWidth + 96);
+    QTRY_COMPARE(view->width(), documentWidth - 96);
+    QCOMPARE(view->zoom(), zoom);
+    clickItem(styles);
+    QTRY_VERIFY(!sidebar->isVisible());
+    clickItem(styles);
+    QTRY_VERIFY(sidebar->isVisible());
+    QTRY_COMPARE(sidebar->width(), sidebarWidth + 96);
+    auto *handle = visualItem("classicSidebarResizeHandle", sidebar);
+    QVERIFY(handle && handle->isVisible());
+    auto *splitter = QAccessible::queryAccessibleInterface(handle);
+    QVERIFY(splitter);
+    QCOMPARE(splitter->role(), QAccessible::Splitter);
+    QCOMPARE(splitter->text(QAccessible::Name), QString("Resize Sidebar"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(splitter->text(QAccessible::Name),
+                 QString::fromUtf8("调整侧边栏宽度"));
+    QVERIFY(uiLanguage->setLocale(locale));
+    dragDivider(200);
+    QTRY_COMPARE(sidebar->width(), sidebarWidth);
+    QTRY_COMPARE(view->width(), documentWidth);
+    auto *canvas = visualItem("documentCanvas");
+    QVERIFY(canvas);
+    const auto sidebarLeft = sidebar->mapToScene({}).x();
+    dragDivider(10 - qRound(sidebarLeft));
+    QTRY_COMPARE(canvas->width(), qreal(window->minimumWidth()));
+    QCOMPARE(view->zoom(), zoom);
+    QVERIFY(!session->dirty());
+  }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);

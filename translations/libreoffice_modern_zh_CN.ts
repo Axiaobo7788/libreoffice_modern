@@ -1932,6 +1932,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmClassicSidebar</name>
     <message>
+        <source>Resize Sidebar</source>
+        <translation>调整侧边栏宽度</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicSidebar.qml" line="41"/>
         <source>Paragraph Styles</source>
         <translation>段落样式</translation>

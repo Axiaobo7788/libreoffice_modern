@@ -8,6 +8,8 @@ Rectangle {
     objectName: "classicSidebar"
     property int deck: 0
     property string styleFamily: "Paragraph"
+    property bool resizeEnabled: false
+    signal widthRequested(real requestedWidth)
     signal collapseRequested()
     signal commentNavigationRequested(string commentId)
     signal commentDeletionRequested(string commentId)
@@ -564,6 +566,43 @@ Rectangle {
                 }
             }
         }
+        }
+    }
+
+    MouseArea {
+        id: resizeHandle
+        objectName: "classicSidebarResizeHandle"
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 6
+        z: 1
+        visible: root.resizeEnabled
+        hoverEnabled: true
+        cursorShape: Qt.SizeHorCursor
+        preventStealing: true
+        Accessible.role: Accessible.Splitter
+        Accessible.name: qsTr("Resize Sidebar")
+
+        property real initialPointerX: 0
+        property real initialWidth: 0
+        onPressed: function(event) {
+            initialPointerX = mapToItem(null, event.x, event.y).x
+            initialWidth = root.width
+        }
+        onPositionChanged: function(event) {
+            if (pressed) {
+                const pointerX = mapToItem(null, event.x, event.y).x
+                root.widthRequested(initialWidth + initialPointerX - pointerX)
+            }
+        }
+        Rectangle {
+            width: 1
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            visible: resizeHandle.containsMouse || resizeHandle.pressed
+            color: LmTheme.accent
         }
     }
 }

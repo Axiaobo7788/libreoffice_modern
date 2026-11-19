@@ -38,6 +38,9 @@ LmApplicationWindow {
     property int visibilityBeforeFullScreen: Window.Windowed
     property alias designScenario: design.scenario
     property bool inspectorOpen: false
+    property int classicSidebarDeckWidth: LmTheme.panelWidth
+    readonly property int classicSidebarDeckLimit: Math.max(LmTheme.panelWidth,
+        Math.floor(width - sidebarRail.implicitWidth - minimumWidth))
     // Writer's .uno:Sidebar controls the complete Sidebar child window.
     // Keep that visibility separate from whether its current deck is expanded:
     // the default Classic surface shows the collapsed rail.
@@ -1879,7 +1882,34 @@ LmApplicationWindow {
                         document.scrollY = position * document.contentHeight
                 }
             }
-            LmClassicSidebar { id: desktopSidebar; Layout.preferredWidth: LmTheme.panelWidth; Layout.fillHeight: true; visible: root.classicSidebarVisible && root.inspectorOpen && root.desktopSidebarAvailable && !root.classicFullScreen; onCollapseRequested: function() { root.inspectorOpen = false; Qt.callLater(sidebarRail.focusCurrentDeckButton) }; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } }
+            LmClassicSidebar {
+                id: desktopSidebar
+                Layout.preferredWidth: root.classicDesktopSurface
+                    ? Math.min(root.classicSidebarDeckWidth, root.classicSidebarDeckLimit)
+                    : LmTheme.panelWidth
+                Layout.fillHeight: true
+                visible: root.classicSidebarVisible && root.inspectorOpen
+                         && root.desktopSidebarAvailable && !root.classicFullScreen
+                resizeEnabled: root.classicDesktopSurface
+                onWidthRequested: function(requestedWidth) {
+                    root.classicSidebarDeckWidth = Math.round(Math.max(LmTheme.panelWidth,
+                        Math.min(root.classicSidebarDeckLimit, requestedWidth)))
+                }
+                onCollapseRequested: {
+                    root.inspectorOpen = false
+                    Qt.callLater(sidebarRail.focusCurrentDeckButton)
+                }
+                onFormattingCompleted: document.forceActiveFocus()
+                onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }
+                onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }
+                onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }
+                onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }
+                onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }
+                onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }
+                onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }
+                onParagraphStyleCreationRequested: root.requestParagraphStyleCreation()
+                onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) }
+            }
             LmClassicSidebarRail {
                 id: sidebarRail
                 color: root.classicFrameFace
