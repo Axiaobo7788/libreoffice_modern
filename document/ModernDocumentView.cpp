@@ -688,7 +688,11 @@ void ModernDocumentView::postKey(QKeyEvent *e, int type) {
     e->ignore();
     return;
   }
-  auto codes = e->text().toUcs4();
+  const auto codes = e->text().toUcs4();
+  // Qt's Escape text can contain U+001B. Send it as a control key so
+  // Writer can cancel the current action without creating a text edit intent.
+  const int character = e->key() == Qt::Key_Escape || codes.isEmpty()
+                            ? 0 : int(codes.front());
   quint64 navigationTicket = 0;
   if (type == LOK_KEYEVENT_KEYINPUT) {
     m_navigationRevealTicket = 0;
@@ -699,7 +703,7 @@ void ModernDocumentView::postKey(QKeyEvent *e, int type) {
       navigationTicket = m_navigationRevealTicket = m_nextNavigationTicket;
     }
   }
-  m_session->key(type, codes.isEmpty() ? 0 : int(codes[0]),
+  m_session->key(type, character,
                  keycode(e->key()) | modifiers(e->modifiers()), navigationTicket);
   e->accept();
 }

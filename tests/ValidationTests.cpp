@@ -834,6 +834,39 @@ private slots:
     QCOMPARE(session->dirtyStateUnknown(), unknown);
     QCOMPARE(commands->get("edit.undo")->enabled, undo);
   }
+  void escapeControlTextPreservesSaveState() {
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY(session->ready() && !session->dirty());
+    view->forceActiveFocus();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus());
+    const auto epoch = session->documentEpoch();
+    const auto cancel = [&] {
+      // Some Qt platform backends supply a U+001B text payload with Escape.
+      const QString escapeText(QChar(0x001b));
+      QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier,
+                      escapeText);
+      QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier,
+                        escapeText);
+      QCoreApplication::sendEvent(view, &press);
+      QCoreApplication::sendEvent(view, &release);
+    };
+    const bool undoBefore = commands->get("edit.undo")->enabled;
+    cancel();
+    QVERIFY(!session->dirty());
+    QVERIFY(!session->dirtyStateUnknown());
+    QCOMPARE(commands->get("edit.undo")->enabled, undoBefore);
+
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    cancel();
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(commands->get("edit.undo")->enabled);
+    QCOMPARE(session->documentEpoch(), epoch);
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY(session->ready() && !session->dirty());
+  }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);
