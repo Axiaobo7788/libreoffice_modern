@@ -2763,6 +2763,23 @@ exact-source evidence：`.local/styles-splitter-content/close-keyboard-strong-85
 保留了初次补跑的失败且应用源码一致。
 原版关闭后可见 Open File、Writer Document 和 Recent Documents，Qt 空白工作区下一步补上已有操作的可见入口。
 
+### Classic Writer start workspace（2026-11-19）
+
+产品 source `6a1596d383c1b12119ddaa3c2b82847390eddf89`。官方 [25.8.3.2 Start Center UI](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/startcenter.ui)
+和同机 KF6 生产截图都在最后一份文档关闭后提供 Open File、Writer Document 和 Recent Documents。
+Qt 工作区复用现有文件选择器、typed New 和真实最近文档。它显示失效条目但拒绝启动，
+折起编辑工具栏、侧栏、标尺和状态栏，重开时按原窗口设置恢复。英文与简体中文使用 Qt 目录，
+简中标签采自[同版本上游 locale](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/sfx2/messages.po#L4704-L4737)。
+
+私有生产走查从 Ctrl+W 到键盘打开／取消选择器、鼠标重开原文件和选择另一受控文件，文件字节一致。
+两档 DPR 验证了键盘新建、无效最近项、焦点与 Accessible 名称。相关注册 **9/9**，
+Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编辑控件、平台标签混合语言
+和已知 Save As 选择器失败。`6a1596d` 还验证了关闭完成时已打开的 File 菜单不失焦。
+完整注册回归及 native Fcitx 本源 NOT RUN。
+证据：`.local/styles-splitter-content/last-close-ready-work/verification.json`。
+
+范围限桌面 Writer。完整应用启动器、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
+
 ### Classic File > Exit workflow — bounded v1（2026-10-22）
 
 产品 source `aaf9a858670abbeeff369230f0b2e84b8022f2a8` 将官方 File 菜单 order 34 的 `.uno:Quit`
