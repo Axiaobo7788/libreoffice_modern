@@ -1754,6 +1754,14 @@ private slots:
     window->setProperty("inspectorOpen", false);
     window->setProperty("classicSidebarVisible", true);
     window->setProperty("developmentToolsVisible", false);
+    if (!session->ready()) {
+      const auto fixture =
+          QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+      session->open(fixture);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                  session->documentUrl() == fixture,
+                              20000);
+    }
     const auto epochBefore = session->documentEpoch();
     const bool dirtyBefore = session->dirty();
     auto cleanup = qScopeGuard([&] {
@@ -4677,6 +4685,15 @@ private slots:
     window->setProperty("scaleMode", false);
     window->setProperty("designMode", false);
     window->setProperty("developmentToolsVisible", false);
+    const auto owned = temporary.path() + "/compact toolbar geometry.odt";
+    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("formatting validation.odt");
+    QVERIFY(QFile::copy(source, owned));
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                             20000);
+    QVERIFY2(session->ready(), qPrintable(session->error()));
     auto *chrome = findItem("classicChrome");
     QVERIFY(chrome);
     auto *menubar = findItem("classicMenubar", chrome);
@@ -4742,15 +4759,6 @@ private slots:
     QCOMPARE(font->width(), 214.0);
     QCOMPARE(size->width(), 89.0);
 
-    const auto owned = temporary.path() + "/compact toolbar geometry.odt";
-    const auto source = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
-                            .dir()
-                            .filePath("formatting validation.odt");
-    QVERIFY(QFile::copy(source, owned));
-    session->open(QUrl::fromLocalFile(owned));
-    QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
-                             20000);
-    QVERIFY2(session->ready(), qPrintable(session->error()));
     QTRY_VERIFY(style->isEnabled() && font->isEnabled() && size->isEnabled());
     QTRY_VERIFY(!style->property("editText").toString().isEmpty());
     QTRY_COMPARE(font->property("editText").toString(),
