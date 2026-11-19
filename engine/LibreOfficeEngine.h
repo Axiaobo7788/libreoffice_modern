@@ -256,7 +256,8 @@ public:
                    quint64 epoch, quint64 ticket);
   void insertImage(const QString &path, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent);
-  void replaceImage(const QByteArray &png, const QString &graphicId,
+  void replaceImage(const QByteArray &bytes, const QByteArray &format,
+                    const QString &graphicId,
                     quint64 graphicGeneration, quint64 epoch,
                     quint64 intent);
   void insertDocument(const QString &path, const QString &sourceName,

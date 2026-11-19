@@ -4650,8 +4650,7 @@ LmApplicationWindow {
         title: replacementMode ? qsTr("Replace Image")
                                : qsTr("Insert Image")
         fileMode: FileDialog.OpenFile
-        nameFilters: replacementMode ? [qsTr("PNG images (*.png)")]
-                                     : [qsTr("Images (*.png *.jpg *.jpeg)")]
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg)")]
         onAccepted: {
             if (replacementMode)
                 documentSession.replaceImage(selectedFile, requestEpoch,

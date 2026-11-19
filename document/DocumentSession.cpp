@@ -5999,7 +5999,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         m_pendingImageReplacementIntent =
             m_pendingImageReplacementGraphicGeneration = 0;
         m_pendingImageReplacementGraphicId.clear();
-        m_imageReplacementError = m_error = problem;
+        const auto message = QCoreApplication::translate(
+            "ImageInsertion", problem.toUtf8().constData());
+        m_imageReplacementError = m_error = message;
         m_imageReplacementBlocked = problem.startsWith("Malformed") ||
             problem.contains("timed out") ||
             problem.contains("did not confirm") ||
@@ -6010,7 +6012,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
         }
         emit changed();
         emit imageReplacementFinished(epoch, generation, id,
-                                      replaced && problem.isEmpty(), problem);
+                                      replaced && problem.isEmpty(), message);
       });
   connect(m_engine, &LibreOfficeEngine::tableStructureRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
@@ -12294,17 +12296,20 @@ bool DocumentSession::replaceImage(
     return reject(
         "Image replacement requires the current writable image selection; choose it again");
   const QFileInfo file(url.toLocalFile());
+  const auto format = embeddedImageFormat(file.suffix());
+  const auto invalidImage = [&] {
+    return reject(QCoreApplication::translate("ImageInsertion", invalidEmbeddedImage));
+  };
   if (url.isEmpty() || !url.isLocalFile() || !file.isAbsolute() ||
       !file.isFile() || !file.isReadable() || file.size() < 1 ||
-      file.size() > 16 * 1024 * 1024 ||
-      file.suffix().compare("png", Qt::CaseInsensitive))
-    return reject("Choose a local PNG within the 16 MiB file budget");
+      file.size() > embeddedImageFileLimit || format.isEmpty())
+    return invalidImage();
   QFile source(file.absoluteFilePath());
   if (!source.open(QIODevice::ReadOnly))
-    return reject("The replacement PNG could not be read");
-  const QByteArray png = source.readAll();
-  if (png.size() != file.size())
-    return reject("The replacement PNG changed while reading");
+    return invalidImage();
+  const auto bytes = source.read(embeddedImageFileLimit + 1);
+  if (bytes.size() != file.size() || bytes.size() > embeddedImageFileLimit)
+    return invalidImage();
   const auto epoch = m_epoch;
   const auto generation = m_graphicGeneration;
   const auto id = m_writerGraphicId;
@@ -12338,8 +12343,8 @@ bool DocumentSession::replaceImage(
   m_imageReplacementDeadline->start(16000);
   QMetaObject::invokeMethod(
       m_engine,
-      [this, png, id, generation, epoch, intent] {
-        m_engine->replaceImage(png, id, generation, epoch, intent);
+      [this, bytes, format, id, generation, epoch, intent] {
+        m_engine->replaceImage(bytes, format, id, generation, epoch, intent);
       });
   return true;
 }

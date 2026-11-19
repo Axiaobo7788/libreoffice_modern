@@ -52,6 +52,34 @@
 #include <filesystem>
 namespace lm {
 namespace {
+QByteArray readEmbeddedImage(const QString &path, const QByteArray &format) {
+  QFile source(path);
+  const QFileInfo file(source);
+  if (format.isEmpty() || !file.isAbsolute() || !file.isFile() ||
+      !file.isReadable() || file.size() < 1 ||
+      file.size() > embeddedImageFileLimit || !source.open(QIODevice::ReadOnly)) {
+    return {};
+  }
+  const auto bytes = source.read(embeddedImageFileLimit + 1);
+  source.close();
+  QBuffer buffer;
+  buffer.setData(bytes);
+  buffer.open(QIODevice::ReadOnly);
+  QImageReader reader(&buffer, format);
+  reader.setAutoDetectImageFormat(false);
+  if (bytes.size() != file.size() || bytes.size() > embeddedImageFileLimit ||
+      !reader.canRead()) {
+    return {};
+  }
+  const auto size = reader.size();
+  constexpr qint64 maximumPixels = (64 * 1024 * 1024) / 8;
+  if (size.isEmpty() || qint64(size.width()) * size.height() > maximumPixels ||
+      reader.read().isNull()) {
+    return {};
+  }
+  return bytes;
+}
+
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
 constexpr qsizetype MaximumRulerStateBytes = 64 * 1024;
 
@@ -11456,35 +11484,13 @@ void LibreOfficeWorker::insertImage(const QString &path, const QString &expected
     reject(QString::fromLatin1(embeddedImagePending));
     return;
   }
-  QFile source(path);
-  const QFileInfo file(source);
-  const auto format = embeddedImageFormat(file.suffix());
-  if (format.isEmpty() || !file.isAbsolute() || !file.isFile() ||
-      !file.isReadable() || file.size() < 1 ||
-      file.size() > embeddedImageFileLimit || !source.open(QIODevice::ReadOnly)) {
+  const auto format = embeddedImageFormat(QFileInfo(path).suffix());
+  const auto bytes = readEmbeddedImage(path, format);
+  if (bytes.isEmpty()) {
     reject(QString::fromLatin1(invalidEmbeddedImage));
     return;
   }
-  const auto bytes = source.read(embeddedImageFileLimit + 1);
-  source.close();
-  QBuffer buffer;
-  buffer.setData(bytes);
-  buffer.open(QIODevice::ReadOnly);
-  QImageReader reader(&buffer, format);
-  reader.setAutoDetectImageFormat(false);
-  if (bytes.size() != file.size() || bytes.size() > embeddedImageFileLimit ||
-      !reader.canRead()) {
-    reject(QString::fromLatin1(invalidEmbeddedImage));
-    return;
-  }
-  const auto size = reader.size();
-  constexpr qint64 maximumPixels = (64 * 1024 * 1024) / 8;
-  if (size.isEmpty() || qint64(size.width()) * size.height() > maximumPixels ||
-      reader.read().isNull()) {
-    reject(QString::fromLatin1(invalidEmbeddedImage));
-    return;
-  }
-  const auto suffix = format == "png" ? QStringLiteral(".png") : QStringLiteral(".jpg");
+  const auto suffix = QStringLiteral(".") + QString::fromLatin1(format);
   auto snapshot = std::make_unique<QTemporaryFile>(
       QDir(m_config.profile).filePath(QStringLiteral("insert-image-XXXXXX") + suffix));
   if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
@@ -11533,27 +11539,10 @@ void LibreOfficeWorker::replaceImage(const QString &path,
     reject("Image replacement requires a verified writable document");
     return;
   }
-  QFile source(path);
-  const QFileInfo info(source);
-  if (!info.isAbsolute() || !info.isFile() || !info.isReadable() ||
-      info.suffix().compare("png", Qt::CaseInsensitive) ||
-      info.size() < 1 || info.size() > 16 * 1024 * 1024 ||
-      !source.open(QIODevice::ReadOnly)) {
-    reject("Choose a readable PNG within the 16 MiB file budget");
-    return;
-  }
-  const QByteArray bytes = source.readAll();
-  source.close();
-  QBuffer imageBuffer;
-  imageBuffer.setData(bytes);
-  imageBuffer.open(QIODevice::ReadOnly);
-  QImageReader reader(&imageBuffer, "png");
-  const auto size = reader.size();
-  if (bytes.size() != info.size() || reader.format() != "png" ||
-      !size.isValid() || size.width() < 1 || size.height() < 1 ||
-      qint64(size.width()) * size.height() * 8 > 64 * 1024 * 1024 ||
-      reader.read().isNull()) {
-    reject("Choose a valid PNG within the 64 MiB decoded image budget");
+  const auto format = embeddedImageFormat(QFileInfo(path).suffix());
+  const auto bytes = readEmbeddedImage(path, format);
+  if (bytes.isEmpty()) {
+    reject(QString::fromLatin1(invalidEmbeddedImage));
     return;
   }
   const int undoBefore = historyCount(false);
@@ -11563,10 +11552,11 @@ void LibreOfficeWorker::replaceImage(const QString &path,
     return;
   }
   auto snapshot = std::make_unique<QTemporaryFile>(
-      QDir(m_config.profile).filePath("replace-image-XXXXXX.png"));
+      QDir(m_config.profile).filePath(
+          QStringLiteral("replace-image-XXXXXX.") + QString::fromLatin1(format)));
   if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
       !snapshot->flush()) {
-    reject("Image replacement could not create its private source snapshot");
+    reject(QString::fromLatin1(embeddedImageSnapshotFailed));
     return;
   }
   snapshot->close();

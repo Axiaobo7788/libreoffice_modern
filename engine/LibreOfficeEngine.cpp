@@ -2,6 +2,7 @@
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
 #include "BookmarkActions.h"
+#include "ImageActions.h"
 #include "SectionActions.h"
 #include "writer/formatting/ParagraphIndentState.h"
 #include "writer/formatting/CharacterFormatState.h"
@@ -1877,7 +1878,8 @@ void LibreOfficeEngine::insertImage(const QString &path, const QString &expected
   send(Message::InsertImage, {{"path", path}, {"text", expectedText}, {"cursor", cursor},
                              {"intent", QVariant::fromValue(intent)}});
 }
-void LibreOfficeEngine::replaceImage(const QByteArray &png,
+void LibreOfficeEngine::replaceImage(const QByteArray &bytes,
+                                     const QByteArray &format,
                                      const QString &graphicId,
                                      quint64 graphicGeneration,
                                      quint64 epoch, quint64 intent) {
@@ -1890,22 +1892,24 @@ void LibreOfficeEngine::replaceImage(const QByteArray &png,
         "The document changed before image replacement");
     return;
   }
-  if (!m_profile || png.isEmpty() || png.size() > 16 * 1024 * 1024) {
+  if (!m_profile || bytes.isEmpty() || bytes.size() > embeddedImageFileLimit ||
+      format.isEmpty() || embeddedImageFormat(QString::fromLatin1(format)) != format) {
     emit editUnchanged(epoch, intent,
                        "Image replacement rejected before mutation");
     emit imageReplacementResult(epoch, intent, graphicGeneration, graphicId,
-                                false, "The replacement PNG is unavailable");
+                                false, QString::fromLatin1(invalidEmbeddedImage));
     return;
   }
   auto snapshot = std::make_unique<QTemporaryFile>(
-      QDir(m_profile->path()).filePath("replace-image-client-XXXXXX.png"));
-  if (!snapshot->open() || snapshot->write(png) != png.size() ||
+      QDir(m_profile->path()).filePath(
+          QStringLiteral("replace-image-client-XXXXXX.") + QString::fromLatin1(format)));
+  if (!snapshot->open() || snapshot->write(bytes) != bytes.size() ||
       !snapshot->flush()) {
     emit editUnchanged(epoch, intent,
                        "Image replacement rejected before mutation");
     emit imageReplacementResult(
         epoch, intent, graphicGeneration, graphicId, false,
-        "Image replacement could not create its private client snapshot");
+        QString::fromLatin1(embeddedImageSnapshotFailed));
     return;
   }
   snapshot->close();

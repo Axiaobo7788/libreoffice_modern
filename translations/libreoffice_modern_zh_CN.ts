@@ -1836,8 +1836,8 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1728"/>
-        <source>Replace the currently selected image with an embedded PNG</source>
-        <translation>用嵌入的 PNG 替换当前选中的图像</translation>
+        <source>Replace the currently selected image with an embedded PNG or JPEG</source>
+        <translation>用嵌入的 PNG 或 JPEG 替换当前选中的图像</translation>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1728"/>
@@ -4570,10 +4570,6 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/Main.qml" line="4213"/>
         <source>Insert Image</source>
         <translation>插入图像</translation>
-    </message>
-    <message>
-        <source>PNG images (*.png)</source>
-        <translation>PNG 图像 (*.png)</translation>
     </message>
     <message>
         <source>Images (*.png *.jpg *.jpeg)</source>
