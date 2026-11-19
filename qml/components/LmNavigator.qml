@@ -7,6 +7,7 @@ Rectangle {
     objectName: "classicNavigator"
 
     property var session: null
+    property bool headerVisible: true
     property int targetPage: 1
     property bool bookmarksExpanded: true
     property double requestEpoch: 0
@@ -21,6 +22,10 @@ Rectangle {
 
     readonly property bool documentReady: session !== null && session.ready
     readonly property var contentRows: buildContentRows()
+
+    function focusContents() {
+        contentTree.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
 
     // Official Writer 25.8.3.2 ContentTypeId order. Bookmarks is the
     // bounded live slice; other categories stay disabled until an
@@ -161,6 +166,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
+            visible: root.headerVisible
             text: qsTranslate("LibreOfficeNavigator", "Navigator")
             color: LmTheme.text
             font.pixelSize: LmTheme.bodySize

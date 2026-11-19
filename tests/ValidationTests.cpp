@@ -625,6 +625,77 @@ private slots:
     QCOMPARE(session->dirty(), wasDirty);
     QCOMPARE(commands->get("edit.undo")->enabled, couldUndo);
   }
+  void classicFloatingNavigatorRoutes() {
+    auto *floating = window->findChild<QQuickWindow *>("classicFloatingNavigator");
+    auto *drawer = visualItem("classicSidebar");
+    auto *navigatorRail = visualItem("classicSidebarRail-NavigatorDeck");
+    QVERIFY(floating && drawer && navigatorRail);
+    QCOMPARE(floating->transientParent(), window);
+    QCOMPARE(floating->modality(), Qt::NonModal);
+    const auto expansion = window->property("inspectorOpen");
+    const auto railVisible = window->property("classicSidebarVisible");
+    const auto deck = drawer->property("deck");
+    auto restore = qScopeGuard([&] {
+      floating->close();
+      window->setProperty("classicSidebarVisible", railVisible);
+      window->setProperty("inspectorOpen", expansion);
+      drawer->setProperty("deck", deck);
+      view->forceActiveFocus();
+    });
+    window->setProperty("classicSidebarVisible", true);
+    window->setProperty("inspectorOpen", false);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus() && navigatorRail->isVisible());
+    const auto epoch = session->documentEpoch();
+    const auto dirty = session->dirty();
+    const auto documentWidth = view->width();
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible() && !drawer->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    const auto contentsFocused = [&] {
+      auto *focused = floating->activeFocusItem();
+      return focused && focused->objectName() == "classicNavigatorContentTree";
+    };
+    QTRY_VERIFY(contentsFocused());
+    QCOMPARE(view->width(), documentWidth);
+    auto *navigator = floating->findChild<QQuickItem *>("classicNavigator");
+    auto *go = floating->findChild<QQuickItem *>("classicNavigatorGoToPage");
+    QVERIFY(navigator && go);
+    QTRY_VERIFY(go->isVisible() && go->isEnabled());
+    const auto targetPage = session->currentPhysicalPage() == 1 ? 2 : 1;
+    QVERIFY(navigator->setProperty("targetPage", targetPage));
+    QTest::mouseClick(floating, Qt::LeftButton, Qt::NoModifier,
+                      go->mapToScene({go->width() / 2, go->height() / 2}).toPoint());
+    QTRY_COMPARE(session->currentPhysicalPage(), targetPage);
+    QTest::keyClick(floating, Qt::Key_F5);
+    QTRY_VERIFY(!floating->isVisible());
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    clickItem(navigatorRail);
+    QTRY_VERIFY(drawer->isVisible() && navigatorRail->hasActiveFocus());
+    QCOMPARE(drawer->property("deck").toInt(), 3);
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible() && contentsFocused());
+    QVERIFY(drawer->isVisible());
+    QTest::keyClick(floating, Qt::Key_F5);
+    QTRY_VERIFY(!floating->isVisible() && drawer->isVisible() && navigatorRail->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->dirty(), dirty);
+
+    const auto replacement = work.path() + "/Navigator replacement.odt";
+    QVERIFY(QFile::copy(document, replacement));
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible());
+    session->open(QUrl::fromLocalFile(replacement), true);
+    QTRY_VERIFY(!floating->isVisible());
+    QTRY_VERIFY(session->ready() && session->documentEpoch() != epoch);
+    QVERIFY(!session->dirty());
+    session->open(QUrl::fromLocalFile(document), true);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
+  }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);

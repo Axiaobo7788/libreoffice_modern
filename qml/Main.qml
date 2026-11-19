@@ -1631,6 +1631,21 @@ LmApplicationWindow {
                 Qt.callLater(document.forceActiveFocus)
         }
     }
+    Shortcut {
+        // The transient Navigator and Writer share the window shortcut scope.
+        sequence: classicChrome.navigatorShortcut
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: classicChrome.navigatorShortcut.length > 0 && floatingNavigator.available
+        onActivated: classicChrome.navigatorRequested()
+    }
+    LmFloatingNavigator {
+        id: floatingNavigator
+        transientParent: root
+        session: documentSession
+        available: root.visible && classicChrome.visible && root.classicDesktopSurface
+            && !root.classicFullScreen && !root.designMode && !root.scaleMode && documentSession.ready
+    }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         Shortcut {
@@ -1668,6 +1683,7 @@ LmApplicationWindow {
                      && !root.classicFullScreen
             recentDocuments: recentDocumentsModel
             sidebarAvailable: root.desktopSidebarAvailable
+            navigatorAvailable: floatingNavigator.available
             sidebarVisible: root.classicSidebarVisible && sidebarAvailable
             statusBarToggleAvailable: true
             statusBarVisible: root.classicStatusBarVisible
@@ -1707,11 +1723,7 @@ LmApplicationWindow {
             onCharacterStyleRequested: function(styleName) {
                 root.applyCharacterStyle(styleName)
             }
-            onNavigatorRequested: {
-                desktopSidebar.deck = 3
-                root.classicSidebarVisible = true
-                root.inspectorOpen = true
-            }
+            onNavigatorRequested: floatingNavigator.toggle(root.activeFocusItem || document)
             onHelpRequested: root.openClassicWriterHelp()
             onAboutRequested: classicAboutDialog.open()
             onCommandPaletteRequested: palette.open()

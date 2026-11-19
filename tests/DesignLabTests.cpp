@@ -2096,8 +2096,7 @@ private slots:
     QTRY_VERIFY(session->bookmarkNavigationAvailable());
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
 
-    // Use the original Writer View > Navigator entry. The Sidebar rail is
-    // verified separately and remains the direct icon entry for the same deck.
+    // The menu opens the modeless tool. The rail owns the docked workflow.
     auto *railButton = findItem("classicSidebarRail-NavigatorDeck");
     QVERIFY(railButton && railButton->isEnabled());
     auto *viewMenu = findItem("classic-menu-2");
@@ -2127,6 +2126,14 @@ private slots:
     menuList->forceActiveFocus();
     QTRY_VERIFY(menuList->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
+    auto *floating = window->findChild<QQuickWindow *>("classicFloatingNavigator");
+    QVERIFY(floating);
+    QTRY_VERIFY(floating->isVisible());
+    QVERIFY(!window->property("inspectorOpen").toBool());
+    QCOMPARE(floating->title(), QString("Navigator"));
+    floating->close();
+    QTRY_VERIFY(!floating->isVisible());
+    pressRenderedButton(railButton);
     QTRY_VERIFY(window->property("inspectorOpen").toBool());
     auto *sidebar = findItem("classicSidebar");
     auto *navigator = findItem("classicNavigator");

@@ -18,6 +18,7 @@ LmFontSelector 1.0 LmFontSelector.qml
 LmColorPicker 1.0 LmColorPicker.qml
 LmClassicColorPicker 1.0 LmClassicColorPicker.qml
 LmNavigator 1.0 LmNavigator.qml
+LmFloatingNavigator 1.0 LmFloatingNavigator.qml
 LmStatusBar 1.0 LmStatusBar.qml
 LmZoomDialog 1.0 LmZoomDialog.qml
 LmPopover 1.0 LmPopover.qml

@@ -1,0 +1,54 @@
+import QtQuick
+
+LmApplicationWindow {
+    id: root
+    objectName: "classicFloatingNavigator"
+    required property var session
+    property bool available: false
+    property Item returnFocus: null
+    readonly property double documentEpoch: session.documentEpoch
+
+    title: qsTranslate("LibreOfficeNavigator", "Navigator")
+    flags: Qt.Tool
+    modality: Qt.NonModal
+    width: 234
+    height: 416
+    minimumWidth: 220
+    minimumHeight: 260
+
+    function toggle(previousFocus) {
+        if (!available)
+            return
+        if (visible) {
+            close()
+            return
+        }
+        returnFocus = previousFocus
+        show()
+        navigator.focusContents()
+    }
+
+    function dismissForContextChange() {
+        returnFocus = null
+        hide()
+    }
+
+    onAvailableChanged: if (!available && visible) dismissForContextChange()
+    onDocumentEpochChanged: if (visible) dismissForContextChange()
+    onClosing: {
+        const previous = returnFocus
+        returnFocus = null
+        if (active && previous)
+            Qt.callLater(function() {
+                if (previous && previous.visible && previous.enabled)
+                    previous.forceActiveFocus(Qt.ShortcutFocusReason)
+            })
+    }
+
+    LmNavigator {
+        id: navigator
+        anchors.fill: parent
+        session: root.session
+        headerVisible: false
+    }
+}

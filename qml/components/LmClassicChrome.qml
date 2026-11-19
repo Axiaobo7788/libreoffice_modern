@@ -43,9 +43,11 @@ Rectangle {
     property Item tableQuickAnchor
     property bool sidebarAvailable: true
     property bool sidebarVisible: false
-    // The Writer accelerator table maps F5_MOD1 to .uno:Sidebar.
-    readonly property string sidebarShortcut: Qt.platform.os === "linux" || Qt.platform.os === "windows"
-        ? "Ctrl+F5" : ""
+    property bool navigatorAvailable: false
+    // Writer maps F5 to .uno:Navigator and F5_MOD1 to .uno:Sidebar.
+    readonly property bool classicDesktopAccelerators: Qt.platform.os === "linux" || Qt.platform.os === "windows"
+    readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
+    readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
     property bool statusBarToggleAvailable: true
     property bool statusBarVisible: true
     property bool rulerToggleAvailable: true
@@ -619,11 +621,12 @@ Rectangle {
                     separator: entry.separator, visible: entry.visible,
                     registryId: "", order: entry.order,
                     attributes: entry.attributes, shortcut: "Ctrl+Q"}
-        if (entry.uno === ".uno:Sidebar")
+        if (entry.uno === ".uno:Sidebar" || entry.uno === ".uno:Navigator")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
                     registryId: "", order: entry.order,
-                    attributes: entry.attributes, shortcut: root.sidebarShortcut}
+                    attributes: entry.attributes, shortcut: entry.uno === ".uno:Sidebar"
+                        ? root.sidebarShortcut : root.navigatorShortcut}
         if (entry.uno === ".uno:FullScreen")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1198,6 +1201,7 @@ Rectangle {
                     || (column && column.enabled)
         }
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
+        if (entry.uno === ".uno:Navigator") return navigatorAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
         if (entry.uno === ".uno:VRuler") return verticalRulerToggleAvailable
