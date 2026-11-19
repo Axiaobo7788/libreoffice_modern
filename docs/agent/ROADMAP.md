@@ -265,8 +265,9 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 `a8d72b1` 闭合菜单的简体中文与禁用态。`a44dd4c` 修复 Compact 按钮越过侧栏边界，最小和首次展开宽度继续 PARTIAL。
 `de19fdb` 让 Compact Styles 拖动下限由控件内容决定，`7caa8ca` 接通官方 Ctrl+F5。首次展开宽度继续 PARTIAL。
 `876ebc1` 连接独立的浮动 Navigator 与既有页码、书签组件。侧轨保留停靠面板。
-`41bc5e7`、`e6f5627` 闭合 Classic 主窗返回正文与默认侧栏／工具栏焦点循环。菜单键盘入口、工具栏内部方向键和
-原生 Sidebar Help 焦点差异继续 PARTIAL。
+`41bc5e7`、`e6f5627` 闭合 Classic 主窗返回正文与默认侧栏／工具栏焦点循环。
+`3325660` 闭合从真实 F10 进入 File、切 Edit、返回正文和进入 Open 文件选择器的键盘路径。工具栏内部方向键和
+原生 Sidebar Help 焦点差异继续 PARTIAL。正文单独 Escape 触发错误保存提示的负证据已独立登记。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

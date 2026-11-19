@@ -4691,6 +4691,18 @@ that environment and the narrow-client failure using scale 2 with a fixed 1280 p
 output are preserved in `.local/styles-splitter-content/f6-pane-focus-verification.json`. Native
 scale-2 floating focus and full CTest have no acceptance claim here.
 
+`3325660` restores F10 access to the visible Classic File menu. The pinned KF6 reference and
+the private Qt production window both open File without a selected item and remain there on
+another F10. Right opens Edit and Down advances to an available row. Escape returns to Writer.
+The real keyboard route also opens the existing file picker, cancels it and exits with the
+same ODT bytes. The KF6 menubar anchor highlight and the picker language mix remain visible
+differences. Related QML and keyboard gates passed at DPR 1 and 2. See
+`.local/styles-splitter-content/f10-verification.json`.
+
+The same replay reproduced a separate editor defect. With the menu closed, bare Escape in a
+clean controlled ODT causes an unknown unsaved state and a save prompt on quit. The standalone
+case, original menu baseline and early delegate-focus failures are retained in the same index.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
