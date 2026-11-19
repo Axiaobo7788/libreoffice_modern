@@ -101,6 +101,7 @@ Rectangle {
     component PropertyCommandButton: LmButton {
         required property string commandId
         required property string uno
+        property bool returnToWriter: true
         readonly property QtObject command: commandRegistry.get(commandId)
         readonly property string iconSource: icon.source.toString()
         readonly property string iconName: Icons.formatting[uno] || Icons.standard[uno]
@@ -121,7 +122,7 @@ Rectangle {
         ToolTip.visible: hovered
         ToolTip.text: Accessible.name
         onClicked: {
-            if (commandRegistry.trigger(commandId))
+            if (commandRegistry.trigger(commandId) && returnToWriter)
                 root.formattingCompleted()
         }
     }
@@ -202,7 +203,11 @@ Rectangle {
                 }
                 PropertyCommandButton { commandId: "writer.formatPaintbrush"; uno: ".uno:FormatPaintbrush" }
                 PropertyCommandButton { commandId: "writer.updateParagraphStyle"; uno: ".uno:StyleUpdateByExample" }
-                PropertyCommandButton { commandId: "writer.createParagraphStyle"; uno: ".uno:StyleNewByExample" }
+                PropertyCommandButton {
+                    commandId: "writer.createParagraphStyle"
+                    uno: ".uno:StyleNewByExample"
+                    returnToWriter: false
+                }
             }
             PropertySectionHeader {
                 objectName: "classicSidebarCharacterHeader"

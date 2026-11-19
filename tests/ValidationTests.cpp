@@ -797,7 +797,11 @@ private slots:
       view->forceActiveFocus();
     });
     uiLanguage->setLocale("en");
-    session->open(QUrl::fromLocalFile(document), true);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("style update validation.odt");
+    const auto owned = work.path() + "/Properties style panel.odt";
+    QVERIFY(QFile::copy(fixture, owned));
+    session->open(QUrl::fromLocalFile(owned), true);
     QTRY_VERIFY(session->ready() && !session->dirty());
     view->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
@@ -827,6 +831,17 @@ private slots:
     QCOMPARE(header->property("title").toString(), QString("Style"));
     auto *style = commands->get("writer.paragraphStyle");
     QTRY_VERIFY(style->stateObserved && !style->value.isEmpty() && editor->isEnabled());
+    auto *createDialog = window->findChild<QObject *>("paragraphStyleCreationDialog");
+    QVERIFY(createDialog);
+    QTRY_VERIFY(create->isEnabled());
+    clickItem(create);
+    QTRY_VERIFY(createDialog->property("visible").toBool());
+    QQuickItem *name = nullptr;
+    QTRY_VERIFY((name = visualItem("paragraphStyleCreationName")) && name->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!createDialog->property("visible").toBool() && view->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
     const auto previous = style->value;
     const QString target = previous == "Heading 1" ? "Heading 2" : "Heading 1";
     QVERIFY(session->paragraphStyles().contains(target));
