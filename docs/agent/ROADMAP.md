@@ -268,7 +268,8 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 `41bc5e7`、`e6f5627` 闭合 Classic 主窗返回正文与默认侧栏／工具栏焦点循环。
 `3325660` 闭合从真实 F10 进入 File、切 Edit、返回正文和进入 Open 文件选择器的键盘路径。工具栏内部方向键和
 原生 Sidebar Help 焦点差异继续 PARTIAL。`01c7e19` 闭合正文单独 Escape 触发的错误保存提示；
-受控生产前后对照与真实编辑保留均已验证。Properties Style 区仍缺失。
+受控生产前后对照与真实编辑保留均已验证。`b38e8f1` 恢复 Properties 的 Style 区和真实段落样式应用、保存重开，
+并保留 Clone Formatting 与 New Style 的既有状态和焦点。原生 Style 标题选项与高级 Edit Style 仍 PARTIAL。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

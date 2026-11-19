@@ -4707,6 +4707,19 @@ the ordered Format-menu measurement, and the final registered and DPR tests are 
 `.local/styles-splitter-content/escape-verification.json`.
 [Pinned LOK key payload contract](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/include/LibreOfficeKit/LibreOfficeKit.hxx#L243-L252).
 
+With `6b27145` and `b38e8f1`, the desktop Properties dock shows Style before Character.
+The order is the existing paragraph-style selector, Clone Formatting, Update Style, and New
+Style. Private production applies `SampleStyle19` to the first paragraph, saves, and reopens
+with the same text and unchanged second paragraph. Clone Formatting can be cancelled with
+Escape. New Style initially opened while focus went back to Writer; the final route focuses
+the name field and returns focus to Writer on cancel. The Chinese Style title follows the
+pinned Sidebar translation. [Pinned panel order](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu#L407-L440) · [Pinned controls](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/sidebarstylespanel.ui#L25-L95).
+
+The matched DPR1/2 Properties and Styles runs pass with no QML warnings. The broader DPR1
+sequence passes assertions and still reports a pending delegate at teardown. Both logs and
+the real focus and ODF evidence remain in `.local/styles-splitter-content/properties-style-verification.json`.
+Edit Style and the native panel-title options remain open.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
