@@ -4733,6 +4733,17 @@ entries after opening the menu, on both the preceding QML and this feature. `df8
 exact row and order assertions and samples after rendering. Both DPRs then passed all four
 related Design Lab cases. The two original failures and the teardown warning remain archived.
 
+`040994a` gives the Properties body its own scroll area when the window is short. At 500
+logical px client height, pinned KF6 Writer (1165 px wide) exposes a separate Sidebar scrollbar.
+The previous Qt window (1280 px wide) clipped Bullets and Numbering. In the repaired production
+window at 1280×500, dragging down exposes both controls, dragging back returns to the top, and
+Tab into Bullets brings it into view. The original ODT bytes are identical. The wheel test also
+checks that sidebar scrolling leaves the document offset, epoch and dirty state intact. The
+first two synthetic reverse-wheel failures lacked event timestamps, and an initial Design Lab
+invocation omitted the fixture directory. Both are retained with the before/after PNGs and
+the passing Wayland, software scale 2, Design Lab DPR1/2 and Shared Core results in
+`.local/styles-splitter-content/short-properties-verification.json`.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,

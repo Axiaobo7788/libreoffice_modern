@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0db84f068fa697ac822317d7c732a40530032faa`
-REMAINDER_AUDIT_SOURCE: `0db84f068fa697ac822317d7c732a40530032faa`
+CURRENT_CHECKPOINT_SOURCE: `040994a69dc68fab2f128d77807313a1660c5f89`
+REMAINDER_AUDIT_SOURCE: `040994a69dc68fab2f128d77807313a1660c5f89`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Standard keyboard navigation (real New/Open/Save, overflow and return to Writer machine-verified)`
-NEXT_READY: `Compare the expanded Properties deck near the desktop minimum window height in the pinned KF6 reference and real Qt application. Verify whether the lower Paragraph controls remain reachable through scrolling before changing layout. Advanced Edit Style and Save As remain separate blockers.`
-VALIDATION_STATUS: `生产 Standard 方向键、Home/End、Escape 与真实 Open 取消通过，Wayland 专项 4/4、软件倍率 2 专项 3/3、Design Lab DPR1/2 各 4/4 和 Shared Core 11/11。基线与候选的旧溢出取样失败均留档。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `86dfaf3c98a7f3920f5c5405e3598ac1e98aad8c`
+CURRENT_PRODUCT_BATCH: `Classic desktop keyboard and short-window access (Standard navigation and Properties scroll/focus machine-verified)`
+NEXT_READY: `Compare the keyboard-only route from F6 into Formatting and onward to font size in pinned KF6 and the real Qt application. Exercise moving between fields, applying or cancelling an edit, and returning to Writer with the controlled ODT. Only change behavior where the production comparison exposes a gap.`
+VALIDATION_STATUS: `Properties 500px 生产缩窗、双向滚动条、Tab 揭示焦点与 ODT 字节一致已验证。Wayland 和软件倍率 2 专项各 3/3、Design Lab DPR1/2 各 4/4、Shared Core 11/11。保留无时间戳滚轮和缺失 fixture 参数的失败记录。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `995abd0c38c38dfafb484ea922c543ae09d90fd4`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`0db84f068fa697ac822317d7c732a40530032faa`
+最新验证应用 source：`040994a69dc68fab2f128d77807313a1660c5f89`
 
-最新验证记录：`.local/styles-splitter-content/toolbar-keyboard-verification.json`。
+最新验证记录：`.local/styles-splitter-content/short-properties-verification.json`。
+同目录 `toolbar-keyboard-verification.json` 保留 Standard 键盘与真实 Open 取消证据。
 同目录 `properties-style-verification.json` 保留侧栏 Style 与 ODF 保存重开证据。
 同目录 `escape-verification.json` 保留正文 Esc 和真实编辑保护验证。
 同目录 `f10-verification.json` 保留生产菜单键盘和文件选择器证据。
@@ -69,6 +70,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `040994a` 修复短窗 Properties 的下部段落控件不可达。实际 Qt `1280×500` 窗内可以向下、反向拖回及用
+  Tab 揭示焦点，原版 `1165×500` 有独立的侧栏滚动条。下一可执行对照是 Formatting 的全键盘工作流，优先验证
+  字号的进入、确认和返回正文。原版 Sidebar Help 焦点目标和 Draw Functions 仍 PARTIAL；高级 Edit Style 与
+  Save As 仍按原恢复条件处理。完整原版视觉、常用界面中尚未闭合的功能和原生状态契约仍是主要产品瓶颈。
 - Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
   可跨 Task、Feature、Product Batch 和 checkpoint 继续；launcher 对 token/scope/active-host 仍 fail closed，
   `--with-fcitx` 仍只接受 Human `single-run` scope，宿主窗口/session bus/Fcitx 仍不在自治范围。历史
