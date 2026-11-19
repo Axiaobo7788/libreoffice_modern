@@ -4664,8 +4664,17 @@ With `7caa8ca`, Ctrl+F5 invokes the existing View > Sidebar action and restores 
 hide. Linux private production evidence confirms that the expanded deck and width return on
 the next invocation. The View menu renders the accelerator. Bare F5 and View > Navigator in
 the pinned reference open a separate floating Navigator and focus the contents tree, including
-when the rail's Navigator is already open. That independent window remains a Classic gap.
+when the rail's Navigator is already open.
 [Pinned Writer accelerator table](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Accelerators.xcu#L6455-L6465).
+
+`876ebc1` provides that modeless window through View > Navigator and F5 and keeps the rail's
+Navigator dock independent. The private production captures show both windows and verify return
+to the prior Writer/rail focus, with the same document bytes and viewport allocation. Qt tests
+also exercise a real page jump and invalidate the window when the document changes. The first
+two F5 registrations were ambiguous within the Qt transient-window group. Later original failures
+and the `5b7f4f4` focus synchronization are recorded in
+`.local/styles-splitter-content/floating-navigator-verification.json`. Dock/undock, native window
+decoration fidelity and unsupported Navigator categories remain open.
 
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported

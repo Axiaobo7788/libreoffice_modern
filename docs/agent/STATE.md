@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
-REMAINDER_AUDIT_SOURCE: `7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
+CURRENT_CHECKPOINT_SOURCE: `876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
+REMAINDER_AUDIT_SOURCE: `876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (Compact content-led splitter floor and Ctrl+F5 machine-verified; first-open allocation PARTIAL)`
-NEXT_READY: `Connect Writer View > Navigator and F5 to an owned modeless Navigator window using the existing live page/bookmark component. Pinned KF6 verifies separate floating and rail presentations; preserve the existing rail deck, tree focus, return to Writer and document lifecycle.`
-VALIDATION_STATUS: `Compact 下限及 Ctrl+F5 各有真实生产输入和受控 ODT；Wayland DPR1／offscreen DPR2 各 2/2，相关 Design Lab 各 11/11，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `5801a493d2da4e39ff06da7d4b7fa2c715b1a61e`
+CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar and Navigator (separate floating and docked routes machine-verified; keyboard focus traversal PARTIAL)`
+NEXT_READY: `Compare the Qt Classic Ctrl+F6 path with the observed KF6 return from dock/toolbar focus to the Writer canvas. Scope first to Ctrl+F6 in the main shell; pinned KF6 leaves the independent floating Navigator focused. Plain/Shift+F6 cycle and Sidebar auto-expansion need separate assertions.`
+VALIDATION_STATUS: `浮动和停靠 Navigator 可共存，生产 F5 焦点与文档字节通过；注册 architecture-runtime 18 通过、独立 native Fcitx 未运行，相关 Design Lab DPR1/2 各 11/11，Shared Core 11/11。完整 CTest 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `2d5571d9cb2cf8c2a6878f1a40742e2ab455e8d1`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`7caa8ca25027a6ef282e6ec831f58a8fb31600f5`
+最新验证应用 source：`876ebc1c8724d7f02d5bac3609534fd1bd9ad6da`
 
-最新验证记录：`.local/styles-splitter-content/sidebar-shortcut-verification.json`。
+最新验证记录：`.local/styles-splitter-content/floating-navigator-verification.json`。
+Ctrl+F5 与菜单提前验证保留在同目录 `sidebar-shortcut-verification.json`。
 同目录 `verification.json` 保留 `de19fdb` 的分隔器下限验证，`official-navigator-routes` 保留原生入口对照。
 此前 Compact 按钮记录保留在 `.local/classic-vertical-ruler-preflight/styles-reveal/styles-compact-controls-verification.json`。
 本地化和禁用态验证保留在同目录 `styles-actions-palette-verification.json`。
@@ -221,8 +222,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 固定 KF6 与 `7caa8ca` 的生产窗口均验证 Ctrl+F5 隐藏整个 Sidebar 并归还正文焦点，再按恢复已展开的面板与宽度。
   Qt View 菜单显示快捷键，F11 与 Ctrl+F5 各有独立入口。原生产观察在 AT-SPI 应用树未读到 View popup，截图仍确认显示，
   后续真实按键与 Qt 菜单测试留档。受控 ODT 字节一致。
-- 原版 View > Navigator 与 F5 均打开独立、可关闭的浮动窗口，实际聚焦内容树。点侧轨则展开 dock，F5 的浮动窗口可与 dock
-  同时显示。Qt View 菜单目前复用 dock 且缺 F5，下一项验证独立窗口与文档生命周期。模板导入和 Save As 仍按各自恢复条件处理。
+- 原版与 `876ebc1` 的 View > Navigator／F5 涉及浮动窗口，侧轨保留停靠路径。实际 Qt F5 打开聚焦内容树，关窗回正文或
+  原侧轨；两个 Navigator 可同时显示。受控文档字节一致，Qt 测试覆盖真实跳页与换文档关闭。首版双层 F5 的歧义、两次注册
+  套件失败和一次原生焦点未返回时过早发键的日志均保留。`5b7f4f4` 以原生窗口焦点同步通过注册用例。
+- KF6 同窗口实测 F6 从正文依次进入 Standard、Formatting、Sidebar、正文，首次到 Sidebar 会展开。主窗口 Ctrl+F6 恢复
+  正文，独立浮动 Navigator 内 Ctrl+F6 保持原焦点。证据在 `.local/styles-splitter-content/official-focus-cycle`。
+  **DEFERRED** KWin 窄浮动标题截断。单窗 flags 尝试未改善且失去鼠标关闭按钮，已撤回。模板导入和 Save As 仍各自 PARKED／HUMAN。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
@@ -238,7 +243,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `5801a493d2da4e39ff06da7d4b7fa2c715b1a61e` |
+| origin/main | `2d5571d9cb2cf8c2a6878f1a40742e2ab455e8d1` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
