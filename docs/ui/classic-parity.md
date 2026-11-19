@@ -4764,6 +4764,14 @@ stayed on Bold. Both Qt captures kept the controlled ODT unchanged. Existing Sta
 and Formatting Tab/Escape remain covered. Representative production and DPR evidence is in
 `.local/styles-splitter-content/formatting-arrows-verification.json`.
 
+`e486b7b` follows the pinned KF6 Open split button's Down key into the live Recent Documents
+list without an initial selection. Escape restores focus to the primary Open button. Enter
+there still opens the ordinary file picker. An isolated Qt journey observed a real controlled
+ODT in the menu and returned with identical file bytes. The keyboard path shares the existing
+pointer menu and its document guards. Native KF6's additional recent-menu actions remain
+outside this slice. Evidence is in `.local/styles-splitter-content/standard-open-down-verification.json`.
+[Pinned ToolBox drop-down behavior](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L3940-L3981).
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,

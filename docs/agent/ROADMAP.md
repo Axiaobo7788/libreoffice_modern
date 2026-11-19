@@ -274,6 +274,7 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 `fd35d3b` 闭合 Formatting 按钮 Esc 回正文，实机验证纯键盘字号取消、确认、保存与重开。
 `a66d0df` 闭合 Formatting 图标左右键、进入字号和字段内光标边界。Formatting Home/End 与原版 Standard
 最后 Draw Functions 仍 PARTIAL。
+`e486b7b` 闭合从 Standard Open 用下方向键进入真实最近文档、Esc 回原按钮和 Enter 打开文件选择器。
 `040994a` 让短窗口的 Properties 拥有独立滚动条并在按 Tab 时揭示焦点，下部项目符号和编号可达。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 

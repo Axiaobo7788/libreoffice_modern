@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `a66d0dfad881a2789ac073ce81da7283569ed2ec`
-REMAINDER_AUDIT_SOURCE: `a66d0dfad881a2789ac073ce81da7283569ed2ec`
+CURRENT_CHECKPOINT_SOURCE: `e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
+REMAINDER_AUDIT_SOURCE: `e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop keyboard access (Formatting buttons, editable selectors and real font-size save/reopen machine-verified)`
-NEXT_READY: `Compare Down on the Standard Open split button in pinned KF6 and the real Qt application. If the native shortcut opens Recent Documents, exercise the real list (including focus and Escape), preserving the existing Enter-to-file-picker route.`
-VALIDATION_STATUS: `Formatting 生产左右键在 Bold/Italic/字号间移动，字号字段保留光标语义，Esc 回正文且 ODT 字节一致。Wayland 与软件倍率 2 专项各 4/4，Design Lab DPR1/2 各 3/3 无 QML 警告，Shared Core 11/11。旧 DPR2 段落样式销毁警告仍留档。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `14e5509d8fa3aa4e578a3a2bff5674726388e5ba`
+CURRENT_PRODUCT_BATCH: `Classic desktop keyboard access (Formatting and the real Standard Open recent list machine-verified; routine REVIEW_DEFERRED)`
+NEXT_READY: `Compare the real Writer workspace immediately after closing its last clean document in pinned KF6 and Qt. Follow the normal File/Open/Recent route from that state, including keyboard-only discovery, before deciding a bounded Writer-scope improvement.`
+VALIDATION_STATUS: `Standard Open 的下方向键打开真实最近文档，Esc 回原按钮，Enter 仍进入文件选择器且 ODT 字节一致。Wayland 与软件倍率 2 专项各 3/3，Design Lab DPR1/2 各 3/3 无 QML 警告，Shared Core 11/11。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `f5292ab7223c42d74c731f6e3d103f6e029f070f`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`a66d0dfad881a2789ac073ce81da7283569ed2ec`
+最新验证应用 source：`e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
 
-最新验证记录：`.local/styles-splitter-content/formatting-arrows-verification.json`。
+最新验证记录：`.local/styles-splitter-content/standard-open-down-verification.json`。
+同目录 `formatting-arrows-verification.json` 保留 Formatting 方向键与字号光标边界证据。
 同目录 `formatting-escape-verification.json` 保留 Tab、取消、键盘保存重开及原样式测试销毁警告的证据。
 同目录 `short-properties-verification.json` 保留短窗口滚动、Tab 焦点和原版对照。
 同目录 `toolbar-keyboard-verification.json` 保留 Standard 键盘与真实 Open 取消证据。
@@ -74,7 +75,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 - `040994a` 让短窗 Properties 的下部段落控件可经鼠标或 Tab 到达。`fd35d3b` 闭合 Formatting 图标 Esc 回正文，
   真实 20/12 pt 保存重开验证了纯键盘字号工作流。`a66d0df` 闭合直接方向键与编辑字段边界。
-  下一项是既有文件工作流的标准工具栏 Open 分裂入口，优先确认纯键盘能否进入真实最近文档列表。
+  `e486b7b` 闭合 Standard Open 下方向键、真实最近文档列表和 Escape 返回，同时保留 Enter 导航至文件选择器。
+  本批完成后从工具栏微调转回 Close 后的普通文件重开工作流，优先对照无文档状态的原版界面和可发现入口。
   原版 Sidebar Help 焦点目标和 Draw Functions 仍 PARTIAL；高级 Edit Style 与 Save As 仍按原恢复条件处理。
   完整原版视觉、常用界面中尚未闭合的功能和原生状态契约仍是主要产品瓶颈。
 - Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
