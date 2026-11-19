@@ -13,6 +13,34 @@ Qt's official [QQuickStyle documentation](https://doc.qt.io/qt-6/qquickstyle.htm
 - Compact/Standard/Touch control sizes are 30/36/48 logical pixels, independent of skin. Touch targets remain at least 48 px, including status controls.
 - English/Chinese shell and command presentation switch at runtime. Canonical registry IDs/labels remain stable. Current C++ palette search uses canonical English labels/IDs; this is explicitly a localization limitation rather than a duplicated QML command list.
 
+## Classic desktop presentation
+
+The shared Classic invariant is the pinned Writer hierarchy, order, visibility, grouping and
+controller semantics. One set of QML controls owns keyboard and accessible behavior. One Registry,
+document session and isolated LibreOfficeKit helper own action identity and document state.
+[`LmClassicStyle`](../../qml/components/LmClassicStyle.qml) supplies only presentation. Its consumers
+use roles for frame, menu, workspace, selector faces, control states, focus and relevant metrics.
+The Sidebar, status bar and ruler retain their existing logical layout and consume the corresponding
+frame or workspace roles. The desktop packs apply to the production Classic desktop surface
+over Basic. Other layouts, MD3 and the fixture scenes keep their existing semantic presentation.
+
+| Selection | Bounded implementation and reference |
+| --- | --- |
+| Auto | Uses the actual desktop QPA and a recognized KDE/Plasma or GNOME session identity on Linux. Unknown, conflicting and offscreen identities resolve to Qt Generic. |
+| Breeze | Qualified against Writer 25.8.3.2 KF6/Qt6 with Breeze Light. The frame, workspace and fields may take the active Qt Window, Mid and Base roles under the existing legibility and color-mode guards. A controlled Light palette is available for an explicit cross-desktop choice. The Compact default field/band pair is 32/36 logical px, with font-sensitive minimums. |
+| Adwaita | Qualified against Writer 25.8.3.2 GTK3/Adwaita in the matched Light scene. The field/band pair is 34/39 logical px. Frame, popups, selectors, control states and scrollbar colors come from the Adwaita reference and installed GTK3 theme resource. Focus and selected menu contrast use the application's accessibility floor. This pack paints with Qt Quick Basic. |
+| Qt Generic | Functional fallback over Qt Quick Basic. Compact fields and bands are 30/32 logical px. It accepts readable Qt palette roles where available. No KDE or GTK library is required by this selection. |
+| Windows and macOS | **NOT IMPLEMENTED / NOT QUALIFIED**. Auto can retain the identity on the corresponding real QPA while resolving Qt Generic as its presentation. Target OS plus a pinned native Writer capture and runtime/behavior check are needed before implementing either pack. |
+
+Appearance in the existing development UI offers Auto, Breeze, Adwaita and Qt Generic for the
+Classic layout with its default skin. Selection is session-scoped. A product Settings surface
+and persistence remain future work. The selected pack does not take ownership of density, locale,
+color mode, window decoration, file dialogs, the platform accessibility bridge, clipboard or IME.
+Standard and Touch retain the 36/48 logical-pixel interaction targets. The Classic Compact menubar
+still honors the 30 px project floor, including where native Adwaita can render a shorter band.
+Dark and High Contrast remain supported application modes. Exact Dark, High Contrast and final
+Human visual parity remain separate qualification claims.
+
 | System Native boundary | Current conclusion |
 |---|---|
 | Linux | Native window decoration, file dialog, clipboard and input context can be retained. Qt Basic shell does not claim to reproduce KDE widgets. Linux Fusion is platform-oriented rather than a native KDE widget implementation. |

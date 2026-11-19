@@ -10,17 +10,16 @@ Language, color mode and high contrast are independent theme dimensions. The sup
 
 The official menu is keyboard dismissible, restores trigger focus, and has bounded geometry. Enter activates an enabled current entry; nested hierarchy retains a back path. Desktop toolbars use a More commands popup for clipped items. Overflowing desktop menus keep a separate scrollbar gutter. Optional sidebar consumes a layout column on desktop and a drawer on narrower screens. UI assertions verify region order, minimum canvas area, popup bounds, themes, labels and contrast; screenshots require separate visual inspection.
 
-Production Classic desktop can use Qt's active Window and Base palette roles for the frame and
-formatting selectors. The shell enables this pairing only when it matches the selected appearance
-and preserves legibility for the retained text and arrow roles. The editable field and arrow keep
-distinct allocations. The [Classic reference family](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)
-records the evidence for the structure, VCL sizing, backend and theme.
+Classic desktop also has a presentation selection. Auto resolves a supported reference or Qt
+Generic. Breeze and Adwaita provide their own Compact field and band minimums while Standard and
+Touch retain the existing shared target contracts. Explicit pack selection never changes
+`layoutMode`, `skin`, locale, command structure, document zoom or window decoration. The same
+Classic components consume the selected palette, font and control state metrics. Appearance is
+session-scoped in the existing development UI. See the
+[Classic desktop style contract](theme-architecture.md#classic-desktop-presentation).
 
-Compact Classic production uses the application startup font to allocate its two default toolbar
-bands. The tallest selector sets the content height and the band adds separate vertical insets.
-The selector and its editable value use the same font. Larger fonts can move later commands into
-More commands while keeping their order and target size. Design Lab and the other layout, skin
-and density combinations retain their own sizing. The horizontal ruler sizes the numeral face
-separately from toolbar controls, and shares the workspace palette with the page surroundings.
-[The KDE machine checkpoint](classic-parity.md#classic-shell-pass-1-machine-checkpoint) records the
-default and 15 pt scenes with the same physical capture, logical client geometry and paper size.
+The toolbars allocate the tallest selector and separate band insets. The selector and its
+editable value use one font. Larger fonts can move later commands into More commands while
+preserving order and target size. The ruler sizes its numeral face independently and uses the
+workspace role for the area surrounding the page. The [Classic reference family](classic-reference.md#classic-source-and-platform-reference-family--2026-11-18)
+records the source, display, scale and runtime qualifiers.

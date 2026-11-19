@@ -326,6 +326,26 @@ bounds in this scene from Qt text and control padding. The selectors measure 32/
 Capture and reference links are in the existing [parity evidence](classic-parity.md#classic-shell-pass-1-machine-checkpoint).
 See [bounded product evidence](classic-parity.md#classic-source-and-platform-aware-convergence-pass-1).
 
+### Classic desktop style pack qualification — 2026-11-20
+
+The shared [Writer structure](#classic-source-and-platform-reference-family--2026-11-18) comes
+from the fixed Writer/VCL resources. The Compact size, typography and palette observations belong
+to the corresponding backend and pack. Breeze retains the guarded QPalette mapping and qualified
+default/large-font field and band pairs. The production recapture seeds only the owned KDE profile
+with the same read-only Breeze Light scheme and preserves the existing 32/36 logical-pixel pair.
+The Adwaita selectors and toolbar bands match the observed 34/39 pair. Adwaita Light frame and
+workspace share `#f6f5f4`. Field, hover and checked samples use the installed GTK3
+`Adwaita/gtk-contained.css` reference, alongside the recorded runtime. Higher contrast highlight
+and focus colors retain visible selected text. Exact Dark/High Contrast backend parity is open.
+
+Both new comparisons use byte-identical Letter input, 100% Writer zoom, physical 1280×900 and
+the same logical client of 1280×864 at DPR 1. Modern Breeze keeps the preceding y=146 bound
+while its signed KF6 reference measures y=144. Modern Adwaita measures y=152 and its GTK3
+reference y=145. Page widths are all 819 logical px. The Adwaita field and band sizing is an
+independent match. The remaining vertical delta includes the larger shared Classic menubar target
+and separate ruler/viewport allocation. X-centering deltas from rail and scrollbar widths remain
+visible. See the [Style Pack parity checkpoint](classic-parity.md#classic-style-pack-foundation2026-11-20).
+
 ## Formatting command preflight — 2026-10-11
 
 This is a **PARTIAL contract investigation**, not a second command registry. The existing

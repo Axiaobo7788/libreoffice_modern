@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-19**。
+状态日期：**2026-11-20**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6a1596d383c1b12119ddaa3c2b82847390eddf89`
-REMAINDER_AUDIT_SOURCE: `6a1596d383c1b12119ddaa3c2b82847390eddf89`
+CURRENT_CHECKPOINT_SOURCE: `fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
+REMAINDER_AUDIT_SOURCE: `fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer workspace after the final document closes (bounded desktop workflow verified; routine REVIEW_DEFERRED)`
-NEXT_READY: `Classic Style Pack Foundation. Separate the existing Classic presentation metrics and palette from shared Writer structure, preserving the qualified KF6/Breeze baseline. Use the existing GTK3/Adwaita reference and a conservative Qt Generic fallback before returning to the production workflow queue.`
-VALIDATION_STATUS: `关闭最后一份文档后，生产截图和鼠标／键盘已验证 Open File、Writer Document 与真实最近文档。重开恢复编辑控件与焦点，源 ODT 字节一致。当前相关注册 9/9、Design Lab DPR1/2 各 5/5、Shared Core 11/11。当前完整 CTest、原生 Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `06b6b41f7f62d29f4b1137de6476b896490f354e`
+CURRENT_PRODUCT_BATCH: `Classic Style Pack Foundation — DONE. Routine review and final visual acceptance remain REVIEW_DEFERRED.`
+NEXT_READY: `Classic File > Open from a known local path. Verify the existing Qt fallback keyboard route and its visible focus, invalid path and valid ODT behavior before choosing the smallest grounded product change. Keep native picker and file protection.`
+VALIDATION_STATUS: `已核对应用与测试 source。构建、三套生产样式、同一 Letter 文档的字号及 Undo/Redo、两档 DPR 样式专项和 Shared Core Smoke 11/11 已验证。注册 CTest 36/37，Design Lab DPR1 222/223、DPR2 专项 30/30，唯一失败是已知 Save As picker。原生 Fcitx NOT RUN，Windows/macOS NOT QUALIFIED。`
+CI_SOURCE: `7e47046b5be9bcf33e0a814d5307d90ba7f55fbc`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6a1596d383c1b12119ddaa3c2b82847390eddf89`
+最新验证应用 source：`fa7e26e93f36a4b3ac65be62c1fb89e1ae190d8d`
 
-最新验证记录：`.local/styles-splitter-content/last-close-ready-work/verification.json`。
+最新验证记录：`.local/classic-style-pack-foundation/verification.json`。上一项工作区闭环保留在
+`.local/styles-splitter-content/last-close-ready-work/verification.json`。
 前一强门禁 `.local/styles-splitter-content/close-keyboard-strong-85737e5/verification.json` 保留 36/37、
 已知 Save As picker、早读菜单项的失败和修复。
 父目录 `.local/styles-splitter-content/` 的 `standard-open-down-verification.json` 保留 Standard Open 与最近文档证据。
@@ -76,16 +77,17 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- `040994a` 让短窗 Properties 的下部段落控件可经鼠标或 Tab 到达。`fd35d3b` 闭合 Formatting 图标 Esc 回正文，
-  真实 20/12 pt 保存重开验证了纯键盘字号工作流。`a66d0df` 闭合直接方向键与编辑字段边界。
-  `e486b7b` 闭合 Standard Open 下方向键、真实最近文档列表和 Escape 返回，同时保留 Enter 导航至文件选择器。
-  私有生产窗口重现了 Ctrl+W 导致 helper 崩溃，`85737e5` 将该快捷键统一接入现有的 Close 与保存保护。
-  `5721066`、`47db9aa` 在空白 Writer 工作区呈现打开、新建和真实最近文档，并在重开时恢复编辑控件。
-  同机官方与 Qt 英文界面的 Open picker 都有简体中文的平台标签，已保留截图。
-  `6a1596d` 修复关闭完成时工作区抢走已打开 File 菜单焦点。按最新 Human 方向，下一步进入有界 Classic Style Pack Foundation。
-  文件名输入、显式只读打开、缩略图和完整 Start Center 菜单回到后续产品排序。
-  原版 Sidebar Help 焦点目标和 Draw Functions 仍 PARTIAL；高级 Edit Style 与 Save As 仍按原恢复条件处理。
-  完整原版视觉、常用界面中尚未闭合的功能和原生状态契约仍是主要产品瓶颈。
+- 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
+  Sidebar 和状态栏结构。Auto 在未知桌面使用 Qt Generic。Styles 与 Reference 测试各自准备 editor fixture。
+  起始页首次使用时加载，之后保留同一个实例，隐藏时禁用输入并退出焦点和无障碍导航。无文档的 Styles 入口显示为禁用。
+  早期失败保留。
+- 生产按包的菜单、字号和撤销记录已有可复核实图。主要差距仍在原版 Sidebar/画布分配、控件状态的
+  完整视觉、文件选择和尚未闭合的普通 Writer 工作流。样式包开发回到需要它们的可见功能，暂不展开
+  Dark/High Contrast 像素收敛、Windows/macOS 或实验皮肤。Windows/macOS 的恢复条件见主题架构。
+- 关闭后 Open File、Writer Document 与真实最近文档已在 `6a1596d` 证实。从可见产品面选择「已知路径打开」
+  作为下一项。Qt 6.11.2 fallback 有 Ctrl+L 的源码依据，实际键盘路径、可发现性和输入错误反馈待测。
+  显式只读打开还需要可信的 load-time native contract。原 Sidebar Help 焦点和 Draw Functions
+  继续 PARTIAL。高级 Edit Style 和 Save As 保持原恢复条件。
 - Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
   可跨 Task、Feature、Product Batch 和 checkpoint 继续；launcher 对 token/scope/active-host 仍 fail closed，
   `--with-fcitx` 仍只接受 Human `single-run` scope，宿主窗口/session bus/Fcitx 仍不在自治范围。历史
