@@ -1123,6 +1123,20 @@ private slots:
     QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
     QCOMPARE(bytes(), original);
 
+    auto *fileMenu = visualItem("classic-menu-0");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(fileMenu && popup);
+    const auto menuPoint = fileMenu->mapToScene(
+        QPointF(fileMenu->width() / 2, fileMenu->height() / 2)).toPoint();
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, menuPoint);
+    QTRY_VERIFY(popup->property("opened").toBool());
+    QTRY_COMPARE(session->lifecycle(), lm::DocumentSession::Ready);
+    QTRY_VERIFY((openFile = visualItem("startWriterOpenFile")) && openFile->isVisible());
+    QVERIFY(popup->property("opened").toBool() && !openFile->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+
     session->open(QUrl::fromLocalFile(document));
     QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
   }

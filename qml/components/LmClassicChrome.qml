@@ -88,6 +88,7 @@ Rectangle {
     property bool viewportOptimalAvailable: false
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
+    readonly property bool menuVisible: referenceMenu.visible
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
             || menuAnchor.objectName === "classicFormatOverflow"

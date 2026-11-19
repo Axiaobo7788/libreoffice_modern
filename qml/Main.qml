@@ -1993,7 +1993,6 @@ LmApplicationWindow {
                             id: writerStartPanel
                             anchors.fill: parent
                             active: root.writerStartPanelVisible
-                            focus: active
                             sourceComponent: LmWriterStartPanel {
                                 recentDocuments: recentDocumentsModel
                                 onOpenFileRequested: openDialog.open()
@@ -2001,7 +2000,10 @@ LmApplicationWindow {
                                 onRecentDocumentRequested: target => root.requestOpenDocument(target)
                             }
                             onLoaded: Qt.callLater(() => {
-                                if (writerStartPanel.active && writerStartPanel.item && root.active)
+                                // A user can enter File while the helper is still closing.
+                                if (writerStartPanel.active && writerStartPanel.item && root.active
+                                        && !classicChrome.menuVisible && !openDialog.visible
+                                        && !unsaved.visible && !root.aboutOpen)
                                     writerStartPanel.item.focusOpenFile()
                             })
                         }
