@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `682368b4469718cc95e883d7f917c915dabedd43`
-REMAINDER_AUDIT_SOURCE: `682368b4469718cc95e883d7f917c915dabedd43`
+CURRENT_CHECKPOINT_SOURCE: `3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
+REMAINDER_AUDIT_SOURCE: `3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic desktop viewport and Sidebar allocation (bounded pointer resize verified; full dock parity PARTIAL)`
-NEXT_READY: `Bring the native-confirmed current paragraph style into view when opening the Classic Styles deck. Production evidence shows the pinned Writer reveals the distant SampleStyle40 row while Qt leaves it offscreen. Qualify reopen and keyboard focus before changing those behaviors.`
-VALIDATION_STATUS: `682368b 专项验证：生产 AT-SPI 确认原生已识别的当前段落样式暴露 selected。相关 DPR1/2 各 3 个产品用例通过，Shared Core 11/11。4d0a575 强回归记录 CTest 36/37，仅既有 Save As。新源码完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `651c9870c681a44200c24f53769462a109c6dc17`
+NEXT_READY: `Restore the official desktop F11 shortcut for the visible Styles deck. The pinned Writer opens Styles, hides the complete Sidebar on a second press, then opens it again. Qt does not act on F11. Inspect the verified deck identity and preserve the existing menu and rail behaviors.`
+VALIDATION_STATUS: `ca806bb 生产 Styles 首开和重开均显示原生当前样式，AT-SPI 通过；相关 DPR1/2 各 9 个用例。3ac16e8 修正私有总线监视进程身份记录后，隔离工具 19/19、两模式验证和 Shared Core 11/11。完整新源码 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `39568be51ddc6c6b99726e7aafac5c29d4446286`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`682368b4469718cc95e883d7f917c915dabedd43`
+最新验证应用 source：`3ac16e869b9751b1e6e0e001ea2ca14d312d1925`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-current-a11y/verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/verification.json`。
 最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
 前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
 `horizontal-ruler-physical-exact-abdd3f6/verification.json` 与 `scrollbar-allocation-harness-6b3059a/verification.json`。
@@ -179,9 +179,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `682368b` 将 Styles 已有当前段落高亮同步到无障碍选中状态。生产 AT-SPI 前后对照显示 LMBodyA 从
   未选中变为已选中，LMBodyB 保持未选中。原始断言失败已留档。官方对照的 “Default Paragraph Style”
   行为 selected，但 Qt 目录里的 “Standard” 当前仍未标记。公开目录给出程序名字，回调给出显示名字。
-  **PARKED**，在可核验运行时界面语言和原生身份的可靠映射可用时恢复。同文档生产对照中，官方展开时
-  自动显示并聚焦远端 SampleStyle40，Qt 只显示在前面的行。证据是
-  `.local/classic-vertical-ruler-preflight/styles-current-a11y/far-style-opening-comparison.json`。
+  **PARKED**，在可核验运行时界面语言和原生身份的可靠映射可用时恢复。
+- `ca806bb` 闭合 Styles 首开与换段后重开的显示位置。受控生产对照中首开 SampleStyle40、重开
+  SampleStyle01 都完整可见并在 AT-SPI 标为选中。鼠标继续保留 rail 焦点；没有派发样式命令，ODT 字节相同。
+  保留原始屏外断言失败以及复用 delegate 时重开遗失 AT-SPI 前几行的失败。
+- 私有总线监视器启动身份竞争已由 `3ac16e8` 闭合。清理检查曾拒绝向身份不匹配的 PID 发信号，本轮保留该失败；
+  现仅在看到 dbus-monitor 实际可执行文件后才记录身份。无宿主会话访问，native Fcitx 未运行。
+- 同版 Writer 生产 F11 实测“打开 Styles 并聚焦、隐藏整个 Sidebar 并回正文、再次打开”。同文档 Qt 的
+  三次按键均未打开 Styles。对照位于 `.local/classic-vertical-ruler-preflight/styles-reveal/` 的
+  `official-f11` 与 `modern-f11` 目录。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -193,7 +199,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `651c9870c681a44200c24f53769462a109c6dc17` |
+| origin/main | `39568be51ddc6c6b99726e7aafac5c29d4446286` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

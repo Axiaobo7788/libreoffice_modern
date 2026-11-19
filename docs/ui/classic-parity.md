@@ -4605,6 +4605,15 @@ official Writer tree selects “Default Paragraph Style”. Qt still lacks a rel
 between that native display name and the “Standard” catalogue identity, so that case remains
 parked. See `.local/classic-vertical-ruler-preflight/styles-current-a11y/task-verification.json`.
 
+`ca806bb` brings the exact native-confirmed paragraph style into view when opening or
+reopening Styles. In the production document the first opening shows SampleStyle40, then
+moving the caret to the next paragraph and reopening shows SampleStyle01. Both rows are
+reported as selected in AT-SPI and the mouse opener keeps its existing focus. A rejected
+candidate scrolled visually but lost recycled rows from the AT-SPI tree on reopen. The
+fix disables delegate reuse only for paragraph styles. Both DPR groups passed 9 relevant
+cases, and the controlled document stayed byte-identical. See
+`.local/classic-vertical-ruler-preflight/styles-reveal/verification.json`.
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
