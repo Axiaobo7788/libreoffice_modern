@@ -259,7 +259,7 @@ Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 
 已用同版本 KF6 参考和 Qt 生产路径验证。
 Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高度，保留原画布、滚动与侧栏宽度。
 `abdd3f6` 将只读横标尺对齐原生纸面宽度、偏移和刻度零点，实际验证缩放、水平滚动和物理页切换。
-互动标尺、侧栏 dock 和平台样式仍 PARTIAL。
+`4d0a575` 闭合 Classic 桌面侧栏拖宽与本窗口内重开保留宽度。侧栏默认宽、互动标尺和平台样式仍 PARTIAL。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

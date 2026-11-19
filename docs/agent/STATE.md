@@ -15,20 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `abdd3f6d371e048c2a155f517e4df15d98268236`
-REMAINDER_AUDIT_SOURCE: `abdd3f6d371e048c2a155f517e4df15d98268236`
+CURRENT_CHECKPOINT_SOURCE: `4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
+REMAINDER_AUDIT_SOURCE: `4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer viewport allocation (scrollbar gutter and read-only ruler geometry verified; Sidebar sizing preflight)`
-NEXT_READY: `Compare the production Styles Sidebar expansion against the owned KF6 reference and qualify the dock and deck width independently of the scrollbar and TabBar. Check the visible resize affordance and content constraints before changing the fixed Qt allocation.`
-VALIDATION_STATUS: `abdd3f6 只读横标尺。真实 Wayland architecture 15/15，相关 DPR1/2 各 8/8、各 30 PNG、QML warnings 0，Shared Core 11/11。全注册 CTest 属于前一 81a5818，修正 harness 后仅已知 Save As。本源码完整 CTest、native Fcitx 和最终 Human 视觉 NOT RUN。`
-CI_SOURCE: `cbfdb49abb0cd48a6feba9c3d7b767a2b8ef8dd9`
+CURRENT_PRODUCT_BATCH: `Classic desktop viewport and Sidebar allocation (bounded pointer resize verified; full dock parity PARTIAL)`
+NEXT_READY: `Verify the visible Styles deck current-paragraph marker against the native display name and canonical catalogue identity, starting with the Default Paragraph Style/Standard pair. Keep unsupported aliases unselected.`
+VALIDATION_STATUS: `4d0a575 精确构建。注册 CTest 36/37、完整 Design Lab 223/224，仅已知 Save As。相关 DPR1/2 11/11 与 11/11，Shared Core 11/11；真实拖动和宽度恢复。Native Fcitx 与 Human 最终视觉 NOT RUN。`
+CI_SOURCE: `b17ff03012a149d5111390840f5aa6e4108c5182`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`abdd3f6d371e048c2a155f517e4df15d98268236`
+最新验证应用 source：`4d0a5752abed224cab8d3e76f7149eeb9c8fee01`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/horizontal-ruler-physical-exact-abdd3f6/verification.json`。
-Design Lab 使用 `6b3059a` 的未变 C++ harness，从当前 checkout 加载实际 QML。前一完整强回归证据仍在
-`.local/classic-vertical-ruler-preflight/scrollbar-allocation-harness-6b3059a/verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
+前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
+`horizontal-ruler-physical-exact-abdd3f6/verification.json` 与 `scrollbar-allocation-harness-6b3059a/verification.json`。
 此前行距和 Pass 1 精确记录在 `.local/classic-vertical-ruler-preflight/`，分别为
 `paragraph-tools-strong-verification.json` 和 `classic-shell-pass-accepted-verification.json`。同目录
 `classic-font-and-scroll-verification.json`、`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
@@ -172,8 +172,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   生产窗口验证横向拖动、缩回页宽及 ODT 哈希不变。侧栏边界的早期断言和原生 Find 就绪失败均留档。
 - `abdd3f6` 将只读横标尺从 853.87 px 的整个幅面校准到原生纸面。Letter 场景在 100% 时标尺实测
   x≈206、宽 816 px，对应同窗口白纸区域。两档 DPR 验证 150% 缩放、横向滚动和首末页切换，文档仍 clean。
-- 同版 KF6 的 Styles 展开由私有生产参考实际点击验证。滚动条 x 从 1211 移到 1000，收起准确恢复到 1211，
-  宽度一直是 21 px。下一项用同窗口 Qt 与官方对照 211 px deck 增量、原 TabBar 和 dock 边界，保留独立样式因素。
+- 同窗同 ODT 的私有生产对照确认 KF6 与 Qt 的 Styles 展开增量为 211 px 和 260 px。`4d0a575` 闭合桌面
+  Classic 拖宽与同窗口收起／重开保留宽度。96 px 手势保持固定 zoom 和文件哈希；Qt 下限沿当前内容宽度，
+  上限保留最小画布宽度。211 px 原生默认宽度、跨重启状态与完整键盘分隔器行为仍待独立确认。
+- 当前可见差异是 Styles 的当前段落标记。对照 ODT 实图显示工具栏 “Default Paragraph Style”，但 Qt 列表
+  “Standard” 行没有当前标记。公开目录是程序名字，回调是显示名字，需用原生身份与实际语言验证后衔接。
+  `modern-styles-current-identity-preflight` 与 `native-paragraph-style-identity-preflight` 保存可复现证据。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -185,7 +189,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `cbfdb49abb0cd48a6feba9c3d7b767a2b8ef8dd9` |
+| origin/main | `b17ff03012a149d5111390840f5aa6e4108c5182` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

@@ -4579,6 +4579,25 @@ registered CTest at this source were not run. Interactive handles and final visu
 remain open. Evidence is indexed in
 `.local/classic-vertical-ruler-preflight/horizontal-ruler-physical-exact-abdd3f6/verification.json`.
 
+### Classic desktop Sidebar pointer sizing
+
+Pinned KF6 Writer retains a measured 96 logical px pointer resize after the Styles deck collapses
+and reopens. In the same 1280×864 client and controlled Letter ODT, its initial Styles expansion
+occupies 211 px and Modern's current deck occupies 260 px. The deck, rail and scrollbar allocations
+remain independent. [Writer Sidebar splitter and width retention](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/sidebar/SidebarController.cxx#L395-L498).
+
+`4d0a575` gives the desktop Classic deck a pointer resize handle that retains width during the
+window session. Its floor preserves current deck contents, and its upper bound reserves the minimum
+canvas width. Real pointer use widens by 96 px, returns to the original canvas on collapse, and
+restores the chosen width when reopened. The controlled ODT hash is identical throughout. The
+splitter has an actual Qt Accessible role with English and Simplified Chinese names.
+
+The registered strong gate is 36/37 with the known Save As selection failure. Design Lab's complete
+run is 223/224. Both affected DPR groups and Shared Core pass. The original selector failure and the fixed-width
+baseline failure are retained in `.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`. Native Fcitx was not run. The exact native dock
+minimum, keyboard splitter parity, persistence across restart and final visual acceptance remain
+open.
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
