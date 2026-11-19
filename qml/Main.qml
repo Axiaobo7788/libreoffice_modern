@@ -1986,14 +1986,8 @@ LmApplicationWindow {
                             anchors.fill: parent
                             active: false
                             visible: root.writerStartPanelVisible
-                            // Close and a queued Open can publish a transient empty
-                            // state. Defer activation past that signal sequence.
-                            Binding {
-                                target: writerStartPanel
-                                property: "active"
-                                delayed: true
-                                value: root.writerStartPanelVisible
-                            }
+                            // Load once on demand. Keeping the panel alive prevents
+                            // a quick reopen from destroying incubating list items.
                             sourceComponent: LmWriterStartPanel {
                                 classicStyle: classicPresentation
                                 recentDocuments: recentDocumentsModel
@@ -2001,15 +1995,23 @@ LmApplicationWindow {
                                 onNewWriterRequested: root.requestNewDocument()
                                 onRecentDocumentRequested: target => root.requestOpenDocument(target)
                             }
-                            onLoaded: Qt.callLater(() => {
-                                if (!root.writerStartPanelVisible || !writerStartPanel.item)
+                            onVisibleChanged: if (visible) Qt.callLater(present)
+                            onLoaded: Qt.callLater(present)
+                            function present() {
+                                if (!visible)
+                                    return
+                                if (!active) {
+                                    active = true
+                                    return
+                                }
+                                if (!item)
                                     return
                                 recentDocumentsModel.refreshAvailability()
                                 // A user can enter File while the helper is still closing.
                                 if (root.active && !classicChrome.menuVisible && !openDialog.visible
                                         && !unsaved.visible && !root.aboutOpen)
-                                    writerStartPanel.item.focusOpenFile()
-                            })
+                                    item.focusOpenFile()
+                            }
                         }
                     }
                 }

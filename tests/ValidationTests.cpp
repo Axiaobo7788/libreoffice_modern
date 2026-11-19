@@ -1045,7 +1045,11 @@ private slots:
     QVERIFY(QFile::remove(missing));
     session->open(url, true);
     QTRY_VERIFY(session->ready() && session->documentUrl() == url);
-    QVERIFY(!visualItem("startWriterOpenFile"));
+    if (auto *existingStart = visualItem("startWriterOpenFile")) {
+      QVERIFY(!existingStart->isVisible() && !existingStart->hasActiveFocus());
+      auto *existingAccessible = QAccessible::queryAccessibleInterface(existingStart);
+      QVERIFY(!existingAccessible || existingAccessible->state().invisible);
+    }
     auto *menubar = visualItem("classicMenubar");
     QVERIFY(menubar && menubar->isVisible());
     QList<QPair<QQuickItem *, bool>> editorChrome;
@@ -1140,7 +1144,9 @@ private slots:
     QTRY_VERIFY(view->hasActiveFocus());
     for (const auto &[item, originalVisibility] : editorChrome)
       QTRY_COMPARE(item->isVisible(), originalVisibility);
-    QVERIFY(!visualItem("startWriterOpenFile"));
+    QCOMPARE(visualItem("startWriterOpenFile"), openFile);
+    QVERIFY(!openFile->isVisible() && !openFile->hasActiveFocus());
+    QVERIFY(accessible->state().invisible);
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(), original);
 
