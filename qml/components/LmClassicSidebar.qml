@@ -324,7 +324,7 @@ Rectangle {
                         + Icons.formatting[".uno:StyleNewByExample"] + ".svg")
                     icon.width: LmTheme.iconSize
                     icon.height: LmTheme.iconSize
-                    Accessible.name: qsTr("Styles actions")
+                    Accessible.name: qsTranslate("LibreOfficeSidebar", "Styles actions")
                     ToolTip.visible: hovered; ToolTip.text: Accessible.name
                     onClicked: {
                         const anchor = mapToItem(null, width, height)
@@ -346,16 +346,17 @@ Rectangle {
                         objectName: "classicStylesActionsMenu"
                         parent: Overlay.overlay
                         width: 240
+                        palette.disabled.windowText: LmTheme.muted
                         onClosed: if (stylesActions.visible) stylesActions.forceActiveFocus()
                         MenuItem {
                             objectName: "classicStylesNewFromSelection"
-                            text: qsTr("New Style from Selection")
+                            text: qsTranslate("LibreOfficeSidebar", "New Style from Selection")
                             enabled: commandRegistry.get("writer.createParagraphStyle").enabled
                             onTriggered: Qt.callLater(root.paragraphStyleCreationRequested)
                         }
                         MenuItem {
                             objectName: "classicStylesUpdateSelected"
-                            text: qsTr("Update Selected Style")
+                            text: qsTranslate("LibreOfficeSidebar", "Update Selected Style")
                             enabled: commandRegistry.get("writer.updateParagraphStyle").enabled
                             onTriggered: {
                                 if (commandRegistry.trigger("writer.updateParagraphStyle"))
@@ -365,7 +366,7 @@ Rectangle {
                         MenuSeparator {}
                         MenuItem {
                             objectName: "classicStylesLoadTemplate"
-                            text: qsTr("Load Styles from Template")
+                            text: qsTranslate("LibreOfficeSidebar", "Load Styles from Template")
                             Accessible.description: qsTr("Not implemented")
                             enabled: false
                         }

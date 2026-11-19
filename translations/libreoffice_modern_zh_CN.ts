@@ -1345,6 +1345,26 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeSidebar</name>
     <message>
+        <source>Styles actions</source>
+        <translatorcomment>LibreOffice 25.8.3.2 sfx2 messages.po, templatepanel|accessible_name|newmenu.</translatorcomment>
+        <translation>样式操作</translation>
+    </message>
+    <message>
+        <source>New Style from Selection</source>
+        <translatorcomment>LibreOffice 25.8.3.2 Office/UI.po, GenericCommands StyleNewByExample ContextLabel, without the native mnemonic.</translatorcomment>
+        <translation>根据选中内容新建样式</translation>
+    </message>
+    <message>
+        <source>Update Selected Style</source>
+        <translatorcomment>LibreOffice 25.8.3.2 Office/UI.po, GenericCommands StyleUpdateByExample ContextLabel, without the native mnemonic.</translatorcomment>
+        <translation>更新选中样式</translation>
+    </message>
+    <message>
+        <source>Load Styles from Template</source>
+        <translatorcomment>LibreOffice 25.8.3.2 Office/UI.po, WriterCommands LoadStyles Label, without the native mnemonic.</translatorcomment>
+        <translation>从模板加载样式</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicSidebar.qml" line="160"/>
         <source>Character</source>
         <extracomment>LibreOffice-originated Sidebar panel title; temporary compatibility translation pending upstream-localized metadata.</extracomment>
@@ -1971,9 +1991,9 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>%1 — 尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicSidebar.qml" line="253"/>
-        <source>New Style from Selection</source>
-        <translation>从选择新建样式</translation>
+        <location filename="../qml/components/LmClassicSidebar.qml" line="369"/>
+        <source>Not implemented</source>
+        <translation>尚未实现</translation>
     </message>
     <message>
         <location filename="../qml/components/LmClassicSidebar.qml" line="261"/>

@@ -499,11 +499,13 @@ private slots:
     const auto oldVisibility = window->property("classicSidebarVisible");
     const auto oldExpansion = window->property("inspectorOpen");
     const auto oldDeck = sidebar->property("deck");
+    const auto locale = uiLanguage->locale();
     auto restore = qScopeGuard([&] {
       QMetaObject::invokeMethod(about, "close");
       window->setProperty("classicSidebarVisible", oldVisibility);
       window->setProperty("inspectorOpen", oldExpansion);
       sidebar->setProperty("deck", oldDeck);
+      uiLanguage->setLocale(locale);
       view->forceActiveFocus();
     });
     window->setProperty("classicSidebarVisible", true);
@@ -533,12 +535,33 @@ private slots:
     QVERIFY(actions);
     auto *actionsMenu = actions->findChild<QObject *>("classicStylesActionsMenu");
     QVERIFY(actionsMenu);
+    auto *create = actionsMenu->findChild<QObject *>("classicStylesNewFromSelection");
+    auto *update = actionsMenu->findChild<QObject *>("classicStylesUpdateSelected");
     auto *load = actionsMenu->findChild<QObject *>("classicStylesLoadTemplate");
-    QVERIFY(load);
+    QVERIFY(create && update && load);
+    auto *actionsAccessible = QAccessible::queryAccessibleInterface(actions);
+    QVERIFY(actionsAccessible);
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(actionsAccessible->text(QAccessible::Name), QString("Styles actions"));
     QTRY_VERIFY(actions->isVisible() && actions->isEnabled());
     clickItem(actions);
     QTRY_VERIFY(actionsMenu->property("visible").toBool());
     QVERIFY(!load->property("enabled").toBool());
+    auto *loadLabel = load->property("contentItem").value<QQuickItem *>();
+    QVERIFY(loadLabel);
+    QTRY_COMPARE(loadLabel->property("color").value<QColor>(), QColor("#56647a"));
+    QCOMPARE(create->property("text").toString(), QString("New Style from Selection"));
+    QCOMPARE(update->property("text").toString(), QString("Update Selected Style"));
+    QCOMPARE(load->property("text").toString(), QString("Load Styles from Template"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(actionsAccessible->text(QAccessible::Name), QString::fromUtf8("样式操作"));
+    QTRY_COMPARE(create->property("text").toString(), QString::fromUtf8("根据选中内容新建样式"));
+    QCOMPARE(update->property("text").toString(), QString::fromUtf8("更新选中样式"));
+    QCOMPARE(load->property("text").toString(), QString::fromUtf8("从模板加载样式"));
+    QVERIFY(actionsMenu->property("visible").toBool() && !load->property("enabled").toBool());
+    screenshot("classic-styles-actions-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(load->property("text").toString(), QString("Load Styles from Template"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!actionsMenu->property("visible").toBool() && actions->hasActiveFocus());
 
