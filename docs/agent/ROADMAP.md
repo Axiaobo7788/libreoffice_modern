@@ -275,6 +275,8 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 `a66d0df` 闭合 Formatting 图标左右键、进入字号和字段内光标边界。Formatting Home/End 与原版 Standard
 最后 Draw Functions 仍 PARTIAL。
 `e486b7b` 闭合从 Standard Open 用下方向键进入真实最近文档、Esc 回原按钮和 Enter 打开文件选择器。
+`85737e5` 会通过文档关闭和保存保护执行 Ctrl+W，避免将关闭传给原生 helper。
+KF6 参照在最后一份文档关闭后直接显示打开、新建和最近文档。Qt 空白工作区的这些可见入口仍待实现。
 `040994a` 让短窗口的 Properties 拥有独立滚动条并在按 Tab 时揭示焦点，下部项目符号和编号可达。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 

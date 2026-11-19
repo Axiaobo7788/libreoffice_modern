@@ -2753,6 +2753,16 @@ DPR2 排除 DPR1 已覆盖的 Save As Human 边界后 **114/114**、570 captures
 `2e0f0de23f1ce360f8dafd2c26e2a2b2078c2d44b443f9860f0bca31037b4471`）。首次 18/18 因未重新
 configure 而嵌入旧 report identity，保留但不计 exact-source PASS。
 
+**键盘关闭（2026-11-19）**。私有 Wayland 生产走查曾复现直接按 Ctrl+W 导致 helper 崩溃且标题仍显示旧文件。
+产品 source `85737e503341473801f86ecfa4b49a18db04b03a` 将 Qt `StandardKey.Close` 接到同一个 `DocumentSession::close()`，
+文档视图不再将该按键转发给 helper。真实关闭后 Ctrl+O 可用，关闭干净或只读文档保持文件字节。
+dirty Cancel 保留 epoch 与 Undo，Save 在确认后才关闭，重开可读到刚保存的文字。
+exact-source evidence：`.local/styles-splitter-content/close-keyboard-strong-85737e5/verification.json`。
+本轮注册回归合计 36/37；唯一失败为已有 Save As picker 问题。
+后续 DPR1/2 运行使用测试提交 `aa57335`，明确等待实际 Recent Documents 子菜单与可见条目，
+保留了初次补跑的失败且应用源码一致。
+原版关闭后可见 Open File、Writer Document 和 Recent Documents，Qt 空白工作区下一步补上已有操作的可见入口。
+
 ### Classic File > Exit workflow — bounded v1（2026-10-22）
 
 产品 source `aaf9a858670abbeeff369230f0b2e84b8022f2a8` 将官方 File 菜单 order 34 的 `.uno:Quit`

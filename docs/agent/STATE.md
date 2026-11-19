@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
-REMAINDER_AUDIT_SOURCE: `e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
+CURRENT_CHECKPOINT_SOURCE: `85737e503341473801f86ecfa4b49a18db04b03a`
+REMAINDER_AUDIT_SOURCE: `85737e503341473801f86ecfa4b49a18db04b03a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop keyboard access (Formatting and the real Standard Open recent list machine-verified; routine REVIEW_DEFERRED)`
-NEXT_READY: `Compare the real Writer workspace immediately after closing its last clean document in pinned KF6 and Qt. Follow the normal File/Open/Recent route from that state, including keyboard-only discovery, before deciding a bounded Writer-scope improvement.`
-VALIDATION_STATUS: `Standard Open 的下方向键打开真实最近文档，Esc 回原按钮，Enter 仍进入文件选择器且 ODT 字节一致。Wayland 与软件倍率 2 专项各 3/3，Design Lab DPR1/2 各 3/3 无 QML 警告，Shared Core 11/11。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `f5292ab7223c42d74c731f6e3d103f6e029f070f`
+CURRENT_PRODUCT_BATCH: `Classic desktop keyboard access and protected closing (machine-verified; routine REVIEW_DEFERRED)`
+NEXT_READY: `Make the three verified post-Close routes discoverable in the Classic desktop workspace: Open File, New Writer, and the real recent documents. Use the pinned KF6 Start Center evidence and preserve the existing document lifecycle.`
+VALIDATION_STATUS: `Ctrl+W 关闭经现有保存保护，独立生产窗口关闭后可按 Ctrl+O 打开文件选择器。中断后续跑的注册回归合计 36/37，仅已知 Save As picker 失败；Wayland 3/3、Design Lab DPR1/2 专项各 3/3、Shared Core 11/11。原生 Fcitx、完整 DPR2 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `412d540223d0842e208bdf2e62578d0d4676cd03`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`e486b7bf58a0423f9bf1b359cdf02c0ddd70b4be`
+最新验证应用 source：`85737e503341473801f86ecfa4b49a18db04b03a`
 
-最新验证记录：`.local/styles-splitter-content/standard-open-down-verification.json`。
+最新验证记录：`.local/styles-splitter-content/close-keyboard-strong-85737e5/verification.json`。
+同目录 `standard-open-down-verification.json` 保留 Standard Open 与最近文档证据。
 同目录 `formatting-arrows-verification.json` 保留 Formatting 方向键与字号光标边界证据。
 同目录 `formatting-escape-verification.json` 保留 Tab、取消、键盘保存重开及原样式测试销毁警告的证据。
 同目录 `short-properties-verification.json` 保留短窗口滚动、Tab 焦点和原版对照。
@@ -43,7 +44,7 @@ Ctrl+F5 与菜单提前验证保留在同目录 `sidebar-shortcut-verification.j
 菜单首个闭环仍在同目录 `styles-actions-verification.json`，含只读生产验证。
 F11 的独立记录保留在同目录 `f11-verification.json`。
 侧栏定位和隔离器前一证据保留在同目录 `verification.json`。
-最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
+此前的侧栏宽度注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
 前两项 viewport 验证仍在 `.local/classic-vertical-ruler-preflight/` 下的
 `horizontal-ruler-physical-exact-abdd3f6/verification.json` 与 `scrollbar-allocation-harness-6b3059a/verification.json`。
 此前行距和 Pass 1 精确记录在 `.local/classic-vertical-ruler-preflight/`，分别为
@@ -76,7 +77,9 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `040994a` 让短窗 Properties 的下部段落控件可经鼠标或 Tab 到达。`fd35d3b` 闭合 Formatting 图标 Esc 回正文，
   真实 20/12 pt 保存重开验证了纯键盘字号工作流。`a66d0df` 闭合直接方向键与编辑字段边界。
   `e486b7b` 闭合 Standard Open 下方向键、真实最近文档列表和 Escape 返回，同时保留 Enter 导航至文件选择器。
-  本批完成后从工具栏微调转回 Close 后的普通文件重开工作流，优先对照无文档状态的原版界面和可发现入口。
+  私有生产窗口重现了 Ctrl+W 导致 helper 崩溃，`85737e5` 将该快捷键统一接入现有的 Close 与保存保护。
+  固定版本 KF6 关闭最后一份文档后直接提供打开、新建和最近文档，Qt 空白工作区目前只有提示文字。
+  下一步让这些已有操作在空白 Writer 工作区可见并可从键盘到达，再用独立窗口走完关闭和重开。
   原版 Sidebar Help 焦点目标和 Draw Functions 仍 PARTIAL；高级 Edit Style 与 Save As 仍按原恢复条件处理。
   完整原版视觉、常用界面中尚未闭合的功能和原生状态契约仍是主要产品瓶颈。
 - Human 已将普通 private GUI 授权提升为持续 `private-gui-autonomy`：test-owned offscreen/gui-only
