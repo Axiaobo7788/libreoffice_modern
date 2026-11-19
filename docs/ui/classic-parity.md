@@ -4757,6 +4757,13 @@ and overflow cases pass without QML warnings. Earlier observer failures and raw 
 `.local/styles-splitter-content/formatting-escape-verification.json`.
 [Pinned Writer ToolBox key handling](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L4077-L4092).
 
+`a66d0df` follows the pinned KF6 Formatting movement from Bold right to Italic, left to Bold,
+then left into Font Size. An additional arrow key stays in the editable field, and the Qt
+regression asserts that the caret moves inside the existing value. The earlier real Qt build
+stayed on Bold. Both Qt captures kept the controlled ODT unchanged. Existing Standard Home/End
+and Formatting Tab/Escape remain covered. Representative production and DPR evidence is in
+`.local/styles-splitter-content/formatting-arrows-verification.json`.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
