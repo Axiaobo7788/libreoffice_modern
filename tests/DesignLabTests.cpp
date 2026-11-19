@@ -1314,6 +1314,11 @@ private slots:
     QFETCH(bool, keyboard);
     QFETCH(int, rootIndex);
     QFETCH(QString, entryUno);
+    const auto fixture =
+        QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    if (!session->ready())
+      session->open(fixture);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
     window->setProperty("layoutMode", 0);
@@ -10523,6 +10528,11 @@ private slots:
     auto n=saved.size();session->save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
     auto *action=commands->get("writer.insertReference");QVERIFY(action && action->uno==".uno:InsertReferenceField" && !action->checkable && !action->requiresValue);
     QTRY_VERIFY(action->enabled && session->referenceInsertionAvailable());
+    auto *standard = findItem("classicStandardToolbar");
+    QVERIFY(standard);
+    // Other isolated workflows can move the test fixture's toolbar viewport.
+    QVERIFY(standard->setProperty("contentX", 0.0));
+    QTRY_COMPARE(standard->property("contentX").toReal(), 0.0);
     auto *button=findItem("tool-writer.insertReference");QVERIFY(button && button->isEnabled());
     const auto openInsert=[&]{
       if(auto *top=findItem("classic-menu-3");top && top->isVisible())pressRenderedButton(top);
