@@ -4631,7 +4631,16 @@ saved an update from 12 pt to 18.5 pt, and saved 12 pt again after Undo. On a re
 all three actions are disabled. Exact test source `7886d06` passed both targeted Wayland checks,
 nine related cases at each DPR and Shared Core 11/11. Earlier focus and geometry observations
 remain in `.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-verification.json`.
-[Pinned button and actions](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/templdlg.cxx#L617-L631).
+[Pinned action labels and order](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/templdlg.cxx#L928-L944).
+
+`a8d72b1` gives the disabled row its own readable contrast role and uses the pinned
+Simplified Chinese command labels. In the same private production menu, the disabled
+label now renders with the muted text color and both enabled labels keep their original
+text color. The open menu and opener accessible name retranslate at runtime, with
+Escape still restoring focus. The pinned desktop reference gives the six family buttons
+25×27 logical px accessibility bounds. Qt gives them 34×30. The same-window rail/F11
+allocation measurements remain separate from those control sizes.
+[Pinned Chinese command labels](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po).
 
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported

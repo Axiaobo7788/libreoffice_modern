@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `7886d06db548013fa3788289dd9dc14580ab6a5b`
-REMAINDER_AUDIT_SOURCE: `7886d06db548013fa3788289dd9dc14580ab6a5b`
+CURRENT_CHECKPOINT_SOURCE: `a8d72b1f47220e195b08db2859e0c5b126bcf581`
+REMAINDER_AUDIT_SOURCE: `a8d72b1f47220e195b08db2859e0c5b126bcf581`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic desktop Sidebar (pointer resize, current style, F11 and Styles actions machine-verified; default allocation PARTIAL)`
-NEXT_READY: `Measure the initial desktop Styles deck allocation against pinned KF6 Writer after matching the Styles controls. Separate layout minimum from first-open and remembered width before deciding whether to change the Qt allocation.`
-VALIDATION_STATUS: `Styles actions 生产可写与只读 2/2，相关 DPR1/2 各 9/9，Wayland 焦点及分配 2/2，Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
-CI_SOURCE: `fd80d718574fa64d1e72d90738c33690a34fe7a5`
+NEXT_READY: `Measure the Qt Compact Styles splitter against the pinned 1280×864 KF6 drag trace that stabilizes at 211 logical px. Resolve the compact row's real minimum before changing width; preserve the user's remembered width, hit targets and focus.`
+VALIDATION_STATUS: `Styles actions 本地化及禁用态通过可写生产 ODT、Wayland DPR1／offscreen DPR2 各 2/2、相关 Design Lab 各 9/9、Shared Core 11/11。完整 CTest、native Fcitx、Human 最终视觉 NOT RUN。`
+CI_SOURCE: `b53b035130aa92f58340d9cc8a66031b03159ac8`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`7886d06db548013fa3788289dd9dc14580ab6a5b`
+最新验证应用 source：`a8d72b1f47220e195b08db2859e0c5b126bcf581`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-verification.json`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/styles-reveal/styles-actions-palette-verification.json`。
+菜单首个闭环仍在同目录 `styles-actions-verification.json`，含只读生产验证。
 F11 的独立记录保留在同目录 `f11-verification.json`。
 侧栏定位和隔离器前一证据保留在同目录 `verification.json`。
 最近一次完整注册回归：`.local/classic-vertical-ruler-preflight/sidebar-resize-exact-4d0a575/verification.json`。
@@ -200,6 +201,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   先对齐可见 Styles controls，再分辨内容最小值与保存宽度。
 - `67ff6a1` 在 Sidebar 恢复官方 Styles actions 菜单。New 和 Update 复用既有真实路径，可写／只读生产场景均已跑过。
   保留 Wayland 初次匹配到隐藏 drawer 以及几何读取过早的负证据。`7886d06` 精确验证通过。
+- `a8d72b1` 修复该菜单的禁用状态外观并接入官方简体中文。生产前后图中，禁用模板项从正常文字色切换为现有
+  禁用色，两条可用动作的正常文字色不变。实际打开的菜单能在中英文间即时切换，Accessible 名称与 Escape
+  返回焦点均通过。当前参考中 Styles 六个 family 按钮的 AT-SPI 尺寸为 25×27，Qt 为 34×30 logical px；
+  官方同排另有 Fill Format Mode。两套控件的实际尺寸保留于 `styles-controls-geometry-review.json`。
+  这仍未给出跨入口、密度或主题的固定宽度。
+- 固定 Writer 以 F11 在同尺寸、同受控文档首次打开 Styles 后，拖动序列实测 329 → 297 → 265 → 233 → 211 px，
+  后两次同方向拖动仍为 211 px。见 `official-styles-shrink`。Qt 仍需同条件生产对照与控件最小分配验证。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
@@ -215,7 +223,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `fd80d718574fa64d1e72d90738c33690a34fe7a5` |
+| origin/main | `b53b035130aa92f58340d9cc8a66031b03159ac8` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
