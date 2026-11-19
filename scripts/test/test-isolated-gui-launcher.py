@@ -74,6 +74,45 @@ class IsolatedGuiLauncherTests(unittest.TestCase):
             {"compositor": False},
         )
 
+    def test_private_bus_monitor_waits_for_its_own_executable(self):
+        probe = """
+import runpy
+import sys
+from pathlib import Path
+
+main = runpy.run_path(sys.argv.pop(1))["main"]
+real_executable = main.__globals__["process_executable"]
+delayed_monitor = False
+
+def executable(pid):
+    global delayed_monitor
+    name = real_executable(pid)
+    if name == "dbus-monitor" and not delayed_monitor:
+        delayed_monitor = True
+        return Path(sys.executable).resolve().name
+    return name
+
+main.__globals__["process_executable"] = executable
+result = main()
+assert delayed_monitor, "bus monitor race was not exercised"
+raise SystemExit(result)
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            completed = subprocess.run(
+                [
+                    sys.executable, "-c", probe, str(SCRIPT), "--offscreen",
+                    "--owned-base", temporary, "--timeout", "8", "--",
+                    "/bin/sleep", "0.2",
+                ],
+                env={"PATH": os.environ.get("PATH", "")},
+                capture_output=True, text=True, timeout=15,
+            )
+            self.assertEqual(completed.returncode, 0,
+                             completed.stdout + completed.stderr)
+            report = json.loads(completed.stdout)
+            self.assertTrue(report["privateFcitxAbsentWithoutFcitx"])
+            self.assertFalse(any(report["ownedProcessesAliveAfterCleanup"].values()))
+
     def make_environment(self, mode: str):
         temporary = tempfile.TemporaryDirectory()
         root = Path(temporary.name)

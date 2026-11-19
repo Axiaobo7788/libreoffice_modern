@@ -713,7 +713,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             bus_monitor_log = bus_monitor_log_path.open("wb")
             bus_monitor = subprocess.Popen(
                 owned_command([
-                    "dbus-monitor", "--session",
+                    bus_monitor_executable, "--session",
                     "type='signal',sender='org.freedesktop.DBus',"
                     "interface='org.freedesktop.DBus',member='NameOwnerChanged',"
                     "arg0='org.fcitx.Fcitx5'",
@@ -721,7 +721,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 env=environment, stdout=bus_monitor_log,
                 stderr=subprocess.STDOUT, start_new_session=True,
             )
-            bus_monitor_executable = wait_for_owned_exec(bus_monitor)
+            wait_for_owned_exec(bus_monitor, expected_executable=bus_monitor_executable)
             bus_monitor_start_ticks = process_start_ticks(bus_monitor.pid)
             time.sleep(0.1)
             if bus_monitor.poll() is not None:
