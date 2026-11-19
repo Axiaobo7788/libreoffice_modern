@@ -258,7 +258,8 @@ Classic 的短菜单视口已完成有界滚动与 AT-SPI 修复。平台视觉 
 普通 Compact Formatting 现在直接显示已有行距入口，窄窗通过更多命令可达。正文焦点与 Ctrl+Z
 已用同版本 KF6 参考和 Qt 生产路径验证。
 Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高度，保留原画布、滚动与侧栏宽度。
-横标尺物理页宽／偏移和平台样式仍 PARTIAL。
+`abdd3f6` 将只读横标尺对齐原生纸面宽度、偏移和刻度零点，实际验证缩放、水平滚动和物理页切换。
+互动标尺、侧栏 dock 和平台样式仍 PARTIAL。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

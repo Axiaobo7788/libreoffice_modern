@@ -4553,7 +4553,7 @@ are indexed by `.local/classic-vertical-ruler-preflight/scrollbar-allocation-har
 The initial failed full Design Lab is retained, including stale Sidebar allocation and early Find
 readiness assertions. The corrected full repeat leaves the known Save As qualification.
 
-The read-only horizontal ruler still uses aggregate document width for its scale. Its measured
+At source `81a5818` the read-only horizontal ruler used aggregate document width for its scale. Its measured
 853.87 logical px band is wider than the 816 px white area of the same controlled Letter page.
 Native `pageWidth` and `pageOffset` provide the bounded next correction. The 21 px KF6 scrollbar
 and 48 px complete dock are separate style and container observations.
@@ -4563,6 +4563,21 @@ Undo with the toolbar and readiness-verified Ctrl+S. The raw LOK checked callbac
 1.15, so the direct toolbar entry stays PARKED. An early Ctrl+S that did not write and the original
 Accessible-name lookup failure are recorded.
 [LOK checked-state catalogue](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/control/unoctitm.cxx#L1090-L1132).
+
+### Classic horizontal ruler physical page projection
+
+In `abdd3f6` the Classic read-only ruler projects the current native `pageWidth` and `pageOffset`
+through the existing viewport scale. Its zero combines page position and native null offset,
+as in VCL. The controlled Letter band now starts at x≈206 and measures 816 logical px at 100%,
+matching the actual inner paper. The original 853.87 px band and failed geometry test are retained.
+[Writer ruler callback](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/dialog/svxruler.cxx#L1087-L1122), [VCL ruler projection](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svtools/source/control/ruler.cxx#L1018-L1027).
+
+Exact Wayland architecture passes 15/15, affected Classic DPR1 and DPR2 each pass 8/8 with zero
+QML warnings, and Shared Core passes 11/11. The QML change is confined to the read-only ruler.
+The separate application screenshots cover zoom and real horizontal drag. Native Fcitx and full
+registered CTest at this source were not run. Interactive handles and final visual acceptance
+remain open. Evidence is indexed in
+`.local/classic-vertical-ruler-preflight/horizontal-ruler-physical-exact-abdd3f6/verification.json`.
 
 ### Classic Word Count status entry（2026-11-18）
 

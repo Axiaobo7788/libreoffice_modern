@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `81a58189146557f44748c2b1563ce78653a585bf`
-REMAINDER_AUDIT_SOURCE: `81a58189146557f44748c2b1563ce78653a585bf`
+CURRENT_CHECKPOINT_SOURCE: `abdd3f6d371e048c2a155f517e4df15d98268236`
+REMAINDER_AUDIT_SOURCE: `abdd3f6d371e048c2a155f517e4df15d98268236`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer viewport allocation (scrollbar gutter verified; horizontal ruler geometry PARTIAL)`
-NEXT_READY: `Align the read-only horizontal ruler to the native physical page width and page offset. Confirm the ruler and paper stay aligned at zoom, horizontal scroll, and a page/context transition.`
-VALIDATION_STATUS: `81a5818 应用、6b3059a test-only harness。原注册回归 36/37，修正后的完整 Design Lab 223/224，仅已知 Save As。相关 DPR1/2 各 9/9，Writer Formatting 161/161，Shared Core 11/11。Native Fcitx、host zero-interference 和 Human 最终视觉未验证。`
-CI_SOURCE: `7456241dd7014cdccbb0fe9e1b9a98199b6ad47b`
+CURRENT_PRODUCT_BATCH: `Classic Writer viewport allocation (scrollbar gutter and read-only ruler geometry verified; Sidebar sizing preflight)`
+NEXT_READY: `Compare the production Styles Sidebar expansion against the owned KF6 reference and qualify the dock and deck width independently of the scrollbar and TabBar. Check the visible resize affordance and content constraints before changing the fixed Qt allocation.`
+VALIDATION_STATUS: `abdd3f6 只读横标尺。真实 Wayland architecture 15/15，相关 DPR1/2 各 8/8、各 30 PNG、QML warnings 0，Shared Core 11/11。全注册 CTest 属于前一 81a5818，修正 harness 后仅已知 Save As。本源码完整 CTest、native Fcitx 和最终 Human 视觉 NOT RUN。`
+CI_SOURCE: `cbfdb49abb0cd48a6feba9c3d7b767a2b8ef8dd9`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`81a58189146557f44748c2b1563ce78653a585bf`
+最新验证应用 source：`abdd3f6d371e048c2a155f517e4df15d98268236`
 
-最新验证记录：`.local/classic-vertical-ruler-preflight/scrollbar-allocation-harness-6b3059a/verification.json`。
-测试 harness 为 `6b3059a25f71a4b520f17ea3010e628e90aa5482`。
+最新验证记录：`.local/classic-vertical-ruler-preflight/horizontal-ruler-physical-exact-abdd3f6/verification.json`。
+Design Lab 使用 `6b3059a` 的未变 C++ harness，从当前 checkout 加载实际 QML。前一完整强回归证据仍在
+`.local/classic-vertical-ruler-preflight/scrollbar-allocation-harness-6b3059a/verification.json`。
 此前行距和 Pass 1 精确记录在 `.local/classic-vertical-ruler-preflight/`，分别为
 `paragraph-tools-strong-verification.json` 和 `classic-shell-pass-accepted-verification.json`。同目录
 `classic-font-and-scroll-verification.json`、`canvas-alpha-verification.json` 与 `pass1-verification.json` 保留页外透明、同尺寸参考、短菜单状态、
@@ -169,9 +170,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   仍不发布 `.uno:SpacePara115` checked state，直接工具栏项目继续 PARKED。
 - Qt 纵向滚动条原比横标尺晚开始 26 逻辑像素。`81a5818` 让两者同起，横标尺和正文共享右侧边界。
   生产窗口验证横向拖动、缩回页宽及 ODT 哈希不变。侧栏边界的早期断言和原生 Find 就绪失败均留档。
-- 当前下一项是横标尺的物理页校准。在同一 Letter 场景，Qt 以 853.87 px 幅面绘制标尺；以 native
-  `pageWidth=21590`、`pageOffset=501` 投影得到 816 px 纸面和 x≈206，正好匹配生产 PNG 白纸区域。
-  KDE 样式宽度与侧栏 dock 留白是独立差异。当前目标不改文档缩放。
+- `abdd3f6` 将只读横标尺从 853.87 px 的整个幅面校准到原生纸面。Letter 场景在 100% 时标尺实测
+  x≈206、宽 816 px，对应同窗口白纸区域。两档 DPR 验证 150% 缩放、横向滚动和首末页切换，文档仍 clean。
+- 同版 KF6 的 Styles 展开由私有生产参考实际点击验证。滚动条 x 从 1211 移到 1000，收起准确恢复到 1211，
+  宽度一直是 21 px。下一项用同窗口 Qt 与官方对照 211 px deck 增量、原 TabBar 和 dock 边界，保留独立样式因素。
 <!-- LM_CURRENT_STATE_END -->
 
 ## 仓库、架构与远端身份
@@ -183,7 +185,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `7456241dd7014cdccbb0fe9e1b9a98199b6ad47b` |
+| origin/main | `cbfdb49abb0cd48a6feba9c3d7b767a2b8ef8dd9` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
