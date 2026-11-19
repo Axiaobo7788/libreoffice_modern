@@ -1639,6 +1639,15 @@ LmApplicationWindow {
         enabled: classicChrome.navigatorShortcut.length > 0 && floatingNavigator.available
         onActivated: classicChrome.navigatorRequested()
     }
+    Shortcut {
+        sequence: "Ctrl+F6"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: classicChrome.classicDesktopAccelerators && classicChrome.visible
+            && root.classicDesktopSurface && !root.classicFullScreen && !root.designMode
+            && documentSession.ready && !floatingNavigator.active
+        onActivated: document.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
     LmFloatingNavigator {
         id: floatingNavigator
         transientParent: root

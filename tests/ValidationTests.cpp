@@ -614,6 +614,8 @@ private slots:
     QTRY_COMPARE(load->property("text").toString(), QString("Load Styles from Template"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!actionsMenu->property("visible").toBool() && actions->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
+    QTRY_VERIFY(view->hasActiveFocus() && sidebar->isVisible());
 
     QVERIFY(QMetaObject::invokeMethod(about, "open"));
     QTRY_VERIFY(about->property("visible").toBool());
@@ -621,6 +623,8 @@ private slots:
     QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
     QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
     QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
+    QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
+    QVERIFY(about->property("visible").toBool() && !view->hasActiveFocus());
     QCOMPARE(dispatched.size(), 0);
     QCOMPARE(session->dirty(), wasDirty);
     QCOMPARE(commands->get("edit.undo")->enabled, couldUndo);
@@ -666,6 +670,9 @@ private slots:
       return focused && focused->objectName() == "classicNavigatorContentTree";
     };
     QTRY_VERIFY(contentsFocused());
+    QTest::keyClick(floating, Qt::Key_F6, Qt::ControlModifier);
+    QCOMPARE(QGuiApplication::focusWindow(), floating);
+    QVERIFY(contentsFocused());
     QCOMPARE(view->width(), documentWidth);
     auto *navigator = floating->findChild<QQuickItem *>("classicNavigator");
     auto *go = floating->findChild<QQuickItem *>("classicNavigatorGoToPage");
