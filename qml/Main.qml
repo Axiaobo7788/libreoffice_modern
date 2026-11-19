@@ -1903,15 +1903,16 @@ LmApplicationWindow {
             LmClassicSidebar {
                 id: desktopSidebar
                 Layout.preferredWidth: root.classicDesktopSurface
-                    ? Math.min(root.classicSidebarDeckWidth, root.classicSidebarDeckLimit)
+                    ? Math.min(Math.max(root.classicSidebarDeckWidth, resizeMinimumWidth),
+                               root.classicSidebarDeckLimit)
                     : LmTheme.panelWidth
                 Layout.fillHeight: true
                 visible: root.classicSidebarVisible && root.inspectorOpen
                          && root.desktopSidebarAvailable && !root.classicFullScreen
                 resizeEnabled: root.classicDesktopSurface
                 onWidthRequested: function(requestedWidth) {
-                    root.classicSidebarDeckWidth = Math.round(Math.max(LmTheme.panelWidth,
-                        Math.min(root.classicSidebarDeckLimit, requestedWidth)))
+                    root.classicSidebarDeckWidth = Math.round(Math.min(root.classicSidebarDeckLimit,
+                        Math.max(resizeMinimumWidth, requestedWidth)))
                 }
                 onCollapseRequested: {
                     root.inspectorOpen = false

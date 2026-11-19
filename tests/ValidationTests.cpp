@@ -485,8 +485,38 @@ private slots:
                  QString::fromUtf8("调整侧边栏宽度"));
     QVERIFY(uiLanguage->setLocale(locale));
     dragDivider(200);
+    // The six 30-pixel family buttons, actions, spacing and margins fit at 252.
+    const qreal compactMinimum = 252;
+    QTRY_COMPARE(sidebar->width(), compactMinimum);
+    QTRY_COMPARE(view->width(), collapsedDocumentWidth - compactMinimum);
+    for (const QString &name : {QStringLiteral("Paragraph"), QStringLiteral("Character"),
+                                QStringLiteral("Frame"), QStringLiteral("Page"),
+                                QStringLiteral("List"), QStringLiteral("Table")}) {
+      auto *button = visualItem("classicStylesFamily-" + name, sidebar);
+      QVERIFY(button && button->isVisible());
+      QCOMPARE(button->size(), QSizeF(30, 30));
+    }
+    QCOMPARE(actions->mapToItem(sidebar, QPointF(actions->width(), 0)).x(), sidebar->width() - 12);
+    auto *menu = actions->findChild<QObject *>("classicStylesActionsMenu");
+    QVERIFY(menu);
+    clickItem(actions);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    screenshot("classic-styles-compact-minimum-menu");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && actions->hasActiveFocus());
+
+    // Switching decks or hiding the Sidebar must preserve the user's width.
+    auto *properties = visualItem("classicSidebarRail-PropertyDeck");
+    QVERIFY(properties);
+    clickItem(properties);
     QTRY_COMPARE(sidebar->width(), sidebarWidth);
-    QTRY_COMPARE(view->width(), documentWidth);
+    clickItem(styles);
+    QTRY_COMPARE(sidebar->width(), compactMinimum);
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY(!sidebar->isVisible() && view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY(sidebar->isVisible());
+    QTRY_COMPARE(sidebar->width(), compactMinimum);
     auto *canvas = visualItem("documentCanvas");
     QVERIFY(canvas);
     const auto sidebarLeft = sidebar->mapToScene({}).x();

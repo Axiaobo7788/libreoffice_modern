@@ -9,6 +9,12 @@ Rectangle {
     property int deck: 0
     property string styleFamily: "Paragraph"
     property bool resizeEnabled: false
+    readonly property int contentMargin: 12
+    readonly property bool compactDesktopStyles: resizeEnabled && deck === 1
+        && LmTheme.skin === 0 && LmTheme.density === 0
+    readonly property int resizeMinimumWidth: compactDesktopStyles && stylesToolbar.implicitWidth > 0
+        ? Math.ceil(stylesToolbar.implicitWidth + 2 * contentMargin)
+        : LmTheme.panelWidth
     signal widthRequested(real requestedWidth)
     signal collapseRequested()
     signal commentNavigationRequested(string commentId)
@@ -157,7 +163,7 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 12
+            Layout.margins: root.contentMargin
             spacing: LmTheme.spacing
         ColumnLayout {
             visible: root.deck === 0
@@ -283,6 +289,7 @@ Rectangle {
             Layout.fillWidth: true; Layout.fillHeight: true
             spacing: 4
             RowLayout {
+                id: stylesToolbar
                 Layout.fillWidth: true; spacing: 2
                 Repeater {
                     model: SidebarData.styleFamilies
@@ -293,7 +300,7 @@ Rectangle {
                         readonly property string iconSource: icon.source.toString()
                         objectName: "classicStylesFamily-" + modelData.id
                         // Keep the compact icon targets square so the actions button fits before the rail.
-                        Layout.preferredWidth: root.resizeEnabled && LmTheme.skin === 0 && LmTheme.density === 0
+                        Layout.preferredWidth: root.compactDesktopStyles
                             ? LmTheme.controlHeight : implicitWidth
                         flatWhenIdle: true
                         checkable: true
