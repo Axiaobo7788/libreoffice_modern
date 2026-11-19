@@ -1588,6 +1588,15 @@ LmApplicationWindow {
     Shortcut { sequence: "Ctrl+N"; enabled: !root.aboutOpen && !root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.imageInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.commentInsertionOpen && !root.goToPageOpen && !root.literalReplaceOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.formattingDialogOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !foreignFormat.visible && !unsaved.visible; context: Qt.ApplicationShortcut; onActivated: root.requestNewDocument() }
     Shortcut { sequence: "Ctrl+O"; enabled: !root.aboutOpen && !root.saveAsOpen && !root.portableExportOpen && !root.documentInsertionOpen && !root.tableInsertionOpen && !root.splitTableCellOpen && !root.tablePropertiesOpen && !root.tableConversionOpen && !root.bookmarkInsertionOpen && !root.sectionInsertionOpen && !root.hyperlinkInsertionOpen && !root.referenceInsertionOpen && !root.specialCharacterOpen && !root.tableOfContentsOpen && !root.indexEntryOpen && !root.tableCaptionOpen && !root.wordCountOpen && !root.spellingOpen && !root.thesaurusOpen && !root.documentPropertiesOpen && !root.formattingDialogOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen && !root.commentInsertionOpen && !root.goToPageOpen; context: Qt.ApplicationShortcut; onActivated: openDialog.open() }
     Shortcut {
+        sequences: [StandardKey.Close]
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: documentSession.ready && !root.designMode && !root.scaleMode
+                 && !floatingNavigator.active && !unsaved.visible
+        // The shell owns document transitions and their save protection.
+        onActivated: documentSession.close()
+    }
+    Shortcut {
         sequence: "Ctrl+Shift+J"
         context: Qt.WindowShortcut
         enabled: root.classicFullScreen

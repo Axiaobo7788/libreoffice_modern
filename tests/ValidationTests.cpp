@@ -933,6 +933,95 @@ private slots:
     QCOMPARE(session->dirty(), dirty);
     QCOMPARE(session->dirtyStateUnknown(), unknown);
   }
+  void classicCloseShortcutUsesSessionProtection() {
+    const auto source = work.path() + "/Keyboard close source.odt";
+    QVERIFY(QFile::copy(document, source));
+    const auto data = [&] {
+      QFile file(source);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = data();
+    QVERIFY(!original.isEmpty());
+    const auto url = QUrl::fromLocalFile(source);
+    auto *protection = window->findChild<QObject *>("unsavedDocumentDialog");
+    QVERIFY(protection);
+    auto restore = qScopeGuard([&] {
+      QMetaObject::invokeMethod(protection, "close");
+      if (session->documentUrl() != QUrl::fromLocalFile(document))
+        session->open(QUrl::fromLocalFile(document), true);
+    });
+    session->open(url, true);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url);
+    view->forceActiveFocus();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus() && session->engineProcessId() > 0);
+    const auto helper = session->engineProcessId();
+
+    // Bypass the window shortcut to also exercise the view's forwarding fence.
+    const auto epoch = session->documentEpoch();
+    for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+      QKeyEvent closeKey(type, Qt::Key_W, Qt::ControlModifier, QString(QChar(0x17)));
+      QCoreApplication::sendEvent(view, &closeKey);
+      QVERIFY(closeKey.isAccepted());
+    }
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_COMPARE(session->lifecycle(), lm::DocumentSession::Ready);
+    QVERIFY(!session->ready() && session->title().isEmpty() && session->error().isEmpty());
+    QVERIFY(session->documentEpoch() != epoch && session->engineProcessId() == helper);
+    QCOMPARE(data(), original);
+
+    session->open(url);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    for (char c : QByteArray("Keyboard close safety sample"))
+      QTest::keyClick(window, c);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    const auto dirtyEpoch = session->documentEpoch();
+    QSignalSpy requested(session.get(), &lm::DocumentSession::protectedAction);
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(protection->property("opened").toBool());
+    QTRY_COMPARE(requested.size(), 1);
+    QCOMPARE(requested.constFirst().constFirst().toString(), QString("close"));
+    screenshot("classic-keyboard-close-protection");
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QCOMPARE(requested.size(), 1);
+    clickItem(visualItem("protectionCancel"));
+    QTRY_VERIFY(!protection->property("visible").toBool());
+    QCOMPARE(session->documentEpoch(), dirtyEpoch);
+    QVERIFY(session->ready() && session->dirty() && commands->get("edit.undo")->enabled);
+    QCOMPARE(data(), original);
+
+    view->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(protection->property("opened").toBool());
+    QCOMPARE(requested.size(), 2);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    clickItem(visualItem("protectionSave"));
+    QTRY_VERIFY_WITH_TIMEOUT(saved.size() == 1 && saved.constFirst()[0].toBool(), 10000);
+    QTRY_COMPARE(session->lifecycle(), lm::DocumentSession::Ready);
+    QVERIFY(!session->ready() && !session->dirty() && session->error().isEmpty());
+    QVERIFY(!data().isEmpty() && data() != original);
+
+    session->open(url);
+    QTRY_VERIFY(session->ready() && session->documentUrl() == url);
+    view->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText().startsWith("Keyboard close safety sample"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir().filePath("readonly validation.odt");
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY(session->ready() && session->readOnly());
+    view->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_COMPARE(session->lifecycle(), lm::DocumentSession::Ready);
+    QVERIFY(!session->ready() && session->error().isEmpty() && requested.size() == 2);
+    session->open(QUrl::fromLocalFile(document));
+    QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
+  }
   void classicPropertiesStylePanelWorkflow() {
     auto *rail = visualItem("classicSidebarRail-PropertyDeck");
     auto *sidebar = visualItem("classicSidebar");

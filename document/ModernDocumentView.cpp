@@ -3,6 +3,7 @@
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QGuiApplication>
 #include <QInputMethod>
+#include <QKeySequence>
 #include <QMimeData>
 #include <QQuickWindow>
 #include <QSGImageNode>
@@ -684,6 +685,12 @@ QSGNode *ModernDocumentView::updatePaintNode(QSGNode *old,
   return root;
 }
 void ModernDocumentView::postKey(QKeyEvent *e, int type) {
+  // A close shortcut is handled by the window. Never forward it (including a
+  // release or an unhandled press) to the native document view.
+  if (e->matches(QKeySequence::Close)) {
+    e->accept();
+    return;
+  }
   if (!m_session || !m_session->ready()) {
     e->ignore();
     return;
