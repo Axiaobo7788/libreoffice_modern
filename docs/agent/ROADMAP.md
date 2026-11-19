@@ -270,6 +270,8 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 原生 Sidebar Help 焦点差异继续 PARTIAL。`01c7e19` 闭合正文单独 Escape 触发的错误保存提示；
 受控生产前后对照与真实编辑保留均已验证。`b38e8f1` 恢复 Properties 的 Style 区和真实段落样式应用、保存重开，
 并保留 Clone Formatting 与 New Style 的既有状态和焦点。原生 Style 标题选项与高级 Edit Style 仍 PARTIAL。
+`0db84f0` 恢复 Standard 的方向键、Home／End 与 Escape，并实际通过键盘打开、取消文件选择器。
+Formatting 编辑字段的完整工具栏导航与原版最后 Draw Functions 仍 PARTIAL。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 
 图使用 [Mermaid 官方 flowchart 语法](https://mermaid.js.org/syntax/flowchart.html)。

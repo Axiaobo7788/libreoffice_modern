@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b38e8f1db70f16d36638b61540b6e6ab4df692ca`
-REMAINDER_AUDIT_SOURCE: `b38e8f1db70f16d36638b61540b6e6ab4df692ca`
+CURRENT_CHECKPOINT_SOURCE: `0db84f068fa697ac822317d7c732a40530032faa`
+REMAINDER_AUDIT_SOURCE: `0db84f068fa697ac822317d7c732a40530032faa`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop Properties (Style section before Character, real apply/save/reopen and secondary action focus machine-verified)`
-NEXT_READY: `Compare Standard-toolbar Left/Right, Home/End and Escape after F6 in pinned KF6 and the real Qt application. Close the observed keyboard gap for visible enabled commands, preserving overflow and editable selectors. Advanced Edit Style and Save As remain separate blockers.`
-VALIDATION_STATUS: `生产侧栏应用并保存重开、Clone Formatting 取消、New Style 名称焦点均通过。两档倍率专项 3/3，扩展界面各 6/6，Properties/Styles 无警告专项各 3/3，Shared Core 11/11。扩展倍率 1 的销毁警告留档。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `5ef7d14b2f3a4660ba877ed44206c81837861041`
+CURRENT_PRODUCT_BATCH: `Classic desktop Standard keyboard navigation (real New/Open/Save, overflow and return to Writer machine-verified)`
+NEXT_READY: `Compare the expanded Properties deck near the desktop minimum window height in the pinned KF6 reference and real Qt application. Verify whether the lower Paragraph controls remain reachable through scrolling before changing layout. Advanced Edit Style and Save As remain separate blockers.`
+VALIDATION_STATUS: `生产 Standard 方向键、Home/End、Escape 与真实 Open 取消通过，Wayland 专项 4/4、软件倍率 2 专项 3/3、Design Lab DPR1/2 各 4/4 和 Shared Core 11/11。基线与候选的旧溢出取样失败均留档。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `86dfaf3c98a7f3920f5c5405e3598ac1e98aad8c`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b38e8f1db70f16d36638b61540b6e6ab4df692ca`
+最新验证应用 source：`0db84f068fa697ac822317d7c732a40530032faa`
 
-最新验证记录：`.local/styles-splitter-content/properties-style-verification.json`。
+最新验证记录：`.local/styles-splitter-content/toolbar-keyboard-verification.json`。
+同目录 `properties-style-verification.json` 保留侧栏 Style 与 ODF 保存重开证据。
 同目录 `escape-verification.json` 保留正文 Esc 和真实编辑保护验证。
 同目录 `f10-verification.json` 保留生产菜单键盘和文件选择器证据。
 同目录 `f6-pane-focus-verification.json` 保留 F6／Shift+F6 与 Ctrl+F6 验证。
@@ -242,7 +243,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `6b27145`、`b38e8f1` 在 Character 前接入官方 Style 区。私有生产从侧栏应用已存在的样式，保存并重开后 ODF 证明
   只改目标段样式。Clone Formatting 可开启再取消，New Style 对话框保留名称焦点，取消后还给正文。
   首次观察工具重载错误、New Style 焦点失败、Undo 后独立 Create 不可用的测试，以及扩展倍率 1 销毁警告均留档。
-  工具栏内部方向键、原生 Style 标题选项、Edit Style 和 Save As picker 仍独立开放。
+  原生 Style 标题选项、Edit Style 和 Save As picker 仍独立开放。
+- `0db84f0` 对齐 F6 后的 Standard 键盘路径。原版和 Qt 均能从 New 移到 Open、Save，Home 回首项，Escape 回正文。
+  Qt 在 End 触达现有 More commands，保留原版最后 Draw Functions 的差异。键盘实际打开并取消 Open，ODT 字节一致。
+  `df8bc29` 在取样前生成实际渲染帧，同一溢出数量和顺序断言保持。基线和候选中早读的 2 项／打开时 6 项失败均留档。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo

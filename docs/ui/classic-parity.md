@@ -4720,6 +4720,19 @@ sequence passes assertions and still reports a pending delegate at teardown. Bot
 the real focus and ODF evidence remain in `.local/styles-splitter-content/properties-style-verification.json`.
 Edit Style and the native panel-title options remain open.
 
+`0db84f0` restores keyboard movement inside Standard after F6. The pinned KF6 and Qt
+production results agree on the New, Open, Save and Open sequence, Home, and Escape back to
+Writer. Qt End reaches its existing More commands button. The pinned KF6 scene had Draw
+Functions at the end. In Qt, Return on the reachable Open command opens the real picker and
+cancels with unchanged ODT bytes. Accessibility focus, overflow and the nearby toolbar/menu
+tests are in `.local/styles-splitter-content/toolbar-keyboard-verification.json`.
+[Pinned toolbar keyboard guide](https://github.com/LibreOffice/help/blob/libreoffice-25.8.3.2/source/text/shared/guide/keyboard.xhp#L63-L81).
+
+The first overflow regression read two clipped entries before the toolbar was rendered and six
+entries after opening the menu, on both the preceding QML and this feature. `df8bc29` keeps the
+exact row and order assertions and samples after rendering. Both DPRs then passed all four
+related Design Lab cases. The two original failures and the teardown warning remain archived.
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
