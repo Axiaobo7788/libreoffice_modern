@@ -436,9 +436,12 @@ private slots:
     QQuickItem *styles = nullptr;
     QTRY_VERIFY((styles = visualItem("classicSidebarRail-StyleListDeck")));
     QTRY_VERIFY(styles->isVisible() && !sidebar->isVisible());
+    const auto collapsedDocumentWidth = view->width();
     clickItem(styles);
     QTRY_VERIFY(sidebar->isVisible() && sidebar->width() > 0);
     const auto sidebarWidth = sidebar->width();
+    // A visible dock can still be waiting for the parent RowLayout to resize Writer.
+    QTRY_COMPARE(view->width(), collapsedDocumentWidth - sidebarWidth);
     const auto documentWidth = view->width();
     const auto zoom = view->zoom();
     const auto dragDivider = [&](int distance) {
