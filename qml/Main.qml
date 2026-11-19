@@ -1986,6 +1986,7 @@ LmApplicationWindow {
                             anchors.fill: parent
                             active: false
                             visible: root.writerStartPanelVisible
+                            enabled: visible
                             // Load once on demand. Keeping the panel alive prevents
                             // a quick reopen from destroying incubating list items.
                             sourceComponent: LmWriterStartPanel {
