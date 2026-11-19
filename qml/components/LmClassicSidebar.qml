@@ -57,6 +57,15 @@ Rectangle {
             root.paragraphStyleApplicationRequested(styleName)
     }
 
+    function focusStyles() {
+        if (!paragraphStyleList.visible)
+            return
+        const index = paragraphStyleList.currentParagraphIndex
+        if (index >= 0 && index < paragraphStyleList.count)
+            paragraphStyleList.currentIndex = index
+        paragraphStyleList.forceActiveFocus(Qt.ShortcutFocusReason)
+    }
+
     component PropertySectionHeader: Rectangle {
         required property string title
         Layout.fillWidth: true

@@ -479,6 +479,53 @@ private slots:
     QCOMPARE(view->zoom(), zoom);
     QVERIFY(!session->dirty());
   }
+  void classicStylesKeyboardShortcut() {
+    auto *sidebar = visualItem("classicSidebar");
+    auto *rail = visualItem("classicSidebarRail-StyleListDeck");
+    auto *styles = visualItem("classicParagraphStyleList", sidebar);
+    auto *about = window->findChild<QObject *>("classicAboutDialog");
+    QVERIFY(sidebar && rail && styles && about);
+    const auto oldVisibility = window->property("classicSidebarVisible");
+    const auto oldExpansion = window->property("inspectorOpen");
+    const auto oldDeck = sidebar->property("deck");
+    auto restore = qScopeGuard([&] {
+      QMetaObject::invokeMethod(about, "close");
+      window->setProperty("classicSidebarVisible", oldVisibility);
+      window->setProperty("inspectorOpen", oldExpansion);
+      sidebar->setProperty("deck", oldDeck);
+      view->forceActiveFocus();
+    });
+    window->setProperty("classicSidebarVisible", true);
+    window->setProperty("inspectorOpen", false);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus() && rail->isVisible() && !sidebar->isVisible());
+    const bool wasDirty = session->dirty();
+    const bool couldUndo = commands->get("edit.undo")->enabled;
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+
+    const auto stylesFocused = [&] {
+      auto *item = window->activeFocusItem();
+      return styles->isVisible() && item &&
+             (item == styles || styles->isAncestorOf(item));
+    };
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY(stylesFocused());
+    screenshot("classic-styles-f11-open");
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY(!sidebar->isVisible() && !rail->isVisible() &&
+                view->hasActiveFocus());
+    screenshot("classic-styles-f11-hide");
+    QTest::keyClick(window, Qt::Key_F11);
+    QTRY_VERIFY(rail->isVisible() && stylesFocused());
+
+    QVERIFY(QMetaObject::invokeMethod(about, "open"));
+    QTRY_VERIFY(about->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_F11);
+    QVERIFY(about->property("visible").toBool() && sidebar->isVisible());
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->dirty(), wasDirty);
+    QCOMPARE(commands->get("edit.undo")->enabled, couldUndo);
+  }
   void caretFollowSafety() {
     activateForInput();view->forceActiveFocus();QTRY_VERIFY(view->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_Home,Qt::ControlModifier);

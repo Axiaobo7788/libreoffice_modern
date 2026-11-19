@@ -1600,6 +1600,24 @@ LmApplicationWindow {
         }
         onActivated: commandRegistry.trigger("file.saveAs")
     }
+    Shortcut {
+        // Writer 25.8.3.2 maps F11 to DesignerDialog on Linux/Windows.
+        sequence: "F11"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: (Qt.platform.os === "linux" || Qt.platform.os === "windows") &&
+                 classicChrome.visible && root.classicDesktopSurface &&
+                 !root.designMode && documentSession.ready
+        onActivated: {
+            if (desktopSidebar.visible && desktopSidebar.deck === 1) {
+                root.classicSidebarVisible = false
+                Qt.callLater(document.forceActiveFocus)
+                return
+            }
+            classicChrome.stylesRequested()
+            Qt.callLater(desktopSidebar.focusStyles)
+        }
+    }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         Shortcut {
