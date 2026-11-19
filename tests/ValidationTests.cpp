@@ -450,6 +450,11 @@ private slots:
     const auto sidebarWidth = sidebar->width();
     // A visible dock can still be waiting for the parent RowLayout to resize Writer.
     QTRY_COMPARE(view->width(), collapsedDocumentWidth - sidebarWidth);
+    auto *family = visualItem("classicStylesFamily-Paragraph", sidebar);
+    auto *actions = visualItem("classicStylesActions", sidebar);
+    QVERIFY(family && actions);
+    QTRY_COMPARE(family->width(), family->height());
+    QTRY_VERIFY(actions->mapToItem(sidebar, QPointF(actions->width(), 0)).x() < sidebar->width());
     const auto documentWidth = view->width();
     const auto zoom = view->zoom();
     const auto dragDivider = [&](int distance) {

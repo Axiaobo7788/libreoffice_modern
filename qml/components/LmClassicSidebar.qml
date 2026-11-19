@@ -292,6 +292,9 @@ Rectangle {
                                                             || modelData.id === "Character"
                         readonly property string iconSource: icon.source.toString()
                         objectName: "classicStylesFamily-" + modelData.id
+                        // Keep the compact icon targets square so the actions button fits before the rail.
+                        Layout.preferredWidth: root.resizeEnabled && LmTheme.skin === 0 && LmTheme.density === 0
+                            ? LmTheme.controlHeight : implicitWidth
                         flatWhenIdle: true
                         checkable: true
                         checked: root.styleFamily === modelData.id
