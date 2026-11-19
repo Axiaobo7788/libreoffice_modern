@@ -13,6 +13,7 @@ SOURCES = {
  'textContext':'sw/uiconfig/swriter/popupmenu/text.xml',
  'standard':'sw/uiconfig/swriter/toolbar/standardbar.xml',
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
+ 'frame':'sw/uiconfig/swriter/toolbar/frameobjectbar.xml',
  'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
  'status':'sw/uiconfig/swriter/statusbar/statusbar.xml',
  'newMenu':'officecfg/registry/data/org/openoffice/Office/Common.xcu',
@@ -119,6 +120,13 @@ ANCHOR_INVENTORY_LABELS = {
 # registry. Keys are occurrence-specific because a command may be a native
 # viewport control in one surface while remaining unsupported in another.
 IMPLEMENTATION_OVERRIDES = {
+ ('frame', '', '.uno:AnchorMenu'): 'connected-action-submenu',
+ ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:SinglePagePerRow'): 'qt-writer-view-layout',
+ ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:MultiplePagesPerRow'): 'qt-writer-view-layout',
+ ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:BookView'): 'qt-writer-view-layout',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:ZoomPage'): 'viewport-whole-page',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:ZoomOptimal'): 'viewport-optimal-text-width',
+ ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom'): 'qt-zoom-view-layout-dialog',
  ('menu', '/.uno:FormatMenu', '.uno:AnchorMenu'): 'connected-action-submenu',
  ('menu', '/.uno:ViewMenu', '.uno:Sidebar'): 'qt-sidebar-visibility-toggle',
  ('menu', '/.uno:ViewMenu', '.uno:FullScreen'): 'qt-window-fullscreen',
@@ -231,7 +239,7 @@ def main():
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
- for region in ('menu','textContext','standard','format','changes','status'):
+ for region in ('menu','textContext','standard','format','frame','changes','status'):
   data[region]=entries(roots[region],region)
  # .uno:AddDirect is populated by NewMenuController from the pinned dynamic
  # New menu rather than by standardbar.xml. Preserve the official order and

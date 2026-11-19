@@ -45,8 +45,6 @@ var formatting = {
   ".uno:SuperScript": "superscript",
   ".uno:SubScript": "subscript",
   ".uno:ResetAttributes": "resetattributes",
-  ".uno:Grow": "grow",
-  ".uno:Shrink": "shrink",
   ".uno:Color": "color",
   ".uno:CharBackColor": "charbackcolor",
   ".uno:LeftPara": "leftpara",
@@ -62,7 +60,9 @@ var formatting = {
   ".uno:ParaspaceIncrease": "paraspaceincrease",
   ".uno:ParaspaceDecrease": "paraspacedecrease",
   ".uno:ParaLeftToRight": "paralefttoright",
-  ".uno:ParaRightToLeft": "pararighttoleft"
+  ".uno:ParaRightToLeft": "pararighttoleft",
+  ".uno:Grow": "grow",
+  ".uno:Shrink": "shrink"
 };
 var changes = {
   ".uno:ShowTrackedChanges": "showtrackedchanges",
@@ -81,6 +81,15 @@ var changes = {
   ".uno:ProtectTraceChangeMode": "protecttracechangemode",
   ".uno:CompareDocuments": "comparedocuments",
   ".uno:MergeDocuments": "mergedocuments"
+};
+var frame = {
+  ".uno:AnchorMenu": "anchormenu",
+  ".uno:WrapOff": "wrapoff",
+  ".uno:WrapOn": "wrapon",
+  ".uno:WrapIdeal": "wrapideal",
+  ".uno:WrapLeft": "wrapleft",
+  ".uno:WrapRight": "wrapright",
+  ".uno:WrapThrough": "wrapthrough"
 };
 var shell = {
   ".uno:FullScreen": "fullscreen"

@@ -23,6 +23,24 @@ def generated_data():
 
 
 class ClassicReferenceTests(unittest.TestCase):
+    def test_frame_toolbar_source_and_primary_controls(self):
+        data = generated_data()
+        source = data["sources"]["frame"]
+        self.assertEqual(source["path"], "sw/uiconfig/swriter/toolbar/frameobjectbar.xml")
+        self.assertEqual(source["sha256"],
+                         "5467bfd6dc49330fd3a9e8f9a8d30cfd0a7df2862c382b0d5ced1d9761a1823f")
+        entries = data["frame"]
+        end = next(i for i, item in enumerate(entries) if item["uno"] == ".uno:ObjectAlign")
+        visible = [item for item in entries[:end] if item["visible"] and not item["separator"]]
+        self.assertEqual([item["uno"] for item in visible], [
+            ".uno:AnchorMenu", ".uno:WrapOff", ".uno:WrapOn",
+            ".uno:WrapIdeal", ".uno:WrapLeft", ".uno:WrapRight", ".uno:WrapThrough",
+        ])
+        self.assertTrue(all(item["registryId"].startswith("writer.imageWrap")
+                            for item in visible[1:]))
+        hidden = next(item for item in entries if item["uno"] == ".uno:WrapContour")
+        self.assertFalse(hidden["visible"])
+
     def test_text_context_source_is_pinned(self):
         manifest = json.loads(
             (ROOT / "docs/ui/official-reference-sources.json").read_text()
@@ -80,7 +98,8 @@ class ClassicReferenceTests(unittest.TestCase):
         with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         context = [row for row in rows if row["region"] == "textContext"]
-        self.assertEqual(len(rows), 917)
+        self.assertEqual(len([row for row in rows if row['region'] != 'frame']), 917)
+        self.assertEqual(len([row for row in rows if row['region'] == 'frame']), 39)
         self.assertEqual(len(context), 79)
         self.assertEqual(
             {row["source"] for row in context},

@@ -338,8 +338,17 @@ Rectangle {
         ".uno:CharacterMenu", ".uno:ParagraphMenu", ".uno:NumberingMenu",
         ".uno:InsertAnnotation", ".uno:PageDialog"
     ]
+    readonly property bool frameToolbarActive: writerToolbarsAvailable
+        && documentSession.ready && documentSession.graphicSelectionId.length > 0
+        && documentSession.graphicSelectionGeneration > 0
+    function frameToolbarEntries() {
+        // First two groups of the pinned Frame toolbox have verified actions.
+        const entries = Official.data.frame
+        const alignment = entries.findIndex(item => item.uno === ".uno:ObjectAlign")
+        return alignment > 0 ? entries.slice(0, alignment) : []
+    }
     implicitHeight: menubarHeight + toolbarBandHeight * (writerToolbarsAvailable
-        ? (standardToolbarVisible ? 1 : 0) + (formattingToolbarVisible ? 1 : 0)
+        ? (standardToolbarVisible ? 1 : 0) + ((formattingToolbarVisible || frameToolbarActive) ? 1 : 0)
           + (trackChangesToolbarVisible ? 1 : 0)
         : 0)
     color: LmTheme.surface
@@ -696,6 +705,7 @@ Rectangle {
         return entry ? resolveEntry(entry) : null
     }
     function toolbarDropDownEntries(entry) {
+        if (entry.uno === ".uno:AnchorMenu") return entry.children || []
         if (entry.uno === ".uno:AddDirect")
             return visibleToolbarItems(Official.data.newMenu || [])
         if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
@@ -763,7 +773,8 @@ Rectangle {
         return result
     }
     function hasToolbarDropDown(entry) {
-        return entry.uno === ".uno:AddDirect"
+        return entry.uno === ".uno:AnchorMenu"
+            || entry.uno === ".uno:AddDirect"
             || entry.uno === ".uno:OpenFromWriter"
             || entry.uno === ".uno:Undo"
             || entry.uno === ".uno:Redo"
@@ -1796,9 +1807,10 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property int classicFocusBand: index
+                readonly property bool frameBand: index === 1 && root.frameToolbarActive
                 readonly property bool rowVisible: root.writerToolbarsAvailable
                     && (index === 0 ? root.standardToolbarVisible
-                        : index === 1 ? root.formattingToolbarVisible
+                        : index === 1 ? (root.formattingToolbarVisible || frameBand)
                         : root.trackChangesToolbarVisible)
                 readonly property bool compactFormatting: root.presentation.compactFields && index === 1
                 visible: rowVisible
@@ -1862,10 +1874,13 @@ Rectangle {
                 }
                 Flickable {
                     id: bar
-                    property var modelData: toolbarBand.modelData
+                    property var modelData: toolbarBand.frameBand
+                        ? root.frameToolbarEntries() : toolbarBand.modelData
                     objectName: toolbarBand.index === 0 ? "classicStandardToolbar"
-                        : toolbarBand.index === 1 ? "classicFormatToolbar"
+                        : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameToolbar" : "classicFormatToolbar")
                         : "classicTrackChangesToolbar"
+                    Accessible.role: toolbarBand.frameBand ? Accessible.ToolBar : Accessible.NoRole
+                    Accessible.name: toolbarBand.frameBand ? qsTr("Frame") : ""
                     width: toolbarBand.width - (toolbarBand.overflowed ? overflowButton.width : 0)
                     height: parent.height; clip: true
                     contentWidth: toolbarRow.width; contentHeight: height
@@ -1947,10 +1962,13 @@ Rectangle {
                                             && (command.id === "writer.directionLtr"
                                                 || command.id === "writer.directionRtl")
                                         readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
+                                            || entry.uno === ".uno:AnchorMenu"
                                         readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                             ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                                         readonly property string displayLabel: root.expandProductTokens(
-                                            contextualLabel || localizedOfficialLabel
+                                            toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
+                                            ? qsTr("Anchor Menu")
+                                            : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
                                             ? translatedCommandLabel : entry.label)
                                         readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
                                         readonly property bool commandEnabled: primary.enabled
@@ -1986,7 +2004,7 @@ Rectangle {
                                             focusPolicy: parent.parent.clipped && !activeFocus
                                                 ? Qt.NoFocus : Qt.TabFocus
                                             text: entry.label
-                                            icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.changes[entry.uno]) + ".svg")
+                                            icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.frame[entry.uno] || Icons.changes[entry.uno]) + ".svg")
                                             icon.width: 16; icon.height: 16
                                             horizontalPadding: toolbarBand.compactFormatting
                                                 ? Math.floor((LmTheme.controlHeight - icon.width) / 2)
@@ -2067,7 +2085,7 @@ Rectangle {
                     classicStyle: root.presentation
                     id: overflowButton
                     objectName: toolbarBand.index === 0 ? "classicStandardOverflow"
-                        : toolbarBand.index === 1 ? "classicFormatOverflow"
+                        : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameOverflow" : "classicFormatOverflow")
                         : "classicTrackChangesOverflow"
                     z: 2
                     anchors.right: parent.right; anchors.top: parent.top

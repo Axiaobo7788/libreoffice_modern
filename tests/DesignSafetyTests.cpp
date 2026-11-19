@@ -980,6 +980,106 @@ private slots:
     QTRY_VERIFY(!window->isVisible());
     QVERIFY(!session->dirty());
   }
+  void classicSelectedImageFrameToolbar() {
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->resize(1280, 864);
+    // The window-manager discard test closes the shared test window.
+    window->setProperty("allowWindowClose", false);
+    window->show();
+    window->requestActivate();
+    QTRY_VERIFY(window->isVisible());
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/Frame toolbar Writer.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->imageInsertionAvailable(), 20000);
+    auto *format = findItem("classicFormatToolbar");
+    QTRY_VERIFY((format = findItem("classicFormatToolbar")) && format->isVisible());
+    const auto bandHeight = format->height();
+    QImage image(210, 155, QImage::Format_RGB32);
+    image.fill(QColor(43, 79, 211));
+    const auto picture = work.path() + "/Frame toolbar picture.png";
+    QVERIFY(image.save(picture, "PNG"));
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(picture), session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(session->imageWrapAvailable(".uno:WrapThrough"), 10000);
+    QQuickItem *frame = nullptr;
+    QTRY_VERIFY((frame = findItem("classicFrameToolbar")) && frame->isVisible());
+    QCOMPARE(frame->height(), bandHeight);
+    QVERIFY(!findItem("classicFormatToolbar"));
+    auto *anchor = findItem("classic-reference-.uno:AnchorMenu", frame);
+    QVERIFY(anchor && anchor->isVisible() && anchor->isEnabled());
+    const auto targets = QStringList{"None", "Parallel", "Optimal", "Before", "After", "Through"};
+    // The Frame model is installed when the native selection arrives. Its
+    // Row gets real positions on the next visual polish, after the delegates
+    // already report visible. Require their rendered order before interaction.
+    const auto frameControlsPositioned = [&] {
+      qreal precedingX = anchor->mapToItem(frame, QPointF()).x();
+      for (const auto &target : targets) {
+        auto *button = findItem("tool-writer.imageWrap" + target, frame);
+        if (!button || !button->isVisible() || button->width() <= 0)
+          return false;
+        const auto x = button->mapToItem(frame, QPointF()).x();
+        if (x <= precedingX)
+          return false;
+        precedingX = x;
+      }
+      return true;
+    };
+    QTRY_VERIFY(frameControlsPositioned());
+    QVERIFY(!window->grabWindow().isNull());
+    for (const auto &target : targets) {
+      auto *button = findItem("tool-writer.imageWrap" + target, frame);
+      QVERIFY(button && button->isVisible() && button->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), target);
+    }
+    auto *frameAccessible = QAccessible::queryAccessibleInterface(frame);
+    auto *anchorAccessible = QAccessible::queryAccessibleInterface(anchor);
+    auto *through = findItem("tool-writer.imageWrapThrough", frame);
+    QVERIFY(frameAccessible && anchorAccessible && through);
+    auto *throughAccessible = QAccessible::queryAccessibleInterface(through);
+    QVERIFY(throughAccessible);
+    QCOMPARE(frameAccessible->role(), QAccessible::ToolBar);
+    QCOMPARE(frameAccessible->text(QAccessible::Name), QString("Frame"));
+    QCOMPARE(anchorAccessible->text(QAccessible::Name), QString("Anchor Menu"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(frameAccessible->text(QAccessible::Name), QStringLiteral("框架"));
+    QTRY_COMPARE(anchorAccessible->text(QAccessible::Name), QStringLiteral("锚点菜单"));
+    QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QStringLiteral("贯穿环绕"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QString("Through"));
+    anchor->forceActiveFocus();
+    QTRY_VERIFY(anchor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(menu);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    for (const auto &id : QStringList{"writer.imageAnchorParagraph",
+                                      "writer.imageAnchorCharacter",
+                                      "writer.imageAnchorAsCharacter"}) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + id)) &&
+                  item->isVisible() && item->isEnabled());
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    QSignalSpy changed(session.get(), &lm::DocumentSession::imageWrapFinished);
+    click("tool-writer.imageWrapThrough");
+    QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 10000);
+    QCOMPARE(changed.first()[1].toString(), QString(".uno:WrapThrough"));
+    QVERIFY(changed.first()[2].toBool());
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(session->graphicSelectionId().isEmpty());
+    QTRY_VERIFY((format = findItem("classicFormatToolbar")) && format->isVisible());
+    QCOMPARE(format->height(), bandHeight);
+    QVERIFY(!findItem("classicFrameToolbar"));
+  }
   void cleanupTestCase() {
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     if (window)

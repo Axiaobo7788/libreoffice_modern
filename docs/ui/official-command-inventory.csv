@@ -865,6 +865,45 @@ format,,58,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/too
 format,,59,toolbaritem,.uno:SelectAll,Select All,False,edit.selectAll,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SelectAll"", ""visible"": ""false""}"
 format,,60,toolbaritem,.uno:FontDialog,Character...,False,writer.characterDialog,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:FontDialog"", ""visible"": ""false""}"
 format,,61,toolbaritem,.uno:ParagraphDialog,Paragraph...,False,writer.paragraphDialog,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ParagraphDialog"", ""visible"": ""false""}"
+frame,,0,toolbaritem,.uno:AnchorMenu,Anchor Menu,True,,connected-action-submenu,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:AnchorMenu""}"
+frame,,1,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,2,toolbaritem,.uno:WrapOff,None,True,writer.imageWrapNone,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapOff""}"
+frame,,3,toolbaritem,.uno:WrapOn,Parallel,True,writer.imageWrapParallel,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapOn""}"
+frame,,4,toolbaritem,.uno:WrapIdeal,Optimal,True,writer.imageWrapOptimal,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapIdeal""}"
+frame,,5,toolbaritem,.uno:WrapLeft,Before,True,writer.imageWrapBefore,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapLeft""}"
+frame,,6,toolbaritem,.uno:WrapRight,After,True,writer.imageWrapAfter,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapRight""}"
+frame,,7,toolbaritem,.uno:WrapThrough,Through,True,writer.imageWrapThrough,connected,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapThrough""}"
+frame,,8,toolbaritem,.uno:WrapContour,Wrap Contour On,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:WrapContour"", ""visible"": ""false""}"
+frame,,9,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,10,toolbaritem,.uno:ObjectAlign,Align Objects,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ObjectAlign""}"
+frame,,11,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,12,toolbaritem,.uno:ObjectAlignLeft,Left,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ObjectAlignLeft"", ""visible"": ""false""}"
+frame,,13,toolbaritem,.uno:AlignCenter,Centered,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:AlignCenter"", ""visible"": ""false""}"
+frame,,14,toolbaritem,.uno:ObjectAlignRight,Right,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ObjectAlignRight"", ""visible"": ""false""}"
+frame,,15,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,16,toolbaritem,.uno:AlignUp,Top,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:AlignUp"", ""visible"": ""false""}"
+frame,,17,toolbaritem,.uno:AlignMiddle,Middle,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:AlignMiddle"", ""visible"": ""false""}"
+frame,,18,toolbaritem,.uno:AlignDown,Bottom,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:AlignDown"", ""visible"": ""false""}"
+frame,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,20,toolbaritem,.uno:BringToFront,Bring to Front,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:BringToFront""}"
+frame,,21,toolbaritem,.uno:ObjectForwardOne,Forward One,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ObjectForwardOne""}"
+frame,,22,toolbaritem,.uno:ObjectBackOne,Back One,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ObjectBackOne""}"
+frame,,23,toolbaritem,.uno:SendToBack,Send to Back,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:SendToBack""}"
+frame,,24,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,25,toolbaritem,.uno:SetObjectToForeground,To Foreground,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:SetObjectToForeground""}"
+frame,,26,toolbaritem,.uno:SetObjectToBackground,To Background,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:SetObjectToBackground""}"
+frame,,27,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,28,toolbaritem,.uno:SetBorderStyle,Borders (Shift to overwrite),True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:SetBorderStyle""}"
+frame,,29,toolbaritem,.uno:LineStyle,Border Style,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:LineStyle""}"
+frame,,30,toolbaritem,.uno:FrameLineColor,Border Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:FrameLineColor""}"
+frame,,31,toolbaritem,.uno:BackgroundColor,Background Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:BackgroundColor""}"
+frame,,32,toolbaritem,.uno:FillStyle,Area Style / Filling,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:FillStyle"", ""visible"": ""false""}"
+frame,,33,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,34,toolbaritem,.uno:FrameDialog,Frame or Object Properties,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:FrameDialog"", ""visible"": ""false""}"
+frame,,35,toolbaritem,.uno:GraphicDialog,Image Properties,False,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:GraphicDialog"", ""visible"": ""false""}"
+frame,,36,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
+frame,,37,toolbaritem,.uno:ChainFrames,Link Frames,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ChainFrames""}"
+frame,,38,toolbaritem,.uno:UnhainFrames,Unlink Frames,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:UnhainFrames""}"
 changes,,0,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:ShowTrackedChanges""}"
 changes,,1,toolbaritem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:TrackChanges""}"
 changes,,2,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/changes.xml,{}

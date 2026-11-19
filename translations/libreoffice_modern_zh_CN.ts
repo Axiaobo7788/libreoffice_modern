@@ -260,38 +260,38 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="67"/>
         <source>None</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished">无</translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapOff Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>无环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="68"/>
         <source>Parallel</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapOn Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>平行环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="69"/>
         <source>Optimal</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished">最佳</translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapIdeal Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>最佳环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="70"/>
         <source>Before</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapLeft Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>对象前环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="71"/>
         <source>After</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapRight Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>对象后环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="72"/>
         <source>Through</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:WrapThrough Label, matching zh-CN UI.po. The icon toolbar and accessible name omit the menu mnemonic.</translatorcomment>
+        <translation>贯穿环绕</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="73"/>
@@ -1778,6 +1778,16 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>LmClassicChrome</name>
+    <message>
+        <source>Frame</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu frameobjectbar UIName, matching zh-CN UI.po.</translatorcomment>
+        <translation>框架</translation>
+    </message>
+    <message>
+        <source>Anchor Menu</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu AnchorMenu Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>锚点菜单</translation>
+    </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1017"/>
         <source>Text context menu</source>
