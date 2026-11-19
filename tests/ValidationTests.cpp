@@ -628,8 +628,10 @@ private slots:
   void classicFloatingNavigatorRoutes() {
     auto *floating = window->findChild<QQuickWindow *>("classicFloatingNavigator");
     auto *drawer = visualItem("classicSidebar");
+    auto *rail = visualItem("classicSidebarRail");
     auto *navigatorRail = visualItem("classicSidebarRail-NavigatorDeck");
-    QVERIFY(floating && drawer && navigatorRail);
+    auto *scrollbar = visualItem("classicDocumentVerticalScrollbar");
+    QVERIFY(floating && drawer && rail && navigatorRail && scrollbar);
     QCOMPARE(floating->transientParent(), window);
     QCOMPARE(floating->modality(), Qt::NonModal);
     const auto expansion = window->property("inspectorOpen");
@@ -646,6 +648,10 @@ private slots:
     window->setProperty("inspectorOpen", false);
     view->forceActiveFocus();
     QTRY_VERIFY(view->hasActiveFocus() && navigatorRail->isVisible());
+    // Record the collapsed canvas only after the previous test's deck width is released.
+    QTRY_COMPARE(view->mapToScene(QPointF(view->width(), 0)).x() +
+                     (scrollbar->isVisible() ? scrollbar->width() : 0),
+                 rail->mapToScene(QPointF()).x());
     const auto epoch = session->documentEpoch();
     const auto dirty = session->dirty();
     const auto documentWidth = view->width();
