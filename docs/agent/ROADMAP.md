@@ -271,7 +271,8 @@ Classic viewport 增量 `81a5818` 对齐横标尺与纵向滚动条的起始高�
 受控生产前后对照与真实编辑保留均已验证。`b38e8f1` 恢复 Properties 的 Style 区和真实段落样式应用、保存重开，
 并保留 Clone Formatting 与 New Style 的既有状态和焦点。原生 Style 标题选项与高级 Edit Style 仍 PARTIAL。
 `0db84f0` 恢复 Standard 的方向键、Home／End 与 Escape，并实际通过键盘打开、取消文件选择器。
-Formatting 编辑字段的完整工具栏导航与原版最后 Draw Functions 仍 PARTIAL。
+`fd35d3b` 闭合 Formatting 按钮 Esc 回正文，实机验证纯键盘字号取消、确认、保存与重开。
+Formatting 图标方向键与原版 Standard 最后 Draw Functions 仍 PARTIAL。
 `040994a` 让短窗口的 Properties 拥有独立滚动条并在按 Tab 时揭示焦点，下部项目符号和编号可达。
 当前 READY 与退休条件继续由 [STATE](STATE.md) 记录。
 

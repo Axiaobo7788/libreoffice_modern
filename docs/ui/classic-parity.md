@@ -4744,6 +4744,19 @@ invocation omitted the fixture directory. Both are retained with the before/afte
 the passing Wayland, software scale 2, Design Lab DPR1/2 and Shared Core results in
 `.local/styles-splitter-content/short-properties-verification.json`.
 
+`fd35d3b` closes the measured Escape gap on Formatting tool buttons. The pinned KF6 and
+Qt production rows agree on the path from F6 to paragraph style, Update, New, family, size,
+Bold and Italic when those actions are enabled. KF6 Escape on Italic returns to the document;
+the preceding Qt build kept the button focused. The fixed build returns focus to Writer. The
+typed size still cancels on Escape and applies on Enter. A keyboard-only save and reopen
+shows 20 pt in the selected first paragraph and 12 pt in the unchanged second paragraph.
+The independent ODF inspection resolves the fixture's implicit default and the saved automatic
+paragraph style. The DPR2 paragraph-style assertions pass, with a pending-delegate warning at
+teardown reproduced using the previous product QML and the same test binary. The DPR2 font
+and overflow cases pass without QML warnings. Earlier observer failures and raw logs remain under
+`.local/styles-splitter-content/formatting-escape-verification.json`.
+[Pinned Writer ToolBox key handling](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/vcl/source/window/toolbox.cxx#L4077-L4092).
+
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported
 LMImportedStyle into the ODT without altering its text. One Undo moved Insert file to Redo,
