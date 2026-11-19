@@ -433,9 +433,17 @@ private slots:
       uiLanguage->setLocale(locale);
     });
     window->setProperty("inspectorOpen", false);
+    auto *rail = visualItem("classicSidebarRail");
+    auto *scrollbar = visualItem("classicDocumentVerticalScrollbar");
+    QVERIFY(rail && scrollbar);
     QQuickItem *styles = nullptr;
     QTRY_VERIFY((styles = visualItem("classicSidebarRail-StyleListDeck")));
     QTRY_VERIFY(styles->isVisible() && !sidebar->isVisible());
+    // The sibling rail has no moving edge when the deck collapses. Wait for
+    // the document and its separate scrollbar gutter to reach that edge.
+    QTRY_COMPARE(view->mapToScene(QPointF(view->width(), 0)).x() +
+                     (scrollbar->isVisible() ? scrollbar->width() : 0),
+                 rail->mapToScene(QPointF()).x());
     const auto collapsedDocumentWidth = view->width();
     clickItem(styles);
     QTRY_VERIFY(sidebar->isVisible() && sidebar->width() > 0);
