@@ -5162,9 +5162,11 @@ private slots:
     QVERIFY(!header->isVisible());
     QVERIFY(popup->property("menuHeaderVisible").isValid());
     QVERIFY(!popup->property("menuHeaderVisible").toBool());
-    QTRY_VERIFY(list->height() > 0 && list->property("contentHeight").toReal() > 0);
-    QVERIFY2(list->property("contentHeight").toReal() <= list->height() + 1.0,
-             "The official Format root must fit without title-chrome scrolling");
+    // Reused delegates can still report the preceding toolbar density at
+    // Popup::opened. Keep the fit requirement and wait for the compact list.
+    QTRY_VERIFY2(list->height() > 0 && list->property("contentHeight").toReal() > 0 &&
+                     list->property("contentHeight").toReal() <= list->height() + 1.0,
+                 "The official Format root must fit without title-chrome scrolling");
     const auto items = scriptVariant(chrome->property("currentItems")).toList();
     QCOMPARE(items.size(), 33);
     QCOMPARE(items.constLast().toMap().value("uno").toString(),
