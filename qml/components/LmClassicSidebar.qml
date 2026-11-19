@@ -173,155 +173,192 @@ Rectangle {
             Layout.fillHeight: true
             Layout.margins: root.contentMargin
             spacing: LmTheme.spacing
-        ColumnLayout {
-            id: propertiesDeck
-            readonly property bool classicStylePanel: root.resizeEnabled && LmTheme.skin === 0
+        Flickable {
+            id: propertiesViewport
+            objectName: "classicPropertiesViewport"
             visible: root.deck === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 4
-            // Sidebar.xcu puts the Style panel before Character. Its toolbar
-            // order follows the pinned svx sidebarstylespanel.ui.
-            PropertySectionHeader {
-                objectName: "classicSidebarStyleHeader"
-                visible: propertiesDeck.classicStylePanel
-                title: qsTranslate("LibreOfficeSidebar", "Style")
+            clip: true
+            contentWidth: width
+            contentHeight: propertiesDeck.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
+            ScrollBar.vertical: ScrollBar {
+                id: propertiesScrollBar
+                objectName: "classicPropertiesScrollBar"
+                policy: ScrollBar.AsNeeded
+                active: propertiesViewport.interactive
+                Accessible.name: qsTranslate("Main", "Vertical Scroll Bar")
             }
-            RowLayout {
-                objectName: "classicSidebarStyleControls"
-                visible: propertiesDeck.classicStylePanel
-                Layout.fillWidth: true
-                spacing: 2
-                LmFontSelector {
-                    objectName: "classicSidebarParagraphStyle"
-                    objectNamePrefix: "classicSidebar-"
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 70
-                    paragraphStyle: true
-                    command: commandRegistry.get("writer.paragraphStyle")
-                    onCompleted: root.formattingCompleted()
+            Connections {
+                target: propertiesViewport.Window.window
+                enabled: propertiesViewport.visible
+                function onActiveFocusItemChanged() {
+                    const focus = target.activeFocusItem
+                    for (let item = focus; item; item = item.parent) {
+                        if (item !== propertiesDeck)
+                            continue
+                        const top = focus.mapToItem(propertiesDeck, 0, 0).y
+                        const end = top + focus.height
+                        if (top < propertiesViewport.contentY)
+                            propertiesViewport.contentY = Math.max(0, top)
+                        else if (end > propertiesViewport.contentY + propertiesViewport.height)
+                            propertiesViewport.contentY = Math.min(end, propertiesViewport.contentHeight)
+                                - propertiesViewport.height
+                        break
+                    }
                 }
-                PropertyCommandButton { commandId: "writer.formatPaintbrush"; uno: ".uno:FormatPaintbrush" }
-                PropertyCommandButton { commandId: "writer.updateParagraphStyle"; uno: ".uno:StyleUpdateByExample" }
-                PropertyCommandButton {
-                    commandId: "writer.createParagraphStyle"
-                    uno: ".uno:StyleNewByExample"
-                    returnToWriter: false
-                }
             }
-            PropertySectionHeader {
-                objectName: "classicSidebarCharacterHeader"
-                //: LibreOffice-originated Sidebar panel title; temporary
-                //: compatibility translation pending upstream-localized metadata.
-                title: qsTranslate("LibreOfficeSidebar", "Character")
-            }
-            RowLayout {
-                Layout.fillWidth: true
+            ColumnLayout {
+                id: propertiesDeck
+                readonly property bool classicStylePanel: root.resizeEnabled && LmTheme.skin === 0
+                width: propertiesViewport.width - (propertiesViewport.contentHeight > propertiesViewport.height
+                                                       ? propertiesScrollBar.width : 0)
                 spacing: 4
-                LmFontSelector {
-                    objectName: "classicSidebarFontFamily"
-                    objectNamePrefix: "classicSidebar-"
+                // Sidebar.xcu puts the Style panel before Character. Its toolbar
+                // order follows the pinned svx sidebarstylespanel.ui.
+                PropertySectionHeader {
+                    objectName: "classicSidebarStyleHeader"
+                    visible: propertiesDeck.classicStylePanel
+                    title: qsTranslate("LibreOfficeSidebar", "Style")
+                }
+                RowLayout {
+                    objectName: "classicSidebarStyleControls"
+                    visible: propertiesDeck.classicStylePanel
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 100
-                    command: commandRegistry.get("writer.fontName")
-                    onCompleted: root.formattingCompleted()
+                    spacing: 2
+                    LmFontSelector {
+                        objectName: "classicSidebarParagraphStyle"
+                        objectNamePrefix: "classicSidebar-"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 70
+                        paragraphStyle: true
+                        command: commandRegistry.get("writer.paragraphStyle")
+                        onCompleted: root.formattingCompleted()
+                    }
+                    PropertyCommandButton { commandId: "writer.formatPaintbrush"; uno: ".uno:FormatPaintbrush" }
+                    PropertyCommandButton { commandId: "writer.updateParagraphStyle"; uno: ".uno:StyleUpdateByExample" }
+                    PropertyCommandButton {
+                        commandId: "writer.createParagraphStyle"
+                        uno: ".uno:StyleNewByExample"
+                        returnToWriter: false
+                    }
                 }
-                LmFontSelector {
-                    objectName: "classicSidebarFontSize"
-                    objectNamePrefix: "classicSidebar-"
-                    Layout.minimumWidth: 64
-                    Layout.preferredWidth: 68
-                    Layout.maximumWidth: 76
-                    pointSize: true
-                    command: commandRegistry.get("writer.fontSize")
-                    onCompleted: root.formattingCompleted()
+                PropertySectionHeader {
+                    objectName: "classicSidebarCharacterHeader"
+                    //: LibreOffice-originated Sidebar panel title; temporary
+                    //: compatibility translation pending upstream-localized metadata.
+                    title: qsTranslate("LibreOfficeSidebar", "Character")
                 }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                PropertyCommandButton { commandId: "writer.bold"; uno: ".uno:Bold" }
-                PropertyCommandButton { commandId: "writer.italic"; uno: ".uno:Italic" }
-                PropertyCommandButton { commandId: "writer.underline"; uno: ".uno:Underline" }
-                PropertyCommandButton { commandId: "writer.strikeout"; uno: ".uno:Strikeout" }
-                Item { Layout.fillWidth: true }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                LmClassicColorPicker {
-                    objectName: "classicSidebar-writer.fontColor"
-                    objectNamePrefix: "classicSidebar-"
-                    entry: ({ label: qsTranslate("CommandLabels", "Font Color") })
-                    command: commandRegistry.get("writer.fontColor")
-                    onCompleted: root.formattingCompleted()
-                }
-                Item { Layout.fillWidth: true }
-                PropertyCommandButton { commandId: "writer.superscript"; uno: ".uno:SuperScript" }
-                PropertyCommandButton { commandId: "writer.subscript"; uno: ".uno:SubScript" }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                PropertyCommandButton { commandId: "writer.clearDirectFormatting"; uno: ".uno:ResetAttributes" }
-                Item { Layout.fillWidth: true }
-                PropertyCommandButton { commandId: "writer.increaseFontSize"; uno: ".uno:Grow" }
-                PropertyCommandButton { commandId: "writer.decreaseFontSize"; uno: ".uno:Shrink" }
-            }
-            PropertySectionHeader {
-                objectName: "classicSidebarParagraphHeader"
-                title: qsTranslate("LibreOfficeSidebar", "Paragraph")
-            }
-            GridLayout {
-                Layout.fillWidth: true
-                columns: LmTheme.density === 2 ? 4 : 6
-                columnSpacing: 2
-                rowSpacing: 2
-                PropertyCommandButton { commandId: "writer.alignLeft"; uno: ".uno:LeftPara" }
-                PropertyCommandButton { commandId: "writer.alignCenter"; uno: ".uno:CenterPara" }
-                PropertyCommandButton { commandId: "writer.alignRight"; uno: ".uno:RightPara" }
-                PropertyCommandButton { commandId: "writer.alignJustify"; uno: ".uno:JustifyPara" }
-                PropertyCommandButton { commandId: "writer.directionLtr"; uno: ".uno:ParaLeftToRight" }
-                PropertyCommandButton { commandId: "writer.directionRtl"; uno: ".uno:ParaRightToLeft" }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                Text {
-                    objectName: "classicSidebarSpacingLabel"
+                RowLayout {
                     Layout.fillWidth: true
-                    text: qsTranslate("LibreOfficeSidebar", "Spacing")
-                    color: LmTheme.text
-                    font.pixelSize: LmTheme.smallSize
-                    Accessible.name: text
-                    Accessible.role: Accessible.StaticText
+                    spacing: 4
+                    LmFontSelector {
+                        objectName: "classicSidebarFontFamily"
+                        objectNamePrefix: "classicSidebar-"
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 100
+                        command: commandRegistry.get("writer.fontName")
+                        onCompleted: root.formattingCompleted()
+                    }
+                    LmFontSelector {
+                        objectName: "classicSidebarFontSize"
+                        objectNamePrefix: "classicSidebar-"
+                        Layout.minimumWidth: 64
+                        Layout.preferredWidth: 68
+                        Layout.maximumWidth: 76
+                        pointSize: true
+                        command: commandRegistry.get("writer.fontSize")
+                        onCompleted: root.formattingCompleted()
+                    }
                 }
-                PropertyCommandButton { commandId: "writer.paragraphSpacingIncrease"; uno: ".uno:ParaspaceIncrease" }
-                PropertyCommandButton { commandId: "writer.paragraphSpacingDecrease"; uno: ".uno:ParaspaceDecrease" }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                Text {
-                    objectName: "classicSidebarIndentLabel"
+                RowLayout {
                     Layout.fillWidth: true
-                    text: qsTranslate("LibreOfficeSidebar", "Indent")
-                    color: LmTheme.text
-                    font.pixelSize: LmTheme.smallSize
-                    Accessible.name: text
-                    Accessible.role: Accessible.StaticText
+                    spacing: 2
+                    PropertyCommandButton { commandId: "writer.bold"; uno: ".uno:Bold" }
+                    PropertyCommandButton { commandId: "writer.italic"; uno: ".uno:Italic" }
+                    PropertyCommandButton { commandId: "writer.underline"; uno: ".uno:Underline" }
+                    PropertyCommandButton { commandId: "writer.strikeout"; uno: ".uno:Strikeout" }
+                    Item { Layout.fillWidth: true }
                 }
-                PropertyCommandButton { commandId: "writer.indentIncrease"; uno: ".uno:IncrementIndent" }
-                PropertyCommandButton { commandId: "writer.indentDecrease"; uno: ".uno:DecrementIndent" }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    LmClassicColorPicker {
+                        objectName: "classicSidebar-writer.fontColor"
+                        objectNamePrefix: "classicSidebar-"
+                        entry: ({ label: qsTranslate("CommandLabels", "Font Color") })
+                        command: commandRegistry.get("writer.fontColor")
+                        onCompleted: root.formattingCompleted()
+                    }
+                    Item { Layout.fillWidth: true }
+                    PropertyCommandButton { commandId: "writer.superscript"; uno: ".uno:SuperScript" }
+                    PropertyCommandButton { commandId: "writer.subscript"; uno: ".uno:SubScript" }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    PropertyCommandButton { commandId: "writer.clearDirectFormatting"; uno: ".uno:ResetAttributes" }
+                    Item { Layout.fillWidth: true }
+                    PropertyCommandButton { commandId: "writer.increaseFontSize"; uno: ".uno:Grow" }
+                    PropertyCommandButton { commandId: "writer.decreaseFontSize"; uno: ".uno:Shrink" }
+                }
+                PropertySectionHeader {
+                    objectName: "classicSidebarParagraphHeader"
+                    title: qsTranslate("LibreOfficeSidebar", "Paragraph")
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: LmTheme.density === 2 ? 4 : 6
+                    columnSpacing: 2
+                    rowSpacing: 2
+                    PropertyCommandButton { commandId: "writer.alignLeft"; uno: ".uno:LeftPara" }
+                    PropertyCommandButton { commandId: "writer.alignCenter"; uno: ".uno:CenterPara" }
+                    PropertyCommandButton { commandId: "writer.alignRight"; uno: ".uno:RightPara" }
+                    PropertyCommandButton { commandId: "writer.alignJustify"; uno: ".uno:JustifyPara" }
+                    PropertyCommandButton { commandId: "writer.directionLtr"; uno: ".uno:ParaLeftToRight" }
+                    PropertyCommandButton { commandId: "writer.directionRtl"; uno: ".uno:ParaRightToLeft" }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        objectName: "classicSidebarSpacingLabel"
+                        Layout.fillWidth: true
+                        text: qsTranslate("LibreOfficeSidebar", "Spacing")
+                        color: LmTheme.text
+                        font.pixelSize: LmTheme.smallSize
+                        Accessible.name: text
+                        Accessible.role: Accessible.StaticText
+                    }
+                    PropertyCommandButton { commandId: "writer.paragraphSpacingIncrease"; uno: ".uno:ParaspaceIncrease" }
+                    PropertyCommandButton { commandId: "writer.paragraphSpacingDecrease"; uno: ".uno:ParaspaceDecrease" }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        objectName: "classicSidebarIndentLabel"
+                        Layout.fillWidth: true
+                        text: qsTranslate("LibreOfficeSidebar", "Indent")
+                        color: LmTheme.text
+                        font.pixelSize: LmTheme.smallSize
+                        Accessible.name: text
+                        Accessible.role: Accessible.StaticText
+                    }
+                    PropertyCommandButton { commandId: "writer.indentIncrease"; uno: ".uno:IncrementIndent" }
+                    PropertyCommandButton { commandId: "writer.indentDecrease"; uno: ".uno:DecrementIndent" }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    PropertyCommandButton { commandId: "writer.bullets"; uno: ".uno:DefaultBullet" }
+                    PropertyCommandButton { commandId: "writer.numbering"; uno: ".uno:DefaultNumbering" }
+                    Item { Layout.fillWidth: true }
+                }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                PropertyCommandButton { commandId: "writer.bullets"; uno: ".uno:DefaultBullet" }
-                PropertyCommandButton { commandId: "writer.numbering"; uno: ".uno:DefaultNumbering" }
-                Item { Layout.fillWidth: true }
-            }
-            Item { Layout.fillHeight: true }
         }
         ColumnLayout {
             visible: root.deck === 1

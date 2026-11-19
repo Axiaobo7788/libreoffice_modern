@@ -9,6 +9,7 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QScopeGuard>
+#include <QWheelEvent>
 #include <csignal>
 #include <unistd.h>
 #ifdef LM_HAS_QPA_TESTS
@@ -778,6 +779,62 @@ private slots:
     QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
     QTRY_VERIFY(view->hasActiveFocus());
     QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->dirty(), dirty);
+  }
+  void classicShortPropertiesScroll() {
+    auto *rail = visualItem("classicSidebarRail-PropertyDeck");
+    auto *sidebar = visualItem("classicSidebar");
+    auto *viewport = visualItem("classicPropertiesViewport", sidebar);
+    auto *scrollbar = visualItem("classicPropertiesScrollBar", sidebar);
+    auto *bullets = visualItem("classicSidebar-writer.bullets", sidebar);
+    QVERIFY(rail && sidebar && viewport && scrollbar && bullets);
+    const auto size = window->size();
+    const auto expanded = window->property("inspectorOpen");
+    const auto visible = window->property("classicSidebarVisible");
+    const auto deck = sidebar->property("deck");
+    auto restore = qScopeGuard([&] {
+      window->resize(size);
+      window->setProperty("inspectorOpen", expanded);
+      window->setProperty("classicSidebarVisible", visible);
+      sidebar->setProperty("deck", deck);
+      view->forceActiveFocus();
+    });
+    window->resize(1280, 500);
+    QTRY_COMPARE(window->height(), 500);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
+    QTRY_VERIFY(rail->isVisible() && !sidebar->isVisible());
+    clickItem(rail);
+    QTRY_VERIFY(viewport->isVisible() && scrollbar->isVisible() && viewport->height() > 0);
+    const auto bulletBounds = [&] { return bullets->mapRectToItem(viewport, bullets->boundingRect()); };
+    QTRY_VERIFY(bulletBounds().bottom() > viewport->height());
+    const auto epoch = session->documentEpoch();
+    const bool dirty = session->dirty();
+    const auto docScroll = view->scrollY();
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QElapsedTimer inputClock;
+    inputClock.start();
+    const auto wheel = [&](int angle) {
+      // Use the body gutter, outside the editable selectors and tool buttons.
+      const auto position = viewport->mapToScene(QPointF(viewport->width() * .5, viewport->height() - 2));
+      QWheelEvent event(position, window->mapToGlobal(position.toPoint()), {}, {0, angle},
+                        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+      // Qt Flickable ignores successive wheel events with the same timestamp.
+      event.setTimestamp(static_cast<quint64>(inputClock.elapsed()) + 1);
+      QCoreApplication::sendEvent(window, &event);
+    };
+    wheel(-720);
+    QTRY_VERIFY(bulletBounds().top() >= 0 && bulletBounds().bottom() <= viewport->height() + 1);
+    QTRY_VERIFY(!viewport->property("moving").toBool());
+    screenshot("classic-short-properties-scroll-end");
+    wheel(720);
+    QTRY_VERIFY(bulletBounds().bottom() > viewport->height());
+    QTRY_VERIFY(bullets->isEnabled());
+    bullets->forceActiveFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(bullets->hasActiveFocus() && bulletBounds().bottom() <= viewport->height() + 1);
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(view->scrollY(), docScroll);
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
   }
