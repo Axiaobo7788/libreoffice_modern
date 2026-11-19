@@ -781,6 +781,51 @@ private slots:
     QCOMPARE(session->documentEpoch(), epoch);
     QCOMPARE(session->dirty(), dirty);
   }
+  void classicStandardToolbarKeyboardNavigation() {
+    auto *overflow = visualItem("classicStandardOverflow");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(overflow && menu);
+    auto restore = qScopeGuard([&] {
+      QMetaObject::invokeMethod(menu, "close");
+      view->forceActiveFocus();
+    });
+    QTRY_VERIFY(overflow->isVisible());
+    view->forceActiveFocus();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus());
+    const auto epoch = session->documentEpoch();
+    const bool dirty = session->dirty();
+    const bool unknown = session->dirtyStateUnknown();
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    const auto focusedName = [&] {
+      auto *accessible = QAccessible::queryAccessibleInterface(window->activeFocusItem());
+      return accessible ? accessible->text(QAccessible::Name) : QString();
+    };
+
+    QTest::keyClick(window, Qt::Key_F6);
+    QTRY_COMPARE(focusedName(), QString("New"));
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(focusedName(), QString("Open..."));
+    screenshot("classic-standard-arrow-open-focus");
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_COMPARE(focusedName(), QString("Save"));
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_COMPARE(focusedName(), QString("Open..."));
+    QTest::keyClick(window, Qt::Key_End);
+    QTRY_VERIFY(overflow->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && overflow->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_COMPARE(focusedName(), QString("New"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QCOMPARE(dispatched.size(), 0);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->dirty(), dirty);
+    QCOMPARE(session->dirtyStateUnknown(), unknown);
+  }
   void classicPropertiesStylePanelWorkflow() {
     auto *rail = visualItem("classicSidebarRail-PropertyDeck");
     auto *sidebar = visualItem("classicSidebar");

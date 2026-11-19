@@ -10,6 +10,7 @@ Rectangle {
     property bool platformPalette: false
     property bool platformMenubarFont: false
     property bool platformCompactToolbars: false
+    property bool standardKeyboardNavigation: false
     objectName: "classicChrome"
     property var menus: Official.data.menu
     required property var recentDocuments
@@ -1820,7 +1821,8 @@ Rectangle {
                 height: rowVisible ? root.toolbarBandHeight : 0
                 clip: true
                 readonly property bool overflowed: toolbarRow.width > width
-                function focusFirstControl() {
+                function keyboardStops() {
+                    const stops = []
                     for (let i = 0; i < toolbarRepeater.count; ++i) {
                         const loader = toolbarRepeater.itemAt(i)
                         if (!loader || loader.clipped || loader.entry.separator || !loader.item)
@@ -1829,15 +1831,45 @@ Rectangle {
                         // An editable ComboBox is one Tab stop. Its explicit
                         // pane entry is the field inside that control.
                         if (target.visible && target.enabled
-                                && (target !== loader.item || target.activeFocusOnTab)) {
-                            target.forceActiveFocus(Qt.ShortcutFocusReason)
-                            return true
-                        }
+                                && (target !== loader.item || target.activeFocusOnTab))
+                            stops.push({item: target, group: loader.item})
                     }
-                    if (!overflowButton.visible || !overflowButton.enabled)
+                    if (overflowButton.visible && overflowButton.enabled)
+                        stops.push({item: overflowButton, group: overflowButton})
+                    return stops
+                }
+                function focusFirstControl() {
+                    const first = keyboardStops()[0]
+                    if (!first)
                         return false
-                    overflowButton.forceActiveFocus(Qt.ShortcutFocusReason)
+                    first.item.forceActiveFocus(Qt.ShortcutFocusReason)
                     return true
+                }
+                Keys.onPressed: event => {
+                    if (index !== 0 || !root.standardKeyboardNavigation || root.narrow
+                            || event.modifiers !== Qt.NoModifier)
+                        return
+                    if (event.key === Qt.Key_Escape) {
+                        root.formattingCompleted()
+                        event.accepted = true
+                        return
+                    }
+                    const key = event.key
+                    if (key !== Qt.Key_Left && key !== Qt.Key_Right && key !== Qt.Key_Home && key !== Qt.Key_End)
+                        return
+                    const stops = keyboardStops()
+                    let current = -1
+                    // The primary and arrow of a split control share a stop.
+                    for (let item = toolbarBand.Window.window?.activeFocusItem;
+                            item && item !== toolbarBand && current < 0; item = item.parent)
+                        current = stops.findIndex(stop => stop.group === item)
+                    if (current < 0)
+                        return
+                    const last = stops.length - 1
+                    const next = key === Qt.Key_Home ? 0 : key === Qt.Key_End ? last
+                                 : Math.max(0, Math.min(last, current + (key === Qt.Key_Right ? 1 : -1)))
+                    stops[next].item.forceActiveFocus(Qt.ShortcutFocusReason)
+                    event.accepted = true
                 }
                 Flickable {
                     id: bar
