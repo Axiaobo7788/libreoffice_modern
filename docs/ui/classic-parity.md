@@ -4699,9 +4699,13 @@ same ODT bytes. The KF6 menubar anchor highlight and the picker language mix rem
 differences. Related QML and keyboard gates passed at DPR 1 and 2. See
 `.local/styles-splitter-content/f10-verification.json`.
 
-The same replay reproduced a separate editor defect. With the menu closed, bare Escape in a
-clean controlled ODT causes an unknown unsaved state and a save prompt on quit. The standalone
-case, original menu baseline and early delegate-focus failures are retained in the same index.
+The same replay exposed a separate editor defect. Bare Escape in a clean controlled ODT
+showed an unknown unsaved state and a save prompt on quit. `01c7e19` keeps the native control
+key and discards the Escape text payload. The production window now exits directly with identical
+ODT bytes. A real typed edit retains dirty and Undo state after Escape. The original failures,
+the ordered Format-menu measurement, and the final registered and DPR tests are in
+`.local/styles-splitter-content/escape-verification.json`.
+[Pinned LOK key payload contract](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/include/LibreOfficeKit/LibreOfficeKit.hxx#L243-L252).
 
 The pinned native Template Styles dialog was opened and cancelled over the controlled ODT.
 In a separate owned helper session, the documented FileName and text-style Flags imported

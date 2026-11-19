@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `332566009a75d1bc9c26cf48003c493070dba4ca`
-REMAINDER_AUDIT_SOURCE: `332566009a75d1bc9c26cf48003c493070dba4ca`
+CURRENT_CHECKPOINT_SOURCE: `01c7e190321a3f68780a98cdea303d3a36a09e62`
+REMAINDER_AUDIT_SOURCE: `01c7e190321a3f68780a98cdea303d3a36a09e62`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic desktop keyboard entry (F10, File/Edit movement, clean Escape and actual Open workflow machine-verified)`
-NEXT_READY: `Fix the reproduced false unsaved-document prompt after bare Escape in the Writer canvas. Normalize the Escape event at the Qt-to-LOK boundary, then verify both unchanged documents and preservation of genuine edits. In-toolbar arrow traversal and the Properties Style group remain visible follow-ups.`
-VALIDATION_STATUS: `生产 F10/File/Edit、Escape 归还正文与实际 Open 取消，Wayland 5 项、软件倍率 2 键盘 3 项、Design Lab DPR1/2 各 4/4 和 Shared Core 11/11 通过。正文单独 Escape 仍可复现未知未保存提示。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
-CI_SOURCE: `08efc6b4bd6b381f73f311fcab7a81655c67c52a`
+CURRENT_PRODUCT_BATCH: `Classic desktop keyboard entry (File/Edit and real Open workflow machine-verified; false unsaved prompt after Writer Escape fixed)`
+NEXT_READY: `Restore the missing Properties Style panel before Character using the pinned StylesPropertyPanel and the observed KF6 dock. Reuse the verified paragraph-style selector and native-backed actions, then test the visible sidebar route. Keep advanced Edit Style parked.`
+VALIDATION_STATUS: `正文 Escape 前后生产对照、真实编辑保留、注册架构 21 项及合成输入 12 项通过。相关 Design Lab DPR1/2 各 4/4，Shared Core 11/11。早期 Format 菜单高度失败留档。完整 CTest、native Fcitx 与 Human 视觉 NOT RUN。`
+CI_SOURCE: `cf3c11f8b826ac6995c2e9da22dfb71ed8f18372`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`332566009a75d1bc9c26cf48003c493070dba4ca`
+最新验证应用 source：`01c7e190321a3f68780a98cdea303d3a36a09e62`
 
-最新验证记录：`.local/styles-splitter-content/f10-verification.json`。
+最新验证记录：`.local/styles-splitter-content/escape-verification.json`。
+同目录 `f10-verification.json` 保留生产菜单键盘和文件选择器证据。
 同目录 `f6-pane-focus-verification.json` 保留 F6／Shift+F6 与 Ctrl+F6 验证。
 同目录 `floating-navigator-verification.json` 保留原 F5 与双窗口验证。
 Ctrl+F5 与菜单提前验证保留在同目录 `sidebar-shortcut-verification.json`。
@@ -234,8 +235,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   一致。同时验证原 About 和独立浮窗焦点。Qt 复用 Close Sidebar Deck，原版落在 Sidebar Deck Help。完整套件的委托索引
   与销毁期 warning、样式目录未就绪的两次失败、倍率 2 offscreen 浮窗焦点及固定宽 Wayland 前提失败均留档。
 - `3325660` 接通实际 F10 菜单入口。原版和 Qt 都在首次 F10 打开 File，重复按键保持当前菜单，右键切 Edit，Escape 回正文。
-  Qt 能从该入口打开并取消真实文件选择器。早期未选行仍持有焦点、Cut 在原生状态更新后禁用这两个失败已保留。下一项优先处理
-  正文 Escape 在干净文档上伪造未知未保存状态的实测缺陷。工具栏内部方向键、Properties 的 Style 区和 Save As picker 仍独立开放。
+  Qt 能从该入口打开并取消真实文件选择器。早期未选行仍持有焦点、Cut 在原生状态更新后禁用这两个失败已保留。
+- `01c7e19` 让正文 Escape 继续作为 LOK 控制键，避免 Qt 的 U+001B 产生文字编辑意图。生产窗口由错误询问保存恢复为直接退出，
+  受控 ODT 字节一致。真实编辑仍保留 dirty 与 Undo。`0e07e8b` 保留同一菜单尺寸断言并等待布局稳定；原失败和尺寸日志仍留档。
+  当前最明显的桌面缺口是 Properties 在 Character 前缺少官方 Style 区。原版 `official-focus-cycle/F6-3.png` 和 Qt
+  `f6-production-v2/05-expanded-sidebar.png` 提供同尺寸对照。工具栏内部方向键与 Save As picker 仍独立开放。
 - Load Styles from Template **PARKED**。在固定运行时的隔离实验中，按官方 `FileName` 和 `Flags` 导入确实改变了
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
