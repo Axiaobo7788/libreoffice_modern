@@ -4251,6 +4251,19 @@ Save Image 仍为 **PARKED**。现有选中图像 typed API 只提供 PNG 像素
 [导出锁检查](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/grfsh.cxx#L699-L703)
 [官方格式与文件选择实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/core/graphichelper.cxx#L175-L233)
 
+### Classic 窗口关闭与格式对话框入口（2026-11-20）
+
+在固定 Writer 对照里，单文档的 Window > Close Window 经保存保护回到起始区。Qt Classic 的 File 和 Window
+入口现在共用同一保护流程。私有生产窗口实际验证取消保留源文档、放弃修改回到起始区，专项测试覆盖保存后重开和只读。
+[Writer 25.8.3.2 菜单定义](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/menubar/menubar.xml#L834-L838)
+
+Properties 的 Character 和 Paragraph 标题改用原版 More Options 图标与原有格式对话框。用真实键盘重复打开时，
+Tab 在字段间移动，取消把焦点还给正文。Paragraph 的入口沿用当前可写折叠光标契约。固定 Writer 的字符对话框能报告
+无列表行的 `18.5 pt`，Qt 现在显示并保留该值。修改 Bold 的独立 ODT 检查确认字号与正文不变，
+真实 Writer 专项覆盖 Undo、Redo 和重开。分组验证索引在
+`.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。更广的视觉验收继续 REVIEW_DEFERRED。
+[25.8.3.2 原版侧栏组件](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/panel.ui#L62-L79)
+
 ### Format > Image > Compress Image — source/runtime preflight（2026-10-21）
 
 官方 `svx/sdi/svx.sdi` 将 `.uno:CompressGraphic` 定义为零参数、只适用于可写文档的 slot。Writer

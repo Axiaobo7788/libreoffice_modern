@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `92e4acf09a6d0a4f330ac88ae97426cd4b4fc8e5`
-REMAINDER_AUDIT_SOURCE: `92e4acf09a6d0a4f330ac88ae97426cd4b4fc8e5`
+CURRENT_CHECKPOINT_SOURCE: `46e957d7c97a78913301087e032e4b4495ca79da`
+REMAINDER_AUDIT_SOURCE: `46e957d7c97a78913301087e032e4b4495ca79da`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic close routes and Properties formatting dialog launchers. Isolated GUI evidence exists; candidate publication gate remains open.`
-NEXT_READY: `Finish the visible Format > Character workflow for current 18.5 pt values. Apply the verified unlisted native size contract and run typed mutation, undo and reopen before the combined strong gate.`
-VALIDATION_STATUS: `本地关闭、侧栏入口及对话框重开完整专项 DPR1/2 各 8/8。私有生产重开/Tab 已观察。前一候选 Shared Core 11/11，找到相关焦点负例后中止 37 注册门禁。修复组合的完整门禁待执行，远端未变，native Fcitx NOT RUN。`
+CURRENT_PRODUCT_BATCH: `Classic Window Close and Properties formatting dialogs. Protected closing, repeated dialog keyboard focus and retaining a current custom font size are verified.`
+NEXT_READY: `Expose the real displayed Character font-size value via accessible description. Private AT-SPI reads found neither Value nor Text on the actual 12 pt and 18.5 pt controls. A bounded candidate and negative evidence are ready.`
+VALIDATION_STATUS: `本源码 CTest 合计 35/36，含原 Save As 同指纹。长命令 SIGTERM 后有界续跑。Writer 另分组覆盖全部 160 用例，无失败或跳过。DPR1 227 通过、967 PNG，DPR2 8/8，Shared Core 11/11。Native Fcitx NOT RUN。`
 CI_SOURCE: `026da78da080dfb9c3fe7cf7b99d9f5db413979f`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
+最新验证应用 source：`46e957d7c97a78913301087e032e4b4495ca79da`
 
-最新验证记录：`.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
+最新验证记录：`.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。
+上一完整应用验证保留在 `.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
 混合选区复制的同源码生产对照见 `.local/classic-image-paste-special-preflight/mixed-selection-mxoFaz/verification.json`。
 位图选择的独立验证仍在 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
 图片 Cut 的独立验证仍在 `.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
@@ -84,17 +85,17 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。对照了 11 个菜单、
-  两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点。图片路径退出优先队列。
-- 单文档的 Window > Close Window 复用原保存保护并回到 Writer 起始区。Properties 的 Character／Paragraph
-  打开已有的两个真实格式对话框。两个入口的专项 DPR1/2、私有 Wayland 生产观察和 Shared Core Smoke 11/11 有证据。
-  `.local/classic-properties-options-ilCpCV/joint-gate/` 保留组合用例里重开后 Tab 偏离、隔离追踪及中止的强门禁。
-  未确认新的完整 source identity，最新完整验证继续引用原应用 source。
-- 原 Format > Character 在受控 12 pt 正常，18.5 pt 遇到原生契约校验拒绝。固定 runtime 返回
-  `18.5 pt` 与空 selectedEntries。窄修复草案和 pure parser 3/3 在
-  `.local/classic-properties-options-ilCpCV/custom-size-repair/`，待真实应用确认字号展示、其他属性应用、
-  Undo/Redo、保存重开和 readonly。
-
+- 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。11 个菜单、
+  两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点均已观察。图片路径退出优先队列。
+- Window > Close Window 复用原保存保护并回到 Writer 起始区。Properties 的 Character／Paragraph 打开原格式对话框。
+  原生页签不再在内容相同时重建，重复打开后 Tab 在字段间移动。相关焦点负例及中止记录归档在
+  `.local/classic-properties-options-ilCpCV/joint-gate/`。
+- 原 Format > Character 允许当前 18.5 pt 无对应列表行。修改 Bold 后真实 ODT 的字重、字号和正文由独立检查确认。
+  Writer 的真实原生专项包括 Undo、Redo 和重开。完整注册测试因 SIGTERM 分组，独立原始日志及已知 Save As 归入
+  最新验证索引。
+- 当前最高限制仍为 Qt Quick Save As 预选、原生 Print/Preview 和依赖真实撤销的常用格式工作流。已有
+  Edit Hyperlink 与脚注设置预检发现原生 Undo 丢失原 URL 或不能在一次操作内恢复设置，继续停放。
+  12 pt 与 18.5 pt 的实际 Character 组件均未向 AT-SPI 提供数值，下一小步有现成可复核候选。
 - `9d18085` 在原 Classic 插图工作流同时接收 PNG、JPG、JPEG，并把已检验字节交给现有 native 嵌入动作。
   原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
   导航偏一格和首轮生产 AT-SPI 角色误判保留。注册顺序下的图片锚定、插入与替换全部通过。
@@ -377,6 +378,8 @@ checkpoint 覆盖或重跑。
 | --- | --- | --- |
 | PARKED | Format > Image > Save Image | 私有原版验证了原图 JPEG/PNG、后缀、只读、取消和拒绝覆盖；现有 typed selected PNG 只有图像像素，缺少绑定同一选中图像的导出锁、原始编码及变换契约；旧 raw SaveGraphic teardown SIGSEGV 保留。契约可核验后恢复，见 `.local/save-image-recheck-kaD7Pr/verification.json` |
 | PARKED | Styles > Numbering 123 List Style | 固定版应用样式出现两个 native history 项，无可信 radio state；可精确确认首用 Undo/Redo 分组与当前样式后恢复，见 `.local/classic-numbered-style-nyt4mL/verification.json` |
+| PARKED | Edit > Hyperlink | Native modeless 对话框可核验 URL、文字、确认和关闭及一条历史。即使 Apply 后未保存就 Undo，独立 ODF 仍丢失原链接。得到一次可靠 Undo 恢复原 URL 的路径并覆盖 readonly 后恢复。证据 `.local/classic-edit-hyperlink-6uiKOJ/verification.json` |
+| PARKED | Tools > Footnote/Endnote Settings | 固定版取消无修改，脚注前缀保存可核验。一次 OK 增加两条历史，第一次 Undo 未恢复原前缀。获得单一可靠可撤销操作或已有安全分组契约后恢复。证据 `.local/classic-footnote-settings-Nkw6vQ/verification.json` |
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
