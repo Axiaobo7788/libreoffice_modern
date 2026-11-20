@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `371aea646e8017a442c102a52f28b880c774b9b0`
-REMAINDER_AUDIT_SOURCE: `371aea646e8017a442c102a52f28b880c774b9b0`
+CURRENT_CHECKPOINT_SOURCE: `d86f8e1504268749b2a2363997b3e6d087221899`
+REMAINDER_AUDIT_SOURCE: `d86f8e1504268749b2a2363997b3e6d087221899`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap, first-right-click image context and bounded Copy/Cut/Paste are machine-verified.`
-NEXT_READY: `Observe the visible Classic Paste Special chooser with a controlled PNG-only and mixed HTML/PNG clipboard in pinned Writer and the current product. Explicit image choice is a candidate only if the real Classic format and safe existing typed PNG insertion both match.`
-VALIDATION_STATUS: `371aea6 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12、38 PNG。私有 Wayland 的菜单、Ctrl+X 和超限拒绝 3/3。Native Fcitx NOT RUN。`
-CI_SOURCE: `52d017be77e64bf1bdce0907fdbb82b6fd730f64`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Bounded clipboard Copy/Cut/Paste and explicit Paste Special bitmap choice are machine-verified. Bitmap default-anchor parity remains open.`
+NEXT_READY: `Close only the visible Paste Special Bitmap anchor mismatch. Adopt the verified private PNG clipboard readback plus pinned native Paste default when choosing Bitmap. Retain ordinary Ctrl+V inline semantics, and verify same-caret/epoch, one Undo, saved ODF and readonly guards before any product push.`
+VALIDATION_STATUS: `d86f8e1 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12、38 PNG。真实位图选择 2/2。Native Fcitx NOT RUN。`
+CI_SOURCE: `b4cd9e3fa11a985f08df0e96e1036d92652beaf1`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`371aea646e8017a442c102a52f28b880c774b9b0`
+最新验证应用 source：`d86f8e1504268749b2a2363997b3e6d087221899`
 
-最新验证记录：`.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
+最新验证记录：`.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
+图片 Cut 的独立验证仍在 `.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
 PNG Paste 的独立验证仍在 `.local/classic-selected-image-context-preflight/exact-9dea3c5/verification.json`。
 上一图片 Copy 验证仍在 `.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
 JPEG 插入上一完整验证保留在 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包保留在
@@ -110,7 +111,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   Worker 重检同一可写图片、generation 与 epoch，使用原生 Undo history 确认。私有 Wayland 两条路径均核对独立客户端像素、
   ODT 原文和撤销恢复时的图片与锚定。超限保留原文档和原剪贴板。DPR1/2 验证没有系统 clipboard owner 时不删除原图。
   保留旧版 Ctrl+X 未剪切和 offscreen Qt 只接收本地 MIME 的观察。图形元数据和丰富格式剪贴板仍未闭合。
-- 下一项只对照可见 Paste Special 菜单在纯 PNG 和 HTML/PNG 混合场景的固定版行为。保留较大的技术 PARKED 项及其恢复条件。
+- `d86f8e1` 接通 Paste Special 的位图选项。固定 Writer GTK3/Wayland 从 `image/png` 显示 Bitmap Image (BMP)，
+  混合剪贴板顺序为 HTML、位图、无格式文本。Qt 两条真实选择路径确认原 PNG 像素、原文和撤销。普通 Ctrl+V 仍优先 HTML。
+  保留首轮直接快捷键未出现对话框的记录，随后在确认正文焦点和新剪贴板 offer 后复现旧版缺失位图的基线。
+  该切片仍是 `as-char` 行内锚定；固定原版是 `char`。新原生预检验证 setClipboard 后读回精确 PNG，
+  不传 `AnchorType` 的 native Paste 以一条 Undo 记录保存 `char`。证据见 `.local/classic-image-paste-special-preflight/native-default-anchor-1A5rUz/verification.json`。
+  下一步仅在位图选择时接入已核验的默认锚定，保留标准粘贴路径。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、

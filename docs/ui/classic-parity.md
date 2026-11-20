@@ -3413,6 +3413,16 @@ HTML-only、超限、readonly 与 helper restart 由原生 Formatting 回归覆�
 **PARTIAL / REVIEW_DEFERRED**。首次委托定位、不可读选中行和取消误粘贴的失败证据均存于 ignored
 `.local/`，不会被最终通过结果覆盖。
 
+#### Paste Special 位图选择（2026-11-20）
+
+产品 `d86f8e1` 复用已有安全 PNG 粘贴路径。固定 25.8.3.2 GTK3/Wayland 的原版对照中，
+`image/png` 显示为 Bitmap Image (BMP)，混合剪贴板顺序是 HTML、位图、无格式文本。
+英文和中文标签取自 [STR_FORMAT_BITMAP](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/include/svtools/strings.hrc#L30)
+与[官方简体目录](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/svtools/messages.po#L48-L52)。
+两条私有 Wayland 真实 UI 路径均保存原 PNG 像素、保留原文、撤销后恢复，并且普通 Ctrl+V 仍优先 HTML。
+同源码完整注册 36/37，唯一失败是已知 Save As。证据见 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
+Qt 当前显式位图使用行内锚定，原版使用字符锚定。完整锚定和其它位图格式保持 PARTIAL。
+
 ### Clone Formatting — bounded one-shot v1（2026-10-17）
 
 官方 `libreoffice-25.8.3.2` 把 `.uno:FormatPaintbrush` 放在 Standard toolbar order 22 和
