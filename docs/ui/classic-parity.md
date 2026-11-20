@@ -1759,6 +1759,11 @@ DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG
 重新配置只重建截图测试，应用与 helper 哈希不变。新清单绑定当前源码，DPR1 27/27、DPR2 10/10。证据见 `.local/classic-selected-image-context-preflight/exact-080bba8/verification.json`。
 首次直接右击、其余 Image 操作及 Human 视觉验收继续 PARTIAL。
 
+`08f5a3e` 补齐普通可写文档里的首次右击。独立生产窗口从未选中状态直接打开图片菜单，
+执行替换取消，随后保存和撤销题注。正文右击、同图重复操作和换文档旧回调均有回归。完整注册 36/37，
+唯一失败为已知 Save As。截图来源生成器在本次构建开始时写入当前 SHA，实际 DPR1/DPR2 清单均可追溯。
+证据见 `.local/classic-selected-image-context-preflight/exact-08f5a3e/verification.json`。图片 Copy 和完整视觉验收继续 PARTIAL。
+
 ## Bounded Table workflow — 2026-10-13
 
 Verified source `05a264337692830988f9e787a618c45f3955de62`: real Classic Standard/Table-menu/palette insertion, native

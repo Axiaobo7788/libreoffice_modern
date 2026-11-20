@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `080bba89fc32c53cb2a9e1f27152a3d47afdfe2e`
-REMAINDER_AUDIT_SOURCE: `080bba89fc32c53cb2a9e1f27152a3d47afdfe2e`
+CURRENT_CHECKPOINT_SOURCE: `08f5a3e92328db9e232e2e38a3920d986e70ee2b`
+REMAINDER_AUDIT_SOURCE: `08f5a3e92328db9e232e2e38a3920d986e70ee2b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, replacement, Frame Anchor/Wrap and the menu for an existing image selection are machine-verified. First right-click on an unselected image is next.`
-NEXT_READY: `Complete the bounded first image right-click on the pinned runtime. Verify one native receipt per gesture, stable graphic identity, stale/focus/document guards and unchanged history. Validate the Design Lab provenance generation alongside the next source checkpoint.`
-VALIDATION_STATUS: `080bba8 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159，Shared Core 11/11。原 Design Lab 225 项通过，截图清单记录了旧配置提交。重新配置后以同一应用、helper 哈希补录 DPR1 27/27、DPR2 10/10 的 exact source 清单。native Fcitx NOT RUN。`
-CI_SOURCE: `597043ef6856e9ae756252085270f635755b5e87`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap and first-right-click image context machine-verified. Copy is the next visible image action.`
+NEXT_READY: `Build and verify the selected Writer image Copy route. Confirm exact target, private Wayland image/png delivery, pixel equality, clipboard ownership and no history/dirty changes. Image Cut and Paste are separate.`
+VALIDATION_STATUS: `08f5a3e 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 10/10、31 PNG。两档截图清单均匹配应用源码。native Fcitx NOT RUN。`
+CI_SOURCE: `a623cbd5f5f446f13c197bb76df004f619a81ab3`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`080bba89fc32c53cb2a9e1f27152a3d47afdfe2e`
+最新验证应用 source：`08f5a3e92328db9e232e2e38a3920d986e70ee2b`
 
-最新验证记录：`.local/classic-selected-image-context-preflight/exact-080bba8/verification.json`。
+最新验证记录：`.local/classic-selected-image-context-preflight/exact-08f5a3e/verification.json`。
 JPEG 插入上一完整验证保留在 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包保留在
 `.local/classic-style-pack-foundation/verification.json`。起始工作区闭环保留在
 `.local/styles-splitter-content/last-close-ready-work/verification.json`。
@@ -92,12 +92,14 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `080bba8` 选中图片后支持右击及 Shift+F10，菜单使用固定版 Graphic 配置。生产走查验证了替换选择器取消、
   键盘打开菜单及插入题注。独立 ODF 确认保存后只有一张原图，撤销移除题注并保留图片。
   首轮观察器误判已打开选择器的无障碍角色，原始负记录保留。
-- 未选中时的直接右击仍待产品验证。新隔离 native preflight 连续取得图片、正文、图片、图片、正文菜单，
-  每次均在下一轮 worker poll 前返回。现有图片重复右击可以没有新选择回调，Undo 和 Redo 均保持为零。
-  证据见 `.local/classic-selected-image-context-preflight/context-order-20261120-085416/verification.json`。
-  有界候选和回归断言已保存在 ignored 目录。该候选已做 C++ 语法检查，应用链接和 GUI 尚未运行。
-- 截图来源标记的增量构建问题已在小型 CMake/Ninja 夹具复现并验证修复。旧报告保留，
-  暂不用于自动截图发布。独立生成器候选待正式 Design Lab 接线验证。
+- `08f5a3e` 在普通可写 Writer 文档中，首次普通右击未选中图片即可打开图片菜单。复核了
+  原生菜单回执、正文右键、换文档旧回调丢弃、图片替换取消，以及题注保存和撤销。撤销后仍有一张图片。
+  首次右击通过带 epoch 和 ticket 的请求进入 Core，旧回执和目标不一致的回执不打开图片菜单。
+- `87a1c0e` 修复截图来源标记。真实增量构建复现切换 SHA 只重编生成源，两档实际 Design Lab 清单通过 exact source 校验。
+  上一源码的旧报告和本轮早期 DPR2 Qt 销毁诊断原样保留。
+- 图片菜单的 Copy 仍未接通。隔离原生测试获得与原图像素一致的 210×155 PNG，正文、Undo/Redo 未变化。
+  证据见 `.local/classic-selected-image-context-preflight/native-copy-YbAJ5J/verification.json`。
+  Qt 剪贴板代码候选已通过静态及单次令牌检查。真实跨进程 Copy、只读和大图尚待运行。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、

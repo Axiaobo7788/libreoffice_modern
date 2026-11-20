@@ -34,7 +34,7 @@ flowchart TD
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
     SaveCopy["DONE: ODT Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
     Pdf["DONE: 默认 PDF 导出和官方 All/Pages 有界机测工作流 / 完整 PDF Options PARTIAL"]
-    Image["IN PROGRESS: 嵌入与选中图片替换 PNG/JPEG + Frame 锚点/环绕 + drag resize + 已选中图片菜单已验证 / 完整图片管理 PARTIAL"]
+    Image["IN PROGRESS: 嵌入与选中图片替换 PNG/JPEG + Frame 锚点/环绕 + drag resize + 图片菜单首击已验证 / 完整图片管理 PARTIAL"]
     Table["DONE: basic Table + Heading/Don't split bounded v1 有界机器出口 / 完整Table未验收"]
     ImageWrap["DONE: 六种图片环绕v1 / 原入口、native history确认与保存 / 高级PARTIAL"]
     ImageAnchor["IN PROGRESS: 三种anchor action-only v1 DONE / 当前radio状态与To Frame BLOCKED"]
