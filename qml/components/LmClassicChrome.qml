@@ -1275,7 +1275,11 @@ Rectangle {
         return command && command.stateObserved
             && command.value === entry.styleName
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function closesDocument(entry) {
+        // The last Writer document view returns to the start workspace.
+        return entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:CloseWin"
+    }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || closesDocument(entry) || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity !== undefined || entry.uno === ".uno:TrackChangesBar")
@@ -1318,7 +1322,7 @@ Rectangle {
                 entry.viewportZoomMode === "page-width" ||
                 entry.viewportZoomDialog === true)
             return viewportZoomAvailable
-        return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (entry.uno !== ".uno:CloseDoc" || documentSession.ready)
+        return entry.languageName !== undefined ? documentSession.languageSelectionAvailable : supported(entry) && (!closesDocument(entry) || documentSession.ready)
     }
     function glyph(entry) {
         if (entry.registryId) return LmTheme.glyph(commandRegistry.get(entry.registryId).icon)
@@ -1563,7 +1567,7 @@ Rectangle {
             if (entry.registryId) commandRegistry.trigger(entry.registryId)
             else if (entry.uno === ".uno:AddDirect") newDocumentRequested()
             else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") openRequested()
-            else if (entry.uno === ".uno:CloseDoc") closeDocumentRequested()
+            else if (closesDocument(entry)) closeDocumentRequested()
             else if (entry.uno === ".uno:Quit") quitRequested()
             else if (entry.uno === ".uno:Sidebar") sidebarRequested()
             else if (entry.uno === ".uno:ViewSidebarStyles" ||
@@ -1589,7 +1593,7 @@ Rectangle {
         }
         else if (entry.uno === ".uno:AddDirect") afterMenuClose = function() { root.newDocumentRequested() }
         else if (entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter") afterMenuClose = function() { root.openRequested() }
-        else if (entry.uno === ".uno:CloseDoc") afterMenuClose = function() { root.closeDocumentRequested() }
+        else if (closesDocument(entry)) afterMenuClose = function() { root.closeDocumentRequested() }
         else if (entry.uno === ".uno:Quit") {
             // Restore the editor before the close request can open protection.
             returnToDocument = documentSession.ready

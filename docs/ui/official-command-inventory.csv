@@ -638,7 +638,7 @@ menu,/.uno:ToolsMenu,35,menuitem,.uno:ConfigureDialog,Customize...,True,,not-imp
 menu,/.uno:ToolsMenu,36,menuitem,.uno:OptionsTreeDialog,Options...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OptionsTreeDialog""}"
 menu,,8,menu,.uno:ToolsMenu,Tools,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ToolsMenu""}"
 menu,/.uno:WindowList,0,menuitem,.uno:NewWindow,New Window,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NewWindow""}"
-menu,/.uno:WindowList,1,menuitem,.uno:CloseWin,Close Window,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CloseWin""}"
+menu,/.uno:WindowList,1,menuitem,.uno:CloseWin,Close Window,True,,application-close-document,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:CloseWin""}"
 menu,/.uno:WindowList,2,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,,9,menu,.uno:WindowList,Window,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:WindowList""}"
 menu,/.uno:HelpMenu,0,menuitem,.uno:HelpIndex,%PRODUCTNAME Help,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:HelpIndex""}"

@@ -178,7 +178,7 @@ def implementation_for(region, parent, command, registry_id, popup, separator,
   return 'application-open'
  if command == '.uno:AddDirect':
   return 'application-new-writer'
- if command == '.uno:CloseDoc':
+ if command in ('.uno:CloseDoc', '.uno:CloseWin'):
   return 'application-close-document'
  if command == '.uno:Quit':
   return 'application-quit'
