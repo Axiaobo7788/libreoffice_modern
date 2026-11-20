@@ -8551,6 +8551,52 @@ private slots:
     auto *directFind=findItem("replaceFindText"); QVERIFY(directFind); QTRY_VERIFY(directFind->hasActiveFocus());
     QCOMPARE(directFind->property("text").toString(),QString());
     capture("classic-literal-replace-official-entry-"+name);
+    auto *dialogFindAll = findItem("replaceFindAll");
+    auto *dialogFindPrevious = findItem("replaceFindPrevious");
+    auto *dialogReplace = findItem("replaceCurrent");
+    auto *dialogResult = findItem("replaceResultLabel");
+    QVERIFY(dialogFindAll && dialogFindPrevious && dialogReplace && dialogResult);
+    QVERIFY(!dialogFindAll->isEnabled() && !dialogFindPrevious->isEnabled());
+    auto *findAllAccessible = QAccessible::queryAccessibleInterface(dialogFindAll);
+    auto *previousAccessible = QAccessible::queryAccessibleInterface(dialogFindPrevious);
+    QVERIFY(findAllAccessible && previousAccessible);
+    QCOMPARE(findAllAccessible->text(QAccessible::Name),
+             language == "zh" ? QString("查找全部") : QString("Find All"));
+    QCOMPARE(previousAccessible->text(QAccessible::Name),
+             language == "zh" ? QString("查找上一项") : QString("Find Previous"));
+    QSignalSpy dialogFoundAll(session.get(), &lm::DocumentSession::findAllFinished);
+    QSignalSpy dialogFound(session.get(), &lm::DocumentSession::findFinished);
+    QGuiApplication::clipboard()->setText("alpha");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY(dialogFindAll->isEnabled());
+    const bool undoBeforeSearch = commands->get("edit.undo")->enabled;
+    const bool redoBeforeSearch = commands->get("edit.redo")->enabled;
+    if (width >= 1280) {
+      pressRenderedButton(dialogFindAll);
+    } else {
+      dialogFindAll->forceActiveFocus();
+      QTRY_VERIFY(dialogFindAll->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(dialogFoundAll.size(), 1, 10000);
+    QCOMPARE(dialogFoundAll.last()[2].toInt(), 3);
+    QVERIFY(dialogFoundAll.last()[4].toString().isEmpty());
+    QTRY_COMPARE(dialogResult->property("text").toString(),
+                 language == "zh" ? QString("已选中 3 个匹配项") : QString("3 matches selected"));
+    QVERIFY(!dialogReplace->isEnabled() && session->findMatchTicket() == 0);
+    capture("classic-literal-replace-find-all-"+name);
+    QTRY_VERIFY(dialogFindPrevious->isEnabled());
+    dialogFindPrevious->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(dialogFound.size(), 1, 10000);
+    QVERIFY(dialogFound.last()[2].toBool() && dialogFound.last()[5].toString().isEmpty());
+    QCOMPARE(dialogFound.last()[3].toString().toLower(), QString("alpha"));
+    if (!readonly)
+      QTRY_VERIFY(session->literalReplaceAvailable());
+    QCOMPARE(commands->get("edit.undo")->enabled, undoBeforeSearch);
+    QCOMPARE(commands->get("edit.redo")->enabled, redoBeforeSearch);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(source), original);
     QTest::keyClick(window,Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
@@ -8707,6 +8753,68 @@ private slots:
     QTest::keyClick(window,Qt::Key_Escape); QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(commands->get("edit.undo")->enabled); QVERIFY(commands->trigger("edit.undo"));
     QTRY_VERIFY(!session->dirty());
+#endif
+  }
+  void classicReplaceDialogFindAllChangedQueryWhilePending() {
+#ifdef Q_OS_UNIX
+    configure(0, 1, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Find All pending query.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("search validation.odt");
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *findText = findItem("replaceFindText");
+    auto *findAll = findItem("replaceFindAll");
+    auto *result = findItem("replaceResultLabel");
+    auto *replace = findItem("replaceCurrent");
+    QVERIFY(findText && findAll && result && replace);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("alpha");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY(findAll->isEnabled());
+    QSignalSpy finished(session.get(), &lm::DocumentSession::findAllFinished);
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    bool paused = true;
+    auto resume = qScopeGuard([&] {
+      if (paused && session->engineProcessId() == pid)
+        ::kill(pid, SIGCONT);
+    });
+    pressRenderedButton(findAll);
+    QVERIFY(session->findPending() && !findAll->isEnabled());
+    findText->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QGuiApplication::clipboard()->setText("absent-739B");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QCOMPARE(findText->property("text").toString(), QString("absent-739B"));
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    paused = false;
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QCOMPARE(finished.last()[2].toInt(), 3);
+    QVERIFY(finished.last()[4].toString().isEmpty());
+    QCOMPARE(result->property("text").toString(), QString());
+    QVERIFY(!replace->isEnabled() && session->findMatchTicket() == 0);
+    QTRY_VERIFY(findAll->isEnabled());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QCOMPARE(finished.last()[2].toInt(), 0);
+    QVERIFY(finished.last()[4].toString().isEmpty());
+    QTRY_COMPARE(result->property("text").toString(), QString("Search key not found"));
+    QVERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Escape);
+    auto *dialog = window->findChild<QObject *>("literalReplaceDialog");
+    QVERIFY(dialog);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
 #endif
   }
   void classicFindChangedOptionsWhilePending_data() {

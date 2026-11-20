@@ -2930,6 +2930,23 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>LmReplaceDialog</name>
+    <message numerus="yes">
+        <location filename="../qml/components/LmReplaceDialog.qml" line="148"/>
+        <source>%n matches selected</source>
+        <translation>
+            <numerusform>已选中 %n 个匹配项</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmReplaceDialog.qml" line="273"/>
+        <source>Find All</source>
+        <translation>查找全部</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmReplaceDialog.qml" line="285"/>
+        <source>Find Previous</source>
+        <translation>查找上一项</translation>
+    </message>
     <message>
         <location filename="../qml/components/LmReplaceDialog.qml" line="11"/>
         <source>Find and Replace</source>

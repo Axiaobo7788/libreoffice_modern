@@ -1077,8 +1077,22 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         else search->m_searchReceipt = true;
       }
     }
-    if (search->m_searchTicket && search->m_searchReceipt &&
-        (search->m_searchNotFound || !search->m_searchPayload.isEmpty())) search->finishLiteralSearch();
+    const bool canFinish = search->m_searchTicket && search->m_searchReceipt &&
+        (search->m_searchNotFound || !search->m_searchPayload.isEmpty());
+    if (canFinish && (search->m_searchAll || search->m_searchNotFound)) {
+      search->finishLiteralSearch();
+    } else if (canFinish) {
+      // Return to Core before reading the selection. A later match can have
+      // the same text as the old selection at a different document position.
+      search->m_searchReceipt = false;
+      QMetaObject::invokeMethod(
+          search, [search, epoch = c->epoch, ticket = search->m_searchTicket] {
+            search->enqueue([search, epoch, ticket] {
+              if (search->m_epoch == epoch && search->m_searchTicket == ticket)
+                search->finishLiteralSearch();
+            });
+          });
+    }
   }
   if (search->m_literalReplaceIntent) {
     const QByteArray bytes(payload ? payload : "");
@@ -8994,6 +9008,8 @@ void LibreOfficeWorker::finishLiteralSearch(const QString &error) {
         reason.isEmpty() && found ? findAllSelection.count : 0,
         reason.isEmpty() && found ? rectangle : QRectF(), reason);
   } else {
+    if (reason.isEmpty() && found)
+      refreshTextContext();
     emit literalSearchResult(m_epoch, ticket, reason.isEmpty() && found,
                              reason.isEmpty() && found ? selected : QString(),
                              reason.isEmpty() && found ? rectangle : QRectF(),

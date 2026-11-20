@@ -76,12 +76,15 @@ LmDialog {
         resultText = ""
     }
 
-    function findNext() {
+    function runFind(backward, all) {
         if (!findReady) return
         const query = findText.text
         const sensitive = matchCase.checked
         clearCompletedMatch()
-        if (documentSession.findLiteral(query, false, sensitive, requestEpoch)) {
+        const accepted = all
+            ? documentSession.findAllLiteral(query, sensitive, requestEpoch)
+            : documentSession.findLiteral(query, backward, sensitive, requestEpoch)
+        if (accepted) {
             pendingFindTicket = documentSession.findTicket
             lastFindQuery = query
             lastFindMatchCase = sensitive
@@ -131,6 +134,20 @@ LmDialog {
 
     Connections {
         target: documentSession
+        function onFindAllFinished(epoch, ticket, count, bounds, error) {
+            if (!root.visible || epoch !== root.requestEpoch
+                    || ticket !== root.pendingFindTicket) return
+            root.pendingFindTicket = 0
+            if (findText.text !== root.lastFindQuery
+                    || matchCase.checked !== root.lastFindMatchCase) {
+                root.clearCompletedMatch()
+                return
+            }
+            root.clearCompletedMatch()
+            root.resultText = error || (count > 0
+                ? qsTr("%n matches selected", "", count)
+                : qsTr("Search key not found"))
+        }
         function onFindFinished(epoch, ticket, found, selected, rectangle, error) {
             if (!root.visible || epoch !== root.requestEpoch
                     || ticket !== root.pendingFindTicket) return
@@ -208,10 +225,10 @@ LmDialog {
             Accessible.name: qsTr("Find")
             onTextEdited: root.clearCompletedMatch()
             Keys.onReturnPressed: event => {
-                if (!event.isAutoRepeat && root.findReady) root.findNext()
+                if (!event.isAutoRepeat) root.runFind(false, false)
             }
             Keys.onEnterPressed: event => {
-                if (!event.isAutoRepeat && root.findReady) root.findNext()
+                if (!event.isAutoRepeat) root.runFind(false, false)
             }
         }
         Label {
@@ -248,9 +265,33 @@ LmDialog {
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
             Accessible.name: text
         }
-        RowLayout {
-            Layout.alignment: Qt.AlignRight
+        Flow {
+            Layout.fillWidth: true
             spacing: LmTheme.spacing
+            LmButton {
+                objectName: "replaceFindAll"
+                text: qsTr("Find All")
+                enabled: root.findReady
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                onClicked: root.runFind(false, true)
+            }
+            LmButton {
+                objectName: "replaceFindPrevious"
+                text: qsTr("Find Previous")
+                enabled: root.findReady
+                Keys.onReturnPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                Keys.onEnterPressed: event => {
+                    if (!event.isAutoRepeat && enabled) click()
+                }
+                onClicked: root.runFind(true, false)
+            }
             LmButton {
                 objectName: "replaceFindNext"
                 text: qsTr("Find Next")
@@ -261,7 +302,7 @@ LmDialog {
                 Keys.onEnterPressed: event => {
                     if (!event.isAutoRepeat && enabled) click()
                 }
-                onClicked: root.findNext()
+                onClicked: root.runFind(false, false)
             }
             LmButton {
                 objectName: "replaceCurrent"
@@ -288,17 +329,18 @@ LmDialog {
                 }
                 onClicked: root.replaceAll()
             }
-            LmButton {
-                objectName: "replaceClose"
-                text: qsTr("Close")
-                Keys.onReturnPressed: event => {
-                    if (!event.isAutoRepeat) click()
-                }
-                Keys.onEnterPressed: event => {
-                    if (!event.isAutoRepeat) click()
-                }
-                onClicked: root.close()
+        }
+        LmButton {
+            objectName: "replaceClose"
+            Layout.alignment: Qt.AlignRight
+            text: qsTr("Close")
+            Keys.onReturnPressed: event => {
+                if (!event.isAutoRepeat) click()
             }
+            Keys.onEnterPressed: event => {
+                if (!event.isAutoRepeat) click()
+            }
+            onClicked: root.close()
         }
     }
 }
