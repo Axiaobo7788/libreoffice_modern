@@ -20399,6 +20399,12 @@ private slots:
             !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Font family"));
     QVERIFY(accessible->text(QAccessible::Description).contains("Writer"));
+    auto *sizeAccessible = QAccessible::queryAccessibleInterface(fontSize);
+    QVERIFY(sizeAccessible);
+    const auto displayedSize = fontSize->property("displayText").toString();
+    QVERIFY(!displayedSize.isEmpty());
+    QCOMPARE(sizeAccessible->text(QAccessible::Description),
+             QString("Font size reported by Writer (%1)").arg(displayedSize));
     QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(fontStyle->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);

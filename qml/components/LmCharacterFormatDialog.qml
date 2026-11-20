@@ -337,7 +337,9 @@ LmDialog {
                                  ? (dialog.data.fontSize || "") : currentText
                     enabled: !dialog.waiting && dialog.preparationTicket > 0
                     Accessible.name: qsTr("Font size")
-                    Accessible.description: qsTr("Font size reported by Writer")
+                    Accessible.description: displayText.length
+                                             ? qsTr("Font size reported by Writer (%1)").arg(displayText)
+                                             : qsTr("Font size reported by Writer")
                     tabTarget: applyButton
                     backtabTarget: fontStyle
                 }

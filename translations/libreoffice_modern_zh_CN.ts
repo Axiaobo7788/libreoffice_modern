@@ -1766,6 +1766,10 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>Writer 报告的字号</translation>
     </message>
     <message>
+        <source>Font size reported by Writer (%1)</source>
+        <translation>Writer 报告的字号（%1）</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmCharacterFormatDialog.qml" line="722"/>
         <source>OK</source>
         <translation>确定</translation>
