@@ -714,11 +714,23 @@ void ModernDocumentView::postKey(QKeyEvent *e, int type) {
                  keycode(e->key()) | modifiers(e->modifiers()), navigationTicket);
   e->accept();
 }
+QRectF ModernDocumentView::selectedImageContextRectangle() const {
+  if (!m_session || !m_session->ready() ||
+      m_session->graphicSelectionId().isEmpty() ||
+      !m_session->graphicSelectionGeneration() ||
+      !m_session->graphicSelectionBounds().isValid())
+    return {};
+  return documentRectToItem(m_session->graphicSelectionBounds());
+}
 void ModernDocumentView::keyPressEvent(QKeyEvent *e) {
   m_navigationRevealTicket = 0;
   if (e->key() == Qt::Key_Menu ||
       (e->key() == Qt::Key_F10 && e->modifiers() == Qt::ShiftModifier)) {
-    emit contextMenuRequested(m_caret.bottomLeft());
+    const auto image = selectedImageContextRectangle();
+    if (image.isValid())
+      emit imageContextMenuRequested(image.center());
+    else
+      emit contextMenuRequested(m_caret.bottomLeft());
     e->accept();
     return;
   }
@@ -777,11 +789,26 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
   updateSelectionHandles();
   forceActiveFocus(Qt::MouseFocusReason);
   QGuiApplication::inputMethod()->show();
-  if (e->button() == Qt::RightButton)
+  if (e->button() == Qt::RightButton) {
+    // The selection already identifies a specific Writer image. Keep it
+    // intact while the app-owned menu opens over its native bounds.
+    m_imageContextRightPress = e->modifiers() == Qt::NoModifier &&
+        selectedImageContextRectangle().contains(e->position());
+    if (m_imageContextRightPress) {
+      emit imageContextMenuRequested(e->position());
+      e->accept();
+      return;
+    }
     emit contextMenuRequested(e->position());
+  }
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONDOWN);
 }
 void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
+  if (e->button() == Qt::RightButton && m_imageContextRightPress) {
+    m_imageContextRightPress = false;
+    e->accept();
+    return;
+  }
   if (m_graphicDragHandle && e->button() == Qt::LeftButton) {
     m_graphicDragEnd = twips(e->position());
     const auto handle = m_graphicDragHandle;
@@ -809,6 +836,10 @@ void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
     m_session->requestHyperlinkOpenAtCursor(m_session->documentEpoch());
 }
 void ModernDocumentView::mouseMoveEvent(QMouseEvent *e) {
+  if (m_imageContextRightPress && e->buttons().testFlag(Qt::RightButton)) {
+    e->accept();
+    return;
+  }
   if (m_graphicDragHandle) {
     m_graphicDragEnd = twips(e->position());
     updateGraphicHandles();

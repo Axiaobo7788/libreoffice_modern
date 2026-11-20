@@ -90,6 +90,7 @@ signals:
   void preeditChanged();
   void frameChanged();
   void contextMenuRequested(QPointF position);
+  void imageContextMenuRequested(QPointF position);
   void dropReceived(QString kind);
   void inputMethodRejected(QString reason);
   void selectionHandlesChanged();
@@ -130,6 +131,7 @@ private:
   void updateSelectionHandles();
   void updateGraphicHandles();
   void cancelGraphicDrag();
+  QRectF selectedImageContextRectangle() const;
   QList<QRectF> graphicHandleTargets() const;
   QRectF graphicDragPreview() const;
   void setZoomAt(qreal zoom, QPointF position);
@@ -152,6 +154,7 @@ private:
   QSize m_lastDocumentSize;
   QRectF m_selectionStart, m_selectionEnd;
   bool m_touchSelection = false;
+  bool m_imageContextRightPress = false;
   int m_graphicDragHandle = 0;
   quint64 m_graphicDragEpoch = 0, m_graphicDragGeneration = 0;
   QString m_graphicDragId;

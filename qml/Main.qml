@@ -1931,6 +1931,10 @@ LmApplicationWindow {
                                 classicChrome.openTextContextMenu(document,
                                                                   position)
                             }
+                            onImageContextMenuRequested: function(position) {
+                                classicChrome.openImageContextMenu(document,
+                                                                   position)
+                            }
                         }
                         ScrollBar {
                             id: documentHorizontalScrollbar

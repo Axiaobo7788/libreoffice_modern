@@ -23,6 +23,19 @@ def generated_data():
 
 
 class ClassicReferenceTests(unittest.TestCase):
+    def test_embedded_image_context_keeps_distinct_official_paths(self):
+        data = generated_data()
+        self.assertEqual(data["sources"]["imageContext"]["sha256"],
+                         "6c79d8d85a6e3fad16598be861f6a2acf896e14d9471a51fc8345bdd4a8f64e4")
+        rows = {row["uno"]: row for row in data["imageContext"]}
+        self.assertEqual(rows[".uno:ChangePicture"]["label"], "Replace...")
+        self.assertEqual(rows[".uno:ChangePicture"]["registryId"], "writer.replaceImage")
+        self.assertEqual(rows[".uno:InsertCaptionDialog"]["label"], "Insert Caption...")
+        self.assertEqual(rows[".uno:GraphicDialog"]["label"], "Properties...")
+        self.assertEqual(rows[".uno:GraphicDialog"]["registryId"], "")
+        self.assertLess(rows[".uno:ChangePicture"]["order"],
+                        rows[".uno:InsertCaptionDialog"]["order"])
+
     def test_frame_toolbar_source_and_primary_controls(self):
         data = generated_data()
         source = data["sources"]["frame"]
@@ -98,7 +111,8 @@ class ClassicReferenceTests(unittest.TestCase):
         with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         context = [row for row in rows if row["region"] == "textContext"]
-        self.assertEqual(len([row for row in rows if row['region'] != 'frame']), 917)
+        self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext'}]), 917)
+        self.assertEqual(len([row for row in rows if row['region'] == 'imageContext']), 52)
         self.assertEqual(len([row for row in rows if row['region'] == 'frame']), 39)
         self.assertEqual(len(context), 79)
         self.assertEqual(

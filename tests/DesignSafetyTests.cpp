@@ -14,6 +14,7 @@
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlIncubator>
 #include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -1066,19 +1067,80 @@ private slots:
     }
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!menu->property("visible").toBool());
+    auto *document = qobject_cast<lm::ModernDocumentView *>(findItem("documentView"));
+    QVERIFY(document);
+    const auto selection = session->graphicSelectionId();
+    const auto generation = session->graphicSelectionGeneration();
+    const auto imageCenter = document->mapToScene(document->documentRectToItem(
+        session->graphicSelectionBounds()).center()).toPoint();
+    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, imageCenter);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Image context menu"));
+    QCOMPARE(session->graphicSelectionId(), selection);
+    QCOMPARE(session->graphicSelectionGeneration(), generation);
+    QQuickItem *replace = nullptr;
+    QTRY_VERIFY((replace = findItem("classic-menu-entry-writer.replaceImage"))
+                && replace->isVisible() && replace->isEnabled());
+    auto *replaceAccessible = QAccessible::queryAccessibleInterface(replace);
+    QVERIFY(replaceAccessible);
+    QCOMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QStringLiteral("替换..."));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    QCOMPARE(session->graphicSelectionId(), selection);
+    QTest::keyPress(window, Qt::Key_Shift, Qt::ShiftModifier);
+    QCOMPARE(session->graphicSelectionId(), selection);
+    QCOMPARE(session->graphicSelectionGeneration(), generation);
+    QTest::keyRelease(window, Qt::Key_Shift, Qt::ShiftModifier);
+    QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Image context menu"));
+    auto *caption = window->findChild<QObject *>("tableCaptionDialog");
+    QVERIFY(caption);
+    QQuickItem *captionEntry = nullptr;
+    QTRY_VERIFY((captionEntry = findItem("classic-menu-entry-writer.insertTableCaption"))
+                && captionEntry->isVisible() && captionEntry->isEnabled());
+    click(captionEntry->objectName());
+    QTRY_VERIFY(caption->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!caption->property("visible").toBool() && document->hasActiveFocus());
+    QCOMPARE(session->graphicSelectionId(), selection);
     QSignalSpy changed(session.get(), &lm::DocumentSession::imageWrapFinished);
     click("tool-writer.imageWrapThrough");
     QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 10000);
     QCOMPARE(changed.first()[1].toString(), QString(".uno:WrapThrough"));
     QVERIFY(changed.first()[2].toBool());
-    auto *document = findItem("documentView");
-    QVERIFY(document);
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(session->graphicSelectionId().isEmpty());
     QTRY_VERIFY((format = findItem("classicFormatToolbar")) && format->isVisible());
     QCOMPARE(format->height(), bandHeight);
     QVERIFY(!findItem("classicFrameToolbar"));
+
+    // Capture a genuine menu choice, then switch document before the
+    // deferred action can release focus and open a modal for the old image.
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, imageCenter);
+    QTRY_VERIFY(!session->graphicSelectionId().isEmpty());
+    QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QTRY_VERIFY((captionEntry = findItem("classic-menu-entry-writer.insertTableCaption"))
+                && captionEntry->isVisible() && captionEntry->isEnabled());
+    const auto newDocument = work.path() + "/Frame toolbar next document.odt";
+    QVERIFY(QFile::copy(fixture, newDocument));
+    const auto epoch = session->documentEpoch();
+    QVERIFY(QMetaObject::invokeMethod(chrome, "activate", Q_ARG(QVariant, captionEntry->property("modelData"))));
+    session->open(QUrl::fromLocalFile(newDocument), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != epoch, 20000);
+    QVERIFY(!caption->property("visible").toBool());
+    QVERIFY(!session->dirty());
+    auto *incubation = engine->incubationController();
+    QVERIFY(incubation);
+    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
   void cleanupTestCase() {
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));

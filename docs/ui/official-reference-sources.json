@@ -16,6 +16,11 @@
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/popupmenu/text.xml",
       "sha256": "ea6b116b94271e1aab836f27ceb27dc78c409cf82998a14b5ddae0231ad6517b"
     },
+    "imageContext": {
+      "path": "sw/uiconfig/swriter/popupmenu/graphic.xml",
+      "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/popupmenu/graphic.xml",
+      "sha256": "6c79d8d85a6e3fad16598be861f6a2acf896e14d9471a51fc8345bdd4a8f64e4"
+    },
     "standard": {
       "path": "sw/uiconfig/swriter/toolbar/standardbar.xml",
       "url": "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/standardbar.xml",

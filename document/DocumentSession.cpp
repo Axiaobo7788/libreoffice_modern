@@ -7831,8 +7831,11 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
   invalidateFindMatch();
   if (type == LOK_KEYEVENT_KEYINPUT)
     invalidateBookmarkNavigationSelection();
-  if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
   const int base = code & 0x0fff;
+  // A modifier by itself carries neither a Writer key nor a character.
+  // Keep the graphic target until input can move or change the selection.
+  if (type == LOK_KEYEVENT_KEYINPUT && (character || base))
+    invalidateGraphicContext();
   if (navigationTicket && (type != LOK_KEYEVENT_KEYINPUT || character || base < 1024 || base > 1031 || (code & 0xc000))) return;
   if (m_readOnly && (character || base == 1280 || base == 1283 || base == 1286))
     return;

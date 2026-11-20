@@ -1777,7 +1777,24 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>LibreOfficeClassicImageContext</name>
+    <message>
+        <source>Replace...</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ChangePicture ContextLabel, matching zh-CN UI.po. Menu mnemonic applies to native VCL.</translatorcomment>
+        <translation>替换...</translation>
+    </message>
+    <message>
+        <source>Insert Caption...</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:InsertCaptionDialog PopupLabel, matching zh-CN UI.po.</translatorcomment>
+        <translation>插入题注...</translation>
+    </message>
+</context>
+<context>
     <name>LmClassicChrome</name>
+    <message>
+        <source>Image context menu</source>
+        <translation>图像上下文菜单</translation>
+    </message>
     <message>
         <source>Frame</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu frameobjectbar UIName, matching zh-CN UI.po.</translatorcomment>

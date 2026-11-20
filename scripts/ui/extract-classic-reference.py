@@ -11,6 +11,7 @@ SOURCES = {
  'menu':'sw/uiconfig/swriter/menubar/menubar.xml',
  'anchor':'sw/uiconfig/swriter/popupmenu/anchor.xml',
  'textContext':'sw/uiconfig/swriter/popupmenu/text.xml',
+ 'imageContext':'sw/uiconfig/swriter/popupmenu/graphic.xml',
  'standard':'sw/uiconfig/swriter/toolbar/standardbar.xml',
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
  'frame':'sw/uiconfig/swriter/toolbar/frameobjectbar.xml',
@@ -121,6 +122,8 @@ ANCHOR_INVENTORY_LABELS = {
 # viewport control in one surface while remaining unsupported in another.
 IMPLEMENTATION_OVERRIDES = {
  ('frame', '', '.uno:AnchorMenu'): 'connected-action-submenu',
+ ('imageContext', '', '.uno:AnchorMenu'): 'connected-action-submenu',
+ ('imageContext', '', '.uno:WrapMenu'): 'connected-action-submenu',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:SinglePagePerRow'): 'qt-writer-view-layout',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:MultiplePagesPerRow'): 'qt-writer-view-layout',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:BookView'): 'qt-writer-view-layout',
@@ -200,7 +203,7 @@ def main():
   if args.fetch and not file.exists():
    file.parent.mkdir(parents=True,exist_ok=True); file.write_bytes(urlopen(BASE+path,timeout=30).read())
   raw=file.read_bytes(); roots[name]=ET.fromstring(raw); provenance[name]={'path':path,'url':BASE+path,'sha256':hashlib.sha256(raw).hexdigest()}
- labels={}; target_urls={}
+ labels={}; context_labels={}; popup_labels={}; target_urls={}
  for key in ('generic','writer'):
   for node in roots[key].iter('node'):
    cmd=node.get('{'+NS['oor']+'}name','')
@@ -210,6 +213,8 @@ def main():
     val=prop.find('value')
     if val is None or not val.text: continue
     if name=='Label': labels[cmd]=val.text.replace('~','')
+    elif name=='ContextLabel': context_labels[cmd]=val.text.replace('~','')
+    elif name=='PopupLabel': popup_labels[cmd]=val.text.replace('~','')
     elif name=='TargetURL': target_urls[cmd]=val.text
  inventory=[]
  def entries(node,region,parent='',source_key=None):
@@ -220,6 +225,8 @@ def main():
    cmd=attrs.get('id',attrs.get('href','')); sep='separator' in kind
    if kind in ('menupopup',): continue
    label=labels.get(cmd,cmd.removeprefix('.uno:')) if not sep else ''
+   if region == 'imageContext':
+    label = context_labels.get(cmd, popup_labels.get(cmd, label))
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
    style_target = None
    # Writer's Quick Styles are official aliases to a typed StyleApply target.
@@ -234,12 +241,15 @@ def main():
    if popup is not None:
     item['children']=entries(popup,region,parent+'/'+cmd,source_key)
    inventory_registry_id = INVENTORY_REGISTRY_OVERRIDES.get(cmd, item['registryId'])
+   if region == 'imageContext' and cmd in ('.uno:Cut', '.uno:Copy', '.uno:Paste'):
+    # The text clipboard commands are not verified for embedded graphics.
+    inventory_registry_id = ''
    inventory_label = ANCHOR_INVENTORY_LABELS.get(cmd, label) if source_key == 'anchor' else label
    inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':inventory_label,'default_visible':item['visible'],'registry_id':inventory_registry_id,'implementation':implementation_for(region,parent,cmd,inventory_registry_id,popup,sep,style_target),'source':SOURCES[source_key],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
- for region in ('menu','textContext','standard','format','frame','changes','status'):
+ for region in ('menu','textContext','imageContext','standard','format','frame','changes','status'):
   data[region]=entries(roots[region],region)
  # .uno:AddDirect is populated by NewMenuController from the pinned dynamic
  # New menu rather than by standardbar.xml. Preserve the official order and

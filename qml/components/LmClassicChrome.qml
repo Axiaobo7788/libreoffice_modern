@@ -33,6 +33,7 @@ Rectangle {
     property Item pendingNestedHoverAnchor
     property point menuPosition: Qt.point(0, 0)
     property bool documentContextMenu: false
+    property var imageContext: null
     property bool documentActiveFocus: false
     property bool returnToDocument: false
     property var afterMenuClose: null
@@ -1177,16 +1178,60 @@ Rectangle {
         else
             referenceMenu.open()
     }
+    function currentImageContext(context) {
+        return context && documentSession.ready
+            && context.epoch === documentSession.documentEpoch
+            && context.id === documentSession.graphicSelectionId
+            && context.generation === documentSession.graphicSelectionGeneration
+    }
+    function imageContextEntryLabel(entry) {
+        if (entry.uno === ".uno:ChangePicture")
+            return qsTranslate("LibreOfficeClassicImageContext", "Replace...")
+        if (entry.uno === ".uno:InsertCaptionDialog")
+            return qsTranslate("LibreOfficeClassicImageContext", "Insert Caption...")
+        return entry.contextLabel
+    }
+    function imageContextEntries(entries) {
+        const items = []
+        for (const source of entries) {
+            const item = resolveEntry(source)
+            const wrap = item.registryId.startsWith("writer.imageWrap")
+            if (item.uno === ".uno:AnchorMenu"
+                    || item.uno === ".uno:ChangePicture"
+                    || item.uno === ".uno:InsertCaptionDialog" || wrap || item.separator)
+                items.push(Object.assign({}, item, { contextLabel: source.label }))
+            else if (item.uno === ".uno:WrapMenu")
+                items.push(Object.assign({}, item, { children: imageContextEntries(item.children) }))
+            else
+                items.push(Object.assign({}, source, { registryId: "", children: undefined }))
+        }
+        return items
+    }
+    function openImageContextMenu(anchor, position) {
+        const id = documentSession.graphicSelectionId
+        if (!id || !Official.data.imageContext) return
+        const context = { epoch: documentSession.documentEpoch,
+                          generation: documentSession.graphicSelectionGeneration,
+                          id: id }
+        openDocumentContextMenu(anchor, position,
+            imageContextEntries(Official.data.imageContext), qsTr("Image context menu"), context)
+    }
     function openTextContextMenu(anchor, position) {
-        if (!anchor || !Official.data.textContext) return
+        if (!Official.data.textContext) return
+        openDocumentContextMenu(anchor, position,
+            textContextEntries(Official.data.textContext), qsTr("Text context menu"), null)
+    }
+    function openDocumentContextMenu(anchor, position, items, title, imageContext) {
+        if (!anchor) return
         const mapped = anchor.mapToItem(referenceMenu.parent,
                                         position.x, position.y)
         returnToDocument = documentSession.ready
         referenceMenu.restoreDocumentOnEscape = false
         referenceMenu.openedFromF10 = false
-        currentItems = textContextEntries(Official.data.textContext)
+        root.imageContext = imageContext
+        currentItems = items
         rootMenuItems = currentItems
-        menuTitle = qsTr("Text context menu")
+        menuTitle = title
         rootMenuTitle = menuTitle
         ancestors = []
         cascadeAncestors = []
@@ -1280,6 +1325,10 @@ Rectangle {
         activateFrom(entry, null, false)
     }
     function activateFrom(entry, sourceItem, cascadeEntry) {
+        if (root.imageContext && !currentImageContext(root.imageContext)) {
+            referenceMenu.close()
+            return
+        }
         if (entry.children) {
             root.cancelDesktopSubmenuHover(sourceItem)
             root.cancelNestedSubmenuHover(sourceItem)
@@ -1524,7 +1573,9 @@ Rectangle {
             // Mutating dispatch is deferred until popup focus is restored.
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
+            const imageContext = root.imageContext
             afterMenuClose = function() {
+                if (imageContext && !currentImageContext(imageContext)) return
                 if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
@@ -2231,6 +2282,7 @@ Rectangle {
             focusedGeneration = -1
             root.returnToDocument = false
             root.documentContextMenu = false
+            root.imageContext = null
             if (action) Qt.callLater(action)
         }
         contentItem: ColumnLayout {
@@ -2293,7 +2345,9 @@ Rectangle {
                     readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                         ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                     readonly property string displayLabel: root.expandProductTokens(root.documentContextMenu
-                        && modelData.contextLabel ? modelData.contextLabel
+                        && modelData.contextLabel
+                        ? (root.imageContext && uiLanguage.locale.length > 0
+                           ? root.imageContextEntryLabel(modelData) : modelData.contextLabel)
                         : modelData.referenceLabel === true ? modelData.label
                         : command ? translatedCommandLabel : modelData.label)
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
@@ -2347,7 +2401,9 @@ Rectangle {
                                 && root.cascadeAnchor === rootMenuEntry))
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
-                    enabled: !modelData.separator && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
+                    enabled: !modelData.separator
+                        && (!root.imageContext || root.currentImageContext(root.imageContext))
+                        && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onEnabledChanged: {
                         if (!enabled && referenceMenu.openedFromF10 && ListView.isCurrentItem)
                             Qt.callLater(root.advanceUnavailableKeyboardRow)
@@ -2662,6 +2718,7 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
+                        && (!root.imageContext || root.currentImageContext(root.imageContext))
                         && (!!modelData.children
                             || (command ? command.enabled
                                         : root.available(modelData)))
@@ -2958,6 +3015,7 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
+                        && (!root.imageContext || root.currentImageContext(root.imageContext))
                         && (!!modelData.children
                             || (command ? command.enabled
                                         : root.available(modelData)))

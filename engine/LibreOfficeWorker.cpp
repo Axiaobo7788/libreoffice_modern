@@ -12076,13 +12076,14 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
   }
   if (navigationTicket && (expectedEpoch != m_epoch ||
       type != LOK_KEYEVENT_KEYINPUT || character || (code & 0x0fff) < 1024 || (code & 0x0fff) > 1031 || (code & 0xc000))) return;
-  if (type == LOK_KEYEVENT_KEYINPUT) invalidateGraphicContext();
+  const int base = code & 0x0fff;
+  if (type == LOK_KEYEVENT_KEYINPUT && (character || base))
+    invalidateGraphicContext();
   if (auto *d = m_document.get()) {
     // Writer's delete/backspace accelerators otherwise enqueue a second UNO
     // dispatch, which can run after an immediately following IME commit.
     // The LOK API implements deletion synchronously specifically for this
     // order.
-    const int base = code & 0x0fff;
     if (type == LOK_KEYEVENT_KEYINPUT &&
         ((base >= 1024 && base <= 1031) || base == 1280 || base == 1282))
       invalidateTableTextContext();
