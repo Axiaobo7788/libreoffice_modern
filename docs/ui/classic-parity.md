@@ -1749,6 +1749,16 @@ DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG
 销毁期异步委托警告。正式 Frame 走查正常退出。证据在 `.local/classic-selected-image-toolbar-preflight/exact-8356d4d/verification.json`。
 完整 Classic、Writer 和图片管理继续 PARTIAL，native Fcitx NOT RUN。
 
+### Classic 已选中图片的右键菜单（2026-11-20）
+
+产品 `080bba8` 使用固定版 [Graphic 菜单](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/popupmenu/graphic.xml)。普通右击和 Shift+F10 保留已确认的图片身份。
+只接通既有替换、题注、锚点和环绕。延后执行前再次核对 epoch、ID 和 generation，单独按 Shift 不丢失图片选区。
+私有生产走查完成替换选择器取消、题注、保存及撤销。独立 ODF 检查确认题注撤销后保留一张原图。
+
+完整注册 36/37，唯一失败仍是已知 Save As。原始截图清单沿用旧配置 SHA，原件完整保留。
+重新配置只重建截图测试，应用与 helper 哈希不变。新清单绑定当前源码，DPR1 27/27、DPR2 10/10。证据见 `.local/classic-selected-image-context-preflight/exact-080bba8/verification.json`。
+首次直接右击、其余 Image 操作及 Human 视觉验收继续 PARTIAL。
+
 ## Bounded Table workflow — 2026-10-13
 
 Verified source `05a264337692830988f9e787a618c45f3955de62`: real Classic Standard/Table-menu/palette insertion, native
