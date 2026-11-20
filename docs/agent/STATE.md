@@ -18,10 +18,10 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 CURRENT_CHECKPOINT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
 REMAINDER_AUDIT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Character font-size accessibility verified on actual production AT-SPI. Next batch reuses the native all-comments font-style dialog.`
-NEXT_READY: `Wire a bounded Format > Comments font-style workflow. Native Bold, single Undo/Redo, cancel and two-page ODF are verified. Keep the four-tab variant, comment generation, readonly and confirmed-history boundary distinct from body Character formatting.`
+CURRENT_PRODUCT_BATCH: `Classic Character font-size accessibility verified on production AT-SPI. The fresh production remainder has no independent high-value implementation with a proven contract.`
+NEXT_READY: `No independent high-value READY implementation in the refreshed Classic queue. Reopen Save As, Print, direct Paragraph values or document-wide formatting when the recorded native or Human condition changes.`
 VALIDATION_STATUS: `注册 CTest 同命令分组 35/36，唯一失败为已知 Save As。Writer 160 用例全通过，DPR1 227 通过、967 PNG，DPR2 8/8，Shared Core 11/11。Native Fcitx NOT RUN。`
-CI_SOURCE: `c955c06ca6fec12f220cf10731b0b975d795c9f4`
+CI_SOURCE: `7e60278b19a6383d42ec215d2bc597bd94d06ae1`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`92344e207ee7a671dc36dc5a21b1d9f253f1333f`
@@ -97,10 +97,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 当前最高限制仍为 Qt Quick Save As 预选、原生 Print/Preview 和依赖真实撤销的常用格式工作流。已有
   Edit Hyperlink 与脚注设置预检发现原生 Undo 丢失原 URL 或不能在一次操作内恢复设置，继续停放。
   12 pt 与 18.5 pt 的实际 Character 控件现通过可访问描述提供真实当前值，保留原控件名称。
-- Format > Comments 的四页原生变体已取证。两个不同页的批注可一起 Bold，正文和批注文字不变，
-  一次 Undo 恢复两处，Redo 恢复粗体。取消无编辑。源码解析草案已通过原生快照和三种负输入，
-  待接通 Qt 产品入口并核对只读、批注目录 generation、helper lifecycle 与 readback。
-  证据和草案索引为 `.local/classic-comment-format-Rr8gBo/verification.json`。
+- 最新生产 Classic 可见面复核了 11 个菜单、双工具栏、Properties、状态栏、标尺、正文、上下文、
+  Open／Find 替换及键盘路径。Window > Close Window 在可写文档已启用。最新 app 截图和独立候选表见
+  `.local/classic-remainder-verified-a6pVec/verification.json`。现有高价值路径的安全下一步依赖下列明确的 RESUME WHEN。
+- Format > Comments 的原生四页变体在同字体批注的同页与跨页测试中，一次 Undo 可恢复。混合字号实测中，
+  选 Bold 会同时把第二条 18.5 pt 斜体改为 12 pt 正常字形。这条负证据把原样式单项候选降为 PARKED。
+  Tools > Line Numbering 的一次 OK 也记录两条历史，第一次 Undo 后 ODF 仍开启行号。
 - `9d18085` 在原 Classic 插图工作流同时接收 PNG、JPG、JPEG，并把已检验字节交给现有 native 嵌入动作。
   原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
   导航偏一格和首轮生产 AT-SPI 角色误判保留。注册顺序下的图片锚定、插入与替换全部通过。
@@ -343,7 +345,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `c955c06ca6fec12f220cf10731b0b975d795c9f4` |
+| origin/main | `7e60278b19a6383d42ec215d2bc597bd94d06ae1` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -385,6 +387,8 @@ checkpoint 覆盖或重跑。
 | PARKED | Styles > Numbering 123 List Style | 固定版应用样式出现两个 native history 项，无可信 radio state；可精确确认首用 Undo/Redo 分组与当前样式后恢复，见 `.local/classic-numbered-style-nyt4mL/verification.json` |
 | PARKED | Edit > Hyperlink | Native modeless 对话框可核验 URL、文字、确认和关闭及一条历史。即使 Apply 后未保存就 Undo，独立 ODF 仍丢失原链接。得到一次可靠 Undo 恢复原 URL 的路径并覆盖 readonly 后恢复。证据 `.local/classic-edit-hyperlink-6uiKOJ/verification.json` |
 | PARKED | Tools > Footnote/Endnote Settings | 固定版取消无修改，脚注前缀保存可核验。一次 OK 增加两条历史，第一次 Undo 未恢复原前缀。获得单一可靠可撤销操作或已有安全分组契约后恢复。证据 `.local/classic-footnote-settings-Nkw6vQ/verification.json` |
+| PARKED | Format > Comments 样式单项 | 原生 Format All 会复制首条批注的其余字体属性，混合字号和斜体被归一；一次 Undo 可以恢复混合原值。显式支持完整格式范围或能权威核验不应变化的各条批注格式后恢复。证据 `.local/classic-comment-format-Rr8gBo/verification.json` |
+| PARKED | Tools > Line Numbering | 取消正确，开启后 ODF 有行号配置，但一次 OK 增加两条历史，第一次 Undo 未移除配置。验证单次可靠撤销或原生分组后恢复。证据 `.local/classic-line-numbering-w1JYh5/verification.json` |
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
