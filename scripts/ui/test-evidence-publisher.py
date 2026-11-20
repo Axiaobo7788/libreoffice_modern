@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Publisher preparation/dry-run validation without network or Git mutation."""
-import importlib.util, json, tempfile, unittest
+"""Publisher and capture source validation without network or repository changes."""
+import importlib.util, json, subprocess, tempfile, unittest
 from pathlib import Path
 from PIL import Image, ImageDraw
 spec=importlib.util.spec_from_file_location('publisher',Path(__file__).with_name('publish-evidence.py'))
@@ -46,4 +46,41 @@ class PublisherTests(unittest.TestCase):
  def test_blank_rejected(self):
   file=self.raw/'dpr-1'/(next(iter(m.SELECTED.values()))+'.png');Image.new('RGB',(200,100),'white').save(file)
   with self.assertRaisesRegex(ValueError,'Blank'): self.prepare()
+class CaptureSourceTests(unittest.TestCase):
+    def test_source_unit_follows_checkout_head(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / 'source checkout'
+            hooks = root / 'empty hooks'
+            checkout.mkdir()
+            hooks.mkdir()
+            output = root / 'DesignLabSource.cpp'
+            generator = Path(__file__).with_name('write-design-lab-source.cmake').resolve()
+            git = ['git', '-C', str(checkout), '-c', 'user.name=Example Tester',
+                   '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false',
+                   '-c', f'core.hooksPath={hooks}']
+
+            def generate(project):
+                subprocess.run(['cmake', f'-DLM_PROJECT_ROOT={project}',
+                                f'-DLM_SOURCE_OUTPUT={output}', '-P', generator], check=True)
+                return output.read_text()
+
+            def advance(message):
+                subprocess.run([*git, 'commit', '--quiet', '--allow-empty', '-m', message], check=True)
+                return subprocess.check_output([*git, 'rev-parse', 'HEAD'], text=True).strip()
+
+            subprocess.run([*git, 'init', '--quiet', '--template='], check=True)
+            first = advance('test: create source fixture')
+            self.assertIn(first, generate(checkout))
+            second = advance('test: change source identity')
+            self.assertIn(second, generate(checkout))
+            self.assertNotIn(first, output.read_text())
+            unchanged = output.stat().st_mtime_ns
+            generate(checkout)
+            self.assertEqual(unchanged, output.stat().st_mtime_ns)
+            nested = checkout / 'exported source'
+            nested.mkdir()
+            self.assertIn('"unknown"', generate(nested))
+            self.assertNotIn(second, output.read_text())
+
 if __name__=='__main__': unittest.main()

@@ -1,10 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
 project(LibreOfficeModern VERSION 0.1 LANGUAGES CXX)
-execute_process(COMMAND git rev-parse HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
- OUTPUT_VARIABLE LM_SOURCE_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT LM_SOURCE_COMMIT)
- set(LM_SOURCE_COMMIT "unknown")
-endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network LinguistTools)
@@ -85,9 +80,18 @@ if(BUILD_TESTING)
  target_link_libraries(writer-domain-state-tests PRIVATE lm_backend Qt6::Test)
  qt_add_executable(writer-link-domain-tests tests/writer/WriterLinkDomainTests.cpp)
  target_link_libraries(writer-link-domain-tests PRIVATE lm_backend Qt6::Test)
- qt_add_executable(design-lab-tests tests/DesignLabTests.cpp)
+ set(LM_DESIGN_SOURCE_CPP "${CMAKE_CURRENT_BINARY_DIR}/DesignLabSource.cpp")
+ add_custom_target(design-lab-source
+   COMMAND ${CMAKE_COMMAND}
+     "-DLM_PROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+     "-DLM_SOURCE_OUTPUT=${LM_DESIGN_SOURCE_CPP}"
+     -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ui/write-design-lab-source.cmake"
+   BYPRODUCTS "${LM_DESIGN_SOURCE_CPP}"
+   VERBATIM)
+ qt_add_executable(design-lab-tests tests/DesignLabTests.cpp "${LM_DESIGN_SOURCE_CPP}")
+ add_dependencies(design-lab-tests design-lab-source)
  target_link_libraries(design-lab-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
- target_compile_definitions(design-lab-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}" LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml" LM_SOURCE_COMMIT="${LM_SOURCE_COMMIT}")
+ target_compile_definitions(design-lab-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}" LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  qt_add_executable(design-safety-tests tests/DesignSafetyTests.cpp)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
  target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")

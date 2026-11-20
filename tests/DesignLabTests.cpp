@@ -41,6 +41,9 @@
 #include <csignal>
 #endif
 #include <algorithm>
+
+QString designLabSourceCommit(); // Implemented by the build-generated unit.
+
 class DesignExternalUrlCapture : public QObject {
   Q_OBJECT
 public:
@@ -16037,7 +16040,7 @@ private slots:
     QFile contracts(evidence + "/formatting-command-observations.json");
     QVERIFY(contracts.open(QIODevice::WriteOnly));
     contracts.write(QJsonDocument(QJsonObject{
-        {"sourceCommit", QStringLiteral(LM_SOURCE_COMMIT)},
+        {"sourceCommit", designLabSourceCommit()},
         {"observations", observations},
         {"boundary", "Read-only native callback observation; not parameter/mixed-selection/feature acceptance"}}).toJson());
     QVERIFY(!commands->get("writer.bold")->checked);
@@ -20880,7 +20883,7 @@ private slots:
         QJsonDocument(
             QJsonObject{{"captures", captures},
                         {"images", captureMetadata},
-                        {"sourceCommit", QStringLiteral(LM_SOURCE_COMMIT)},
+                        {"sourceCommit", designLabSourceCommit()},
                         {"dpr", window->devicePixelRatio()},
                         {"qmlWarnings", QJsonArray::fromStringList(warnings)},
                         {"scope",
