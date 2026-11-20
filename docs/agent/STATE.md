@@ -15,13 +15,13 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
-REMAINDER_AUDIT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
+CURRENT_CHECKPOINT_SOURCE: `92e4acf09a6d0a4f330ac88ae97426cd4b4fc8e5`
+REMAINDER_AUDIT_SOURCE: `92e4acf09a6d0a4f330ac88ae97426cd4b4fc8e5`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Bounded PNG clipboard Copy/Cut/Paste and explicit Bitmap selection with the Writer native default anchor are machine-verified.`
-NEXT_READY: `Observe the visible but disabled Format > Image > Save Image workflow in pinned Writer with controlled PNG and JPEG. The verified selected-image PNG copy path changes the byte-access prerequisite. Compare official format identity and export protection before considering bounded export. Leave Save Image disabled until target, selection and protection are verified.`
-VALIDATION_STATUS: `1d00e2f 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12。真实位图锚定、撤销与重做 2/2。Native Fcitx NOT RUN。`
-CI_SOURCE: `5531716857c14d6a2f4b6ab03fb3507a8f05f1fb`
+CURRENT_PRODUCT_BATCH: `Classic close routes and Properties formatting dialog launchers. Isolated GUI evidence exists; candidate publication gate remains open.`
+NEXT_READY: `Finish the visible Format > Character workflow for current 18.5 pt values. Apply the verified unlisted native size contract and run typed mutation, undo and reopen before the combined strong gate.`
+VALIDATION_STATUS: `本地关闭、侧栏入口及对话框重开完整专项 DPR1/2 各 8/8。私有生产重开/Tab 已观察。前一候选 Shared Core 11/11，找到相关焦点负例后中止 37 注册门禁。修复组合的完整门禁待执行，远端未变，native Fcitx NOT RUN。`
+CI_SOURCE: `026da78da080dfb9c3fe7cf7b99d9f5db413979f`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
@@ -83,6 +83,17 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 或 document semantics。Character Highlighting 仍因 native mutation 不可靠而 PARKED。
 
 ### Current Remainder Audit
+
+- 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。对照了 11 个菜单、
+  两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点。图片路径退出优先队列。
+- 单文档的 Window > Close Window 复用原保存保护并回到 Writer 起始区。Properties 的 Character／Paragraph
+  打开已有的两个真实格式对话框。两个入口的专项 DPR1/2、私有 Wayland 生产观察和 Shared Core Smoke 11/11 有证据。
+  `.local/classic-properties-options-ilCpCV/joint-gate/` 保留组合用例里重开后 Tab 偏离、隔离追踪及中止的强门禁。
+  未确认新的完整 source identity，最新完整验证继续引用原应用 source。
+- 原 Format > Character 在受控 12 pt 正常，18.5 pt 遇到原生契约校验拒绝。固定 runtime 返回
+  `18.5 pt` 与空 selectedEntries。窄修复草案和 pure parser 3/3 在
+  `.local/classic-properties-options-ilCpCV/custom-size-repair/`，待真实应用确认字号展示、其他属性应用、
+  Undo/Redo、保存重开和 readonly。
 
 - `9d18085` 在原 Classic 插图工作流同时接收 PNG、JPG、JPEG，并把已检验字节交给现有 native 嵌入动作。
   原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
@@ -326,7 +337,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `2d5571d9cb2cf8c2a6878f1a40742e2ab455e8d1` |
+| origin/main | `026da78da080dfb9c3fe7cf7b99d9f5db413979f` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -364,6 +375,8 @@ checkpoint 覆盖或重跑。
 
 | 状态 | 项目 | REASON / RESUME WHEN |
 | --- | --- | --- |
+| PARKED | Format > Image > Save Image | 私有原版验证了原图 JPEG/PNG、后缀、只读、取消和拒绝覆盖；现有 typed selected PNG 只有图像像素，缺少绑定同一选中图像的导出锁、原始编码及变换契约；旧 raw SaveGraphic teardown SIGSEGV 保留。契约可核验后恢复，见 `.local/save-image-recheck-kaD7Pr/verification.json` |
+| PARKED | Styles > Numbering 123 List Style | 固定版应用样式出现两个 native history 项，无可信 radio state；可精确确认首用 Undo/Redo 分组与当前样式后恢复，见 `.local/classic-numbered-style-nyt4mL/verification.json` |
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |

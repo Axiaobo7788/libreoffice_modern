@@ -25,7 +25,7 @@ flowchart TD
     Clipboard["DONE: rich Paste + Paste Unformatted + Classic HTML/bitmap/plain Paste Special 有界 v1 / advanced formats PARTIAL"]
     FormatTransfer["DONE: Clone Formatting one-shot bounded v1 / persistent and advanced contexts DEFERRED"]
     ContentImport["IN PROGRESS: Text from File guarded ODT import / DOCX target-content Undo loss PARKED / advanced formats PARTIAL"]
-    Lifecycle["IN PROGRESS: New + Classic Close + application Exit + explicit-file editing focus bounded v1 DONE / Reload + Print PARKED"]
+    Lifecycle["IN PROGRESS: New + Classic File Close + application Exit + explicit-file editing focus bounded v1 DONE / Window Close candidate gate pending / Reload + Print PARKED"]
     ContentInsertion["IN PROGRESS: Special Character + default TOC + Formula Object + table/selected-image Caption bounded common v1 DONE / Text Box and advanced targets PARTIAL"]
     ContentControls["IN PROGRESS: Plain Text selected-text bounded v1 DONE / Rich Text + Checkbox PARKED / raw unverified variants fail closed"]
     Language["IN PROGRESS: common language + en-US automatic spellcheck, selectable spelling correction and current-word Thesaurus bounded v1 DONE / advanced proofreading and locale coverage PARTIAL"]
