@@ -4239,10 +4239,14 @@ SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/offici
 graphic bytes，或提供非交互目标路径与确定 teardown 的正式契约。不得把 ODF zip 猜测映射、Qt-only
 fixture 或原 Insert/Replace 参数包装成官方 Save Image 功能。
 
-2026-11-20 的选中图片 Copy 已验证 PNG 像素取回，允许重新进行有界 Save Image 预检。
-原版仍区分原图／变换图和输出格式，并检查导出锁。PNG Copy 的证据目前只覆盖其像素结果。
-入口保持 disabled，下一步核对真实 PNG/JPEG 导出、保护状态和目标文件安全。
-先前 raw SaveGraphic 的 teardown 负证据继续有效。
+2026-11-20 在固定 Writer 25.8.3.2 的私有窗口复核。未变换的 JPEG 和 PNG 保留各自的原始编码字节和像素，
+未填后缀时自动补齐。只读文档也能导出原图。取消未写入文件，拒绝覆盖保留已有目标字节，源 ODT 不变，
+测试窗口正常关闭。独立选中图像的 PNG Copy 路径验证相同的当前对象与像素，dirty 和 Undo/Redo 不变。
+变换导出、受保护实物导出及确认覆盖未运行。证据在 `.local/save-image-recheck-kaD7Pr/verification.json`。
+
+Save Image 仍为 **PARKED**。现有选中图像 typed API 只提供 PNG 像素，没有可核验的导出锁、
+原始编码和图像变换状态。固定版 `.uno:SaveGraphic` 查询为空。获得与当前选中图像绑定的导出权限和格式契约，
+或确定可安全退出的原生导出回执后恢复。先前 raw SaveGraphic 的 teardown 负证据继续有效。
 [Writer 固定版实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/grfsh.cxx#L133-L171)
 [导出锁检查](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/grfsh.cxx#L699-L703)
 [官方格式与文件选择实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/core/graphichelper.cxx#L175-L233)
