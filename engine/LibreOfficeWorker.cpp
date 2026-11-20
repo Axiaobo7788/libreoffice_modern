@@ -1,5 +1,6 @@
 #include "LibreOfficeWorker.h"
 #include "DocumentImportSafety.h"
+#include "EngineProtocol.h"
 #include "engine/writer/spelling/DictionaryProfileProvisioner.h"
 #include "BookmarkActions.h"
 #include "SectionActions.h"
@@ -45,13 +46,31 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <QTimer>
 #include <QTemporaryFile>
 #include <QUrl>
+#include <QUuid>
 #include <cstdlib>
 #include <filesystem>
 namespace lm {
 namespace {
+bool embeddedImageBytesValid(const QByteArray &bytes, const QByteArray &format) {
+  if (format.isEmpty() || bytes.isEmpty() || bytes.size() > embeddedImageFileLimit)
+    return false;
+  QBuffer buffer;
+  buffer.setData(bytes);
+  buffer.open(QIODevice::ReadOnly);
+  QImageReader reader(&buffer, format);
+  reader.setAutoDetectImageFormat(false);
+  if (!reader.canRead())
+    return false;
+  const auto size = reader.size();
+  constexpr qint64 maximumPixels = (64 * 1024 * 1024) / 8;
+  return !size.isEmpty() && qint64(size.width()) * size.height() <= maximumPixels &&
+         !reader.read().isNull();
+}
+
 QByteArray readEmbeddedImage(const QString &path, const QByteArray &format) {
   QFile source(path);
   const QFileInfo file(source);
@@ -62,22 +81,54 @@ QByteArray readEmbeddedImage(const QString &path, const QByteArray &format) {
   }
   const auto bytes = source.read(embeddedImageFileLimit + 1);
   source.close();
-  QBuffer buffer;
-  buffer.setData(bytes);
-  buffer.open(QIODevice::ReadOnly);
-  QImageReader reader(&buffer, format);
-  reader.setAutoDetectImageFormat(false);
-  if (bytes.size() != file.size() || bytes.size() > embeddedImageFileLimit ||
-      !reader.canRead()) {
+  return bytes.size() == file.size() && embeddedImageBytesValid(bytes, format)
+             ? bytes : QByteArray();
+}
+
+QByteArray nativeClipboardBytes(LibreOfficeKitDocument *document, const char *mime,
+                                qsizetype maximumBytes) {
+  const char *mimes[] = {mime, nullptr};
+  size_t count = 0;
+  size_t *sizes = nullptr;
+  char **types = nullptr;
+  char **streams = nullptr;
+  const auto release = qScopeGuard([&] {
+    for (size_t i = 0; i < count; ++i) {
+      if (types)
+        std::free(types[i]);
+      if (streams)
+        std::free(streams[i]);
+    }
+    std::free(types);
+    std::free(sizes);
+    std::free(streams);
+  });
+  if (!document->pClass->getClipboard(document, mimes, &count, &types, &sizes, &streams) ||
+      count != 1 || !types || !sizes || !streams || !types[0] ||
+      QByteArrayView(types[0]) != mime || !streams[0] || !sizes[0] ||
+      sizes[0] > size_t(maximumBytes))
     return {};
-  }
-  const auto size = reader.size();
-  constexpr qint64 maximumPixels = (64 * 1024 * 1024) / 8;
-  if (size.isEmpty() || qint64(size.width()) * size.height() > maximumPixels ||
-      reader.read().isNull()) {
+  return QByteArray(streams[0], qsizetype(sizes[0]));
+}
+
+QByteArray copyNativeImagePng(LibreOfficeKitDocument *document) {
+  // Leave room for a tile batch and control traffic on the same IPC channel.
+  static_assert(imageClipboardPngLimit + TileBatchBytes <
+                EngineChannel::MaximumQueuedBytes);
+  const char *textMime = "text/plain;charset=utf-8";
+  const auto marker = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+  const char *markerBytes = marker.constData();
+  const size_t markerSize = size_t(marker.size());
+  // 25.8 installs the view clipboard contents before checking whether Paste
+  // accepts the MIME at the selection. Text Paste rejects a selected picture.
+  // Read back a fresh token to establish that no previous image can escape.
+  document->pClass->setClipboard(document, 1, &textMime, &markerSize, &markerBytes);
+  if (nativeClipboardBytes(document, textMime, marker.size()) != marker)
     return {};
-  }
-  return bytes;
+
+  document->pClass->postUnoCommand(document, ".uno:Copy", nullptr, true);
+  const auto png = nativeClipboardBytes(document, "image/png", imageClipboardPngLimit);
+  return embeddedImageBytesValid(png, "png") ? png : QByteArray();
 }
 
 constexpr int MaximumTextToTableSelectionBytes = 64 * 1024;
@@ -12276,6 +12327,22 @@ void LibreOfficeWorker::copy(bool cut, quint64 intent) {
     else if (cut)
       emit editUnchanged(m_epoch, intent, "Cut has no native text selection");
   }
+}
+void LibreOfficeWorker::copyImage(const QString &id, quint64 generation,
+                                 quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket)
+    return;
+  auto *document = m_document.get();
+  QByteArray png;
+  if (document && !m_documentReadOnly && m_imageViewWritable &&
+      !m_formulaObjectEditorActive &&
+      m_graphicSelectionKnown && m_graphicSelectionActive &&
+      !m_bookmarkState->navigationTicket && !id.isEmpty() &&
+      id == m_writerGraphicId && generation && generation == m_graphicGeneration &&
+      LIBREOFFICEKIT_DOCUMENT_HAS(document, getClipboard) &&
+      LIBREOFFICEKIT_DOCUMENT_HAS(document, setClipboard))
+    png = copyNativeImagePng(document);
+  emit imageClipboardReady(epoch, ticket, png);
 }
 void LibreOfficeWorker::save(const QString &path, quint64 request) {
   if (auto *d = m_document.get()) {

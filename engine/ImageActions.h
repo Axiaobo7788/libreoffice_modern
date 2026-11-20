@@ -10,6 +10,7 @@
 #include <climits>
 namespace lm {
 inline constexpr qsizetype embeddedImageFileLimit = 16 * 1024 * 1024;
+inline constexpr qsizetype imageClipboardPngLimit = 2 * 1024 * 1024;
 
 inline QByteArray embeddedImageFormat(const QString &suffix) {
   const auto lower = suffix.toLower();

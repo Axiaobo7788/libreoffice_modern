@@ -1178,13 +1178,16 @@ Rectangle {
         else
             referenceMenu.open()
     }
-    function currentImageContext(context) {
+    function currentImageContext(context, entry) {
         return context && documentSession.ready
             && context.epoch === documentSession.documentEpoch
             && context.id === documentSession.graphicSelectionId
             && context.generation === documentSession.graphicSelectionGeneration
+            && (!entry || entry.uno !== ".uno:Copy" || documentSession.imageCopyAvailable)
     }
     function imageContextEntryLabel(entry) {
+        if (entry.uno === ".uno:Copy")
+            return qsTranslate("CommandLabels", "Copy")
         if (entry.uno === ".uno:ChangePicture")
             return qsTranslate("LibreOfficeClassicImageContext", "Replace...")
         if (entry.uno === ".uno:InsertCaptionDialog")
@@ -1196,7 +1199,8 @@ Rectangle {
         for (const source of entries) {
             const item = resolveEntry(source)
             const wrap = item.registryId.startsWith("writer.imageWrap")
-            if (item.uno === ".uno:AnchorMenu"
+            if (item.uno === ".uno:Copy"
+                    || item.uno === ".uno:AnchorMenu"
                     || item.uno === ".uno:ChangePicture"
                     || item.uno === ".uno:InsertCaptionDialog" || wrap || item.separator)
                 items.push(Object.assign({}, item, { contextLabel: source.label }))
@@ -1325,7 +1329,7 @@ Rectangle {
         activateFrom(entry, null, false)
     }
     function activateFrom(entry, sourceItem, cascadeEntry) {
-        if (root.imageContext && !currentImageContext(root.imageContext)) {
+        if (root.imageContext && !currentImageContext(root.imageContext, entry)) {
             referenceMenu.close()
             return
         }
@@ -1575,7 +1579,7 @@ Rectangle {
             const epoch = documentSession.documentEpoch
             const imageContext = root.imageContext
             afterMenuClose = function() {
-                if (imageContext && !currentImageContext(imageContext)) return
+                if (imageContext && !currentImageContext(imageContext, entry)) return
                 if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
@@ -2402,7 +2406,7 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
-                        && (!root.imageContext || root.currentImageContext(root.imageContext))
+                        && (!root.imageContext || root.currentImageContext(root.imageContext, modelData))
                         && (!!modelData.children || (command ? command.enabled : root.available(modelData)))
                     onEnabledChanged: {
                         if (!enabled && referenceMenu.openedFromF10 && ListView.isCurrentItem)
@@ -2718,7 +2722,7 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
-                        && (!root.imageContext || root.currentImageContext(root.imageContext))
+                        && (!root.imageContext || root.currentImageContext(root.imageContext, modelData))
                         && (!!modelData.children
                             || (command ? command.enabled
                                         : root.available(modelData)))
@@ -3015,7 +3019,7 @@ Rectangle {
                     Accessible.checkable: menuCheckable
                     Accessible.checked: checked
                     enabled: !modelData.separator
-                        && (!root.imageContext || root.currentImageContext(root.imageContext))
+                        && (!root.imageContext || root.currentImageContext(root.imageContext, modelData))
                         && (!!modelData.children
                             || (command ? command.enabled
                                         : root.available(modelData)))

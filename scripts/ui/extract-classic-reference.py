@@ -241,8 +241,8 @@ def main():
    if popup is not None:
     item['children']=entries(popup,region,parent+'/'+cmd,source_key)
    inventory_registry_id = INVENTORY_REGISTRY_OVERRIDES.get(cmd, item['registryId'])
-   if region == 'imageContext' and cmd in ('.uno:Cut', '.uno:Copy', '.uno:Paste'):
-    # The text clipboard commands are not verified for embedded graphics.
+   if region == 'imageContext' and cmd in ('.uno:Cut', '.uno:Paste'):
+    # Only Copy has a bounded graphic clipboard operation.
     inventory_registry_id = ''
    inventory_label = ANCHOR_INVENTORY_LABELS.get(cmd, label) if source_key == 'anchor' else label
    inventory.append({'region':region,'parent':parent,'order':order,'kind':kind,'uno':cmd,'label':inventory_label,'default_visible':item['visible'],'registry_id':inventory_registry_id,'implementation':implementation_for(region,parent,cmd,inventory_registry_id,popup,sep,style_target),'source':SOURCES[source_key],'attributes':json.dumps(attrs,ensure_ascii=False,sort_keys=True)})

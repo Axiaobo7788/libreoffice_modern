@@ -2029,6 +2029,13 @@ void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime,
 void LibreOfficeEngine::copy(bool cut, quint64 intent) {
   send(Message::Copy, {{"cut", cut}, {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::copyImage(const QString &id, quint64 generation,
+                                 quint64 epoch, quint64 ticket) {
+  if (epoch == m_epoch && ticket)
+    send(Message::CopyImage, {{"id", id},
+        {"generation", QVariant::fromValue(generation)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::selection() { send(Message::Selection); }
 void LibreOfficeEngine::save(const QString &path, quint64 request) {
   send(Message::Save,
@@ -2133,6 +2140,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::ClipboardReady:
     emit clipboardReady(epoch, p.value("plain").toByteArray(),
                         p.value("html").toByteArray());
+    break;
+  case Message::ImageClipboardReady:
+    emit imageClipboardReady(epoch, p.value("ticket").toULongLong(),
+                             p.value("png").toByteArray());
     break;
   case Message::PasteResult:
     emit pasteResult(epoch, p.value("intent").toULongLong(),

@@ -6,6 +6,7 @@
 #include "writer/formatting/CharacterFormatSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
+#include "writer/images/ImageClipboardState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
 #include "writer/proofreading/SpellingSessionState.h"
@@ -135,6 +136,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QRectF graphicSelectionBounds READ graphicSelectionBounds NOTIFY changed)
   Q_PROPERTY(bool graphicSelectionSizeAvailable READ graphicSelectionSizeAvailable NOTIFY changed)
   Q_PROPERTY(QVariantList graphicSelectionHandles READ graphicSelectionHandles NOTIFY changed)
+  Q_PROPERTY(bool imageCopyAvailable READ imageCopyAvailable NOTIFY changed)
   Q_PROPERTY(bool imageResizeAvailable READ imageResizeAvailable NOTIFY changed)
   Q_PROPERTY(bool imageResizePending READ imageResizePending NOTIFY changed)
   Q_PROPERTY(QString imageResizeError READ imageResizeError NOTIFY changed)
@@ -562,6 +564,7 @@ public:
         m_graphicBounds.isValid() && m_graphicRotation == 0;
   }
   QVariantList graphicSelectionHandles() const { return m_graphicHandles; }
+  bool imageCopyAvailable() const;
   bool imageResizeAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && !imageResizePending() &&
@@ -1926,6 +1929,8 @@ private:
   void resetDocument();
   QString insertionUnavailableReason(quint64 expectedEpoch) const;
   void invalidateGraphicContext();
+  void cancelImageCopy();
+  ImageClipboardState m_imageClipboardState;
   QString m_writerGraphicId, m_pendingWrapCommand;
   QRectF m_graphicBounds;
   QVariantList m_graphicHandles;

@@ -9,6 +9,7 @@
 #include <QFontInfo>
 #include <QJSValue>
 #include <QLibraryInfo>
+#include <QMimeData>
 #include <QPalette>
 #include <QPointer>
 #include <QProcess>
@@ -1093,6 +1094,35 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
     QCOMPARE(session->graphicSelectionId(), selection);
+    QTRY_VERIFY(session->undoRedoHistoryKnown());
+    const auto historyBeforeCopy = session->undoHistory();
+    const auto redoBeforeCopy = session->redoHistory();
+    const bool dirtyBeforeCopy = session->dirty();
+    auto *clipboard = QGuiApplication::clipboard();
+    clipboard->setText("Example previous clipboard");
+    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, imageCenter);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QQuickItem *copy = nullptr;
+    QTRY_VERIFY((copy = findItem("classic-menu-entry-edit.copy"))
+                && copy->isVisible() && copy->isEnabled());
+    const auto *copyAccessible = QAccessible::queryAccessibleInterface(copy);
+    QVERIFY(copyAccessible);
+    QCOMPARE(copyAccessible->text(QAccessible::Name), QString("Copy"));
+    click(copy->objectName());
+    QTRY_VERIFY(clipboard->mimeData() && clipboard->mimeData()->hasFormat("image/png"));
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    const auto copiedBytes = clipboard->mimeData()->data("image/png");
+    const auto copied = QImage::fromData(copiedBytes, "PNG");
+    QCOMPARE(copied.convertToFormat(QImage::Format_RGB32), image);
+    clipboard->setText("Example previous shortcut clipboard");
+    QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+    QTRY_VERIFY(clipboard->mimeData() && clipboard->mimeData()->hasFormat("image/png"));
+    const auto shortcutCopy = QImage::fromData(clipboard->mimeData()->data("image/png"), "PNG");
+    QCOMPARE(shortcutCopy.convertToFormat(QImage::Format_RGB32), image);
+    QCOMPARE(session->dirty(), dirtyBeforeCopy);
+    QCOMPARE(session->undoHistory(), historyBeforeCopy);
+    QCOMPARE(session->redoHistory(), redoBeforeCopy);
+    QCOMPARE(session->graphicSelectionId(), selection);
     QTest::keyPress(window, Qt::Key_Shift, Qt::ShiftModifier);
     QCOMPARE(session->graphicSelectionId(), selection);
     QCOMPARE(session->graphicSelectionGeneration(), generation);
@@ -1149,10 +1179,15 @@ private slots:
     const auto newDocument = work.path() + "/Frame toolbar next document.odt";
     QVERIFY(QFile::copy(fixture, newDocument));
     const auto epoch = session->documentEpoch();
+    const QString previousClipboard = "Example retained during document switch";
+    clipboard->setText(previousClipboard);
+    QVERIFY(session->imageCopyAvailable());
+    session->copy(false);
     QVERIFY(QMetaObject::invokeMethod(chrome, "activate", Q_ARG(QVariant, captionEntry->property("modelData"))));
     session->open(QUrl::fromLocalFile(newDocument), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != epoch, 20000);
     QVERIFY(!caption->property("visible").toBool());
+    QCOMPARE(clipboard->text(), previousClipboard);
     QVERIFY(!session->dirty());
 
     // The same pointer position now belongs to a document without a picture.

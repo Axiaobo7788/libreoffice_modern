@@ -1722,6 +1722,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_pendingNoteCommand ==
                 ".uno:InsertPlainTextContentControl";
             m_tableCommandsEnabled.clear();
+            cancelImageCopy();
             m_writerGraphicId.clear();
             m_graphicBounds = {};
             m_graphicHandles.clear();
@@ -5627,6 +5628,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             mime->setHtml(QString::fromUtf8(html));
             QGuiApplication::clipboard()->setMimeData(mime);
           });
+  connect(m_engine, &LibreOfficeEngine::imageClipboardReady, this,
+          [this](quint64 epoch, quint64 ticket, const QByteArray &png) {
+            if (epoch != m_epoch ||
+                !m_imageClipboardState.consume(ticket, m_writerGraphicId, m_graphicGeneration) ||
+                !imageCopyAvailable())
+              return;
+            if (png.isEmpty() || png.size() > imageClipboardPngLimit) {
+              m_error = tr("The selected image could not be copied.");
+              emit changed();
+              return;
+            }
+            auto *mime = new QMimeData;
+            mime->setData("image/png", png);
+            QGuiApplication::clipboard()->setMimeData(mime);
+          });
   connect(m_engine, &LibreOfficeEngine::saved, this,
           [this](quint64 e, quint64 request, bool ok) {
             if (e != m_epoch || request != m_saveRequest || !m_ready)
@@ -6364,6 +6380,7 @@ void DocumentSession::resetDocument() {
   m_visualEditPending = false;
   m_unconfirmedEdits.clear();
   m_tableCommandsEnabled.clear();
+  cancelImageCopy();
   m_writerGraphicId.clear();
   m_graphicBounds = {};
   m_graphicHandles.clear();
@@ -7033,6 +7050,7 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
   });
 }
 void DocumentSession::invalidateGraphicContext() {
+  cancelImageCopy();
   if (m_writerGraphicId.isEmpty() && m_graphicBounds.isEmpty() &&
       m_graphicHandles.isEmpty())
     return;
@@ -7972,9 +7990,41 @@ bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
   });
   return true;
 }
+void DocumentSession::cancelImageCopy() {
+  m_imageClipboardState.clear();
+}
+
+bool DocumentSession::imageCopyAvailable() const {
+  return m_ready && !m_readOnly && !m_viewReadOnly && !m_recoveryRequired &&
+         m_graphicSelectionKnown && m_graphicSelectionActive &&
+         !m_writerGraphicId.isEmpty() && m_graphicGeneration &&
+         !exclusiveDocumentOperationPending() && !literalReplacePending();
+}
+
 void DocumentSession::copy(bool cut) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  if (!cut && !m_writerGraphicId.isEmpty()) {
+    if (!imageCopyAvailable())
+      return;
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this,
+            &DocumentSession::cancelImageCopy, Qt::UniqueConnection);
+    const auto epoch = m_epoch;
+    const auto id = m_writerGraphicId;
+    const auto generation = m_graphicGeneration;
+    const auto ticket = m_imageClipboardState.begin(id, generation);
+    if (!ticket)
+      return;
+    if (m_error == tr("The selected image could not be copied.")) {
+      m_error.clear();
+      emit changed();
+    }
+    QMetaObject::invokeMethod(m_engine, [this, id, generation, epoch, ticket] {
+      m_engine->copyImage(id, generation, epoch, ticket);
+    });
+    return;
+  }
+  cancelImageCopy();
   if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
   if (cut) invalidateBookmarkNavigationSelection();

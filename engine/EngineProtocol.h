@@ -195,6 +195,8 @@ enum class Message : quint16 {
   PageColumnsUpdateResult,
   RequestPointerMenu,
   PointerMenuResult,
+  CopyImage,
+  ImageClipboardReady,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

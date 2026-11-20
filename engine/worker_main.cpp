@@ -111,6 +111,11 @@ int main(int argc, char **argv) {
                        send(lm::Message::ClipboardReady, e,
                             {{"plain", plain}, {"html", html}});
                      });
+    QObject::connect(worker, &lm::LibreOfficeWorker::imageClipboardReady, &app,
+                     [&](quint64 epoch, quint64 ticket, const QByteArray &png) {
+                       send(lm::Message::ImageClipboardReady, epoch,
+                            {{"ticket", QVariant::fromValue(ticket)}, {"png", png}});
+                     });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::saved, &app,
         [&](quint64 e, quint64 request, bool ok) {
@@ -1023,6 +1028,11 @@ int main(int argc, char **argv) {
               case Message::Copy:
                 worker->copy(data.value("cut").toBool(),
                              data.value("intent").toULongLong());
+                break;
+              case Message::CopyImage:
+                worker->copyImage(data.value("id").toString(),
+                                  data.value("generation").toULongLong(), e,
+                                  data.value("ticket").toULongLong());
                 break;
               case Message::Selection:
                 worker->selection();

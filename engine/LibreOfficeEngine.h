@@ -279,6 +279,7 @@ public:
   void paste(const QByteArray &bytes, const QByteArray &mime,
              quint64 expectedEpoch, quint64 intent = 0);
   void copy(bool cut, quint64 intent = 0);
+  void copyImage(const QString &id, quint64 generation, quint64 epoch, quint64 ticket);
   void selection();
   void save(const QString &path, quint64 request);
   void exportPdf(const QString &path, quint64 epoch, quint64 request,
@@ -306,6 +307,7 @@ signals:
   void selectionReady(quint64 epoch, QString text);
   void navigationKeyHandled(quint64 epoch, quint64 ticket);
   void clipboardReady(quint64 epoch, QByteArray plain, QByteArray html);
+  void imageClipboardReady(quint64 epoch, quint64 ticket, QByteArray png);
   void saved(quint64 epoch, quint64 request, bool success);
   void exportedPdf(quint64 epoch, quint64 request, bool success);
   void exportedEpub(quint64 epoch, quint64 request, bool success);

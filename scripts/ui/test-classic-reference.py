@@ -28,6 +28,7 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertEqual(data["sources"]["imageContext"]["sha256"],
                          "6c79d8d85a6e3fad16598be861f6a2acf896e14d9471a51fc8345bdd4a8f64e4")
         rows = {row["uno"]: row for row in data["imageContext"]}
+        self.assertEqual(rows[".uno:Copy"]["registryId"], "edit.copy")
         self.assertEqual(rows[".uno:ChangePicture"]["label"], "Replace...")
         self.assertEqual(rows[".uno:ChangePicture"]["registryId"], "writer.replaceImage")
         self.assertEqual(rows[".uno:InsertCaptionDialog"]["label"], "Insert Caption...")
@@ -111,6 +112,9 @@ class ClassicReferenceTests(unittest.TestCase):
         with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
             rows = list(csv.DictReader(stream))
         context = [row for row in rows if row["region"] == "textContext"]
+        image_copy, = [row for row in rows if row["region"] == "imageContext"
+                       and row["uno"] == ".uno:Copy"]
+        self.assertEqual(image_copy["registry_id"], "edit.copy")
         self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext'}]), 917)
         self.assertEqual(len([row for row in rows if row['region'] == 'imageContext']), 52)
         self.assertEqual(len([row for row in rows if row['region'] == 'frame']), 39)

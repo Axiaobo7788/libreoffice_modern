@@ -738,7 +738,7 @@ textContext,,42,menuitem,.uno:EditCurrentRegion,Edit Section...,True,,not-implem
 textContext,,43,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
 textContext,,44,menuitem,.uno:PageDialog,Page Style...,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PageDialog""}"
 imageContext,,0,menuitem,.uno:Cut,Cut,True,,not-implemented,sw/uiconfig/swriter/popupmenu/graphic.xml,"{""id"": "".uno:Cut""}"
-imageContext,,1,menuitem,.uno:Copy,Copy,True,,not-implemented,sw/uiconfig/swriter/popupmenu/graphic.xml,"{""id"": "".uno:Copy""}"
+imageContext,,1,menuitem,.uno:Copy,Copy,True,edit.copy,connected,sw/uiconfig/swriter/popupmenu/graphic.xml,"{""id"": "".uno:Copy""}"
 imageContext,,2,menuitem,.uno:Paste,Paste,True,,not-implemented,sw/uiconfig/swriter/popupmenu/graphic.xml,"{""id"": "".uno:Paste""}"
 imageContext,,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/graphic.xml,{}
 imageContext,,4,menuitem,.uno:Crop,Crop,True,,not-implemented,sw/uiconfig/swriter/popupmenu/graphic.xml,"{""id"": "".uno:Crop""}"

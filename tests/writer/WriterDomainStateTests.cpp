@@ -3,6 +3,7 @@
 #include "document/writer/formatting/ParagraphIndentSessionState.h"
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
+#include "document/writer/images/ImageClipboardState.h"
 #include "engine/BookmarkActions.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
@@ -32,6 +33,24 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void imageClipboardRequestIsSingleUse() {
+    lm::ImageClipboardState state;
+    const auto first = state.begin("image-one", 1);
+    QCOMPARE(state.begin("image-one", 1), 0u);
+    const auto second = state.begin("image-two", 2);
+    QVERIFY(!state.consume(first, "image-one", 1));
+    QVERIFY(state.consume(second, "image-two", 2));
+    QVERIFY(!state.consume(second, "image-two", 2));
+
+    const auto stale = state.begin("image-two", 2);
+    QVERIFY(!state.consume(stale, "image-two", 3));
+    QVERIFY(!state.consume(stale, "image-two", 2));
+
+    const auto cancelled = state.begin("image-two", 3);
+    state.clear();
+    QVERIFY(!state.consume(cancelled, "image-two", 3));
+  }
+
   void undoRedoHistoryContract() {
     using namespace lm;
     const QByteArray undo = R"({"actions":[
