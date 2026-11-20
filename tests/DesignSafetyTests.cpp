@@ -1345,6 +1345,40 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != epoch, 15000);
     QVERIFY(!session->dirty());
 
+    const auto chooserPath = work.path() + "/Paste Special bitmap destination.odt";
+    QVERIFY(QFile::copy(fixture, chooserPath));
+    session->open(QUrl::fromLocalFile(chooserPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->imageInsertionAvailable() &&
+                             session->undoRedoHistoryKnown(), 15000);
+    caretError = establishBodyCaret();
+    QVERIFY2(caretError.isEmpty(), qPrintable(caretError));
+    QTRY_COMPARE(commands->pasteSpecialFormats(), QStringList{"png"});
+    auto *mixed = new QMimeData;
+    mixed->setData("image/png", png.data());
+    mixed->setText("Example plain content");
+    mixed->setHtml("<p><strong>Example rich content</strong></p>");
+    clipboard->setMimeData(mixed);
+    QTRY_COMPARE(commands->pasteSpecialFormats(), (QStringList{"html", "png", "plain"}));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(window->property("pasteSpecialOpen").toBool());
+    QQuickItem *bitmap = nullptr;
+    QTRY_VERIFY((bitmap = findItem("pasteSpecialFormat-png")) && bitmap->isVisible());
+    const auto *label = QAccessible::queryAccessibleInterface(bitmap);
+    QVERIFY(label);
+    QCOMPARE(label->text(QAccessible::Name), QString("Bitmap Image (BMP)"));
+    auto *formats = findItem("pasteSpecialFormatList");
+    QVERIFY(formats);
+    QTRY_VERIFY(formats->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QCOMPARE(formats->property("currentIndex").toInt(), 1);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!window->property("pasteSpecialOpen").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_COMPARE_WITH_TIMEOUT(session->undoHistory().size(), 1, 15000);
+    QVERIFY(session->dirty());
+    QTRY_VERIFY(session->error().isEmpty());
+    QVERIFY(!session->surroundingText().contains("Example rich content"));
+
     const auto protectedPath = work.path() + "/Read-only clipboard destination.odt";
     QVERIFY(QFile::copy(fixture, protectedPath));
     QVERIFY(QFile::setPermissions(protectedPath, QFileDevice::ReadOwner));

@@ -2243,6 +2243,11 @@ LmApplicationWindow {
                     return
                 }
                 const liveFormats = commandRegistry.pasteSpecialFormats()
+                if (format === "png" && liveFormats.indexOf(format) >= 0) {
+                    documentSession.pasteImageClipboard(epoch)
+                    root.restoreSaveAsFocus()
+                    return
+                }
                 const commandId = format === "html" ? "edit.paste"
                                                      : format === "plain"
                                                      ? "edit.pasteUnformatted" : ""

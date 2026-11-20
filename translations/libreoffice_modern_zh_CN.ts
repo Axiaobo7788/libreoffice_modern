@@ -906,6 +906,11 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
+    <message>
+        <source>Bitmap Image (BMP)</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 STR_FORMAT_BITMAP.</extracomment>
+        <translation>位图图像 (BMP)</translation>
+    </message>
 </context>
 <context>
     <name>DesignLab</name>

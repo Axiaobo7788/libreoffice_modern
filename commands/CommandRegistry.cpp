@@ -280,6 +280,8 @@ QStringList CommandRegistry::pasteSpecialFormats() const {
   if (const auto *paste = get("edit.paste");
       paste && paste->enabled && !html.isEmpty() && html.size() <= limit)
     result.append("html");
+  if (mime->hasFormat("image/png") && m_session->imageClipboardPasteAvailable())
+    result.append("png");
   const auto text = mime->hasText() ? mime->text().toUtf8() : QByteArray();
   if (const auto *plain = get("edit.pasteUnformatted");
       plain && plain->enabled && !text.isEmpty() && text.size() <= limit)

@@ -33,9 +33,8 @@ LmDialog {
     // LibreOffice Writer 25.8.3.2:
     // cui/uiconfig/ui/pastespecial.ui and svtools/strings.hrc. The native
     // dialog lists the clipboard formats that are actually available. This
-    // bounded Qt slice exposes only the two already verified paste routes;
-    // it does not invent unsupported format conversions or a clipboard
-    // source identity that Qt cannot authoritatively provide.
+    // bounded Qt slice exposes the verified HTML, bitmap and plain-text routes.
+    // The fixed GTK/Wayland reference presents a transported image/png as BMP.
     //: LibreOffice Writer 25.8.3.2 pastespecial.ui title.
     title: qsTr("Paste Special")
     width: Math.min(480, (parent ? parent.width : 512) - 32)
@@ -46,6 +45,10 @@ LmDialog {
         if (format === "html") {
             //: LibreOffice Writer 25.8.3.2 STR_FORMAT_ID_HTML.
             return qsTr("HyperText Markup Language (HTML)")
+        }
+        if (format === "png") {
+            //: LibreOffice Writer 25.8.3.2 STR_FORMAT_BITMAP.
+            return qsTr("Bitmap Image (BMP)")
         }
         //: LibreOffice Writer 25.8.3.2 STR_FORMAT_STRING.
         return qsTr("Unformatted text")

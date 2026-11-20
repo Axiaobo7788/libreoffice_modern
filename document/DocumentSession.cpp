@@ -8009,37 +8009,10 @@ void DocumentSession::paste(const QString &text) {
 void DocumentSession::pasteClipboard() {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
-  const auto *localClipboard = QGuiApplication::clipboard()->mimeData();
-  if (localClipboard && localClipboard->hasFormat("image/png") &&
-      !localClipboard->hasText() && !localClipboard->hasHtml()) {
-    if (!imageInsertionAvailable() || m_viewReadOnly || m_tableContextValid ||
-        m_caret.height() <= 0) {
-      m_error = tr("Place the text cursor in the body of a writable document before pasting an image.");
-      emit changed();
-      return;
-    }
-    const auto epoch = m_epoch;
-    const auto paragraph = m_contextText;
-    const auto cursor = m_contextCursor;
-    const auto generation = m_textContextGeneration;
-    const auto caret = m_caret;
-    const auto png = localClipboard->data("image/png");
-    if (epoch != m_epoch || generation != m_textContextGeneration ||
-        caret != m_caret || !imageInsertionAvailable() ||
-        m_viewReadOnly || m_tableContextValid)
-      return;
-    if (png.isEmpty() || png.size() > imageClipboardPngLimit) {
-      m_error = tr("The clipboard did not provide a valid PNG within 2 MiB.");
-      emit changed();
-      return;
-    }
-    invalidateFindMatch();
-    invalidateGraphicContext();
-    const auto intent = markEdited();
-    if (epoch == m_epoch)
-      QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret, epoch, intent] {
-        m_engine->pasteImage(png, paragraph, cursor, caret, epoch, intent);
-      });
+  const auto *current = QGuiApplication::clipboard()->mimeData();
+  if (current && current->hasFormat("image/png") &&
+      !current->hasText() && !current->hasHtml()) {
+    pasteImageClipboard(m_epoch);
     return;
   }
   invalidateFindMatch();
@@ -8060,6 +8033,40 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime, epoch, intent] {
         m_engine->paste(bytes, mime, epoch, intent);
       });
+}
+bool DocumentSession::pasteImageClipboard(quint64 expectedEpoch) {
+  if (expectedEpoch != m_epoch)
+    return false;
+  if (!imageClipboardPasteAvailable()) {
+    m_error = tr("Place the text cursor in the body of a writable document before pasting an image.");
+    emit changed();
+    return false;
+  }
+  const auto paragraph = m_contextText;
+  const auto cursor = m_contextCursor;
+  const auto generation = m_textContextGeneration;
+  const auto caret = m_caret;
+  const auto *data = QGuiApplication::clipboard()->mimeData();
+  if (!data || !data->hasFormat("image/png"))
+    return false;
+  const auto png = data->data("image/png");
+  if (expectedEpoch != m_epoch || generation != m_textContextGeneration ||
+      caret != m_caret || !imageClipboardPasteAvailable())
+    return false;
+  if (png.isEmpty() || png.size() > imageClipboardPngLimit) {
+    m_error = tr("The clipboard did not provide a valid PNG within 2 MiB.");
+    emit changed();
+    return false;
+  }
+  invalidateFindMatch();
+  invalidateGraphicContext();
+  const auto intent = markEdited();
+  if (expectedEpoch != m_epoch)
+    return false;
+  QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret, expectedEpoch, intent] {
+    m_engine->pasteImage(png, paragraph, cursor, caret, expectedEpoch, intent);
+  });
+  return true;
 }
 bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
   if (expectedEpoch != m_epoch || !plainTextPasteAvailable())

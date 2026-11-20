@@ -1456,6 +1456,11 @@ public:
   void command(const QString &uno, const QByteArray &args = {});
   void paste(const QString &text);
   void pasteClipboard();
+  bool imageClipboardPasteAvailable() const {
+    return imageInsertionAvailable() && !m_viewReadOnly && !m_tableContextValid &&
+           m_caret.height() > 0;
+  }
+  Q_INVOKABLE bool pasteImageClipboard(quint64 expectedEpoch);
   bool plainTextPasteAvailable() const {
     return m_ready && !m_readOnly && !m_recoveryRequired &&
            !literalReplacePending() && !exclusiveDocumentOperationPending() &&
