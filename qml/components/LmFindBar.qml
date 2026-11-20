@@ -9,6 +9,7 @@ Rectangle {
     property string dispatchedQuery: ""
     property bool dispatchedMatchCase: false
     property string matchedText: ""
+    property double matchedTicket: 0
     property string resultText: ""
     signal closeRequested()
     signal replaceRequested(string query, bool matchCase, string selected,
@@ -66,6 +67,7 @@ Rectangle {
             root.pendingTicket = 0
             if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
             root.matchedText = found && !error ? selected : ""
+            root.matchedTicket = root.matchedText.length ? ticket : 0
             root.resultText = error || (found ? qsTr("Match selected") : qsTr("Search key not found"))
         }
         function onFindAllFinished(epoch, ticket, count, bounds, error) {
@@ -80,7 +82,14 @@ Rectangle {
         function onLiteralReplaceFinished(epoch, matchTicket, replaced,
                                            foundNext, selected, rectangle, error) {
             if (!root.visible || epoch !== root.requestEpoch) return
+            if (matchTicket !== root.matchedTicket || !root.matchedText.length) {
+                root.matchedText = ""
+                root.matchedTicket = 0
+                root.resultText = ""
+                return
+            }
             root.matchedText = replaced && foundNext ? selected : ""
+            root.matchedTicket = root.matchedText.length ? documentSession.findMatchTicket : 0
             root.resultText = error || (foundNext
                 ? qsTr("Match replaced; next match selected")
                 : qsTr("Match replaced; no further match"))
@@ -120,7 +129,16 @@ Rectangle {
             CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: qsTr("Match Case"); Accessible.name: text; onToggled: { root.resultText = ""; root.matchedText = "" } }
             CheckBox { objectName: "find-diacritics-reference"; height: LmTheme.controlHeight; text: qsTr("Match Diacritics"); enabled: false; Accessible.name: text; Accessible.description: qsTr("Not implemented") }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
-            LmButton { objectName: "find-replace"; text: qsTr("Find and Replace"); enabled: documentSession.findAvailable; onClicked: root.replaceRequested(query.text, matchCase.checked, root.matchedText, root.requestEpoch) }
+            LmButton {
+                objectName: "find-replace"
+                text: qsTr("Find and Replace")
+                enabled: documentSession.findAvailable
+                onClicked: {
+                    const selected = root.matchedTicket === documentSession.findMatchTicket
+                        ? root.matchedText : ""
+                    root.replaceRequested(query.text, matchCase.checked, selected, root.requestEpoch)
+                }
+            }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
             Text { objectName: "find-result-label"; text: documentSession.findError || root.resultText; color: documentSession.findError ? LmTheme.error : LmTheme.text; height: LmTheme.controlHeight; verticalAlignment: Text.AlignVCenter; Accessible.name: text }
         }

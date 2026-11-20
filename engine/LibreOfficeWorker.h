@@ -150,19 +150,19 @@ public:
                    quint64 epoch, quint64 intent, bool heading = false,
                    bool dontSplit = false);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
-  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
+  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords = false);
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
-                      quint64 ticket);
+                      quint64 ticket, bool wholeWords = false);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
-                             quint64 matchTicket);
+                             quint64 matchTicket, bool wholeWords = false);
   void replaceAllLiteral(const QString &text, const QString &replacement,
                          bool matchCase, const QString &expectedText,
                          int cursor, int anchor, quint64 contextGeneration,
-                         quint64 epoch, quint64 intent);
+                         quint64 epoch, quint64 intent, bool wholeWords = false);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void splitTableCell(int amount, bool horizontal, bool proportional,

@@ -620,6 +620,7 @@ void LibreOfficeEngine::send(Message type, QVariantMap payload) {
 }
 void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_epoch = epoch;
+  m_wholeWordSearchEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -638,6 +639,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
 }
 void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_epoch = epoch;
+  m_wholeWordSearchEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -656,6 +658,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
 }
 void LibreOfficeEngine::close(quint64 epoch) {
   m_epoch = epoch;
+  m_wholeWordSearchEpoch = 0;
   m_openPending = false;
   if (m_process && m_process->state() != QProcess::NotRunning)
     send(Message::Close);
@@ -1162,29 +1165,39 @@ void LibreOfficeEngine::goToPage(int page, const QString &text, int cursor, QRec
   send(Message::GoToPage, {{"page", page}, {"text", text}, {"cursor", cursor}, {"caret", caret}, {"anchor", anchor},
                           {"ticket", QVariant::fromValue(ticket)}});
 }
-void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
+void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords) {
   if (epoch != m_epoch) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "The document changed before Find"); return;
   }
-  send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase},
+  if (wholeWords && (!m_wholeWordSearchEpoch || m_wholeWordSearchEpoch != epoch)) {
+    emit literalSearchResult(epoch, ticket, false, {}, {},
+                             tr("The active helper does not support whole-word search"));
+    return;
+  }
+  send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
                                {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::findAllLiteral(const QString &text, bool matchCase,
-                                       quint64 epoch, quint64 ticket) {
+                                       quint64 epoch, quint64 ticket, bool wholeWords) {
   if (epoch != m_epoch) {
     emit literalFindAllResult(epoch, ticket, 0, {},
                               "The document changed before Find All");
     return;
   }
+  if (wholeWords && (!m_wholeWordSearchEpoch || m_wholeWordSearchEpoch != epoch)) {
+    emit literalFindAllResult(epoch, ticket, 0, {},
+                              tr("The active helper does not support whole-word search"));
+    return;
+  }
   send(Message::LiteralFindAll,
-       {{"text", text}, {"matchCase", matchCase},
+       {{"text", text}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
         {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
     const QString &expectedSelection, quint64 epoch, quint64 intent,
-    quint64 matchTicket) {
+    quint64 matchTicket, bool wholeWords) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Literal replacement rejected before mutation: stale document");
@@ -1192,9 +1205,15 @@ void LibreOfficeEngine::replaceCurrentLiteral(
                               "The document changed before literal replacement");
     return;
   }
+  if (wholeWords && (!m_wholeWordSearchEpoch || m_wholeWordSearchEpoch != epoch)) {
+    const QString error = tr("The active helper does not support whole-word replacement");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {}, error);
+    return;
+  }
   send(Message::LiteralReplace,
        {{"text", text}, {"replacement", replacement},
-        {"backward", backward}, {"matchCase", matchCase},
+        {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
         {"expectedText", expectedText}, {"cursor", cursor},
         {"anchor", anchor}, {"expectedSelection", expectedSelection},
         {"intent", QVariant::fromValue(intent)},
@@ -1203,7 +1222,7 @@ void LibreOfficeEngine::replaceCurrentLiteral(
 void LibreOfficeEngine::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
-    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation: stale document");
@@ -1211,9 +1230,15 @@ void LibreOfficeEngine::replaceAllLiteral(
                               "The document changed before Replace All");
     return;
   }
+  if (wholeWords && (!m_wholeWordSearchEpoch || m_wholeWordSearchEpoch != epoch)) {
+    const QString error = tr("The active helper does not support whole-word replacement");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
+    return;
+  }
   send(Message::LiteralReplace,
        {{"all", true}, {"text", text}, {"replacement", replacement},
-        {"matchCase", matchCase}, {"expectedText", expectedText},
+        {"matchCase", matchCase}, {"wholeWords", wholeWords}, {"expectedText", expectedText},
         {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
@@ -2131,9 +2156,15 @@ void LibreOfficeEngine::setSelectionHandle(bool start, QPoint twips) {
 void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   const auto epoch = p.value("epoch").toULongLong();
   switch (type) {
-  case Message::Opened:
-    if (epoch == m_epoch)
+  case Message::Opened: {
+    const bool wholeWordSearchSupported =
+        p.value("wholeWordSearchSupported").typeId() == QMetaType::Bool &&
+        p.value("wholeWordSearchSupported").toBool();
+    if (epoch == m_epoch) {
       m_openPending = false;
+      m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
+    }
+    emit wholeWordSearchCapability(epoch, wholeWordSearchSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),
@@ -2145,6 +2176,7 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                 p.value("characterStyleCatalogueError").toString(),
                 p.value("dictionaryAvailable").toBool());
     break;
+  }
   case Message::Failed:
     if (epoch == m_epoch)
       m_openPending = false;

@@ -8755,13 +8755,133 @@ private slots:
     QTRY_VERIFY(!session->dirty());
 #endif
   }
+  void classicWholeWordReplaceWorkflow_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable-desktop") << false;
+    QTest::newRow("readonly-phone-zh") << true;
+  }
+  void classicWholeWordReplaceWorkflow() {
+    QFETCH(bool, readonly);
+    const QString original = "cater cat scatter CAT catfish.";
+    const QString replacedText = "cater DOG scatter DOG catfish.";
+    configure(0, 1, false, readonly, readonly ? "zh" : "en");
+    window->resize(readonly ? 390 : 1280, readonly ? 760 : 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Whole word search " +
+                        QString::fromLatin1(QTest::currentDataTag()) + ".odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+        .dir().filePath(readonly ? "readonly whole word search.odt"
+                                : "whole word search.odt");
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-whole-word-search-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *findText = findItem("replaceFindText");
+    auto *wholeWords = findItem("replaceWholeWords");
+    auto *matchCase = findItem("replaceMatchCase");
+    auto *findAll = findItem("replaceFindAll");
+    auto *findNext = findItem("replaceFindNext");
+    auto *replacement = findItem("replaceWithText");
+    auto *replace = findItem("replaceCurrent");
+    auto *replaceAll = findItem("replaceAllReference");
+    QVERIFY(findText && wholeWords && matchCase && findAll && findNext &&
+            replacement && replace && replaceAll);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(wholeWords);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             readonly ? QString("全字匹配") : QString("Whole words only"));
+    QVERIFY(!wholeWords->property("checked").toBool());
+    QGuiApplication::clipboard()->setText("cat");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QSignalSpy foundAll(session.get(), &lm::DocumentSession::findAllFinished);
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QTRY_VERIFY(findAll->isEnabled());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(foundAll.size(), 1, 10000);
+    QCOMPARE(foundAll.last()[2].toInt(), 5);
+    QVERIFY(foundAll.last()[4].toString().isEmpty());
+
+    wholeWords->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(wholeWords->property("checked").toBool());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(foundAll.size(), 2, 10000);
+    QCOMPARE(foundAll.last()[2].toInt(), 2);
+    QVERIFY(foundAll.last()[4].toString().isEmpty());
+    capture(readonly ? "classic-whole-word-search-readonly" : "classic-whole-word-search");
+
+    pressRenderedButton(matchCase);
+    QTRY_VERIFY(matchCase->property("checked").toBool());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(foundAll.size(), 3, 10000);
+    QCOMPARE(foundAll.last()[2].toInt(), 1);
+    QVERIFY(foundAll.last()[4].toString().isEmpty() && !session->dirty());
+    pressRenderedButton(matchCase);
+    QTRY_VERIFY(!matchCase->property("checked").toBool());
+    if (readonly) {
+      QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled());
+      QCOMPARE(session->surroundingText(), original);
+      return;
+    }
+
+    replacement->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("DOG");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    pressRenderedButton(findNext);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QCOMPARE(found.last()[3].toString().toLower(), QString("cat"));
+    QTRY_VERIFY(replace->isEnabled());
+    QVERIFY(!session->replaceCurrentLiteral(
+        "cat", "DOG", false, session->documentEpoch(),
+        session->findMatchTicket(), session->textContextGeneration(), false));
+    QVERIFY(!session->dirty() && !session->literalReplacePending());
+    pressRenderedButton(wholeWords);
+    QTRY_VERIFY(!wholeWords->property("checked").toBool() && !replace->isEnabled());
+    pressRenderedButton(wholeWords);
+    QTRY_VERIFY(wholeWords->property("checked").toBool() && replaceAll->isEnabled());
+    QSignalSpy replaced(session.get(), &lm::DocumentSession::literalReplaceAllFinished);
+    pressRenderedButton(replaceAll);
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 35000);
+    QVERIFY2(replaced.last()[1].toBool(), qPrintable(replaced.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), replacedText);
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE(session->surroundingText(), replacedText);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->surroundingText(), replacedText);
+  }
+  void classicReplaceDialogFindAllChangedQueryWhilePending_data() {
+    QTest::addColumn<bool>("toggleWholeWords");
+    QTest::newRow("new-query") << false;
+    QTest::newRow("whole-word-option") << true;
+  }
   void classicReplaceDialogFindAllChangedQueryWhilePending() {
 #ifdef Q_OS_UNIX
+    QFETCH(bool, toggleWholeWords);
     configure(0, 1, false, false, "en");
     window->resize(1280, 800);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
-    const auto source = temporary.path() + "/Find All pending query.odt";
+    const auto source = temporary.path() + "/Find All pending " +
+                        QString::fromLatin1(QTest::currentDataTag()) + ".odt";
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                              .dir().filePath("search validation.odt");
     QVERIFY(QFile::copy(fixture, source));
@@ -8792,11 +8912,21 @@ private slots:
     });
     pressRenderedButton(findAll);
     QVERIFY(session->findPending() && !findAll->isEnabled());
-    findText->forceActiveFocus();
-    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
-    QGuiApplication::clipboard()->setText("absent-739B");
-    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
-    QCOMPARE(findText->property("text").toString(), QString("absent-739B"));
+    const auto typeMissingQuery = [&] {
+      findText->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      QGuiApplication::clipboard()->setText("absent-739B");
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      QCOMPARE(findText->property("text").toString(), QString("absent-739B"));
+    };
+    if (toggleWholeWords) {
+      auto *wholeWords = findItem("replaceWholeWords");
+      QVERIFY(wholeWords);
+      pressRenderedButton(wholeWords);
+      QVERIFY(wholeWords->property("checked").toBool());
+    } else {
+      typeMissingQuery();
+    }
     QVERIFY(::kill(pid, SIGCONT) == 0);
     paused = false;
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
@@ -8804,6 +8934,8 @@ private slots:
     QVERIFY(finished.last()[4].toString().isEmpty());
     QCOMPARE(result->property("text").toString(), QString());
     QVERIFY(!replace->isEnabled() && session->findMatchTicket() == 0);
+    if (toggleWholeWords)
+      typeMissingQuery();
     QTRY_VERIFY(findAll->isEnabled());
     pressRenderedButton(findAll);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);

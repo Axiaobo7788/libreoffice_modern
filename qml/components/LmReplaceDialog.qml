@@ -18,9 +18,11 @@ LmDialog {
     property string pendingReplaceQuery: ""
     property string pendingReplacementText: ""
     property bool pendingReplaceMatchCase: false
+    property bool pendingReplaceWholeWords: false
     property string lastFindQuery: ""
     property string matchedText: ""
     property bool lastFindMatchCase: false
+    property bool lastFindWholeWords: false
     property string resultText: ""
 
     readonly property bool contextCurrent: requestEpoch === documentSession.documentEpoch
@@ -36,6 +38,7 @@ LmDialog {
                                          && documentSession.literalReplaceAvailable
                                          && lastFindQuery === findText.text
                                          && lastFindMatchCase === matchCase.checked
+                                         && lastFindWholeWords === wholeWords.checked
                                          && matchedText.length > 0
                                          && replacementText.text !== matchedText
     readonly property bool replaceAllReady: contextCurrent && !pendingFindTicket
@@ -54,11 +57,14 @@ LmDialog {
         pendingReplaceQuery = ""
         pendingReplacementText = ""
         pendingReplaceMatchCase = false
+        pendingReplaceWholeWords = false
         findText.text = query
         replacementText.text = ""
         matchCase.checked = caseSensitive
+        wholeWords.checked = false
         lastFindQuery = selected.length > 0 ? query : ""
         lastFindMatchCase = caseSensitive
+        lastFindWholeWords = false
         matchedText = selected
         resultText = ""
         open()
@@ -80,14 +86,16 @@ LmDialog {
         if (!findReady) return
         const query = findText.text
         const sensitive = matchCase.checked
+        const wordsOnly = wholeWords.checked
         clearCompletedMatch()
         const accepted = all
-            ? documentSession.findAllLiteral(query, sensitive, requestEpoch)
-            : documentSession.findLiteral(query, backward, sensitive, requestEpoch)
+            ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly)
+            : documentSession.findLiteral(query, backward, sensitive, requestEpoch, wordsOnly)
         if (accepted) {
             pendingFindTicket = documentSession.findTicket
             lastFindQuery = query
             lastFindMatchCase = sensitive
+            lastFindWholeWords = wordsOnly
         }
     }
 
@@ -96,11 +104,12 @@ LmDialog {
         const ticket = documentSession.findMatchTicket
         if (documentSession.replaceCurrentLiteral(
                 findText.text, replacementText.text, matchCase.checked,
-                requestEpoch, ticket, documentSession.textContextGeneration)) {
+                requestEpoch, ticket, documentSession.textContextGeneration, wholeWords.checked)) {
             pendingReplaceMatchTicket = ticket
             pendingReplaceQuery = findText.text
             pendingReplacementText = replacementText.text
             pendingReplaceMatchCase = matchCase.checked
+            pendingReplaceWholeWords = wholeWords.checked
             resultText = ""
         } else {
             resultText = documentSession.literalReplaceError
@@ -111,11 +120,12 @@ LmDialog {
         if (!replaceAllReady) return
         if (documentSession.replaceAllLiteral(
                 findText.text, replacementText.text, matchCase.checked,
-                requestEpoch, documentSession.textContextGeneration)) {
+                requestEpoch, documentSession.textContextGeneration, wholeWords.checked)) {
             pendingReplaceAll = true
             pendingReplaceQuery = findText.text
             pendingReplacementText = replacementText.text
             pendingReplaceMatchCase = matchCase.checked
+            pendingReplaceWholeWords = wholeWords.checked
             resultText = ""
         } else {
             resultText = documentSession.literalReplaceError
@@ -129,6 +139,7 @@ LmDialog {
         pendingReplaceQuery = ""
         pendingReplacementText = ""
         pendingReplaceMatchCase = false
+        pendingReplaceWholeWords = false
         clearCompletedMatch()
     }
 
@@ -139,7 +150,8 @@ LmDialog {
                     || ticket !== root.pendingFindTicket) return
             root.pendingFindTicket = 0
             if (findText.text !== root.lastFindQuery
-                    || matchCase.checked !== root.lastFindMatchCase) {
+                    || matchCase.checked !== root.lastFindMatchCase
+                    || wholeWords.checked !== root.lastFindWholeWords) {
                 root.clearCompletedMatch()
                 return
             }
@@ -153,7 +165,8 @@ LmDialog {
                     || ticket !== root.pendingFindTicket) return
             root.pendingFindTicket = 0
             if (findText.text !== root.lastFindQuery
-                    || matchCase.checked !== root.lastFindMatchCase) {
+                    || matchCase.checked !== root.lastFindMatchCase
+                    || wholeWords.checked !== root.lastFindWholeWords) {
                 root.clearCompletedMatch()
                 return
             }
@@ -169,19 +182,23 @@ LmDialog {
             root.pendingReplaceMatchTicket = 0
             if (findText.text !== root.pendingReplaceQuery
                     || replacementText.text !== root.pendingReplacementText
-                    || matchCase.checked !== root.pendingReplaceMatchCase) {
+                    || matchCase.checked !== root.pendingReplaceMatchCase
+                    || wholeWords.checked !== root.pendingReplaceWholeWords) {
                 root.pendingReplaceQuery = ""
                 root.pendingReplacementText = ""
                 root.pendingReplaceMatchCase = false
+                root.pendingReplaceWholeWords = false
                 root.clearCompletedMatch()
                 return
             }
             root.pendingReplaceQuery = ""
             root.pendingReplacementText = ""
             root.pendingReplaceMatchCase = false
+            root.pendingReplaceWholeWords = false
             root.matchedText = replaced && foundNext ? selected : ""
             root.lastFindQuery = replaced && foundNext ? findText.text : ""
             root.lastFindMatchCase = matchCase.checked
+            root.lastFindWholeWords = wholeWords.checked
             root.resultText = error || (foundNext
                 ? qsTr("Match replaced; next match selected")
                 : qsTr("Match replaced; no further match"))
@@ -192,16 +209,19 @@ LmDialog {
             root.pendingReplaceAll = false
             if (findText.text !== root.pendingReplaceQuery
                     || replacementText.text !== root.pendingReplacementText
-                    || matchCase.checked !== root.pendingReplaceMatchCase) {
+                    || matchCase.checked !== root.pendingReplaceMatchCase
+                    || wholeWords.checked !== root.pendingReplaceWholeWords) {
                 root.pendingReplaceQuery = ""
                 root.pendingReplacementText = ""
                 root.pendingReplaceMatchCase = false
+                root.pendingReplaceWholeWords = false
                 root.clearCompletedMatch()
                 return
             }
             root.pendingReplaceQuery = ""
             root.pendingReplacementText = ""
             root.pendingReplaceMatchCase = false
+            root.pendingReplaceWholeWords = false
             root.clearCompletedMatch()
             root.resultText = error || (replaced
                 ? qsTr("All matches replaced")
@@ -254,6 +274,14 @@ LmDialog {
             id: matchCase
             objectName: "replaceMatchCase"
             text: qsTr("Match Case")
+            Accessible.name: text
+            onToggled: root.clearCompletedMatch()
+        }
+        CheckBox {
+            id: wholeWords
+            objectName: "replaceWholeWords"
+            text: qsTr("Whole words only")
+            enabled: root.contextCurrent && documentSession.wholeWordSearchSupported
             Accessible.name: text
             onToggled: root.clearCompletedMatch()
         }

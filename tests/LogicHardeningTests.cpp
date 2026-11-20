@@ -1322,6 +1322,16 @@ private slots:
                  .toInt(),
              0x40000000);
     QVERIFY(lm::literalFindAllArguments({}, false).isEmpty());
+    for (const auto &arguments : {
+             lm::literalSearchArguments("cat", false, false, true),
+             lm::literalFindAllArguments("cat", false, true),
+             lm::literalReplaceArguments("cat", "DOG", false, false, true),
+             lm::literalReplaceAllArguments("cat", "DOG", false, true)}) {
+      const auto flags = QJsonDocument::fromJson(arguments)
+                             .object().value("SearchItem.SearchFlags").toObject();
+      QCOMPARE(flags.value("type").toString(), QString("long"));
+      QCOMPARE(flags.value("value").toInt(), 0x10);
+    }
     QVERIFY(lm::validLiteralReplacement(QString()));
     QVERIFY(lm::validLiteralReplacement(QStringLiteral("替换 Beta")));
     for (const auto &text : {QString(1025, 'x'), QString("a\nb"),

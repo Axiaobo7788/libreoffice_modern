@@ -64,7 +64,8 @@ int main(int argc, char **argv) {
                              {"characterStyles", characterStyles},
                              {"characterStyleCatalogueError",
                               characterStyleError},
-                             {"dictionaryAvailable", dictionaryAvailable}});
+                             {"dictionaryAvailable", dictionaryAvailable},
+                             {"wholeWordSearchSupported", true}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
@@ -974,14 +975,27 @@ int main(int argc, char **argv) {
                 break;
               case Message::LiteralSearch:
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
-                                    data.value("matchCase").toBool(), e, data.value("ticket").toULongLong());
+                                    data.value("matchCase").toBool(), e, data.value("ticket").toULongLong(),
+                                    data.value("wholeWords").toBool());
                 break;
               case Message::LiteralFindAll:
                 worker->findAllLiteral(data.value("text").toString(),
                     data.value("matchCase").toBool(), e,
-                    data.value("ticket").toULongLong());
+                    data.value("ticket").toULongLong(),
+                    data.value("wholeWords").toBool());
                 break;
-              case Message::LiteralReplace:
+              case Message::LiteralReplace: {
+                const auto wholeWords = data.value("wholeWords");
+                if (wholeWords.isValid() && wholeWords.typeId() != QMetaType::Bool) {
+                  const auto intent = data.value("intent").toULongLong();
+                  const auto matchTicket = data.value("matchTicket").toULongLong();
+                  const auto error = QStringLiteral("Literal replacement rejected before mutation");
+                  send(Message::EditUnchanged, e, {{"intent", intent}, {"reason", error}});
+                  send(Message::LiteralReplaceResult, e,
+                       {{"intent", intent}, {"matchTicket", matchTicket},
+                        {"replaced", false}, {"foundNext", false}, {"error", error}});
+                  break;
+                }
                 if (data.value("all").toBool())
                   worker->replaceAllLiteral(
                       data.value("text").toString(),
@@ -991,7 +1005,7 @@ int main(int argc, char **argv) {
                       data.value("cursor").toInt(),
                       data.value("anchor").toInt(),
                       data.value("generation").toULongLong(), e,
-                      data.value("intent").toULongLong());
+                      data.value("intent").toULongLong(), wholeWords.toBool());
                 else
                   worker->replaceCurrentLiteral(
                       data.value("text").toString(),
@@ -1002,8 +1016,10 @@ int main(int argc, char **argv) {
                       data.value("cursor").toInt(), data.value("anchor").toInt(),
                       data.value("expectedSelection").toString(), e,
                       data.value("intent").toULongLong(),
-                      data.value("matchTicket").toULongLong());
+                      data.value("matchTicket").toULongLong(),
+                      wholeWords.toBool());
                 break;
+              }
               case Message::Key:
                 worker->key(data.value("type").toInt(),
                             data.value("character").toInt(),

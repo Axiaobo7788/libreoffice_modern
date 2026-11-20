@@ -28,7 +28,8 @@ inline bool validLiteralReplacement(const QString &text) {
 inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    bool backward,
                                                    bool matchCase,
-                                                   int command) {
+                                                   int command,
+                                                   bool wholeWords) {
   if (!validLiteralSearch(text) || (command != 0 && command != 1)) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
@@ -37,7 +38,8 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
   property("SearchItem.SearchString", "string", text);
   property("SearchItem.CellType", "short", 1);
   property("SearchItem.Backward", "boolean", backward);
-  property("SearchItem.SearchFlags", "long", 0);
+  // LibreOffice 25.8 SearchFlags.idl: NORM_WORD_ONLY.
+  property("SearchItem.SearchFlags", "long", wholeWords ? 0x10 : 0);
   property("SearchItem.TransliterateFlags", "long", (matchCase ? 0 : 0x100) | 0x40000000);
   property("SearchItem.Command", "short", command);
   property("SearchItem.AlgorithmType", "short", 0);
@@ -47,19 +49,23 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
   return QJsonDocument(args).toJson(QJsonDocument::Compact);
 }
 inline QByteArray literalSearchArguments(const QString &text, bool backward,
-                                         bool matchCase) {
-  return literalSearchArgumentsForCommand(text, backward, matchCase, 0);
+                                         bool matchCase,
+                                         bool wholeWords = false) {
+  return literalSearchArgumentsForCommand(text, backward, matchCase, 0,
+                                          wholeWords);
 }
 inline QByteArray literalFindAllArguments(const QString &text,
-                                          bool matchCase) {
+                                          bool matchCase,
+                                          bool wholeWords = false) {
   // Writer 25.8 SvxSearchCmd::FIND_ALL is command 1. Find All always searches
   // the complete document and therefore has no backward variant.
-  return literalSearchArgumentsForCommand(text, false, matchCase, 1);
+  return literalSearchArgumentsForCommand(text, false, matchCase, 1,
+                                          wholeWords);
 }
 inline QByteArray literalReplacementArguments(const QString &text,
                                               const QString &replacement,
                                               bool backward, bool matchCase,
-                                              int command) {
+                                              int command, bool wholeWords) {
   if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
     return {};
   // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
@@ -74,7 +80,7 @@ inline QByteArray literalReplacementArguments(const QString &text,
   property("SearchItem.ReplaceString", "string", replacement);
   property("SearchItem.CellType", "short", 1);
   property("SearchItem.Backward", "boolean", backward);
-  property("SearchItem.SearchFlags", "long", 0);
+  property("SearchItem.SearchFlags", "long", wholeWords ? 0x10 : 0);
   property("SearchItem.TransliterateFlags", "long",
            (matchCase ? 0 : 0x100) | 0x40000000);
   property("SearchItem.Command", "short", command);
@@ -86,13 +92,17 @@ inline QByteArray literalReplacementArguments(const QString &text,
 }
 inline QByteArray literalReplaceArguments(const QString &text,
                                           const QString &replacement,
-                                          bool backward, bool matchCase) {
-  return literalReplacementArguments(text, replacement, backward, matchCase, 2);
+                                          bool backward, bool matchCase,
+                                          bool wholeWords = false) {
+  return literalReplacementArguments(text, replacement, backward, matchCase, 2,
+                                     wholeWords);
 }
 inline QByteArray literalReplaceAllArguments(const QString &text,
                                              const QString &replacement,
-                                             bool matchCase) {
-  return literalReplacementArguments(text, replacement, false, matchCase, 3);
+                                             bool matchCase,
+                                             bool wholeWords = false) {
+  return literalReplacementArguments(text, replacement, false, matchCase, 3,
+                                     wholeWords);
 }
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};

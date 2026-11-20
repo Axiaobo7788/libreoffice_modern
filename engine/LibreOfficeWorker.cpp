@@ -8935,7 +8935,7 @@ void LibreOfficeWorker::finishPageNavigation(const QString &error) {
   emit pageNavigationResult(m_epoch, ticket, page, m_physicalPages,
                             error.isEmpty() ? caret : QRectF(), error.isEmpty() ? extent : QRectF(), error);
 }
-void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket) {
+void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords) {
   if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
       m_searchTicket || m_searchBlocked || m_literalReplaceIntent ||
       m_pageTicket || m_composing || m_nonTextContext) {
@@ -8949,11 +8949,11 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext();
-  const auto arguments = literalSearchArguments(text, backward, matchCase);
+  const auto arguments = literalSearchArguments(text, backward, matchCase, wholeWords);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
 void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
-                                       quint64 epoch, quint64 ticket) {
+                                       quint64 epoch, quint64 ticket, bool wholeWords) {
   if (!m_document || epoch != m_epoch || !ticket ||
       !validLiteralSearch(text) || m_searchTicket || m_searchBlocked ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
@@ -8974,7 +8974,7 @@ void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext();
-  const auto arguments = literalFindAllArguments(text, matchCase);
+  const auto arguments = literalFindAllArguments(text, matchCase, wholeWords);
   m_document->pClass->postUnoCommand(
       m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
@@ -9115,7 +9115,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
     const QString &expectedSelection, quint64 epoch, quint64 intent,
-    quint64 matchTicket) {
+    quint64 matchTicket, bool wholeWords) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent,
                        "Literal replacement rejected before mutation");
@@ -9138,7 +9138,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
   const auto arguments =
-      literalReplaceArguments(text, replacement, backward, matchCase);
+      literalReplaceArguments(text, replacement, backward, matchCase, wholeWords);
   if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
     reject("Literal replacement could not establish native history state");
     return;
@@ -9165,7 +9165,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
 void LibreOfficeWorker::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
-    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation");
@@ -9187,7 +9187,7 @@ void LibreOfficeWorker::replaceAllLiteral(
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
   const auto arguments =
-      literalReplaceAllArguments(text, replacement, matchCase);
+      literalReplaceAllArguments(text, replacement, matchCase, wholeWords);
   if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
     reject("Replace All could not establish native history state");
     return;

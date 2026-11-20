@@ -2929,7 +2929,22 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>lm::LibreOfficeEngine</name>
+    <message>
+        <source>The active helper does not support whole-word search</source>
+        <translation>当前文档辅助进程不支持全字查找</translation>
+    </message>
+    <message>
+        <source>The active helper does not support whole-word replacement</source>
+        <translation>当前文档辅助进程不支持全字替换</translation>
+    </message>
+</context>
+<context>
     <name>LmReplaceDialog</name>
+    <message>
+        <source>Whole words only</source>
+        <translation>全字匹配</translation>
+    </message>
     <message numerus="yes">
         <location filename="../qml/components/LmReplaceDialog.qml" line="148"/>
         <source>%n matches selected</source>

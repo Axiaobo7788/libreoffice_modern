@@ -153,19 +153,19 @@ public:
   void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
                            quint64 ticket);
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
-  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket);
+  void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords = false);
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
-                      quint64 ticket);
+                      quint64 ticket, bool wholeWords = false);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
-                             quint64 matchTicket);
+                             quint64 matchTicket, bool wholeWords = false);
   void replaceAllLiteral(const QString &text, const QString &replacement,
                          bool matchCase, const QString &expectedText,
                          int cursor, int anchor, quint64 contextGeneration,
-                         quint64 epoch, quint64 intent);
+                         quint64 epoch, quint64 intent, bool wholeWords = false);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent, bool heading = false,
                    bool dontSplit = false);
@@ -304,6 +304,7 @@ signals:
               QString styleCatalogueError, QStringList characterStyles,
               QString characterStyleCatalogueError,
               bool dictionaryAvailable);
+  void wholeWordSearchCapability(quint64 epoch, bool supported);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -565,6 +566,7 @@ private:
   EngineChannel *m_channel = nullptr;
   QList<QPair<Message, QVariantMap>> m_pending;
   quint64 m_epoch = 0;
+  quint64 m_wholeWordSearchEpoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;
   bool m_shutdownInProgress = false;
   std::unique_ptr<QTemporaryDir> m_profile;
