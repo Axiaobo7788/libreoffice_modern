@@ -18,15 +18,16 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 CURRENT_CHECKPOINT_SOURCE: `8356d4d03a3d5df09a5e89e90d2bf50f7319df01`
 REMAINDER_AUDIT_SOURCE: `8356d4d03a3d5df09a5e89e90d2bf50f7319df01`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG v1 VERIFIED. JPEG replacement and selected-image Frame controls in local qualification.`
-NEXT_READY: `Qualify local JPEG replacement and Frame controls on the exact source. Continue the selected-image context menu using the official graphic popup and guarded existing actions. Direct right-click selection needs its own native acknowledgement.`
-VALIDATION_STATUS: `本地 JPEG 替换 2985b80 的注册 CTest 36/37。Design Lab 含既有 Save As 和历史间歇性 Quick Styles 失败。8356d4d 正在运行完整注册门禁，私有生产 Frame 实测、DesignSafety DPR1 16/16、DPR2 4/4、Design Lab DPR2 9/9、Shared Core 11/11 已记录。保留 Qt 测试销毁警告。native Fcitx NOT RUN。`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, JPEG replacement and initial Frame controls machine-verified. Selected-image context menu in bounded validation.`
+NEXT_READY: `Verify the selected-image context menu with real pointer and keyboard, existing Replace/Caption and saved ODF. Include shortcut modifier and captured graphic identity guards. Resolve the first right-click on an unselected image separately.`
+VALIDATION_STATUS: `8356d4d 完整注册 36/37，唯一失败为已知 Save As 文件选择器。Writer 159/159，DPR1 Design Lab 225 PASS、962 张图，独立全屏 PASS。DPR2 图片与 Quick Styles 9/9，DesignSafety 两档 16/16、4/4，Shared Core 11/11。保留历史 Qt 测试销毁警告和上一源码的偶发 Quick Styles 失败。native Fcitx NOT RUN。`
 CI_SOURCE: `43ba6b98339952a34eff01996a53eb39bf74b636`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`9d18085a37c84a023627a3bf690cbdbfccb3e5a9`
+最新验证应用 source：`8356d4d03a3d5df09a5e89e90d2bf50f7319df01`
 
-最新验证记录：`.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包上一完整验证保留在
+最新验证记录：`.local/classic-selected-image-toolbar-preflight/exact-8356d4d/verification.json`。
+JPEG 插入上一完整验证保留在 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包保留在
 `.local/classic-style-pack-foundation/verification.json`。起始工作区闭环保留在
 `.local/styles-splitter-content/last-close-ready-work/verification.json`。
 前一强门禁 `.local/styles-splitter-content/close-keyboard-strong-85737e5/verification.json` 保留 36/37、
@@ -82,16 +83,18 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
   导航偏一格和首轮生产 AT-SPI 角色误判保留。注册顺序下的图片锚定、插入与替换全部通过。
 - 本地 `2985b80` 通过真实 `Format > Image > Replace Image`、保存、撤销、重做与移动原图后重开。
-  图片 API 4/4，Writer 159/159。完整门禁中 Design Lab 同时录得既有 Save As 和历史 Quick Styles 偶发失败，远端发布暂缓。
+  图片 API 4/4，Writer 159/159。该次门禁中 Design Lab 同时录得既有 Save As 和历史 Quick Styles 偶发失败。
   `.local/classic-jpeg-replace-preflight/exact-2985b80/partial-validation.json` 保留原始结果和同源码独立键盘实测。
 - 本地 `8356d4d` 让选中图片时原文字格式行切换到 Frame 的锚点与六项环绕。私有生产窗使用真实鼠标，
   保存后的 ODF 确认 Through，撤销后恢复原环绕，Escape 后恢复文字范围。证据在
-  `.local/classic-selected-image-toolbar-preflight/exact-8356d4d/focused-evidence.json`。完整门禁仍在运行。
+  `.local/classic-selected-image-toolbar-preflight/exact-8356d4d/verification.json`。当前完整门禁复核 Quick Styles 通过。
   测试销毁期异步委托警告与两次 test-only 修复未消除警告的日志均保留。
 - 图片右击会显示文字菜单。隔离生产前后和固定版 Writer 证实原版可直接找到 Replace 和 Insert Caption。
   使用正确 VCL 按钮值后，Core 对首击报告图片选区和菜单，再点同一张图只报告菜单。下一小步先实现已选中图片的右键和
   键盘入口，复用已验证的命令和图片身份。`.local/classic-selected-image-context-preflight/verification.json` 保留原生回调与
   探针退出失败的证据。完整图片右键、Image 工具栏和最终视觉验收继续 PARTIAL。
+- Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
+  其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
   Sidebar 和状态栏结构。Auto 在未知桌面使用 Qt Generic。Styles 与 Reference 测试各自准备 editor fixture。
   起始页首次使用时加载，之后保留同一个实例，隐藏时禁用输入并退出焦点和无障碍导航。无文档的 Styles 入口显示为禁用。

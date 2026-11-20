@@ -1731,7 +1731,23 @@ ACCEPT WITH CONDITIONS, full Classic/Writer PARTIAL.
 DPR1 注册 Design Lab 含 **962 PNG**；DPR2 图片专项 **8/8**、
 **25 PNG**，两次 Qt 报告均无 QML engine warnings。原始 teardown warning、额外逆序 DPR1
 锚定偏一格和生产观察器的首次 dialog 角色误判均保留。Shared Core **11/11**，Writer **159/159**。
-证据见 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。当前选中图片替换仍接收 PNG，其他图像格式、链接图片与 Human 视觉验收留待后续。
+证据见 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。该插图检查点的选中图片替换仍只接收 PNG。后续 JPEG 替换见下一节，链接图片、其他图像格式与 Human 视觉验收继续待定。
+
+### Classic 选中图片的替换和 Frame 工具栏（2026-11-20）
+
+`2985b80` 将 JPEG 接到原 `Format > Image > Replace Image`。PNG 与 JPEG 使用同一精确图片 ID、epoch、generation、
+输入检查和 helper 私有快照。真实生产完成替换、保存、撤销、重做，移走替换源文件后重开仍显示嵌入图像。
+独立 ODF 检查验证原图框、锚点、正文、尺寸和 JPEG 字节。完整相邻检查保留扩展名错配、只读与 helper 重启。
+
+`8356d4d` 选图后在原文字格式行显示 Frame 的 Anchor Menu 和六项环绕。控件顺序和 Colibre 图标沿用
+[固定版 Frame 配置](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/toolbar/frameobjectbar.xml)。
+受控文档实测鼠标选择 Through、保存、撤销、恢复原环绕与退出图像选区。两档 DPR 覆盖锚点键盘入口、可访问名称和英中切换。
+工具栏对齐仍为局部，剩余 Frame 组、独立 Image 工具栏和环绕 checked state 待有足够证据闭合。
+
+本源码完整注册 CTest 36/37，唯一失败为已知 Save As，Writer 159/159，Shared Core 11/11。
+DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG。保留前一源码 Quick Styles 缺失请求和 Qt 测试
+销毁期异步委托警告。正式 Frame 走查正常退出。证据在 `.local/classic-selected-image-toolbar-preflight/exact-8356d4d/verification.json`。
+完整 Classic、Writer 和图片管理继续 PARTIAL，native Fcitx NOT RUN。
 
 ## Bounded Table workflow — 2026-10-13
 
