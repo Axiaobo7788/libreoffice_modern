@@ -49,6 +49,16 @@ private slots:
     const auto cancelled = state.begin("image-two", 3);
     state.clear();
     QVERIFY(!state.consume(cancelled, "image-two", 3));
+
+    using Action = lm::ImageClipboardState::Action;
+    const auto copy = state.begin("image-two", 4);
+    const auto cut = state.begin("image-two", 4, Action::Cut);
+    QVERIFY(cut && cut != copy);
+    QCOMPARE(state.begin("image-two", 4, Action::Cut), 0u);
+    QVERIFY(!state.consume(copy, "image-two", 4));
+    const auto action = state.consume(cut, "image-two", 4);
+    QVERIFY(action && *action == Action::Cut);
+    QVERIFY(!state.consume(cut, "image-two", 4));
   }
 
   void undoRedoHistoryContract() {

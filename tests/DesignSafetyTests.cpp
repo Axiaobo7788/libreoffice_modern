@@ -1124,6 +1124,18 @@ private slots:
     QCOMPARE(session->undoHistory(), historyBeforeCopy);
     QCOMPARE(session->redoHistory(), redoBeforeCopy);
     QCOMPARE(session->graphicSelectionId(), selection);
+    if (QGuiApplication::platformName() == QStringLiteral("offscreen")) {
+      // Offscreen stores local MIME data without an OS clipboard owner.
+      // A candidate image must survive Ctrl+X when publication is unconfirmed.
+      QVERIFY(!clipboard->ownsClipboard());
+      QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+      QTRY_COMPARE(session->error(), QString(
+          "The image was not cut because the clipboard or image selection changed."));
+      QCOMPARE(session->graphicSelectionId(), selection);
+      QCOMPARE(session->dirty(), dirtyBeforeCopy);
+      QCOMPARE(session->undoHistory(), historyBeforeCopy);
+      QCOMPARE(session->redoHistory(), redoBeforeCopy);
+    }
     QTest::keyPress(window, Qt::Key_Shift, Qt::ShiftModifier);
     QCOMPARE(session->graphicSelectionId(), selection);
     QCOMPARE(session->graphicSelectionGeneration(), generation);

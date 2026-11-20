@@ -7076,6 +7076,22 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Wait for Page columns to finish before saving</source>
         <translation>请等待页面分栏完成后再保存</translation>
     </message>
+    <message>
+        <source>The image was not cut because it could not be copied.</source>
+        <translation>无法复制图片，未执行剪切。</translation>
+    </message>
+    <message>
+        <source>The image was not cut because the clipboard or image selection changed.</source>
+        <translation>剪贴板或图片选区已变更，未执行剪切。</translation>
+    </message>
+    <message>
+        <source>Writer could not confirm the image cut. Unsaved changes are still protected.</source>
+        <translation>Writer 无法确认图片剪切结果。未保存的更改仍受保护。</translation>
+    </message>
+    <message>
+        <source>The image was copied. The current selection could not be cut.</source>
+        <translation>图片已复制，无法剪切当前选区。</translation>
+    </message>
 </context>
 <context>
     <name>lm::RecentDocuments</name>

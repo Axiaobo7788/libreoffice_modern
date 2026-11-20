@@ -1183,9 +1183,12 @@ Rectangle {
             && context.epoch === documentSession.documentEpoch
             && context.id === documentSession.graphicSelectionId
             && context.generation === documentSession.graphicSelectionGeneration
-            && (!entry || entry.uno !== ".uno:Copy" || documentSession.imageCopyAvailable)
+            && (!entry || (entry.uno !== ".uno:Copy" && entry.uno !== ".uno:Cut")
+                || documentSession.imageCopyAvailable)
     }
     function imageContextEntryLabel(entry) {
+        if (entry.uno === ".uno:Cut")
+            return qsTranslate("CommandLabels", "Cut")
         if (entry.uno === ".uno:Copy")
             return qsTranslate("CommandLabels", "Copy")
         if (entry.uno === ".uno:ChangePicture")
@@ -1199,7 +1202,7 @@ Rectangle {
         for (const source of entries) {
             const item = resolveEntry(source)
             const wrap = item.registryId.startsWith("writer.imageWrap")
-            if (item.uno === ".uno:Copy"
+            if (item.uno === ".uno:Cut" || item.uno === ".uno:Copy"
                     || item.uno === ".uno:AnchorMenu"
                     || item.uno === ".uno:ChangePicture"
                     || item.uno === ".uno:InsertCaptionDialog" || wrap || item.separator)

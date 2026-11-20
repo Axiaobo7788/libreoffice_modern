@@ -197,6 +197,8 @@ enum class Message : quint16 {
   PointerMenuResult,
   CopyImage,
   ImageClipboardReady,
+  CutImage,
+  ImageCutResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

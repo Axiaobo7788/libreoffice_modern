@@ -12384,6 +12384,32 @@ void LibreOfficeWorker::copyImage(const QString &id, quint64 generation,
     png = copyNativeImagePng(document);
   emit imageClipboardReady(epoch, ticket, png);
 }
+void LibreOfficeWorker::cutImage(const QString &id, quint64 generation,
+                                 quint64 epoch, quint64 intent) {
+  if (!intent)
+    return;
+  auto *document = m_document.get();
+  if (epoch != m_epoch || !document || m_documentReadOnly || !m_imageViewWritable ||
+      m_formulaObjectEditorActive || m_composing || m_bookmarkState->navigationTicket ||
+      m_insertGraphicSnapshot || m_imageReplacementIntent ||
+      !m_graphicSelectionKnown || !m_graphicSelectionActive || id.isEmpty() ||
+      id != m_writerGraphicId || !generation || generation != m_graphicGeneration) {
+    emit imageCutResult(epoch, intent, false, false);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  if (undoBefore < 0 || historyCount(true) < 0) {
+    emit imageCutResult(epoch, intent, false, false);
+    return;
+  }
+  invalidateGraphicContext();
+  document->pClass->postUnoCommand(document, ".uno:Cut", nullptr, true);
+  // The pinned Writer core completes its Cut undo action before returning.
+  // Selection and the UNO result notification may still be queued at this point.
+  const bool confirmed = historyCount(false) == undoBefore + 1 && historyCount(true) == 0;
+  emit imageCutResult(epoch, intent, confirmed, !confirmed);
+  scheduleUndoRedoHistoryRefresh();
+}
 void LibreOfficeWorker::save(const QString &path, quint64 request) {
   if (auto *d = m_document.get()) {
     const bool ok = d->pClass->saveAs(

@@ -5639,18 +5639,66 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           });
   connect(m_engine, &LibreOfficeEngine::imageClipboardReady, this,
           [this](quint64 epoch, quint64 ticket, const QByteArray &png) {
-            if (epoch != m_epoch ||
-                !m_imageClipboardState.consume(ticket, m_writerGraphicId, m_graphicGeneration) ||
-                !imageCopyAvailable())
+            if (epoch != m_epoch)
               return;
+            const auto id = m_writerGraphicId;
+            const auto generation = m_graphicGeneration;
+            const auto action = m_imageClipboardState.consume(ticket, id, generation);
+            if (!action || !imageCopyAvailable())
+              return;
+            const bool cut = *action == ImageClipboardState::Action::Cut;
             if (png.isEmpty() || png.size() > imageClipboardPngLimit) {
-              m_error = tr("The selected image could not be copied.");
+              m_error = cut ? tr("The image was not cut because it could not be copied.")
+                            : tr("The selected image could not be copied.");
               emit changed();
               return;
             }
             auto *mime = new QMimeData;
             mime->setData("image/png", png);
-            QGuiApplication::clipboard()->setMimeData(mime);
+            auto *clipboard = QGuiApplication::clipboard();
+            clipboard->setMimeData(mime);
+            if (!cut || epoch != m_epoch)
+              return;
+            const bool published = clipboard->mimeData() == mime && clipboard->ownsClipboard();
+            if (epoch != m_epoch)
+              return;
+            if (!published || generation != m_graphicGeneration ||
+                id != m_writerGraphicId || !imageCopyAvailable()) {
+              m_error = tr("The image was not cut because the clipboard or image selection changed.");
+              emit changed();
+              return;
+            }
+            invalidateFindMatch();
+            invalidateBookmarkNavigationSelection();
+            invalidateGraphicContext();
+            const auto intent = markEdited();
+            if (epoch == m_epoch)
+              QMetaObject::invokeMethod(m_engine, [this, id, generation, epoch, intent] {
+                m_engine->cutImage(id, generation, epoch, intent);
+              });
+          });
+  connect(m_engine, &LibreOfficeEngine::imageCutResult, this,
+          [this](quint64 epoch, quint64 intent, bool cut, bool unconfirmed) {
+            if (epoch != m_epoch || !intent || !m_unconfirmedEdits.contains(intent))
+              return;
+            if (unconfirmed) {
+              m_error = tr("Writer could not confirm the image cut. Unsaved changes are still protected.");
+            } else {
+              m_unconfirmedEdits.remove(intent);
+              if (cut) {
+                m_validatedHistoryBoundary = true;
+                m_error.clear();
+              } else {
+                m_error = tr("The image was copied. The current selection could not be cut.");
+                m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
+                m_dirtyReason = m_error;
+                if (m_unconfirmedEdits.isEmpty())
+                  m_visualEditPending = false;
+                if (!savePending())
+                  m_lifecycle = m_dirty ? Editing : DocumentOpen;
+              }
+            }
+            emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::saved, this,
           [this](quint64 e, quint64 request, bool ok) {
@@ -8046,7 +8094,7 @@ bool DocumentSession::imageCopyAvailable() const {
 void DocumentSession::copy(bool cut) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
-  if (!cut && !m_writerGraphicId.isEmpty()) {
+  if (!m_writerGraphicId.isEmpty() || (cut && m_graphicSelectionActive)) {
     if (!imageCopyAvailable())
       return;
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this,
@@ -8054,7 +8102,8 @@ void DocumentSession::copy(bool cut) {
     const auto epoch = m_epoch;
     const auto id = m_writerGraphicId;
     const auto generation = m_graphicGeneration;
-    const auto ticket = m_imageClipboardState.begin(id, generation);
+    const auto action = cut ? ImageClipboardState::Action::Cut : ImageClipboardState::Action::Copy;
+    const auto ticket = m_imageClipboardState.begin(id, generation, action);
     if (!ticket)
       return;
     if (m_error == tr("The selected image could not be copied.")) {
