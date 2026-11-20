@@ -1084,6 +1084,17 @@ private slots:
     auto *characterHeader = findItem("classicSidebarCharacterHeader");
     auto *paragraphHeader = findItem("classicSidebarParagraphHeader");
     QVERIFY(sidebar && characterHeader && paragraphHeader);
+    auto *characterOptions = findItem("classicSidebar-moreOptions-writer.characterDialog");
+    auto *paragraphOptions = findItem("classicSidebar-moreOptions-writer.paragraphDialog");
+    QVERIFY(characterOptions && paragraphOptions);
+    QTRY_VERIFY(characterOptions->isVisible() && characterOptions->isEnabled() &&
+                paragraphOptions->isVisible() && !paragraphOptions->isEnabled());
+    auto *characterOptionsAccessible = QAccessible::queryAccessibleInterface(characterOptions);
+    auto *paragraphOptionsAccessible = QAccessible::queryAccessibleInterface(paragraphOptions);
+    QVERIFY(characterOptionsAccessible && paragraphOptionsAccessible);
+    QCOMPARE(characterOptionsAccessible->text(QAccessible::Name), QString("More Options"));
+    QCOMPARE(characterOptionsAccessible->text(QAccessible::Description), QString("Character"));
+    QCOMPARE(paragraphOptionsAccessible->text(QAccessible::Description), QString("Paragraph"));
     const auto assertInsideSidebar = [&](QQuickItem *item) {
       QVERIFY(item->mapToScene(QPointF()).x() >=
               sidebar->mapToScene(QPointF()).x());
@@ -1117,6 +1128,16 @@ private slots:
             assertInsideSidebar(item);
           }
           QVERIFY(characterHeader->isVisible() && paragraphHeader->isVisible());
+          QCOMPARE(characterOptions->isVisible(), skin == 0);
+          QCOMPARE(paragraphOptions->isVisible(), skin == 0);
+          if (skin == 0) {
+            assertInsideSidebar(characterOptions);
+            assertInsideSidebar(paragraphOptions);
+            const auto *icon = characterOptions->findChild<QQuickItem *>("buttonIcon");
+            QVERIFY(icon && icon->property("source").toUrl().path()
+                                .endsWith(dark ? "/dark/sidebar-more-options.png"
+                                               : "/light/sidebar-more-options.png"));
+          }
           QVERIFY(findItem("classicSidebar-writer.bold")
                       ->property("iconSource").toString()
                       .endsWith(dark ? "/dark/bold.svg"
@@ -1131,6 +1152,8 @@ private slots:
                  QString::fromUtf8("字符"));
     QTRY_COMPARE(paragraphHeader->property("title").toString(),
                  QString::fromUtf8("段落"));
+    QTRY_COMPARE(characterOptionsAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("更多选项"));
     QTRY_COMPARE(spacingLabel->property("text").toString(),
                  QString::fromUtf8("间距"));
     QTRY_COMPARE(indentLabel->property("text").toString(),
@@ -1289,7 +1312,8 @@ private slots:
                        clearDirectFormatting, increaseFontSize,
                        decreaseFontSize, center, bullets, directionLtr,
                        directionRtl, spacingIncrease, spacingDecrease,
-                       indentIncrease, indentDecrease}) {
+                       indentIncrease, indentDecrease, characterOptions,
+                       paragraphOptions}) {
       QTRY_VERIFY(!item->isEnabled());
       auto *accessible = QAccessible::queryAccessibleInterface(item);
       QVERIFY(accessible && accessible->state().disabled);
@@ -1303,6 +1327,82 @@ private slots:
     QCOMPARE(dispatched.size(), dispatchCount);
     QVERIFY(!session->dirty());
     capture("classic-properties-sidebar-readonly");
+  }
+  void classicPropertiesDialogLaunchers() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("inspectorOpen", false);
+    const auto owned = temporary.path() + "/Properties Dialog Launchers.odt";
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    QVERIFY(QFile::copy(fixtureDir.filePath("blank validation.odt"), owned));
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-properties-dialog-launchers-failure");
+      session->close(true);
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      window->resize(1280, 800);
+    });
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *properties = findItem("classicSidebarRail-PropertyDeck");
+    QVERIFY(document && properties && properties->isEnabled());
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    for (char ch : QByteArray("Sidebar formatting"))
+      QTest::keyClick(window, ch);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
+    pressRenderedButton(properties);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *characterOptions = findItem("classicSidebar-moreOptions-writer.characterDialog");
+    auto *paragraphOptions = findItem("classicSidebar-moreOptions-writer.paragraphDialog");
+    QVERIFY(characterOptions && paragraphOptions);
+    QTRY_VERIFY(characterOptions->isVisible() && characterOptions->isEnabled() &&
+                paragraphOptions->isVisible() && !paragraphOptions->isEnabled());
+    const auto formattingEpoch = session->documentEpoch();
+    const auto formattingUndo = session->undoHistory();
+    const auto formattingRedo = session->redoHistory();
+    const auto formattingDirty = session->dirty();
+    auto *characterDialog = window->findChild<QObject *>("characterFormatDialog");
+    auto *paragraphDialog = window->findChild<QObject *>("paragraphIndentDialog");
+    QVERIFY(characterDialog && paragraphDialog);
+    pressRenderedButton(characterOptions);
+    QTRY_VERIFY_WITH_TIMEOUT(characterDialog->property("visible").toBool() &&
+                             characterDialog->property("preparationTicket").toULongLong() > 0,
+                             10000);
+    capture("classic-properties-character-options");
+    pressRenderedButton(findItem("characterFormatCancel"));
+    QTRY_VERIFY(!characterDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    // The Paragraph dialog's bounded native contract requires a collapsed
+    // caret. A selected paragraph remains valid for the Character dialog.
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_VERIFY(paragraphOptions->isEnabled());
+    paragraphOptions->forceActiveFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(paragraphOptions->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY_WITH_TIMEOUT(paragraphDialog->property("visible").toBool() &&
+                             paragraphDialog->property("preparationTicket").toULongLong() > 0,
+                             10000);
+    capture("classic-properties-paragraph-options");
+    pressRenderedButton(findItem("paragraphIndentCancel"));
+    QTRY_VERIFY(!paragraphDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(session->documentEpoch(), formattingEpoch);
+    QCOMPARE(session->undoHistory(), formattingUndo);
+    QCOMPARE(session->redoHistory(), formattingRedo);
+    QCOMPARE(session->dirty(), formattingDirty);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(session->textSelectionValid());
   }
   void classicStylesMenuEntry_data() {
     QTest::addColumn<bool>("keyboard");

@@ -78,7 +78,11 @@ Rectangle {
     }
 
     component PropertySectionHeader: Rectangle {
+        id: section
         required property string title
+        property string commandId: ""
+        readonly property QtObject optionsCommand: commandId.length
+            ? commandRegistry.get(commandId) : null
         Layout.fillWidth: true
         implicitHeight: 28
         color: LmTheme.elevated
@@ -88,13 +92,35 @@ Rectangle {
         Text {
             anchors.fill: parent
             anchors.leftMargin: LmTheme.spacing
-            anchors.rightMargin: LmTheme.spacing
+            anchors.rightMargin: LmTheme.spacing + (optionsButton.visible ? optionsButton.width : 0)
             text: parent.title
             color: LmTheme.text
             font.pixelSize: LmTheme.smallSize
             font.bold: true
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
+        }
+        LmButton {
+            id: optionsButton
+            objectName: "classicSidebar-moreOptions-" + section.commandId
+            visible: section.optionsCommand !== null && propertiesDeck.classicStylePanel
+            enabled: section.optionsCommand?.enabled ?? false
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.height
+            height: parent.height
+            padding: 0
+            flatWhenIdle: true
+            icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
+                                        + (LmTheme.effectiveDark ? "dark/" : "light/")
+                                        + SidebarData.panelOptionsIcon + ".png")
+            icon.width: 11
+            icon.height: 11
+            Accessible.name: qsTranslate("LibreOfficeSidebar", "More Options")
+            Accessible.description: section.title
+            ToolTip.visible: hovered
+            ToolTip.text: Accessible.name
+            onClicked: commandRegistry.trigger(section.commandId)
         }
     }
 
@@ -248,6 +274,7 @@ Rectangle {
                 }
                 PropertySectionHeader {
                     objectName: "classicSidebarCharacterHeader"
+                    commandId: "writer.characterDialog"
                     //: LibreOffice-originated Sidebar panel title; temporary
                     //: compatibility translation pending upstream-localized metadata.
                     title: qsTranslate("LibreOfficeSidebar", "Character")
@@ -307,6 +334,7 @@ Rectangle {
                 }
                 PropertySectionHeader {
                     objectName: "classicSidebarParagraphHeader"
+                    commandId: "writer.paragraphDialog"
                     title: qsTranslate("LibreOfficeSidebar", "Paragraph")
                 }
                 GridLayout {

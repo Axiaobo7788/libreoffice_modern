@@ -1365,6 +1365,11 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeSidebar</name>
     <message>
+        <source>More Options</source>
+        <translatorcomment>LibreOffice 25.8.3.2 sfx2 messages.po, panel|SFX_STR_SIDEBAR_MORE_OPTIONS.</translatorcomment>
+        <translation>更多选项</translation>
+    </message>
+    <message>
         <source>Style</source>
         <translatorcomment>LibreOffice 25.8.3.2 Office/UI.po, Sidebar.xcu StylesPropertyPanel Title.</translatorcomment>
         <translation>样式</translation>

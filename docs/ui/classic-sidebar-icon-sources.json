@@ -275,5 +275,29 @@
       "asset": "qml/assets/classic/colibre/dark/sidebar-finddeck.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/lc_recsearch.svg"
     }
-  ]
+  ],
+  "panelMoreOptions": {
+    "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/panel.ui",
+    "logicalIconSize": 11,
+    "icons": [
+      {
+        "mode": "light",
+        "pack": "images_colibre.zip",
+        "packSha256": "b17ac9a12f04b2c5c633b7c048068fcc2961f4dcbd2287957dff0c5884fb32af",
+        "requested": "sfx2/res/symphony/morebutton.png",
+        "sha256": "6cd2a802ea0801bc598cd454563eb5fded527aa8d0b43790e5a8e054b73f3921",
+        "asset": "qml/assets/classic/colibre/light/sidebar-more-options.png",
+        "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre/sfx2/res/symphony/morebutton.png"
+      },
+      {
+        "mode": "dark",
+        "pack": "images_colibre_dark.zip",
+        "packSha256": "cc22ef68456fd05a0b4dd5f189830440e8a6ba0d10239147851c814b5a0909de",
+        "requested": "sfx2/res/symphony/morebutton.png",
+        "sha256": "674f29ef842109c5ceaf8d287d2ae972ff2600b9cf0a15aa8efbce5360afb9cb",
+        "asset": "qml/assets/classic/colibre/dark/sidebar-more-options.png",
+        "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark/sfx2/res/symphony/morebutton.png"
+      }
+    ]
+  }
 }

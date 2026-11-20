@@ -69,6 +69,14 @@ class IconTests(unittest.TestCase):
         self.assertEqual(manifest['logicalIconSize'], 18)
         self.assertEqual(len(manifest['icons']), 22)
         sidebar_text = (ROOT / 'qml/ClassicSidebar.js').read_text()
+        options = manifest['panelMoreOptions']
+        self.assertEqual(options['logicalIconSize'], 11)
+        self.assertIn('var panelOptionsIcon = "sidebar-more-options";', sidebar_text)
+        self.assertEqual([item['mode'] for item in options['icons']], ['light', 'dark'])
+        for item in options['icons']:
+            self.assertEqual(item['requested'], 'sfx2/res/symphony/morebutton.png')
+            self.assertEqual(hashlib.sha256((ROOT / item['asset']).read_bytes()).hexdigest(),
+                             item['sha256'])
         decks = json.loads(re.search(r'var decks = (\[.*?\]);',
                                      sidebar_text, re.S)[1])
         self.assertEqual(
