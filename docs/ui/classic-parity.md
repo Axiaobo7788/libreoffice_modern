@@ -3421,7 +3421,8 @@ HTML-only、超限、readonly 与 helper restart 由原生 Formatting 回归覆�
 与[官方简体目录](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/svtools/messages.po#L48-L52)。
 两条私有 Wayland 真实 UI 路径均保存原 PNG 像素、保留原文、撤销后恢复，并且普通 Ctrl+V 仍优先 HTML。
 同源码完整注册 36/37，唯一失败是已知 Save As。证据见 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
-Qt 当前显式位图使用行内锚定，原版使用字符锚定。完整锚定和其它位图格式保持 PARTIAL。
+较早的 `d86f8e1` 位图切片保存为行内锚定。`1d00e2f` 只在显式位图选择时以 helper 私有剪贴板读回和已验证 Writer 默认粘贴接入字符锚定。
+两条真实 Wayland 路径验证等像素、正文、原生 Undo/Redo 和普通 Ctrl+V；独立 ODT 和强门禁记录见 `.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。其它格式与 Source/Help 保持 PARTIAL。
 
 ### Clone Formatting — bounded one-shot v1（2026-10-17）
 

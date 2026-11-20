@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d86f8e1504268749b2a2363997b3e6d087221899`
-REMAINDER_AUDIT_SOURCE: `d86f8e1504268749b2a2363997b3e6d087221899`
+CURRENT_CHECKPOINT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
+REMAINDER_AUDIT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Bounded clipboard Copy/Cut/Paste and explicit Paste Special bitmap choice are machine-verified. Bitmap default-anchor parity remains open.`
-NEXT_READY: `Close only the visible Paste Special Bitmap anchor mismatch. Adopt the verified private PNG clipboard readback plus pinned native Paste default when choosing Bitmap. Retain ordinary Ctrl+V inline semantics, and verify same-caret/epoch, one Undo, saved ODF and readonly guards before any product push.`
-VALIDATION_STATUS: `d86f8e1 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12、38 PNG。真实位图选择 2/2。Native Fcitx NOT RUN。`
-CI_SOURCE: `b4cd9e3fa11a985f08df0e96e1036d92652beaf1`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Bounded PNG clipboard Copy/Cut/Paste and explicit Bitmap selection with the Writer native default anchor are machine-verified.`
+NEXT_READY: `Re-inventory the visible Classic Writer common paths after the bounded image clipboard batch. Start with a controlled formatted body selection containing text and an embedded image, and compare real Edit Copy/Paste results against pinned Writer. Choose implementation only after an observable gap and safe native contract.`
+VALIDATION_STATUS: `1d00e2f 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12。真实位图锚定、撤销与重做 2/2。Native Fcitx NOT RUN。`
+CI_SOURCE: `c221a2799e8bb9b2df7990480b876d5fc65e7f25`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`d86f8e1504268749b2a2363997b3e6d087221899`
+最新验证应用 source：`1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
 
-最新验证记录：`.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
+最新验证记录：`.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
+位图选择的独立验证仍在 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
 图片 Cut 的独立验证仍在 `.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
 PNG Paste 的独立验证仍在 `.local/classic-selected-image-context-preflight/exact-9dea3c5/verification.json`。
 上一图片 Copy 验证仍在 `.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
@@ -116,7 +117,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   保留首轮直接快捷键未出现对话框的记录，随后在确认正文焦点和新剪贴板 offer 后复现旧版缺失位图的基线。
   该切片仍是 `as-char` 行内锚定；固定原版是 `char`。新原生预检验证 setClipboard 后读回精确 PNG，
   不传 `AnchorType` 的 native Paste 以一条 Undo 记录保存 `char`。证据见 `.local/classic-image-paste-special-preflight/native-default-anchor-1A5rUz/verification.json`。
-  下一步仅在位图选择时接入已核验的默认锚定，保留标准粘贴路径。
+  `1d00e2f` 已闭合默认 profile 的锚定差距。纯 PNG、HTML/PNG 两条生产路径各验证实际像素、正文、一次 Undo 和 Redo；普通 Ctrl+V 保留纯 PNG 行内锚定和混合 HTML 优先。DPR1/2 另以独立 ODT 检查验证正常与位图两条路径，覆盖旧 epoch 和只读拒绝。
+  新增 ODT 检查初次在 DPR2 发现段落/光标几何回执顺序差异，失败日志已保存，测试等待二者后通过。只验证了 2 MiB 内的 PNG 且使用过验证的默认 profile。其它格式、Source/Help 和人工视觉验收保持开放。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
