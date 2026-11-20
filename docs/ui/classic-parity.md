@@ -2003,6 +2003,19 @@ toolbar 自行发现入口，将受控 ODT 的 `workflow` Replace All 为 `journ
 Fcitx 服务，也没有使用宿主活动窗口。正则、变音符号、高级查找选项和完整官方 dialog fidelity 继续
 **PARTIAL / DEFERRED**。
 
+### Find and Replace navigation actions — 2026-11-21
+
+官方 Writer 的动作行依次提供 Find All、Find Previous、Find Next、Replace 和 Replace All。
+Qt 现复用已有 typed 搜索入口补齐前两项，窄屏保持同一顺序换行。Find All 反馈真实匹配数，同时清除
+单项替换身份，旧查询的迟到结果不用于新输入；只读可查找，不可替换。成功的单项查找在 helper
+回调返回后先同步原生段落和选区，再发搜索结果，避免同一拼写的不同位置误用旧选择上下文。
+
+源码 `286ec1a` 的相关 Writer 9/9、Design Lab DPR1/2 各 12 个实际用例及 Shared Core 5 项通过。
+固定 runtime 的私有生产窗口使用鼠标操作并用独立 ODT oracle 验证上一匹配替换、保存、撤销及重做。
+前后画面、原失败与恢复证据索引在
+`.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。完整 CTest 和 native Fcitx
+本次未运行。整词匹配已有独立 native 预检，但 Qt 功能仍未实现；完整查找对话框仍 PARTIAL。
+
 ## Bounded literal Find All v1 — 2026-10-20
 
 固定 LibreOffice 25.8.3.2 `SearchItem` enum、Writer search handler 与 manifest-bound runtime 共同证明

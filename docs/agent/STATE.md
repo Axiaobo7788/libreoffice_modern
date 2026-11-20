@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-20**。
+状态日期：**2026-11-21**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
-REMAINDER_AUDIT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
+CURRENT_CHECKPOINT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
+REMAINDER_AUDIT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Character font-size accessibility verified on production AT-SPI. The fresh production remainder has no independent high-value implementation with a proven contract.`
-NEXT_READY: `No independent high-value READY implementation in the refreshed Classic queue. Reopen Save As, Print, direct Paragraph values or document-wide formatting when the recorded native or Human condition changes.`
-VALIDATION_STATUS: `注册 CTest 同命令分组 35/36，唯一失败为已知 Save As。Writer 160 用例全通过，DPR1 227 通过、967 PNG，DPR2 8/8，Shared Core 11/11。Native Fcitx NOT RUN。`
-CI_SOURCE: `7e60278b19a6383d42ec215d2bc597bd94d06ae1`
+CURRENT_PRODUCT_BATCH: `Classic 查找与替换修复：对话框内向前／向后定位和全选匹配，以及从查找进入替换与保存`
+NEXT_READY: `修复实际替换后焦点留在快速查找栏时 Ctrl+S 无法保存；复用现有受保护 Save 路径。随后复核整词匹配的实际入口与契约。`
+VALIDATION_STATUS: `查找相关 Writer 用例 9/9，DPR1/2 各 12 个相关用例通过，Shared Core 5 项实际用例通过，私有生产窗口及独立 ODT oracle 通过。完整 CTest 与 Native Fcitx NOT RUN。`
+CI_SOURCE: `ff932ddc16d344e612945698e9d40124098f92f8`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`92344e207ee7a671dc36dc5a21b1d9f253f1333f`
+最新验证应用 source：`286ec1a20fecdb3983904c86f09df64fa9f72bcb`
 
-最新验证记录：`.local/classic-properties-options-ilCpCV/custom-size-repair/size-a11y-candidate/exact-92344e2/verification.json`。
+最新验证记录：`.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。
+上一完整门禁记录：`.local/classic-properties-options-ilCpCV/custom-size-repair/size-a11y-candidate/exact-92344e2/verification.json`。
 关闭、侧栏、重开焦点和自定义字号的前一验证在 `.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。
 上一完整应用验证保留在 `.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
 混合选区复制的同源码生产对照见 `.local/classic-image-paste-special-preflight/mixed-selection-mxoFaz/verification.json`。
@@ -86,6 +87,14 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
+  同一拼写出现在多个位置时，成功单匹配先同步原生选区才能交给替换。私有生产 Writer 的真实操作和
+  ODT 解析证明从上一匹配替换、保存、撤销保存、重做保存精确命中文档位置。
+- 该流程另发现关闭对话框后，快速查找栏焦点下 Ctrl+S 未保存；工具栏保存同一文档通过。
+  这是当前优先修复项。官方整词匹配可见；固定 Core 预检已区分整词与子串（2 对 5），并验证
+  当前替换、后续匹配与撤销。Qt 参数、焦点、重复请求和交接尚未实现。
+  原始日志在 `.local/classic-search-dialog-h1jvfdnu/`。
+
 - 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。11 个菜单、
   两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点均已观察。图片路径退出优先队列。
 - Window > Close Window 复用原保存保护并回到 Writer 起始区。Properties 的 Character／Paragraph 打开原格式对话框。
@@ -98,8 +107,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   Edit Hyperlink 与脚注设置预检发现原生 Undo 丢失原 URL 或不能在一次操作内恢复设置，继续停放。
   12 pt 与 18.5 pt 的实际 Character 控件现通过可访问描述提供真实当前值，保留原控件名称。
 - 最新生产 Classic 可见面复核了 11 个菜单、双工具栏、Properties、状态栏、标尺、正文、上下文、
-  Open／Find 替换及键盘路径。Window > Close Window 在可写文档已启用。最新 app 截图和独立候选表见
-  `.local/classic-remainder-verified-a6pVec/verification.json`。现有高价值路径的安全下一步依赖下列明确的 RESUME WHEN。
+  Open／Find 替换及键盘路径。Window > Close Window 在可写文档已启用。当时的 app 截图和独立候选表见
+  `.local/classic-remainder-verified-a6pVec/verification.json`。该轮观察只覆盖所列菜单情境，已由上方的实际查找与保存工作流补充。
 - Format > Comments 的原生四页变体在同字体批注的同页与跨页测试中，一次 Undo 可恢复。混合字号实测中，
   选 Bold 会同时把第二条 18.5 pt 斜体改为 12 pt 正常字形。这条负证据把原样式单项候选降为 PARKED。
   Tools > Line Numbering 的一次 OK 也记录两条历史，第一次 Undo 后 ODF 仍开启行号。
