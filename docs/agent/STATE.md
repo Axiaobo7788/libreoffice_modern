@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `46e957d7c97a78913301087e032e4b4495ca79da`
-REMAINDER_AUDIT_SOURCE: `46e957d7c97a78913301087e032e4b4495ca79da`
+CURRENT_CHECKPOINT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
+REMAINDER_AUDIT_SOURCE: `92344e207ee7a671dc36dc5a21b1d9f253f1333f`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Window Close and Properties formatting dialogs. Protected closing, repeated dialog keyboard focus and retaining a current custom font size are verified.`
-NEXT_READY: `Expose the real displayed Character font-size value via accessible description. Private AT-SPI reads found neither Value nor Text on the actual 12 pt and 18.5 pt controls. A bounded candidate and negative evidence are ready.`
-VALIDATION_STATUS: `本源码 CTest 合计 35/36，含原 Save As 同指纹。长命令 SIGTERM 后有界续跑。Writer 另分组覆盖全部 160 用例，无失败或跳过。DPR1 227 通过、967 PNG，DPR2 8/8，Shared Core 11/11。Native Fcitx NOT RUN。`
-CI_SOURCE: `026da78da080dfb9c3fe7cf7b99d9f5db413979f`
+CURRENT_PRODUCT_BATCH: `Classic Character font-size accessibility verified on actual production AT-SPI. Next batch reuses the native all-comments font-style dialog.`
+NEXT_READY: `Wire a bounded Format > Comments font-style workflow. Native Bold, single Undo/Redo, cancel and two-page ODF are verified. Keep the four-tab variant, comment generation, readonly and confirmed-history boundary distinct from body Character formatting.`
+VALIDATION_STATUS: `注册 CTest 同命令分组 35/36，唯一失败为已知 Save As。Writer 160 用例全通过，DPR1 227 通过、967 PNG，DPR2 8/8，Shared Core 11/11。Native Fcitx NOT RUN。`
+CI_SOURCE: `c955c06ca6fec12f220cf10731b0b975d795c9f4`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`46e957d7c97a78913301087e032e4b4495ca79da`
+最新验证应用 source：`92344e207ee7a671dc36dc5a21b1d9f253f1333f`
 
-最新验证记录：`.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。
+最新验证记录：`.local/classic-properties-options-ilCpCV/custom-size-repair/size-a11y-candidate/exact-92344e2/verification.json`。
+关闭、侧栏、重开焦点和自定义字号的前一验证在 `.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。
 上一完整应用验证保留在 `.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
 混合选区复制的同源码生产对照见 `.local/classic-image-paste-special-preflight/mixed-selection-mxoFaz/verification.json`。
 位图选择的独立验证仍在 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
@@ -95,7 +96,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   最新验证索引。
 - 当前最高限制仍为 Qt Quick Save As 预选、原生 Print/Preview 和依赖真实撤销的常用格式工作流。已有
   Edit Hyperlink 与脚注设置预检发现原生 Undo 丢失原 URL 或不能在一次操作内恢复设置，继续停放。
-  12 pt 与 18.5 pt 的实际 Character 组件均未向 AT-SPI 提供数值，下一小步有现成可复核候选。
+  12 pt 与 18.5 pt 的实际 Character 控件现通过可访问描述提供真实当前值，保留原控件名称。
+- Format > Comments 的四页原生变体已取证。两个不同页的批注可一起 Bold，正文和批注文字不变，
+  一次 Undo 恢复两处，Redo 恢复粗体。取消无编辑。源码解析草案已通过原生快照和三种负输入，
+  待接通 Qt 产品入口并核对只读、批注目录 generation、helper lifecycle 与 readback。
+  证据和草案索引为 `.local/classic-comment-format-Rr8gBo/verification.json`。
 - `9d18085` 在原 Classic 插图工作流同时接收 PNG、JPG、JPEG，并把已检验字节交给现有 native 嵌入动作。
   原生固定 runtime、两个 Qt Test 数据行、生产走查与独立 ODT 内容/图像字节 oracle 通过。早期附加 DPR1 的锚定
   导航偏一格和首轮生产 AT-SPI 角色误判保留。注册顺序下的图片锚定、插入与替换全部通过。
@@ -338,7 +343,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `026da78da080dfb9c3fe7cf7b99d9f5db413979f` |
+| origin/main | `c955c06ca6fec12f220cf10731b0b975d795c9f4` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

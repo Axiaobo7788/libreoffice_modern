@@ -4264,6 +4264,10 @@ Tab 在字段间移动，取消把焦点还给正文。Paragraph 的入口沿用
 `.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。更广的视觉验收继续 REVIEW_DEFERRED。
 [25.8.3.2 原版侧栏组件](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/panel.ui#L62-L79)
 
+Character 字号保留静态可访问名称，并把真实显示值加入可访问描述。12 pt 和 18.5 pt 经私有生产窗口
+AT-SPI 前后对照，旧描述无可读取数值，新描述包含各自当前字号。验证索引
+`.local/classic-properties-options-ilCpCV/custom-size-repair/size-a11y-candidate/exact-92344e2/verification.json`。
+
 ### Format > Image > Compress Image — source/runtime preflight（2026-10-21）
 
 官方 `svx/sdi/svx.sdi` 将 `.uno:CompressGraphic` 定义为零参数、只适用于可写文档的 slot。Writer
