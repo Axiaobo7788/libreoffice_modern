@@ -333,6 +333,8 @@ LmDialog {
                 FormatComboBox {
                     id: fontSize
                     objectName: "characterFormatFontSize"
+                    displayText: currentIndex < 0
+                                 ? (dialog.data.fontSize || "") : currentText
                     enabled: !dialog.waiting && dialog.preparationTicket > 0
                     Accessible.name: qsTr("Font size")
                     Accessible.description: qsTr("Font size reported by Writer")

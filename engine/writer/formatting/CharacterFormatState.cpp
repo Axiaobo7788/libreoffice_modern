@@ -3,6 +3,7 @@
 #include <QChar>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
 
@@ -205,6 +206,27 @@ bool fieldValid(const QVariantMap &data, const char *valueKey,
   return index < 0 ? value.isEmpty() : value == values.at(index);
 }
 
+bool unlistedFontSize(const QString &text, const QStringList &sizes) {
+  static const QRegularExpression pointValue(
+      QStringLiteral(R"(\A([0-9]{1,3}(?:\.[0-9]{1,2})?) pt\z)"));
+  const auto match = pointValue.match(text);
+  if (!match.hasMatch() || sizes.contains(text))
+    return false;
+  bool ok = false;
+  const double points = match.captured(1).toDouble(&ok);
+  return ok && points >= 2.0 && points <= 999.9;
+}
+
+bool fontSizeFieldValid(const QVariantMap &data) {
+  if (fieldValid(data, "fontSize", "fontSizes", "fontSizeIndex", 256))
+    return true;
+  bool indexOk = false;
+  const int index = data.value("fontSizeIndex").toInt(&indexOk);
+  const auto sizes = data.value("fontSizes").toStringList();
+  return indexOk && index == -1 && listValid(sizes, 256) &&
+         unlistedFontSize(data.value("fontSize").toString(), sizes);
+}
+
 QByteArray action(const QString &id, const QString &type,
                   const QString &command, const QString &data) {
   return QJsonDocument(QJsonObject{{"id", id}, {"type", type},
@@ -279,10 +301,15 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
   const int nameIndex = name.isEmpty() ? -1 : names.indexOf(name);
   const int styleIndex = style.isEmpty() ? -1 : selectedIndex(styleBox, styles);
   const int sizeIndex = size.isEmpty() ? -1 : selectedIndex(sizeBox, sizes);
+  const auto selectedSizes = sizeBox.value("selectedEntries");
+  // Writer reports the editable text of a custom size without a selected row.
+  const bool customSize = selectedSizes.isArray() &&
+      selectedSizes.toArray().isEmpty() && unlistedFontSize(size, sizes);
   if (!safeText(name) || !safeText(style) || !safeText(size) ||
       (!name.isEmpty() && nameIndex < 0) ||
       (!style.isEmpty() && (styleIndex < 0 || styles.at(styleIndex) != style)) ||
-      (!size.isEmpty() && (sizeIndex < 0 || sizes.at(sizeIndex) != size)))
+      (!size.isEmpty() && !customSize &&
+       (sizeIndex < 0 || sizes.at(sizeIndex) != size)))
     return fail("LibreOffice returned inconsistent Character Font selections");
 
   QVariantMap result{{"fontName", name},
@@ -464,7 +491,7 @@ bool characterFormatDataValid(const QVariantMap &data) {
     return false;
   return fieldValid(data, "fontName", "fontNames", "fontNameIndex", 4096) &&
          fieldValid(data, "fontStyle", "fontStyles", "fontStyleIndex", 128) &&
-         fieldValid(data, "fontSize", "fontSizes", "fontSizeIndex", 256) &&
+         fontSizeFieldValid(data) &&
          fieldValid(data, "caseEffect", "caseEffects", "caseEffectIndex", 32) &&
          fieldValid(data, "relief", "reliefs", "reliefIndex", 32) &&
          fieldValid(data, "overline", "overlines", "overlineIndex", 64) &&

@@ -9703,9 +9703,12 @@ bool DocumentSession::updateCharacterFormatWithAsianLayout(
                   index < 0 ? QString() : values.at(index));
     return true;
   };
+  const bool preserveNativeSize =
+      fontSizeIndex == -1 && target.value("fontSizeIndex").toInt() == -1;
   if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
       !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
-      !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex) ||
+      (!preserveNativeSize &&
+       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex)) ||
       !setField("caseEffects", "caseEffect", "caseEffectIndex",
                 caseEffectIndex) ||
       !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||

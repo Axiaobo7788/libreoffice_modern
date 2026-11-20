@@ -1404,6 +1404,41 @@ private slots:
     QCOMPARE(values.value("endBracketIndex").toInt(), -1);
     QCOMPARE(values.value("asianLabels").toStringList().at(5),
              QStringLiteral("Other Characters..."));
+    auto customSizeDialog = dialog;
+    auto customSizeChildren = customSizeDialog.value("children").toArray();
+    auto customSize = customSizeChildren.at(3).toObject();
+    QCOMPARE(customSize.value("id"), QJsonValue("cbWestSize"));
+    customSize.insert("text", "18.5 pt");
+    customSize.insert("selectedEntries", QJsonArray{});
+    customSizeChildren.replace(3, customSize);
+    customSizeDialog.insert("children", customSizeChildren);
+    const auto customValues = characterFormatDialogData(customSizeDialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(characterFormatDataValid(customValues));
+    QCOMPARE(customValues.value("fontSize").toString(), QString("18.5 pt"));
+    QCOMPARE(customValues.value("fontSizeIndex").toInt(), -1);
+    QVERIFY(characterFormatCataloguesEqual(values, customValues));
+    QVERIFY(!characterFormatValuesEqual(values, customValues));
+    QVERIFY(characterFormatDialogActions(values, customValues).isEmpty());
+    auto customStyleTarget = customValues;
+    customStyleTarget.insert("fontStyle", "Bold");
+    customStyleTarget.insert("fontStyleIndex", 1);
+    const auto customActions =
+        characterFormatDialogActions(customValues, customStyleTarget);
+    QCOMPARE(customActions.size(), 1);
+    QCOMPARE(QJsonDocument::fromJson(customActions.first()).object().value("id"),
+             QJsonValue("cbWestStyle"));
+
+    customSize.insert("selectedEntries", QJsonArray{"1"});
+    customSizeChildren.replace(3, customSize);
+    customSizeDialog.insert("children", customSizeChildren);
+    QVERIFY(characterFormatDialogData(customSizeDialog, &error).isEmpty());
+    customSize.insert("selectedEntries", QJsonArray{});
+    customSize.insert("text", "18.5 invalid");
+    customSizeChildren.replace(3, customSize);
+    customSizeDialog.insert("children", customSizeChildren);
+    QVERIFY(characterFormatDialogData(customSizeDialog, &error).isEmpty());
+
     auto effectsPageDialog = dialog;
     auto effectsPageChildren = effectsPageDialog.value("children").toArray();
     auto tabsOnEffects = effectsPageChildren.at(4).toObject();

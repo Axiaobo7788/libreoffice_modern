@@ -12366,6 +12366,72 @@ private slots:
             !session->recoveryRequired());
 #endif
   }
+  void characterFormatPreservesUnlistedSize() {
+    open("mixed script formatting.odt");
+    key(1028 | 0x2000); // Ctrl+Home.
+    key(1027);
+    key(1027 | 0x1000 | 0x2000); // Ctrl+Shift+Right selects the current word.
+    QTRY_VERIFY(session->textSelectionValid());
+    QTRY_VERIFY(commands->get("writer.fontSize")->enabled);
+    QVERIFY(commands->setValue("writer.fontSize", "18.5"));
+    barrier();
+    QTRY_COMPARE(commands->get("writer.fontSize")->value, QString("18.5"));
+
+    QSignalSpy prepared(session.get(), &lm::DocumentSession::characterFormatPrepared);
+    QSignalSpy updated(session.get(), &lm::DocumentSession::characterFormatUpdated);
+    const auto prepare = [&] {
+      const auto count = prepared.size();
+      QTRY_VERIFY(session->characterFormatAvailable());
+      QVERIFY(session->requestCharacterFormat(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 20000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      const auto values = prepared.last()[3].toMap();
+      QCOMPARE(values.value("fontSize").toString(), QString("18.5 pt"));
+      QCOMPARE(values.value("fontSizeIndex").toInt(), -1);
+      QVERIFY(!values.value("fontSizes").toStringList().contains("18.5 pt"));
+    };
+    prepare();
+    const auto initial = prepared.last()[3].toMap();
+    const auto styles = initial.value("fontStyles").toStringList();
+    const auto bold = styles.indexOf("Bold");
+    QVERIFY(bold >= 0 && bold != initial.value("fontStyleIndex").toInt());
+    QVERIFY(session->updateCharacterFormat(
+        initial.value("fontNameIndex").toInt(), bold, -1,
+        session->documentEpoch(), session->textContextGeneration(),
+        prepared.last()[2].toULongLong()));
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("fontSize").toString(),
+             QString("18.5 pt"));
+    QTRY_VERIFY(commands->get("writer.bold")->checked);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QCOMPARE(prepared.last()[3].toMap().value("fontStyle"),
+             initial.value("fontStyle"));
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
+             QString("Bold"));
+
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    key(1028 | 0x2000);
+    key(1027);
+    key(1027 | 0x1000 | 0x2000);
+    QTRY_VERIFY(session->textSelectionValid() && !session->dirty());
+    prepare();
+    QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
+             QString("Bold"));
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)
