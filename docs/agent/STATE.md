@@ -19,14 +19,15 @@ CURRENT_CHECKPOINT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
 REMAINDER_AUDIT_SOURCE: `1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic image workflows. Bounded PNG clipboard Copy/Cut/Paste and explicit Bitmap selection with the Writer native default anchor are machine-verified.`
-NEXT_READY: `Re-inventory the visible Classic Writer common paths after the bounded image clipboard batch. Start with a controlled formatted body selection containing text and an embedded image, and compare real Edit Copy/Paste results against pinned Writer. Choose implementation only after an observable gap and safe native contract.`
+NEXT_READY: `Observe the visible but disabled Format > Image > Save Image workflow in pinned Writer with controlled PNG and JPEG. The verified selected-image PNG copy path changes the byte-access prerequisite. Compare official format identity and export protection before considering bounded export. Leave Save Image disabled until target, selection and protection are verified.`
 VALIDATION_STATUS: `1d00e2f 完整注册 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12。真实位图锚定、撤销与重做 2/2。Native Fcitx NOT RUN。`
-CI_SOURCE: `c221a2799e8bb9b2df7990480b876d5fc65e7f25`
+CI_SOURCE: `5531716857c14d6a2f4b6ab03fb3507a8f05f1fb`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`1d00e2f87d1b1a91b8de636467c1b31bf846a26a`
 
 最新验证记录：`.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
+混合选区复制的同源码生产对照见 `.local/classic-image-paste-special-preflight/mixed-selection-mxoFaz/verification.json`。
 位图选择的独立验证仍在 `.local/classic-image-paste-special-preflight/exact-d86f8e1/verification.json`。
 图片 Cut 的独立验证仍在 `.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
 PNG Paste 的独立验证仍在 `.local/classic-selected-image-context-preflight/exact-9dea3c5/verification.json`。
@@ -374,6 +375,7 @@ checkpoint 覆盖或重跑。
 | PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARTIAL / P3 repository health | Wayland clipboard roundtrip | 历史 Ctrl+C 负证据保留。当前私有 KWin 已有独立进程读回双路纯文本及反向 HTML 保存；其它 compositor、格式与宿主环境仍未验收 |
+| DEFERRED / P2 | 文本与行内图片选区的跨文档粘贴 | 固定版和 Qt 均保存相同像素及行内锚定。Qt 保存多一个尾随空格和一个空段落。在普通使用中复现更实质影响，或取得有界原生格式契约后恢复 |
 | PARKED | Table Merge Undo 丢失格式 | native Core 负例；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED / P1 native history | Current-cell Table Formula | 一次 Undo 移除 formula 后保留计算结果为文字；Core 修复或 public API 提供正确 history 后恢复 |
 | PARKED | Optimal/Minimal table row/column sizing | pinned public LOK 无 state、receipt、history/dirty/ODF mutation；出现可验证 public path 时恢复 |

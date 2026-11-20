@@ -4239,6 +4239,14 @@ SwViewShell::ImplEndAction -> doc_destroy` SIGSEGV。probe/source/runtime/offici
 graphic bytes，或提供非交互目标路径与确定 teardown 的正式契约。不得把 ODF zip 猜测映射、Qt-only
 fixture 或原 Insert/Replace 参数包装成官方 Save Image 功能。
 
+2026-11-20 的选中图片 Copy 已验证 PNG 像素取回，允许重新进行有界 Save Image 预检。
+原版仍区分原图／变换图和输出格式，并检查导出锁。PNG Copy 的证据目前只覆盖其像素结果。
+入口保持 disabled，下一步核对真实 PNG/JPEG 导出、保护状态和目标文件安全。
+先前 raw SaveGraphic 的 teardown 负证据继续有效。
+[Writer 固定版实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/grfsh.cxx#L133-L171)
+[导出锁检查](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/grfsh.cxx#L699-L703)
+[官方格式与文件选择实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/core/graphichelper.cxx#L175-L233)
+
 ### Format > Image > Compress Image — source/runtime preflight（2026-10-21）
 
 官方 `svx/sdi/svx.sdi` 将 `.uno:CompressGraphic` 定义为零参数、只适用于可写文档的 slot。Writer
