@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
-REMAINDER_AUDIT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
+CURRENT_CHECKPOINT_SOURCE: `9dea3c53463fa50694d33076d2a62f0ef7d29388`
+REMAINDER_AUDIT_SOURCE: `9dea3c53463fa50694d33076d2a62f0ef7d29388`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap, first-right-click image context and bounded Copy are machine-verified. PNG clipboard Paste is next.`
-NEXT_READY: `After local resource recovery, rebuild the synchronized Standard Paste and Ctrl+V candidate for PNG at a writable body caret. Recheck native paragraph and caret synchronization at DPR1 and DPR2, cross-process ODF save/reopen, then run the high-risk gate before any product push.`
-VALIDATION_STATUS: `668359d 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 10/10、31 PNG。两档截图清单均匹配应用源码。native Fcitx NOT RUN。`
-CI_SOURCE: `f03aaa25e237703b52bf084d32afea08ff985092`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap, first-right-click image context and bounded Copy/Paste are machine-verified. The original selected-image Cut is the next visible gap.`
+NEXT_READY: `Implement bounded selected-image Cut for the original menu row and Ctrl+X. Reuse the tested PNG readback and native Cut/Undo/Redo contract, verify private OS clipboard publication before mutating, then recheck the same writable image and epoch before dispatch.`
+VALIDATION_STATUS: `9dea3c5 原始注册 35/37；测试专用全屏修复通过后合计 36/37，唯一未关闭失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 12/12、38 PNG。私有生产窗口确认正文选区拒绝、粘贴、撤销、重做和重开。native Fcitx NOT RUN。`
+CI_SOURCE: `97139c6aabd39a3c5e7fdb0acc1d17072f322d8d`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`668359d2bd19a5d85c9324b89c462a17ea721010`
+最新验证应用 source：`9dea3c53463fa50694d33076d2a62f0ef7d29388`
 
-最新验证记录：`.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
+最新验证记录：`.local/classic-selected-image-context-preflight/exact-9dea3c5/verification.json`。
+上一图片 Copy 验证仍在 `.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
 JPEG 插入上一完整验证保留在 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包保留在
 `.local/classic-style-pack-foundation/verification.json`。起始工作区闭环保留在
 `.local/styles-splitter-content/last-close-ready-work/verification.json`。
@@ -100,13 +101,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `668359d` 选中嵌入图片后，可从原 Classic 菜单或 Ctrl+C 复制。私有 Wayland 独立客户端读取的 PNG 与原图像素一致。
   超过 2 MiB 的回传会保留原剪贴板和文档。DPR1/2 验证可点击入口、焦点、Undo/Redo、dirty 和换文档后的旧回执。
   原先的失败和固定版 API 返回 false 的负证据仍在，新的发送前标记读回证明剪贴板已更新。
-- PNG-only 标准 Paste 的原生预检通过。实际 ODF 包验证行内图片、原始像素、原正文和一次 Undo/Redo。
-  LOK 在返回前已更新实际历史，Undo/Redo 的原生回执仍可能报告 false。早期私有生产窗口验证了粘贴、保存、撤销、
-  重做和重开。后续候选 DPR1 通过，DPR2 捕获到正文段落快照尚未同步，helper 拒绝了操作。最新测试以真实键盘动作
-  等待目标段落和光标，尚未重编译。候选留在 ignored 目录，应用主线仍为 `668359d`。详细证据和恢复命令见
-  `.local/classic-selected-image-context-preflight/paste-recovery.json`。
-- PNG Paste **PARTIAL / PARKED（本机资源）**。诊断曾在应用初始化阶段超时，连续检查同时发现 swap 接近用尽。
-  已保留原生保护、DPR2 与初始化失败证据。`RESUME WHEN` 本机有足够余量运行一次串行构建及私有回归。
+- `9dea3c5` 接通原 Standard Paste 和 Ctrl+V 的 PNG-only 有界正文路径。双层核对当前可写折叠光标、文档 epoch、
+  原生段落和选区。操作后使用 native Undo history 确认，回执不明确时保留未保存保护。HTML/plain 路径不变。
+  私有 Wayland 的独立剪贴板客户端与 ODT 检查确认选中正文不会被覆盖，行内图片像素、正文、撤销、重做和重开均正确。
+  早期 DPR2 原生段落不同步、首次光标测试失败、资源不足时的启动超时及 AT-SPI 取证脚本错误保留。
+- 原版选中图片菜单首项 Cut 当前未接通。固定版原生预检：获得有界 PNG 后 Cut、Undo 和 Redo，ODT 对照验证图片和正文。
+  下一项验证私有系统剪贴板发布、原生目标重检并保护非当前选择，随后再接通产品入口。
+  完整图片管理、任意格式图片剪贴板和完整 Classic 视觉验收保持 PARTIAL。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
