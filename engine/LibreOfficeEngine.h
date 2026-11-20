@@ -274,6 +274,7 @@ public:
            quint64 navigationTicket = 0, quint64 expectedEpoch = 0);
   void mouse(int type, int x, int y, int count, int buttons, int modifiers,
              quint64 expectedEpoch = 0, quint64 formatPaintbrushIntent = 0);
+  void requestPointerMenu(QPoint position, quint64 epoch, quint64 ticket);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime,
              quint64 expectedEpoch, quint64 intent = 0);
@@ -522,6 +523,7 @@ signals:
                                    bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id,
                       QRectF bounds, QVariantList handles, int rotation);
+  void pointerMenuResult(quint64 epoch, quint64 ticket, quint64 graphicGeneration);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void imageWrapResult(quint64 epoch, quint64 intent, QString uno,
                        bool applied, bool unchanged, QString error);

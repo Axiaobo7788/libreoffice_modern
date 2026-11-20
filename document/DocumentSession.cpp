@@ -5869,6 +5869,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_graphicRotation = rotation;
             emit changed();
           });
+  connect(m_engine, &LibreOfficeEngine::pointerMenuResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 graphicGeneration) {
+            if (epoch != m_epoch || !m_ready)
+              return;
+            if (graphicGeneration &&
+                (graphicGeneration != m_graphicGeneration || m_writerGraphicId.isEmpty()))
+              return;
+            emit pointerMenuReady(ticket, graphicGeneration != 0);
+          });
   connect(m_engine, &LibreOfficeEngine::imageWrapRejected, this,
           [this](quint64 epoch, quint64 intent, const QString &reason) {
             if (epoch != m_epoch) return;
@@ -7878,6 +7887,20 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
       m_engine->mouse(type, p.x(), p.y(), count, buttons, modifiers,
                       intent ? epoch : 0, intent);
     });
+}
+bool DocumentSession::requestPointerMenu(QPoint twips, quint64 ticket) {
+  if (!ticket || !m_ready || m_readOnly || exclusiveDocumentOperationPending() ||
+      literalReplacePending() || m_formatPaintbrushActive || formatPaintbrushPending() ||
+      !QRect(QPoint(), m_size).contains(twips))
+    return false;
+  invalidateFindMatch();
+  invalidateGraphicContext();
+  invalidateBookmarkNavigationSelection();
+  const auto epoch = m_epoch;
+  QMetaObject::invokeMethod(m_engine, [this, twips, epoch, ticket] {
+    m_engine->requestPointerMenu(twips, epoch, ticket);
+  });
+  return true;
 }
 void DocumentSession::composition(int type, const QString &text) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())

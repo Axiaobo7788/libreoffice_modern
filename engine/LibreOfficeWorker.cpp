@@ -931,6 +931,23 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     qInfo() << "LOK callback" << type
             << QByteArray(payload ? payload : "").left(400);
   auto *search = c->engine;
+  if (type == LOK_CALLBACK_CONTEXT_MENU && c->engine->m_pointerMenu) {
+    auto &request = *c->engine->m_pointerMenu;
+    ++request.callbackCount;
+    const QByteArray menuData(payload ? payload : "");
+    if (request.callbackCount == 1 && menuData.size() <= 64 * 1024) {
+      const auto entries = QJsonDocument::fromJson(menuData).object()
+                               .value("menu").toArray();
+      bool replace = false;
+      bool properties = false;
+      for (const auto &entry : entries) {
+        const auto command = entry.toObject().value("command").toString();
+        replace |= command == ".uno:ChangePicture";
+        properties |= command == ".uno:GraphicDialog";
+      }
+      request.graphic = replace && properties;
+    }
+  }
   if (type == LOK_CALLBACK_STATE_CHANGED) {
     const QByteArray state(payload ? payload : "");
     static const QByteArray prefix(".uno:LanguageStatus=");
@@ -4382,6 +4399,7 @@ void LibreOfficeWorker::setSelectionHandle(bool start, QPoint twips) {
         twips.x(), twips.y());
 }
 void LibreOfficeWorker::close() {
+  m_pointerMenu.reset();
   m_initialRulerStatePending = false;
   m_undoRedoHistoryRefreshPending = false;
   m_undoRedoHistoryGeneration = 0;
@@ -12163,6 +12181,38 @@ void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
       });
     });
   }
+}
+void LibreOfficeWorker::requestPointerMenu(QPoint position, quint64 epoch,
+                                           quint64 ticket) {
+  if (epoch != m_epoch || !ticket)
+    return;
+  if (!m_document || !m_loopRunning || !m_imageViewWritable ||
+      m_bookmarkState->navigationTicket || m_formulaObjectEditorActive ||
+      m_formatPaintbrushActive || m_formatPaintbrushIntent || m_pointerMenu) {
+    emit pointerMenuResult(epoch, ticket, 0);
+    return;
+  }
+
+  invalidateGraphicContext();
+  invalidateTableTextContext();
+  m_pointerMenu = PointerMenu{ticket};
+  constexpr int vclRightButton = 4;
+  auto *document = m_document.get();
+  document->pClass->postMouseEvent(document, LOK_MOUSEEVENT_MOUSEBUTTONDOWN,
+                                   position.x(), position.y(), 1, vclRightButton, 0);
+  document->pClass->postMouseEvent(document, LOK_MOUSEEVENT_MOUSEBUTTONUP,
+                                   position.x(), position.y(), 1, vclRightButton, 0);
+  // Pinned unipoll/SVP drains posted VCL callbacks before the next
+  // worker poll. Read this gesture's reply before the following input.
+  m_operations.push_front([this, position, epoch, ticket] {
+    if (epoch != m_epoch || !m_pointerMenu || m_pointerMenu->ticket != ticket)
+      return;
+    const auto result = *m_pointerMenu;
+    m_pointerMenu.reset();
+    const bool validImage = result.callbackCount == 1 && result.graphic &&
+        !m_writerGraphicId.isEmpty() && m_writerGraphicBounds.contains(position);
+    emit pointerMenuResult(epoch, ticket, validImage ? m_graphicGeneration : 0);
+  });
 }
 void LibreOfficeWorker::composition(int type, const QString &text) {
   if (m_bookmarkState->navigationTicket)

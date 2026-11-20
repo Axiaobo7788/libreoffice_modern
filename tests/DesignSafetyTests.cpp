@@ -1122,6 +1122,22 @@ private slots:
     QCOMPARE(format->height(), bandHeight);
     QVERIFY(!findItem("classicFrameToolbar"));
 
+    QTRY_VERIFY(session->undoRedoHistoryKnown());
+    const auto undoHistory = session->undoHistory();
+    const auto redoHistory = session->redoHistory();
+    const bool wasDirty = session->dirty();
+    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, imageCenter);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Image context menu"));
+    QVERIFY(!session->graphicSelectionId().isEmpty());
+    QCOMPARE(session->dirty(), wasDirty);
+    QCOMPARE(session->undoHistory(), undoHistory);
+    QCOMPARE(session->redoHistory(), redoHistory);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(session->graphicSelectionId().isEmpty());
+
     // Capture a genuine menu choice, then switch document before the
     // deferred action can release focus and open a modal for the old image.
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, imageCenter);
@@ -1137,6 +1153,25 @@ private slots:
     session->open(QUrl::fromLocalFile(newDocument), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != epoch, 20000);
     QVERIFY(!caption->property("visible").toBool());
+    QVERIFY(!session->dirty());
+
+    // The same pointer position now belongs to a document without a picture.
+    QSignalSpy menuReceipt(session.get(), &lm::DocumentSession::pointerMenuReady);
+    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, imageCenter);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Text context menu"));
+    QCOMPARE(menuReceipt.size(), 1);
+    QVERIFY(!menuReceipt.first()[1].toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+
+    menuReceipt.clear();
+    const auto textEpoch = session->documentEpoch();
+    QVERIFY(session->requestPointerMenu(QPoint(), 1));
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != textEpoch, 20000);
+    QVERIFY(menuReceipt.isEmpty());
+    QVERIFY(!menu->property("visible").toBool());
     QVERIFY(!session->dirty());
     auto *incubation = engine->incubationController();
     QVERIFY(incubation);

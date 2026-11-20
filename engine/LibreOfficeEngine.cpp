@@ -2006,6 +2006,12 @@ void LibreOfficeEngine::mouse(int t, int x, int y, int n, int b, int m,
                         {"formatPaintbrushIntent",
                          QVariant::fromValue(formatPaintbrushIntent)}});
 }
+void LibreOfficeEngine::requestPointerMenu(QPoint position, quint64 epoch,
+                                           quint64 ticket) {
+  if (epoch == m_epoch && ticket)
+    send(Message::RequestPointerMenu,
+         {{"position", position}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::composition(int type, const QString &text) {
   send(Message::Composition, {{"type", type}, {"text", text}});
 }
@@ -2116,6 +2122,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
   case Message::Callback:
     emit callback(epoch, p.value("type").toInt(),
                   p.value("payload").toByteArray());
+    break;
+  case Message::PointerMenuResult:
+    emit pointerMenuResult(epoch, p.value("ticket").toULongLong(),
+                           p.value("graphicGeneration").toULongLong());
     break;
   case Message::SelectionReady:
     emit selectionReady(epoch, p.value("text").toString());

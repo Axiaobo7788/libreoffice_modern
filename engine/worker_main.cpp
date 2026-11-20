@@ -125,6 +125,13 @@ int main(int argc, char **argv) {
                 {"bounds", bounds}, {"handles", handles},
                 {"rotation", rotation}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::pointerMenuResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation) {
+          send(lm::Message::PointerMenuResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"graphicGeneration", QVariant::fromValue(generation)}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::imageWrapRejected, &app,
         [&](quint64 e, quint64 intent, QString reason) {
           send(lm::Message::ImageWrapRejected, e, {{"intent", QVariant::fromValue(intent)}, {"reason", reason}});
@@ -999,6 +1006,10 @@ int main(int argc, char **argv) {
                               data.value("buttons").toInt(),
                               data.value("modifiers").toInt(),
                               data.value("formatPaintbrushIntent").toULongLong());
+                break;
+              case Message::RequestPointerMenu:
+                worker->requestPointerMenu(data.value("position").toPoint(), e,
+                                           data.value("ticket").toULongLong());
                 break;
               case Message::Composition:
                 worker->composition(data.value("type").toInt(),

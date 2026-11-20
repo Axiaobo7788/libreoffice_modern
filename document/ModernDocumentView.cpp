@@ -128,7 +128,19 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     disconnect(m_session, nullptr, this, nullptr);
   m_session = s;
   m_navigationRevealTicket = 0;
+  m_pointerMenuTicket = 0;
   if (s) {
+    connect(s, &DocumentSession::pointerMenuReady, this,
+            [this](quint64 ticket, bool image) {
+              if (!ticket || ticket != m_pointerMenuTicket ||
+                  !hasActiveFocus() || !isVisible())
+                return;
+              m_pointerMenuTicket = 0;
+              if (image)
+                emit imageContextMenuRequested(m_pointerMenuPosition);
+              else
+                emit contextMenuRequested(m_pointerMenuPosition);
+            });
     connect(s, &DocumentSession::pageNavigationFinished, this,
             [this](quint64 epoch, quint64, int, const QRectF &caret,
                    const QString &error) {
@@ -172,6 +184,7 @@ void ModernDocumentView::setSession(DocumentSession *s) {
     connect(s, &DocumentSession::changed, this, [this] {
       if (!m_session->ready()) {
         m_navigationRevealTicket = 0;
+        m_pointerMenuTicket = 0;
         m_lastNativeCaret = {}; m_lastDocumentSize = {};
         m_selections.clear();
         m_selectionStart = m_selectionEnd = {};
@@ -724,6 +737,7 @@ QRectF ModernDocumentView::selectedImageContextRectangle() const {
 }
 void ModernDocumentView::keyPressEvent(QKeyEvent *e) {
   m_navigationRevealTicket = 0;
+  m_pointerMenuTicket = 0;
   if (e->key() == Qt::Key_Menu ||
       (e->key() == Qt::Key_F10 && e->modifiers() == Qt::ShiftModifier)) {
     const auto image = selectedImageContextRectangle();
@@ -753,9 +767,9 @@ void ModernDocumentView::postMouse(QMouseEvent *e, int type, int count) {
     return;
   }
   const auto b = e->buttons() | e->button();
-  int buttons = (b.testFlag(Qt::LeftButton) ? 1 : 0) |
-                (b.testFlag(Qt::MiddleButton) ? 4 : 0) |
-                (b.testFlag(Qt::RightButton) ? 2 : 0);
+  // The guarded pointer-menu request owns VCL's right-button value (4).
+  const int buttons = (b.testFlag(Qt::LeftButton) ? 1 : 0) |
+                      (b.testFlag(Qt::MiddleButton) ? 2 : 0);
   m_session->mouse(type, twips(e->position()), count, buttons,
                    modifiers(e->modifiers()));
   e->accept();
@@ -765,6 +779,7 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
     e->accept();
     return;
   }
+  m_pointerMenuTicket = 0;
   if (e->button() == Qt::LeftButton && graphicHandlesVisible()) {
     const auto targets = graphicHandleTargets();
     for (int i = 0; i < targets.size(); ++i) {
@@ -790,22 +805,32 @@ void ModernDocumentView::mousePressEvent(QMouseEvent *e) {
   forceActiveFocus(Qt::MouseFocusReason);
   QGuiApplication::inputMethod()->show();
   if (e->button() == Qt::RightButton) {
+    const bool plainRightClick = e->buttons() == Qt::RightButton &&
+                                 e->modifiers() == Qt::NoModifier;
     // The selection already identifies a specific Writer image. Keep it
     // intact while the app-owned menu opens over its native bounds.
-    m_imageContextRightPress = e->modifiers() == Qt::NoModifier &&
-        selectedImageContextRectangle().contains(e->position());
-    if (m_imageContextRightPress) {
+    if (plainRightClick && selectedImageContextRectangle().contains(e->position())) {
       emit imageContextMenuRequested(e->position());
       e->accept();
       return;
     }
+    if (plainRightClick && m_session) {
+      const auto ticket = ++m_pointerMenuSerial;
+      if (m_session->requestPointerMenu(twips(e->position()), ticket)) {
+        m_pointerMenuPosition = e->position();
+        m_pointerMenuTicket = ticket;
+        e->accept();
+        return;
+      }
+    }
     emit contextMenuRequested(e->position());
+    e->accept();
+    return;
   }
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONDOWN);
 }
 void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
-  if (e->button() == Qt::RightButton && m_imageContextRightPress) {
-    m_imageContextRightPress = false;
+  if (e->button() == Qt::RightButton) {
     e->accept();
     return;
   }
@@ -836,7 +861,7 @@ void ModernDocumentView::mouseReleaseEvent(QMouseEvent *e) {
     m_session->requestHyperlinkOpenAtCursor(m_session->documentEpoch());
 }
 void ModernDocumentView::mouseMoveEvent(QMouseEvent *e) {
-  if (m_imageContextRightPress && e->buttons().testFlag(Qt::RightButton)) {
+  if (e->buttons() == Qt::RightButton) {
     e->accept();
     return;
   }
@@ -849,9 +874,14 @@ void ModernDocumentView::mouseMoveEvent(QMouseEvent *e) {
   postMouse(e, LOK_MOUSEEVENT_MOUSEMOVE);
 }
 void ModernDocumentView::mouseDoubleClickEvent(QMouseEvent *e) {
+  if (e->button() == Qt::RightButton) {
+    mousePressEvent(e);
+    return;
+  }
   postMouse(e, LOK_MOUSEEVENT_MOUSEBUTTONDOWN, 2);
 }
 void ModernDocumentView::wheelEvent(QWheelEvent *e) {
+  m_pointerMenuTicket = 0;
   if (e->modifiers().testFlag(Qt::ControlModifier))
     setZoom(m_zoom * std::pow(1.1, e->angleDelta().y() / 120.0));
   else if (e->modifiers().testFlag(Qt::ShiftModifier))
@@ -1045,6 +1075,7 @@ void ModernDocumentView::updateCaret() {
 }
 void ModernDocumentView::focusOutEvent(QFocusEvent *e) {
   m_navigationRevealTicket = 0;
+  m_pointerMenuTicket = 0;
   if (m_graphicDragHandle) {
     cancelGraphicDrag();
   }

@@ -193,6 +193,8 @@ enum class Message : quint16 {
   PageColumnsResult,
   UpdatePageColumns,
   PageColumnsUpdateResult,
+  RequestPointerMenu,
+  PointerMenuResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

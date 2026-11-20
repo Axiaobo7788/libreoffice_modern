@@ -723,6 +723,7 @@ public:
   void setViewport(QRect area, QSize pixels, QSize twips);
   void key(int type, int character, int code, quint64 navigationTicket = 0);
   void mouse(int type, QPoint twips, int count, int buttons, int modifiers);
+  bool requestPointerMenu(QPoint twips, quint64 ticket);
   void composition(int type, const QString &text);
   Q_INVOKABLE void open(const QUrl &url, bool discardChanges = false);
   Q_INVOKABLE void createWriter(bool discardChanges = false);
@@ -1475,6 +1476,7 @@ signals:
   void exportedEpub(bool success, QUrl target);
   void exportedHtml(bool success, QUrl target);
   void contextMenuRequested();
+  void pointerMenuReady(quint64 ticket, bool image);
   void selectionGeometry(QByteArray payload);
   void protectedAction(QString action, QUrl target);
   void saveAsRequired(quint64 epoch);

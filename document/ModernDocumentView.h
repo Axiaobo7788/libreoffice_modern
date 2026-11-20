@@ -154,7 +154,9 @@ private:
   QSize m_lastDocumentSize;
   QRectF m_selectionStart, m_selectionEnd;
   bool m_touchSelection = false;
-  bool m_imageContextRightPress = false;
+  quint64 m_pointerMenuSerial = 0;
+  quint64 m_pointerMenuTicket = 0;
+  QPointF m_pointerMenuPosition;
   int m_graphicDragHandle = 0;
   quint64 m_graphicDragEpoch = 0, m_graphicDragGeneration = 0;
   QString m_graphicDragId;
