@@ -270,6 +270,8 @@ public:
   void requestPointerMenu(QPoint position, quint64 epoch, quint64 ticket);
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime, quint64 intent);
+  void pasteImage(const QByteArray &png, const QString &paragraph, int cursor,
+                  const QRectF &caret, quint64 epoch, quint64 intent);
   void copy(bool cut, quint64 intent = 0);
   void copyImage(const QString &id, quint64 generation, quint64 epoch, quint64 ticket);
   void selection();
@@ -312,7 +314,7 @@ signals:
   void initialized(quint64 epoch);
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
   void pasteResult(quint64 epoch, quint64 intent, bool accepted,
-                   QString error);
+                   QString error, bool unconfirmed);
   void imageInsertionRejected(quint64 epoch, QString reason);
   void documentInsertionResult(quint64 epoch, quint64 intent,
                                QString sourceName, bool inserted,
@@ -1075,7 +1077,8 @@ private:
   QTimer *m_imageResizeDeadline = nullptr;
   bool m_documentReadOnly = false;
   bool m_dictionaryAvailable = false;
-  bool m_imageViewWritable = false, m_pageBreakEnabled = false;
+  bool m_imageViewWritable = false, m_imageViewWritableKnown = false;
+  bool m_pageBreakEnabled = false;
   QSet<QString> m_noteCommandsEnabled;
   QString m_pendingNoteCommand;
   quint64 m_noteIntent = 0, m_noteContextGeneration = 0;

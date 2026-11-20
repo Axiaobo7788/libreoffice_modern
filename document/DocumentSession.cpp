@@ -5589,20 +5589,29 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           });
   connect(m_engine, &LibreOfficeEngine::pasteResult, this,
           [this](quint64 epoch, quint64 intent, bool accepted,
-                 const QString &error) {
+                 const QString &error, bool unconfirmed) {
             if (epoch != m_epoch || !intent ||
-                !m_unconfirmedEdits.remove(intent))
+                !m_unconfirmedEdits.contains(intent))
               return;
+            if (unconfirmed) {
+              m_error = tr("Writer could not confirm the image paste. Unsaved changes are still protected.");
+              emit changed();
+              return;
+            }
+            m_unconfirmedEdits.remove(intent);
             if (accepted) {
-              // LOK's paste() return value confirms that this bounded edit
-              // entered native history. A following Undo may therefore trust
-              // ModifiedStatus=false instead of retaining a dirty sentinel.
+              // The established text acknowledgement and verified image
+              // history let a following Undo trust native ModifiedStatus=false.
               m_validatedHistoryBoundary = true;
               m_error.clear();
             } else {
-              m_error = error;
+              m_error = error == "image-paste-context"
+                  ? tr("Place the text cursor in the body of a writable document before pasting an image.")
+                  : error == "image-paste-data"
+                      ? tr("The clipboard did not provide a valid PNG within 2 MiB.")
+                      : error;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
-              m_dirtyReason = error;
+              m_dirtyReason = m_error;
               if (!savePending())
                 m_lifecycle = m_dirty ? Editing : DocumentOpen;
             }
@@ -7952,6 +7961,39 @@ void DocumentSession::paste(const QString &text) {
 void DocumentSession::pasteClipboard() {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  const auto *localClipboard = QGuiApplication::clipboard()->mimeData();
+  if (localClipboard && localClipboard->hasFormat("image/png") &&
+      !localClipboard->hasText() && !localClipboard->hasHtml()) {
+    if (!imageInsertionAvailable() || m_viewReadOnly || m_tableContextValid ||
+        m_caret.height() <= 0) {
+      m_error = tr("Place the text cursor in the body of a writable document before pasting an image.");
+      emit changed();
+      return;
+    }
+    const auto epoch = m_epoch;
+    const auto paragraph = m_contextText;
+    const auto cursor = m_contextCursor;
+    const auto generation = m_textContextGeneration;
+    const auto caret = m_caret;
+    const auto png = localClipboard->data("image/png");
+    if (epoch != m_epoch || generation != m_textContextGeneration ||
+        caret != m_caret || !imageInsertionAvailable() ||
+        m_viewReadOnly || m_tableContextValid)
+      return;
+    if (png.isEmpty() || png.size() > imageClipboardPngLimit) {
+      m_error = tr("The clipboard did not provide a valid PNG within 2 MiB.");
+      emit changed();
+      return;
+    }
+    invalidateFindMatch();
+    invalidateGraphicContext();
+    const auto intent = markEdited();
+    if (epoch == m_epoch)
+      QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret, epoch, intent] {
+        m_engine->pasteImage(png, paragraph, cursor, caret, epoch, intent);
+      });
+    return;
+  }
   invalidateFindMatch();
   invalidateGraphicContext();
   const auto *data = QGuiApplication::clipboard()->mimeData();

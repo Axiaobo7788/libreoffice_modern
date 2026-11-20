@@ -88,10 +88,11 @@ int main(int argc, char **argv) {
         });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::pasteResult, &app,
-        [&](quint64 e, quint64 intent, bool accepted, const QString &error) {
+        [&](quint64 e, quint64 intent, bool accepted, const QString &error,
+            bool unconfirmed) {
           send(lm::Message::PasteResult, e,
-               {{"intent", QVariant::fromValue(intent)},
-                {"accepted", accepted}, {"error", error}});
+               {{"intent", QVariant::fromValue(intent)}, {"accepted", accepted},
+                {"error", error}, {"unconfirmed", unconfirmed}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::initialized, &app,
                      [&](quint64 e) { send(lm::Message::Initialized, e, {}); });
@@ -1020,11 +1021,18 @@ int main(int argc, char **argv) {
                 worker->composition(data.value("type").toInt(),
                                     data.value("text").toString());
                 break;
-              case Message::Paste:
-                worker->paste(data.value("bytes").toByteArray(),
-                              data.value("mime").toByteArray(),
-                              data.value("intent").toULongLong());
+              case Message::Paste: {
+                const auto mime = data.value("mime").toByteArray();
+                const auto bytes = data.value("bytes").toByteArray();
+                const auto intent = data.value("intent").toULongLong();
+                if (mime == "image/png")
+                  worker->pasteImage(bytes, data.value("paragraph").toString(),
+                                     data.value("cursor", -1).toInt(),
+                                     data.value("caret").toRectF(), e, intent);
+                else
+                  worker->paste(bytes, mime, intent);
                 break;
+              }
               case Message::Copy:
                 worker->copy(data.value("cut").toBool(),
                              data.value("intent").toULongLong());

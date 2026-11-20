@@ -5010,6 +5010,18 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::DocumentSession</name>
     <message>
+        <source>Place the text cursor in the body of a writable document before pasting an image.</source>
+        <translation>粘贴图片前，请将文本光标移到可写文档的正文中。</translation>
+    </message>
+    <message>
+        <source>The clipboard did not provide a valid PNG within 2 MiB.</source>
+        <translation>剪贴板中没有不超过 2 MiB 的有效 PNG 图片。</translation>
+    </message>
+    <message>
+        <source>Writer could not confirm the image paste. Unsaved changes are still protected.</source>
+        <translation>Writer 无法确认图片粘贴的结果。未保存的更改仍受到保护。</translation>
+    </message>
+    <message>
         <source>The selected image could not be copied.</source>
         <translation>无法复制所选图片。</translation>
     </message>

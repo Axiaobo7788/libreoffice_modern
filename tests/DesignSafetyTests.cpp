@@ -6,6 +6,7 @@
 #include <QAccessible>
 #include <QClipboard>
 #include <QFile>
+#include <QBuffer>
 #include <QFontInfo>
 #include <QJSValue>
 #include <QLibraryInfo>
@@ -1211,6 +1212,146 @@ private slots:
     auto *incubation = engine->incubationController();
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+  }
+  void classicImageClipboardPaste() {
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("allowWindowClose", false);
+    window->resize(1280, 864);
+    window->show();
+    window->requestActivate();
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = work.path() + "/Paste clipboard picture.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->imageInsertionAvailable() &&
+                             session->undoRedoHistoryKnown(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    const auto bodyPoint = [document] {
+      return document->mapToScene(
+          QPointF(document->width() / 2, document->height() / 2)).toPoint();
+    };
+    const auto establishBodyCaret = [&]() -> QString {
+      const auto failure = [&](const QString &stage) {
+        const auto *focus = window->activeFocusItem();
+        const auto caret = session->caret();
+        return QStringLiteral("%1: windowActive=%2 focus=%3 paragraph=%4 cursor=%5 "
+                              "caret=(%6,%7 %8x%9) insertionAvailable=%10")
+            .arg(stage).arg(window->isActive())
+            .arg(focus ? focus->objectName() : QStringLiteral("<none>"))
+            .arg(session->surroundingText()).arg(session->cursorPosition())
+            .arg(caret.x()).arg(caret.y()).arg(caret.width()).arg(caret.height())
+            .arg(session->imageInsertionAvailable());
+      };
+      QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, bodyPoint());
+      if (!QTest::qWaitFor([&] { return document->hasActiveFocus(); }, 5000))
+        return failure(QStringLiteral("focus after clicking the document"));
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      if (!QTest::qWaitFor([&] {
+            return session->surroundingText().startsWith("Alpha") &&
+                   session->cursorPosition() == 0 && session->caret().height() > 0;
+          }, 5000))
+        return failure(QStringLiteral("first paragraph after Ctrl+Home"));
+      const auto firstCaret = session->caret();
+      QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+      if (!QTest::qWaitFor([&] {
+            const auto text = session->surroundingText();
+            return text.startsWith("Beta") && session->cursorPosition() == text.size() &&
+                   session->caret() != firstCaret && session->caret().height() > 0 &&
+                   session->imageInsertionAvailable();
+          }, 5000))
+        return failure(QStringLiteral("last paragraph after Ctrl+End"));
+      return {};
+    };
+    auto caretError = establishBodyCaret();
+    QVERIFY2(caretError.isEmpty(), qPrintable(caretError));
+    const auto before = session->undoHistory().size();
+    auto *clipboard = QGuiApplication::clipboard();
+
+    const auto setClipboard = [&](const QByteArray &bytes) {
+      auto *mime = new QMimeData;
+      mime->setData("image/png", bytes);
+      clipboard->setMimeData(mime);
+    };
+    setClipboard("Example invalid PNG");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(session->error(), QString("The clipboard did not provide a valid PNG within 2 MiB."));
+    QCOMPARE(session->undoHistory().size(), before);
+    QVERIFY(!session->dirty());
+
+    QImage image(44, 28, QImage::Format_RGB32);
+    image.fill(QColor(37, 88, 194));
+    QBuffer png;
+    QVERIFY(png.open(QIODevice::WriteOnly) && image.save(&png, "PNG"));
+    setClipboard(png.data());
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(session->undoHistory().size(), before + 1, 15000);
+    QVERIFY(session->dirty());
+    QTRY_VERIFY(session->error().isEmpty());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(session->undoHistory().size(), before);
+    QTRY_COMPARE(session->redoHistory().size(), 1);
+    // This fixture has no native save point at load. Writer removes the
+    // image on Undo but does not report a clean document until a real save.
+    QVERIFY(session->dirty());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty() && saved.last().first().toBool() &&
+                             !session->dirty(), 15000);
+    caretError = establishBodyCaret();
+    QVERIFY2(caretError.isEmpty(), qPrintable(caretError));
+
+    const auto *pasteCommand = commands->get("edit.paste");
+    QVERIFY(pasteCommand);
+    QTRY_VERIFY(pasteCommand->enabled);
+    QQuickItem *paste = nullptr;
+    QTRY_VERIFY((paste = findItem("tool-edit.paste")) && paste->isVisible() &&
+                paste->isEnabled());
+    const auto *accessible = QAccessible::queryAccessibleInterface(paste);
+    QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    click(paste->objectName());
+    QTRY_COMPARE_WITH_TIMEOUT(session->undoHistory().size(), before + 1, 15000);
+    QVERIFY(session->dirty());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(session->undoHistory().size(), before);
+    QTRY_COMPARE(session->redoHistory().size(), 1);
+    QTRY_VERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Y, Qt::ControlModifier);
+    QTRY_COMPARE(session->undoHistory().size(), before + 1);
+    QTRY_VERIFY(session->dirty());
+    saved.clear();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty() && saved.last().first().toBool() &&
+                             !session->dirty(), 15000);
+    const auto epoch = session->documentEpoch();
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != epoch, 15000);
+    QVERIFY(!session->dirty());
+
+    const auto protectedPath = work.path() + "/Read-only clipboard destination.odt";
+    QVERIFY(QFile::copy(fixture, protectedPath));
+    QVERIFY(QFile::setPermissions(protectedPath, QFileDevice::ReadOwner));
+    QFile protectedDocument(protectedPath);
+    QVERIFY(protectedDocument.open(QIODevice::ReadOnly));
+    const auto bytesBefore = protectedDocument.readAll();
+    protectedDocument.close();
+    session->open(QUrl::fromLocalFile(protectedPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly() &&
+                             session->undoRedoHistoryKnown(), 15000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!commands->get("edit.paste")->enabled);
+    const auto protectedHistory = session->undoHistory();
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QVERIFY(!session->dirty());
+    QCOMPARE(session->undoHistory(), protectedHistory);
+    QVERIFY(protectedDocument.open(QIODevice::ReadOnly));
+    QCOMPARE(protectedDocument.readAll(), bytesBefore);
   }
   void cleanupTestCase() {
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));

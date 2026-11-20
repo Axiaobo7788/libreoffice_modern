@@ -3792,8 +3792,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
     const auto uno = QString::fromUtf8(bytes.left(split));
-    if (split > 0 && uno == ".uno:EditDoc")
-      c->engine->m_imageViewWritable = bytes.mid(split + 1) == "true";
+    if (split > 0 && uno == ".uno:EditDoc") {
+      const auto value = bytes.mid(split + 1);
+      c->engine->m_imageViewWritable = value == "true";
+      c->engine->m_imageViewWritableKnown =
+          value == "true" || value == "false" || value == "disabled";
+    }
     if (split > 0 && uno == ".uno:InsertPagebreak")
       c->engine->m_pageBreakEnabled = bytes.mid(split + 1) == "enabled";
     if (split > 0 && (uno == ".uno:DefaultBullet" ||
@@ -4602,7 +4606,7 @@ void LibreOfficeWorker::close() {
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
   m_documentReadOnly = false;
-  m_imageViewWritable = m_pageBreakEnabled = false;
+  m_imageViewWritable = m_imageViewWritableKnown = m_pageBreakEnabled = false;
   m_noteCommandsEnabled.clear(); m_pendingNoteCommand.clear();
   m_noteIntent = m_noteContextGeneration = 0;
   m_noteUndoBefore = m_noteCursorBefore = -1;
@@ -12281,7 +12285,7 @@ void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
                               quint64 intent) {
   if (m_bookmarkState->navigationTicket) {
     emit pasteResult(m_epoch, intent, false,
-                     "Bookmark navigation is still pending");
+                     "Bookmark navigation is still pending", false);
     return;
   }
   invalidateGraphicContext();
@@ -12292,9 +12296,45 @@ void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
       : QStringLiteral("LibreOffice rejected the clipboard content");
   if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
     qInfo() << "LOK paste result" << accepted;
-  emit pasteResult(m_epoch, intent, accepted, error);
+  emit pasteResult(m_epoch, intent, accepted, error, false);
   if (accepted)
     scheduleUndoRedoHistoryRefresh();
+}
+void LibreOfficeWorker::pasteImage(const QByteArray &png, const QString &paragraph,
+                                  int cursor, const QRectF &caret, quint64 epoch,
+                                  quint64 intent) {
+  if (!intent)
+    return;
+  // Fresh text views do not always publish EditDoc before the first edit.
+  // Honor an observed denial and the native file/paragraph guard. Core still
+  // applies its own view protection to the actual Paste.
+  if (m_bookmarkState->navigationTicket || m_insertGraphicSnapshot ||
+      m_imageReplacementIntent || m_documentReadOnly || !m_tableStack.isEmpty() ||
+      caret.height() <= 0 || caret != m_nativeCaret ||
+      (m_imageViewWritableKnown && !m_imageViewWritable) ||
+      !insertionContextError(paragraph, cursor, epoch).isEmpty()) {
+    emit pasteResult(epoch, intent, false, "image-paste-context", false);
+    return;
+  }
+  if (png.size() > imageClipboardPngLimit || !embeddedImageBytesValid(png, "png")) {
+    emit pasteResult(epoch, intent, false, "image-paste-data", false);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  if (undoBefore < 0 || historyCount(true) < 0) {
+    emit pasteResult(epoch, intent, false, "image-paste-context", false);
+    return;
+  }
+  invalidateGraphicContext();
+  auto *doc = m_document.get();
+  const bool dispatched = doc->pClass->paste(doc, "image/png", png.constData(), png.size());
+  // Writer's pinned public image paste inserts inline and completes its native
+  // Undo action before returning. Preserve the edit reservation for any
+  // ambiguous result after dispatch.
+  const bool confirmed = dispatched && historyCount(false) == undoBefore + 1 &&
+                         historyCount(true) == 0;
+  emit pasteResult(epoch, intent, confirmed, {}, !confirmed);
+  scheduleUndoRedoHistoryRefresh();
 }
 void LibreOfficeWorker::selection() {
   if (auto *d = m_document.get()) {

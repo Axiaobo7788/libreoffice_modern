@@ -278,6 +278,8 @@ public:
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime,
              quint64 expectedEpoch, quint64 intent = 0);
+  void pasteImage(const QByteArray &png, const QString &paragraph, int cursor,
+                  const QRectF &caret, quint64 epoch, quint64 intent);
   void copy(bool cut, quint64 intent = 0);
   void copyImage(const QString &id, quint64 generation, quint64 epoch, quint64 ticket);
   void selection();
@@ -320,7 +322,7 @@ signals:
   void initialized(quint64 epoch);
   void editUnchanged(quint64 epoch, quint64 intent, QString reason);
   void pasteResult(quint64 epoch, quint64 intent, bool accepted,
-                   QString error);
+                   QString error, bool unconfirmed);
   void imageInsertionRejected(quint64 epoch, QString reason);
   void documentInsertionResult(quint64 epoch, quint64 intent,
                                QString sourceName, bool inserted,

@@ -2026,6 +2026,17 @@ void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime,
   send(Message::Paste, {{"bytes", bytes}, {"mime", mime},
                         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::pasteImage(const QByteArray &png, const QString &paragraph,
+                                  int cursor, const QRectF &caret, quint64 epoch,
+                                  quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(epoch, intent, "Image paste rejected before mutation: stale document");
+    return;
+  }
+  send(Message::Paste, {{"bytes", png}, {"mime", QByteArray("image/png")},
+                        {"paragraph", paragraph}, {"cursor", cursor},
+                        {"caret", caret}, {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::copy(bool cut, quint64 intent) {
   send(Message::Copy, {{"cut", cut}, {"intent", QVariant::fromValue(intent)}});
 }
@@ -2147,8 +2158,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::PasteResult:
     emit pasteResult(epoch, p.value("intent").toULongLong(),
-                     p.value("accepted").toBool(),
-                     p.value("error").toString());
+                     p.value("accepted").toBool(), p.value("error").toString(),
+                     p.value("unconfirmed").toBool());
     break;
   case Message::Saved:
     emit saved(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
