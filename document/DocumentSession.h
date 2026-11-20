@@ -1901,6 +1901,7 @@ private:
   void pumpTiles();
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
+  bool pastePngClipboard(quint64 expectedEpoch, bool useWriterDefaultAnchor);
   bool fontSizeStepAvailable(bool increase) const;
   bool stepFontSize(bool increase, quint64 expectedEpoch,
                     quint64 expectedContextGeneration);

@@ -18,7 +18,7 @@ NS = {
 }
 
 
-def inspect(path):
+def inspect(path, expected_images=1):
     with ZipFile(path) as archive:
         content = E.fromstring(archive.read("content.xml"))
         body = content.find("office:body/office:text", NS)
@@ -26,7 +26,9 @@ def inspect(path):
         paragraphs = ["".join(node.itertext())
                       for node in body.findall("text:p", NS)]
         frames = body.findall(".//draw:frame", NS)
-        assert len(frames) == 1, (path, len(frames))
+        assert len(frames) == expected_images, (path, len(frames))
+        if not frames:
+            return {"text": paragraphs}
         frame = frames[0]
         image = frame.find("draw:image", NS)
         assert image is not None
@@ -46,7 +48,22 @@ def inspect(path):
         }
 
 
+def verify_clipboard(baseline_path, ordinary_path, bitmap_path):
+    baseline = inspect(baseline_path, expected_images=0)
+    with Image.open(sys.stdin.buffer) as expected:
+        expected_pixels = (expected.size,
+                           hashlib.sha256(expected.convert("RGBA").tobytes()).hexdigest())
+    for path, anchor in ((ordinary_path, "as-char"), (bitmap_path, "char")):
+        result = inspect(path)
+        assert result["anchor"] == anchor, (path, result["anchor"], anchor)
+        assert result["text"] == baseline["text"], path
+        assert result["pixels"] == expected_pixels, path
+
+
 def main():
+    if sys.argv[1] == "--clipboard":
+        verify_clipboard(*sys.argv[2:])
+        return
     mode, baseline_path, applied_path, undo_path, redo_path, reopen_path = sys.argv[1:]
     target = {"paragraph": "paragraph", "character": "char",
               "as-character": "as-char"}[mode]

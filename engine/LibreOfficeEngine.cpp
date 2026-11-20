@@ -2028,14 +2028,15 @@ void LibreOfficeEngine::paste(const QByteArray &bytes, const QByteArray &mime,
 }
 void LibreOfficeEngine::pasteImage(const QByteArray &png, const QString &paragraph,
                                   int cursor, const QRectF &caret, quint64 epoch,
-                                  quint64 intent) {
+                                  quint64 intent, bool useWriterDefaultAnchor) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent, "Image paste rejected before mutation: stale document");
     return;
   }
   send(Message::Paste, {{"bytes", png}, {"mime", QByteArray("image/png")},
                         {"paragraph", paragraph}, {"cursor", cursor},
-                        {"caret", caret}, {"intent", QVariant::fromValue(intent)}});
+                        {"caret", caret}, {"intent", QVariant::fromValue(intent)},
+                        {"useWriterDefaultAnchor", useWriterDefaultAnchor}});
 }
 void LibreOfficeEngine::copy(bool cut, quint64 intent) {
   send(Message::Copy, {{"cut", cut}, {"intent", QVariant::fromValue(intent)}});

@@ -271,7 +271,8 @@ public:
   void composition(int type, const QString &text);
   void paste(const QByteArray &bytes, const QByteArray &mime, quint64 intent);
   void pasteImage(const QByteArray &png, const QString &paragraph, int cursor,
-                  const QRectF &caret, quint64 epoch, quint64 intent);
+                  const QRectF &caret, quint64 epoch, quint64 intent,
+                  bool useWriterDefaultAnchor);
   void copy(bool cut, quint64 intent = 0);
   void copyImage(const QString &id, quint64 generation, quint64 epoch, quint64 ticket);
   void cutImage(const QString &id, quint64 generation, quint64 epoch, quint64 intent);

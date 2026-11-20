@@ -1245,6 +1245,7 @@ private slots:
       return document->mapToScene(
           QPointF(document->width() / 2, document->height() / 2)).toPoint();
     };
+    QRectF previousLastCaret;
     const auto establishBodyCaret = [&]() -> QString {
       const auto failure = [&](const QString &stage) {
         const auto *focus = window->activeFocusItem();
@@ -1262,19 +1263,26 @@ private slots:
         return failure(QStringLiteral("focus after clicking the document"));
       QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
       if (!QTest::qWaitFor([&] {
+            // The paragraph receipt can arrive before the geometry receipt.
+            // All copies of this fixture put Alpha above the known Beta line.
+            const auto caret = session->caret();
             return session->surroundingText().startsWith("Alpha") &&
-                   session->cursorPosition() == 0 && session->caret().height() > 0;
+                   session->cursorPosition() == 0 && caret.height() > 0 &&
+                   (previousLastCaret.height() == 0 ||
+                    caret.top() < previousLastCaret.top());
           }, 5000))
         return failure(QStringLiteral("first paragraph after Ctrl+Home"));
       const auto firstCaret = session->caret();
       QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
       if (!QTest::qWaitFor([&] {
             const auto text = session->surroundingText();
+            const auto caret = session->caret();
             return text.startsWith("Beta") && session->cursorPosition() == text.size() &&
-                   session->caret() != firstCaret && session->caret().height() > 0 &&
+                   caret.height() > 0 && caret.top() > firstCaret.top() &&
                    session->imageInsertionAvailable();
           }, 5000))
         return failure(QStringLiteral("last paragraph after Ctrl+End"));
+      previousLastCaret = session->caret();
       return {};
     };
     auto caretError = establishBodyCaret();
@@ -1378,7 +1386,22 @@ private slots:
     QVERIFY(session->dirty());
     QTRY_VERIFY(session->error().isEmpty());
     QVERIFY(!session->surroundingText().contains("Example rich content"));
+    saved.clear();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty() && saved.last().first().toBool() &&
+                             !session->dirty(), 15000);
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_anchor.py"),
+                  "--clipboard", fixture, source, chooserPath});
+    QVERIFY(oracle.waitForStarted());
+    QCOMPARE(oracle.write(png.data()), png.data().size());
+    oracle.closeWriteChannel();
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
 
+    const auto writableEpoch = session->documentEpoch();
     const auto protectedPath = work.path() + "/Read-only clipboard destination.odt";
     QVERIFY(QFile::copy(fixture, protectedPath));
     QVERIFY(QFile::setPermissions(protectedPath, QFileDevice::ReadOwner));
@@ -1394,6 +1417,8 @@ private slots:
     QVERIFY(!commands->get("edit.paste")->enabled);
     const auto protectedHistory = session->undoHistory();
     QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QVERIFY(!session->pasteImageClipboard(writableEpoch));
+    QVERIFY(!session->pasteImageClipboard(session->documentEpoch()));
     QVERIFY(!session->dirty());
     QCOMPARE(session->undoHistory(), protectedHistory);
     QVERIFY(protectedDocument.open(QIODevice::ReadOnly));

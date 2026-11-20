@@ -12302,7 +12302,7 @@ void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,
 }
 void LibreOfficeWorker::pasteImage(const QByteArray &png, const QString &paragraph,
                                   int cursor, const QRectF &caret, quint64 epoch,
-                                  quint64 intent) {
+                                  quint64 intent, bool useWriterDefaultAnchor) {
   if (!intent)
     return;
   // Fresh text views do not always publish EditDoc before the first edit.
@@ -12325,12 +12325,33 @@ void LibreOfficeWorker::pasteImage(const QByteArray &png, const QString &paragra
     emit pasteResult(epoch, intent, false, "image-paste-context", false);
     return;
   }
-  invalidateGraphicContext();
   auto *doc = m_document.get();
-  const bool dispatched = doc->pClass->paste(doc, "image/png", png.constData(), png.size());
-  // Writer's pinned public image paste inserts inline and completes its native
-  // Undo action before returning. Preserve the edit reservation for any
-  // ambiguous result after dispatch.
+  const char *mime = "image/png";
+  const char *bytes = png.constData();
+  const size_t size = size_t(png.size());
+  if (useWriterDefaultAnchor) {
+    if (!LIBREOFFICEKIT_DOCUMENT_HAS(doc, setClipboard) ||
+        !LIBREOFFICEKIT_DOCUMENT_HAS(doc, getClipboard) ||
+        !doc->pClass->setClipboard(doc, 1, &mime, &size, &bytes) ||
+        nativeClipboardBytes(doc, mime, imageClipboardPngLimit) != png) {
+      emit pasteResult(epoch, intent, false, "image-paste-data", false);
+      return;
+    }
+    if (caret != m_nativeCaret || !insertionContextError(paragraph, cursor, epoch).isEmpty()) {
+      emit pasteResult(epoch, intent, false, "image-paste-context", false);
+      return;
+    }
+  }
+  invalidateGraphicContext();
+  bool dispatched = true;
+  if (useWriterDefaultAnchor) {
+    // Public doc_paste forces AS_CHARACTER. The fixed Classic bitmap choice
+    // uses Writer's default anchor and also completes one Undo action.
+    doc->pClass->postUnoCommand(doc, ".uno:Paste", nullptr, true);
+  } else {
+    dispatched = doc->pClass->paste(doc, mime, bytes, size);
+  }
+  // Preserve the edit reservation if native history does not prove mutation.
   const bool confirmed = dispatched && historyCount(false) == undoBefore + 1 &&
                          historyCount(true) == 0;
   emit pasteResult(epoch, intent, confirmed, {}, !confirmed);

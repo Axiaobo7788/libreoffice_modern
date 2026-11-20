@@ -1034,7 +1034,8 @@ int main(int argc, char **argv) {
                 if (mime == "image/png")
                   worker->pasteImage(bytes, data.value("paragraph").toString(),
                                      data.value("cursor", -1).toInt(),
-                                     data.value("caret").toRectF(), e, intent);
+                                     data.value("caret").toRectF(), e, intent,
+                                     data.value("useWriterDefaultAnchor").toBool());
                 else
                   worker->paste(bytes, mime, intent);
                 break;

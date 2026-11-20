@@ -8012,7 +8012,7 @@ void DocumentSession::pasteClipboard() {
   const auto *current = QGuiApplication::clipboard()->mimeData();
   if (current && current->hasFormat("image/png") &&
       !current->hasText() && !current->hasHtml()) {
-    pasteImageClipboard(m_epoch);
+    pastePngClipboard(m_epoch, false);
     return;
   }
   invalidateFindMatch();
@@ -8035,6 +8035,9 @@ void DocumentSession::pasteClipboard() {
       });
 }
 bool DocumentSession::pasteImageClipboard(quint64 expectedEpoch) {
+  return pastePngClipboard(expectedEpoch, true);
+}
+bool DocumentSession::pastePngClipboard(quint64 expectedEpoch, bool useWriterDefaultAnchor) {
   if (expectedEpoch != m_epoch)
     return false;
   if (!imageClipboardPasteAvailable()) {
@@ -8063,8 +8066,10 @@ bool DocumentSession::pasteImageClipboard(quint64 expectedEpoch) {
   const auto intent = markEdited();
   if (expectedEpoch != m_epoch)
     return false;
-  QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret, expectedEpoch, intent] {
-    m_engine->pasteImage(png, paragraph, cursor, caret, expectedEpoch, intent);
+  QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret,
+                                       expectedEpoch, intent, useWriterDefaultAnchor] {
+    m_engine->pasteImage(png, paragraph, cursor, caret, expectedEpoch, intent,
+                         useWriterDefaultAnchor);
   });
   return true;
 }

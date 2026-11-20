@@ -94,7 +94,10 @@ if(BUILD_TESTING)
  target_compile_definitions(design-lab-tests PRIVATE LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests" LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}" LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
  qt_add_executable(design-safety-tests tests/DesignSafetyTests.cpp)
  target_link_libraries(design-safety-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
- target_compile_definitions(design-safety-tests PRIVATE LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+ target_compile_definitions(design-safety-tests PRIVATE
+   LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml"
+   LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests"
+   LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
  option(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS
    "Permit Human-authorized GUI test launchers on an active desktop (requires LM_GUI_TEST_HUMAN_AUTHORIZED=1 plus LM_GUI_TEST_HUMAN_AUTH_SCOPE=private-gui-autonomy or single-run)"
