@@ -5718,6 +5718,12 @@ private slots:
     QTest::mouseClick(entryWindow, Qt::LeftButton, {}, entryCenter);
     QTRY_VERIFY(!popup->property("visible").toBool());
     QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+    // Wayland reports visibility before delivering the fullscreen surface
+    // configure. The exit button is right-aligned in the new geometry.
+    QVERIFY(window->screen());
+    QTRY_COMPARE(window->size(), window->screen()->size());
+    QTRY_COMPARE(QGuiApplication::focusWindow(),
+                 static_cast<QWindow *>(window));
     QVERIFY(window->property("classicFullScreen").toBool());
     QTRY_VERIFY(fullScreenBar->isVisible());
     QVERIFY(!chrome->isVisible() && !status->isVisible()
@@ -5731,7 +5737,10 @@ private slots:
              QString("Exit Full Screen"));
     capture("classic-full-screen-shell");
 
+    QSignalSpy exitClicked(exit, SIGNAL(clicked()));
+    QVERIFY(exitClicked.isValid());
     pressRenderedButton(exit);
+    QCOMPARE(exitClicked.size(), 1);
     QTRY_COMPARE(window->visibility(), QWindow::Windowed);
     QVERIFY(!window->property("classicFullScreen").toBool());
     QTRY_VERIFY(chrome->isVisible() && status->isVisible());
