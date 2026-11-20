@@ -15,6 +15,7 @@ LmDialog {
     property double preparationTicket: 0
     property bool waiting: false
     property var data: ({})
+    property var pageLabels: []
     property int alignmentIndex: -1
     property bool hyphenateAutomatically: false
     property bool breakEnabled: false
@@ -42,6 +43,12 @@ LmDialog {
         }
     }
     function setPreparedValues(values) {
+        // Reuse identical native tabs between invocations. Recreating the
+        // delegates lets the tab bar restore a stale item during popup focus.
+        const labels = Array.from(values.tabLabels)
+        if (pageLabels.length !== labels.length ||
+                !pageLabels.every((label, index) => label === labels[index]))
+            pageLabels = labels
         beforeText.from = Math.round(values.beforeMin * 100)
         beforeText.to = Math.round(values.beforeMax * 100)
         beforeText.value = Math.round(values.beforeText * 100)
@@ -113,6 +120,8 @@ LmDialog {
         if (!waiting) problem = session.paragraphIndentsError
     }
     onOpened: Qt.callLater(function() {
+        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket) return
+        pageTabs.setCurrentIndex(0)
         beforeText.focus = true
         beforeText.forceActiveFocus(Qt.TabFocusReason)
     })
@@ -212,6 +221,7 @@ LmDialog {
         Flickable {
             id: tabsViewport
             objectName: "paragraphFormatTabsViewport"
+            visible: dialog.preparationTicket > 0
             Layout.fillWidth: true
             Layout.preferredHeight: pageTabs.implicitHeight
             contentWidth: Math.max(width, pageTabs.implicitWidth)
@@ -223,7 +233,7 @@ LmDialog {
                 id: pageTabs
                 width: Math.max(parent.width, implicitWidth)
                 Repeater {
-                    model: dialog.data.tabLabels || []
+                    model: dialog.pageLabels
                     TabButton {
                         required property int index
                         required property string modelData

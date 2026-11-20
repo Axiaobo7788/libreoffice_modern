@@ -1383,6 +1383,19 @@ private slots:
     pressRenderedButton(findItem("characterFormatCancel"));
     QTRY_VERIFY(!characterDialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
+    pressRenderedButton(characterOptions);
+    QTRY_VERIFY_WITH_TIMEOUT(characterDialog->property("visible").toBool() &&
+                             characterDialog->property("preparationTicket").toULongLong() > 0,
+                             10000);
+    auto *fontName = findItem("characterFormatFontName");
+    auto *fontStyle = findItem("characterFormatFontStyle");
+    QVERIFY(fontName && fontStyle);
+    QTRY_VERIFY(fontName->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(fontStyle->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!characterDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
     // The Paragraph dialog's bounded native contract requires a collapsed
     // caret. A selected paragraph remains valid for the Character dialog.
     QTest::keyClick(window, Qt::Key_Home);
@@ -1395,6 +1408,19 @@ private slots:
                              10000);
     capture("classic-properties-paragraph-options");
     pressRenderedButton(findItem("paragraphIndentCancel"));
+    QTRY_VERIFY(!paragraphDialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    pressRenderedButton(paragraphOptions);
+    QTRY_VERIFY_WITH_TIMEOUT(paragraphDialog->property("visible").toBool() &&
+                             paragraphDialog->property("preparationTicket").toULongLong() > 0,
+                             10000);
+    auto *before = findItem("paragraphIndentBeforeText");
+    auto *after = findItem("paragraphIndentAfterText");
+    QVERIFY(before && after);
+    QTRY_VERIFY(before->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(after->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!paragraphDialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
     QCOMPARE(session->documentEpoch(), formattingEpoch);

@@ -15,6 +15,7 @@ LmDialog {
     property double preparationTicket: 0
     property bool waiting: false
     property var data: ({})
+    property var pageLabels: []
     property string problem: ""
     title: qsTr("Character")
     focus: true
@@ -35,6 +36,12 @@ LmDialog {
         }
     }
     function setPreparedValues(values) {
+        // Reuse identical native tabs between invocations. Recreating the
+        // delegates lets the tab bar restore a stale item during popup focus.
+        const labels = Array.from(values.tabLabels)
+        if (pageLabels.length !== labels.length ||
+                !pageLabels.every((label, index) => label === labels[index]))
+            pageLabels = labels
         fontName.model = values.fontNames
         fontStyle.model = values.fontStyles
         fontSize.model = values.fontSizes
@@ -164,6 +171,8 @@ LmDialog {
     // any ComboBox focus state retained by the control implementation before
     // selecting Writer's first Font-page field on the next event-loop turn.
     onOpened: Qt.callLater(function() {
+        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket) return
+        pageTabs.setCurrentIndex(0)
         fontSize.focus = false
         fontStyle.focus = false
         caseEffect.focus = false
@@ -259,6 +268,7 @@ LmDialog {
         width: parent.width
         spacing: LmTheme.spacing
         Flickable {
+            visible: dialog.preparationTicket > 0
             Layout.fillWidth: true
             Layout.preferredHeight: pageTabs.implicitHeight
             contentWidth: Math.max(width, pageTabs.implicitWidth)
@@ -272,7 +282,7 @@ LmDialog {
                 id: pageTabs
                 width: Math.max(parent.width, implicitWidth)
                 Repeater {
-                    model: dialog.data.tabLabels || []
+                    model: dialog.pageLabels
                     TabButton {
                         required property int index
                         required property string modelData
