@@ -19,7 +19,7 @@ CURRENT_CHECKPOINT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
 REMAINDER_AUDIT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 查找与替换修复：对话框内向前／向后定位和全选匹配，以及从查找进入替换与保存`
-NEXT_READY: `修复实际替换后焦点留在快速查找栏时 Ctrl+S 无法保存；复用现有受保护 Save 路径。随后复核整词匹配的实际入口与契约。`
+NEXT_READY: `接通官方查找与替换的整词匹配选项，贯通单项／全部查找与替换参数及当前匹配身份。先验证 stale 选项、撤销和保存后的实际词边界。`
 VALIDATION_STATUS: `查找相关 Writer 用例 9/9，DPR1/2 各 12 个相关用例通过，Shared Core 5 项实际用例通过，私有生产窗口及独立 ODT oracle 通过。完整 CTest 与 Native Fcitx NOT RUN。`
 CI_SOURCE: `ff932ddc16d344e612945698e9d40124098f92f8`
 CI_STATUS: `SUCCESS`
@@ -90,10 +90,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
   同一拼写出现在多个位置时，成功单匹配先同步原生选区才能交给替换。私有生产 Writer 的真实操作和
   ODT 解析证明从上一匹配替换、保存、撤销保存、重做保存精确命中文档位置。
-- 该流程另发现关闭对话框后，快速查找栏焦点下 Ctrl+S 未保存；工具栏保存同一文档通过。
-  这是当前优先修复项。官方整词匹配可见；固定 Core 预检已区分整词与子串（2 对 5），并验证
-  当前替换、后续匹配与撤销。Qt 参数、焦点、重复请求和交接尚未实现。
-  原始日志在 `.local/classic-search-dialog-h1jvfdnu/`。
+- 关闭对话框后快速查找栏保持焦点，Ctrl+S 未保存；工具栏保存同一文档通过。同版本原版 GTK3 Writer
+  用实际键盘、焦点和 ODT 核验复现相同行为。差异候选撤回，保留原版截图、候选 QML warning 与日志。
+- 官方整词匹配可见，固定 Core 预检已区分整词与子串（2 对 5），并验证单项替换、后续匹配、全部替换与撤销。
+  Qt 参数、焦点、重复请求和交接尚未实现，列为 READY。原始日志在 `.local/classic-search-dialog-h1jvfdnu/`。
 
 - 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。11 个菜单、
   两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点均已观察。图片路径退出优先队列。
