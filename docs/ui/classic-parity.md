@@ -1766,7 +1766,7 @@ DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG
 
 `668359d` 接通选中嵌入图片的 Classic Copy 和 Ctrl+C。独立私有 Wayland 客户端收到与原图像素一致的 PNG。
 2 MiB 上限由 IPC 队列预算约束。超限保留旧剪贴板与原文档，移动到其他文档后丢弃旧回执。
-原生剪贴板第一次因 Paste 可用性返回 false 的失败以及读回验证均保留。图片 Cut、只读和链接图片仍未验收。
+原生剪贴板第一次因 Paste 可用性返回 false 的失败以及读回验证均保留。这个 Copy checkpoint 的只读和链接图片边界仍未验收。
 证据见 `.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
 
 ### 从 Standard Paste 和 Ctrl+V 粘贴有界 PNG（2026-11-20）
@@ -1776,7 +1776,15 @@ DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG
 私有生产窗口从独立 Wayland clipboard 接收 PNG，ODT 验证正文不变、原像素、行内锚定、撤销、重做和重开。
 DPR1/2 覆盖真实按键、工具栏、焦点、拒绝无效图像和只读，以及真实保存点的 dirty/Undo/Redo。
 原始注册 CTest 35/37。真实生产全屏退出通过，仅修改测试等待窗口几何和焦点，专项复测通过，合计 36/37。唯一未关闭失败为已知 Save As。证据见 `.local/classic-selected-image-context-preflight/exact-9dea3c5/verification.json`。
-替换选中正文/图片、表格内粘贴、图片 Cut、JPEG-only 及其它 Paste Special 仍为 PARTIAL。
+替换选中正文/图片、表格内粘贴、JPEG-only 及其它 Paste Special 仍为 PARTIAL。
+
+### 选中图片菜单 Cut 和 Ctrl+X（2026-11-20）
+
+产品 `371aea6` 在当前可写图片上启用原菜单首项 Cut 和 Ctrl+X。复用已核对的 2 MiB PNG 读取和单次 ticket。
+App 确认可交付的系统剪贴板，并在 helper 执行前核对相同文档、图片与 generation。手工选择其他图、Clipboard 失主和超限均走保守保护。
+私有 Wayland 的菜单和键盘操作均独立读回 PNG 像素；Undo 恢复 ODT 中的原图和原锚定，Redo/保存重开确认为删除。
+超预算保持旧剪贴板及文档，DPR1/2 对照 offscreen 无系统所有权不删除。完整注册 36/37，唯一失败仍是已知 Save As。证据见 `.local/classic-selected-image-context-preflight/cut-preflight/exact-371aea6/verification.json`。
+本验证覆盖 PNG 剪贴板，不承诺完整图形格式和任意系统环境的交付。
 
 ## Bounded Table workflow — 2026-10-13
 
