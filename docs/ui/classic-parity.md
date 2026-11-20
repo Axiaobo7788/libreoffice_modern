@@ -1764,6 +1764,11 @@ DPR1 Design Lab 225 项通过、962 张 PNG，DPR2 相邻用例 9/9、29 张 PNG
 唯一失败为已知 Save As。截图来源生成器在本次构建开始时写入当前 SHA，实际 DPR1/DPR2 清单均可追溯。
 证据见 `.local/classic-selected-image-context-preflight/exact-08f5a3e/verification.json`。图片 Copy 和完整视觉验收继续 PARTIAL。
 
+`668359d` 接通选中嵌入图片的 Classic Copy 和 Ctrl+C。独立私有 Wayland 客户端收到与原图像素一致的 PNG。
+2 MiB 上限由 IPC 队列预算约束。超限保留旧剪贴板与原文档，移动到其他文档后丢弃旧回执。
+原生剪贴板第一次因 Paste 可用性返回 false 的失败以及读回验证均保留。图片 Cut、Paste、只读和链接图片仍未验收。
+证据见 `.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
+
 ## Bounded Table workflow — 2026-10-13
 
 Verified source `05a264337692830988f9e787a618c45f3955de62`: real Classic Standard/Table-menu/palette insertion, native

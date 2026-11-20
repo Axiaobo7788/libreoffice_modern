@@ -15,18 +15,18 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `08f5a3e92328db9e232e2e38a3920d986e70ee2b`
-REMAINDER_AUDIT_SOURCE: `08f5a3e92328db9e232e2e38a3920d986e70ee2b`
+CURRENT_CHECKPOINT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
+REMAINDER_AUDIT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap and first-right-click image context machine-verified. Copy is the next visible image action.`
-NEXT_READY: `Build and verify the selected Writer image Copy route. Confirm exact target, private Wayland image/png delivery, pixel equality, clipboard ownership and no history/dirty changes. Image Cut and Paste are separate.`
-VALIDATION_STATUS: `08f5a3e 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 10/10、31 PNG。两档截图清单均匹配应用源码。native Fcitx NOT RUN。`
-CI_SOURCE: `a623cbd5f5f446f13c197bb76df004f619a81ab3`
+CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap, first-right-click image context and bounded Copy are machine-verified. PNG clipboard Paste is next.`
+NEXT_READY: `Implement Standard Paste and Ctrl+V for a PNG-only clipboard at a verified writable text caret. Use the pinned native inline image and immediate history proof, preserve text routes and save/dirty protection, and verify private cross-process input and reopen.`
+VALIDATION_STATUS: `668359d 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 10/10、31 PNG。两档截图清单均匹配应用源码。native Fcitx NOT RUN。`
+CI_SOURCE: `9015aef9d1b8dce0cc4ff3556166aebf50583798`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`08f5a3e92328db9e232e2e38a3920d986e70ee2b`
+最新验证应用 source：`668359d2bd19a5d85c9324b89c462a17ea721010`
 
-最新验证记录：`.local/classic-selected-image-context-preflight/exact-08f5a3e/verification.json`。
+最新验证记录：`.local/classic-selected-image-context-preflight/exact-668359d/verification.json`。
 JPEG 插入上一完整验证保留在 `.local/classic-jpeg-insert-preflight/exact-9d18085/verification.json`。Classic 样式包保留在
 `.local/classic-style-pack-foundation/verification.json`。起始工作区闭环保留在
 `.local/styles-splitter-content/last-close-ready-work/verification.json`。
@@ -97,9 +97,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   首次右击通过带 epoch 和 ticket 的请求进入 Core，旧回执和目标不一致的回执不打开图片菜单。
 - `87a1c0e` 修复截图来源标记。真实增量构建复现切换 SHA 只重编生成源，两档实际 Design Lab 清单通过 exact source 校验。
   上一源码的旧报告和本轮早期 DPR2 Qt 销毁诊断原样保留。
-- 图片菜单的 Copy 仍未接通。隔离原生测试获得与原图像素一致的 210×155 PNG，正文、Undo/Redo 未变化。
-  证据见 `.local/classic-selected-image-context-preflight/native-copy-YbAJ5J/verification.json`。
-  Qt 剪贴板代码候选已通过静态及单次令牌检查。真实跨进程 Copy、只读和大图尚待运行。
+- `668359d` 选中嵌入图片后，可从原 Classic 菜单或 Ctrl+C 复制。私有 Wayland 独立客户端读取的 PNG 与原图像素一致。
+  超过 2 MiB 的回传会保留原剪贴板和文档。DPR1/2 验证可点击入口、焦点、Undo/Redo、dirty 和换文档后的旧回执。
+  原先的失败和固定版 API 返回 false 的负证据仍在，新的发送前标记读回证明剪贴板已更新。
+- PNG-only 标准 Paste 的原生预检通过。实际 ODF 包验证行内图片、原始像素、原正文和一次 Undo/Redo。
+  LOK 在返回前已更新实际历史，Undo/Redo 的原生回执仍可能报告 false。Qt 应用 Paste 尚未验证。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
