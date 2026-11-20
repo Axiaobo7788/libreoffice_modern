@@ -19,9 +19,9 @@ CURRENT_CHECKPOINT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
 REMAINDER_AUDIT_SOURCE: `668359d2bd19a5d85c9324b89c462a17ea721010`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic image workflows. Embedded PNG/JPEG, Replace, Frame Anchor/Wrap, first-right-click image context and bounded Copy are machine-verified. PNG clipboard Paste is next.`
-NEXT_READY: `Implement Standard Paste and Ctrl+V for a PNG-only clipboard at a verified writable text caret. Use the pinned native inline image and immediate history proof, preserve text routes and save/dirty protection, and verify private cross-process input and reopen.`
+NEXT_READY: `After local resource recovery, rebuild the synchronized Standard Paste and Ctrl+V candidate for PNG at a writable body caret. Recheck native paragraph and caret synchronization at DPR1 and DPR2, cross-process ODF save/reopen, then run the high-risk gate before any product push.`
 VALIDATION_STATUS: `668359d 完整注册 36/37，唯一失败是已知 Save As。Writer 159/159、Shared Core 11/11。DPR1 Design Lab 225 项通过、962 PNG，DPR2 10/10、31 PNG。两档截图清单均匹配应用源码。native Fcitx NOT RUN。`
-CI_SOURCE: `9015aef9d1b8dce0cc4ff3556166aebf50583798`
+CI_SOURCE: `f03aaa25e237703b52bf084d32afea08ff985092`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`668359d2bd19a5d85c9324b89c462a17ea721010`
@@ -101,7 +101,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   超过 2 MiB 的回传会保留原剪贴板和文档。DPR1/2 验证可点击入口、焦点、Undo/Redo、dirty 和换文档后的旧回执。
   原先的失败和固定版 API 返回 false 的负证据仍在，新的发送前标记读回证明剪贴板已更新。
 - PNG-only 标准 Paste 的原生预检通过。实际 ODF 包验证行内图片、原始像素、原正文和一次 Undo/Redo。
-  LOK 在返回前已更新实际历史，Undo/Redo 的原生回执仍可能报告 false。Qt 应用 Paste 尚未验证。
+  LOK 在返回前已更新实际历史，Undo/Redo 的原生回执仍可能报告 false。早期私有生产窗口验证了粘贴、保存、撤销、
+  重做和重开。后续候选 DPR1 通过，DPR2 捕获到正文段落快照尚未同步，helper 拒绝了操作。最新测试以真实键盘动作
+  等待目标段落和光标，尚未重编译。候选留在 ignored 目录，应用主线仍为 `668359d`。详细证据和恢复命令见
+  `.local/classic-selected-image-context-preflight/paste-recovery.json`。
+- PNG Paste **PARTIAL / PARKED（本机资源）**。诊断曾在应用初始化阶段超时，连续检查同时发现 swap 接近用尽。
+  已保留原生保护、DPR2 与初始化失败证据。`RESUME WHEN` 本机有足够余量运行一次串行构建及私有回归。
 - Human 确认私有验证按现有流程继续。此前 Daybreak 告警来源未确认，前次验证的测试会话已清理，
   其私有总线上未发现 Fcitx。私有生产走查与编译串行执行，保留现有宿主隔离边界。
 - 截至 `fa7e26e`，Classic presentation 已从共享组件分离。Breeze 与 Adwaita 共用菜单、Registry、文档状态、
