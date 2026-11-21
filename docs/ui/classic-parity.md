@@ -606,6 +606,17 @@ Shared Core **5/5**。完整 DPR1 保留原有 Save As、全屏独立验收及 5
 [原版对话框资源](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/findreplacedialog.ui#L859)、
 [原版简体中文目录](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/svx/messages.po)。
 
+### Find 窄窗口结果反馈（2026-11-21）
+
+`c977ea2` 将既有结果提示移出控件的横向裁剪范围。空间充足时继续同行；窄窗口在控件下方显示，
+较长提示保留完整 Accessible 名称及悬浮全文。使用同一私有 Wayland、同一 800×770 窗口和 ODT，
+键盘从查询框到 Find All，前后均选中四处并将焦点还给查询框。提示原位于窗口外 x=949；修复后从
+x=8 显示完整文字，文件字节不变。
+
+DPR1/DPR2 相关用例各 **27/27**、Shared Core **5/5**；包括桌面同行、800 px 平板、390 px
+中文只读无匹配提示及相邻替换路径。改动限于 Find 组件和对应测试，当前完整注册 CTest **NOT RUN**。
+本轮保留失败的宽度校准、旧版几何断言与前后生产 PNG。证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/exact-c977ea2/verification.json`。
+
 ### Contextual Table toolbar — bounded v1（2026-11-21）
 
 固定 Writer 25.8.3.2 默认在表格内显示状态栏上方的 Table toolbar，离开表格后隐藏。源码 `3e51374` 根据真实原生

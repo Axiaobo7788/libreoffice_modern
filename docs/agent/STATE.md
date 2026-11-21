@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0348076b4772c6e6e891c88e6b91bef89b101ec1`
-REMAINDER_AUDIT_SOURCE: `0348076b4772c6e6e891c88e6b91bef89b101ec1`
+CURRENT_CHECKPOINT_SOURCE: `c977ea25d7de73a8d69ca89c262f9e3414c95759`
+REMAINDER_AUDIT_SOURCE: `c977ea25d7de73a8d69ca89c262f9e3414c95759`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 查找与替换的实际交互一致性`
-NEXT_READY: `窄窗口的查找结果提示藏在横向滚动区。先在受控 Classic 生产窗口复核窄宽与焦点，再让结果保持可见，并保留桌面原单行布局。`
-VALIDATION_STATUS: `强门禁 36/37 可运行项，仅既有 Save As picker 预选失败；Writer 166/166，Logic 81/81，DPR1 243 PASS／1 既有失败，相关 DPR2 25/25，Shared Core 5/5，精确生产 ODT 通过。native Fcitx NOT RUN。`
-CI_SOURCE: `eed8ed3daab78f5e94c4b9667ec9043bc5cf9d5a`
+CURRENT_PRODUCT_BATCH: `Classic 窄屏查找反馈及下一项桌面 Sidebar 交互`
+NEXT_READY: `私有生产窗口在 1280 px 的右边缘拖动会打开模态 Properties drawer，即使桌面 dock 与 rail 已可用。复现边缘手势，检查并隔离响应式 drawer 的激活条件。`
+VALIDATION_STATUS: `Feature gate DPR1 和 DPR2 各 27/27、Shared Core 5/5、同尺寸私有生产窗口复现和修复，以及文档字节不变。当前完整 CTest 与 native Fcitx NOT RUN，前一强门禁 36/37。`
+CI_SOURCE: `082584989830c2c752104e8d5506bfab6a92feea`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`0348076b4772c6e6e891c88e6b91bef89b101ec1`
+最新验证应用 source：`c977ea25d7de73a8d69ca89c262f9e3414c95759`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/exact-0348076/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/exact-c977ea2/verification.json`。
+重音查找及替换前一强门禁：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/exact-0348076/verification.json`。
 查找底栏显隐的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
 Word Count 前一强门禁：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
 表格底栏两个对话框的前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
@@ -139,9 +140,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   可访问坐标偏差及自动化过早读取撤销启用态保留在证据索引。
   完整 Design Lab 首次因测试间遗留 Match Case 失败；仅测试 harness `7dafd60` 恢复用例原状态，
   应用、worker 与 Writer/Logic 测试二进制哈希一致。
-- 800 px 和 390 px 的实际截图显示，查找框保有焦点时结果文字滚到视口外。下一项先做正式 Classic 生产窗口
-  回放，再验证可见提示与焦点。跨工作流的高影响限制仍为 Save As 预选、打印／预览和缺少可靠原生撤销的格式，
-  其恢复条件仍见下表。例行 Reviewer 为 **REVIEW_DEFERRED**。
+- `c977ea2` 让 Find 的既有结果提示保持可见。受控 800×770 Classic 生产窗口中，同一键盘操作仍命中四处，
+  结果从窗口外的 x=949 移到工具栏下方 x=8，查询框持续聚焦，ODT 字节不变。两档 DPR 验证 1440、800 与 390 px
+  的边界和中文无匹配提示。宽屏在控件旁保留单行结果。
+- 该预检另实际观察到桌面 Classic 的右边缘拖动打开移动端 Properties drawer 并遮住正文。下一项复核这个手势并
+  保持真正窄屏的 drawer 入口。跨工作流高影响限制仍为 Save As 预选、打印／预览和缺少可靠原生撤销的格式，恢复条件
+  见下表。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
@@ -409,7 +413,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `eed8ed3daab78f5e94c4b9667ec9043bc5cf9d5a` |
+| origin/main | `082584989830c2c752104e8d5506bfab6a92feea` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
@@ -492,7 +496,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P0 native crash | Page Style / orientation | pinned LOK `.uno:ToggleOrientation` 第一次 writable 调用便 SIGSEGV；Core 不再崩溃且有可验证 history/save 或 bounded dialog transport 后恢复 |
 | DEFERRED P2 | Continue Numbering availability | Core 不发布 previous-list state；v1 只在 observed current-list context 启用，获得 authority 后再提高精度 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits；只有能区分当前 epoch 编辑且不漏报时恢复 |
-| DEFERRED | Advanced Search | literal Find/current Replace/Replace All/Find All v1 已闭合；regex/diacritics/保护/复杂选区在收益超过新 0→70 能力时单独预检 |
+| DEFERRED | Advanced Search | literal Find/current Replace/Replace All/Find All 与重音匹配 v1 已闭合；regex/保护/复杂选区在收益超过新 0→70 能力时单独预检 |
 | DEFERRED | Comment / Bookmark / Reference / Hyperlink advanced management | 相应 bounded v1 已闭合；author/thread/rename/protection/internal target 等按用户价值拆分后再调度 |
 | DEFERRED P2 | Bookmark Delete same-content refresh | generation 理论上可使 safe no-op 进入 quarantine；未复现数据丢失或错删，有常见路径实证后恢复 |
 | PARKED | Hyperlink removal target identity | public LOK 无 stable current-hyperlink identity；能独立证明 exact target 后恢复，不从文字/URL 猜测 |
