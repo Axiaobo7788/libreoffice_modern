@@ -6825,9 +6825,9 @@ private slots:
 
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(picker->property("visible").toBool());
-    QQuickItem *filename = nullptr;
-    QTRY_VERIFY((filename = visibleFileNameField()));
-    QTest::keyClick(filename->window(), Qt::Key_Escape);
+    QWindow *pickerWindow = nullptr;
+    QTRY_VERIFY((pickerWindow = QGuiApplication::focusWindow()));
+    QTest::keyClick(pickerWindow, Qt::Key_Escape);
     QTRY_VERIFY(!picker->property("visible").toBool() && recent->isVisible());
     // The offscreen QPA does not pick a replacement active window when a
     // separate file chooser surface closes.
