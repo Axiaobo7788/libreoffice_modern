@@ -22082,6 +22082,17 @@ private slots:
     QCOMPARE(bytes(source), original);
   }
   void classicRecentDocumentsWorkflow() {
+    const auto closeOwned = qScopeGuard([&] {
+      session->close(true);
+      QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                                5000);
+      QVERIFY(!window->grabWindow().isNull());
+      QCoreApplication::sendPostedEvents();
+      QCoreApplication::processEvents();
+      auto *incubation = engine->incubationController();
+      QVERIFY(incubation);
+      QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+    });
     QVERIFY(recentDocuments->clear());
     const QFileInfo fixture(qEnvironmentVariable("LM_TEST_DOCUMENT"));
     QVERIFY(fixture.isFile());
