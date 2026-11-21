@@ -225,7 +225,7 @@ for name, readonly in [('font color validation.odt', False),
 search_content = format_content[:format_content.index('<office:body>')] + '<office:body><office:text><text:p text:style-name="Uniform">Alpha alpha 中文查找 Alpha omega 中文查找.</text:p></office:text></office:body></office:document-content>'
 word_search_content = search_content.replace(
     'Alpha alpha 中文查找 Alpha omega 中文查找.', 'cater cat scatter CAT catfish.')
-for name, readonly, content in [
+for name, readonly, search_document in [
     ('search validation.odt', False, search_content),
     ('readonly search.odt', True, search_content),
     ('whole word search.odt', False, word_search_content),
@@ -233,7 +233,7 @@ for name, readonly, content in [
 ]:
     with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
         z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
-        z.writestr('content.xml', content)
+        z.writestr('content.xml', search_document)
         if readonly: z.writestr('settings.xml', settings)
         z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/></manifest:manifest>') if readonly else manifest)
 
