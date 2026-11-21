@@ -3253,13 +3253,15 @@ private slots:
                 0.5);
     document->setZoom(1.0);
 
-    // The fixed Writer reference retains its horizontal ruler and scrollbar
-    // at 800 px. Keep the desktop vertical controls on their own boundary.
+    // At 800 px the fixed Writer reference retains its horizontal ruler
+    // and both scrollbars. The optional vertical ruler has its own boundary.
     window->resize(800, 770);
     QTRY_VERIFY(!window->property("classicDesktopSurface").toBool());
-    QTRY_VERIFY(!verticalRuler->isVisible() && !verticalScrollbar->isVisible());
+    QTRY_VERIFY(!verticalRuler->isVisible());
     QTRY_VERIFY(ruler->isVisible() && ruler->property("stateAvailable").toBool());
     QTRY_VERIFY(horizontalScrollbar->isVisible());
+    QTRY_VERIFY(verticalScrollbar->isVisible());
+    QTRY_COMPARE(document->width(), canvas->width() - verticalScrollbar->width());
     QTRY_COMPARE(ruler->width(), document->width());
     QTRY_COMPARE(ruler->mapToScene(QPointF()).x(),
                  document->mapToScene(QPointF()).x());
@@ -3314,7 +3316,35 @@ private slots:
     QTest::keyClick(list->window(), Qt::Key_Return);
     QTRY_VERIFY(horizontalScrollbar->isVisible() && document->hasActiveFocus());
     QTRY_COMPARE(document->height(), narrowViewportHeight);
-    QTRY_VERIFY(!verticalScrollbar->isVisible());
+    QTRY_VERIFY(verticalScrollbar->isVisible());
+
+    document->setScrollY(0);
+    QTRY_COMPARE(verticalScrollbar->property("position").toDouble(), 0.0);
+    QTRY_VERIFY(verticalScrollbar->property("size").toDouble() < 1.0);
+    const auto narrowVerticalThumb = verticalScrollbar->mapToScene(
+        QPointF(verticalScrollbar->width() / 2,
+                verticalScrollbar->height() *
+                    verticalScrollbar->property("size").toDouble() / 2));
+    QTest::mousePress(window, Qt::LeftButton, {}, narrowVerticalThumb.toPoint());
+    QTest::mouseMove(window, (narrowVerticalThumb + QPointF(0, 100)).toPoint());
+    QTest::mouseRelease(window, Qt::LeftButton, {},
+                        (narrowVerticalThumb + QPointF(0, 100)).toPoint());
+    QTRY_VERIFY(document->scrollY() > 0);
+    capture("classic-view-narrow-vertical-scroll");
+
+    const auto narrowViewportWidth = document->width();
+    openScrollbarEntry(QStringLiteral(".uno:VScroll"), verticalEntry);
+    verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), true);
+    pressRenderedButton(verticalEntry);
+    QTRY_VERIFY(!verticalScrollbar->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->width(), narrowViewportWidth + verticalScrollbar->width());
+    QTRY_COMPARE(ruler->width(), document->width());
+    openScrollbarEntry(QStringLiteral(".uno:VScroll"), verticalEntry);
+    verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), false);
+    pressRenderedButton(verticalEntry);
+    QTRY_VERIFY(verticalScrollbar->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->width(), narrowViewportWidth);
+    QTRY_COMPARE(ruler->width(), document->width());
     QCOMPARE(document->zoom(), 1.0);
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
@@ -3342,7 +3372,8 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
     window->resize(799, 770);
-    QTRY_VERIFY(!ruler->isVisible() && !horizontalScrollbar->isVisible());
+    QTRY_VERIFY(!ruler->isVisible() && !horizontalScrollbar->isVisible() &&
+                !verticalScrollbar->isVisible());
     window->resize(1440, 900);
     QTRY_VERIFY(ruler->isVisible() && verticalRuler->isVisible());
 
