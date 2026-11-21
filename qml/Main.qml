@@ -1053,11 +1053,28 @@ LmApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+F"; enabled: documentSession.ready && !root.aboutOpen && !root.manualBreakOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.find") }
     function requestFindReplace() {
+        if (root.literalReplaceOpen) {
+            if (!replaceDialog.modal)
+                replaceDialog.close()
+            return
+        }
         const command = commandRegistry.get("edit.findReplace")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
         replaceDialog.prepare("", false, "", documentSession.documentEpoch)
     }
-    Shortcut { sequence: "Ctrl+H"; enabled: documentSession.ready && !root.aboutOpen && !root.manualBreakOpen && !root.literalReplaceOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.findReplace") }
+    Shortcut {
+        sequence: "Ctrl+H"
+        autoRepeat: false
+        enabled: documentSession.ready && !root.aboutOpen && !root.manualBreakOpen
+                 && (!root.literalReplaceOpen || (!replaceDialog.modal && document.activeFocus))
+                 && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen
+        onActivated: {
+            if (root.literalReplaceOpen)
+                replaceDialog.close()
+            else
+                commandRegistry.trigger("edit.findReplace")
+        }
+    }
     onClosing: function(event) {
         if (!allowWindowClose && (documentSession.dirty || documentSession.savePending || documentSession.copyPending || documentSession.exportPending || documentSession.recoveryRequired)) {
             event.accepted = false; requestProtection("quit", "")
@@ -2278,8 +2295,11 @@ LmApplicationWindow {
     }
     LmReplaceDialog {
         id: replaceDialog
+        modal: !root.classicDesktopSurface
         anchors.centerIn: parent
         onClosed: {
+            if (!modal && document.activeFocus)
+                return
             if (findBar.visible && documentSession.ready
                     && findBar.requestEpoch === documentSession.documentEpoch)
                 findBar.focusQuery(documentSession.documentEpoch)

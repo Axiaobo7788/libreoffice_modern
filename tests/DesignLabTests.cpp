@@ -8755,6 +8755,107 @@ private slots:
     QTRY_VERIFY(!session->dirty());
 #endif
   }
+  void classicFindReplaceCoexistsWithDocument_data() {
+    QTest::addColumn<bool>("desktop");
+    QTest::addColumn<bool>("fromFindBar");
+    QTest::newRow("desktop-shortcut") << true << false;
+    QTest::newRow("desktop-find-bar") << true << true;
+    QTest::newRow("phone") << false << false;
+  }
+  void classicFindReplaceCoexistsWithDocument() {
+    QFETCH(bool, desktop);
+    QFETCH(bool, fromFindBar);
+    configure(0, 1, false, false, "en");
+    window->resize(desktop ? 1280 : 390, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Find focus " +
+                        QString::fromLatin1(QTest::currentDataTag()) + ".odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("search validation.odt");
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    if (fromFindBar) {
+      QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+      auto *barQuery = findItem("find-query");
+      auto *barReplace = findItem("find-replace");
+      QVERIFY(barQuery && barReplace);
+      QTRY_VERIFY(barQuery->hasActiveFocus());
+      QGuiApplication::clipboard()->setText("alpha");
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      QTRY_VERIFY(barReplace->isEnabled());
+      pressRenderedButton(barReplace);
+    } else {
+      QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    }
+    auto *dialog = window->findChild<QObject *>("literalReplaceDialog");
+    auto *query = findItem("replaceFindText");
+    auto *replacement = findItem("replaceWithText");
+    auto *next = findItem("replaceFindNext");
+    auto *replace = findItem("replaceCurrent");
+    QVERIFY(dialog && query && replacement && next && replace);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(dialog->property("modal").toBool(), !desktop);
+    if (fromFindBar) {
+      QTRY_VERIFY(replacement->hasActiveFocus());
+    } else {
+      QTRY_VERIFY(query->hasActiveFocus());
+      QGuiApplication::clipboard()->setText("alpha");
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      replacement->forceActiveFocus();
+    }
+    QCOMPARE(query->property("text").toString(), QString("alpha"));
+    QGuiApplication::clipboard()->setText("BETA");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY(next->isEnabled());
+    pressRenderedButton(next);
+    QTRY_VERIFY(replace->isEnabled());
+
+    const auto point = document->mapToScene(QPointF(4, 4)).toPoint();
+    auto *dialogContent = dialog->property("contentItem").value<QQuickItem *>();
+    QVERIFY(dialogContent);
+    QVERIFY(!dialogContent->contains(dialogContent->mapFromScene(point)));
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
+    QVERIFY(dialog->property("visible").toBool());
+    if (desktop) {
+      QTRY_VERIFY(document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Home);
+      QTRY_VERIFY(!replace->isEnabled() && !session->dirty());
+      QCOMPARE(query->property("text").toString(), QString("alpha"));
+      const auto before = session->surroundingText();
+      QTest::keyClick(window, Qt::Key_Z);
+      QTRY_VERIFY(session->dirty() && session->surroundingText() != before);
+      QVERIFY(dialog->property("visible").toBool() && document->hasActiveFocus());
+      QCOMPARE(query->property("text").toString(), QString("alpha"));
+      QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+      QTRY_COMPARE(session->surroundingText(), before);
+      QTRY_VERIFY(commands->get("edit.redo")->enabled);
+      // Raw keyboard edits preserve unresolved dirty state after Core
+      // restores the text. A real save must clear that protection.
+      QTRY_VERIFY(session->dirty() && session->dirtyStateUnknown());
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QVERIFY(dialog->property("visible").toBool() && document->hasActiveFocus());
+      capture("classic-find-replace-document-focus-" +
+              QString::fromLatin1(QTest::currentDataTag()));
+      QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    } else {
+      QVERIFY(!document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Escape);
+    }
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+  }
   void classicWholeWordReplaceWorkflow_data() {
     QTest::addColumn<bool>("readonly");
     QTest::newRow("writable-desktop") << false;
