@@ -7099,6 +7099,65 @@ private slots:
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
+  void classicStartCenterRecentActionsWorkflow() {
+    configure(0, 0, false, false, "zh");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto cleanup = qScopeGuard([&] {
+      recentDocuments->clear();
+      QVERIFY(uiLanguage->setLocale("en"));
+      window->resize(1280, 800);
+    });
+    QVERIFY(recentDocuments->clear());
+    const auto fixture = qEnvironmentVariable("LM_TEST_DOCUMENT");
+    const auto kept = temporary.filePath("Kept recent.odt");
+    const auto missing = temporary.filePath("Unavailable recent.odt");
+    QVERIFY(QFile::copy(fixture, kept));
+    QVERIFY(QFile::copy(fixture, missing));
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(kept)));
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(missing)));
+    QVERIFY(QFile::remove(missing));
+    session->createWriter();
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->close();
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QQuickItem *button = nullptr;
+    QObject *menu = nullptr;
+    QTRY_VERIFY((button = findItem("startWriterRecentActions")) && button->isVisible());
+    QTRY_VERIFY((menu = window->findChild<QObject *>("startWriterRecentActionsMenu")));
+    auto *accessible = QAccessible::queryAccessibleInterface(button);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QStringLiteral("操作"));
+    const auto epoch = session->documentEpoch();
+
+    pressRenderedButton(button);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QQuickItem *clearMissing = nullptr;
+    QTRY_VERIFY((clearMissing = findItem("startWriterClearUnavailable")) &&
+                clearMissing->isVisible() && clearMissing->isEnabled());
+    QCOMPARE(clearMissing->property("text").toString(), QStringLiteral("清除无法访问的文件"));
+    capture("classic-start-center-recent-actions");
+    pressRenderedButton(clearMissing);
+    QTRY_COMPARE(recentDocuments->count(), 1);
+    QTRY_VERIFY(!menu->property("visible").toBool() && button->hasActiveFocus());
+    QCOMPARE(recentDocuments->entries().front().toMap().value("url").toUrl(),
+             QUrl::fromLocalFile(kept));
+
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    auto *clearAll = findItem("startWriterClearRecentDocuments");
+    QVERIFY(clearAll && clearAll->isVisible() && clearAll->isEnabled());
+    clearAll->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(recentDocuments->count(), 0);
+    QTRY_VERIFY(!menu->property("visible").toBool() && button->hasActiveFocus());
+    QVERIFY(!session->ready() && !session->dirty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QFile document(kept), original(fixture);
+    QVERIFY(document.open(QIODevice::ReadOnly) && original.open(QIODevice::ReadOnly));
+    QCOMPARE(document.readAll(), original.readAll());
+  }
   void classicPasteUnformattedWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

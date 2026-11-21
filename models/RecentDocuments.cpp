@@ -195,6 +195,25 @@ bool RecentDocuments::clear() {
   return true;
 }
 
+bool RecentDocuments::clearUnavailable() {
+  auto next = m_entries;
+  // Recheck the filesystem when the user acts. A recent file may have
+  // disappeared or become readable again since the list was shown.
+  if (std::erase_if(next, [](const Entry &entry) {
+        return !available(entry.path);
+      }) == 0) {
+    refreshAvailability();
+    return true;
+  }
+  if (!store(next))
+    return false;
+  for (auto &entry : next)
+    entry.available = true;
+  m_entries = std::move(next);
+  emit entriesChanged();
+  return true;
+}
+
 void RecentDocuments::refreshAvailability() {
   bool changed = false;
   for (auto &entry : m_entries) {

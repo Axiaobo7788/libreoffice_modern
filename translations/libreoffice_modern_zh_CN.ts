@@ -3342,6 +3342,21 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmWriterStartPanel</name>
     <message>
+        <source>Actions</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|mbActions|tool_tip.</translatorcomment>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Clear Recent Documents</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|clear_all.</translatorcomment>
+        <translation>清除最近文档历史</translation>
+    </message>
+    <message>
+        <source>Clear Unavailable Files</source>
+        <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|clear_unavailable.</translatorcomment>
+        <translation>清除无法访问的文件</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmWriterStartPanel.qml" line="36"/>
         <source>Open File</source>
         <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|open_all. The VCL mnemonic is omitted.</translatorcomment>

@@ -157,6 +157,58 @@ private slots:
     QCOMPARE(empty.count(), 0);
   }
 
+  void clearUnavailableRechecksAndPersistsAtomically() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const auto storage = temporary.filePath("recent.json");
+    const auto first = createFile(temporary.path(), "missing.odt");
+    const auto restored = createFile(temporary.path(), "restored.odt");
+    const auto latest = createFile(temporary.path(), "latest.odt");
+    QVERIFY(!first.isEmpty() && !restored.isEmpty() && !latest.isEmpty());
+    lm::RecentDocuments recent(storage);
+    QVERIFY(recent.recordDocument(QUrl::fromLocalFile(first)));
+    QVERIFY(recent.recordDocument(QUrl::fromLocalFile(restored), true));
+    QVERIFY(recent.recordDocument(QUrl::fromLocalFile(latest)));
+
+    const auto savedDocument = temporary.filePath("restore-original.odt");
+    QVERIFY(QFile::rename(restored, savedDocument));
+    recent.refreshAvailability();
+    QVERIFY(!recent.entries().at(1).toMap().value("available").toBool());
+    QVERIFY(QFile::rename(savedDocument, restored));
+    QVERIFY(QFile::remove(first));
+    const auto before = recent.entries();
+    QSignalSpy changes(&recent, &lm::RecentDocuments::entriesChanged);
+
+    const auto savedStorage = storage + ".saved";
+    QVERIFY(QFile::rename(storage, savedStorage));
+    QVERIFY(QDir().mkdir(storage));
+    QVERIFY(!recent.clearUnavailable());
+    QCOMPARE(recent.entries(), before);
+    QCOMPARE(changes.size(), 0);
+    QVERIFY(!recent.storageError().isEmpty());
+    QVERIFY(QDir().rmdir(storage));
+    QVERIFY(QFile::rename(savedStorage, storage));
+
+    QVERIFY(recent.clearUnavailable());
+    QCOMPARE(changes.size(), 1);
+    QVERIFY(recent.storageError().isEmpty());
+    const auto entries = recent.entries();
+    QCOMPARE(entries.size(), 2);
+    QCOMPARE(entries.at(0).toMap().value("url").toUrl(), QUrl::fromLocalFile(latest));
+    QCOMPARE(entries.at(1).toMap().value("url").toUrl(), QUrl::fromLocalFile(restored));
+    QVERIFY(entries.at(1).toMap().value("available").toBool());
+    QVERIFY(entries.at(1).toMap().value("readOnly").toBool());
+    QVERIFY(recent.clearUnavailable());
+    QCOMPARE(changes.size(), 1);
+    lm::RecentDocuments reopened(storage);
+    QCOMPARE(reopened.entries(), entries);
+    for (const auto &path : {latest, restored}) {
+      QFile document(path);
+      QVERIFY(document.open(QIODevice::ReadOnly));
+      QCOMPARE(document.readAll(), QByteArray("controlled fixture"));
+    }
+  }
+
   void rejectForeignRelativeMissingAndCorruptData() {
     QTemporaryDir temporary;
     QVERIFY(temporary.isValid());

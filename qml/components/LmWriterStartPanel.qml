@@ -60,10 +60,49 @@ Item {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: LmTheme.spacing
-                Label {
-                    text: qsTr("Recent Documents")
-                    color: LmTheme.text
-                    font.bold: true
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Recent Documents")
+                        color: LmTheme.text
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    LmButton {
+                        id: recentActions
+                        classicStyle: root.classicStyle
+                        objectName: "startWriterRecentActions"
+                        text: "☰"
+                        checked: actionsMenu.visible
+                        Accessible.name: qsTr("Actions")
+                        ToolTip.text: Accessible.name
+                        ToolTip.visible: hovered && !actionsMenu.visible
+                        onClicked: {
+                            const anchor = mapToItem(null, width, height)
+                            actionsMenu.popup(Qt.point(Math.max(4, anchor.x - actionsMenu.width), anchor.y))
+                        }
+                        onVisibleChanged: if (!visible) actionsMenu.close()
+                    }
+                    Menu {
+                        id: actionsMenu
+                        objectName: "startWriterRecentActionsMenu"
+                        parent: Overlay.overlay
+                        width: 240
+                        onClosed: if (recentActions.visible) recentActions.forceActiveFocus()
+                        MenuItem {
+                            objectName: "startWriterClearRecentDocuments"
+                            text: qsTr("Clear Recent Documents")
+                            enabled: root.recentDocuments.count > 0 || !!root.recentDocuments.storageError
+                            onTriggered: root.recentDocuments.clear()
+                        }
+                        MenuItem {
+                            objectName: "startWriterClearUnavailable"
+                            text: qsTr("Clear Unavailable Files")
+                            enabled: root.recentDocuments.count > 0
+                            onTriggered: root.recentDocuments.clearUnavailable()
+                        }
+                    }
                 }
                 Label {
                     Layout.fillWidth: true
