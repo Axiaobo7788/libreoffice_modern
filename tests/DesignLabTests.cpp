@@ -22483,6 +22483,7 @@ private slots:
     // Let any queued delegates finish while the QML engine is still alive.
     QCoreApplication::sendPostedEvents();
     QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     if (auto *incubation = engine->incubationController()) {
       incubation->incubateFor(50);
       QCOMPARE(incubation->incubatingObjectCount(), 0);
@@ -22502,6 +22503,11 @@ private slots:
             .toJson());
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     theme.reset();
+    // Popup and delegate destruction can enqueue deferred deletion. Release
+    // the test-owned window while the engine can still service those events.
+    delete window;
+    window = nullptr;
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     engine.reset();
     uiLanguage.reset();
     recentDocuments.reset();
