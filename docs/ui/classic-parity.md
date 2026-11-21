@@ -855,6 +855,17 @@ synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit p
 失败。完整 CTest 此次 **NOT RUN**，前一跨层强门禁单独留档。精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/exact-e3a4fd0/verification.json`。
 [Qt Quick Controls Drawer](https://doc.qt.io/qt-6/qml-qtquick-controls-drawer.html#interactive-prop)。
 
+### Classic 窄窗 View > Sidebar（2026-11-21）
+
+固定 Writer 25.8.3.2 在 853 逻辑像素宽的实际窗口仍启用 View > Sidebar，Ctrl+F5 切换原菜单勾选。
+旧 Qt 800×770 生产窗口同一菜单项禁用。源码 `96dcbdd` 复用现有响应式 Properties 抽屉提供该入口；
+实际生产菜单点击和 Ctrl+F5 可打开，Ctrl+F5 与标题关闭操作归还 Writer 正文焦点，ODT 字节不变。
+桌面 dock 的菜单焦点按原路径处理，实际最大化后也能继续查找正文。
+
+两档 DPR 各 **15/15**、Shared Core **5/5**、私有生产证据 **2/2**。首次桌面焦点回归、早期关闭将焦点
+归还 View、以及 DPR2 完成后外层 SIGTERM 留档。只补齐未启动的阶段。窄窗使用 Qt 响应式抽屉，完整
+原版 Sidebar 布局仍 **PARTIAL**。完整 CTest 此次 **NOT RUN**。精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/exact-96dcbdd/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
