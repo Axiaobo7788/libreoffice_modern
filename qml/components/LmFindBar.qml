@@ -35,9 +35,12 @@ Rectangle {
         target: root.Window.window
         function onActiveFocusItemChanged() { root.revealFocusedControl() }
     }
-    function focusQuery(epoch) {
+    function prepareEpoch(epoch) {
         if (requestEpoch !== epoch) { query.text = ""; resultText = ""; matchedText = ""; pendingTicket = 0 }
         requestEpoch = epoch
+    }
+    function focusQuery(epoch) {
+        prepareEpoch(epoch)
         query.forceActiveFocus(); query.selectAll()
         revealFocusedControl()
     }

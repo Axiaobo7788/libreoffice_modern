@@ -3354,10 +3354,11 @@ private slots:
     auto *formatting = findItem("classicFormatToolbar");
     auto *changes = findItem("classicTrackChangesToolbar");
     auto *tableDock = findItem("classicBottomDock");
+    auto *findBar = findItem("classicFindBar");
     auto *canvas = findItem("documentCanvas");
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
     QVERIFY(chrome && standard && formatting && changes && tableDock &&
-            canvas && popup);
+            canvas && popup && findBar);
     const auto initialTableVisibility = chrome->property("tableToolbarVisibility");
     chrome->setProperty("standardToolbarVisible", true);
     chrome->setProperty("formattingToolbarVisible", true);
@@ -3398,23 +3399,17 @@ private slots:
       QVERIFY(list);
       const auto items =
           scriptVariant(chrome->property("currentItems")).toList();
-      QCOMPARE(items.size(), 4);
-      QCOMPARE(items[0].toMap().value("toolbarIdentity").toString(),
-               QString("formatting"));
-      QCOMPARE(items[0].toMap().value("toolbarResource").toString(),
-               QString("private:resource/toolbar/textobjectbar"));
-      QCOMPARE(items[1].toMap().value("toolbarIdentity").toString(),
-               QString("standard"));
-      QCOMPARE(items[1].toMap().value("toolbarResource").toString(),
-               QString("private:resource/toolbar/standardbar"));
-      QCOMPARE(items[2].toMap().value("toolbarIdentity").toString(),
-               QString("table"));
-      QCOMPARE(items[2].toMap().value("toolbarResource").toString(),
-               QString("private:resource/toolbar/tableobjectbar"));
-      QCOMPARE(items[3].toMap().value("toolbarIdentity").toString(),
-               QString("track-changes"));
-      QCOMPARE(items[3].toMap().value("toolbarResource").toString(),
-               QString("private:resource/toolbar/changes"));
+      const QStringList identities{"find", "formatting", "standard",
+                                   "table", "track-changes"};
+      const QStringList resources{"findbar", "textobjectbar", "standardbar",
+                                  "tableobjectbar", "changes"};
+      QCOMPARE(items.size(), identities.size());
+      for (int i = 0; i < identities.size(); ++i) {
+        QCOMPARE(items[i].toMap().value("toolbarIdentity").toString(),
+                 identities.at(i));
+        QCOMPARE(items[i].toMap().value("toolbarResource").toString(),
+                 QStringLiteral("private:resource/toolbar/") + resources.at(i));
+      }
       int index = -1;
       for (int i = 0; i < items.size(); ++i)
         if (items[i].toMap().value("toolbarIdentity").toString() == identity)
@@ -3473,6 +3468,38 @@ private slots:
     };
 
     QQuickItem *entry = nullptr;
+    QVERIFY(!findBar->isVisible());
+    openToolbarEntry("find", entry);
+    verifyToolbarEntry(entry, "Find", false);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(findBar->isVisible());
+    auto *findQuery = findItem("find-query");
+    QVERIFY(findQuery);
+    QTRY_VERIFY(document->hasActiveFocus() && !findQuery->hasActiveFocus());
+    QTRY_VERIFY(canvas->height() < initialCanvasHeight);
+    capture("classic-view-toolbars-find-shown");
+    openToolbarEntry("find", entry);
+    verifyToolbarEntry(entry, "Find", true);
+    auto *findMenuList = findItem("classicMenuEntries");
+    QVERIFY(findMenuList);
+    findMenuList->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!findBar->isVisible() && document->hasActiveFocus());
+    QTRY_VERIFY(qFuzzyCompare(canvas->height(), initialCanvasHeight));
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    QTRY_VERIFY(findBar->isVisible() && findQuery->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!findBar->isVisible() && document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    openToolbarEntry("find", entry);
+    verifyToolbarEntry(entry, QStringLiteral("查找"), false);
+    capture("classic-view-toolbars-find-zh-cn");
+    QMetaObject::invokeMethod(popup, "close");
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QVERIFY(uiLanguage->setLocale("en"));
+
     openToolbarEntry("standard", entry);
     verifyToolbarEntry(entry, "Standard", true);
     capture("classic-view-toolbars-default");

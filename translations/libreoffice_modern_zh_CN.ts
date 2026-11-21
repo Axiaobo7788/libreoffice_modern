@@ -1194,6 +1194,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Selection mode</source>
         <translation>选择模式</translation>
     </message>
+    <message>
+        <source>Find</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu findbar UIName, matching zh-CN UI.po (UDnFL).</translatorcomment>
+        <translation>查找</translation>
+    </message>
 </context>
 <context>
     <name>LibreOfficeInsertTableDialog</name>

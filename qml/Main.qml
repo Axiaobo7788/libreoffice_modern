@@ -1044,11 +1044,15 @@ LmApplicationWindow {
         pasteSpecialPopup.prepare(documentSession.documentEpoch)
     }
     Shortcut { sequences: ["Ctrl+G", "Ctrl+Shift+F5"]; enabled: documentSession.pageNavigationAvailable && !root.aboutOpen && !root.manualBreakOpen && !root.goToPageOpen && !root.paragraphStyleCreationOpen && !root.paragraphStyleDeletionOpen; onActivated: commandRegistry.trigger("edit.gotoPage") }
-    function requestFind() {
+    function requestFind(focusQuery) {
         const command = commandRegistry.get("edit.find")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
         findBar.visible = true
         const epoch = documentSession.documentEpoch
+        if (focusQuery === false) {
+            findBar.prepareEpoch(epoch)
+            return
+        }
         findBar.focusQuery(epoch)
         Qt.callLater(function() { if (findBar.visible && epoch === documentSession.documentEpoch) findBar.focusQuery(epoch) })
     }
@@ -1773,6 +1777,13 @@ LmApplicationWindow {
             presentation: classicPresentation
             writerToolbarsAvailable: !root.writerStartPanelVisible
             tableToolbarDock: root.classicDesktopPresentation ? classicBottomDock : null
+            findToolbarAvailable: documentSession.ready
+                && (findBar.visible || commandRegistry.get("edit.find").enabled)
+            findToolbarVisible: findBar.visible
+            onFindToolbarVisibilityRequested: function(visible) {
+                if (visible) root.requestFind(false)
+                else findBar.closeRequested()
+            }
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)

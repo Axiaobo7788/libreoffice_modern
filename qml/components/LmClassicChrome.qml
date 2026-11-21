@@ -49,6 +49,9 @@ Rectangle {
     readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
     readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
     property Item tableToolbarDock
+    property bool findToolbarAvailable: false
+    property bool findToolbarVisible: false
+    signal findToolbarVisibilityRequested(bool visible)
     enum TableToolbarVisibility { TableToolbarAutomatic, TableToolbarHidden, TableToolbarShown }
     property int tableToolbarVisibility: LmClassicChrome.TableToolbarAutomatic
     readonly property bool tableToolbarAvailable: visible && writerToolbarsAvailable
@@ -393,6 +396,7 @@ Rectangle {
                 Official.data.changes]
     }
     function toolbarVisible(toolbarIdentity) {
+        if (toolbarIdentity === "find") return findToolbarVisible
         if (toolbarIdentity === "standard") return standardToolbarVisible
         if (toolbarIdentity === "formatting") return formattingToolbarVisible
         if (toolbarIdentity === "table") return tableToolbarActive
@@ -407,6 +411,10 @@ Rectangle {
         // owns; Configure/Restore/Lock and arbitrary installed toolbars remain
         // outside this slice.
         return [
+            {uno: "", label: qsTranslate("LibreOfficeClassicMenus", "Find"),
+             separator: false, visible: true, registryId: "",
+             menuId: "toolbar-find", toolbarIdentity: "find",
+             toolbarResource: "private:resource/toolbar/findbar"},
             {uno: "", label: "Formatting", separator: false, visible: true,
              registryId: "", menuId: "toolbar-formatting",
              toolbarIdentity: "formatting",
@@ -1308,6 +1316,7 @@ Rectangle {
     function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || closesDocument(entry) || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
+        if (entry.toolbarIdentity === "find") return findToolbarAvailable
         if (entry.toolbarIdentity === "table") return tableToolbarAvailable
         if (entry.toolbarIdentity !== undefined || entry.uno === ".uno:TrackChangesBar")
             return writerToolbarsAvailable
@@ -1517,7 +1526,9 @@ Rectangle {
             const toolbarIdentity = entry.toolbarIdentity
             returnToDocument = documentSession.ready
             const toggleToolbar = function() {
-                if (toolbarIdentity === "standard")
+                if (toolbarIdentity === "find" && root.findToolbarAvailable)
+                    root.findToolbarVisibilityRequested(!root.findToolbarVisible)
+                else if (toolbarIdentity === "standard")
                     root.standardToolbarVisible = !root.standardToolbarVisible
                 else if (toolbarIdentity === "formatting")
                     root.formattingToolbarVisible = !root.formattingToolbarVisible
