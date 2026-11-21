@@ -22036,6 +22036,83 @@ private slots:
     QCOMPARE(result.readAll(), original.readAll());
     capture("classic-desktop-sidebar-after-resize");
   }
+  void classicNarrowSidebarMenuWorkflow() {
+    const auto originalSize = window->size();
+    const auto priorTools = window->property("developmentToolsVisible");
+    const auto priorLayout = window->property("layoutMode");
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(drawer && document && chrome);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-narrow-sidebar-menu-failure");
+      QMetaObject::invokeMethod(drawer, "close");
+      session->close(true);
+      window->setProperty("developmentToolsVisible", priorTools);
+      window->setProperty("layoutMode", priorLayout);
+      window->resize(originalSize);
+    });
+    configure(0, 1, false, false, "en");
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->resize(800, 770);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("search validation.odt");
+    const auto copy = temporary.path() + "/Narrow Sidebar menu.odt";
+    QVERIFY(QFile::copy(fixture, copy));
+    session->open(QUrl::fromLocalFile(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && chrome->property("sidebarAvailable").toBool(), 20000);
+    document->forceActiveFocus();
+    QVERIFY(!chrome->property("sidebarVisible").toBool());
+
+    auto *view = findItem("classic-menu-2");
+    QTRY_VERIFY(view && view->isVisible() && view->isEnabled());
+    pressRenderedButton(view);
+    auto *list = findItem("classicMenuEntries");
+    QTRY_VERIFY(list && list->isVisible());
+    const auto data = scriptVariant(chrome->property("currentItems")).toList();
+    int index = 0;
+    for (; index < data.size(); ++index)
+      if (scriptVariant(data[index]).toMap().value("uno").toString() ==
+          QStringLiteral(".uno:Sidebar"))
+        break;
+    QVERIFY(index < data.size());
+    list->setProperty("currentIndex", index);
+    QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index),
+                                      Q_ARG(int, 0)));
+    auto *entry = list->property("currentItem").value<QQuickItem *>();
+    QVERIFY(entry && entry->objectName() == "classic-menu-entry-.uno:Sidebar"
+            && entry->isEnabled() && !entry->property("checked").toBool());
+    capture("classic-narrow-view-sidebar-menu");
+    pressRenderedButton(entry);
+    QTRY_VERIFY(drawer->property("opened").toBool() && chrome->property("sidebarVisible").toBool());
+    auto *close = findItem("classicSidebarClose");
+    QTRY_VERIFY(close && close->isVisible() && close->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(close);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Close Sidebar Deck"));
+    capture("classic-narrow-view-sidebar-open");
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(!drawer->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!chrome->property("sidebarVisible").toBool());
+
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(drawer->property("opened").toBool() && close->hasActiveFocus());
+    pressRenderedButton(close);
+    QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+    QTRY_VERIFY(drawer->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+    QFile result(copy), original(fixture);
+    QVERIFY(result.open(QIODevice::ReadOnly) && original.open(QIODevice::ReadOnly));
+    QCOMPARE(result.readAll(), original.readAll());
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();

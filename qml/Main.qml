@@ -1691,11 +1691,11 @@ LmApplicationWindow {
         context: Qt.WindowShortcut
         autoRepeat: false
         enabled: classicChrome.sidebarShortcut.length > 0 && classicChrome.sidebarAvailable
-            && classicChrome.visible && root.classicDesktopSurface && !root.classicFullScreen
-            && !root.designMode
+            && classicChrome.visible && !root.classicFullScreen && !root.designMode
+            && !inspectorDrawer.visible
         onActivated: {
             classicChrome.sidebarRequested()
-            if (!root.classicSidebarVisible && documentSession.ready)
+            if (root.desktopSidebarAvailable && !root.classicSidebarVisible && documentSession.ready)
                 Qt.callLater(document.forceActiveFocus)
         }
     }
@@ -1789,9 +1789,11 @@ LmApplicationWindow {
                      (!root.designMode || root.designScenario === 8)
                      && !root.classicFullScreen
             recentDocuments: recentDocumentsModel
-            sidebarAvailable: root.desktopSidebarAvailable && !root.writerStartPanelVisible
+            sidebarAvailable: !root.writerStartPanelVisible
+                && (root.desktopSidebarAvailable || (documentSession.ready && !root.designMode))
             navigatorAvailable: floatingNavigator.available
-            sidebarVisible: root.classicSidebarVisible && sidebarAvailable
+            sidebarVisible: sidebarAvailable && (root.desktopSidebarAvailable
+                ? root.classicSidebarVisible : inspectorDrawer.visible)
             statusBarToggleAvailable: !root.writerStartPanelVisible
             statusBarVisible: root.classicStatusBarVisible
             rulerToggleAvailable: root.classicDesktopSurface && !root.writerStartPanelVisible
@@ -1817,8 +1819,15 @@ LmApplicationWindow {
             onCloseDocumentRequested: documentSession.close()
             onQuitRequested: root.close()
             onSidebarRequested: {
-                if (root.desktopSidebarAvailable)
+                if (!sidebarAvailable) return
+                if (root.desktopSidebarAvailable) {
                     root.classicSidebarVisible = !root.classicSidebarVisible
+                } else if (inspectorDrawer.visible) {
+                    inspectorDrawer.close()
+                } else {
+                    document.forceActiveFocus()
+                    inspectorDrawer.open()
+                }
             }
             onStylesRequested: {
                 if (root.writerStartPanelVisible)
@@ -2250,10 +2259,22 @@ LmApplicationWindow {
         width: Math.min(300, root.width - 40)
         height: root.height
         edge: Qt.RightEdge
+        focus: true
         interactive: !root.desktopSidebarAvailable
         onInteractiveChanged: if (!interactive && visible) close()
+        onOpened: drawerSidebar.focusHeader()
+        Shortcut {
+            sequence: classicChrome.sidebarShortcut
+            context: Qt.WindowShortcut
+            autoRepeat: false
+            enabled: classicChrome.sidebarShortcut.length > 0 && inspectorDrawer.opened
+                && classicChrome.visible && !root.designMode
+            onActivated: inspectorDrawer.close()
+        }
         LmClassicSidebar {
+            id: drawerSidebar
             anchors.fill: parent
+            onCollapseRequested: inspectorDrawer.close()
             onFormattingCompleted: document.forceActiveFocus()
             onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }
             onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }
