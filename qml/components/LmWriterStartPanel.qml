@@ -65,6 +65,13 @@ Item {
                     color: LmTheme.text
                     font.bold: true
                 }
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    text: root.recentDocuments.storageError
+                    color: LmTheme.error
+                    wrapMode: Text.WordWrap
+                }
                 ListView {
                     id: recentList
                     objectName: "startWriterRecentList"
@@ -81,21 +88,56 @@ Item {
                         if (entry?.available)
                             root.recentDocumentRequested(entry.url)
                     }
+                    function removeEntry(url, index) {
+                        if (!root.recentDocuments.removeDocument(url))
+                            return
+                        if (root.recentDocuments.count === 0) {
+                            root.focusOpenFile()
+                        } else {
+                            currentIndex = Math.min(index, root.recentDocuments.count - 1)
+                            forceActiveFocus()
+                        }
+                    }
                     Keys.onReturnPressed: openCurrent()
                     Keys.onEnterPressed: openCurrent()
                     Keys.onSpacePressed: openCurrent()
+                    Keys.onDeletePressed: {
+                        const entry = root.recentDocuments.entries[currentIndex]
+                        if (entry)
+                            removeEntry(entry.url, currentIndex)
+                    }
                     ScrollBar.vertical: ScrollBar {}
-                    delegate: ItemDelegate {
+                    delegate: RowLayout {
+                        id: row
                         required property var modelData
+                        required property int index
+                        readonly property bool current: ListView.isCurrentItem
                         width: recentList.width
-                        text: modelData.displayName
-                        enabled: modelData.available
-                        highlighted: ListView.isCurrentItem && recentList.activeFocus
-                        activeFocusOnTab: false
-                        Accessible.role: Accessible.ListItem
-                        Accessible.name: text
-                        Accessible.selected: ListView.isCurrentItem
-                        onClicked: root.recentDocumentRequested(modelData.url)
+                        spacing: 0
+                        HoverHandler { id: rowHover }
+                        ItemDelegate {
+                            Layout.fillWidth: true
+                            text: row.modelData.displayName
+                            enabled: row.modelData.available
+                            highlighted: row.current && recentList.activeFocus
+                            activeFocusOnTab: false
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: text
+                            Accessible.selected: row.current
+                            onClicked: root.recentDocumentRequested(row.modelData.url)
+                        }
+                        LmButton {
+                            objectName: "startWriterRecentRemove-" + row.index
+                            classicStyle: root.classicStyle
+                            text: "×"
+                            flatWhenIdle: true
+                            focusPolicy: Qt.NoFocus
+                            visible: rowHover.hovered || (row.current && recentList.activeFocus)
+                            Accessible.name: qsTr("Remove %1 from Recent Documents").arg(row.modelData.displayName)
+                            ToolTip.text: Accessible.name
+                            ToolTip.visible: hovered
+                            onClicked: recentList.removeEntry(row.modelData.url, row.index)
+                        }
                     }
                 }
             }

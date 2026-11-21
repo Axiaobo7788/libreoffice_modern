@@ -6868,6 +6868,78 @@ private slots:
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
+  void classicStartCenterRemoveRecentWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto cleanup = qScopeGuard([&] {
+      recentDocuments->clear();
+      QVERIFY(uiLanguage->setLocale("en"));
+      window->resize(1280, 800);
+    });
+    QVERIFY(recentDocuments->clear());
+    const auto fixture = qEnvironmentVariable("LM_TEST_DOCUMENT");
+    const auto retained = temporary.path() + "/Retained recent.odt";
+    const auto dismissed = temporary.path() + "/Dismissed recent.odt";
+    QVERIFY(QFile::copy(fixture, retained));
+    QVERIFY(QFile::copy(fixture, dismissed));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(fixture);
+    QVERIFY(!original.isEmpty());
+    session->close(true);
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                              5000);
+    const auto epoch = session->documentEpoch();
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(retained)));
+    QVERIFY(recentDocuments->recordDocument(QUrl::fromLocalFile(dismissed)));
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QQuickItem *open = nullptr;
+    QQuickItem *list = nullptr;
+    QTRY_VERIFY((open = findItem("startWriterOpenFile")) &&
+                (list = findItem("startWriterRecentList")));
+    open->forceActiveFocus();
+    QTRY_COMPARE(list->property("count").toInt(), 2);
+    QQuickItem *remove = nullptr;
+    QTRY_VERIFY((remove = findItem("startWriterRecentRemove-0")));
+    auto *row = remove->parentItem();
+    QVERIFY(row && row->isVisible());
+    QTest::mouseMove(window, row->mapToScene(QPointF(10, row->height() / 2)).toPoint());
+    QTRY_VERIFY(remove->isVisible());
+    auto *accessible = QAccessible::queryAccessibleInterface(remove);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Remove Dismissed recent.odt from Recent Documents"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QStringLiteral("从最近的文档中移除 Dismissed recent.odt"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    capture("classic-start-recent-remove-hover");
+    pressRenderedButton(remove);
+    QTRY_COMPARE(list->property("count").toInt(), 1);
+    QTRY_VERIFY(list->hasActiveFocus());
+    QCOMPARE(recentDocuments->entries().front().toMap().value("url").toUrl(),
+             QUrl::fromLocalFile(retained));
+    QVERIFY(!session->ready() && !session->dirty());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(bytes(dismissed), original);
+    capture("classic-start-recent-remove-one");
+
+    QTest::keyClick(window, Qt::Key_Delete);
+    QTRY_COMPARE(list->property("count").toInt(), 0);
+    QTRY_VERIFY(open->hasActiveFocus());
+    QCOMPARE(bytes(retained), original);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(!window->grabWindow().isNull());
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+    auto *incubation = engine->incubationController();
+    QVERIFY(incubation);
+    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+  }
   void classicPasteUnformattedWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);

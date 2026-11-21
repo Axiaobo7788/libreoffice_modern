@@ -3354,11 +3354,16 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>Writer 文本文档</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmWriterStartPanel.qml" line="61"/>
-        <location filename="../qml/components/LmWriterStartPanel.qml" line="74"/>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="64"/>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="84"/>
         <source>Recent Documents</source>
         <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|open_recent. The VCL mnemonic is omitted.</translatorcomment>
         <translation>最近的文档</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmWriterStartPanel.qml" line="136"/>
+        <source>Remove %1 from Recent Documents</source>
+        <translation>从最近的文档中移除 %1</translation>
     </message>
 </context>
 <context>

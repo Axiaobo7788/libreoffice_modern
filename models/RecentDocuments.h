@@ -22,6 +22,7 @@ public:
   QString storageFile() const { return m_storageFile; }
 
   Q_INVOKABLE bool recordDocument(const QUrl &url, bool readOnly = false);
+  Q_INVOKABLE bool removeDocument(const QUrl &url);
   Q_INVOKABLE bool clear();
   Q_INVOKABLE void refreshAvailability();
 

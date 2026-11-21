@@ -1,5 +1,6 @@
 #include "models/RecentDocuments.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -101,6 +102,59 @@ private slots:
     QCOMPARE(restored.count(), 0);
     lm::RecentDocuments cleared(storage);
     QCOMPARE(cleared.count(), 0);
+  }
+
+  void removeOneExactHistoryEntryWithoutTouchingFiles() {
+    QTemporaryDir temporary;
+    QVERIFY(temporary.isValid());
+    const auto storage = temporary.path() + "/recent.json";
+    const auto secondFolder = temporary.path() + "/second";
+    QVERIFY(QDir().mkpath(secondFolder));
+    const auto first = createFile(temporary.path(), "same name.odt");
+    const auto second = createFile(secondFolder, "same name.odt");
+    QVERIFY(!first.isEmpty() && !second.isEmpty());
+    const auto firstUrl = QUrl::fromLocalFile(first);
+    const auto secondUrl = QUrl::fromLocalFile(second);
+    lm::RecentDocuments recent(storage);
+    QVERIFY(recent.recordDocument(firstUrl));
+    QVERIFY(recent.recordDocument(secondUrl, true));
+    QSignalSpy changed(&recent, &lm::RecentDocuments::entriesChanged);
+    const auto stored = recent.entries();
+    QVERIFY(!recent.removeDocument(QUrl("https://example.invalid/same-name.odt")));
+    QCOMPARE(changed.size(), 0);
+
+    // A write failure leaves the visible history intact.
+    const auto savedStorage = storage + ".saved";
+    QVERIFY(QFile::rename(storage, savedStorage));
+    QVERIFY(QDir().mkpath(storage));
+    QVERIFY(!recent.removeDocument(firstUrl));
+    QVERIFY(!recent.storageError().isEmpty());
+    QCOMPARE(recent.entries(), stored);
+    QCOMPARE(changed.size(), 0);
+    QVERIFY(QDir().rmdir(storage));
+    QVERIFY(QFile::rename(savedStorage, storage));
+
+    QVERIFY(recent.removeDocument(firstUrl));
+    QVERIFY(recent.storageError().isEmpty());
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(recent.entries(), QVariantList{stored.front()});
+    QVERIFY(!recent.removeDocument(firstUrl));
+    QCOMPARE(changed.size(), 1);
+    lm::RecentDocuments reopened(storage);
+    QCOMPARE(reopened.entries(), recent.entries());
+    for (const auto &path : {first, second}) {
+      QFile document(path);
+      QVERIFY(document.open(QIODevice::ReadOnly));
+      QCOMPARE(document.readAll(), QByteArray("controlled fixture"));
+    }
+
+    QVERIFY(QFile::remove(second));
+    reopened.refreshAvailability();
+    QVERIFY(!reopened.entries().front().toMap().value("available").toBool());
+    QVERIFY(reopened.removeDocument(secondUrl));
+    QVERIFY(reopened.entries().isEmpty());
+    lm::RecentDocuments empty(storage);
+    QCOMPARE(empty.count(), 0);
   }
 
   void rejectForeignRelativeMissingAndCorruptData() {

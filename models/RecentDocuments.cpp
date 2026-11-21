@@ -168,6 +168,22 @@ bool RecentDocuments::recordDocument(const QUrl &url, bool readOnly) {
   return true;
 }
 
+bool RecentDocuments::removeDocument(const QUrl &url) {
+  // The row carries its stored identity. Do not resolve it through the
+  // filesystem again: an unavailable file or replaced symlink is still
+  // the same history row, and this operation must only touch the history.
+  if (!url.isLocalFile())
+    return false;
+  const auto path = url.toLocalFile();
+  auto next = m_entries;
+  if (std::erase_if(next, [&path](const Entry &entry) { return entry.path == path; }) == 0 ||
+      !store(next))
+    return false;
+  m_entries = std::move(next);
+  emit entriesChanged();
+  return true;
+}
+
 bool RecentDocuments::clear() {
   if (m_entries.empty() && m_storageError.isEmpty())
     return true;
