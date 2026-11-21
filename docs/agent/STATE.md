@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0e5d76a92b0270f9198873902ad3e125b4728945`
-REMAINDER_AUDIT_SOURCE: `0e5d76a92b0270f9198873902ad3e125b4728945`
+CURRENT_CHECKPOINT_SOURCE: `cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
+REMAINDER_AUDIT_SOURCE: `cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 窄窗正文导航与 Styles 工作流`
-NEXT_READY: `同宽官方 collapsed Sidebar rail 已出现在 800 px 生产截图。实测其鼠标 Properties、Styles 和 View > Sidebar 关闭/恢复，与现有 Qt 抽屉和右缘操作区分别取证，再决定有界 rail 实现。`
-VALIDATION_STATUS: `样式 Feature gate DPR1/DPR2 各 16/16、Shared Core 5/5、私有生产 2/2、私有 Wayland 全屏 3/3。应用 0e5d76a，测试 b103435。真实保存/撤销/重做/重开和只读守卫；原 teardown warning 留档。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `8bcd25a9d1fb21ac7e79c94f3f0427c2eb7c33db`
+NEXT_READY: `同宽固定 Writer 与 Qt 的只读文档打开后实测 Formatting 工具栏。先确认字号、字体和样式值或整条工具栏的可见性与可编辑性，避免把 Qt 的 Unavailable 当作正确原版状态。`
+VALIDATION_STATUS: `侧栏 Feature gate DPR1/DPR2 各 17/17、Shared Core 5/5、私有生产 1/1；两档 QML warning 为 0，保留既有运行时 libcurl 版本诊断。完整 CTest 和 native Fcitx NOT RUN。`
+CI_SOURCE: `d75bb4afdb0806610504fa3c49ce43d5044279a1`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`0e5d76a92b0270f9198873902ad3e125b4728945`
+最新验证应用 source：`cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
+窄窗 Styles 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
 窄窗竖向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
 子菜单关闭前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-escape-1356203/verification.json`。
 窄窗横向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-scrollbar-f63ac98/verification.json`。
@@ -171,10 +172,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `0e5d76a` 将窄窗启用后无反应的 View > Styles、Styles 菜单入口及 F11 接到实际样式抽屉。
   改成 Heading 1、撤销和重做后的 ODT 结构依次为一级标题、普通段落、一级标题，重开原生选择仍为 Heading 1。
   只读可以从 Properties 切到 Styles 浏览，尝试套用后选中信息、正文与文档字节不变。
-- 窄窗实际新增双向鼠标滚动、菜单键盘退出和可保存的 Styles 工作流。可见页诊断使用现有 Worker 发送第 7 页
-  原生矩形并完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和 dirty 保持。下一优先对照官方 Sidebar rail
-  的正常鼠标入口。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
-  例行 Reviewer 为 **REVIEW_DEFERRED**。
+- `cff7303` 恢复 800 px 默认折叠侧栏图标条。私有生产验证鼠标 Properties／Styles、View 与 Ctrl+F5
+  收起并恢复整条侧栏、Shift+F6 到侧栏和 Ctrl+F6 回正文。正文宽 738→776→738 px，ODT 字节不变。
+  760 px 仍可从菜单打开既有抽屉。窄窗 Qt 展开的控件仍是抽屉，原版是停靠 deck。
+- 可见页诊断已让现有 Worker 用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和
+  dirty 保持。页码保持 PARKED，待获得可信的可见页范围。下一步对照只读文档里的可见格式控件。
+  跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。

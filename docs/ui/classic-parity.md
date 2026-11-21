@@ -925,6 +925,17 @@ dock 路径仍执行。可写文档用鼠标选择、Return 套用 Heading 1，�
 首次只读样本预期错误留档。完整 CTest、native Fcitx **NOT RUN**。样式 deck 的 VCL 布局仍 **PARTIAL**。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
 
+### Classic 窄窗折叠 Sidebar（2026-11-21）
+
+固定 Writer 25.8.3.2 在 800 px 仍有默认折叠图标条，可用鼠标打开 Properties、切换 Styles，用 Ctrl+F5
+关闭并恢复整条侧栏；旧 Qt 同宽只提供抽屉入口。`cff7303` 在 800 px 显示既有图标条并连接真实 deck。
+鼠标、View 勾选、Ctrl+F5、Shift+F6 和 Ctrl+F6 实测通过，正文宽度 738→776→738 px，ODT 字节不变。
+保留独立的滚动条和右缘手势操作区。760 px 验证原菜单仍打开抽屉。窄窗展开仍用抽屉，固定版用停靠 deck，
+可见图标、选项与展开后的交互布局整体仍 **PARTIAL**。
+
+两档 DPR 各 **17/17**、Shared Core **5/5**、私有生产 **1/1**；完整 CTest 与 native Fcitx **NOT RUN**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
