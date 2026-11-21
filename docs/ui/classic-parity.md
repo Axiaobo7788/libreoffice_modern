@@ -2051,7 +2051,11 @@ Fcitx 本源码未运行。验证和负证据见
 旧 helper 不提供此能力；只读禁用替换。私有生产与独立 ODT 确认首段两处替换、段外不变及撤销／重做。
 两档 DPR、Writer 162/162、注册 36/37，唯一失败仍是已知 Save As。保留聚合中断、补测及委托警告。
 精确证据见 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
-选区查找和跨段／复杂范围替换仍未验证为产品能力。
+该增量仅验证选区替换。跨段或复杂范围替换仍未验证。
+
+源码 `83c0182` 在相同原版选项接通单段选区的查找全部。可写及只读均由固定 Core 返回两个匹配，保存文件、dirty 与历史保持不变。
+多选结果会令原范围失效，保留勾选并要求用户重新确认。旧 helper 仍可不带限定查找，缺少 scoped Find All 能力时不下发该操作。
+完整 Writer 164/164、注册 36/37（已知 Save As）、两档 DPR 和实际生产核验见 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。正则、跨段、多范围及完整对话框仍为 PARTIAL。
 
 ## Bounded literal Find All v1 — 2026-10-20
 

@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
-REMAINDER_AUDIT_SOURCE: `6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
+CURRENT_CHECKPOINT_SOURCE: `83c018222041441f20938b054bb271d88c8bd99b`
+REMAINDER_AUDIT_SOURCE: `83c018222041441f20938b054bb271d88c8bd99b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 查找与替换已验证导航、全字匹配、非模态编辑、拖动及限定选区的全部替换`
-NEXT_READY: `让 Classic 对话框的「仅在当前选中范围内」支持查找全部。固定版在受控选区只返回两处，并在新结果改变选区后不再扩大到原范围。复用当前 native 范围与只读契约，拒绝失效范围。`
-VALIDATION_STATUS: `精确强门禁合并原运行已完成项与补测，覆盖 37 项注册，36 项通过；唯一失败是已知 Save As。Writer 162 个用例全部通过，Design Lab DPR1 235 项通过、DPR2 专项 17/17、Shared Core 5/5。私有生产替换、范围重选、旧 helper 与 ODT 撤销重做已验证。原聚合 SIGTERM 143 与历史委托警告保留，完整 DPR2 和 native Fcitx NOT RUN。`
-CI_SOURCE: `a84516d31604f6287f7f036ef63e36d873afdc1a`
+CURRENT_PRODUCT_BATCH: `Classic 对话框的导航、全字匹配、非模态编辑及单段选区 Find All／Replace All 已通过有界工作流验证`
+NEXT_READY: `按正式 Writer 可见面转向上下文表格工具栏。同机原版在表格内显示状态栏上方的 Table dock；Qt 同一单元格仍须经菜单。先接入原版前三组已有 typed Registry 的插入、删除、选择，验证可见性、键盘与 ODT。`
+VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As 预选失败，Writer 164/164、DPR1 Design Lab 236 项通过、DPR2 专项 18/18、Shared Core 5/5。产品二进制逐字节一致的隔离走查验证选区两处、旧 helper 全文四处，文档不变。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `518cd107746c01ef8c9d72a498334fa70b9db6be`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
+最新验证应用 source：`83c018222041441f20938b054bb271d88c8bd99b`
 
-最新验证记录：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
+最新验证记录：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。
+选区限量替换的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
 对话框拖动验证：`.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。
 非模态正文编辑验证：`.local/classic-search-dialog-h1jvfdnu/exact-2983ec6/verification.json`。
 全字匹配和上一强门禁：`.local/classic-search-dialog-h1jvfdnu/exact-40aa622/fixture-repaired/verification.json`。
@@ -105,9 +106,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   原生范围改变或切到内容完全相同的另一段会停用已勾选的操作，必须重新选择并确认。只读禁用写入，
   旧 helper 缺少选区能力时仍可普通替换。首次完整聚合退出 143，保留原日志与隔离进程核对，随后仅补齐未完成组。
   原 DPR1 Design Lab 的 5 条已知类型 Qt 委托警告与 Save As 原始失败保留；全屏在独立私有 Wayland 注册项通过。
-- 本次 GUI-first 重排优先选择同一可见选项下的 Find All。固定版和只读 LOK 预检均在受控选区命中两处且保持 dirty/history，
-  后续选区改变不会扩大回原段。证据 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-preflight.json`。
-  这项读操作独立于 Qt Quick Save As 预选、原生打印／预览和依赖可靠原生撤销的格式路径。这些产品限制的恢复条件见下文。
+- `83c0182` 接通单段当前选区的 Find All，可写及只读均返回两个真实匹配，不改正文、dirty 或历史。新多选结果
+  使旧范围失效，仍保留勾选并拒绝隐式扩大；旧 helper 禁用选区查找，用户取消限定后可全文命中四处。
+  范围检查覆盖错位置。查找与替换共用的 epoch、helper 断开及错误回执防线也已验证。
+  完整注册仅失败于已知 Save As，6 条 Qt 委托警告如实保留。Writer 聚合中断前 152 项，隔离补测 12 项，
+  保留退出 143 与归属清理记录。
+- 重新从正式 Classic 界面比较后，停止扩展本批的高级查找选项。当前最有价值独立缺口是表格内常用操作的底部工具栏。
+  受控同版原版从普通文本到表格再回正文，Table 工具栏出现、消失且文件字节不变。Qt 同一表格仍需进入嵌套菜单。
+  证据 `.local/classic-table-toolbar-reference-UmSwViUY/verification.json`。前三组现有 typed 动作可复用；暂不扩张到合并、公式、未验证格式。
+  Save As 预选、原生打印／预览、依赖原生撤销的格式仍为更大的产品限制，按下文各自恢复条件处理。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
