@@ -8820,6 +8820,35 @@ private slots:
     pressRenderedButton(next);
     QTRY_VERIFY(replace->isEnabled());
 
+    auto *heading = dialog->property("header").value<QQuickItem *>();
+    QVERIFY(heading);
+    const auto *headingAccessible = QAccessible::queryAccessibleInterface(heading);
+    QVERIFY(headingAccessible);
+    QCOMPARE(headingAccessible->text(QAccessible::Name), QString("Find and Replace"));
+    const auto headingOrigin = heading->mapToScene(QPointF()).toPoint();
+    const auto dragStart = heading->mapToScene(QPointF(24, heading->height() / 2)).toPoint();
+    // The desktop dialog keeps its last position. Drag back into the
+    // viewport when testing the Find bar after the shortcut row clamps it.
+    const QPoint movement = fromFindBar ? QPoint(-110, -85) : QPoint(110, 85);
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, dragStart);
+    QTest::mouseMove(window, dragStart + movement);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, dragStart + movement);
+    QTRY_COMPARE(heading->mapToScene(QPointF()).toPoint(),
+                 desktop ? headingOrigin + movement : headingOrigin);
+    QVERIFY(replace->isEnabled());
+    if (desktop) {
+      const auto movedTitle = heading->mapToScene(QPointF(24, heading->height() / 2)).toPoint();
+      const QPoint nearEdge(window->width() - 2, window->height() - 2);
+      QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, movedTitle);
+      QTest::mouseMove(window, nearEdge);
+      QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, nearEdge);
+      QTRY_COMPARE(heading->mapToScene(QPointF()).x() +
+                       dialog->property("width").toReal(), qreal(window->width()));
+      QTRY_COMPARE(heading->mapToScene(QPointF()).y() +
+                       dialog->property("height").toReal(), qreal(window->height()));
+      QVERIFY(replace->isEnabled());
+    }
+
     const auto point = document->mapToScene(QPointF(4, 4)).toPoint();
     auto *dialogContent = dialog->property("contentItem").value<QQuickItem *>();
     QVERIFY(dialogContent);

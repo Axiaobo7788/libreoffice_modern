@@ -11,6 +11,48 @@ LmDialog {
     title: qsTr("Find and Replace")
     width: Math.min(520, parent ? parent.width - 32 : 520)
 
+    // Keep the Classic desktop dialog movable so it can uncover a match.
+    // Narrow layouts retain the centered modal dialog.
+    anchors.centerIn: modal ? parent : null
+    x: parent ? positionWithin(desktopPosition.x, parent.width - width) : 0
+    y: parent ? positionWithin(desktopPosition.y, parent.height - height) : 0
+    property point desktopPosition: Qt.point(-1, -1)
+
+    function positionWithin(requested, available) {
+        const limit = Math.max(0, Math.floor(available))
+        return requested < 0 ? Math.round(limit / 2) : Math.min(Math.round(requested), limit)
+    }
+
+    header: Text {
+        objectName: "findReplaceTitle"
+        Accessible.name: root.title
+        text: root.title
+        font.pixelSize: LmTheme.headingSize
+        color: LmTheme.text
+        padding: LmTheme.pageMargin
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: !root.modal
+            cursorShape: Qt.SizeAllCursor
+            property point pressPosition
+            property point dialogOrigin
+
+            onPressed: mouse => {
+                pressPosition = mapToItem(root.parent, mouse.x, mouse.y)
+                dialogOrigin = Qt.point(root.x, root.y)
+            }
+            onPositionChanged: mouse => {
+                if (!pressed)
+                    return
+                const pointer = mapToItem(root.parent, mouse.x, mouse.y)
+                root.desktopPosition = Qt.point(
+                    Math.max(0, dialogOrigin.x + pointer.x - pressPosition.x),
+                    Math.max(0, dialogOrigin.y + pointer.y - pressPosition.y))
+            }
+        }
+    }
+
     property double requestEpoch: -1
     property double pendingFindTicket: 0
     property double pendingReplaceMatchTicket: 0

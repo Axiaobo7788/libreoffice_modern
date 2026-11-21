@@ -2296,7 +2296,6 @@ LmApplicationWindow {
     LmReplaceDialog {
         id: replaceDialog
         modal: !root.classicDesktopSurface
-        anchors.centerIn: parent
         onClosed: {
             if (!modal && document.activeFocus)
                 return
