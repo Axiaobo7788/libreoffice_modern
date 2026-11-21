@@ -3120,11 +3120,17 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 
 当前覆盖应用级起始页中的 Writer 入口及其文档流。固定版通过独立 StartModule 控制器和菜单提供应用级
 起始页，打开文档后进入 Writer。关闭最后一个 Writer 文档时，框架可在同一外层窗口容器装回 StartModule。
-在实拍中起始页根菜单为 File、Tools、Help；当前 Qt 起始页仍借用 Writer 菜单。
-完整应用启动器、模块入口、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
+在实拍中起始页根菜单为 File、Tools、Help。Qt `2b8c71c` 按独立 StartModule 定义接入这三个根和应用标题，
+新建 Writer 后恢复编辑菜单。私有生产走查已完成取消选择器、重开只读文件、从 File > New 新建和返回起始中心，
+两个受控 ODT 字节一致。DPR2 专项与 Shared Core 通过；DPR1 的专项界面断言通过但 Qt 收尾失败，整项仍 PARTIAL。
+完整应用启动器、其他模块入口、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
 [创建 StartModule](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/app/app.cxx#L2619-L2665)、
 [关闭后装回模块](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/source/dispatch/closedispatcher.cxx#L510-L537)、
 [独立菜单](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/uiconfig/startmodule/menubar/menubar.xml)。
+
+`dc7373e` 接入起始中心右上角的两个历史操作。上游 [startcenter.ui](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/startcenter.ui#L10-L26)
+和私有 KF6 实拍明确区分清空最近历史与清理打不开的记录。Qt 重新检查每个本地文件，通过单次原子写入更新历史，
+选择性清理保留可读项及顺序。私有生产确认鼠标清理、键盘进入操作菜单、焦点恢复、重启后仍为空和两份 ODT 字节不变。
 
 #### 800 px 关闭后回起始页（2026-11-21）
 

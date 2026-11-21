@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b32810ad6690cccd6a196de1a625966f3cff0027`
-REMAINDER_AUDIT_SOURCE: `b32810ad6690cccd6a196de1a625966f3cff0027`
+CURRENT_CHECKPOINT_SOURCE: `dc7373e93890447a84173af3755c94c55c99c583`
+REMAINDER_AUDIT_SOURCE: `dc7373e93890447a84173af3755c94c55c99c583`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `按固定版 StartModule 独立 XML 与实际 File／Tools／Help 根菜单，分离现有 Qt 起始页的菜单和标题；核对同一容器中 Last Close、打开和新建的上下文切换，只复用已验证的 Writer 入口。默认直接创建 Writer 的启动模式不在此项内。`
-VALIDATION_STATUS: `只读标题在 DPR1/DPR2 的英文、简中独立测试各 3/3、Shared Core 5/5、私有生产 1/1。应用 b32810a，测试 d675554。原组合和混合语言退出警告留档。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `25fe5df96964ac5cd71473f3fbdb7a151020ec0a`
+NEXT_READY: `接通起始中心 Alt+F 打开 File 并校验 Escape 后焦点。固定版实拍和 Accessible 证实 Alt+F 打开 File，F10 没改变界面；应用 dc7373e 的私有生产证实 Alt+F 仍无效。固定 en 与 zh_CN 的官方 File 字符串都声明 F。`
+VALIDATION_STATUS: `本地批次 PARTIAL。两条私有生产走查通过；dc7373e 最近历史动作的注册模型 1/1、DPR1/DPR2 各 3/3、Shared Core 5/5。StartModule DPR1 组合 Qt 收尾 FAIL 仍保留。最近完整 Feature gate b32810a。完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
+CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`b32810ad6690cccd6a196de1a625966f3cff0027`
 
 最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-title-b32810a/verification.json`。
+本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
@@ -111,6 +112,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `2b8c71c` 的独立菜单及 `dc7373e` 的最近记录操作保存在本地。生产工作区已实测关闭、重开只读、菜单新建、
+  清除不可用项和全部记录、退出再启动；实际文档不变。Qt 专项保留实际通过及收尾失败，候选尚未推送。
+- 本阶段复刻差距集中在起始页缩略图和完整模块导航、Writer 常用输出工作流的已知边界、以及验证夹具的收尾复现。
+  独立生产流程可继续验证。不会用新的界面功能覆盖当前批次的验证债务。
 - 全字匹配已通过真实查找、单项／全部替换、保存重开、撤销和重做。五处子串缩到两个整词，组合大小写后只选一处。
   匹配和选项必须同属当前 ticket，旧 helper 未声明能力时保留普通查找并禁用全字选项。
 - 原始注册 Logic 在图片／表格样本发现生成器覆盖模板。修复后 XML 可解析，除 layout 样本外，旧 .odt 内容逐项一致。
@@ -191,7 +196,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `b32810a` 让 Writer 原生窗口标题显示当前文档的只读状态。实际 View 隐藏状态栏后仍能读取标记，
   关闭、重开、新建后相应恢复，ODT 字节不变。中英文与两档 DPR 各自验证。
 - Human 澄清了启动面边界。固定版由独立 StartModule 使用自己的菜单和窗口状态，关闭最后一个文档
-  可在同一外层容器中装回该模块。Qt 已有起始页内容和 Writer 入口，仍共用 Writer 菜单。下一项验证应用级三根菜单与编辑器的转换。
+  可在同一外层容器中装回该模块。Qt 已以固定 XML 接入独立三根菜单，并在私有生产中验证编辑器转换；
+  DPR1 组合的 Qt 收尾失败保持 **REVIEW_PENDING**。新版本仍保留现有直接创建 Writer 的启动选项。
 - 可见页诊断已用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和 dirty 保持。
   页码仍 PARKED，待获得可信的可见页范围。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
   例行 Reviewer 为 **REVIEW_DEFERRED**。
@@ -530,6 +536,7 @@ checkpoint 覆盖或重跑。
 | PARKED | Image anchor state | runtime command-values 无可用状态契约；获得 authoritative native state 后恢复 |
 | PARKED | Paragraph indent / spacing current state | mutation/history/ODF 已验证，但 LR/UL state 缺失或陈旧；获得 uniform/mixed query 或 Human 接受 set-only UI 时恢复 |
 | PARKED / REVIEW_PENDING | 文件工作流组合测试的 Qt teardown | 旧组合和隔离换回 `083aed8` 的 Main.qml 都复现未完成创建；专项两档和相邻独立进程通过。定位组合顺序中的 Qt pending creator，或固定 Qt 提供可验证修复后恢复；原始失败和两次撤回日志见当前索引。 |
+| PARKED / REVIEW_PENDING | StartModule DPR1 组合工作流收尾 | 私有生产和 DPR2 的菜单新建、关闭、重开已核对。DPR1 界面断言通过，销毁引擎时有一个未完成创建；稳定根按钮及等待 Close 后仍有失败。在已隔离进程的调试器下 45 次创建均配对，未复现。能在保留失败时序的前提下识别创建者再恢复发布验证。 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 间歇 `DelegateModel::cancel` warning；定位并取得可重复零 warning 证据后恢复，不阻塞串行 gate |
 | PARKED / P0 native crash | Image Crop teardown | pinned Core 进入 crop 后销毁文档 3/3 SIGSEGV；能安全退出 mode 并 teardown 后恢复，入口保持 disabled |
 | PARKED | Rich Text Content Control / Chart / Frame / Text Box | preflight 得到 disabled/no-op、无 mutation 或未拥有 interactive lifecycle；获得完整 state/history/readonly/save/teardown 后逐项恢复 |
