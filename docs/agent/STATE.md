@@ -19,7 +19,7 @@ CURRENT_CHECKPOINT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
 REMAINDER_AUDIT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `核对官方最近文档缺省卡片的资源、文件类型和键盘路径，先用受控样本验证可复用的类型图标与卡片结构。正文缩略图另需清洁／加密状态依据，保留现有历史数据行为。`
+NEXT_READY: `以已实拍的官方 Writer 缺省卡片和 res/writer128.png 为依据，验证最小卡片呈现能保留当前键盘、删除历史、失踪文件和焦点行为。正文缩略图另需清洁／加密状态依据。`
 VALIDATION_STATUS: `本地批次 PARTIAL。4889390 的 Alt+F 与历史操作专项 DPR1/DPR2 各 3/3、Writer 菜单 3/3、Shared Core 5/5、私有生产 1/1。dc7373e 独立注册模型 1/1。StartModule DPR1 组合界面断言通过但 Qt 收尾仍 FAIL。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
@@ -29,6 +29,7 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-title-b32810a/verification.json`。
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
+固定版缺省卡片实拍与资源哈希：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/native-recent-fallback-owned/reference.json`。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
