@@ -889,6 +889,17 @@ synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit p
 Escape 后子菜单仍显示，需点到菜单外，后续单独修正。完整 CTest 和 native Fcitx **NOT RUN**。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-scrollbar-f63ac98/verification.json`。
 
+### Classic Escape 后悬停重开（2026-11-21）
+
+旧 Qt 在 800 px 的 View > Scrollbars 展开后，Escape 确实先关闭子菜单，静止鼠标随后触发了同一项悬停并重开。
+`1356203` 按子菜单内的实际指针位置抑制这次重开，鼠标离开再进入时仍正常展开。真实生产验证两次 Escape
+逐层退出，横移到可见 File 菜单仍可切换，ODT 字节不变。固定版鼠标操作一次 Escape 关闭整组菜单的差异保留。
+
+测试版本 `bf38962` 显式初始化独立的桌面 File 场景。DPR1/DPR2 各 **12/12**，Shared Core **5/5**，
+私有生产 **1/1**。早期定时、宽屏悬停回归、被弹层覆盖的鼠标目标和启动测试前置状态均留档。
+完整 CTest 和 native Fcitx **NOT RUN**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-escape-1356203/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
