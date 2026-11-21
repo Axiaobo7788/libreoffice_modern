@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `83c018222041441f20938b054bb271d88c8bd99b`
-REMAINDER_AUDIT_SOURCE: `83c018222041441f20938b054bb271d88c8bd99b`
+CURRENT_CHECKPOINT_SOURCE: `3e5137464df949c3eeafcf594f33fe4f5c5d744b`
+REMAINDER_AUDIT_SOURCE: `3e5137464df949c3eeafcf594f33fe4f5c5d744b`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 对话框的导航、全字匹配、非模态编辑及单段选区 Find All／Replace All 已通过有界工作流验证`
-NEXT_READY: `按正式 Writer 可见面转向上下文表格工具栏。同机原版在表格内显示状态栏上方的 Table dock；Qt 同一单元格仍须经菜单。先接入原版前三组已有 typed Registry 的插入、删除、选择，验证可见性、键盘与 ODT。`
-VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As 预选失败，Writer 164/164、DPR1 Design Lab 236 项通过、DPR2 专项 18/18、Shared Core 5/5。产品二进制逐字节一致的隔离走查验证选区两处、旧 helper 全文四处，文档不变。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `518cd107746c01ef8c9d72a498334fa70b9db6be`
+CURRENT_PRODUCT_BATCH: `Classic Writer 上下文表格工具栏首三个官方组，九个已验证的表格操作`
+NEXT_READY: `同机核对 View > Toolbars > Table 显式显示与隐藏语义，覆盖正文、当前表格及离开再进入。固定源码确认 checked 来自实际布局、显式切换通过 LayoutManager；取得窗口行为后复用现有菜单映射。`
+VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As。Writer 两个私有组逐数据行 164/164，DPR1 Design Lab 238 项通过、DPR2 专项 10/10，Shared Core 5/5。生产 ODT 行数 2→3→2→3、只读选择不改文件；完整 DPR2 和 native Fcitx NOT RUN。`
+CI_SOURCE: `93f4815c158cee243f9facbaf8186fc73bc11932`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`83c018222041441f20938b054bb271d88c8bd99b`
+最新验证应用 source：`3e5137464df949c3eeafcf594f33fe4f5c5d744b`
 
-最新验证记录：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。
+最新验证记录：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。
+选区查找的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。
 选区限量替换的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
 对话框拖动验证：`.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。
 非模态正文编辑验证：`.local/classic-search-dialog-h1jvfdnu/exact-2983ec6/verification.json`。
@@ -111,10 +112,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   范围检查覆盖错位置。查找与替换共用的 epoch、helper 断开及错误回执防线也已验证。
   完整注册仅失败于已知 Save As，6 条 Qt 委托警告如实保留。Writer 聚合中断前 152 项，隔离补测 12 项，
   保留退出 143 与归属清理记录。
-- 重新从正式 Classic 界面比较后，停止扩展本批的高级查找选项。当前最有价值独立缺口是表格内常用操作的底部工具栏。
-  受控同版原版从普通文本到表格再回正文，Table 工具栏出现、消失且文件字节不变。Qt 同一表格仍需进入嵌套菜单。
-  证据 `.local/classic-table-toolbar-reference-UmSwViUY/verification.json`。前三组现有 typed 动作可复用；暂不扩张到合并、公式、未验证格式。
-  Save As 预选、原生打印／预览、依赖原生撤销的格式仍为更大的产品限制，按下文各自恢复条件处理。
+- `3e51374` 在普通表格上下文把前三个官方组显示于状态栏上方。九个入口复用已验证的 typed Registry，
+  提供中英文可访问名称、键盘和鼠标。键盘插入按固定版保留按钮焦点，Escape 回正文。生产 ODT 的
+  插入、撤销、重做行数为 2→3→2→3。只读禁止七种写入，仍可选整表，文件字节不变。
+- 原 Qt 缺少表格底栏、原版和草稿焦点对照均保留。两个私有进程逐项覆盖全部 164 个 Writer 用例，
+  6 条已知类型 Qt 委托警告与 Save As 失败均有原始记录。其余表格组依官方布局记录，合并与公式继续遵守原边界。
+- 下一项核对 Table 的显式工具栏显示。Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
+  只读选择光标缺少已确认的初始及切换状态，记录为 PARKED，证据 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json`。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
@@ -429,6 +433,7 @@ checkpoint 覆盖或重跑。
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
+| PARKED | Edit > Select Text 只读选择光标 | 固定 LOK 返回 false，无当前开关状态，方向键行为没有可重复切换证据。 public LOK 能确认初始／切换状态及实际只读导航后恢复；见 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json` |
 | PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |
 | DEFERRED | Properties Sidebar Line Spacing popup | 两次真实 QML 点击尝试分别未找到 popup children、随后 popup 未保持 visible；增量已回退。现有 toolbar/menu Line Spacing 继续可用；在收益高于新的 direct-control 能力且能闭合 popup lifecycle 时恢复 |
 | PARKED | 直接 Line Spacing 1.15 | pinned callback 未发布当前 1.15 选中状态。实际 typed Paragraph 可保存／撤销。获得同步状态及有界当前段落分发后恢复 |

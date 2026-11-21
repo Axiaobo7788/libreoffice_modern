@@ -579,6 +579,16 @@ Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx �
 manifest-bound runtime 的 ready 失败作为负证据保留。完整 Classic Human/Reviewer fidelity 继续
 **PARTIAL / REVIEW_PENDING**。
 
+### Contextual Table toolbar — bounded v1（2026-11-21）
+
+固定 Writer 25.8.3.2 默认在表格内显示状态栏上方的 Table toolbar，离开表格后隐藏。源码 `3e51374` 根据真实原生
+单元格上下文显示前三个官方组共九个命令，涵盖插入行列、删除和选择单元格／整表。原版工具栏隐藏的 Select Row／Column
+仍可从既有菜单进入。
+生产鼠标与独立 ODT 核验 2→3→2→3。键盘用 F6、方向键和 Return，并按实测原版保留工具栏按钮焦点；
+Escape 返回正文。只读七个写操作禁用，选择整表与文件不变均有生产证据。简体中文标签来自固定版 WriterCommands 的 Label。
+精确验证见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。Table 的全部 48 条
+源记录及 18 个深浅 Colibre 资产已填写来源。后续命令组和 explicit View 菜单显隐仍为 PARTIAL。
+
 ### Classic viewport zoom bounded v1（2026-10-26）
 
 source `52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea` 依据 Writer 25.8.3.2
