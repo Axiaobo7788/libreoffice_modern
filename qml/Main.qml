@@ -1761,6 +1761,7 @@ LmApplicationWindow {
             color: root.classicFrameFace
             presentation: classicPresentation
             writerToolbarsAvailable: !root.writerStartPanelVisible
+            tableToolbarDock: root.classicDesktopPresentation ? classicBottomDock : null
             Layout.fillWidth: true
             visible: root.layoutMode === 0 && !root.scaleMode &&
                      (!root.designMode || root.designScenario === 8)
@@ -2138,6 +2139,14 @@ LmApplicationWindow {
                 if (epoch === documentSession.documentEpoch && documentSession.findAvailable)
                     replaceDialog.prepare(query, matchCase, selected, epoch)
             }
+        }
+        Rectangle {
+            id: classicBottomDock
+            objectName: "classicBottomDock"
+            visible: classicChrome.tableToolbarActive
+            Layout.fillWidth: true
+            Layout.preferredHeight: classicChrome.toolbarBandHeight
+            color: root.classicFrameFace
         }
         LmStatusBar {
             id: statusBar

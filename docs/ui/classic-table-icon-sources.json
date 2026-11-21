@@ -1,0 +1,200 @@
+{
+  "tag": "libreoffice-25.8.3.2",
+  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "region": "table",
+  "logicalIconSize": 16,
+  "packs": {
+    "light": {
+      "file": "images_colibre_svg.zip",
+      "sha256": "6e891f47b261a43b440b71c1c5982852db2725d19dcb9e0b9dc8197d03a89528",
+      "linksSha256": "81928aa3820463c14abd976a5324b358d390c1422d1b6942a30a9664a6bc9488"
+    },
+    "dark": {
+      "file": "images_colibre_dark_svg.zip",
+      "sha256": "22467400b0d94f325b05f4a1b37c755ad17a05ee4d7a06b8346a890664a43535",
+      "linksSha256": "77909e36a11d0b3d6483a3ded1c8565eb37533ffcd3dcd35ae35d8f98c67eff2"
+    }
+  },
+  "icons": [
+    {
+      "uno": ".uno:InsertRowsBefore",
+      "mode": "light",
+      "requested": "cmd/sc_insertrowsbefore.svg",
+      "resolved": "cmd/sc_insertrowsbefore.svg",
+      "aliases": [],
+      "sha256": "af90f5dcbc0039d578e2957efb2602bd3daf630a9e552b9915e1060fb36425d3",
+      "asset": "qml/assets/classic/colibre/light/insertrowsbefore.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_insertrowsbefore.svg"
+    },
+    {
+      "uno": ".uno:InsertRowsAfter",
+      "mode": "light",
+      "requested": "cmd/sc_insertrowsafter.svg",
+      "resolved": "cmd/sc_insertrowsafter.svg",
+      "aliases": [],
+      "sha256": "ecaf89d2c5ef9ea5024359ff61c07abea02e6fccc14546fde663069efd1bc209",
+      "asset": "qml/assets/classic/colibre/light/insertrowsafter.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_insertrowsafter.svg"
+    },
+    {
+      "uno": ".uno:InsertColumnsBefore",
+      "mode": "light",
+      "requested": "cmd/sc_insertcolumnsbefore.svg",
+      "resolved": "cmd/sc_insertcolumnsbefore.svg",
+      "aliases": [],
+      "sha256": "c045eb8bc747aae0c28bfe557e7835770638a4fa740e1473887455a4391a359f",
+      "asset": "qml/assets/classic/colibre/light/insertcolumnsbefore.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_insertcolumnsbefore.svg"
+    },
+    {
+      "uno": ".uno:InsertColumnsAfter",
+      "mode": "light",
+      "requested": "cmd/sc_insertcolumnsafter.svg",
+      "resolved": "cmd/sc_insertcolumnsafter.svg",
+      "aliases": [],
+      "sha256": "e84afefec5ef929e40300931a6b06261a0425b9dad1715ad61843f818e04549e",
+      "asset": "qml/assets/classic/colibre/light/insertcolumnsafter.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_insertcolumnsafter.svg"
+    },
+    {
+      "uno": ".uno:DeleteRows",
+      "mode": "light",
+      "requested": "cmd/sc_deleterows.svg",
+      "resolved": "cmd/sc_deleterows.svg",
+      "aliases": [],
+      "sha256": "a52fa60b86db33e4b7b2f66f9677d06605b3c0f36837ef89afc6dc14d3961959",
+      "asset": "qml/assets/classic/colibre/light/deleterows.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_deleterows.svg"
+    },
+    {
+      "uno": ".uno:DeleteColumns",
+      "mode": "light",
+      "requested": "cmd/sc_deletecolumns.svg",
+      "resolved": "cmd/sc_deletecolumns.svg",
+      "aliases": [],
+      "sha256": "475c6bcc643b3a7eace0d3ff9133ece2a833dc42d1e779bfbb548354c4e763e4",
+      "asset": "qml/assets/classic/colibre/light/deletecolumns.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_deletecolumns.svg"
+    },
+    {
+      "uno": ".uno:DeleteTable",
+      "mode": "light",
+      "requested": "cmd/sc_deletetable.svg",
+      "resolved": "cmd/sc_deletetable.svg",
+      "aliases": [],
+      "sha256": "d24c821fa825d5c9cd382412035f57bb600c3246f6adc5af46ab42128840ab16",
+      "asset": "qml/assets/classic/colibre/light/deletetable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_deletetable.svg"
+    },
+    {
+      "uno": ".uno:EntireCell",
+      "mode": "light",
+      "requested": "cmd/sc_entirecell.svg",
+      "resolved": "cmd/sc_entirecell.svg",
+      "aliases": [],
+      "sha256": "d2c7e4e35a22a81d9a8de96cd7b42f1f0e124b8bf6f9d5a0f3bd40d8d266710c",
+      "asset": "qml/assets/classic/colibre/light/entirecell.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_entirecell.svg"
+    },
+    {
+      "uno": ".uno:SelectTable",
+      "mode": "light",
+      "requested": "cmd/sc_selecttable.svg",
+      "resolved": "cmd/sc_selecttable.svg",
+      "aliases": [],
+      "sha256": "7e953923daf2f0894e035f7ba6b4b29505c62536816620208d34c0d4ff06a83c",
+      "asset": "qml/assets/classic/colibre/light/selecttable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_selecttable.svg"
+    },
+    {
+      "uno": ".uno:InsertRowsBefore",
+      "mode": "dark",
+      "requested": "cmd/sc_insertrowsbefore.svg",
+      "resolved": "cmd/sc_insertrowsbefore.svg",
+      "aliases": [],
+      "sha256": "9bde3b3e52d2c83c6a1feedb155722b695302b33df1d8f77aeea8767c567ccb0",
+      "asset": "qml/assets/classic/colibre/dark/insertrowsbefore.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_insertrowsbefore.svg"
+    },
+    {
+      "uno": ".uno:InsertRowsAfter",
+      "mode": "dark",
+      "requested": "cmd/sc_insertrowsafter.svg",
+      "resolved": "cmd/sc_insertrowsafter.svg",
+      "aliases": [],
+      "sha256": "99ad46165cc268607ec8555fe4d44289a0f0e7808542145de3c4753cd19c6171",
+      "asset": "qml/assets/classic/colibre/dark/insertrowsafter.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_insertrowsafter.svg"
+    },
+    {
+      "uno": ".uno:InsertColumnsBefore",
+      "mode": "dark",
+      "requested": "cmd/sc_insertcolumnsbefore.svg",
+      "resolved": "cmd/sc_insertcolumnsbefore.svg",
+      "aliases": [],
+      "sha256": "cf8fff79bc9e95e1286358a405768c85b158489827cae6844a5f8eb241685bdc",
+      "asset": "qml/assets/classic/colibre/dark/insertcolumnsbefore.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_insertcolumnsbefore.svg"
+    },
+    {
+      "uno": ".uno:InsertColumnsAfter",
+      "mode": "dark",
+      "requested": "cmd/sc_insertcolumnsafter.svg",
+      "resolved": "cmd/sc_insertcolumnsafter.svg",
+      "aliases": [],
+      "sha256": "46a59867a1754f3a65a92a2c6c284e997a619a0b4474800f41d71f3e58025fdb",
+      "asset": "qml/assets/classic/colibre/dark/insertcolumnsafter.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_insertcolumnsafter.svg"
+    },
+    {
+      "uno": ".uno:DeleteRows",
+      "mode": "dark",
+      "requested": "cmd/sc_deleterows.svg",
+      "resolved": "cmd/sc_deleterows.svg",
+      "aliases": [],
+      "sha256": "942d5d21053fc27d38fca1b74435940014c7ac17e26ac32b62d49debc2129c8b",
+      "asset": "qml/assets/classic/colibre/dark/deleterows.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_deleterows.svg"
+    },
+    {
+      "uno": ".uno:DeleteColumns",
+      "mode": "dark",
+      "requested": "cmd/sc_deletecolumns.svg",
+      "resolved": "cmd/sc_deletecolumns.svg",
+      "aliases": [],
+      "sha256": "2f57581c0867837f98e1dfedf92732290723e1d0b418b3b0ebff572e8ee0c3f7",
+      "asset": "qml/assets/classic/colibre/dark/deletecolumns.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_deletecolumns.svg"
+    },
+    {
+      "uno": ".uno:DeleteTable",
+      "mode": "dark",
+      "requested": "cmd/sc_deletetable.svg",
+      "resolved": "cmd/sc_deletetable.svg",
+      "aliases": [],
+      "sha256": "c353c7af51ef32b815574fb7b706e60b3f44fbd25959e54ded5912e98db37113",
+      "asset": "qml/assets/classic/colibre/dark/deletetable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_deletetable.svg"
+    },
+    {
+      "uno": ".uno:EntireCell",
+      "mode": "dark",
+      "requested": "cmd/sc_entirecell.svg",
+      "resolved": "cmd/sc_entirecell.svg",
+      "aliases": [],
+      "sha256": "7ea8d8fce8b848aebb28c511080235126c5469b8592d95e36b38e6f04fba2c2e",
+      "asset": "qml/assets/classic/colibre/dark/entirecell.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_entirecell.svg"
+    },
+    {
+      "uno": ".uno:SelectTable",
+      "mode": "dark",
+      "requested": "cmd/sc_selecttable.svg",
+      "resolved": "cmd/sc_selecttable.svg",
+      "aliases": [],
+      "sha256": "694467e01cb98dc0d464fc652b07d472dbdb992dff63b803b59464a8105167fd",
+      "asset": "qml/assets/classic/colibre/dark/selecttable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_selecttable.svg"
+    }
+  ]
+}

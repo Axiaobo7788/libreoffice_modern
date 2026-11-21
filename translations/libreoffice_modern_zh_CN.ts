@@ -566,50 +566,50 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="125"/>
         <source>Insert Rows Above</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:InsertRowsBefore.</translatorcomment>
+        <translation>在上方插入行</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="126"/>
         <source>Insert Rows Below</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:InsertRowsAfter.</translatorcomment>
+        <translation>在下方插入行</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="127"/>
         <source>Insert Columns Before</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:InsertColumnsBefore.</translatorcomment>
+        <translation>在前方插入列</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="128"/>
         <source>Insert Columns After</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:InsertColumnsAfter.</translatorcomment>
+        <translation>在后方插入列</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="129"/>
         <source>Delete Rows</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:DeleteRows.</translatorcomment>
+        <translation>删除行</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="130"/>
         <source>Delete Columns</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:DeleteColumns.</translatorcomment>
+        <translation>删除列</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="131"/>
         <source>Delete Table</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:DeleteTable.</translatorcomment>
+        <translation>删除表格</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="132"/>
         <source>Select Cell</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:EntireCell.</translatorcomment>
+        <translation>选择单元格</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="133"/>
@@ -626,8 +626,8 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="135"/>
         <source>Select Table</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN Office/UI.po for .uno:SelectTable.</translatorcomment>
+        <translation>选择表格</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="136"/>

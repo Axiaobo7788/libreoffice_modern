@@ -18,6 +18,7 @@ DEFAULT_HIDDEN_ICONS = {
     "standard": {".uno:SpellOnline"},
     "format": set(),
     "frame": set(),
+    "table": set(),
     "changes": set(),
 }
 # Official Text Properties controls which reuse the formatting command icon
@@ -94,13 +95,16 @@ def main():
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
     regions = {}
     for region, expected in (("standard", 33), ("format", 25),
-                             ("changes", 16), ("frame", 7)):
+                             ("changes", 16), ("frame", 7), ("table", 9)):
         entries = [e for e in data[region]
                    if (e["visible"] or e["uno"] in DEFAULT_HIDDEN_ICONS[region])
                    and not e.get("separator") and e["uno"] not in FIELDS]
         if region == "frame":
             alignment = next(e["order"] for e in data[region] if e["uno"] == ".uno:ObjectAlign")
             entries = [entry for entry in entries if entry["order"] < alignment]
+        if region == "table":
+            merge_cell = next(e["order"] for e in data[region] if e["uno"] == ".uno:MergeCells")
+            entries = [entry for entry in entries if entry["order"] < merge_cell]
         if len(entries) != expected:
             parser.error(f"Unexpected {region} icon inventory: {len(entries)}")
         if region == "format":
@@ -297,7 +301,8 @@ def main():
     for region, filename in (("standard", "classic-icon-sources.json"),
                              ("format", "classic-format-icon-sources.json"),
                              ("changes", "classic-changes-icon-sources.json"),
-                             ("frame", "classic-frame-icon-sources.json")):
+                             ("frame", "classic-frame-icon-sources.json"),
+                             ("table", "classic-table-icon-sources.json")):
         (ROOT / "docs/ui" / filename).write_text(
             json.dumps(regions[region]["manifest"], indent=2) + "\n")
     (ROOT / "docs/ui/classic-sidebar-icon-sources.json").write_text(
@@ -317,6 +322,7 @@ def main():
         + "var formatting = " + json.dumps(regions["format"]["mapping"], indent=2)
         + ";\nvar changes = " + json.dumps(regions["changes"]["mapping"], indent=2)
         + ";\nvar frame = " + json.dumps(regions["frame"]["mapping"], indent=2)
+        + ";\nvar table = " + json.dumps(regions["table"]["mapping"], indent=2)
         + ";\nvar shell = " + json.dumps(shell["mapping"], indent=2)
         + ";\n")
     (ROOT / "qml/ClassicSidebar.js").write_text(

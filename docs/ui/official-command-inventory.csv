@@ -956,6 +956,54 @@ frame,,35,toolbaritem,.uno:GraphicDialog,Image Properties,False,,not-implemented
 frame,,36,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,{}
 frame,,37,toolbaritem,.uno:ChainFrames,Link Frames,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:ChainFrames""}"
 frame,,38,toolbaritem,.uno:UnhainFrames,Unlink Frames,True,,not-implemented,sw/uiconfig/swriter/toolbar/frameobjectbar.xml,"{""href"": "".uno:UnhainFrames""}"
+table,,0,toolbaritem,.uno:InsertRowsBefore,Insert Rows Above,True,writer.tableRowsBefore,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertRowsBefore""}"
+table,,1,toolbaritem,.uno:InsertRowsAfter,Insert Rows Below,True,writer.tableRowsAfter,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertRowsAfter""}"
+table,,2,toolbaritem,.uno:InsertColumnsBefore,Insert Columns Before,True,writer.tableColumnsBefore,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertColumnsBefore""}"
+table,,3,toolbaritem,.uno:InsertColumnsAfter,Insert Columns After,True,writer.tableColumnsAfter,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertColumnsAfter""}"
+table,,4,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,5,toolbaritem,.uno:DeleteRows,Delete Rows,True,writer.tableDeleteRows,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:DeleteRows""}"
+table,,6,toolbaritem,.uno:DeleteColumns,Delete Columns,True,writer.tableDeleteColumns,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:DeleteColumns""}"
+table,,7,toolbaritem,.uno:DeleteTable,Delete Table,True,writer.tableDeleteTable,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:DeleteTable""}"
+table,,8,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,9,toolbaritem,.uno:EntireCell,Select Cell,True,writer.tableSelectCell,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:EntireCell""}"
+table,,10,toolbaritem,.uno:EntireRow,Select Row,False,writer.tableSelectRow,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:EntireRow"", ""visible"": ""false""}"
+table,,11,toolbaritem,.uno:EntireColumn,Select Column,False,writer.tableSelectColumn,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:EntireColumn"", ""visible"": ""false""}"
+table,,12,toolbaritem,.uno:SelectTable,Select Table,True,writer.tableSelectTable,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SelectTable""}"
+table,,13,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,14,toolbaritem,.uno:MergeCells,Merge Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:MergeCells""}"
+table,,15,toolbaritem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitCell""}"
+table,,16,toolbaritem,.uno:SplitTable,Split Table...,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitTable""}"
+table,,17,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,18,toolbaritem,.uno:OptimizeTable,Optimize Size,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:OptimizeTable""}"
+table,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,20,toolbaritem,.uno:CellVertTop,Top,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertTop""}"
+table,,21,toolbaritem,.uno:CellVertCenter,Center,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertCenter""}"
+table,,22,toolbaritem,.uno:CellVertBottom,Bottom,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertBottom""}"
+table,,23,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,24,toolbaritem,.uno:TableCellBackgroundColor,Table Cell Background Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableCellBackgroundColor""}"
+table,,25,toolbaritem,.uno:AutoFormat,Table Styles,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:AutoFormat""}"
+table,,26,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,27,toolbaritem,.uno:SetBorderStyle,Borders (Shift to overwrite),True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SetBorderStyle""}"
+table,,28,toolbaritem,.uno:LineStyle,Border Style,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:LineStyle""}"
+table,,29,toolbaritem,.uno:FrameLineColor,Border Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:FrameLineColor""}"
+table,,30,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,31,toolbaritem,.uno:NumberFormatStandard,Number Format: Standard,False,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatStandard"", ""visible"": ""false""}"
+table,,32,toolbaritem,.uno:NumberFormatCurrency,Number Format: Currency,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatCurrency""}"
+table,,33,toolbaritem,.uno:NumberFormatPercent,Number Format: Percent,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatPercent""}"
+table,,34,toolbaritem,.uno:NumberFormatDecimal,Number Format: Decimal,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatDecimal""}"
+table,,35,toolbaritem,.uno:NumberFormatDate,Number Format: Date,False,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatDate"", ""visible"": ""false""}"
+table,,36,toolbaritem,.uno:TableNumberFormatDialog,Number Format...,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableNumberFormatDialog""}"
+table,,37,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,38,toolbaritem,.uno:InsertCaptionDialog,Caption...,True,writer.insertTableCaption,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertCaptionDialog""}"
+table,,39,toolbaritem,.uno:TableSort,Sort...,True,writer.tableSort,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableSort""}"
+table,,40,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,41,toolbaritem,.uno:Protect,Protect Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:Protect""}"
+table,,42,toolbaritem,.uno:UnsetCellsReadOnly,Unprotect Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:UnsetCellsReadOnly""}"
+table,,43,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,44,toolbaritem,.uno:AutoSum,Sum,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:AutoSum""}"
+table,,45,toolbaritem,.uno:InsertFormula,Edit Formula,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertFormula""}"
+table,,46,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
+table,,47,toolbaritem,.uno:TableDialog,Table Properties...,True,writer.tableProperties,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableDialog""}"
 changes,,0,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:ShowTrackedChanges""}"
 changes,,1,toolbaritem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:TrackChanges""}"
 changes,,2,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/changes.xml,{}

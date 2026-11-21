@@ -37,6 +37,23 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertLess(rows[".uno:ChangePicture"]["order"],
                         rows[".uno:InsertCaptionDialog"]["order"])
 
+    def test_table_toolbar_groups_keep_official_order_and_visibility(self):
+        data = generated_data()
+        source = data["sources"]["table"]
+        self.assertEqual(source["path"], "sw/uiconfig/swriter/toolbar/tableobjectbar.xml")
+        self.assertEqual(source["sha256"], "5a36c02c012570ff184ec0b5668ca90e0c9ab3b60e125e73d12a7dda5bb00df8")
+        entries = data["table"]
+        end = next(i for i, item in enumerate(entries) if item["uno"] == ".uno:MergeCells")
+        self.assertEqual([item["uno"] for item in entries[:end] if item["visible"]], [
+            ".uno:InsertRowsBefore", ".uno:InsertRowsAfter", ".uno:InsertColumnsBefore",
+            ".uno:InsertColumnsAfter", "", ".uno:DeleteRows", ".uno:DeleteColumns",
+            ".uno:DeleteTable", "", ".uno:EntireCell", ".uno:SelectTable", "",
+        ])
+        self.assertEqual({item["uno"] for item in entries[:end] if not item["visible"]},
+                         {".uno:EntireRow", ".uno:EntireColumn"})
+        self.assertTrue(all(item["registryId"].startswith("writer.table")
+                            for item in entries[:end] if item["visible"] and item["uno"]))
+
     def test_frame_toolbar_source_and_primary_controls(self):
         data = generated_data()
         source = data["sources"]["frame"]
@@ -115,9 +132,14 @@ class ClassicReferenceTests(unittest.TestCase):
         image_copy, = [row for row in rows if row["region"] == "imageContext"
                        and row["uno"] == ".uno:Copy"]
         self.assertEqual(image_copy["registry_id"], "edit.copy")
-        self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext'}]), 917)
+        self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext', 'table'}]), 917)
         self.assertEqual(len([row for row in rows if row['region'] == 'imageContext']), 52)
         self.assertEqual(len([row for row in rows if row['region'] == 'frame']), 39)
+        table = [row for row in rows if row['region'] == 'table']
+        self.assertEqual(len(table), 48)
+        first_unsupported = next(i for i, row in enumerate(table) if row['uno'] == '.uno:MergeCells')
+        self.assertTrue(all(row['implementation'] == 'not-implemented'
+                            for row in table[first_unsupported:] if row['uno']))
         self.assertEqual(len(context), 79)
         self.assertEqual(
             {row["source"] for row in context},

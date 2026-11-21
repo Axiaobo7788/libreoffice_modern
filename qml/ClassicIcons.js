@@ -91,6 +91,17 @@ var frame = {
   ".uno:WrapRight": "wrapright",
   ".uno:WrapThrough": "wrapthrough"
 };
+var table = {
+  ".uno:InsertRowsBefore": "insertrowsbefore",
+  ".uno:InsertRowsAfter": "insertrowsafter",
+  ".uno:InsertColumnsBefore": "insertcolumnsbefore",
+  ".uno:InsertColumnsAfter": "insertcolumnsafter",
+  ".uno:DeleteRows": "deleterows",
+  ".uno:DeleteColumns": "deletecolumns",
+  ".uno:DeleteTable": "deletetable",
+  ".uno:EntireCell": "entirecell",
+  ".uno:SelectTable": "selecttable"
+};
 var shell = {
   ".uno:FullScreen": "fullscreen"
 };

@@ -15,6 +15,7 @@ SOURCES = {
  'standard':'sw/uiconfig/swriter/toolbar/standardbar.xml',
  'format':'sw/uiconfig/swriter/toolbar/textobjectbar.xml',
  'frame':'sw/uiconfig/swriter/toolbar/frameobjectbar.xml',
+ 'table':'sw/uiconfig/swriter/toolbar/tableobjectbar.xml',
  'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
  'status':'sw/uiconfig/swriter/statusbar/statusbar.xml',
  'newMenu':'officecfg/registry/data/org/openoffice/Office/Common.xcu',
@@ -249,8 +250,16 @@ def main():
    result.append(item)
   return result
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
- for region in ('menu','textContext','imageContext','standard','format','frame','changes','status'):
+ for region in ('menu','textContext','imageContext','standard','format','frame','table','changes','status'):
   data[region]=entries(roots[region],region)
+  if region == 'table':
+   # Retain the full upstream inventory. Only the first three command groups
+   # are exposed by the contextual Table toolbar.
+   first_unsupported = next(item['order'] for item in data[region]
+                            if item['uno'] == '.uno:MergeCells')
+   for row in inventory:
+    if row['region'] == region and row['order'] >= first_unsupported and row['uno']:
+     row['implementation'] = 'not-implemented'
  # .uno:AddDirect is populated by NewMenuController from the pinned dynamic
  # New menu rather than by standardbar.xml. Preserve the official order and
  # source identity here without turning private:factory URLs into commands.

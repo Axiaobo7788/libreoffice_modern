@@ -48,7 +48,11 @@ Rectangle {
     readonly property bool classicDesktopAccelerators: Qt.platform.os === "linux" || Qt.platform.os === "windows"
     readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
     readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
-    readonly property int toolbarBandCount: desktopToolbarRepeater.count
+    property Item tableToolbarDock
+    readonly property bool tableToolbarActive: visible && writerToolbarsAvailable
+        && tableToolbarDock !== null && documentSession.ready
+        && documentSession.tableContextGeneration > 0
+    readonly property int toolbarBandCount: desktopToolbarRepeater.count + 1
 
     function toolbarBandOf(item) {
         for (let ancestor = item; ancestor && ancestor !== root; ancestor = ancestor.parent) {
@@ -59,7 +63,7 @@ Rectangle {
     }
 
     function focusToolbarBand(index) {
-        const band = desktopToolbarRepeater.itemAt(index)
+        const band = index === tableBand.index ? tableBand : desktopToolbarRepeater.itemAt(index)
         return band && band.visible && band.focusFirstControl()
     }
     property bool statusBarToggleAvailable: true
@@ -91,7 +95,8 @@ Rectangle {
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
             || menuAnchor.objectName === "classicFormatOverflow"
-            || menuAnchor.objectName === "classicTrackChangesOverflow")
+            || menuAnchor.objectName === "classicTrackChangesOverflow"
+            || menuAnchor.objectName === "classicTableOverflow")
     readonly property bool keyboardOpenRecent: currentMenuIsRecent
         && menuAnchor?.entry?.uno === ".uno:OpenFromWriter"
     readonly property bool currentMenuIsToolbarDropDown: menuAnchor
@@ -353,6 +358,12 @@ Rectangle {
           + (trackChangesToolbarVisible ? 1 : 0)
         : 0)
     color: LmTheme.surface
+    function tableToolbarEntries() {
+        // The first three official groups have verified typed Registry actions.
+        const entries = Official.data.table
+        const merge = entries.findIndex(item => item.uno === ".uno:MergeCells")
+        return merge > 0 ? entries.slice(0, merge) : []
+    }
     function visibleToolbarItems(items) {
         const result = []
         for (const item of items) {
@@ -1864,315 +1875,327 @@ Rectangle {
         Repeater {
             id: desktopToolbarRepeater
             model: root.toolbarBands()
-            delegate: Item {
-                id: toolbarBand
-                required property var modelData
-                required property int index
-                readonly property int classicFocusBand: index
-                readonly property bool frameBand: index === 1 && root.frameToolbarActive
-                readonly property bool rowVisible: root.writerToolbarsAvailable
-                    && (index === 0 ? root.standardToolbarVisible
-                        : index === 1 ? (root.formattingToolbarVisible || frameBand)
-                        : root.trackChangesToolbarVisible)
-                readonly property bool compactFormatting: root.presentation.compactFields && index === 1
-                visible: rowVisible
-                width: root.width
-                height: rowVisible ? root.toolbarBandHeight : 0
-                clip: true
-                readonly property bool overflowed: toolbarRow.width > width
-                function keyboardStops() {
-                    const stops = []
-                    for (let i = 0; i < toolbarRepeater.count; ++i) {
-                        const loader = toolbarRepeater.itemAt(i)
-                        if (!loader || loader.clipped || loader.entry.separator || !loader.item)
-                            continue
-                        const target = loader.item.toolbarFocusItem || loader.item
-                        // An editable ComboBox is one Tab stop. Its explicit
-                        // pane entry is the field inside that control.
-                        if (target.visible && target.enabled
-                                && (target !== loader.item || target.activeFocusOnTab))
-                            stops.push({item: target, group: loader.item})
-                    }
-                    if (overflowButton.visible && overflowButton.enabled)
-                        stops.push({item: overflowButton, group: overflowButton})
-                    return stops
+            delegate: ToolbarBand {}
+        }
+    }
+    ToolbarBand {
+        id: tableBand
+        parent: root.tableToolbarDock || root
+        index: desktopToolbarRepeater.count
+        modelData: root.tableToolbarEntries()
+    }
+    component ToolbarBand: Item {
+        id: toolbarBand
+        required property var modelData
+        required property int index
+        readonly property int classicFocusBand: index
+        readonly property bool frameBand: index === 1 && root.frameToolbarActive
+        readonly property bool tableBand: index === desktopToolbarRepeater.count
+        readonly property bool rowVisible: tableBand ? root.tableToolbarActive
+            : root.writerToolbarsAvailable
+              && (index === 0 ? root.standardToolbarVisible
+                  : index === 1 ? (root.formattingToolbarVisible || frameBand)
+                  : root.trackChangesToolbarVisible)
+        readonly property bool compactFormatting: root.presentation.compactFields && index === 1
+        visible: rowVisible
+        width: tableBand && root.tableToolbarDock ? root.tableToolbarDock.width : root.width
+        height: rowVisible ? root.toolbarBandHeight : 0
+        clip: true
+        readonly property bool overflowed: toolbarRow.width > width
+        function keyboardStops() {
+            const stops = []
+            for (let i = 0; i < toolbarRepeater.count; ++i) {
+                const loader = toolbarRepeater.itemAt(i)
+                if (!loader || loader.clipped || loader.entry.separator || !loader.item)
+                    continue
+                const target = loader.item.toolbarFocusItem || loader.item
+                // An editable ComboBox is one Tab stop. Its explicit
+                // pane entry is the field inside that control.
+                if (target.visible && target.enabled
+                        && (target !== loader.item || target.activeFocusOnTab))
+                    stops.push({item: target, group: loader.item})
+            }
+            if (overflowButton.visible && overflowButton.enabled)
+                stops.push({item: overflowButton, group: overflowButton})
+            return stops
+        }
+        function focusFirstControl() {
+            const first = keyboardStops()[0]
+            if (!first)
+                return false
+            first.item.forceActiveFocus(Qt.ShortcutFocusReason)
+            return true
+        }
+        Keys.onPressed: event => {
+            if (!root.desktopToolbarKeyboardNavigation || (index > 1 && !tableBand) || root.narrow
+                    || event.modifiers !== Qt.NoModifier)
+                return
+            if (event.key === Qt.Key_Escape) {
+                root.formattingCompleted()
+                event.accepted = true
+                return
+            }
+            const key = event.key
+            const horizontalArrow = key === Qt.Key_Left || key === Qt.Key_Right
+            const standardEdge = index === 0 && (key === Qt.Key_Home || key === Qt.Key_End)
+            if (!horizontalArrow && !standardEdge)
+                return
+            const stops = keyboardStops()
+            let current = -1
+            // The primary and arrow of a split control share a stop.
+            for (let item = toolbarBand.Window.window?.activeFocusItem;
+                    item && item !== toolbarBand && current < 0; item = item.parent)
+                current = stops.findIndex(stop => stop.group === item)
+            // An editable Formatting combo owns text navigation even
+            // when its editor leaves a boundary key unhandled.
+            if (current < 0 || stops[current].group.editable === true)
+                return
+            const last = stops.length - 1
+            const next = key === Qt.Key_Home ? 0 : key === Qt.Key_End ? last
+                         : Math.max(0, Math.min(last, current + (key === Qt.Key_Right ? 1 : -1)))
+            stops[next].item.forceActiveFocus(Qt.ShortcutFocusReason)
+            event.accepted = true
+        }
+        Flickable {
+            id: bar
+            property var modelData: toolbarBand.frameBand
+                ? root.frameToolbarEntries() : toolbarBand.modelData
+            objectName: toolbarBand.index === 0 ? "classicStandardToolbar"
+                : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameToolbar" : "classicFormatToolbar")
+                : toolbarBand.tableBand ? "classicTableToolbar" : "classicTrackChangesToolbar"
+            Accessible.role: toolbarBand.frameBand || toolbarBand.tableBand
+                ? Accessible.ToolBar : Accessible.NoRole
+            Accessible.name: toolbarBand.tableBand ? qsTranslate("LibreOfficeClassicMenus", "Table")
+                : toolbarBand.frameBand ? qsTr("Frame") : ""
+            width: toolbarBand.width - (toolbarBand.overflowed ? overflowButton.width : 0)
+            height: parent.height; clip: true
+            contentWidth: toolbarRow.width; contentHeight: height
+            interactive: false
+            flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
+            function itemClipped(loader) {
+                if (!loader) return false
+                return loader.x < contentX || loader.x + loader.width > contentX + width
+            }
+            function clippedEntries() {
+                const result = []
+                for (let i = 0; i < toolbarRepeater.count; ++i) {
+                    const loader = toolbarRepeater.itemAt(i)
+                    if (loader && loader.entry && !loader.entry.separator && itemClipped(loader))
+                        result.push(loader.entry)
                 }
-                function focusFirstControl() {
-                    const first = keyboardStops()[0]
-                    if (!first)
-                        return false
-                    first.item.forceActiveFocus(Qt.ShortcutFocusReason)
-                    return true
-                }
-                Keys.onPressed: event => {
-                    if (!root.desktopToolbarKeyboardNavigation || index > 1 || root.narrow
-                            || event.modifiers !== Qt.NoModifier)
-                        return
-                    if (event.key === Qt.Key_Escape) {
-                        root.formattingCompleted()
-                        event.accepted = true
-                        return
-                    }
-                    const key = event.key
-                    const horizontalArrow = key === Qt.Key_Left || key === Qt.Key_Right
-                    const standardEdge = index === 0 && (key === Qt.Key_Home || key === Qt.Key_End)
-                    if (!horizontalArrow && !standardEdge)
-                        return
-                    const stops = keyboardStops()
-                    let current = -1
-                    // The primary and arrow of a split control share a stop.
-                    for (let item = toolbarBand.Window.window?.activeFocusItem;
-                            item && item !== toolbarBand && current < 0; item = item.parent)
-                        current = stops.findIndex(stop => stop.group === item)
-                    // An editable Formatting combo owns text navigation even
-                    // when its editor leaves a boundary key unhandled.
-                    if (current < 0 || stops[current].group.editable === true)
-                        return
-                    const last = stops.length - 1
-                    const next = key === Qt.Key_Home ? 0 : key === Qt.Key_End ? last
-                                 : Math.max(0, Math.min(last, current + (key === Qt.Key_Right ? 1 : -1)))
-                    stops[next].item.forceActiveFocus(Qt.ShortcutFocusReason)
-                    event.accepted = true
-                }
-                Flickable {
-                    id: bar
-                    property var modelData: toolbarBand.frameBand
-                        ? root.frameToolbarEntries() : toolbarBand.modelData
-                    objectName: toolbarBand.index === 0 ? "classicStandardToolbar"
-                        : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameToolbar" : "classicFormatToolbar")
-                        : "classicTrackChangesToolbar"
-                    Accessible.role: toolbarBand.frameBand ? Accessible.ToolBar : Accessible.NoRole
-                    Accessible.name: toolbarBand.frameBand ? qsTr("Frame") : ""
-                    width: toolbarBand.width - (toolbarBand.overflowed ? overflowButton.width : 0)
-                    height: parent.height; clip: true
-                    contentWidth: toolbarRow.width; contentHeight: height
-                    interactive: false
-                    flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds
-                    function itemClipped(loader) {
-                        if (!loader) return false
-                        return loader.x < contentX || loader.x + loader.width > contentX + width
-                    }
-                    function clippedEntries() {
-                        const result = []
-                        for (let i = 0; i < toolbarRepeater.count; ++i) {
-                            const loader = toolbarRepeater.itemAt(i)
-                            if (loader && loader.entry && !loader.entry.separator && itemClipped(loader))
-                                result.push(loader.entry)
-                        }
-                        return result
-                    }
-                    Row {
-                        id: toolbarRow
-                        // VCL advances by the item or separator width itself.
-                        spacing: toolbarBand.compactFormatting ? 0 : 3
+                return result
+            }
+            Row {
+                id: toolbarRow
+                // VCL advances by the item or separator width itself.
+                spacing: toolbarBand.compactFormatting ? 0 : 3
+                height: root.toolbarControlHeight
+                anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    id: toolbarRepeater
+                    model: root.visibleToolbarItems(bar.modelData)
+                    delegate: Loader {
+                        required property var modelData
+                        property var entry: modelData
+                        readonly property bool clipped: bar.itemClipped(this)
                         height: root.toolbarControlHeight
-                        anchors.verticalCenter: parent.verticalCenter
-                        Repeater {
-                            id: toolbarRepeater
-                            model: root.visibleToolbarItems(bar.modelData)
-                            delegate: Loader {
-                                required property var modelData
-                                property var entry: modelData
-                                readonly property bool clipped: bar.itemClipped(this)
+                        sourceComponent: entry.separator ? separator
+                            : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
+                            : entry.uno === ".uno:Color" ? colorSelector : tool
+                        Component { id: separator; Rectangle { visible: !parent.clipped; width: 8; height: root.toolbarControlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
+                        Component {
+                            id: fontSelector
+                            LmFontSelector {
+                                classicStyle: root.presentation
+                                readonly property var entry: parent.entry
+                                visible: !parent.clipped
+                                pointSize: entry.uno === ".uno:FontHeight"
+                                paragraphStyle: entry.uno === ".uno:StyleApply"
+                                command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
+                                objectName: "classic-reference-" + entry.uno
+                                width: paragraphStyle ? root.paragraphStyleSelectorWidth
+                                    : pointSize ? root.fontSizeSelectorWidth
+                                    : root.fontFamilySelectorWidth
                                 height: root.toolbarControlHeight
-                                sourceComponent: entry.separator ? separator
-                                    : entry.uno === ".uno:CharFontName" || entry.uno === ".uno:FontHeight" || entry.uno === ".uno:StyleApply" ? fontSelector
-                                    : entry.uno === ".uno:Color" ? colorSelector : tool
-                                Component { id: separator; Rectangle { visible: !parent.clipped; width: 8; height: root.toolbarControlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } } }
-                                Component {
-                                    id: fontSelector
-                                    LmFontSelector {
-                                        classicStyle: root.presentation
-                                        readonly property var entry: parent.entry
-                                        visible: !parent.clipped
-                                        pointSize: entry.uno === ".uno:FontHeight"
-                                        paragraphStyle: entry.uno === ".uno:StyleApply"
-                                        command: commandRegistry.get(paragraphStyle ? "writer.paragraphStyle" : pointSize ? "writer.fontSize" : "writer.fontName")
-                                        objectName: "classic-reference-" + entry.uno
-                                        width: paragraphStyle ? root.paragraphStyleSelectorWidth
-                                            : pointSize ? root.fontSizeSelectorWidth
-                                            : root.fontFamilySelectorWidth
-                                        height: root.toolbarControlHeight
-                                        onCompleted: root.formattingCompleted()
+                                onCompleted: root.formattingCompleted()
+                            }
+                        }
+                        Component {
+                            id: colorSelector
+                            LmClassicColorPicker {
+                                classicStyle: root.presentation
+                                visible: !parent.clipped
+                                entry: parent.entry
+                                command: commandRegistry.get("writer.fontColor")
+                                objectName: "classic-reference-" + entry.uno
+                                onCompleted: root.formattingCompleted()
+                            }
+                        }
+                        Component {
+                            id: tool
+                            Item {
+                                id: toolRoot
+                                readonly property var entry: parent.entry
+                                readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
+                                readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
+                                readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
+                                // Table and paragraph-direction command labels
+                                // use their verified 25.8.3.2 translations for
+                                // tooltips and accessibility.
+                                readonly property bool localizedOfficialLabel: command
+                                    && (toolbarBand.tableBand || command.id === "writer.directionLtr"
+                                        || command.id === "writer.directionRtl")
+                                readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
+                                    || entry.uno === ".uno:AnchorMenu"
+                                readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
+                                    ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
+                                readonly property string displayLabel: root.expandProductTokens(
+                                    toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
+                                    ? qsTr("Anchor Menu")
+                                    : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
+                                    ? translatedCommandLabel : entry.label)
+                                readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
+                                readonly property bool commandEnabled: primary.enabled
+                                readonly property Item toolbarFocusItem: primary.enabled ? primary : dropDown
+                                readonly property bool checked: primary.checked
+                                // A split ToolBox item adds its arrow allocation to the
+                                // primary button. Do not shrink the 16 px Colibre icon
+                                // into the primary button's horizontal padding.
+                                // Compact rows keep the density minimum and add any split
+                                // arrow outside the primary icon target.
+                                implicitWidth: Math.max(
+                                    primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
+                                    LmTheme.controlHeight + (root.presentation.compactFields
+                                        && toolbarBand.index < 2 ? 0 : 10))
+                                implicitHeight: root.toolbarControlHeight
+                                width: implicitWidth
+                                height: implicitHeight
+                                visible: !parent.clipped
+                                LmButton {
+                                    classicStyle: root.presentation
+                                    id: primary
+                                    readonly property var entry: toolRoot.entry
+                                    objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
+                                    x: 0; y: 0
+                                    width: toolRoot.width - (toolRoot.hasDropDown ? dropDown.width : 0)
+                                    height: toolRoot.height
+                                    flatWhenIdle: true
+                                    // Mouse formatting keeps the document typing target;
+                                    // toolbar keyboard traversal still uses Tab focus.
+                                    // A resize can clip the currently focused ToolBox
+                                    // item. Keep that one focus owner stable until focus
+                                    // moves; only then remove it from Tab traversal.
+                                    focusPolicy: parent.parent.clipped && !activeFocus
+                                        ? Qt.NoFocus : Qt.TabFocus
+                                    text: entry.label
+                                    icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.frame[entry.uno] || Icons.changes[entry.uno] || Icons.table[entry.uno]) + ".svg")
+                                    icon.width: 16; icon.height: 16
+                                    horizontalPadding: toolbarBand.compactFormatting
+                                        ? Math.floor((LmTheme.controlHeight - icon.width) / 2)
+                                        : LmTheme.controlPadding
+                                    font.pixelSize: 13
+                                    enabled: entry.uno === ".uno:TrackChangesBar" ? true
+                                        : toolRoot.dropDownOnly
+                                        ? root.toolbarDropDownAvailable(entry)
+                                        : command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
+                                    checked: entry.uno === ".uno:TrackChangesBar"
+                                        ? root.trackChangesToolbarVisible
+                                        : command ? command.checked : false
+                                    Accessible.ignored: parent.parent.clipped
+                                    Accessible.checkable: entry.uno === ".uno:TrackChangesBar"
+                                        || (command ? command.checkable : false)
+                                    Accessible.checked: checked
+                                    Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG or JPEG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG or JPEG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
+                                    // Official ContextLabel/TooltipLabel disambiguate
+                                    // these short Label="Increase"/"Decrease" entries.
+                                    Accessible.name: root.supported(entry) || entry.children
+                                        ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: listIndent
+                                        ? qsTr("%1 · list levels only; paragraph indent not implemented").arg(displayLabel)
+                                        : root.supported(entry) || entry.children
+                                        ? displayLabel : qsTr("%1 · reference slot; not implemented").arg(displayLabel)
+                                    // Official ToolBox::KeyInput activates the focused item on Return.
+                                    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                                    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
+                                    Keys.onDownPressed: event => {
+                                        event.accepted = false
+                                        if (entry.uno !== ".uno:OpenFromWriter" || root.narrow
+                                                || !root.desktopToolbarKeyboardNavigation
+                                                || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
+                                                || !dropDown.enabled || referenceMenu.visible)
+                                            return
+                                        // The primary focus target is also the Escape destination.
+                                        root.openToolbarDropDown(entry, primary)
+                                        event.accepted = true
                                     }
+                                    onClicked: toolRoot.dropDownOnly
+                                        ? root.openToolbarDropDown(entry, dropDown)
+                                        : entry.children && !referenceMenu.visible
+                                        ? root.openMenu(entry.children, entry.label, this)
+                                        : root.activate(entry)
                                 }
-                                Component {
-                                    id: colorSelector
-                                    LmClassicColorPicker {
-                                        classicStyle: root.presentation
-                                        visible: !parent.clipped
-                                        entry: parent.entry
-                                        command: commandRegistry.get("writer.fontColor")
-                                        objectName: "classic-reference-" + entry.uno
-                                        onCompleted: root.formattingCompleted()
-                                    }
-                                }
-                                Component {
-                                    id: tool
-                                    Item {
-                                        id: toolRoot
-                                        readonly property var entry: parent.entry
-                                        readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
-                                        readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
-                                        readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
-                                        // The two paragraph-direction labels have exact
-                                        // LibreOffice 25.8.3.2 zh-CN provenance in the
-                                        // CommandLabels catalogue. Keep unverified reference
-                                        // labels untouched, but let these supported entries
-                                        // retranslate their tooltip and accessibility name.
-                                        readonly property bool localizedOfficialLabel: command
-                                            && (command.id === "writer.directionLtr"
-                                                || command.id === "writer.directionRtl")
-                                        readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
-                                            || entry.uno === ".uno:AnchorMenu"
-                                        readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
-                                            ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                                        readonly property string displayLabel: root.expandProductTokens(
-                                            toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
-                                            ? qsTr("Anchor Menu")
-                                            : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
-                                            ? translatedCommandLabel : entry.label)
-                                        readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
-                                        readonly property bool commandEnabled: primary.enabled
-                                        readonly property Item toolbarFocusItem: primary.enabled ? primary : dropDown
-                                        readonly property bool checked: primary.checked
-                                        // A split ToolBox item adds its arrow allocation to the
-                                        // primary button. Do not shrink the 16 px Colibre icon
-                                        // into the primary button's horizontal padding.
-                                        // Compact rows keep the density minimum and add any split
-                                        // arrow outside the primary icon target.
-                                        implicitWidth: Math.max(
-                                            primary.implicitWidth + (hasDropDown ? dropDown.width : 0),
-                                            LmTheme.controlHeight + (root.presentation.compactFields
-                                                && toolbarBand.index < 2 ? 0 : 10))
-                                        implicitHeight: root.toolbarControlHeight
-                                        width: implicitWidth
-                                        height: implicitHeight
-                                        visible: !parent.clipped
-                                        LmButton {
-                                            classicStyle: root.presentation
-                                            id: primary
-                                            readonly property var entry: toolRoot.entry
-                                            objectName: command ? "tool-" + command.id : "classic-reference-" + entry.uno
-                                            x: 0; y: 0
-                                            width: toolRoot.width - (toolRoot.hasDropDown ? dropDown.width : 0)
-                                            height: toolRoot.height
-                                            flatWhenIdle: true
-                                            // Mouse formatting keeps the document typing target;
-                                            // toolbar keyboard traversal still uses Tab focus.
-                                            // A resize can clip the currently focused ToolBox
-                                            // item. Keep that one focus owner stable until focus
-                                            // moves; only then remove it from Tab traversal.
-                                            focusPolicy: parent.parent.clipped && !activeFocus
-                                                ? Qt.NoFocus : Qt.TabFocus
-                                            text: entry.label
-                                            icon.source: Qt.resolvedUrl("../assets/classic/colibre/" + (LmTheme.effectiveDark ? "dark/" : "light/") + (Icons.standard[entry.uno] || Icons.formatting[entry.uno] || Icons.frame[entry.uno] || Icons.changes[entry.uno]) + ".svg")
-                                            icon.width: 16; icon.height: 16
-                                            horizontalPadding: toolbarBand.compactFormatting
-                                                ? Math.floor((LmTheme.controlHeight - icon.width) / 2)
-                                                : LmTheme.controlPadding
-                                            font.pixelSize: 13
-                                            enabled: entry.uno === ".uno:TrackChangesBar" ? true
-                                                : toolRoot.dropDownOnly
-                                                ? root.toolbarDropDownAvailable(entry)
-                                                : command ? command.enabled : !!entry.children || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:OpenFromWriter"
-                                            checked: entry.uno === ".uno:TrackChangesBar"
-                                                ? root.trackChangesToolbarVisible
-                                                : command ? command.checked : false
-                                            Accessible.ignored: parent.parent.clipped
-                                            Accessible.checkable: entry.uno === ".uno:TrackChangesBar"
-                                                || (command ? command.checkable : false)
-                                            Accessible.checked: checked
-                                            Accessible.description: command && command.id === "writer.insertTable" ? qsTr("Basic table at a text cursor; up to 32 rows/columns and 256 cells") : command && command.id === "writer.insertImage" ? qsTr("Embed a PNG or JPEG at the current text cursor") : command && command.id === "writer.replaceImage" ? qsTr("Replace the currently selected image with an embedded PNG or JPEG") : listIndent ? qsTr("List levels only; paragraph indent is not implemented") : ""
-                                            // Official ContextLabel/TooltipLabel disambiguate
-                                            // these short Label="Increase"/"Decrease" entries.
-                                            Accessible.name: root.supported(entry) || entry.children
-                                                ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
-                                            ToolTip.visible: hovered
-                                            ToolTip.text: listIndent
-                                                ? qsTr("%1 · list levels only; paragraph indent not implemented").arg(displayLabel)
-                                                : root.supported(entry) || entry.children
-                                                ? displayLabel : qsTr("%1 · reference slot; not implemented").arg(displayLabel)
-                                            // Official ToolBox::KeyInput activates the focused item on Return.
-                                            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                                            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                                            Keys.onDownPressed: event => {
-                                                event.accepted = false
-                                                if (entry.uno !== ".uno:OpenFromWriter" || root.narrow
-                                                        || !root.desktopToolbarKeyboardNavigation
-                                                        || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
-                                                        || !dropDown.enabled || referenceMenu.visible)
-                                                    return
-                                                // The primary focus target is also the Escape destination.
-                                                root.openToolbarDropDown(entry, primary)
-                                                event.accepted = true
-                                            }
-                                            onClicked: toolRoot.dropDownOnly
-                                                ? root.openToolbarDropDown(entry, dropDown)
-                                                : entry.children && !referenceMenu.visible
-                                                ? root.openMenu(entry.children, entry.label, this)
-                                                : root.activate(entry)
-                                        }
-                                        LmButton {
-                                            classicStyle: root.presentation
-                                            id: dropDown
-                                            objectName: "classic-dropdown-" + entry.uno
-                                            visible: toolRoot.hasDropDown
-                                            x: toolRoot.width - width; y: 0
-                                            width: Math.max(10, Math.round(LmTheme.controlHeight * 0.34))
-                                            height: toolRoot.height
-                                            flatWhenIdle: true
-                                            leftPadding: 0; rightPadding: 0
-                                            text: "▾"
-                                            font.pixelSize: 8
-                                            enabled: visible && root.toolbarDropDownAvailable(entry)
-                                            focusPolicy: parent.parent.clipped && !activeFocus
-                                                ? Qt.NoFocus : Qt.TabFocus
-                                            Accessible.ignored: parent.parent.clipped || !visible
-                                            Accessible.name: qsTr("%1 options").arg(toolRoot.displayLabel)
-                                            Accessible.description: qsTr("Show the official toolbar options for %1").arg(toolRoot.displayLabel)
-                                            ToolTip.visible: hovered
-                                            ToolTip.text: Accessible.name
-                                            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                                            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                                            onClicked: root.openToolbarDropDown(entry, this)
-                                        }
-                                    }
+                                LmButton {
+                                    classicStyle: root.presentation
+                                    id: dropDown
+                                    objectName: "classic-dropdown-" + entry.uno
+                                    visible: toolRoot.hasDropDown
+                                    x: toolRoot.width - width; y: 0
+                                    width: Math.max(10, Math.round(LmTheme.controlHeight * 0.34))
+                                    height: toolRoot.height
+                                    flatWhenIdle: true
+                                    leftPadding: 0; rightPadding: 0
+                                    text: "▾"
+                                    font.pixelSize: 8
+                                    enabled: visible && root.toolbarDropDownAvailable(entry)
+                                    focusPolicy: parent.parent.clipped && !activeFocus
+                                        ? Qt.NoFocus : Qt.TabFocus
+                                    Accessible.ignored: parent.parent.clipped || !visible
+                                    Accessible.name: qsTr("%1 options").arg(toolRoot.displayLabel)
+                                    Accessible.description: qsTr("Show the official toolbar options for %1").arg(toolRoot.displayLabel)
+                                    ToolTip.visible: hovered
+                                    ToolTip.text: Accessible.name
+                                    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                                    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
+                                    onClicked: root.openToolbarDropDown(entry, this)
                                 }
                             }
                         }
                     }
                 }
-                LmButton {
-                    classicStyle: root.presentation
-                    id: overflowButton
-                    objectName: toolbarBand.index === 0 ? "classicStandardOverflow"
-                        : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameOverflow" : "classicFormatOverflow")
-                        : "classicTrackChangesOverflow"
-                    z: 2
-                    anchors.right: parent.right; anchors.top: parent.top
-                    width: LmTheme.controlHeight; height: root.toolbarControlHeight
-                    visible: toolbarBand.overflowed
-                    readonly property bool overflowMenuOpen: referenceMenu.visible && root.menuAnchor === overflowButton
-                    readonly property string overflowMenuTitle: root.menuTitle
-                    readonly property var overflowMenuItems: root.currentItems
-                    flatWhenIdle: true
-                    text: "»"
-                    Accessible.name: qsTr("More commands")
-                    Accessible.description: qsTr("Show commands clipped by the toolbar width")
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("More commands")
-                    Keys.onReturnPressed: event => {
-                        if (!event.isAutoRepeat) click()
-                    }
-                    Keys.onEnterPressed: event => {
-                        if (!event.isAutoRepeat) click()
-                    }
-                    onClicked: {
-                        const items = bar.clippedEntries()
-                        Qt.callLater(() => root.openMenu(items, qsTr("More commands"), overflowButton))
-                    }
-                }
+            }
+        }
+        LmButton {
+            classicStyle: root.presentation
+            id: overflowButton
+            objectName: toolbarBand.index === 0 ? "classicStandardOverflow"
+                : toolbarBand.index === 1 ? (toolbarBand.frameBand ? "classicFrameOverflow" : "classicFormatOverflow")
+                : toolbarBand.tableBand ? "classicTableOverflow" : "classicTrackChangesOverflow"
+            z: 2
+            anchors.right: parent.right; anchors.top: parent.top
+            width: LmTheme.controlHeight; height: root.toolbarControlHeight
+            visible: toolbarBand.overflowed
+            readonly property bool overflowMenuOpen: referenceMenu.visible && root.menuAnchor === overflowButton
+            readonly property string overflowMenuTitle: root.menuTitle
+            readonly property var overflowMenuItems: root.currentItems
+            flatWhenIdle: true
+            text: "»"
+            Accessible.name: qsTr("More commands")
+            Accessible.description: qsTr("Show commands clipped by the toolbar width")
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("More commands")
+            Keys.onReturnPressed: event => {
+                if (!event.isAutoRepeat) click()
+            }
+            Keys.onEnterPressed: event => {
+                if (!event.isAutoRepeat) click()
+            }
+            onClicked: {
+                const items = bar.clippedEntries()
+                Qt.callLater(() => {
+                    if (toolbarBand.rowVisible)
+                        root.openMenu(items, qsTr("More commands"), overflowButton)
+                })
             }
         }
     }
