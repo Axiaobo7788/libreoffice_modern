@@ -371,10 +371,8 @@ Rectangle {
         : 0)
     color: LmTheme.surface
     function tableToolbarEntries() {
-        // The first three official groups have verified typed Registry actions.
-        const entries = Official.data.table
-        const merge = entries.findIndex(item => item.uno === ".uno:MergeCells")
-        return merge > 0 ? entries.slice(0, merge) : []
+        return Official.data.table.filter(item =>
+            item.separator || Official.data.tableDockCommands.includes(item.uno))
     }
     function visibleToolbarItems(items) {
         const result = []
@@ -2072,11 +2070,15 @@ Rectangle {
                                     || entry.uno === ".uno:AnchorMenu"
                                 readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                     ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
-                                readonly property string displayLabel: root.expandProductTokens(
-                                    toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
-                                    ? qsTr("Anchor Menu")
-                                    : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
-                                    ? translatedCommandLabel : entry.label)
+                                readonly property string displayLabel: {
+                                    const label = root.expandProductTokens(
+                                        toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
+                                        ? qsTr("Anchor Menu")
+                                        : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
+                                        ? translatedCommandLabel : entry.label)
+                                    return toolbarBand.tableBand && label.endsWith("...")
+                                        ? label.slice(0, -3) : label
+                                }
                                 readonly property bool hasDropDown: root.hasToolbarDropDown(entry)
                                 readonly property bool commandEnabled: primary.enabled
                                 readonly property Item toolbarFocusItem: primary.enabled ? primary : dropDown

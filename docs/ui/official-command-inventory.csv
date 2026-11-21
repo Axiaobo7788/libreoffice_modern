@@ -971,7 +971,7 @@ table,,11,toolbaritem,.uno:EntireColumn,Select Column,False,writer.tableSelectCo
 table,,12,toolbaritem,.uno:SelectTable,Select Table,True,writer.tableSelectTable,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SelectTable""}"
 table,,13,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,14,toolbaritem,.uno:MergeCells,Merge Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:MergeCells""}"
-table,,15,toolbaritem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitCell""}"
+table,,15,toolbaritem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitCell""}"
 table,,16,toolbaritem,.uno:SplitTable,Split Table...,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitTable""}"
 table,,17,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,18,toolbaritem,.uno:OptimizeTable,Optimize Size,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:OptimizeTable""}"
@@ -1003,7 +1003,7 @@ table,,43,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/tool
 table,,44,toolbaritem,.uno:AutoSum,Sum,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:AutoSum""}"
 table,,45,toolbaritem,.uno:InsertFormula,Edit Formula,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertFormula""}"
 table,,46,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
-table,,47,toolbaritem,.uno:TableDialog,Table Properties...,True,writer.tableProperties,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableDialog""}"
+table,,47,toolbaritem,.uno:TableDialog,Table Properties...,True,writer.tableProperties,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableDialog""}"
 changes,,0,toolbaritem,.uno:ShowTrackedChanges,Show Track Changes,True,writer.showTrackedChanges,connected,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:ShowTrackedChanges""}"
 changes,,1,toolbaritem,.uno:TrackChanges,Record,True,,not-implemented,sw/uiconfig/swriter/toolbar/changes.xml,"{""href"": "".uno:TrackChanges""}"
 changes,,2,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/changes.xml,{}

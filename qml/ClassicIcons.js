@@ -100,7 +100,9 @@ var table = {
   ".uno:DeleteColumns": "deletecolumns",
   ".uno:DeleteTable": "deletetable",
   ".uno:EntireCell": "entirecell",
-  ".uno:SelectTable": "selecttable"
+  ".uno:SelectTable": "selecttable",
+  ".uno:SplitCell": "splitcell",
+  ".uno:TableDialog": "tabledialog"
 };
 var shell = {
   ".uno:FullScreen": "fullscreen"

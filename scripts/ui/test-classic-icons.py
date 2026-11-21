@@ -33,16 +33,18 @@ class IconTests(unittest.TestCase):
                 ('format', 'formatting', 25, 25, 'classic-format-icon-sources.json'),
                 ('changes', 'changes', 16, 16, 'classic-changes-icon-sources.json'),
                 ('frame', 'frame', 7, 7, 'classic-frame-icon-sources.json'),
-                ('table', 'table', 9, 9, 'classic-table-icon-sources.json')):
+                ('table', 'table', 11, 11, 'classic-table-icon-sources.json')):
             manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
             self.assertEqual(manifest['tag'], icons.TAG)
             self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
             self.assertEqual(manifest['logicalIconSize'], 16)
             entries_in_scope = layout[region]
-            if region in ('frame', 'table'):
-                first_unsupported = '.uno:ObjectAlign' if region == 'frame' else '.uno:MergeCells'
-                boundary = next(e['order'] for e in entries_in_scope if e['uno'] == first_unsupported)
+            if region == 'frame':
+                boundary = next(e['order'] for e in entries_in_scope if e['uno'] == '.uno:ObjectAlign')
                 entries_in_scope = [e for e in entries_in_scope if e['order'] < boundary]
+            if region == 'table':
+                entries_in_scope = [e for e in entries_in_scope
+                                    if e['uno'] in layout['tableDockCommands']]
             visible = {e['uno'] for e in entries_in_scope if e['visible'] and
                        not e.get('separator') and e['uno'] not in icons.FIELDS}
             entries = visible | icons.DEFAULT_HIDDEN_ICONS[region]

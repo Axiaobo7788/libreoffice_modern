@@ -7901,11 +7901,17 @@ private slots:
     QVERIFY(!entry->isEnabled());checkLabels(window->contentItem());n=results.size();pressRenderedButton(entry);entry->forceActiveFocus();QTest::keyClick(window,Qt::Key_Return);QTest::keyClick(window,Qt::Key_Space);
     QCOMPARE(results.size(),n);QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);capture("classic-table-structure-readonly-"+route);
   }
+  void classicSplitTableCellWorkflow_data() {
+    QTest::addColumn<bool>("viaDock");
+    QTest::newRow("menu") << false;
+    QTest::newRow("dock") << true;
+  }
   void classicSplitTableCellWorkflow() {
+    QFETCH(bool, viaDock);
     configure(0,0,false,false,"en");window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
-    const auto prefix=temporary.path()+"/UI split cell",source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
+    const auto prefix=temporary.path()+"/UI split cell"+(viaDock?" dock":""),source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
     QVERIFY(QFile::copy(fixture,source));
     const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
@@ -7940,10 +7946,19 @@ private slots:
         QTRY_VERIFY((table=findItem("classic-menu-entry-.uno:TableMenu")) && table->isVisible());pressRenderedButton(table);
       }
     };
-    openMenu();QQuickItem *entry=nullptr;
-    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSplitCell")) && entry->isVisible() && entry->isEnabled());
+    QQuickItem *entry = nullptr;
+    if (viaDock) {
+      QTRY_VERIFY((entry = findItem("tool-writer.tableSplitCell")) &&
+                  entry->isVisible() && entry->isEnabled());
+      capture("classic-table-dock-split-cell");
+    } else {
+      openMenu();
+      QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableSplitCell")) && entry->isVisible() && entry->isEnabled());
+    }
     auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
-    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             viaDock ? QString("Split Cells") : action->label);
+    QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
     pressRenderedButton(entry);
     auto *dialog=window->findChild<QObject *>("splitTableCellDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
     auto *amount=findItem("splitTableCellAmount"),*horizontal=findItem("splitTableCellHorizontal"),
@@ -7970,6 +7985,10 @@ private slots:
     n=results.size();session->command(".uno:JumpToNextTable");QTRY_VERIFY(receipt(".uno:JumpToNextTable",n));
     QMetaObject::invokeMethod(session.get(),"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:SplitCell")),Q_ARG(QString,QString("enabled")));
     QVERIFY(!action->enabled && !commands->trigger(action->id));
+    if (viaDock) {
+      auto *button = findItem("tool-writer.tableSplitCell");
+      QTRY_VERIFY(button && button->isVisible() && !button->isEnabled());
+    }
     configure(1,2,true,true,"zh");window->resize(390,760);
     QTest::qWait(20);
     openMenu();
@@ -7977,11 +7996,17 @@ private slots:
     accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
     capture("classic-split-cell-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void classicTableBordersWorkflow_data() {
+    QTest::addColumn<bool>("viaDock");
+    QTest::newRow("menu") << false;
+    QTest::newRow("dock") << true;
+  }
   void classicTableBordersWorkflow() {
+    QFETCH(bool, viaDock);
     configure(0,0,false,false,"en");window->resize(1440,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
-    const auto prefix=temporary.path()+"/UI table borders",source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
+    const auto prefix=temporary.path()+"/UI table borders"+(viaDock?" dock":""),source=prefix+" source 中文.odt",baseline=prefix+" baseline.odt";
     QVERIFY(QFile::copy(fixture,source));
     const auto bytes=[](const QString &path){QFile f(path);return f.open(QIODevice::ReadOnly)?f.readAll():QByteArray();};
     const auto original=bytes(source);QVERIFY(!original.isEmpty());
@@ -8018,27 +8043,50 @@ private slots:
         QQuickItem *table=nullptr;QTRY_VERIFY((table=findItem("classic-menu-entry-.uno:TableMenu")) && table->isVisible());pressRenderedButton(table);
       }
     };
-    openTableMenu();QQuickItem *entry=nullptr;
-    QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
-    // Table Properties is the final official Table-menu entry. Bring the real
-    // ListView delegate into its clipped viewport before pointer activation.
-    auto *menuList=findItem("classicMenuEntries");QVERIFY(menuList);
-    menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
-    QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
-    entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
-    const auto menuContentHeight =
-        menuList->property("contentHeight").toDouble();
-    QVERIFY(menuContentHeight > 0.0);
-    // The final official entry must be reachable whether this menu needs to
-    // scroll at the current density or fits completely in a tall viewport.
-    // Requiring overflow made a valid, fully visible 1440x900 menu fail.
-    if (menuContentHeight > menuList->height())
-      QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
-    QTRY_VERIFY(entry->mapToScene(QPointF()).y()>=menuList->mapToScene(QPointF()).y());
-    QTRY_VERIFY(entry->mapToScene(QPointF(0,entry->height())).y()<=menuList->mapToScene(QPointF(0,menuList->height())).y());
-    auto *accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible);
-    QCOMPARE(accessible->text(QAccessible::Name),action->label);QVERIFY(!accessible->state().disabled && !accessible->state().checkable);
-    capture("classic-table-properties-menu");pressRenderedButton(entry);
+    QQuickItem *entry = nullptr;
+    QQuickItem *menuList = nullptr;
+    if (viaDock) {
+      QTRY_VERIFY((entry = findItem("tool-writer.tableProperties")) &&
+                  entry->isVisible() && entry->isEnabled());
+      auto *first = findItem("tool-writer.tableRowsBefore");
+      QVERIFY(first);
+      for (int i = 0; i < 5 && !first->hasActiveFocus(); ++i)
+        QTest::keyClick(window, Qt::Key_F6);
+      QTRY_VERIFY(first->hasActiveFocus());
+      for (int i = 0; i < 11 && !entry->hasActiveFocus(); ++i)
+        QTest::keyClick(window, Qt::Key_Right);
+      QTRY_VERIFY(entry->hasActiveFocus());
+    } else {
+      openTableMenu();
+      QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
+      // Table Properties is the final official Table-menu entry. Bring the real
+      // ListView delegate into its clipped viewport before pointer activation.
+      menuList=findItem("classicMenuEntries");QVERIFY(menuList);
+      menuList->setProperty("currentIndex",menuList->property("count").toInt()-1);menuList->forceActiveFocus();
+      QTRY_COMPARE(menuList->property("currentItem").value<QQuickItem *>()->objectName(),QString("classic-menu-entry-writer.tableProperties"));
+      entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
+      const auto menuContentHeight =
+          menuList->property("contentHeight").toDouble();
+      QVERIFY(menuContentHeight > 0.0);
+      // The final official entry must be reachable whether this menu needs to
+      // scroll at the current density or fits completely in a tall viewport.
+      // Requiring overflow made a valid, fully visible 1440x900 menu fail.
+      if (menuContentHeight > menuList->height())
+        QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
+      QTRY_VERIFY(entry->mapToScene(QPointF()).y()>=menuList->mapToScene(QPointF()).y());
+      QTRY_VERIFY(entry->mapToScene(QPointF(0,entry->height())).y()<=menuList->mapToScene(QPointF(0,menuList->height())).y());
+    }
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled && !accessible->state().checkable);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             viaDock ? QString("Table Properties") : action->label);
+    if (viaDock) {
+      capture("classic-table-dock-properties-keyboard");
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      capture("classic-table-properties-menu");
+      pressRenderedButton(entry);
+    }
     auto *dialog=window->findChild<QObject *>("tablePropertiesDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
     QStringList presets{"none","left","right","left-right","top","bottom","top-bottom","outer"};
     for(const auto &preset:presets) {

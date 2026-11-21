@@ -107,6 +107,26 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_selecttable.svg"
     },
     {
+      "uno": ".uno:SplitCell",
+      "mode": "light",
+      "requested": "cmd/sc_splitcell.svg",
+      "resolved": "cmd/sc_splitcell.svg",
+      "aliases": [],
+      "sha256": "41bf44a9e27d550537a393ac182229070227b4334b6921341cf4f80c9dda9519",
+      "asset": "qml/assets/classic/colibre/light/splitcell.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_splitcell.svg"
+    },
+    {
+      "uno": ".uno:TableDialog",
+      "mode": "light",
+      "requested": "cmd/sc_tabledialog.svg",
+      "resolved": "cmd/sc_tabledialog.svg",
+      "aliases": [],
+      "sha256": "b27783576ac0227e939ff07ccf1760ab5beb20ee83e22d72020a1e56f4c1f974",
+      "asset": "qml/assets/classic/colibre/light/tabledialog.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_tabledialog.svg"
+    },
+    {
       "uno": ".uno:InsertRowsBefore",
       "mode": "dark",
       "requested": "cmd/sc_insertrowsbefore.svg",
@@ -195,6 +215,26 @@
       "sha256": "694467e01cb98dc0d464fc652b07d472dbdb992dff63b803b59464a8105167fd",
       "asset": "qml/assets/classic/colibre/dark/selecttable.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_selecttable.svg"
+    },
+    {
+      "uno": ".uno:SplitCell",
+      "mode": "dark",
+      "requested": "cmd/sc_splitcell.svg",
+      "resolved": "cmd/sc_splitcell.svg",
+      "aliases": [],
+      "sha256": "a616e735b73d23129dd75b963a6012cabface74d4d94837a7fec3648ef4c0790",
+      "asset": "qml/assets/classic/colibre/dark/splitcell.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_splitcell.svg"
+    },
+    {
+      "uno": ".uno:TableDialog",
+      "mode": "dark",
+      "requested": "cmd/sc_tabledialog.svg",
+      "resolved": "cmd/sc_tabledialog.svg",
+      "aliases": [],
+      "sha256": "1fa394ae3281f88ba504d37d02d4e2129858a51f4b2ce3fb66e9f1776af7b7da",
+      "asset": "qml/assets/classic/colibre/dark/tabledialog.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_tabledialog.svg"
     }
   ]
 }

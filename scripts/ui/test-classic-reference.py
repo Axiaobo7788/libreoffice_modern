@@ -53,6 +53,10 @@ class ClassicReferenceTests(unittest.TestCase):
                          {".uno:EntireRow", ".uno:EntireColumn"})
         self.assertTrue(all(item["registryId"].startswith("writer.table")
                             for item in entries[:end] if item["visible"] and item["uno"]))
+        visible_commands = [item["uno"] for item in entries[:end]
+                            if item["visible"] and item["uno"]]
+        self.assertEqual(data["tableDockCommands"],
+                         visible_commands + [".uno:SplitCell", ".uno:TableDialog"])
 
     def test_frame_toolbar_source_and_primary_controls(self):
         data = generated_data()
@@ -138,8 +142,12 @@ class ClassicReferenceTests(unittest.TestCase):
         table = [row for row in rows if row['region'] == 'table']
         self.assertEqual(len(table), 48)
         first_unsupported = next(i for i, row in enumerate(table) if row['uno'] == '.uno:MergeCells')
+        self.assertEqual([row['uno'] for row in table[first_unsupported:]
+                          if row['implementation'] == 'connected'],
+                         ['.uno:SplitCell', '.uno:TableDialog'])
         self.assertTrue(all(row['implementation'] == 'not-implemented'
-                            for row in table[first_unsupported:] if row['uno']))
+                            for row in table[first_unsupported:] if row['uno']
+                            and row['uno'] not in {'.uno:SplitCell', '.uno:TableDialog'}))
         self.assertEqual(len(context), 79)
         self.assertEqual(
             {row["source"] for row in context},

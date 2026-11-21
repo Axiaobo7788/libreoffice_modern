@@ -632,8 +632,8 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="136"/>
         <source>Split Cells...</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>拆分单元格...</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="137"/>
@@ -669,8 +669,8 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="143"/>
         <source>Table Properties...</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>表格属性...</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="144"/>

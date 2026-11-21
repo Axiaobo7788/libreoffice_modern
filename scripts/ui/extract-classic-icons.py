@@ -95,7 +95,7 @@ def main():
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
     regions = {}
     for region, expected in (("standard", 33), ("format", 25),
-                             ("changes", 16), ("frame", 7), ("table", 9)):
+                             ("changes", 16), ("frame", 7), ("table", 11)):
         entries = [e for e in data[region]
                    if (e["visible"] or e["uno"] in DEFAULT_HIDDEN_ICONS[region])
                    and not e.get("separator") and e["uno"] not in FIELDS]
@@ -103,8 +103,8 @@ def main():
             alignment = next(e["order"] for e in data[region] if e["uno"] == ".uno:ObjectAlign")
             entries = [entry for entry in entries if entry["order"] < alignment]
         if region == "table":
-            merge_cell = next(e["order"] for e in data[region] if e["uno"] == ".uno:MergeCells")
-            entries = [entry for entry in entries if entry["order"] < merge_cell]
+            entries = [entry for entry in entries
+                       if entry["uno"] in data["tableDockCommands"]]
         if len(entries) != expected:
             parser.error(f"Unexpected {region} icon inventory: {len(entries)}")
         if region == "format":
