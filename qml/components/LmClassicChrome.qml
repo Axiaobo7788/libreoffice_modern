@@ -87,7 +87,8 @@ Rectangle {
     property bool rulerVisible: true
     property bool verticalRulerVisible: false
     property bool verticalRulerToggleAvailable: false
-    property bool scrollbarToggleAvailable: true
+    property bool horizontalScrollbarToggleAvailable: true
+    property bool verticalScrollbarToggleAvailable: true
     property bool horizontalScrollbarVisible: true
     property bool verticalScrollbarVisible: true
     property bool fullScreenAvailable: true
@@ -1347,8 +1348,8 @@ Rectangle {
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
         if (entry.uno === ".uno:VRuler") return verticalRulerToggleAvailable
-        if (entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll")
-            return scrollbarToggleAvailable
+        if (entry.uno === ".uno:HScroll") return horizontalScrollbarToggleAvailable
+        if (entry.uno === ".uno:VScroll") return verticalScrollbarToggleAvailable
         if (entry.uno === ".uno:FullScreen") return fullScreenAvailable
         if (entry.viewportZoomMode === "whole-page")
             return viewportWholePageAvailable

@@ -52,9 +52,9 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
-    // The fixed Writer reference still shows the horizontal ruler at 800 px.
-    // Leave the vertical ruler and Sidebar on their own layout boundaries.
-    readonly property bool classicHorizontalRulerSurface: classicDesktopSurface
+    // The fixed Writer reference keeps the horizontal ruler and scrollbar at
+    // 800 px. The vertical controls and Sidebar have separate boundaries.
+    readonly property bool classicHorizontalViewport: classicDesktopSurface
         || (layoutMode === 0 && width >= 800 && !designMode && !scaleMode
             && documentSession.ready)
     readonly property bool writerStartPanelVisible: classicDesktopPresentation
@@ -1801,13 +1801,16 @@ LmApplicationWindow {
                 ? root.classicSidebarVisible : inspectorDrawer.visible)
             statusBarToggleAvailable: !root.writerStartPanelVisible
             statusBarVisible: root.classicStatusBarVisible
-            rulerToggleAvailable: root.classicHorizontalRulerSurface && !root.writerStartPanelVisible
+            rulerToggleAvailable: root.classicHorizontalViewport && !root.writerStartPanelVisible
             rulerVisible: root.classicHorizontalRulerVisible
             verticalRulerVisible: root.classicVerticalRulerVisible
             verticalRulerToggleAvailable: root.classicDesktopSurface
                 && documentSession.ready && !documentSession.readOnly
                 && documentSession.verticalRulerGeometry.pageHeightMm100 > 0
-            scrollbarToggleAvailable: root.classicDesktopSurface && !root.writerStartPanelVisible
+            horizontalScrollbarToggleAvailable: root.classicHorizontalViewport
+                && !root.writerStartPanelVisible
+            verticalScrollbarToggleAvailable: root.classicDesktopSurface
+                && !root.writerStartPanelVisible
             horizontalScrollbarVisible: root.classicHorizontalScrollbarVisible
             verticalScrollbarVisible: root.classicVerticalScrollbarVisible
             fullScreenAvailable: root.layoutMode === 0
@@ -1945,7 +1948,7 @@ LmApplicationWindow {
                         platformTypography: root.classicDesktopPresentation
                         Layout.fillWidth: true
                         Layout.leftMargin: verticalRuler.visible ? verticalRuler.width : 0
-                        visible: root.classicHorizontalRulerSurface
+                        visible: root.classicHorizontalViewport
                                  && root.classicHorizontalRulerVisible
                                  && !root.classicFullScreen
                                  && !root.writerStartPanelVisible
@@ -2014,10 +2017,11 @@ LmApplicationWindow {
                                 target: documentHorizontalScrollbar
                                 property: "visible"
                                 delayed: true
-                                value: root.classicDesktopSurface
+                                value: root.classicHorizontalViewport
                                     && root.classicHorizontalScrollbarVisible
                                     && !root.writerStartPanelVisible
-                                    && (!root.classicDesktopPresentation
+                                    && ((root.classicDesktopSurface
+                                         && !root.classicDesktopPresentation)
                                         || documentHorizontalScrollbar.size < 1)
                             }
                             readonly property real scrollableWidth:

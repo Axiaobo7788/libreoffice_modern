@@ -3253,13 +3253,13 @@ private slots:
                 0.5);
     document->setZoom(1.0);
 
-    // The fixed Writer reference retains its horizontal ruler at 800 px.
-    // This must not pull in the desktop vertical ruler or scrollbars.
+    // The fixed Writer reference retains its horizontal ruler and scrollbar
+    // at 800 px. Keep the desktop vertical controls on their own boundary.
     window->resize(800, 770);
     QTRY_VERIFY(!window->property("classicDesktopSurface").toBool());
-    QTRY_VERIFY(!verticalRuler->isVisible() && !verticalScrollbar->isVisible() &&
-                !horizontalScrollbar->isVisible());
+    QTRY_VERIFY(!verticalRuler->isVisible() && !verticalScrollbar->isVisible());
     QTRY_VERIFY(ruler->isVisible() && ruler->property("stateAvailable").toBool());
+    QTRY_VERIFY(horizontalScrollbar->isVisible());
     QTRY_COMPARE(ruler->width(), document->width());
     QTRY_COMPARE(ruler->mapToScene(QPointF()).x(),
                  document->mapToScene(QPointF()).x());
@@ -3283,11 +3283,44 @@ private slots:
     QTRY_VERIFY(ruler->isVisible() && document->hasActiveFocus());
     QTRY_COMPARE(document->mapToScene(QPointF()).y(), narrowDocumentTop);
     QCOMPARE(document->zoom(), 1.0);
+
+    document->setScrollX(0);
+    QTRY_COMPARE(horizontalScrollbar->property("position").toDouble(), 0.0);
+    const auto narrowPageX = ruler->property("pageX").toDouble();
+    const auto narrowScrollThumb = horizontalScrollbar->mapToScene(
+        QPointF(horizontalScrollbar->width() *
+                    horizontalScrollbar->property("size").toDouble() / 2,
+                horizontalScrollbar->height() / 2));
+    QTest::mousePress(window, Qt::LeftButton, {}, narrowScrollThumb.toPoint());
+    QTest::mouseMove(window, (narrowScrollThumb + QPointF(70, 0)).toPoint());
+    QTest::mouseRelease(window, Qt::LeftButton, {},
+                        (narrowScrollThumb + QPointF(70, 0)).toPoint());
+    QTRY_VERIFY(document->scrollX() > 0);
+    QTRY_VERIFY(ruler->property("pageX").toDouble() < narrowPageX);
+    capture("classic-view-narrow-horizontal-scroll");
+
+    const auto narrowViewportHeight = document->height();
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), true);
+    pressRenderedButton(horizontalEntry);
+    QTRY_VERIFY(!horizontalScrollbar->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->height(), narrowViewportHeight + horizontalScrollbar->height());
+    openScrollbarEntry(QStringLiteral(".uno:HScroll"), horizontalEntry);
+    verifyViewEntry(horizontalEntry, QString("Horizontal Scroll Bar"), false);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list && list->window());
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(list->window(), Qt::Key_Return);
+    QTRY_VERIFY(horizontalScrollbar->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->height(), narrowViewportHeight);
+    QTRY_VERIFY(!verticalScrollbar->isVisible());
+    QCOMPARE(document->zoom(), 1.0);
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
     window->resize(799, 770);
-    QTRY_VERIFY(!ruler->isVisible());
+    QTRY_VERIFY(!ruler->isVisible() && !horizontalScrollbar->isVisible());
     window->resize(1440, 900);
     QTRY_VERIFY(ruler->isVisible() && verticalRuler->isVisible());
 
