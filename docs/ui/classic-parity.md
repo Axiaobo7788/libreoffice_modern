@@ -3132,6 +3132,10 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 和私有 KF6 实拍明确区分清空最近历史与清理打不开的记录。Qt 重新检查每个本地文件，通过单次原子写入更新历史，
 选择性清理保留可读项及顺序。私有生产确认鼠标清理、键盘进入操作菜单、焦点恢复、重启后仍为空和两份 ODT 字节不变。
 
+`4889390` 匹配同版起始中心 `Alt+F` 打开 File、`Escape` 回最近项的实测行为。英文 `~File` 和简中 `文件(~F)`
+来自官方目录。最近历史操作菜单保持独占输入，[Qt 6.11.2 的 Alt 自动关闭](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quicktemplates/qquickmenu.cpp#L2278-L2284)
+只在这个起始页 Popup 中处理。两个 DPR、真实生产和 Writer 邻近菜单分别通过；旧 DPR1 组合 teardown 失败留档。
+
 #### 800 px 关闭后回起始页（2026-11-21）
 
 固定 Writer 25.8.3.2 的私有 800 px 窗口关闭最后一份受控文档后显示 Open File 和真实最近记录。

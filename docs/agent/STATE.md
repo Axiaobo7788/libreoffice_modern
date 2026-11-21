@@ -15,12 +15,12 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `dc7373e93890447a84173af3755c94c55c99c583`
-REMAINDER_AUDIT_SOURCE: `dc7373e93890447a84173af3755c94c55c99c583`
+CURRENT_CHECKPOINT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
+REMAINDER_AUDIT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `接通起始中心 Alt+F 打开 File 并校验 Escape 后焦点。固定版实拍和 Accessible 证实 Alt+F 打开 File，F10 没改变界面；应用 dc7373e 的私有生产证实 Alt+F 仍无效。固定 en 与 zh_CN 的官方 File 字符串都声明 F。`
-VALIDATION_STATUS: `本地批次 PARTIAL。两条私有生产走查通过；dc7373e 最近历史动作的注册模型 1/1、DPR1/DPR2 各 3/3、Shared Core 5/5。StartModule DPR1 组合 Qt 收尾 FAIL 仍保留。最近完整 Feature gate b32810a。完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
+NEXT_READY: `核对官方最近文档缺省卡片的资源、文件类型和键盘路径，先用受控样本验证可复用的类型图标与卡片结构。正文缩略图另需清洁／加密状态依据，保留现有历史数据行为。`
+VALIDATION_STATUS: `本地批次 PARTIAL。4889390 的 Alt+F 与历史操作专项 DPR1/DPR2 各 3/3、Writer 菜单 3/3、Shared Core 5/5、私有生产 1/1。dc7373e 独立注册模型 1/1。StartModule DPR1 组合界面断言通过但 Qt 收尾仍 FAIL。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
@@ -28,6 +28,7 @@ CI_STATUS: `SUCCESS`
 
 最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-title-b32810a/verification.json`。
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
+本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
@@ -114,6 +115,9 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 - `2b8c71c` 的独立菜单及 `dc7373e` 的最近记录操作保存在本地。生产工作区已实测关闭、重开只读、菜单新建、
   清除不可用项和全部记录、退出再启动；实际文档不变。Qt 专项保留实际通过及收尾失败，候选尚未推送。
+- `4889390` 补齐原版 Alt+F 和 Escape 焦点。独立历史操作 Popup 保有键盘所有权。F10 与固定版一致，
+  在 Start Center 无动作。官方 Core 为未修改、未加密、非 headless 的文档生成最近预览，并在 LOK 中跳过；
+  受控 ODT 也可能没有嵌入缩略图。缺省卡片可以独立取证，正文预览仍需明确来源与隐私条件。
 - 本阶段复刻差距集中在起始页缩略图和完整模块导航、Writer 常用输出工作流的已知边界、以及验证夹具的收尾复现。
   独立生产流程可继续验证。不会用新的界面功能覆盖当前批次的验证债务。
 - 全字匹配已通过真实查找、单项／全部替换、保存重开、撤销和重做。五处子串缩到两个整词，组合大小写后只选一处。
