@@ -2634,7 +2634,7 @@ private slots:
                  "目录更新需要当前可写的目录光标；请重新选择此操作"));
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     session->close(true);
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern"));
   }
   void classicViewportZoomWorkflow() {
     configure(0, 1, false, false, "en");
@@ -4622,14 +4622,16 @@ private slots:
     if (session->ready())
       session->close(true);
     configure(0, 0, false, false, "en");
-    window->resize(1280, 800);
+    // The narrow empty Writer shell retains Search Commands. The Start
+    // Module has its own Help menu and does not expose this Writer entry.
+    window->resize(760, 800);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
 
     auto *chrome = findItem("classicChrome");
     QVERIFY(chrome);
-    QTRY_COMPARE(window->width(), 1280);
+    QTRY_COMPARE(window->width(), 760);
     QTRY_VERIFY(!chrome->property("narrow").toBool());
     auto *help = findItem("classic-menu-10");
     QVERIFY(chrome && help && help->isVisible() && help->isEnabled());
@@ -4799,13 +4801,17 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
+    session->createWriter();
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->close();
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
 
     const auto activateHelp = [&](const QString &locale,
                                   const QUrl &expected,
                                   bool keyboardActivation,
                                   const QString &captureName) {
       QVERIFY(uiLanguage->setLocale(locale));
-      auto *help = findItem("classic-menu-10");
+      auto *help = findItem(session->ready() ? "classic-menu-10" : "classic-menu-2");
       QVERIFY(help && help->isVisible() && help->isEnabled());
       help->forceActiveFocus();
       QTRY_VERIFY(help->hasActiveFocus());
@@ -4856,14 +4862,14 @@ private slots:
     };
 
     activateHelp("en",
-                 QUrl("https://help.libreoffice.org/25.8/en-US/text/swriter/"
-                      "main0000.html"),
+                 QUrl("https://help.libreoffice.org/25.8/en-US/text/shared/guide/"
+                      "startcenter.html"),
                  false, "classic-help-index-en");
     if (QTest::currentTestFailed())
       return;
     activateHelp("zh_CN",
-                 QUrl("https://help.libreoffice.org/25.8/zh-CN/text/swriter/"
-                      "main0000.html"),
+                 QUrl("https://help.libreoffice.org/25.8/zh-CN/text/shared/guide/"
+                      "startcenter.html"),
                  true, "classic-help-index-zh");
     if (QTest::currentTestFailed())
       return;
@@ -4939,9 +4945,10 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready());
     QVERIFY(!session->runtimeVersion().isEmpty());
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
 
     const auto openAbout = [&](bool keyboardActivation) {
-      auto *help = findItem("classic-menu-10");
+      auto *help = findItem(session->ready() ? "classic-menu-10" : "classic-menu-2");
       QVERIFY(help && help->isVisible() && help->isEnabled());
       help->forceActiveFocus();
       QTRY_VERIFY(help->hasActiveFocus());
@@ -6401,6 +6408,8 @@ private slots:
     QTRY_VERIFY(session->dirty());
     capture("classic-explicit-file-startup-focus");
 
+    fileMenu = findItem("classic-menu-0");
+    QVERIFY(fileMenu && fileMenu->isVisible());
     fileMenu->forceActiveFocus();
     QTRY_VERIFY(fileMenu->hasActiveFocus());
     QVERIFY(window->setProperty("pendingDocumentFocusEpoch",
@@ -6440,10 +6449,12 @@ private slots:
         QMetaObject::invokeMethod(dialog, "close");
       if (QTest::currentTestFailed())
         capture("classic-new-writer-failure");
-      session->close(true);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
-      QCoreApplication::processEvents();
+      if (session->ready()) {
+        session->close(true);
+        QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+      }
     });
 
     auto epoch = session->documentEpoch();
@@ -6557,7 +6568,9 @@ private slots:
   void classicCloseWriterWorkflow() {
     QFETCH(bool, windowMenu);
     configure(0, 0, false, false, "en");
-    window->resize(1440, 900);
+    // Below the current Start Center breakpoint the empty Writer shell
+    // still exposes the disabled Writer Close row.
+    window->resize(760, 900);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     session->close(true);
@@ -6565,18 +6578,19 @@ private slots:
 
     auto *document = findItem("documentView");
     auto *fileMenu = findItem("classic-menu-0");
-    auto *closeMenu = windowMenu ? findItem("classic-menu-9") : fileMenu;
     const QString closeUno = windowMenu ? ".uno:CloseWin" : ".uno:CloseDoc";
     const QString closeLabel = windowMenu ? "Close Window" : "Close";
     const QString capturePrefix = windowMenu ? "classic-window-close" : "classic-close";
     QObject *popup = nullptr;
     QQuickItem *entries = nullptr;
-    QVERIFY(document && fileMenu && closeMenu);
+    QVERIFY(document && fileMenu);
     const auto bytes = [](const QString &path) {
       QFile file(path);
       return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     };
     const auto closeEntry = [&](QQuickItem *&entry) {
+      auto *closeMenu = findItem(windowMenu ? "classic-menu-9" : "classic-menu-0");
+      QVERIFY(closeMenu);
       pressRenderedButton(closeMenu);
       QTRY_VERIFY((popup =
                        window->findChild<QObject *>("classicReferenceMenu")) &&
@@ -6600,10 +6614,12 @@ private slots:
       if (auto *dialog = window->findChild<QObject *>("unsavedDocumentDialog"))
         QMetaObject::invokeMethod(dialog, "close");
       if (QTest::currentTestFailed()) capture(capturePrefix + "-writer-failure");
-      session->close(true);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
-      QCoreApplication::processEvents();
+      if (session->ready()) {
+        session->close(true);
+        QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+      }
     });
 
     // The official row stays visible while no document is open, but is not an
@@ -6656,6 +6672,7 @@ private slots:
     QTRY_VERIFY(!popup->property("visible").toBool());
 
     const auto source = temporary.path() + "/" + capturePrefix + " source 中文.odt";
+    window->resize(1440, 900);
     QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
     const auto original = bytes(source);
     QVERIFY(!original.isEmpty());
@@ -6751,7 +6768,7 @@ private slots:
     QTRY_VERIFY(!session->ready());
 
     // Read-only Writer documents remain closable without mutation or dirty
-    // history, and the same official row returns to disabled afterwards.
+    // history, then return to the distinct Start Center File menu.
     const auto readOnly = temporary.path() + "/" + capturePrefix + " readonly 中文.odt";
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                              .dir().filePath("readonly mixed script.odt");
@@ -6768,9 +6785,13 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(readOnly), readOnlyBytes);
-    closeEntry(entry);
-    QVERIFY(!entry->isEnabled());
-    capture(capturePrefix + "-returned-disabled");
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QTRY_VERIFY(findItem("classic-menu-9") && !findItem("classic-menu-9")->isVisible());
+    pressRenderedButton(findItem("classic-menu-0"));
+    QTRY_VERIFY(popup->property("opened").toBool());
+    for (const auto &item : scriptVariant(findItem("classicChrome")->property("currentItems")).toList())
+      QVERIFY(item.toMap().value("uno").toString() != closeUno);
+    capture(capturePrefix + "-returned-start-center");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
   }
@@ -6796,11 +6817,14 @@ private slots:
     const auto cleanup = qScopeGuard([&] {
       if (picker->property("visible").toBool())
         QMetaObject::invokeMethod(picker, "close");
-      session->close(true);
       recentDocuments->clear();
       window->setProperty("developmentToolsVisible", true);
       window->resize(1280, 800);
       window->requestActivate();
+      if (session->ready()) {
+        session->close(true);
+        QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+      }
     });
 
     session->open(QUrl::fromLocalFile(source));
@@ -6868,6 +6892,78 @@ private slots:
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
+  void classicStartModuleMenuWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto cleanup = qScopeGuard([&] {
+      window->resize(1280, 800);
+      if (session->ready()) {
+        session->close(true);
+        QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+      }
+    });
+    auto *chrome = findItem("classicChrome");
+    auto *document = findItem("documentView");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(chrome && document && popup);
+    session->createWriter();
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(findItem("classic-menu-10"));
+    QTRY_COMPARE(window->title(), QString("Untitled 1 — LibreOffice Modern Writer"));
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QQuickItem *startOpen = nullptr;
+    QTRY_VERIFY((startOpen = findItem("startWriterOpenFile")) &&
+                startOpen->isVisible() && startOpen->hasActiveFocus());
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern"));
+    const QStringList names {"File", "Tools", "Help"};
+    for (int index = 0; index < names.size(); ++index) {
+      auto *item = findItem(QString("classic-menu-%1").arg(index));
+      QVERIFY(item && item->isVisible());
+      auto *accessible = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), names[index]);
+    }
+    QVERIFY(findItem("classic-menu-3") && !findItem("classic-menu-3")->isVisible());
+    capture("classic-start-module-menubar");
+
+    auto *file = findItem("classic-menu-0");
+    pressRenderedButton(file);
+    QTRY_VERIFY(popup->property("opened").toBool());
+    auto *newDocument = findItem("classic-menu-entry-.uno:AddDirect");
+    QVERIFY(newDocument && newDocument->isEnabled());
+    QVERIFY(!findItem("classic-menu-entry-.uno:CloseDoc"));
+    pressRenderedButton(newDocument);
+    QQuickItem *textDocument = nullptr;
+    QTRY_VERIFY((textDocument = findItem("classic-menu-entry-private:factory/swriter")) &&
+                textDocument->isVisible() && textDocument->isEnabled());
+    auto *spreadsheet = findItem("classic-menu-entry-private:factory/scalc");
+    QVERIFY(spreadsheet && spreadsheet->isVisible() && !spreadsheet->isEnabled());
+    auto *textAccessible = QAccessible::queryAccessibleInterface(textDocument);
+    QVERIFY(textAccessible && !textAccessible->state().disabled);
+    QCOMPARE(textAccessible->text(QAccessible::Name), QString("Text Document"));
+    capture("classic-start-module-new-menu");
+    pressRenderedButton(textDocument);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentUrl().isEmpty(), 20000);
+    QTRY_VERIFY(!startOpen->isVisible() && document->hasActiveFocus());
+    QTRY_VERIFY(findItem("classic-menu-10"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+
+    pressRenderedButton(findItem("classic-menu-0"));
+    QTRY_VERIFY(popup->property("opened").toBool());
+    session->close();
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(startOpen->isVisible() && startOpen->hasActiveFocus());
+    QVERIFY(findItem("classic-menu-3") && !findItem("classic-menu-3")->isVisible());
+    // The production shell has completed Close. Render the returned Start
+    // Center before destroying the QML engine, with no second Close in flight.
+    QVERIFY(!window->grabWindow().isNull());
+    QTRY_COMPARE(engine->incubationController()->incubatingObjectCount(), 0);
+  }
   void classicReadOnlyWindowTitleWorkflow_data() {
     QTest::addColumn<bool>("chinese");
     QTest::newRow("english") << false;
@@ -6926,7 +7022,7 @@ private slots:
     session->close();
     QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
                               5000);
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern"));
   }
   void classicStartCenterRemoveRecentWorkflow() {
     QTest::failOnWarning(QRegularExpression(

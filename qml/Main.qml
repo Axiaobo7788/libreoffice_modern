@@ -20,6 +20,8 @@ LmApplicationWindow {
             requestNewDocument()
     }
     title: {
+        if (root.writerStartPanelVisible)
+            return Qt.application.displayName
         const documentTitle = documentSession.title
         if (documentTitle.length === 0)
             return qsTr("LibreOffice Modern Writer")
@@ -270,13 +272,14 @@ LmApplicationWindow {
         findBar.visible = false
         root.showFullScreen()
     }
-    function openClassicWriterHelp() {
+    function openClassicHelp() {
         root.applicationError = ""
         const locale = uiLanguage.simplifiedChinese ? "zh-CN" : "en-US"
-        const target = "https://help.libreoffice.org/25.8/" + locale
-                     + "/text/swriter/main0000.html"
+        const topic = root.writerStartPanelVisible ? "/text/shared/guide/startcenter.html"
+                                                   : "/text/swriter/main0000.html"
+        const target = "https://help.libreoffice.org/25.8/" + locale + topic
         if (!Qt.openUrlExternally(target))
-            root.applicationError = qsTr("Could not open LibreOffice Writer Help.")
+            root.applicationError = qsTr("Could not open LibreOffice Help.")
     }
     function requestProtection(action, target) {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
@@ -1799,6 +1802,7 @@ LmApplicationWindow {
         }
         LmClassicChrome {
             id: classicChrome
+            startCenter: root.writerStartPanelVisible
             desktopToolbarKeyboardNavigation: editorFocusShortcut.enabled
             documentActiveFocus: document.activeFocus
             color: root.classicFrameFace
@@ -1883,7 +1887,7 @@ LmApplicationWindow {
                 root.applyCharacterStyle(styleName)
             }
             onNavigatorRequested: floatingNavigator.toggle(root.activeFocusItem || document)
-            onHelpRequested: root.openClassicWriterHelp()
+            onHelpRequested: root.openClassicHelp()
             onAboutRequested: classicAboutDialog.open()
             onCommandPaletteRequested: palette.open()
             onStatusBarVisibilityRequested: root.classicStatusBarVisible = !root.classicStatusBarVisible

@@ -23,6 +23,26 @@ def generated_data():
 
 
 class ClassicReferenceTests(unittest.TestCase):
+    def test_start_module_is_independent_of_writer(self):
+        data = generated_data()
+        source = data["sources"]["startMenu"]
+        self.assertEqual(source["path"], "framework/uiconfig/startmodule/menubar/menubar.xml")
+        self.assertEqual(source["sha256"],
+                         "9661a4f6186af68726504471169ede46ffb89bccad15959aaf9343701e1910c6")
+        file, tools, help = data["startMenu"]
+        self.assertEqual([entry["uno"] for entry in (file, tools, help)],
+                         [".uno:PickList", ".uno:ToolsMenu", ".uno:HelpMenu"])
+        self.assertEqual([entry["uno"] for entry in file["children"]], [
+            ".uno:AddDirect", ".uno:Open", ".uno:OpenRemote", ".uno:RecentFileList",
+            "", ".uno:AutoPilotMenu", ".uno:TemplateMenu", "", ".uno:SignaturesMenu",
+            "", ".uno:Quit",
+        ])
+        self.assertEqual(tools["children"][1]["label"], "Extensions...")
+        self.assertEqual(help["children"][0]["uno"], ".uno:HelpIndex")
+        self.assertTrue(all(not entry["registryId"] for root in data["startMenu"]
+                            for entry in root["children"]))
+        self.assertIn(".uno:CloseDoc", [entry["uno"] for entry in data["menu"][0]["children"]])
+
     def test_embedded_image_context_keeps_distinct_official_paths(self):
         data = generated_data()
         self.assertEqual(data["sources"]["imageContext"]["sha256"],
@@ -136,7 +156,8 @@ class ClassicReferenceTests(unittest.TestCase):
         image_copy, = [row for row in rows if row["region"] == "imageContext"
                        and row["uno"] == ".uno:Copy"]
         self.assertEqual(image_copy["registry_id"], "edit.copy")
-        self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext', 'table'}]), 917)
+        self.assertEqual(len([row for row in rows if row['region'] not in {'frame', 'imageContext', 'table', 'startMenu'}]), 917)
+        self.assertEqual(len([row for row in rows if row['region'] == 'startMenu']), 42)
         self.assertEqual(len([row for row in rows if row['region'] == 'imageContext']), 52)
         self.assertEqual(len([row for row in rows if row['region'] == 'frame']), 39)
         table = [row for row in rows if row['region'] == 'table']

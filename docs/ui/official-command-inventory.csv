@@ -1055,3 +1055,45 @@ menu,/.uno:FormatMenu/.uno:AnchorMenu,0,menuitem,.uno:SetAnchorToPara,To Paragra
 menu,/.uno:FormatMenu/.uno:AnchorMenu,1,menuitem,.uno:SetAnchorAtChar,To Character,True,writer.imageAnchorCharacter,connected,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorAtChar"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:AnchorMenu,2,menuitem,.uno:SetAnchorToChar,As Character,True,writer.imageAnchorAsCharacter,connected,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorToChar"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:AnchorMenu,3,menuitem,.uno:SetAnchorToFrame,To Frame,True,,not-implemented,sw/uiconfig/swriter/popupmenu/anchor.xml,"{""id"": "".uno:SetAnchorToFrame"", ""style"": ""radio""}"
+startMenu,/.uno:PickList,0,menuitem,.uno:AddDirect,New,True,,application-new-writer,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:AddDirect""}"
+startMenu,/.uno:PickList,1,menuitem,.uno:Open,Open...,True,,application-open,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:Open""}"
+startMenu,/.uno:PickList,2,menuitem,.uno:OpenRemote,Open Remote...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:OpenRemote"", ""style"": ""text""}"
+startMenu,/.uno:PickList,3,menuitem,.uno:RecentFileList,Recent Documents,True,,application-recent-documents,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:RecentFileList""}"
+startMenu,/.uno:PickList,4,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:PickList,5,menuitem,.uno:AutoPilotMenu,Wizards,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:AutoPilotMenu"", ""style"": ""text""}"
+startMenu,/.uno:PickList/.uno:TemplateMenu,0,menuitem,.uno:OpenTemplate,Edit Template...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:OpenTemplate"", ""style"": ""text""}"
+startMenu,/.uno:PickList/.uno:TemplateMenu,1,menuitem,.uno:NewDoc,Templates,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:NewDoc"", ""style"": ""text""}"
+startMenu,/.uno:PickList,6,menu,.uno:TemplateMenu,Templates,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:TemplateMenu""}"
+startMenu,/.uno:PickList,7,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:PickList/.uno:SignaturesMenu,0,menuitem,.uno:SignPDF,Sign Existing PDF...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:SignPDF"", ""style"": ""text""}"
+startMenu,/.uno:PickList,8,menu,.uno:SignaturesMenu,Digital Signatures,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:SignaturesMenu""}"
+startMenu,/.uno:PickList,9,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:PickList,10,menuitem,.uno:Quit,Exit,True,,application-quit,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:Quit""}"
+startMenu,,0,menu,.uno:PickList,File,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:PickList""}"
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,0,menuitem,.uno:MacroManager,Macro Manager...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:MacroManager""}"
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,1,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,2,menuitem,.uno:RunMacro,Run Macro...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:RunMacro""}"
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,3,menuitem,.uno:BasicIDEAppear,Edit Macros...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:BasicIDEAppear""}"
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,4,menuitem,.uno:ScriptOrganizer,Organize Macros,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:ScriptOrganizer""}"
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,5,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:ToolsMenu/.uno:MacrosMenu,6,menuitem,.uno:MacroOrganizer?TabId:short=1,Organize Dialogs...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:MacroOrganizer?TabId:short=1""}"
+startMenu,/.uno:ToolsMenu,0,menu,.uno:MacrosMenu,Macros,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:MacrosMenu""}"
+startMenu,/.uno:ToolsMenu,1,menuitem,service:com.sun.star.deployment.ui.PackageManagerDialog,Extensions...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": ""service:com.sun.star.deployment.ui.PackageManagerDialog"", ""style"": ""text""}"
+startMenu,/.uno:ToolsMenu,2,menuitem,.uno:ConfigureDialog,Customize...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:ConfigureDialog"", ""style"": ""text""}"
+startMenu,/.uno:ToolsMenu,3,menuitem,.uno:OptionsTreeDialog,Options...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:OptionsTreeDialog""}"
+startMenu,,1,menu,.uno:ToolsMenu,Tools,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:ToolsMenu""}"
+startMenu,/.uno:HelpMenu,0,menuitem,.uno:HelpIndex,%PRODUCTNAME Help,True,,application-help,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:HelpIndex""}"
+startMenu,/.uno:HelpMenu,1,menuitem,.uno:ExtendedHelp,What's This?,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:ExtendedHelp""}"
+startMenu,/.uno:HelpMenu,2,menuitem,.uno:Documentation,User Guides,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:Documentation""}"
+startMenu,/.uno:HelpMenu,3,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:HelpMenu,4,menuitem,.uno:QuestionAnswers,Get Help Online,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:QuestionAnswers""}"
+startMenu,/.uno:HelpMenu,5,menuitem,.uno:SendFeedback,Send Feedback,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:SendFeedback""}"
+startMenu,/.uno:HelpMenu,6,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:HelpMenu,7,menuitem,.uno:SafeMode,Restart in Safe Mode...,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:SafeMode""}"
+startMenu,/.uno:HelpMenu,8,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:HelpMenu,9,menuitem,.uno:GetInvolved,Get Involved,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:GetInvolved""}"
+startMenu,/.uno:HelpMenu,10,menuitem,.uno:Donation,Donate to LibreOffice,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:Donation""}"
+startMenu,/.uno:HelpMenu,11,menuseparator,,,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,{}
+startMenu,/.uno:HelpMenu,12,menuitem,.uno:ShowLicense,License Information,True,,not-implemented,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:ShowLicense""}"
+startMenu,/.uno:HelpMenu,13,menuitem,.uno:About,About %PRODUCTNAME,True,,application-about-dialog,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:About""}"
+startMenu,,2,menu,.uno:HelpMenu,Help,True,,structural-reference,framework/uiconfig/startmodule/menubar/menubar.xml,"{""id"": "".uno:HelpMenu""}"

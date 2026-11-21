@@ -10,7 +10,18 @@ Rectangle {
     required property LmClassicStyle presentation
     property bool desktopToolbarKeyboardNavigation: false
     objectName: "classicChrome"
-    property var menus: Official.data.menu
+    property bool startCenter: false
+    readonly property var menus: startCenter ? Official.data.startMenu : Official.data.menu
+    onMenusChanged: {
+        ++menuOpenGeneration
+        if (!referenceMenu || !referenceMenu.visible)
+            return
+        // A context switch replaces the menu anchors and their actions.
+        afterMenuClose = null
+        returnToDocument = false
+        referenceMenu.restoreAnchorOnClose = false
+        referenceMenu.close()
+    }
     required property var recentDocuments
     property var currentItems: []
     // Desktop menubar roots remain visible while their first-level submenu
@@ -138,19 +149,22 @@ Rectangle {
         || (documentContextMenu && ancestors.length === 0 && !narrow)
     //: LibreOffice-originated top-level labels; temporary compatibility
     //: translations pending authoritative upstream-localized metadata.
-    property var menuNames: [
-        qsTranslate("LibreOfficeClassicMenus", "File"),
-        qsTranslate("LibreOfficeClassicMenus", "Edit"),
-        qsTranslate("LibreOfficeClassicMenus", "View"),
-        qsTranslate("LibreOfficeClassicMenus", "Insert"),
-        qsTranslate("LibreOfficeClassicMenus", "Format"),
-        qsTranslate("LibreOfficeClassicMenus", "Styles"),
-        qsTranslate("LibreOfficeClassicMenus", "Table"),
-        qsTranslate("LibreOfficeClassicMenus", "Form"),
-        qsTranslate("LibreOfficeClassicMenus", "Tools"),
-        qsTranslate("LibreOfficeClassicMenus", "Window"),
-        qsTranslate("LibreOfficeClassicMenus", "Help")
-    ]
+    readonly property var menuNames: {
+        const labels = {
+            File: qsTranslate("LibreOfficeClassicMenus", "File"),
+            Edit: qsTranslate("LibreOfficeClassicMenus", "Edit"),
+            View: qsTranslate("LibreOfficeClassicMenus", "View"),
+            Insert: qsTranslate("LibreOfficeClassicMenus", "Insert"),
+            Format: qsTranslate("LibreOfficeClassicMenus", "Format"),
+            Styles: qsTranslate("LibreOfficeClassicMenus", "Styles"),
+            Table: qsTranslate("LibreOfficeClassicMenus", "Table"),
+            Form: qsTranslate("LibreOfficeClassicMenus", "Form"),
+            Tools: qsTranslate("LibreOfficeClassicMenus", "Tools"),
+            Window: qsTranslate("LibreOfficeClassicMenus", "Window"),
+            Help: qsTranslate("LibreOfficeClassicMenus", "Help")
+        }
+        return menus.map(menu => labels[menu.label] ?? menu.label)
+    }
     component ClassicViewportEntry: ItemDelegate {
         id: viewportEntry
         // Qt Quick's accessible state checks item opacity and window bounds,
@@ -442,6 +456,8 @@ Rectangle {
         ].filter(entry => entry.toolbarIdentity !== "table" || tableToolbarDock !== null)
     }
     function resolveEntry(entry) {
+        if (startCenter && entry.uno === ".uno:AddDirect")
+            return Object.assign({}, entry, {children: toolbarDropDownEntries(entry)})
         if (entry.uno === ".uno:AvailableToolbars")
             return {uno: entry.uno, label: entry.label,
                     separator: entry.separator, visible: entry.visible,
@@ -1906,22 +1922,24 @@ Rectangle {
                 labelFont: root.presentation.menuFont
                 height: root.menubarControlHeight
                 anchors.verticalCenter: parent.verticalCenter
-                onClicked: root.openMenu(root.menus, qsTr("Writer menus"), this)
+                onClicked: root.openMenu(root.menus, root.startCenter ? text : qsTr("Writer menus"), this)
             }
             Repeater {
                 id: desktopMenuRepeater
-                model: root.narrow ? 0 : root.menus
+                // Keep the menu buttons alive while changing modules. A
+                // context switch can occur while a popup still owns focus.
+                model: root.narrow ? 0 : Official.data.menu.length
                 delegate: LmButton {
                     classicStyle: root.presentation
-                    required property var modelData
                     required property int index
                     objectName: "classic-menu-" + index
+                    visible: index < root.menus.length
                     flatWhenIdle: true
-                    text: root.menuNames[index]
+                    text: root.menuNames[index] ?? ""
                     labelFont: root.presentation.menuFont
                     height: root.menubarControlHeight
                     anchors.verticalCenter: parent.verticalCenter
-                    onClicked: root.openMenu(modelData.children, text, this)
+                    onClicked: root.openMenu(root.menus[index].children, text, this)
                     onHoveredChanged: if (hovered)
                         root.switchDesktopMenu(index, true)
                 }
@@ -2377,7 +2395,13 @@ Rectangle {
             root.returnToDocument = false
             root.documentContextMenu = false
             root.imageContext = null
-            if (action) Qt.callLater(action)
+            if (action) {
+                const generation = root.menuOpenGeneration
+                Qt.callLater(() => {
+                    if (root.menuOpenGeneration === generation)
+                        action()
+                })
+            }
         }
         contentItem: ColumnLayout {
             spacing: referenceMenu.menuHeaderVisible ? LmTheme.spacing : 0

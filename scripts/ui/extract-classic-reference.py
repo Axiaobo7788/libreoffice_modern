@@ -18,6 +18,7 @@ SOURCES = {
  'table':'sw/uiconfig/swriter/toolbar/tableobjectbar.xml',
  'changes':'sw/uiconfig/swriter/toolbar/changes.xml',
  'status':'sw/uiconfig/swriter/statusbar/statusbar.xml',
+ 'startMenu':'framework/uiconfig/startmodule/menubar/menubar.xml',
  'newMenu':'officecfg/registry/data/org/openoffice/Office/Common.xcu',
  'generic':'officecfg/registry/data/org/openoffice/Office/UI/GenericCommands.xcu',
  'writer':'officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu',
@@ -189,6 +190,8 @@ def implementation_for(region, parent, command, registry_id, popup, separator,
   return 'application-command-palette'
  if command == '.uno:About':
   return 'application-about-dialog'
+ if region == 'startMenu' and command == '.uno:HelpIndex':
+  return 'application-help'
  if command == '.uno:ModifiedStatus':
   return 'session-status'
  if command == '.uno:Zoom' and region == 'status':
@@ -208,7 +211,7 @@ def main():
  for key in ('generic','writer'):
   for node in roots[key].iter('node'):
    cmd=node.get('{'+NS['oor']+'}name','')
-   if not cmd.startswith(('.uno:', 'vnd.')): continue
+   if not cmd.startswith(('.uno:', 'vnd.')) and cmd != 'service:com.sun.star.deployment.ui.PackageManagerDialog': continue
    for prop in node.findall('prop'):
     name=prop.get('{'+NS['oor']+'}name')
     val=prop.find('value')
@@ -226,6 +229,8 @@ def main():
    cmd=attrs.get('id',attrs.get('href','')); sep='separator' in kind
    if kind in ('menupopup',): continue
    label=labels.get(cmd,cmd.removeprefix('.uno:')) if not sep else ''
+   if region != 'startMenu' and cmd == 'service:com.sun.star.deployment.ui.PackageManagerDialog':
+    label = cmd  # Keep the existing Writer reference dataset unchanged.
    if region == 'imageContext':
     label = context_labels.get(cmd, popup_labels.get(cmd, label))
    item={'uno':cmd,'label':label,'separator':sep,'visible':attrs.get('visible','true')!='false','registryId':CONNECTED.get(cmd,''),'order':order,'attributes':attrs}
@@ -312,7 +317,10 @@ def main():
  # than nested in menubar.xml. Keep those occurrences in the source ledger
  # without duplicating them in the generated top-level menu model.
  entries(roots['anchor'], 'menu', '/.uno:FormatMenu/.uno:AnchorMenu', 'anchor')
+ data['startMenu']=entries(roots['startMenu'], 'startMenu')
  assert len(data['menu'])==11
+ assert [root['uno'] for root in data['startMenu']] == [
+  '.uno:PickList', '.uno:ToolsMenu', '.uno:HelpMenu']
  assert len(data['textContext'])==45
  assert len(data['newMenu'])==15
  # Sidebar/notebookbar/accelerators remain source references, not fake commands.
