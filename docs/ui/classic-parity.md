@@ -866,6 +866,17 @@ synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit p
 归还 View、以及 DPR2 完成后外层 SIGTERM 留档。只补齐未启动的阶段。窄窗使用 Qt 响应式抽屉，完整
 原版 Sidebar 布局仍 **PARTIAL**。完整 CTest 此次 **NOT RUN**。精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/exact-96dcbdd/verification.json`。
 
+### Classic 800 px 横向标尺（2026-11-21）
+
+固定 Writer 25.8.3.2 与 Qt 私有生产窗口同为 800 逻辑像素宽、100% 缩放，原版默认显示水平标尺。
+`17b2121` 将只读水平标尺和原 View > Rulers > Rulers 勾选接到此宽度的 Classic 正文。生产鼠标切换按
+22 px 移动正文顶部，宽度、缩放和 ODT 字节保持不变，焦点回到正文。竖标尺、Sidebar 和滚动条沿用各自边界。
+
+`dd61eb1` 修复相邻测试窗口激活和 Drawer 委托退出等待，应用与 helper 哈希一致。DPR1/DPR2 各
+**12/12**、Shared Core **5/5**、实际生产 **2/2**。保留首次失败和全禁用 Scrollbars 子菜单无法
+用 Escape 关闭的独立观察。完整 CTest 和 native Fcitx **NOT RUN**，标尺拖动与完整窄窗对照仍 **PARTIAL**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-17b2121/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
