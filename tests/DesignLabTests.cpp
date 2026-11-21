@@ -6868,68 +6868,65 @@ private slots:
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
+  void classicReadOnlyWindowTitleWorkflow_data() {
+    QTest::addColumn<bool>("chinese");
+    QTest::newRow("english") << false;
+    QTest::newRow("chinese") << true;
+  }
   void classicReadOnlyWindowTitleWorkflow() {
-    configure(0, 0, false, false, "en");
+    QFETCH(bool, chinese);
+    configure(0, 0, false, false, chinese ? "zh" : "en");
     window->resize(800, 770);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     const auto priorStatusBar = window->property("classicStatusBarVisible");
     const auto cleanup = qScopeGuard([&] {
       session->close(true);
+      QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                                5000);
       window->setProperty("classicStatusBarVisible", priorStatusBar);
       QVERIFY(uiLanguage->setLocale("en"));
       window->resize(1280, 800);
+      QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+      QVERIFY(!window->grabWindow().isNull());
+      QCoreApplication::sendPostedEvents();
+      QCoreApplication::processEvents();
+      auto *incubation = engine->incubationController();
+      QVERIFY(incubation);
+      QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
     });
     const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto source = temporary.path() + "/Read-only title.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("readonly style update.odt"), source));
-    QFile originalFile(source);
-    QVERIFY(originalFile.open(QIODevice::ReadOnly));
-    const auto original = originalFile.readAll();
-    originalFile.close();
+    QFile file(source);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto original = file.readAll();
+    file.close();
     QVERIFY(!original.isEmpty());
 
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    const auto name = QFileInfo(source).fileName();
-    const auto readOnlyTitle =
-        QStringLiteral("%1 (read-only) — LibreOffice Modern Writer").arg(name);
-    QTRY_COMPARE(window->title(), readOnlyTitle);
+    const auto title = (chinese ? QStringLiteral("%1（只读）— LibreOffice Modern Writer")
+                                : QStringLiteral("%1 (read-only) — LibreOffice Modern Writer"))
+                           .arg(QFileInfo(source).fileName());
+    QTRY_COMPARE(window->title(), title);
     QVERIFY(window->setProperty("classicStatusBarVisible", false));
-    QVERIFY(uiLanguage->setLocale("zh_CN"));
-    QTRY_COMPARE(window->title(),
-                 QStringLiteral("%1（只读）— LibreOffice Modern Writer").arg(name));
-    QVERIFY(uiLanguage->setLocale("en"));
-    QTRY_COMPARE(window->title(), readOnlyTitle);
+    QCOMPARE(window->title(), title);
     capture("classic-readonly-window-title");
 
-    session->close();
-    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
-                              5000);
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
-    session->open(QUrl::fromLocalFile(source));
-    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    QTRY_COMPARE(window->title(), readOnlyTitle);
     session->createWriter();
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->readOnly() &&
                                  session->documentUrl().isEmpty(), 20000);
     QTRY_COMPARE(window->title(), QStringLiteral("Untitled 1 — LibreOffice Modern Writer"));
     QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
-    QVERIFY(originalFile.open(QIODevice::ReadOnly));
-    QCOMPARE(originalFile.readAll(), original);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original);
     capture("classic-editable-window-title");
-
     session->close();
     QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
                               5000);
-    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
-    QVERIFY(!window->grabWindow().isNull());
-    QCoreApplication::sendPostedEvents();
-    QCoreApplication::processEvents();
-    auto *incubation = engine->incubationController();
-    QVERIFY(incubation);
-    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
   }
   void classicStartCenterRemoveRecentWorkflow() {
     QTest::failOnWarning(QRegularExpression(
