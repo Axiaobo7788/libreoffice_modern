@@ -8725,6 +8725,9 @@ private slots:
     auto *matchCase = findItem("find-match-case");
     auto *allButton = findItem("find-all-reference");
     QTRY_VERIFY(query && diacritics && matchCase && allButton && query->hasActiveFocus());
+    const auto previousMatchCase = matchCase->property("checked");
+    auto restoreMatchCase = qScopeGuard([&] { matchCase->setProperty("checked", previousMatchCase); });
+    QVERIFY(matchCase->setProperty("checked", false));
     auto *accessible = QAccessible::queryAccessibleInterface(diacritics);
     QVERIFY(accessible && accessible->role() == QAccessible::CheckBox);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Match Diacritics"));
