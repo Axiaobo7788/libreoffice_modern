@@ -595,6 +595,12 @@ Escape 返回正文。只读七个写操作禁用，选择整表与文件不变�
 没有报告 CHECKABLE 标志；Qt Test 独立验证本地 QAccessible。原观察失败及固定版首轮超时已保留。
 证据见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。跨启动偏好、其余命令组和完整 Classic 继续 PARTIAL。
 
+`3e81a4d` 让固定版 Split Cells 和 Table Properties 按原始相对顺序进入底栏，沿用已有 typed 对话框。
+深浅 Colibre 资产和简体中文 Label 来自固定版，Merge Cells 和其它未验证动作仍保留原状态。
+实际生产鼠标、取消、保存和独立 ODT 验证增加一个单元格及清除目标格边框，撤销分别恢复原始数据。
+两档 DPR 验证菜单与底栏、F6／Return、对话框焦点和只读。撤销后同格不触发原生重读的 P2 原样保留。
+精确记录见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
+
 ### Classic viewport zoom bounded v1（2026-10-26）
 
 source `52daa51eabfe876b7a2bab56c47dd9a21cb2d0ea` 依据 Writer 25.8.3.2
