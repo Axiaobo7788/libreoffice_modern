@@ -1769,6 +1769,17 @@ LmApplicationWindow {
         enabled: editorFocusShortcut.enabled
         onActivated: classicChrome.openFileMenuFromKeyboard()
     }
+    Shortcut {
+        // The pinned StartModule's File mnemonic is F in both en and zh_CN.
+        sequence: "Alt+F"
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: root.writerStartPanelVisible && classicChrome.visible && !classicChrome.narrow
+            && !classicChrome.menuVisible && !writerStartPanel.item?.recentActionsOpen
+            && !root.aboutOpen && !openDialog.visible && !unsaved.visible
+            && !palette.visible && !appearance.visible && !commandMenu.visible
+        onActivated: classicChrome.openFileMenuFromKeyboard()
+    }
     LmFloatingNavigator {
         id: floatingNavigator
         transientParent: root
@@ -1905,6 +1916,10 @@ LmApplicationWindow {
             onViewportZoomDialogRequested: statusBar.openZoomDialog()
             onManualBreakRequested: function(epoch) {
                 breakDialog.prepare(epoch)
+            }
+            onStartCenterMenuDismissed: {
+                if (writerStartPanel.visible && writerStartPanel.item)
+                    writerStartPanel.item.focusRecentOrOpenFile()
             }
             onFormattingCompleted: document.forceActiveFocus()
         }

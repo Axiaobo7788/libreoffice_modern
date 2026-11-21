@@ -355,6 +355,7 @@ Rectangle {
     signal viewportZoomDialogRequested()
     signal manualBreakRequested(real epoch)
     signal formattingCompleted()
+    signal startCenterMenuDismissed()
     readonly property int bandPadding: presentation.bandPadding
     readonly property int bandHeight: LmTheme.controlHeight + bandPadding
     readonly property int menubarControlHeight: presentation.menubarControlHeight
@@ -1226,7 +1227,7 @@ Rectangle {
             return
         const file = desktopMenuRepeater.itemAt(0)
         if (file)
-            openMenu(root.menus[0].children, root.menuNames[0], file, true, true)
+            openMenu(root.menus[0].children, root.menuNames[0], file, !root.startCenter, !root.startCenter)
     }
     function openMenu(items, title, anchor, restoreDocumentOnEscape, fromF10) {
         cancelDesktopSubmenuHover(pendingDesktopHoverAnchor)
@@ -2422,8 +2423,12 @@ Rectangle {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 clip: true; model: referenceMenu.displayItems; reuseItems: true
                 Keys.onEscapePressed: {
-                    if (referenceMenu.restoreDocumentOnEscape && documentSession.ready)
+                    if (root.startCenter && root.currentMenuIsDesktopMenubarRoot) {
+                        referenceMenu.restoreAnchorOnClose = false
+                        root.afterMenuClose = () => root.startCenterMenuDismissed()
+                    } else if (referenceMenu.restoreDocumentOnEscape && documentSession.ready) {
                         root.returnToDocument = true
+                    }
                     referenceMenu.close()
                 }
                 Keys.onLeftPressed: event => {

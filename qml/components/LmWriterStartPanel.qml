@@ -12,9 +12,17 @@ Item {
     signal recentDocumentRequested(url target)
 
     readonly property bool compact: width < 560
+    readonly property bool recentActionsOpen: actionsMenu.visible
 
     function focusOpenFile() {
         openFile.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
+    function focusRecentOrOpenFile() {
+        if (recentList.count > 0)
+            recentList.forceActiveFocus(Qt.ShortcutFocusReason)
+        else
+            root.focusOpenFile()
     }
 
     GridLayout {
@@ -89,6 +97,20 @@ Item {
                         objectName: "startWriterRecentActionsMenu"
                         parent: Overlay.overlay
                         width: 240
+                        contentItem: ListView {
+                            implicitHeight: contentHeight
+                            model: actionsMenu.contentModel
+                            currentIndex: actionsMenu.currentIndex
+                            interactive: false
+                            focus: true
+                            // Qt Menu otherwise closes on the modifier press
+                            // before the F in Alt+F arrives. The pinned Start
+                            // Center keeps this separate actions menu open.
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Alt)
+                                    event.accepted = true
+                            }
+                        }
                         onClosed: if (recentActions.visible) recentActions.forceActiveFocus()
                         MenuItem {
                             objectName: "startWriterClearRecentDocuments"

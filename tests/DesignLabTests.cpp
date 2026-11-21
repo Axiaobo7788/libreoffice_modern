@@ -7130,9 +7130,24 @@ private slots:
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), QStringLiteral("操作"));
     const auto epoch = session->documentEpoch();
+    auto *fileMenu = window->findChild<QObject *>("classicReferenceMenu");
+    auto *recentList = findItem("startWriterRecentList");
+    QVERIFY(fileMenu && recentList);
+    QTest::keyClick(window, Qt::Key_F10);
+    QVERIFY(!fileMenu->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_F, Qt::AltModifier);
+    QTRY_VERIFY(fileMenu->property("opened").toBool());
+    QTRY_COMPARE(findItem("classicChrome")->property("menuTitle").toString(),
+                 QStringLiteral("文件"));
+    QVERIFY(findItem("classic-menu-entry-.uno:AddDirect"));
+    capture("classic-start-center-alt-file");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!fileMenu->property("visible").toBool() && recentList->hasActiveFocus());
 
     pressRenderedButton(button);
     QTRY_VERIFY(menu->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_F, Qt::AltModifier);
+    QVERIFY(menu->property("opened").toBool() && !fileMenu->property("visible").toBool());
     QQuickItem *clearMissing = nullptr;
     QTRY_VERIFY((clearMissing = findItem("startWriterClearUnavailable")) &&
                 clearMissing->isVisible() && clearMissing->isEnabled());
@@ -7152,6 +7167,11 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE(recentDocuments->count(), 0);
     QTRY_VERIFY(!menu->property("visible").toBool() && button->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F, Qt::AltModifier);
+    QTRY_VERIFY(fileMenu->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!fileMenu->property("visible").toBool() &&
+                findItem("startWriterOpenFile")->hasActiveFocus());
     QVERIFY(!session->ready() && !session->dirty());
     QCOMPARE(session->documentEpoch(), epoch);
     QFile document(kept), original(fixture);
