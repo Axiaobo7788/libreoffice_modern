@@ -1458,6 +1458,104 @@ private slots:
     session->close(true);
 #endif
   }
+  void literalDiacriticWorkflow_data() {
+    QTest::addColumn<bool>("readOnly");
+    QTest::newRow("writable") << false;
+    QTest::newRow("readonly") << true;
+  }
+  void literalDiacriticWorkflow() {
+    QFETCH(bool, readOnly);
+    open(readOnly ? "readonly diacritic search.odt" : "diacritic search.odt",
+         QString::fromLatin1(QTest::currentDataTag()));
+    const auto original = QStringLiteral("cafe café Cafe Café");
+    QCOMPARE(session->surroundingText(), original);
+    QCOMPARE(session->readOnly(), readOnly);
+    QVERIFY(session->diacriticSearchSupported());
+    const auto epoch = session->documentEpoch();
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QSignalSpy all(session.get(), &lm::DocumentSession::findAllFinished);
+    QSignalSpy replaced(session.get(), &lm::DocumentSession::literalReplaceFinished);
+    QSignalSpy replacedAll(session.get(), &lm::DocumentSession::literalReplaceAllFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+
+    const auto findAll = [&](bool matchCase, bool matchDiacritics, int count) {
+      const auto size = all.size();
+      QVERIFY(session->findAllLiteral("cafe", matchCase, epoch, false, false, 0,
+                                      {}, matchDiacritics));
+      QTRY_COMPARE_WITH_TIMEOUT(all.size(), size + 1, 10000);
+      QVERIFY2(all.last()[4].toString().isEmpty(), qPrintable(all.last()[4].toString()));
+      QCOMPARE(all.last()[2].toInt(), count);
+      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    };
+    findAll(false, false, 4);
+    findAll(false, true, 2);
+    findAll(true, true, 1);
+
+    key(1028 | 0x2000); // Ctrl+Home
+    const auto find = [&](const QString &query, bool strict, const QString &expected) {
+      const auto size = found.size();
+      QVERIFY(session->findLiteral(query, false, true, epoch, false, strict));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), size + 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(found.last()[5].toString()));
+      QCOMPARE(found.last()[3].toString(), expected);
+      QTRY_VERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    };
+    find("cafe", false, "cafe");
+    find("cafe", false, "café");
+    find("cafe", true, "cafe");
+    QTRY_VERIFY(session->textSelectionValid());
+    const auto ticket = session->findMatchTicket();
+    QVERIFY(ticket > 0);
+    QVERIFY(!session->replaceCurrentLiteral("cafe", "tea", true, epoch, ticket,
+                                            session->textContextGeneration()));
+    QVERIFY(!session->dirty() && !session->literalReplacePending());
+
+    if (readOnly) {
+      QVERIFY(!session->replaceCurrentLiteral("cafe", "tea", true, epoch, ticket,
+                                              session->textContextGeneration(), false, true));
+      QVERIFY(!session->replaceAllLiteral("cafe", "tea", true, epoch,
+                                          session->textContextGeneration(), false, false, {}, true));
+      QCOMPARE(session->surroundingText(), original);
+      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+      session->close(true);
+      return;
+    }
+
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    QVERIFY(session->replaceCurrentLiteral("cafe", "tea", true, epoch, ticket,
+                                           session->textContextGeneration(), false, true));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool(), qPrintable(replaced.last()[6].toString()));
+    QVERIFY(!replaced.last()[3].toBool());
+    QTRY_COMPARE(session->surroundingText(), QString("tea café Cafe Café"));
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+
+    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    QVERIFY(session->replaceAllLiteral("cafe", "tea", false, epoch,
+                                       session->textContextGeneration(), false, false, {}, true));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 1, 15000);
+    QVERIFY2(replacedAll.last()[1].toBool(), qPrintable(replacedAll.last()[2].toString()));
+    const auto expected = QStringLiteral("tea café tea Café");
+    QTRY_COMPARE(session->surroundingText(), expected);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_literal_replace.py"), owned, expected});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QCOMPARE(session->surroundingText(), expected);
+    QVERIFY(!session->dirty());
+  }
   void literalFindNativeGuards() {
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/find-native-profile";
     lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));

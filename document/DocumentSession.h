@@ -40,6 +40,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool findAvailable READ findAvailable NOTIFY changed)
   Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
   Q_PROPERTY(bool wholeWordSearchSupported READ wholeWordSearchSupported NOTIFY changed)
+  Q_PROPERTY(bool diacriticSearchSupported READ diacriticSearchSupported NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
@@ -343,6 +344,9 @@ public:
       textContextValid() && (m_contextNoSelection || textSelectionValid()) && !m_graphicSelectionActive &&
       physicalPageCount() > 0 && currentPhysicalPage() > 0 && m_caret.height() > 0; }
   bool findPending() const { return m_findTicket != 0; }
+  bool diacriticSearchSupported() const {
+    return m_ready && m_diacriticSearchEpoch && m_diacriticSearchEpoch == m_epoch;
+  }
   bool wholeWordSearchSupported() const {
     return m_ready && m_wholeWordSearchEpoch && m_wholeWordSearchEpoch == m_epoch;
   }
@@ -849,20 +853,25 @@ public:
   Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
-  Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch, bool wholeWords = false);
+  Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase,
+                               quint64 expectedEpoch, bool wholeWords = false,
+                               bool matchDiacritics = false);
   Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
                                   quint64 expectedEpoch, bool wholeWords = false,
                                   bool selectionOnly = false,
                                   quint64 expectedSelectionGeneration = 0,
-                                  QRectF scopeCaret = {});
+                                  QRectF scopeCaret = {},
+                                  bool matchDiacritics = false);
   Q_INVOKABLE bool replaceCurrentLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedFindMatchTicket,
-      quint64 expectedContextGeneration, bool wholeWords = false);
+      quint64 expectedContextGeneration, bool wholeWords = false,
+      bool matchDiacritics = false);
   Q_INVOKABLE bool replaceAllLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
-      bool wholeWords = false, bool selectionOnly = false, QRectF scopeCaret = {});
+      bool wholeWords = false, bool selectionOnly = false, QRectF scopeCaret = {},
+      bool matchDiacritics = false);
   Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
@@ -1721,17 +1730,20 @@ private:
   QTimer *m_pageDeadline = nullptr;
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   quint64 m_wholeWordSearchEpoch = 0;
+  quint64 m_diacriticSearchEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
   QString m_pendingFindText;
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
   bool m_pendingFindWholeWords = false;
+  bool m_pendingFindMatchDiacritics = false;
   bool m_pendingFindAll = false;
   quint64 m_findMatchTicket = 0;
   quint64 m_findMatchContextGeneration = 0;
   QString m_findMatchText, m_findMatchSelected;
   bool m_findMatchBackward = false, m_findMatchCase = false;
   bool m_findMatchWholeWords = false;
+  bool m_findMatchDiacritics = false;
   bool m_findMatchAwaitingContext = false;
   bool m_findBlocked = false;
   QString m_findError;
@@ -1740,6 +1752,7 @@ private:
   QString m_literalReplaceSearch, m_literalReplacement, m_literalReplaceError;
   bool m_literalReplaceBackward = false, m_literalReplaceMatchCase = false;
   bool m_literalReplaceWholeWords = false;
+  bool m_literalReplaceMatchDiacritics = false;
   bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
   QTimer *m_literalReplaceDeadline = nullptr;
   quint64 m_pendingTextCaseIntent = 0;

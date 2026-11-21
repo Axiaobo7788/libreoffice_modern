@@ -66,6 +66,7 @@ int main(int argc, char **argv) {
                               characterStyleError},
                              {"dictionaryAvailable", dictionaryAvailable},
                              {"wholeWordSearchSupported", true},
+                             {"diacriticSearchSupported", true},
                              {"scopedReplaceSupported", true},
                              {"scopedFindAllSupported", true}});
                      });
@@ -984,14 +985,31 @@ int main(int argc, char **argv) {
                 worker->goToPage(data.value("page").toInt(), data.value("text").toString(),
                     data.value("cursor", -1).toInt(), data.value("caret").toRectF(), e, data.value("ticket").toULongLong(), data.value("anchor", -1).toInt());
                 break;
-              case Message::LiteralSearch:
+              case Message::LiteralSearch: {
+                const auto diacritics = data.value("matchDiacritics");
+                if (data.contains("matchDiacritics") &&
+                    diacritics.typeId() != QMetaType::Bool) {
+                  send(Message::LiteralSearchResult, e,
+                       {{"ticket", data.value("ticket")}, {"found", false},
+                        {"error", "Find rejected an invalid diacritic option"}});
+                  break;
+                }
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong(),
-                                    data.value("wholeWords").toBool());
+                                    data.value("wholeWords").toBool(), diacritics.toBool());
                 break;
+              }
               case Message::LiteralFindAll: {
                 const auto raw = data.value("selectionScope");
                 const auto ticket = data.value("ticket").toULongLong();
+                const auto diacritics = data.value("matchDiacritics");
+                if (data.contains("matchDiacritics") &&
+                    diacritics.typeId() != QMetaType::Bool) {
+                  send(Message::LiteralFindAllResult, e,
+                       {{"ticket", ticket}, {"count", 0},
+                        {"error", "Find All rejected an invalid diacritic option"}});
+                  break;
+                }
                 std::optional<lm::LiteralSearchRange> range;
                 if (data.contains("selectionScope")) {
                   const auto scope = raw.toMap();
@@ -1013,14 +1031,17 @@ int main(int argc, char **argv) {
                 }
                 worker->findAllLiteral(data.value("text").toString(),
                     data.value("matchCase").toBool(), e, ticket,
-                    data.value("wholeWords").toBool(), range);
+                    data.value("wholeWords").toBool(), range, diacritics.toBool());
                 break;
               }
               case Message::LiteralReplace: {
                 const auto wholeWords = data.value("wholeWords");
+                const auto diacritics = data.value("matchDiacritics");
                 const auto selectionOnly = data.value("selectionOnly");
                 const bool replaceAll = data.value("all").toBool();
                 if ((wholeWords.isValid() && wholeWords.typeId() != QMetaType::Bool) ||
+                    (data.contains("matchDiacritics") &&
+                     diacritics.typeId() != QMetaType::Bool) ||
                     (selectionOnly.isValid() &&
                      (selectionOnly.typeId() != QMetaType::Bool ||
                       (selectionOnly.toBool() && !replaceAll)))) {
@@ -1043,7 +1064,8 @@ int main(int argc, char **argv) {
                       data.value("anchor").toInt(),
                       data.value("generation").toULongLong(), e,
                       data.value("intent").toULongLong(), wholeWords.toBool(),
-                      selectionOnly.toBool(), data.value("scopeCaret").toRectF());
+                      selectionOnly.toBool(), data.value("scopeCaret").toRectF(),
+                      diacritics.toBool());
                 else
                   worker->replaceCurrentLiteral(
                       data.value("text").toString(),
@@ -1055,7 +1077,7 @@ int main(int argc, char **argv) {
                       data.value("expectedSelection").toString(), e,
                       data.value("intent").toULongLong(),
                       data.value("matchTicket").toULongLong(),
-                      wholeWords.toBool());
+                      wholeWords.toBool(), diacritics.toBool());
                 break;
               }
               case Message::Key:

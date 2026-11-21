@@ -1065,7 +1065,7 @@ LmApplicationWindow {
         }
         const command = commandRegistry.get("edit.findReplace")
         if (!command || !command.enabled || root.designMode || root.scaleMode || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
-        replaceDialog.prepare("", false, "", documentSession.documentEpoch)
+        replaceDialog.prepare("", false, "", documentSession.documentEpoch, false)
     }
     Shortcut {
         sequence: "Ctrl+H"
@@ -2157,9 +2157,9 @@ LmApplicationWindow {
         LmFindBar {
             id: findBar; Layout.fillWidth: true; visible: false
             onCloseRequested: { visible = false; if (documentSession.ready && !root.designMode && !root.scaleMode) document.forceActiveFocus() }
-            onReplaceRequested: function(query, matchCase, selected, epoch) {
+            onReplaceRequested: function(query, matchCase, selected, epoch, matchDiacritics) {
                 if (epoch === documentSession.documentEpoch && documentSession.findAvailable)
-                    replaceDialog.prepare(query, matchCase, selected, epoch)
+                    replaceDialog.prepare(query, matchCase, selected, epoch, matchDiacritics)
             }
         }
         Rectangle {

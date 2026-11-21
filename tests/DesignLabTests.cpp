@@ -8662,7 +8662,8 @@ private slots:
     QTRY_VERIFY(bar->isVisible());auto *query=findItem("find-query");QVERIFY(query);QTRY_VERIFY(query->hasActiveFocus());
     QCOMPARE(triggered.size(),1);QVERIFY(!findItem("find-next")->isEnabled());
     QVERIFY(findItem("find-all-reference") && !findItem("find-all-reference")->isEnabled());
-    QVERIFY(findItem("find-diacritics-reference") && !findItem("find-diacritics-reference")->isEnabled());
+    auto *diacritics = findItem("find-match-diacritics");
+    QVERIFY(diacritics && diacritics->isEnabled() && !diacritics->property("checked").toBool());
     QVERIFY(findItem("find-replace") && findItem("find-replace")->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(query);QVERIFY(accessible);QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
     const auto type=[&](const QString &text){query->forceActiveFocus();QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier);QGuiApplication::clipboard()->setText(text);QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(query->property("text").toString(),text);};
@@ -8702,6 +8703,80 @@ private slots:
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_VERIFY(bar->isVisible());
     session->close(true);QTRY_VERIFY(!bar->isVisible());QVERIFY(!commands->get("edit.find")->enabled);
     QCOMPARE(bytes(source),original);
+  }
+  void classicFindDiacritics() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/Classic diacritic search.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("diacritic search.odt");
+    QVERIFY(QFile::copy(fixture, source));
+    auto cleanup = qScopeGuard([&] { session->close(true); });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->findAvailable(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    auto *query = findItem("find-query");
+    auto *diacritics = findItem("find-match-diacritics");
+    auto *matchCase = findItem("find-match-case");
+    auto *allButton = findItem("find-all-reference");
+    QTRY_VERIFY(query && diacritics && matchCase && allButton && query->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(diacritics);
+    QVERIFY(accessible && accessible->role() == QAccessible::CheckBox);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Match Diacritics"));
+    QVERIFY(!accessible->state().checked && !accessible->state().disabled);
+    for (const auto key : {Qt::Key_C, Qt::Key_A, Qt::Key_F, Qt::Key_E})
+      QTest::keyClick(window, key);
+    QTRY_VERIFY(allButton->isEnabled());
+    QSignalSpy all(session.get(), &lm::DocumentSession::findAllFinished);
+    const auto findAll = [&](int count, const QString &image) {
+      const auto size = all.size();
+      pressRenderedButton(allButton);
+      QTRY_COMPARE_WITH_TIMEOUT(all.size(), size + 1, 10000);
+      QVERIFY2(all.last()[4].toString().isEmpty(), qPrintable(all.last()[4].toString()));
+      QCOMPARE(all.last()[2].toInt(), count);
+      QTRY_VERIFY(query->hasActiveFocus() && session->pendingTileCount() == 0);
+      QVERIFY(!session->dirty());
+      capture(image);
+    };
+    findAll(4, "classic-find-diacritics-default");
+    pressRenderedButton(diacritics);
+    QVERIFY(accessible->state().checked);
+    findAll(2, "classic-find-diacritics-strict");
+    matchCase->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QVERIFY(matchCase->property("checked").toBool());
+    findAll(1, "classic-find-diacritics-and-case");
+
+    pressRenderedButton(findItem("find-replace"));
+    auto *dialog = window->findChild<QObject *>("literalReplaceDialog");
+    QTRY_VERIFY(dialog && dialog->property("visible").toBool());
+    auto *replaceDiacritics = findItem("replaceMatchDiacritics");
+    auto *replaceAll = findItem("replaceAllReference");
+    auto *replacement = findItem("replaceWithText");
+    QTRY_VERIFY(replaceDiacritics && replaceDiacritics->isVisible() &&
+                replaceDiacritics->property("checked").toBool());
+    QVERIFY(replaceAll && replacement);
+    QTRY_VERIFY(replacement->hasActiveFocus());
+    for (const auto key : {Qt::Key_T, Qt::Key_E, Qt::Key_A})
+      QTest::keyClick(window, key);
+    QSignalSpy replaced(session.get(), &lm::DocumentSession::literalReplaceAllFinished);
+    QTRY_VERIFY(replaceAll->isEnabled());
+    pressRenderedButton(replaceAll);
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 15000);
+    QVERIFY2(replaced.last()[1].toBool(), qPrintable(replaced.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), QString("tea café Cafe Café"));
+    QTRY_VERIFY(session->dirty());
+    capture("classic-replace-diacritics-preserved");
+    pressRenderedButton(findItem("replaceClose"));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QFile copy(source), original(fixture);
+    QVERIFY(copy.open(QIODevice::ReadOnly) && original.open(QIODevice::ReadOnly));
+    QCOMPARE(copy.readAll(), original.readAll());
   }
   void classicLiteralReplaceWorkflow_data() {
     QTest::addColumn<int>("skin"); QTest::addColumn<int>("density");
@@ -9408,6 +9483,7 @@ private slots:
     QTest::newRow("query-edited") << QString("query") << false;
     QTest::newRow("case-on") << QString("case") << false;
     QTest::newRow("case-off") << QString("case") << true;
+    QTest::newRow("diacritics-on") << QString("diacritics") << false;
   }
   void classicFindChangedOptionsWhilePending() {
     QFETCH(QString, change); QFETCH(bool, initialMatchCase);
@@ -9435,9 +9511,15 @@ private slots:
     if(change=="query") {
       QTest::keyClick(window,Qt::Key_A,Qt::ControlModifier); QGuiApplication::clipboard()->setText("omega");
       QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier); QCOMPARE(query->property("text").toString(),QString("omega"));
-    } else {
+    } else if (change=="case") {
       matchCase->forceActiveFocus(); QTest::keyClick(window,Qt::Key_Space);
       QCOMPARE(matchCase->property("checked").toBool(),!initialMatchCase);
+    } else {
+      auto *diacritics = findItem("find-match-diacritics");
+      QVERIFY(diacritics && diacritics->isEnabled() && !diacritics->property("checked").toBool());
+      diacritics->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Space);
+      QVERIFY(diacritics->property("checked").toBool());
     }
 #ifdef Q_OS_UNIX
     QVERIFY(::kill(pid,SIGCONT)==0); paused=false;

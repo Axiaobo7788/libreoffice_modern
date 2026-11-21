@@ -8,12 +8,13 @@ Rectangle {
     property double pendingTicket: 0
     property string dispatchedQuery: ""
     property bool dispatchedMatchCase: false
+    property bool dispatchedDiacritics: false
     property string matchedText: ""
     property double matchedTicket: 0
     property string resultText: ""
     signal closeRequested()
     signal replaceRequested(string query, bool matchCase, string selected,
-                            double epoch)
+                            double epoch, bool matchDiacritics)
     implicitHeight: LmTheme.controlHeight + 8
     color: LmTheme.surface
     Accessible.name: qsTr("Find Bar")
@@ -36,7 +37,9 @@ Rectangle {
         function onActiveFocusItemChanged() { root.revealFocusedControl() }
     }
     function prepareEpoch(epoch) {
-        if (requestEpoch !== epoch) { query.text = ""; resultText = ""; matchedText = ""; pendingTicket = 0 }
+        if (requestEpoch !== epoch) {
+            query.text = ""; clearMatch(); pendingTicket = 0; diacritics.checked = false
+        }
         requestEpoch = epoch
     }
     function focusQuery(epoch) {
@@ -48,19 +51,32 @@ Rectangle {
         if (requestEpoch !== documentSession.documentEpoch || !documentSession.findAvailable || !query.text.length) return
         const text = query.text
         const caseSensitive = matchCase.checked
-        if (documentSession.findLiteral(text, backward, caseSensitive, requestEpoch)) {
-            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; matchedText = ""; resultText = ""
-        }
+        const accentsSensitive = diacritics.checked
+        if (documentSession.findLiteral(text, backward, caseSensitive, requestEpoch, false, accentsSensitive))
+            rememberDispatch(text, caseSensitive, accentsSensitive)
         if (root.visible) query.forceActiveFocus()
     }
     function runAll() {
         if (requestEpoch !== documentSession.documentEpoch || !documentSession.findAvailable || !query.text.length) return
         const text = query.text
         const caseSensitive = matchCase.checked
-        if (documentSession.findAllLiteral(text, caseSensitive, requestEpoch)) {
-            pendingTicket = documentSession.findTicket; dispatchedQuery = text; dispatchedMatchCase = caseSensitive; matchedText = ""; resultText = ""
-        }
+        const accentsSensitive = diacritics.checked
+        if (documentSession.findAllLiteral(text, caseSensitive, requestEpoch,
+                                           false, false, 0, Qt.rect(0, 0, 0, 0), accentsSensitive))
+            rememberDispatch(text, caseSensitive, accentsSensitive)
         if (root.visible) query.forceActiveFocus()
+    }
+    function clearMatch() { resultText = ""; matchedText = ""; matchedTicket = 0 }
+    function rememberDispatch(text, caseSensitive, accentsSensitive) {
+        pendingTicket = documentSession.findTicket
+        dispatchedQuery = text
+        dispatchedMatchCase = caseSensitive
+        dispatchedDiacritics = accentsSensitive
+        clearMatch()
+    }
+    function queryMatchesDispatch() {
+        return query.text === dispatchedQuery && matchCase.checked === dispatchedMatchCase
+            && diacritics.checked === dispatchedDiacritics
     }
     Keys.onEscapePressed: closeRequested()
     Connections {
@@ -68,7 +84,7 @@ Rectangle {
         function onFindFinished(epoch, ticket, found, selected, rectangle, error) {
             if (!root.visible || epoch !== root.requestEpoch || ticket !== root.pendingTicket) return
             root.pendingTicket = 0
-            if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
+            if (!root.queryMatchesDispatch()) return
             root.matchedText = found && !error ? selected : ""
             root.matchedTicket = root.matchedText.length ? ticket : 0
             root.resultText = error || (found ? qsTr("Match selected") : qsTr("Search key not found"))
@@ -76,7 +92,7 @@ Rectangle {
         function onFindAllFinished(epoch, ticket, count, bounds, error) {
             if (!root.visible || epoch !== root.requestEpoch || ticket !== root.pendingTicket) return
             root.pendingTicket = 0
-            if (query.text !== root.dispatchedQuery || matchCase.checked !== root.dispatchedMatchCase) return
+            if (!root.queryMatchesDispatch()) return
             root.matchedText = ""
             root.resultText = error || (count > 0
                 ? qsTr("%n matches selected", "", count)
@@ -98,8 +114,7 @@ Rectangle {
                 : qsTr("Match replaced; no further match"))
         }
     }
-    // Official findbar.xml order. Diacritics remains an explicit disabled
-    // reference entry; search and replacement use bounded typed APIs.
+    // Official findbar.xml order; search and replacement use bounded typed APIs.
     Flickable {
         id: viewport
         objectName: "findViewport"
@@ -114,7 +129,7 @@ Rectangle {
             LmSearchField {
                 id: query; objectName: "find-query"; width: 250; maximumLength: 1024
                 placeholderText: qsTr("Find")
-                onTextEdited: { root.resultText = ""; root.matchedText = "" }
+                onTextEdited: root.clearMatch()
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.run((event.modifiers & Qt.ShiftModifier) !== 0) }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.run((event.modifiers & Qt.ShiftModifier) !== 0) }
                 Keys.onEscapePressed: root.closeRequested()
@@ -129,8 +144,17 @@ Rectangle {
             LmButton { objectName: "find-previous"; text: qsTr("Find Previous"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(true) }
             LmButton { objectName: "find-next"; text: qsTr("Find Next"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.run(false) }
             LmButton { objectName: "find-all-reference"; text: qsTr("Find All"); enabled: documentSession.findAvailable && query.text.length > 0; Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }; onClicked: root.runAll() }
-            CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: qsTr("Match Case"); Accessible.name: text; onToggled: { root.resultText = ""; root.matchedText = "" } }
-            CheckBox { objectName: "find-diacritics-reference"; height: LmTheme.controlHeight; text: qsTr("Match Diacritics"); enabled: false; Accessible.name: text; Accessible.description: qsTr("Not implemented") }
+            CheckBox { id: matchCase; objectName: "find-match-case"; height: LmTheme.controlHeight; text: qsTr("Match Case"); Accessible.name: text; onToggled: root.clearMatch() }
+            CheckBox {
+                id: diacritics
+                objectName: "find-match-diacritics"
+                height: LmTheme.controlHeight
+                text: qsTr("Match Diacritics")
+                enabled: documentSession.diacriticSearchSupported
+                Accessible.name: text
+                onToggled: root.clearMatch()
+                onEnabledChanged: if (!enabled) checked = false
+            }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
             LmButton {
                 objectName: "find-replace"
@@ -139,7 +163,8 @@ Rectangle {
                 onClicked: {
                     const selected = root.matchedTicket === documentSession.findMatchTicket
                         ? root.matchedText : ""
-                    root.replaceRequested(query.text, matchCase.checked, selected, root.requestEpoch)
+                    root.replaceRequested(query.text, matchCase.checked, selected,
+                                          root.requestEpoch, diacritics.checked)
                 }
             }
             Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }

@@ -5,6 +5,7 @@
 #include <QRectF>
 #include <QString>
 #include <limits>
+#include <string>
 namespace lm {
 struct LiteralSearchRange {
   QString paragraph;
@@ -31,12 +32,47 @@ inline bool validLiteralReplacement(const QString &text) {
          !text.contains('\n') && !text.contains('\r') &&
          QString::fromUtf8(text.toUtf8()) == text;
 }
+inline int literalTransliterationFlags(bool matchCase, bool matchDiacritics) {
+  // Writer 25.8 Find toolbar and TransliterationModulesExtra.idl.
+  return (matchCase ? 0 : 0x100) | (matchDiacritics ? 0 : 0x40000000);
+}
+inline QString withoutLiteralDiacritics(const QString &text) {
+  // Core's ignoreDiacritics_CTL uses NFD; [:M:] Remove; NFC.
+  // This is a cross-check of a Core selection, never a search or edit.
+  const auto scalars = text.normalized(QString::NormalizationForm_D).toUcs4();
+  std::u32string retained;
+  retained.reserve(scalars.size());
+  for (const auto scalar : scalars) {
+    const auto category = QChar::category(scalar);
+    if (category != QChar::Mark_NonSpacing &&
+        category != QChar::Mark_SpacingCombining &&
+        category != QChar::Mark_Enclosing)
+      retained.push_back(static_cast<char32_t>(scalar));
+  }
+  return QString::fromUcs4(retained.data(), retained.size())
+      .normalized(QString::NormalizationForm_C);
+}
+inline bool literalSelectionMatches(const QString &selected, const QString &query,
+                                    bool matchCase, bool matchDiacritics) {
+  const auto sensitivity = matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
+  if (selected.isEmpty() || selected.size() > 8192 ||
+      query.isEmpty() || query.size() > 1024)
+    return false;
+  if (selected.compare(query, sensitivity) == 0)
+    return true;
+  if (matchDiacritics)
+    return false;
+  const auto foldedQuery = withoutLiteralDiacritics(query);
+  return !foldedQuery.isEmpty() &&
+      withoutLiteralDiacritics(selected).compare(foldedQuery, sensitivity) == 0;
+}
 inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    bool backward,
                                                    bool matchCase,
                                                    int command,
                                                    bool wholeWords,
-                                                   bool selectionOnly = false) {
+                                                   bool selectionOnly,
+                                                   bool matchDiacritics = false) {
   if (!validLiteralSearch(text) || (command != 0 && command != 1) ||
       (selectionOnly && command != 1)) return {};
   QJsonObject args;
@@ -50,7 +86,8 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
   // SetSelectionFlag sets REG_NOT_BEGINOFLINE | REG_NOT_ENDOFLINE.
   property("SearchItem.SearchFlags", "long",
            (wholeWords ? 0x10 : 0) | (selectionOnly ? 0x1800 : 0));
-  property("SearchItem.TransliterateFlags", "long", (matchCase ? 0 : 0x100) | 0x40000000);
+  property("SearchItem.TransliterateFlags", "long",
+           literalTransliterationFlags(matchCase, matchDiacritics));
   property("SearchItem.Command", "short", command);
   property("SearchItem.AlgorithmType", "short", 0);
   property("SearchItem.AlgorithmType2", "short", 1);
@@ -60,23 +97,26 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
 }
 inline QByteArray literalSearchArguments(const QString &text, bool backward,
                                          bool matchCase,
-                                         bool wholeWords = false) {
+                                         bool wholeWords = false,
+                                         bool matchDiacritics = false) {
   return literalSearchArgumentsForCommand(text, backward, matchCase, 0,
-                                          wholeWords);
+                                          wholeWords, false, matchDiacritics);
 }
 inline QByteArray literalFindAllArguments(const QString &text,
                                           bool matchCase,
                                           bool wholeWords = false,
-                                          bool selectionOnly = false) {
+                                          bool selectionOnly = false,
+                                          bool matchDiacritics = false) {
   // Writer 25.8 SvxSearchCmd::FIND_ALL is command 1; it has no backward variant.
   return literalSearchArgumentsForCommand(text, false, matchCase, 1,
-                                          wholeWords, selectionOnly);
+                                          wholeWords, selectionOnly, matchDiacritics);
 }
 inline QByteArray literalReplacementArguments(const QString &text,
                                               const QString &replacement,
                                               bool backward, bool matchCase,
                                               int command, bool wholeWords,
-                                              bool selectionOnly = false) {
+                                              bool selectionOnly,
+                                              bool matchDiacritics = false) {
   if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
     return {};
   // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
@@ -96,7 +136,7 @@ inline QByteArray literalReplacementArguments(const QString &text,
   property("SearchItem.SearchFlags", "long",
            (wholeWords ? 0x10 : 0) | (selectionOnly ? 0x1800 : 0));
   property("SearchItem.TransliterateFlags", "long",
-           (matchCase ? 0 : 0x100) | 0x40000000);
+           literalTransliterationFlags(matchCase, matchDiacritics));
   property("SearchItem.Command", "short", command);
   property("SearchItem.AlgorithmType", "short", 0);
   property("SearchItem.AlgorithmType2", "short", 1);
@@ -107,17 +147,19 @@ inline QByteArray literalReplacementArguments(const QString &text,
 inline QByteArray literalReplaceArguments(const QString &text,
                                           const QString &replacement,
                                           bool backward, bool matchCase,
-                                          bool wholeWords = false) {
+                                          bool wholeWords = false,
+                                          bool matchDiacritics = false) {
   return literalReplacementArguments(text, replacement, backward, matchCase, 2,
-                                     wholeWords);
+                                     wholeWords, false, matchDiacritics);
 }
 inline QByteArray literalReplaceAllArguments(const QString &text,
                                              const QString &replacement,
                                              bool matchCase,
                                              bool wholeWords = false,
-                                             bool selectionOnly = false) {
+                                             bool selectionOnly = false,
+                                             bool matchDiacritics = false) {
   return literalReplacementArguments(text, replacement, false, matchCase, 3,
-                                     wholeWords, selectionOnly);
+                                     wholeWords, selectionOnly, matchDiacritics);
 }
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};

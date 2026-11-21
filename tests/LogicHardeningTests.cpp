@@ -1310,6 +1310,23 @@ private slots:
     QCOMPARE(args.value("SearchItem.AlgorithmType2").toObject(), (QJsonObject{{"type","short"},{"value",1}}));
     QCOMPARE(args.value("SearchItem.TransliterateFlags").toObject().value("value").toInt(), 0x40000000);
     QCOMPARE(args.value("SearchItem.Backward").toObject().value("value"), QJsonValue(true));
+    for (const auto &strict : {
+             lm::literalSearchArguments("cafe", true, false, false, true),
+             lm::literalFindAllArguments("cafe", false, false, false, true),
+             lm::literalReplaceArguments("cafe", "Tea", false, false, false, true),
+             lm::literalReplaceAllArguments("cafe", "Tea", false, false, false, true)}) {
+      QCOMPARE(QJsonDocument::fromJson(strict).object()
+                   .value("SearchItem.TransliterateFlags").toObject(),
+               (QJsonObject{{"type", "long"}, {"value", 0x100}}));
+    }
+    QCOMPARE(lm::literalTransliterationFlags(true, true), 0);
+    QVERIFY(lm::literalSelectionMatches("café", "cafe", true, false));
+    QVERIFY(lm::literalSelectionMatches("Cafe\u0301", "cafe", false, false));
+    QVERIFY(!lm::literalSelectionMatches("Café", "cafe", true, false));
+    QVERIFY(!lm::literalSelectionMatches("café", "cafe", false, true));
+    QVERIFY(!lm::literalSelectionMatches("decafé", "cafe", false, false));
+    QVERIFY(!lm::literalSelectionMatches("\u0301", "\u0300", false, false));
+    QVERIFY(!lm::literalSelectionMatches(QString(8193, QChar(0x0301)), "a", false, false));
     const auto findAllArgs = QJsonDocument::fromJson(
         lm::literalFindAllArguments("\u4e2d\u6587 alpha", true)).object();
     QCOMPARE(findAllArgs.value("SearchItem.Command").toObject(),
@@ -1446,6 +1463,26 @@ private slots:
     QCOMPARE(results.size(), 1);
     QVERIFY(!session->dirty());
 #endif
+  }
+  void literalDiacriticCompatibilityGuard() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir().filePath("search validation.odt"));
+    barrier();
+    const auto epoch = session->documentEpoch();
+    QVERIFY(session->diacriticSearchSupported());
+    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, false);
+    QTRY_VERIFY(!session->diacriticSearchSupported());
+    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true);
+    QVERIFY(!session->findLiteral("alpha", false, false, epoch, false, true));
+    QVERIFY(!session->findAllLiteral("alpha", false, epoch, false, false, 0, {}, true));
+    QVERIFY(!session->replaceAllLiteral("alpha", "tea", false, epoch,
+                                        session->textContextGeneration(), false, false, {}, true));
+    QVERIFY(!session->findPending() && !session->literalReplacePending() && !session->dirty());
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("alpha", false, false, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QString("Alpha"));
+    QVERIFY(found.last()[5].toString().isEmpty() && !session->dirty());
   }
   void literalReplaceMalformedReceipt() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))

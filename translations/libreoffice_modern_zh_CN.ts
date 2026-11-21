@@ -2936,6 +2936,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::LibreOfficeEngine</name>
     <message>
+        <source>The active helper does not support matching diacritics</source>
+        <translation>当前辅助进程不支持匹配变音符号</translation>
+    </message>
+    <message>
         <source>The active helper does not support finding all matches in a selection</source>
         <translation>当前辅助进程不支持在选区内查找全部匹配项</translation>
     </message>
@@ -2961,6 +2965,10 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>LmReplaceDialog</name>
+    <message>
+        <source>Diacritic-sensitive</source>
+        <translation>区分是否添加变音标记</translation>
+    </message>
     <message>
         <source>Limits supported actions to the selected text.</source>
         <translation>将支持的操作限制在选中的文本内。</translation>
