@@ -3261,7 +3261,11 @@ private slots:
     QTRY_VERIFY(ruler->isVisible() && ruler->property("stateAvailable").toBool());
     QTRY_VERIFY(horizontalScrollbar->isVisible());
     QTRY_VERIFY(verticalScrollbar->isVisible());
-    QTRY_COMPARE(document->width(), canvas->width() - verticalScrollbar->width());
+    QTRY_COMPARE(document->width(), verticalScrollbar->x());
+    auto *inspector = window->findChild<QObject *>("inspectorDrawer");
+    QVERIFY(inspector);
+    QTRY_COMPARE(canvas->width() - verticalScrollbar->x() - verticalScrollbar->width(),
+                 inspector->property("dragMargin").toReal());
     QTRY_COMPARE(ruler->width(), document->width());
     QTRY_COMPARE(ruler->mapToScene(QPointF()).x(),
                  document->mapToScene(QPointF()).x());
@@ -3337,7 +3341,7 @@ private slots:
     verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), true);
     pressRenderedButton(verticalEntry);
     QTRY_VERIFY(!verticalScrollbar->isVisible() && document->hasActiveFocus());
-    QTRY_COMPARE(document->width(), narrowViewportWidth + verticalScrollbar->width());
+    QTRY_COMPARE(document->width(), canvas->width());
     QTRY_COMPARE(ruler->width(), document->width());
     openScrollbarEntry(QStringLiteral(".uno:VScroll"), verticalEntry);
     verifyViewEntry(verticalEntry, QString("Vertical Scroll Bar"), false);

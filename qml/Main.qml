@@ -1938,7 +1938,8 @@ LmApplicationWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.rightMargin: documentVerticalScrollbar.visible
-                        ? documentVerticalScrollbar.width : 0
+                        ? documentVerticalScrollbar.width
+                            + documentVerticalScrollbar.anchors.rightMargin : 0
                     spacing: 0
                     LmClassicHorizontalRuler {
                         color: writerCanvas.color
@@ -2082,6 +2083,8 @@ LmApplicationWindow {
                     objectName: "classicDocumentVerticalScrollbar"
                     anchors.top: parent.top
                     anchors.right: parent.right
+                    // Keep the existing narrow edge swipe beside the thumb.
+                    anchors.rightMargin: inspectorDrawer.interactive ? inspectorDrawer.dragMargin : 0
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: documentHorizontalScrollbar.visible
                         ? documentHorizontalScrollbar.height : 0
