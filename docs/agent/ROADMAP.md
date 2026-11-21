@@ -44,7 +44,7 @@ flowchart TD
     TableManagement["IN PROGRESS: 单层选择 + Table/Text 双向转换 + 上下文 Table toolbar 前三组、显隐和两个 typed 对话框入口 bounded v1 DONE / Merge 与高级上下文 PARKED"]
     TableFormatting["IN PROGRESS: Split Cells + Borders + Background + Vertical Alignment bounded v1 DONE / sizing-number format-protection-pagination PARKED"]
     SortWorkflows["DONE: Table/Tools first-key selection Sort bounded v1 / advanced options DEFERRED"]
-    DocumentStats["DONE: native page/word status + Word Count snapshot bounded v1 / modeless live parity DEFERRED"]
+    DocumentStats["IN PROGRESS: native page/word status + desktop modeless Word Count bounded v1 DONE / stale native history totals and optional rows PARTIAL"]
     A11yCheck["BLOCKED: Accessibility Check deck/content and online count lack public LOK contract"]
     DocumentMetadata["DONE: Properties Description/Keywords bounded v1 / full metadata PARTIAL"]
     Epub["DONE: direct EPUB non-owning export bounded v1 / advanced options PARTIAL"]

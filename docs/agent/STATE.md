@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3e81a4d2e027b454b28b8285e3992bdb91cc35b3`
-REMAINDER_AUDIT_SOURCE: `3e81a4d2e027b454b28b8285e3992bdb91cc35b3`
+CURRENT_CHECKPOINT_SOURCE: `90974bc06723d91aec121ed2bf8402f7968b4517`
+REMAINDER_AUDIT_SOURCE: `90974bc06723d91aec121ed2bf8402f7968b4517`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 表格底栏前三组、显隐及 Split Cells／Table Properties 原入口`
-NEXT_READY: `退出连续表格入口增量，私有生产窗口对照固定版 Word Count。固定 LOK 已实测同一 modeless window 分发正文和选区实时更新；先核对界面差异，再实现有界订阅、输入和关闭生命周期。`
-VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As。Writer 164/164，DPR1 Design Lab 240 项通过，DPR2 专项 10/10，Shared Core 5/5。两个底栏入口实测拆分 4→5、边框和撤销，ODT 恢复。完整 DPR2 和 native Fcitx NOT RUN。`
-CI_SOURCE: `3e9c14be6d058f7da58d8030fc78555650a98a2c`
+CURRENT_PRODUCT_BATCH: `Classic Writer 非模态字数统计与空白文档入口`
+NEXT_READY: `核对固定 Writer 的 View > Toolbars > Find 显隐、焦点及 Ctrl+F 是否共享同一个底栏，补齐 Qt 可见菜单入口和真实勾选，继续复用已有查找工作流。`
+VALIDATION_STATUS: `完整注册 36/37，仅已知 Save As；Writer 164/164，DPR1 Design Lab 241 项通过，DPR2 专项 11/11，Logic 80/80，Shared Core 5/5。两条精确源码私有生产走查通过。完整 DPR2 和 native Fcitx NOT RUN。`
+CI_SOURCE: `ab3aca4a9ccf8161241d23d2f3eeec4220db4100`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`3e81a4d2e027b454b28b8285e3992bdb91cc35b3`
+最新验证应用 source：`90974bc06723d91aec121ed2bf8402f7968b4517`
 
-最新验证记录：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
+表格底栏两个对话框的前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
 表格显隐前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。
 表格上下文底栏前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。
 选区查找的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。
@@ -124,8 +125,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `3e81a4d` 在底栏接入 Split Cells 和 Table Properties，复用现有 typed 对话框。真实私有生产鼠标、取消、保存、
   撤销及 ODT 验证覆盖拆分 4→5 和目标边框清除。两档 DPR 验证 F6／Return 与只读。撤销后焦点仍在同一格时，
   有时需离开再进入才能取回原生上下文，原失败和安全恢复保留在 `.local/classic-table-toolbar-reference-UmSwViUY/table-dialog-dock-candidate/same-cell-undo-boundary.json`。
-- 转向原版可边写边看的字数统计。固定 LOK 的一次窗口订阅已实测更新正文与选区，并以 ODT 确认输入。
-  先前 teardown 异常以及按现有 helper 销毁顺序的复测都保留在 `.local/classic-vertical-ruler-preflight/live-word-count-20261121/native-stream-verification.json`。Qt modeless 和 live UI 仍未实现。
+- `90974bc` 让桌面 Word Count 保持开启、可拖动，并同步原生正文和选区统计。空白文档也可打开，窄屏与可选标准页维持快照。
+  精确源码两条生产流程确认 2→3、选区 3、Ctrl+S 实际 ODT、关闭及重做后的保存保护。原版与 Qt 同步复现重做后总数暂留 2，
+  正文仍正确，保留为原生 P2。原模态、试验 teardown 崩溃、空白入口禁用和重做负证据均收入当前验证索引。
+- 已核对固定版 WriterWindowState 的 Find 默认底栏身份，Qt 已有真实 Find strip 但 View > Toolbars 缺该入口。
+  下一项先核对原生显示时焦点以及菜单、Ctrl+F 和 Escape 的同一可见状态。现有搜索数据／匹配语义继续复用。
   Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
   只读选择光标缺少已确认的初始及切换状态，记录为 PARKED，证据 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json`。
 
@@ -442,6 +446,7 @@ checkpoint 覆盖或重跑。
 | PARKED | View Normal / Web mode | pinned runtime 不发布初始 PrintLayout state，dispatch 后 BrowseView state 仍为空；获得 authoritative current mode 与 guarded receipt 后恢复 |
 | PARKED | View Show Whitespace | pinned runtime initial/dispatch 后都不发布 checked state；获得 authoritative state 后恢复，不用 last-click inference |
 | PARKED | View Show Boundaries | pinned runtime initial 与 dispatch 后都不发布 authoritative state；获得可观察 checked state、guarded action 和 viewport confirmation 后恢复 |
+| PARKED / P2 | 字数统计 Undo/Redo 后的原生总数 | 固定版和 Qt 同一 ODT、同样操作均保留旧总数，正文、原生选区及保存保护通过。固定 Core 或公开 API 能权威刷新文档总数后恢复；不从局部选区或本地正文估算。 |
 | PARKED / P2 | 表格撤销后的同格上下文 | ODT 已正确恢复。生产走查点击同一格后，上下文仍未重新取得。移到正文再进表格可恢复。得到可验证的新鲜同格 identity 且无光标跳动后恢复。见 `.local/classic-table-toolbar-reference-UmSwViUY/table-dialog-dock-candidate/same-cell-undo-boundary.json` |
 | PARKED | Edit > Select Text 只读选择光标 | 固定 LOK 返回 false，无当前开关状态，方向键行为没有可重复切换证据。 public LOK 能确认初始／切换状态及实际只读导航后恢复；见 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json` |
 | PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |

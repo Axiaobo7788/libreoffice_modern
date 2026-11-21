@@ -2830,6 +2830,17 @@ raw `.uno:WordCountDialog` 不能绕过 typed API。测试同步 source
 这是请求时 snapshot，不宣称复制了官方 modeless dialog 打开期间的 live refresh、每个 locale 或
 VCL pixel parity。这些保持 **DEFERRED / PARTIAL**，不阻塞普通文档统计 bounded v1。
 
+### Classic desktop live Word Count（2026-11-21）
+
+`90974bc` 沿用 Tools、状态栏及固定版 Word Count 窗口的数据回调。桌面统计窗可拖动，正文可继续输入、选区和保存；
+空白文档可直接读到零。每次发布只接受同一个窗口的完整原生计数组，source epoch、ticket、关闭回执和断开后重开均有回归。
+窄屏、可选标准页和缺少实时回执的 helper 继续使用快照。固定版依据见
+[SwWordCountFloatDlg](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/ui/dialog/wordcountdialog.cxx)。
+
+同样私有生产操作的词数组为 0/2 → 0/3 → 3/3 → 0/2 → 1/2 → 0/2。固定版与 Qt 都在重做后保留旧总数，
+正文仍为 `Alpha beta gamma`，精确 ODT 和重做后保存保护实际通过。继续追踪原生总数刷新，不承诺完整 Word Count parity。
+DPR1 和 DPR2 验证真实焦点、拖动、读写、只读、关闭重开与窄屏回退。记录和代表截图见 `.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
+
 ### Automatic Spell Checking — bounded English v1（2026-10-21）
 
 产品 source `b7cc42690c4969c0b888a205fcb59c9e336e493e` 保留官方 Tools 菜单与 Standard toolbar
