@@ -254,12 +254,6 @@ Rectangle {
             }
         }
     }
-    // The cascade can cover its parent row while the pointer stays still.
-    HoverHandler {
-        id: desktopMenuPointer
-        parent: referenceMenu.parent
-        enabled: referenceMenu.visible && root.currentMenuUsesSideCascade
-    }
     Timer {
         id: desktopSubmenuHoverTimer
         objectName: "classicDesktopSubmenuHoverTimer"
@@ -1147,9 +1141,11 @@ Rectangle {
     }
     function closeDesktopCascade(restoreAnchor, fromKeyboard) {
         if (cascadeMenu.visible) {
-            if (fromKeyboard && cascadeAnchor && desktopMenuPointer.hovered
-                    && cascadeAnchor.contains(cascadeAnchor.mapFromItem(
-                        desktopMenuPointer.parent, desktopMenuPointer.point.position))) {
+            if (fromKeyboard && cascadeAnchor
+                    && (cascadeAnchor.hovered
+                        || (cascadePointer.hovered && cascadeAnchor.contains(
+                            cascadeAnchor.mapFromItem(cascadePointer.parent,
+                                                      cascadePointer.point.position))))) {
                 // Uncovering the hovered parent row must not reopen its child.
                 dismissedCascadeAnchor = cascadeAnchor
                 cancelDesktopSubmenuHover(cascadeAnchor)
@@ -2638,6 +2634,8 @@ Rectangle {
         }
         contentItem: ColumnLayout {
             spacing: cascadeMenu.menuHeaderVisible ? LmTheme.spacing : 0
+            // The child can cover its parent row while the pointer stays still.
+            HoverHandler { id: cascadePointer }
             RowLayout {
                 objectName: "classicCascadeMenuHeader"
                 visible: cascadeMenu.menuHeaderVisible
