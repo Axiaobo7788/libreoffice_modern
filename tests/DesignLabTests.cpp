@@ -6268,6 +6268,7 @@ private slots:
   }
   void classicFileStartupFocusWorkflow() {
     configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     const auto source = qEnvironmentVariable("LM_TEST_DOCUMENT");
@@ -6276,8 +6277,9 @@ private slots:
     QVERIFY(QFile::copy(source, first));
     QVERIFY(QFile::copy(source, second));
     auto *document = findItem("documentView");
-    auto *fileMenu = findItem("classic-menu-0");
-    QVERIFY(document && fileMenu);
+    QQuickItem *fileMenu = nullptr;
+    QVERIFY(document);
+    QTRY_VERIFY((fileMenu = findItem("classic-menu-0")) && fileMenu->isVisible());
     const auto cleanup = qScopeGuard([&] {
       window->setProperty("pendingDocumentFocusEpoch", -1.0);
       session->close(true);
