@@ -22123,7 +22123,12 @@ private slots:
       window->setProperty("developmentToolsVisible", priorTools);
       window->setProperty("layoutMode", priorLayout);
       window->resize(originalSize);
-      // Opening the Drawer can queue scene delegates even after it closes.
+      // Acknowledging Close can show the lazily loaded start panel after
+      // restoring the desktop width. Settle that frame before engine teardown.
+      QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready, 5000);
+      QVERIFY(!window->grabWindow().isNull());
+      QCoreApplication::sendPostedEvents();
+      QCoreApplication::processEvents();
       auto *incubation = engine->incubationController();
       QVERIFY(incubation);
       QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
