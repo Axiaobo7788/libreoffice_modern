@@ -936,6 +936,18 @@ dock 路径仍执行。可写文档用鼠标选择、Return 套用 Heading 1，�
 两档 DPR 各 **17/17**、Shared Core **5/5**、私有生产 **1/1**；完整 CTest 与 native Fcitx **NOT RUN**。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
 
+### Classic 只读 Formatting 工具栏（2026-11-21）
+
+同一只读 ODT 在固定 Writer 25.8.3.2 的 800 px 窗口默认只显示 Standard。View > Toolbars 的
+Formatting 项启用且未勾选，鼠标可手动显示禁用的字体、字号、段落样式。退出重开同一私有 profile
+又默认隐藏。旧 Qt 默认显示三项禁用选择器，新增渲染回归先失败。`5ae4f4f` 修正有效显隐状态，
+单个只读文档内可切换，重开重置，保留独立的可写显隐偏好。实际 800 px 生产操作核验菜单勾选、
+只读控件禁用、正文焦点、32 px 高度变化及 ODT 字节不变。测试保留只读不可分发及撤销／重做不变断言。
+
+两档 DPR 各 **9/9**、Shared Core **5/5**、私有生产 **1/1**。完整 CTest 与 native Fcitx **NOT RUN**。
+本切片只覆盖 Formatting 显隐；原版标题和只读标尺布局差异仍在。首次原版菜单点击坐标误差留档。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2

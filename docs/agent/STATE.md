@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
-REMAINDER_AUDIT_SOURCE: `cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
+CURRENT_CHECKPOINT_SOURCE: `5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
+REMAINDER_AUDIT_SOURCE: `5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 窄窗正文导航与 Styles 工作流`
-NEXT_READY: `同宽固定 Writer 与 Qt 的只读文档打开后实测 Formatting 工具栏。先确认字号、字体和样式值或整条工具栏的可见性与可编辑性，避免把 Qt 的 Unavailable 当作正确原版状态。`
-VALIDATION_STATUS: `侧栏 Feature gate DPR1/DPR2 各 17/17、Shared Core 5/5、私有生产 1/1；两档 QML warning 为 0，保留既有运行时 libcurl 版本诊断。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `d75bb4afdb0806610504fa3c49ce43d5044279a1`
+CURRENT_PRODUCT_BATCH: `Classic 窄窗正文导航、侧栏和只读布局`
+NEXT_READY: `转回文件工作流，实测固定 Writer Start Center 移除单项最近记录的原可见入口，与 Qt 列表比较；用受控文件验证不删文件、不清空其他历史。可见入口和安全路径确认后再实现。`
+VALIDATION_STATUS: `只读 Formatting Feature gate DPR1/DPR2 各 9/9、Shared Core 5/5、私有生产 1/1；两档 QML warning 为 0，既有 libcurl 诊断留档。完整 CTest 和 native Fcitx NOT RUN。`
+CI_SOURCE: `21cbe006bc234ac9dcc2e6d8bbb379c4a7176739`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`cff73035aa841aa3a5fc0b68cd44fcd4c0abbe3d`
+最新验证应用 source：`5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
+窄窗折叠侧栏前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
 窄窗 Styles 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
 窄窗竖向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
 子菜单关闭前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-escape-1356203/verification.json`。
@@ -175,9 +176,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `cff7303` 恢复 800 px 默认折叠侧栏图标条。私有生产验证鼠标 Properties／Styles、View 与 Ctrl+F5
   收起并恢复整条侧栏、Shift+F6 到侧栏和 Ctrl+F6 回正文。正文宽 738→776→738 px，ODT 字节不变。
   760 px 仍可从菜单打开既有抽屉。窄窗 Qt 展开的控件仍是抽屉，原版是停靠 deck。
+- `5ae4f4f` 让只读 Classic 文档按固定版默认隐藏 Formatting。View > Toolbars 可手动显示，三个格式选择器
+  继续禁用；再次关闭归还正文焦点与 32 px 高度。重开只读恢复默认，可写偏好独立；实际 ODT 字节不变。
 - 可见页诊断已让现有 Worker 用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和
-  dirty 保持。页码保持 PARKED，待获得可信的可见页范围。下一步对照只读文档里的可见格式控件。
-  跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。例行 Reviewer 为 **REVIEW_DEFERRED**。
+  dirty 保持。页码保持 PARKED，待获得可信的可见页范围。正文导航和窄窗侧栏已取得可用切片，下一轮
+  检查起始页的单项最近文档管理。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
+  例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
