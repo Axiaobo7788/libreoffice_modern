@@ -3537,9 +3537,14 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>水平滚动条</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="23"/>
+        <location filename="../qml/Main.qml" line="28"/>
         <source>%1 — LibreOffice Modern Writer</source>
         <translation>%1 — LibreOffice Modern Writer</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="27"/>
+        <source>%1 (read-only) — LibreOffice Modern Writer</source>
+        <translation>%1（只读）— LibreOffice Modern Writer</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3847"/>

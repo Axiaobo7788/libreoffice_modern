@@ -19,9 +19,14 @@ LmApplicationWindow {
         if (automaticStartupDocument)
             requestNewDocument()
     }
-    title: documentSession.title.length > 0
-        ? qsTr("%1 — LibreOffice Modern Writer").arg(documentSession.title)
-        : qsTr("LibreOffice Modern Writer")
+    title: {
+        const documentTitle = documentSession.title
+        if (documentTitle.length === 0)
+            return qsTr("LibreOffice Modern Writer")
+        if (documentSession.ready && documentSession.readOnly)
+            return qsTr("%1 (read-only) — LibreOffice Modern Writer").arg(documentTitle)
+        return qsTr("%1 — LibreOffice Modern Writer").arg(documentTitle)
+    }
     property bool scaleMode: false
     property bool designMode: false
     // Prototype navigation is an explicit lab shell.  Normal Classic Writer

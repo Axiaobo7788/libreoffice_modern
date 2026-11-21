@@ -6793,11 +6793,14 @@ private slots:
     auto *document = findItem("documentView");
     auto *standard = findItem("classicStandardToolbar");
     QVERIFY(picker && document && standard);
+    const auto priorStatusBar = window->property("classicStatusBarVisible");
     const auto cleanup = qScopeGuard([&] {
       if (picker->property("visible").toBool())
         QMetaObject::invokeMethod(picker, "close");
       session->close(true);
       recentDocuments->clear();
+      window->setProperty("classicStatusBarVisible", priorStatusBar);
+      QVERIFY(uiLanguage->setLocale("en"));
       window->setProperty("developmentToolsVisible", true);
       window->resize(1280, 800);
       window->requestActivate();
@@ -6805,10 +6808,21 @@ private slots:
 
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    const auto name = QFileInfo(source).fileName();
+    const auto readOnlyTitle =
+        QStringLiteral("%1 (read-only) — LibreOffice Modern Writer").arg(name);
+    QTRY_COMPARE(window->title(), readOnlyTitle);
+    QVERIFY(window->setProperty("classicStatusBarVisible", false));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(window->title(),
+                 QStringLiteral("%1（只读）— LibreOffice Modern Writer").arg(name));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(window->title(), readOnlyTitle);
     document->forceActiveFocus();
     QTRY_VERIFY(standard->isVisible() && document->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
     QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
     auto *open = findItem("startWriterOpenFile");
     auto *create = findItem("startWriterNewDocument");
     auto *recent = findItem("startWriterRecentList");
@@ -6840,6 +6854,7 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
                 !recent->isVisible());
     QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(source));
+    QCOMPARE(window->title(), readOnlyTitle);
     QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
 
@@ -6850,6 +6865,7 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
                 !open->isVisible());
     QCOMPARE(session->title(), QString("Untitled 1"));
+    QTRY_COMPARE(window->title(), QStringLiteral("Untitled 1 — LibreOffice Modern Writer"));
     QVERIFY(!session->dirty() && session->documentUrl().isEmpty());
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), original);
