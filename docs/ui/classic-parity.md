@@ -2042,7 +2042,16 @@ Fcitx 本源码未运行。验证和负证据见
 查询保留。两档 DPR 下，靠边时完整保留对话框，标题可访问名称、窄屏模态位置、正文焦点及旧匹配失效
 继续通过。私有生产从移动后的对话框转回正文，保存和撤销由独立 ODT 核验。早期不移动及一像素偏差
 保留在 `.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。窗口管理器级键盘移动、
-跨启动位置持久化、当前选区限定、正则及其他高级选项仍未验证为产品能力。
+跨启动位置持久化、正则及其他高级选项仍未验证为产品能力。
+
+### Current selection only for Replace All — 2026-11-21
+
+源码 `6e80af7` 在原对话框 Other options 提供单段选区限定的全部替换。固定 LibreOffice 25.8.3.2
+的 SearchItem 选区 flags 与同机原版流程均已验证。Qt 在 helper 再核对段落、选区和文档坐标，过期范围不扩大为全文。
+旧 helper 不提供此能力；只读禁用替换。私有生产与独立 ODT 确认首段两处替换、段外不变及撤销／重做。
+两档 DPR、Writer 162/162、注册 36/37，唯一失败仍是已知 Save As。保留聚合中断、补测及委托警告。
+精确证据见 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
+选区查找和跨段／复杂范围替换仍未验证为产品能力。
 
 ## Bounded literal Find All v1 — 2026-10-20
 

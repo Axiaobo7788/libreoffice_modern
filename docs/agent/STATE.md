@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `f1053c9e74c90765d10f2a2e82ee04665aa14e52`
-REMAINDER_AUDIT_SOURCE: `f1053c9e74c90765d10f2a2e82ee04665aa14e52`
+CURRENT_CHECKPOINT_SOURCE: `6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
+REMAINDER_AUDIT_SOURCE: `6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 查找与替换已验证导航、全字匹配、非模态正文编辑与标题拖动`
-NEXT_READY: `在 Classic 对话框接通当前选区限定的全部替换。原版与固定 LOK 均已验证选中段落内替换、段外保留和撤销重做。先保护准确范围及旧 helper，选区失效时不回退为全篇。`
-VALIDATION_STATUS: `Design Lab DPR1/DPR2 各 16 项 Qt Test 结果，Shared Core 5 个用例及私有生产拖动／保存／撤销 ODT 核验通过。完整 CTest 与 native Fcitx 本源码 NOT RUN。`
-CI_SOURCE: `fd1db09f049c2ae3e9d057cc4c1d591c3362e50c`
+CURRENT_PRODUCT_BATCH: `Classic 查找与替换已验证导航、全字匹配、非模态编辑、拖动及限定选区的全部替换`
+NEXT_READY: `让 Classic 对话框的「仅在当前选中范围内」支持查找全部。固定版在受控选区只返回两处，并在新结果改变选区后不再扩大到原范围。复用当前 native 范围与只读契约，拒绝失效范围。`
+VALIDATION_STATUS: `精确强门禁合并原运行已完成项与补测，覆盖 37 项注册，36 项通过；唯一失败是已知 Save As。Writer 162 个用例全部通过，Design Lab DPR1 235 项通过、DPR2 专项 17/17、Shared Core 5/5。私有生产替换、范围重选、旧 helper 与 ODT 撤销重做已验证。原聚合 SIGTERM 143 与历史委托警告保留，完整 DPR2 和 native Fcitx NOT RUN。`
+CI_SOURCE: `a84516d31604f6287f7f036ef63e36d873afdc1a`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`f1053c9e74c90765d10f2a2e82ee04665aa14e52`
+最新验证应用 source：`6e80af756aaf8a93e1c9b67870a7acd15be99a0a`
 
-最新验证记录：`.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。
+最新验证记录：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
+对话框拖动验证：`.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。
 非模态正文编辑验证：`.local/classic-search-dialog-h1jvfdnu/exact-2983ec6/verification.json`。
 全字匹配和上一强门禁：`.local/classic-search-dialog-h1jvfdnu/exact-40aa622/fixture-repaired/verification.json`。
 查找对话框导航前一验证：`.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。
@@ -100,11 +101,13 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `f1053c9` 补齐原版标题拖动。真实 Qt 与固定版在同一手势下移动 (150, 110) px，查询保留，
   正文仍可编辑。两档 DPR 验证拖至视口边界、标题 Accessible、窄屏居中和关闭焦点。
   原 Qt 不移动、首版一像素偏差和已贴边时仍向外拖动的失败记录均保留。
-- GUI-first 重新排序后，优先实现能避免跨范围误改的「仅在当前选中范围内」全部替换。
-  真实原版和固定 LOK 都只改选中的首段，未选中的相同词保留。LOK 独立 ODF 检查覆盖撤销、
-  重做和空选区对照，证据 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/verification.json`。
-  选区限定 Find All 会改变选区，仍需自己的范围契约。正则及高级选项继续开放。
-  Qt Quick Save As 预选、原生打印／预览和依赖可靠原生撤销的格式路径继续是较大产品限制，恢复条件见下文。
+- 单段选区限定 Replace All 已验证（`6e80af7`）。受控段落内两处替换、范围外同词保留，保存／撤销／重做由独立 ODT 核验。
+  原生范围改变或切到内容完全相同的另一段会停用已勾选的操作，必须重新选择并确认。只读禁用写入，
+  旧 helper 缺少选区能力时仍可普通替换。首次完整聚合退出 143，保留原日志与隔离进程核对，随后仅补齐未完成组。
+  原 DPR1 Design Lab 的 5 条已知类型 Qt 委托警告与 Save As 原始失败保留；全屏在独立私有 Wayland 注册项通过。
+- 本次 GUI-first 重排优先选择同一可见选项下的 Find All。固定版和只读 LOK 预检均在受控选区命中两处且保持 dirty/history，
+  后续选区改变不会扩大回原段。证据 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-preflight.json`。
+  这项读操作独立于 Qt Quick Save As 预选、原生打印／预览和依赖可靠原生撤销的格式路径。这些产品限制的恢复条件见下文。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
