@@ -948,6 +948,16 @@ Formatting 项启用且未勾选，鼠标可手动显示禁用的字体、字号
 本切片只覆盖 Formatting 显隐；原版标题和只读标尺布局差异仍在。首次原版菜单点击坐标误差留档。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
 
+### Classic Writer 只读窗口标题（2026-11-21）
+
+固定版 Writer 的标题结合文档标题和只读状态。旧 Qt 在底部显示 Read-only Writer，隐藏状态栏时
+显式提示随之消失。`b32810a` 用当前可用文档状态给原生标题增加只读标记。800 px 私有生产实测
+View 隐藏状态栏、Close、从只读状态切到新可写文档，标题正确更新，文件字节不变。
+两档 DPR 的英文／简中分别 **3/3**，Shared Core **5/5**、私有生产 **1/1**。此前合并用例的 Qt
+teardown 警告继续作为失败证据保存。完整 CTest、native Fcitx **NOT RUN**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-title-b32810a/verification.json`。
+[固定版标题来源](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/doc/sfxbasemodel.cxx#L4092-L4100)。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
@@ -3108,7 +3118,13 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 完整注册回归及 native Fcitx 本源 NOT RUN。
 证据：`.local/styles-splitter-content/last-close-ready-work/verification.json`。
 
-范围限桌面 Writer。完整应用启动器、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
+当前覆盖应用级起始页中的 Writer 入口及其文档流。固定版通过独立 StartModule 控制器和菜单提供应用级
+起始页，打开文档后进入 Writer。关闭最后一个 Writer 文档时，框架可在同一外层窗口容器装回 StartModule。
+在实拍中起始页根菜单为 File、Tools、Help；当前 Qt 起始页仍借用 Writer 菜单。
+完整应用启动器、模块入口、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
+[创建 StartModule](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/app/app.cxx#L2619-L2665)、
+[关闭后装回模块](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/source/dispatch/closedispatcher.cxx#L510-L537)、
+[独立菜单](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/uiconfig/startmodule/menubar/menubar.xml)。
 
 #### 800 px 关闭后回起始页（2026-11-21）
 
