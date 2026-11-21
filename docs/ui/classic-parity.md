@@ -900,6 +900,18 @@ Escape 后子菜单仍显示，需点到菜单外，后续单独修正。完整 
 完整 CTest 和 native Fcitx **NOT RUN**。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-escape-1356203/verification.json`。
 
+### Classic 窄窗竖向滚动（2026-11-21）
+
+同一八页 ODT 在固定 Writer 25.8.3.2 的 800 px 私有窗口可以拖动竖向滚动。Qt 原菜单项已存在但禁用。
+`6efd6e3` 让 800 px Classic 正文使用原竖向滚动条。首版挡住侧栏边缘拖动，最终保留 14 px 滚动条
+和本机实际 10 px Drawer 手势区。生产鼠标从首页拖到可见第 7 页，菜单隐藏／恢复时正文宽度 776↔800，
+横向标尺、100% 缩放、焦点归还和文件字节均验证。相同窗口真实拖动右缘仍可打开 Sidebar。
+
+两档 DPR 各 **12/12**、Shared Core **5/5**、私有生产 **1/1**。保留起初的手势失败，以及滚到后续正文页
+时状态栏仍显示第 1 页的独立负证据。官方显示逻辑按可见页范围。完整 CTest 和 native Fcitx **NOT RUN**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
+[Writer 页码状态源码](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx#L1673-L1700)，[Qt Drawer 手势区](https://doc.qt.io/qt-6/qml-qtquick-controls-drawer.html#dragMargin-prop)。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
