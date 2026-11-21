@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `c977ea25d7de73a8d69ca89c262f9e3414c95759`
-REMAINDER_AUDIT_SOURCE: `c977ea25d7de73a8d69ca89c262f9e3414c95759`
+CURRENT_CHECKPOINT_SOURCE: `e3a4fd08203296dcaae86a412b1603db74efa038`
+REMAINDER_AUDIT_SOURCE: `e3a4fd08203296dcaae86a412b1603db74efa038`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 窄屏查找反馈及下一项桌面 Sidebar 交互`
-NEXT_READY: `私有生产窗口在 1280 px 的右边缘拖动会打开模态 Properties drawer，即使桌面 dock 与 rail 已可用。复现边缘手势，检查并隔离响应式 drawer 的激活条件。`
-VALIDATION_STATUS: `Feature gate DPR1 和 DPR2 各 27/27、Shared Core 5/5、同尺寸私有生产窗口复现和修复，以及文档字节不变。当前完整 CTest 与 native Fcitx NOT RUN，前一强门禁 36/37。`
-CI_SOURCE: `082584989830c2c752104e8d5506bfab6a92feea`
+CURRENT_PRODUCT_BATCH: `Classic Sidebar 桌面与窄窗交互`
+NEXT_READY: `生产窄窗口可滑出 Properties，但 View > Sidebar 当前只在有桌面 dock 时启用。用固定 Writer 对照真实菜单与 Ctrl+F5，验证可发现的窄窗开关和焦点。`
+VALIDATION_STATUS: `Feature gate 两档 DPR 各 14/14、Shared Core 5/5、私有生产 3/3，覆盖桌面拖动、窄窗及最大化后真实查找。当前完整 CTest 和 native Fcitx NOT RUN；前一强门禁 36/37。`
+CI_SOURCE: `b4f54fb4a35911358e3e4f035f81c8a320fbfb4d`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`c977ea25d7de73a8d69ca89c262f9e3414c95759`
+最新验证应用 source：`e3a4fd08203296dcaae86a412b1603db74efa038`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/exact-c977ea2/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/exact-e3a4fd0/verification.json`。
+窄窗口查找反馈前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/exact-c977ea2/verification.json`。
 重音查找及替换前一强门禁：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/exact-0348076/verification.json`。
 查找底栏显隐的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
 Word Count 前一强门禁：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
@@ -143,9 +144,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `c977ea2` 让 Find 的既有结果提示保持可见。受控 800×770 Classic 生产窗口中，同一键盘操作仍命中四处，
   结果从窗口外的 x=949 移到工具栏下方 x=8，查询框持续聚焦，ODT 字节不变。两档 DPR 验证 1440、800 与 390 px
   的边界和中文无匹配提示。宽屏在控件旁保留单行结果。
-- 该预检另实际观察到桌面 Classic 的右边缘拖动打开移动端 Properties drawer 并遮住正文。下一项复核这个手势并
-  保持真正窄屏的 drawer 入口。跨工作流高影响限制仍为 Save As 预选、打印／预览和缺少可靠原生撤销的格式，恢复条件
-  见下表。例行 Reviewer 为 **REVIEW_DEFERRED**。
+- `e3a4fd0` 修复桌面右边缘拖动误开 Properties 抽屉。1280 px 的相同手势后正文保持可操作，点击原 rail
+  Properties 仍打开 dock；800 px 抽屉手势仍可用。实际最大化关闭旧抽屉，Ctrl+F 进入查找并选中文本，ODT 字节不变。
+  首次测试顺序提前初始化 Writer、影响旧空壳几何用例的失败保留，原断言仍执行。
+- 窄窗的 View > Sidebar 目前依赖桌面 dock 的可用状态，下一步回放原版和 Qt 的菜单与键盘入口。跨工作流高影响限制
+  仍是 Save As 预选、打印／预览和不可靠的原生撤销，恢复条件见下表。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
@@ -413,7 +416,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `082584989830c2c752104e8d5506bfab6a92feea` |
+| origin/main | `b4f54fb4a35911358e3e4f035f81c8a320fbfb4d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

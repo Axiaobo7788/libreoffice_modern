@@ -844,6 +844,17 @@ Exit 点击邻接失败均保留；后者没有改变 Sidebar 进入 Full Screen
 synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit pixel parity 与 Human/Reviewer
 验收继续 **PARTIAL / REVIEW_PENDING**。
 
+### Classic 桌面 Sidebar 边缘手势（2026-11-21）
+
+私有 1280×820 生产窗口的右边缘拖动原会打开覆盖正文的 Properties 抽屉，同时留下桌面 rail。
+`e3a4fd0` 按现有桌面 sidebar 可用性限制抽屉交互。相同桌面拖动不再遮挡正文，原 rail 按钮仍打开
+固定 Properties 面板；800×770 的原抽屉手势保留。通过装饰栏实际最大化时旧抽屉关闭，Ctrl+F
+聚焦查询框并选中真实文档匹配。三段生产走查的受控 ODT 字节未变。
+
+相关 DPR1/DPR2 各 **14/14**、Shared Core **5/5**。保留原版应用的误触截图和首轮测试顺序的
+失败。完整 CTest 此次 **NOT RUN**，前一跨层强门禁单独留档。精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/exact-e3a4fd0/verification.json`。
+[Qt Quick Controls Drawer](https://doc.qt.io/qt-6/qml-qtquick-controls-drawer.html#interactive-prop)。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
