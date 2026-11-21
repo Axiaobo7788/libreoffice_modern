@@ -66,7 +66,8 @@ int main(int argc, char **argv) {
                               characterStyleError},
                              {"dictionaryAvailable", dictionaryAvailable},
                              {"wholeWordSearchSupported", true},
-                             {"scopedReplaceSupported", true}});
+                             {"scopedReplaceSupported", true},
+                             {"scopedFindAllSupported", true}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
@@ -204,10 +205,11 @@ int main(int argc, char **argv) {
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::literalFindAllResult,
         &app, [&](quint64 e, quint64 ticket, int count, QRectF bounds,
-                  QString error) {
+                  QString error, bool rejectedBeforeSearch) {
           send(lm::Message::LiteralFindAllResult, e,
                {{"ticket", QVariant::fromValue(ticket)}, {"count", count},
-                {"bounds", bounds}, {"error", error}});
+                {"bounds", bounds}, {"error", error},
+                {"rejectedBeforeSearch", rejectedBeforeSearch}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::literalReplaceResult,
         &app, [&](quint64 e, quint64 intent, quint64 matchTicket,
@@ -979,12 +981,33 @@ int main(int argc, char **argv) {
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong(),
                                     data.value("wholeWords").toBool());
                 break;
-              case Message::LiteralFindAll:
+              case Message::LiteralFindAll: {
+                const auto raw = data.value("selectionScope");
+                const auto ticket = data.value("ticket").toULongLong();
+                std::optional<lm::LiteralSearchRange> range;
+                if (data.contains("selectionScope")) {
+                  const auto scope = raw.toMap();
+                  const auto paragraph = scope.value("paragraph");
+                  const auto cursor = scope.value("cursor");
+                  const auto anchor = scope.value("anchor");
+                  const auto caret = scope.value("caret");
+                  if (raw.typeId() != QMetaType::QVariantMap ||
+                      paragraph.typeId() != QMetaType::QString ||
+                      cursor.typeId() != QMetaType::Int || anchor.typeId() != QMetaType::Int ||
+                      caret.typeId() != QMetaType::QRectF) {
+                    send(Message::LiteralFindAllResult, e,
+                         {{"ticket", ticket}, {"count", 0}, {"bounds", QRectF()},
+                          {"error", "Find All rejected an invalid selection scope"}});
+                    break;
+                  }
+                  range = lm::LiteralSearchRange{paragraph.toString(), cursor.toInt(),
+                                                 anchor.toInt(), caret.toRectF()};
+                }
                 worker->findAllLiteral(data.value("text").toString(),
-                    data.value("matchCase").toBool(), e,
-                    data.value("ticket").toULongLong(),
-                    data.value("wholeWords").toBool());
+                    data.value("matchCase").toBool(), e, ticket,
+                    data.value("wholeWords").toBool(), range);
                 break;
+              }
               case Message::LiteralReplace: {
                 const auto wholeWords = data.value("wholeWords");
                 const auto selectionOnly = data.value("selectionOnly");

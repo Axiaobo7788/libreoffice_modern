@@ -8952,8 +8952,9 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
   const auto arguments = literalSearchArguments(text, backward, matchCase, wholeWords);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
-void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
-                                       quint64 epoch, quint64 ticket, bool wholeWords) {
+void LibreOfficeWorker::findAllLiteral(
+    const QString &text, bool matchCase, quint64 epoch, quint64 ticket,
+    bool wholeWords, std::optional<LiteralSearchRange> range) {
   if (!m_document || epoch != m_epoch || !ticket ||
       !validLiteralSearch(text) || m_searchTicket || m_searchBlocked ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
@@ -8961,6 +8962,12 @@ void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
     emit literalFindAllResult(
         epoch, ticket, 0, {},
         "Find All is unavailable for this request or native context");
+    return;
+  }
+  if (range && !literalSearchRangeCurrent(*range, epoch)) {
+    emit literalFindAllResult(epoch, ticket, 0, {},
+                              QStringLiteral("Selection scope verification failed"),
+                              true);
     return;
   }
   m_searchTicket = ticket;
@@ -8974,7 +8981,7 @@ void LibreOfficeWorker::findAllLiteral(const QString &text, bool matchCase,
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext();
-  const auto arguments = literalFindAllArguments(text, matchCase, wholeWords);
+  const auto arguments = literalFindAllArguments(text, matchCase, wholeWords, range.has_value());
   m_document->pClass->postUnoCommand(
       m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
@@ -9016,7 +9023,7 @@ void LibreOfficeWorker::finishLiteralSearch(const QString &error) {
                              reason);
   }
 }
-QString LibreOfficeWorker::literalReplaceContextError(
+QString LibreOfficeWorker::literalSelectionContextError(
     const QString &expected, int cursor, int anchor,
     const QString &expectedSelection, quint64 epoch) const {
   auto *d = m_document.get();
@@ -9028,17 +9035,7 @@ QString LibreOfficeWorker::literalReplaceContextError(
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition))
     return "Literal replacement requires the current native text selection";
-  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
-  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
-                            .object()
-                            .value("success");
-  free(raw);
-  if (readOnly != QJsonValue(false) &&
-      readOnly != QJsonValue(QStringLiteral("false")))
-    return "Literal replacement requires a native document that was not loaded read-only";
-  if (!m_imageViewWritable)
-    return "Literal replacement requires a verified editable view";
-  raw = d->pClass->getA11yFocusedParagraph(d);
+  char *raw = d->pClass->getA11yFocusedParagraph(d);
   const auto context =
       QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object();
   free(raw);
@@ -9065,6 +9062,35 @@ QString LibreOfficeWorker::literalReplaceContextError(
   if (nativeSelection.isEmpty() || nativeSelection != expectedSelection)
     return "The native selection no longer matches the completed Find result";
   return {};
+}
+QString LibreOfficeWorker::literalReplaceContextError(
+    const QString &expected, int cursor, int anchor,
+    const QString &expectedSelection, quint64 epoch) const {
+  const auto error =
+      literalSelectionContextError(expected, cursor, anchor, expectedSelection, epoch);
+  if (!error.isEmpty()) return error;
+  auto *d = m_document.get();
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto readOnly = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                            .object()
+                            .value("success");
+  free(raw);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false")))
+    return "Literal replacement requires a native document that was not loaded read-only";
+  if (!m_imageViewWritable)
+    return "Literal replacement requires a verified editable view";
+  return {};
+}
+bool LibreOfficeWorker::literalSearchRangeCurrent(
+    const LiteralSearchRange &range, quint64 epoch) const {
+  const int start = std::min(range.cursor, range.anchor);
+  const int end = std::max(range.cursor, range.anchor);
+  return range.caret.height() > 0 && range.caret == m_nativeCaret &&
+         start >= 0 && start != end && end <= range.paragraph.size() &&
+         literalSelectionContextError(
+             range.paragraph, range.cursor, range.anchor,
+             range.paragraph.mid(start, end - start), epoch).isEmpty();
 }
 QString LibreOfficeWorker::literalReplaceAllContextError(
     const QString &expected, int cursor, int anchor, quint64 epoch) const {

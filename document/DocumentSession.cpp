@@ -1509,11 +1509,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     }
   });
   connect(m_engine, &LibreOfficeEngine::literalSearchCapabilities, this,
-          [this](quint64 epoch, bool wholeWords, bool scopedReplace) {
+          [this](quint64 epoch, bool wholeWords, bool scopedReplace,
+                 bool scopedFindAll) {
             if (epoch != m_epoch)
               return;
             m_wholeWordSearchEpoch = wholeWords ? epoch : 0;
             m_scopedReplaceEpoch = scopedReplace ? epoch : 0;
+            m_scopedFindAllEpoch = scopedFindAll ? epoch : 0;
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::opened, this,
@@ -2572,7 +2574,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           });
   connect(m_engine, &LibreOfficeEngine::literalFindAllResult, this,
           [this](quint64 epoch, quint64 ticket, int count,
-                 const QRectF &bounds, const QString &error) {
+                 const QRectF &bounds, const QString &error,
+                 bool rejectedBeforeSearch) {
             if (epoch != m_epoch || !ticket || ticket != m_findTicket ||
                 !m_pendingFindAll || m_findBlocked)
               return;
@@ -2589,16 +2592,23 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 : count > 0 && count <= 256 && geometryValid;
             const bool failureShape = !error.isEmpty() && count == 0 &&
                                       bounds.isEmpty();
-            const bool resultValid = error.isEmpty() ? successShape
-                                                     : failureShape;
+            const bool resultValid = error.isEmpty()
+                ? successShape && !rejectedBeforeSearch
+                : failureShape;
+            const bool safeRejection =
+                rejectedBeforeSearch && resultValid && error.size() <= 4096;
             const QString problem = error.size() > 4096 || !resultValid
                 ? QString("Malformed Find All result")
-                : error;
+                : safeRejection ? tr("The selected range changed or cannot be verified")
+                                : error;
             m_findTicket = 0;
             m_pendingFindText.clear();
             m_pendingFindAll = false;
             m_findError = problem;
-            m_findBlocked = !problem.isEmpty();
+            // Without an actual LOK dispatch, no uncorrelated native callbacks
+            // can arrive later. Only a well-formed pre-dispatch rejection can
+            // safely allow another search in this view.
+            m_findBlocked = !problem.isEmpty() && !safeRejection;
             m_findMatchTicket = m_findMatchContextGeneration = 0;
             m_findMatchText.clear();
             m_findMatchSelected.clear();
@@ -5841,6 +5851,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasPageAvailable = pageNavigationAvailable();
             const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
             const bool wasScopedReplaceAvailable = literalScopedReplaceAvailable();
+            const bool wasScopedFindAllAvailable = literalScopedFindAllAvailable();
             const bool wasTableSelectionAvailable = tableSelectionAvailable();
             const bool wasTextToTableAvailable = textToTableAvailable();
             const bool wasTextSortAvailable = textSortAvailable();
@@ -5939,6 +5950,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasPageAvailable != pageNavigationAvailable() ||
                 wasLiteralReplaceAvailable != literalReplaceAvailable() ||
                 wasScopedReplaceAvailable != literalScopedReplaceAvailable() ||
+                wasScopedFindAllAvailable != literalScopedFindAllAvailable() ||
                 wasTableSelectionAvailable != tableSelectionAvailable() ||
                 wasTextToTableAvailable != textToTableAvailable() ||
                 wasTextSortAvailable != textSortAvailable() ||
@@ -10362,14 +10374,21 @@ bool DocumentSession::literalReplaceAllAvailable() const {
       !m_graphicSelectionActive && textContextValid() &&
       (m_contextNoSelection || textSelectionValid());
 }
-bool DocumentSession::literalScopedReplaceAvailable() const {
-  if (!m_scopedReplaceEpoch || m_scopedReplaceEpoch != m_epoch ||
-      !literalReplaceAllAvailable() || !m_nativeTextSelectionActive ||
-      !textSelectionValid() || m_caret.height() <= 0)
+bool DocumentSession::literalSelectionReady() const {
+  if (!m_nativeTextSelectionActive || !textSelectionValid() ||
+      m_caret.height() <= 0)
     return false;
   const auto selected = currentTextSelection();
   return !selected.isEmpty() && selected.size() <= 8192 &&
          selected.toUtf8().size() <= 8192;
+}
+bool DocumentSession::literalScopedReplaceAvailable() const {
+  return m_scopedReplaceEpoch && m_scopedReplaceEpoch == m_epoch &&
+      literalReplaceAllAvailable() && literalSelectionReady();
+}
+bool DocumentSession::literalScopedFindAllAvailable() const {
+  return m_scopedFindAllEpoch && m_scopedFindAllEpoch == m_epoch &&
+      findAvailable() && literalSelectionReady();
 }
 bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch, bool wholeWords) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text) ||
@@ -10397,10 +10416,15 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
   });
   return true;
 }
-bool DocumentSession::findAllLiteral(const QString &text, bool matchCase,
-                                     quint64 expectedEpoch, bool wholeWords) {
+bool DocumentSession::findAllLiteral(
+    const QString &text, bool matchCase, quint64 expectedEpoch, bool wholeWords,
+    bool selectionOnly, quint64 expectedSelectionGeneration, QRectF scopeCaret) {
+  const auto rangeCurrent = [&] {
+    return expectedSelectionGeneration == m_textContextGeneration && scopeCaret == m_caret;
+  };
   if (expectedEpoch != m_epoch || !findAvailable() ||
-      !validLiteralSearch(text) || (wholeWords && !wholeWordSearchSupported())) {
+      !validLiteralSearch(text) || (wholeWords && !wholeWordSearchSupported()) ||
+      (selectionOnly && (!literalScopedFindAllAvailable() || !rangeCurrent()))) {
     m_findError =
         "Find All requires a current text document and a bounded nonempty literal query";
     emit changed();
@@ -10408,7 +10432,13 @@ bool DocumentSession::findAllLiteral(const QString &text, bool matchCase,
   }
   // Find All changes only the native multi-selection. It must not create an
   // edit intent or preserve a single-match identity for Replace Current.
+  std::optional<LiteralSearchRange> range;
+  if (selectionOnly)
+    range = LiteralSearchRange{m_contextText, m_contextCursor, m_contextAnchor, scopeCaret};
   invalidateBookmarkNavigationSelection();
+  if (selectionOnly && (expectedEpoch != m_epoch ||
+                        !literalScopedFindAllAvailable() || !rangeCurrent()))
+    return false;
   const auto epoch = m_epoch, ticket = ++m_nextFindTicket;
   m_findTicket = ticket;
   m_pendingFindText = text;
@@ -10424,10 +10454,18 @@ bool DocumentSession::findAllLiteral(const QString &text, bool matchCase,
   m_findError.clear();
   emit changed();
   if (epoch != m_epoch || m_findTicket != ticket || !m_ready) return false;
+  if (selectionOnly && (!rangeCurrent() || !literalSelectionReady())) {
+    m_findTicket = 0;
+    m_pendingFindText.clear();
+    m_pendingFindAll = false;
+    m_findError = tr("The selected range changed or cannot be verified");
+    emit changed();
+    return false;
+  }
   m_findDeadline->start(15000);
   QMetaObject::invokeMethod(
-      m_engine, [this, text, matchCase, epoch, ticket, wholeWords] {
-        m_engine->findAllLiteral(text, matchCase, epoch, ticket, wholeWords);
+      m_engine, [this, text, matchCase, epoch, ticket, wholeWords, range] {
+        m_engine->findAllLiteral(text, matchCase, epoch, ticket, wholeWords, range);
       });
   return true;
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "LiteralSearch.h"
 #include "PdfPageRange.h"
 #include "RuntimeConfig.h"
 #include "TileTypes.h"
@@ -152,7 +153,8 @@ public:
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords = false);
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
-                      quint64 ticket, bool wholeWords = false);
+                      quint64 ticket, bool wholeWords = false,
+                      std::optional<LiteralSearchRange> range = std::nullopt);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,
@@ -541,7 +543,8 @@ signals:
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
-                            QRectF bounds, QString error);
+                            QRectF bounds, QString error,
+                            bool rejectedBeforeSearch = false);
   void literalReplaceResult(quint64 epoch, quint64 intent,
                             quint64 matchTicket, bool replaced, bool foundNext,
                             QString selected, QRectF rectangle, QString error);
@@ -566,6 +569,10 @@ private:
        m_searchBlocked = false;
   QTimer *m_searchDeadline = nullptr;
   void finishLiteralReplace(const QString &error = {});
+  QString literalSelectionContextError(const QString &expected, int cursor,
+                                       int anchor, const QString &expectedSelection,
+                                       quint64 epoch) const;
+  bool literalSearchRangeCurrent(const LiteralSearchRange &range, quint64 epoch) const;
   QString literalReplaceContextError(const QString &expected, int cursor,
                                      int anchor,
                                      const QString &expectedSelection,

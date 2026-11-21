@@ -1332,6 +1332,12 @@ private slots:
       QCOMPARE(flags.value("type").toString(), QString("long"));
       QCOMPARE(flags.value("value").toInt(), 0x10);
     }
+    const auto scopedFindAll = QJsonDocument::fromJson(
+        lm::literalFindAllArguments("target", true, true, true)).object();
+    QCOMPARE(scopedFindAll.value("SearchItem.SearchFlags").toObject(),
+             (QJsonObject{{"type", "long"}, {"value", 0x1810}}));
+    QVERIFY(lm::literalSearchArgumentsForCommand("target", false, true, 0,
+                                                 false, true).isEmpty());
     const auto scopedArgs = QJsonDocument::fromJson(
         lm::literalReplaceAllArguments("target", "CHANGED", true, true, true))
                                 .object();
@@ -1430,7 +1436,7 @@ private slots:
     QTest::qWait(30);
     QVERIFY(session->findPending() && results.isEmpty());
     emit session->m_engine->literalFindAllResult(
-        epoch, ticket, 3, QRectF(), {});
+        epoch, ticket, 3, QRectF(), {}, true);
     QTRY_COMPARE(results.size(), 1);
     QVERIFY(results.last()[4].toString().contains("Malformed"));
     QVERIFY(!session->findAvailable() && !session->findPending() &&

@@ -2931,6 +2931,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::LibreOfficeEngine</name>
     <message>
+        <source>The active helper does not support finding all matches in a selection</source>
+        <translation>当前辅助进程不支持在选区内查找全部匹配项</translation>
+    </message>
+    <message>
         <source>The active helper does not support replacement in a selection</source>
         <translation>当前辅助进程不支持在选区内替换</translation>
     </message>
@@ -2953,20 +2957,20 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmReplaceDialog</name>
     <message>
+        <source>Limits supported actions to the selected text.</source>
+        <translation>将支持的操作限制在选中的文本内。</translation>
+    </message>
+    <message>
+        <source>Actions are limited to the selected text.</source>
+        <translation>操作仅作用于选中的文本。</translation>
+    </message>
+    <message>
         <source>Other options</source>
         <translation>其它选项</translation>
     </message>
     <message>
         <source>Current selection only</source>
         <translation>仅在当前选中范围内</translation>
-    </message>
-    <message>
-        <source>Applies to Replace All for the selected text.</source>
-        <translation>将全部替换限制在选中的文本内。</translation>
-    </message>
-    <message>
-        <source>Replace All is limited to the selected text.</source>
-        <translation>全部替换仅作用于选中的文本。</translation>
     </message>
     <message>
         <source>Select text again and turn Current selection only off and on.</source>
@@ -5086,6 +5090,10 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>lm::DocumentSession</name>
+    <message>
+        <source>The selected range changed or cannot be verified</source>
+        <translation>所选范围已经改变或无法核实</translation>
+    </message>
     <message>
         <source>Place the text cursor in the body of a writable document before pasting an image.</source>
         <translation>粘贴图片前，请将文本光标移到可写文档的正文中。</translation>

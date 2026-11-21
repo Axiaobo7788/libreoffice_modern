@@ -8885,6 +8885,53 @@ private slots:
     }
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
   }
+  void classicFindAllInReadonlySelection() {
+    configure(0, 1, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto target = temporary.path() + "/Scoped readonly Find All.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("readonly scoped search.odt");
+    QVERIFY(QFile::copy(fixture, target));
+    auto cleanup = qScopeGuard([&] {
+      session->close();
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->readOnly());
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_End, Qt::ShiftModifier);
+    QTRY_VERIFY(session->literalScopedFindAllAvailable());
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *query = findItem("replaceFindText");
+    auto *options = findItem("replaceOtherOptions");
+    auto *scope = findItem("replaceSelectionOnly");
+    auto *findAll = findItem("replaceFindAll");
+    auto *replaceAll = findItem("replaceAllReference");
+    auto *result = findItem("replaceResultLabel");
+    QVERIFY(query && options && scope && findAll && replaceAll && result);
+    QTRY_VERIFY(query->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("target");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    pressRenderedButton(options);
+    QTRY_VERIFY(scope->isVisible() && scope->isEnabled());
+    pressRenderedButton(scope);
+    QTRY_VERIFY(scope->property("checked").toBool() && findAll->isEnabled());
+    QVERIFY(!replaceAll->isEnabled());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(result->property("text").toString(),
+                              QString("2 matches selected"), 15000);
+    QVERIFY(scope->property("checked").toBool() &&
+            !replaceAll->isEnabled() && !session->dirty());
+    QTRY_VERIFY(!findAll->isEnabled());
+    capture("classic-scoped-find-all-readonly");
+  }
   void classicReplaceAllInCurrentSelection() {
     configure(0, 1, false, false, "zh");
     window->resize(1280, 800);

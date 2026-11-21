@@ -1,5 +1,6 @@
 #pragma once
 #include "EngineProtocol.h"
+#include "LiteralSearch.h"
 #include "PdfPageRange.h"
 #include "RuntimeConfig.h"
 #include "TileTypes.h"
@@ -155,7 +156,8 @@ public:
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords = false);
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
-                      quint64 ticket, bool wholeWords = false);
+                      quint64 ticket, bool wholeWords = false,
+                      std::optional<LiteralSearchRange> range = std::nullopt);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,
@@ -305,7 +307,8 @@ signals:
               QString styleCatalogueError, QStringList characterStyles,
               QString characterStyleCatalogueError,
               bool dictionaryAvailable);
-  void literalSearchCapabilities(quint64 epoch, bool wholeWords, bool scopedReplace);
+  void literalSearchCapabilities(quint64 epoch, bool wholeWords,
+                                 bool scopedReplace, bool scopedFindAll);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -550,7 +553,8 @@ signals:
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
-                            QRectF bounds, QString error);
+                            QRectF bounds, QString error,
+                            bool rejectedBeforeSearch = false);
   void literalReplaceResult(quint64 epoch, quint64 intent,
                             quint64 matchTicket, bool replaced, bool foundNext,
                             QString selected, QRectF rectangle, QString error);
@@ -569,6 +573,7 @@ private:
   quint64 m_epoch = 0;
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
+  quint64 m_scopedFindAllEpoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;
   bool m_shutdownInProgress = false;
   std::unique_ptr<QTemporaryDir> m_profile;

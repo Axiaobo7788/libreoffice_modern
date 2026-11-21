@@ -45,6 +45,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool literalReplaceAvailable READ literalReplaceAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplaceAllAvailable READ literalReplaceAllAvailable NOTIFY changed)
   Q_PROPERTY(bool literalScopedReplaceAvailable READ literalScopedReplaceAvailable NOTIFY changed)
+  Q_PROPERTY(bool literalScopedFindAllAvailable READ literalScopedFindAllAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplacePending READ literalReplacePending NOTIFY changed)
   Q_PROPERTY(QString literalReplaceError READ literalReplaceError NOTIFY changed)
   Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
@@ -354,6 +355,7 @@ public:
   bool literalReplaceAvailable() const;
   bool literalReplaceAllAvailable() const;
   bool literalScopedReplaceAvailable() const;
+  bool literalScopedFindAllAvailable() const;
   QString literalReplaceError() const { return m_literalReplaceError; }
   bool textMutationContextAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
@@ -848,7 +850,10 @@ public:
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch, bool wholeWords = false);
   Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
-                                  quint64 expectedEpoch, bool wholeWords = false);
+                                  quint64 expectedEpoch, bool wholeWords = false,
+                                  bool selectionOnly = false,
+                                  quint64 expectedSelectionGeneration = 0,
+                                  QRectF scopeCaret = {});
   Q_INVOKABLE bool replaceCurrentLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedFindMatchTicket,
@@ -1713,6 +1718,7 @@ private:
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
+  quint64 m_scopedFindAllEpoch = 0;
   QString m_pendingFindText;
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
   bool m_pendingFindWholeWords = false;
@@ -1920,6 +1926,7 @@ private:
   void finishFontSizeStep(bool applied, const QString &error,
                           bool requireRecovery = false);
   QString currentTextSelection() const;
+  bool literalSelectionReady() const;
   QString localizedFormatPaintbrushError(const QString &message) const;
   QString localizedImageResizeError(const QString &message) const;
   QString localizedSortError(const QString &message) const;

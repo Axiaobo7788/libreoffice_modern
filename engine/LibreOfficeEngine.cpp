@@ -622,6 +622,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
+  m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -642,6 +643,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
+  m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -662,6 +664,7 @@ void LibreOfficeEngine::close(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
+  m_scopedFindAllEpoch = 0;
   m_openPending = false;
   if (m_process && m_process->state() != QProcess::NotRunning)
     send(Message::Close);
@@ -1180,8 +1183,9 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool mat
   send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
                                {"ticket", QVariant::fromValue(ticket)}});
 }
-void LibreOfficeEngine::findAllLiteral(const QString &text, bool matchCase,
-                                       quint64 epoch, quint64 ticket, bool wholeWords) {
+void LibreOfficeEngine::findAllLiteral(
+    const QString &text, bool matchCase, quint64 epoch, quint64 ticket,
+    bool wholeWords, std::optional<LiteralSearchRange> range) {
   if (epoch != m_epoch) {
     emit literalFindAllResult(epoch, ticket, 0, {},
                               "The document changed before Find All");
@@ -1192,9 +1196,19 @@ void LibreOfficeEngine::findAllLiteral(const QString &text, bool matchCase,
                               tr("The active helper does not support whole-word search"));
     return;
   }
-  send(Message::LiteralFindAll,
-       {{"text", text}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
-        {"ticket", QVariant::fromValue(ticket)}});
+  if (range && (!m_scopedFindAllEpoch || m_scopedFindAllEpoch != epoch)) {
+    emit literalFindAllResult(epoch, ticket, 0, {},
+                              tr("The active helper does not support finding all matches in a selection"));
+    return;
+  }
+  QVariantMap payload{{"text", text}, {"matchCase", matchCase},
+                      {"wholeWords", wholeWords}, {"ticket", QVariant::fromValue(ticket)}};
+  if (range) {
+    payload["selectionScope"] = QVariantMap{
+        {"paragraph", range->paragraph}, {"cursor", range->cursor},
+        {"anchor", range->anchor}, {"caret", range->caret}};
+  }
+  send(Message::LiteralFindAll, payload);
 }
 void LibreOfficeEngine::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
@@ -2176,13 +2190,17 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     const bool scopedReplaceSupported =
         p.value("scopedReplaceSupported").typeId() == QMetaType::Bool &&
         p.value("scopedReplaceSupported").toBool();
+    const auto findAllCapability = p.value("scopedFindAllSupported");
+    const bool scopedFindAllSupported =
+        findAllCapability.typeId() == QMetaType::Bool && findAllCapability.toBool();
     if (epoch == m_epoch) {
       m_openPending = false;
       m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
       m_scopedReplaceEpoch = scopedReplaceSupported ? epoch : 0;
+      m_scopedFindAllEpoch = scopedFindAllSupported ? epoch : 0;
     }
     emit literalSearchCapabilities(epoch, wholeWordSearchSupported,
-                                   scopedReplaceSupported);
+                                   scopedReplaceSupported, scopedFindAllSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),
@@ -2264,12 +2282,15 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit literalSearchResult(epoch, p.value("ticket").toULongLong(), p.value("found").toBool(),
          p.value("selected").toString(), p.value("rectangle").toRectF(), p.value("error").toString());
     break;
-  case Message::LiteralFindAllResult:
+  case Message::LiteralFindAllResult: {
+    const auto rejection = p.value("rejectedBeforeSearch");
     emit literalFindAllResult(epoch, p.value("ticket").toULongLong(),
                               p.value("count").toInt(),
                               p.value("bounds").toRectF(),
-                              p.value("error").toString());
+                              p.value("error").toString(),
+                              rejection.typeId() == QMetaType::Bool && rejection.toBool());
     break;
+  }
   case Message::LiteralReplaceResult:
     emit literalReplaceResult(
         epoch, p.value("intent").toULongLong(),

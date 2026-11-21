@@ -1002,6 +1002,53 @@ private slots:
     QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readonlyFile.readAll(), readonlyBytes);
   }
+  void literalFindAllInCurrentSelection_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable") << false;
+    QTest::newRow("readonly") << true;
+  }
+  void literalFindAllInCurrentSelection() {
+    QFETCH(bool, readonly);
+    open(readonly ? "readonly scoped search.odt" : "scoped search.odt",
+         QString::fromLatin1(QTest::currentDataTag()));
+    QFile file(owned);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto before = file.readAll();
+    file.close();
+    QCOMPARE(session->readOnly(), readonly);
+    QTRY_VERIFY(session->findAvailable());
+    QVERIFY(!session->literalScopedFindAllAvailable());
+    key(1028 | 0x2000);
+    key(1029 | 0x1000);
+    QTRY_VERIFY(session->literalScopedFindAllAvailable());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const auto caret = session->caret();
+    QSignalSpy results(session.get(), &lm::DocumentSession::findAllFinished);
+    QVERIFY(!session->findAllLiteral("target", true, epoch, false, true,
+                                     generation + 1, caret));
+    QVERIFY(!session->findAllLiteral("target", true, epoch, false, true,
+                                     generation, caret.translated(0, 1)));
+    QVERIFY(!session->findPending() && !session->dirty());
+    QVERIFY(session->findAllLiteral("target", true, epoch, false, true,
+                                    generation, caret));
+    QTRY_COMPARE_WITH_TIMEOUT(results.size(), 1, 10000);
+    QCOMPARE(results.last()[0].toULongLong(), epoch);
+    QCOMPARE(results.last()[2].toInt(), 2);
+    QVERIFY(!results.last()[3].toRectF().isEmpty());
+    QVERIFY2(results.last()[4].toString().isEmpty(),
+             qPrintable(results.last()[4].toString()));
+    barrier();
+    QCOMPARE(session->findMatchTicket(), quint64(0));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+    QVERIFY(!session->findAllLiteral("Scope", true, epoch, false, true,
+                                     generation, caret));
+    QVERIFY(!session->findPending());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), before);
+  }
   void literalReplaceWorkflow() {
     open("search validation.odt");
     key(1028 | 0x2000);
@@ -1427,9 +1474,19 @@ private slots:
     QCOMPARE(results.last()[1].toULongLong(),quint64(12));QVERIFY(results.last()[2].toBool() && results.last()[5].toString().isEmpty());
     native.findAllLiteral("alpha",false,76,20);QTRY_COMPARE(allResults.size(),1);QVERIFY(!allResults.last()[4].toString().isEmpty());
     native.findAllLiteral(QString(1025,'x'),false,77,21);QTRY_COMPARE(allResults.size(),2);QVERIFY(!allResults.last()[4].toString().isEmpty());
-    native.findAllLiteral("alpha",false,77,22);QTRY_COMPARE_WITH_TIMEOUT(allResults.size(),3,10000);
-    QCOMPARE(allResults.last()[1].toULongLong(),quint64(22));QCOMPARE(allResults.last()[2].toInt(),3);
+    native.findAllLiteral("alpha", false, 77, 22, false,
+                          lm::LiteralSearchRange{"Alpha", 5, 0, QRectF(1, 1, 1, 1)});
+    QTRY_COMPARE(allResults.size(), 3);
+    QCOMPARE(allResults.last()[1].toULongLong(), quint64(22));
+    QCOMPARE(allResults.last()[2].toInt(), 0);
+    QVERIFY(!allResults.last()[4].toString().isEmpty());
+    QVERIFY(allResults.last()[5].toBool());
+    native.findAllLiteral("alpha", false, 77, 23);
+    QTRY_COMPARE_WITH_TIMEOUT(allResults.size(), 4, 10000);
+    QCOMPARE(allResults.last()[1].toULongLong(), quint64(23));
+    QCOMPARE(allResults.last()[2].toInt(), 3);
     QVERIFY(!allResults.last()[3].toRectF().isEmpty() && allResults.last()[4].toString().isEmpty());
+    QVERIFY(!allResults.last()[5].toBool());
     native.shutdown();QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(),1,5000);QVERIFY(shutdown.last()[0].toBool());
   }
   void literalFindLifecycle() {

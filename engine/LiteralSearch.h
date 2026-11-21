@@ -6,6 +6,12 @@
 #include <QString>
 #include <limits>
 namespace lm {
+struct LiteralSearchRange {
+  QString paragraph;
+  int cursor = -1;
+  int anchor = -1;
+  QRectF caret;
+};
 struct LiteralFindAllSelection {
   int count = 0;
   QRectF bounds;
@@ -29,8 +35,10 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    bool backward,
                                                    bool matchCase,
                                                    int command,
-                                                   bool wholeWords) {
-  if (!validLiteralSearch(text) || (command != 0 && command != 1)) return {};
+                                                   bool wholeWords,
+                                                   bool selectionOnly = false) {
+  if (!validLiteralSearch(text) || (command != 0 && command != 1) ||
+      (selectionOnly && command != 1)) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
     args[name] = QJsonObject{{"type", type}, {"value", value}};
@@ -38,8 +46,10 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
   property("SearchItem.SearchString", "string", text);
   property("SearchItem.CellType", "short", 1);
   property("SearchItem.Backward", "boolean", backward);
-  // LibreOffice 25.8 SearchFlags.idl: NORM_WORD_ONLY.
-  property("SearchItem.SearchFlags", "long", wholeWords ? 0x10 : 0);
+  // LibreOffice 25.8 SearchFlags.idl: NORM_WORD_ONLY. SvxSearchItem
+  // SetSelectionFlag sets REG_NOT_BEGINOFLINE | REG_NOT_ENDOFLINE.
+  property("SearchItem.SearchFlags", "long",
+           (wholeWords ? 0x10 : 0) | (selectionOnly ? 0x1800 : 0));
   property("SearchItem.TransliterateFlags", "long", (matchCase ? 0 : 0x100) | 0x40000000);
   property("SearchItem.Command", "short", command);
   property("SearchItem.AlgorithmType", "short", 0);
@@ -56,11 +66,11 @@ inline QByteArray literalSearchArguments(const QString &text, bool backward,
 }
 inline QByteArray literalFindAllArguments(const QString &text,
                                           bool matchCase,
-                                          bool wholeWords = false) {
-  // Writer 25.8 SvxSearchCmd::FIND_ALL is command 1. Find All always searches
-  // the complete document and therefore has no backward variant.
+                                          bool wholeWords = false,
+                                          bool selectionOnly = false) {
+  // Writer 25.8 SvxSearchCmd::FIND_ALL is command 1; it has no backward variant.
   return literalSearchArgumentsForCommand(text, false, matchCase, 1,
-                                          wholeWords);
+                                          wholeWords, selectionOnly);
 }
 inline QByteArray literalReplacementArguments(const QString &text,
                                               const QString &replacement,

@@ -73,18 +73,22 @@ LmDialog {
 
     readonly property bool contextCurrent: requestEpoch === documentSession.documentEpoch
                                                 && documentSession.ready
-    readonly property bool scopeCurrent: documentSession.literalScopedReplaceAvailable
+    readonly property bool scopeAvailable: documentSession.literalScopedReplaceAvailable
+                                           || documentSession.literalScopedFindAllAvailable
+    readonly property bool scopeCurrent: scopeAvailable
                                          && selectionScopeGeneration === documentSession.textContextGeneration
                                          && selectionScopeCaret.x === documentSession.caret.x
                                          && selectionScopeCaret.y === documentSession.caret.y
                                          && selectionScopeCaret.width === documentSession.caret.width
                                          && selectionScopeCaret.height === documentSession.caret.height
-    readonly property bool findReady: contextCurrent && !pendingFindTicket
+    readonly property bool findRequestReady: contextCurrent && !pendingFindTicket
                                       && !pendingReplaceMatchTicket
                                       && !pendingReplaceAll
-                                      && !selectionOnly.checked
                                       && documentSession.findAvailable
                                       && findText.text.length > 0
+    readonly property bool findReady: findRequestReady && !selectionOnly.checked
+    readonly property bool findAllReady: findRequestReady && (!selectionOnly.checked ||
+        (scopeCurrent && documentSession.literalScopedFindAllAvailable))
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
@@ -99,7 +103,8 @@ LmDialog {
                                             && !pendingReplaceMatchTicket
                                             && !pendingReplaceAll
                                             && documentSession.literalReplaceAllAvailable
-                                            && (!selectionOnly.checked || scopeCurrent)
+                                            && (!selectionOnly.checked || (scopeCurrent
+                                                && documentSession.literalScopedReplaceAvailable))
                                             && findText.text.length > 0
                                             && (!matchCase.checked
                                                 || replacementText.text !== findText.text)
@@ -142,19 +147,22 @@ LmDialog {
     }
 
     function runFind(backward, all) {
-        if (!findReady) return
+        if (all ? !findAllReady : !findReady) return
         const query = findText.text
         const sensitive = matchCase.checked
         const wordsOnly = wholeWords.checked
         clearCompletedMatch()
         const accepted = all
-            ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly)
+            ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly,
+                selectionOnly.checked, selectionScopeGeneration, selectionScopeCaret)
             : documentSession.findLiteral(query, backward, sensitive, requestEpoch, wordsOnly)
         if (accepted) {
             pendingFindTicket = documentSession.findTicket
             lastFindQuery = query
             lastFindMatchCase = sensitive
             lastFindWholeWords = wordsOnly
+        } else if (all && selectionOnly.checked) {
+            resultText = documentSession.findError
         }
     }
 
@@ -352,7 +360,7 @@ LmDialog {
             wrapMode: Text.WordWrap
             text: documentSession.literalReplaceError || root.resultText ||
                   (selectionOnly.checked && !root.pendingReplaceAll
-                   ? (root.scopeCurrent ? qsTr("Replace All is limited to the selected text.")
+                   ? (root.scopeCurrent ? qsTr("Actions are limited to the selected text.")
                                         : qsTr("Select text again and turn Current selection only off and on."))
                    : "")
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
@@ -364,7 +372,7 @@ LmDialog {
             LmButton {
                 objectName: "replaceFindAll"
                 text: qsTr("Find All")
-                enabled: root.findReady
+                enabled: root.findAllReady
                 Keys.onReturnPressed: event => {
                     if (!event.isAutoRepeat && enabled) click()
                 }
@@ -440,9 +448,9 @@ LmDialog {
             text: qsTr("Current selection only")
             enabled: root.contextCurrent && !root.pendingFindTicket &&
                      !root.pendingReplaceMatchTicket && !root.pendingReplaceAll &&
-                     (checked || documentSession.literalScopedReplaceAvailable)
+                     (checked || root.scopeAvailable)
             Accessible.name: text
-            Accessible.description: qsTr("Applies to Replace All for the selected text.")
+            Accessible.description: qsTr("Limits supported actions to the selected text.")
             onToggled: {
                 root.selectionScopeGeneration = checked
                     ? documentSession.textContextGeneration : -1
