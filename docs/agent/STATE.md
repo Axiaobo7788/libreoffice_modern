@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
-REMAINDER_AUDIT_SOURCE: `6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
+CURRENT_CHECKPOINT_SOURCE: `773e905fc024c785a49d402ea1ea1fe1c02d45cb`
+REMAINDER_AUDIT_SOURCE: `773e905fc024c785a49d402ea1ea1fe1c02d45cb`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 文件入口和窄窗起始页`
-NEXT_READY: `从实际起始页对照固定 Writer 的单项最近记录移除。GTK3 已确认有最近项但未采到移除按钮；已签名的 25.8.3.2 KF6 reference 是接下来的证据路径。只有证实入口和行为才实现；否则返回可见工作流队列。`
-VALIDATION_STATUS: `800 px Start Center 专项 DPR1/DPR2 各 3/3、Shared Core 5/5、私有生产 1/1，五条相邻文件用例 DPR1 各 3/3。应用 6b7714e，测试 2501dea。旧组合 teardown 在基线也失败，继续保留并单独 REVIEW_PENDING。完整 CTest 与 native Fcitx NOT RUN。`
-CI_SOURCE: `083aed8739eb82bb1aa3de667086aa9f9d401164`
+CURRENT_PRODUCT_BATCH: `Classic 文件入口与最近记录管理`
+NEXT_READY: `同机固定 Writer 在原生标题标记只读。Qt 目前只在底部提示；实测 View > Status Bar 隐藏后是否仍有可察觉的只读身份，再补有界的标题标记及只读／可写切换验证。`
+VALIDATION_STATUS: `最近记录移除 DPR1/DPR2 各 3/3、模型 6/6、Shared Core 5/5、私有生产 2/2，文件菜单和相邻起始页 DPR2 通过。相邻起始页 DPR1 的断言通过但 teardown 复现旧警告，FAIL / REVIEW_PENDING。完整 CTest 和 native Fcitx NOT RUN。`
+CI_SOURCE: `6616fcdb60ef829665023a94b5629c9035b2a267`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
+最新验证应用 source：`773e905fc024c785a49d402ea1ea1fe1c02d45cb`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
+800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
 窄窗折叠侧栏前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
 窄窗 Styles 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
@@ -182,8 +183,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `6b7714e` 让 800 px 正式 Classic 在 Ctrl+W 后回到已有起始页。真实生产走查覆盖打开并取消选择器、
   鼠标重开只读最近文件、再次关闭并新建空白 Writer。可访问名称、键盘焦点、只读和 ODT 字节不变已验证。
   旧组合退出的 Qt 创建警告在远端基线使用相同诊断测试程序复现；两次无效的通用收尾变更已撤回。
+- `7f0fbf5` 接入起始页单项最近记录移除，签名的固定 KF6 生产鼠标证实原行为只改历史。Qt 真窗口
+  移除后重启未恢复条目，原始 ODT 字节一致。模型验证同名不同路径、失踪项、失败写入原子性和持久化。
+  `773e905` 修复删除末项时 Tab 焦点交接，两档无该警告。旧相邻 fixture 的 DPR1 退出 warning 留档，
+  精确生产的打开、取消、最近文件重开和新建回归另行通过。
 - 可见页诊断已用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和 dirty 保持。
-  页码仍 PARKED，待获得可信的可见页范围。起始页的单项最近记录管理仍待原版实际控件取证。
+  页码仍 PARKED，待获得可信的可见页范围。下一项验证状态栏隐藏时的只读身份提示。
   跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 

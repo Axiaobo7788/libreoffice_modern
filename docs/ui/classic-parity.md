@@ -4142,6 +4142,19 @@ workflow 覆盖；source `297f3ed` 使有内容和空列表子菜单按条目收
 该 v1 不同步 LibreOffice 或云端 recent lists，不追踪已移动文件的新身份，也不把私人绝对路径发布到
 evidence。`.uno:RecentFileList` raw dispatch 不是 application history 的权威来源。
 
+#### 从起始页移除一个最近项（2026-11-21）
+
+签名归档的 LibreOffice 25.8.3.2 KF6 在鼠标停留历史卡片时显示右上角叉号。实际点击后卡片消失，
+文件仍在且字节一致。旧 Qt 的现有列表没有该动作。`7f0fbf5` 在悬停和列表焦点时显示本行移除操作；
+键盘 Delete 操作选中行。使用已保存的本地 URL 身份修改独立历史，重启后保留结果。模型验证同名不同路径、
+未找到／失踪条目与失败写入，其他记录及文件不变。按钮中英文无障碍名称使用 Qt 目录。
+
+最终 source `773e905` 验证末项移除时焦点回 Open File，原 Tab 切换警告留档。DPR1/DPR2
+专项各 **3/3**、模型 **6/6**、Shared Core **5/5**、私有生产 **2/2**。
+相邻原起始页 DPR1 断言通过，旧 teardown warning 在退出时再次出现，该跑次保持 **FAIL / REVIEW_PENDING**。
+DPR2 及单独生产打开、取消、重开和新建通过。完整 CTest 与 native Fcitx **NOT RUN**。
+原缩略图、置顶和完整起始页视觉仍 **PARTIAL**。精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
+
 ### Insert > More Breaks > Line Break — bounded v1（2026-10-19）
 
 官方 `libreoffice-25.8.3.2` 的 Writer menu/command/accelerator 资源将该入口定义为
