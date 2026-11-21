@@ -57,8 +57,11 @@ LmApplicationWindow {
     readonly property bool classicDocumentViewport: classicDesktopSurface
         || (layoutMode === 0 && width >= 800 && !designMode && !scaleMode
             && documentSession.ready)
-    readonly property bool writerStartPanelVisible: classicDesktopPresentation
-        && !classicFullScreen && documentSession.lifecycle === DocumentSession.Ready
+    // The Start Center remains usable at the measured narrow Classic width,
+    // independently of which desktop presentation or Sidebar layout is active.
+    readonly property bool writerStartPanelVisible: layoutMode === 0 && width >= 800
+        && !designMode && !scaleMode && LmTheme.skin === 0 && !classicFullScreen
+        && documentSession.lifecycle === DocumentSession.Ready
         && !documentSession.ready && !documentSession.title.length && !documentSession.error.length
     function moveClassicPaneFocus(step) {
         // Writer's desktop cycle follows the visible toolbars and Sidebar.

@@ -6774,6 +6774,80 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
   }
+  void classicNarrowStartCenterWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    QVERIFY(recentDocuments->clear());
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Narrow start readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly style update.odt"), source));
+    QFile file(source);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto original = file.readAll();
+    file.close();
+    auto *picker = window->findChild<QObject *>("openDocumentDialog");
+    auto *document = findItem("documentView");
+    auto *standard = findItem("classicStandardToolbar");
+    QVERIFY(picker && document && standard);
+    const auto cleanup = qScopeGuard([&] {
+      if (picker->property("visible").toBool())
+        QMetaObject::invokeMethod(picker, "close");
+      session->close(true);
+      recentDocuments->clear();
+      window->setProperty("developmentToolsVisible", true);
+      window->resize(1280, 800);
+    });
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(standard->isVisible() && document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    auto *open = findItem("startWriterOpenFile");
+    auto *create = findItem("startWriterNewDocument");
+    auto *recent = findItem("startWriterRecentList");
+    QVERIFY(open && create && recent);
+    QTRY_VERIFY(open->isVisible() && open->hasActiveFocus());
+    QVERIFY(create->isVisible() && recent->isVisible() && !standard->isVisible());
+    auto *openAccessible = QAccessible::queryAccessibleInterface(open);
+    auto *recentAccessible = QAccessible::queryAccessibleInterface(recent);
+    QVERIFY(openAccessible && recentAccessible);
+    QCOMPARE(openAccessible->text(QAccessible::Name), QString("Open File"));
+    QCOMPARE(recentAccessible->text(QAccessible::Name), QString("Recent Documents"));
+    QTRY_COMPARE(recent->property("count").toInt(), 1);
+    capture("classic-narrow-start-center-readonly-closed");
+
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(picker->property("visible").toBool());
+    QMetaObject::invokeMethod(picker, "close");
+    QTRY_VERIFY(!picker->property("visible").toBool() && recent->isVisible());
+    recent->forceActiveFocus();
+    QTRY_VERIFY(recent->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
+                !recent->isVisible());
+    QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(source));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(create->isVisible() && open->hasActiveFocus());
+    pressRenderedButton(create);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->readOnly(), 20000);
+    QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
+                !open->isVisible());
+    QCOMPARE(session->title(), QString("Untitled 1"));
+    QVERIFY(!session->dirty() && session->documentUrl().isEmpty());
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original);
+    capture("classic-narrow-start-center-new-writer");
+  }
   void classicPasteUnformattedWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);
