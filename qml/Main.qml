@@ -80,8 +80,12 @@ LmApplicationWindow {
             }
             if (next === sidebarPane) {
                 if (sidebarRail.visible) {
-                    root.inspectorOpen = true
-                    Qt.callLater(desktopSidebar.focusHeader)
+                    if (root.classicNarrowSidebarRail) {
+                        root.openNarrowSidebarDeck(drawerSidebar.deck)
+                    } else {
+                        root.inspectorOpen = true
+                        Qt.callLater(desktopSidebar.focusHeader)
+                    }
                     return
                 }
             } else if (classicChrome.focusToolbarBand(next - 1)) {
@@ -103,8 +107,16 @@ LmApplicationWindow {
         useApplicationMenuFont: !root.designMode && LmTheme.skin === 0
     }
     readonly property bool desktopSidebarAvailable: !phone && (!tablet || classicDesktopSurface)
+    readonly property bool classicNarrowSidebarRail: classicDocumentViewport && !desktopSidebarAvailable
+    property bool restoreNarrowSidebarDeck: false
+    function openNarrowSidebarDeck(deck) {
+        if (!inspectorDrawer.visible)
+            document.forceActiveFocus()
+        drawerSidebar.deck = deck
+        inspectorDrawer.open()
+    }
     readonly property bool classicStylesShortcutAvailable:
-        (Qt.platform.os === "linux" || Qt.platform.os === "windows")
+        classicChrome.classicDesktopAccelerators
         && classicChrome.visible && !designMode && documentSession.ready
     property alias documentView: document
     property alias scaleLab: scale
@@ -1720,8 +1732,9 @@ LmApplicationWindow {
         context: Qt.WindowShortcut
         autoRepeat: false
         enabled: classicChrome.classicDesktopAccelerators && classicChrome.visible
-            && root.classicDesktopSurface && !root.classicFullScreen && !root.designMode
+            && root.classicDocumentViewport && !root.classicFullScreen && !root.designMode
             && documentSession.ready && !floatingNavigator.active
+            && !inspectorDrawer.visible
         onActivated: document.forceActiveFocus(Qt.ShortcutFocusReason)
     }
     Shortcut {
@@ -1799,7 +1812,7 @@ LmApplicationWindow {
             sidebarAvailable: !root.writerStartPanelVisible
                 && (root.desktopSidebarAvailable || (documentSession.ready && !root.designMode))
             navigatorAvailable: floatingNavigator.available
-            sidebarVisible: sidebarAvailable && (root.desktopSidebarAvailable
+            sidebarVisible: sidebarAvailable && (root.desktopSidebarAvailable || root.classicNarrowSidebarRail
                 ? root.classicSidebarVisible : inspectorDrawer.visible)
             statusBarToggleAvailable: !root.writerStartPanelVisible
             statusBarVisible: root.classicStatusBarVisible
@@ -1827,22 +1840,28 @@ LmApplicationWindow {
             onQuitRequested: root.close()
             onSidebarRequested: {
                 if (!sidebarAvailable) return
-                if (root.desktopSidebarAvailable) {
+                if (root.desktopSidebarAvailable || root.classicNarrowSidebarRail) {
                     root.classicSidebarVisible = !root.classicSidebarVisible
+                    if (root.classicNarrowSidebarRail) {
+                        if (!root.classicSidebarVisible) {
+                            root.restoreNarrowSidebarDeck = inspectorDrawer.visible
+                            inspectorDrawer.close()
+                            Qt.callLater(document.forceActiveFocus)
+                        } else if (root.restoreNarrowSidebarDeck) {
+                            root.openNarrowSidebarDeck(drawerSidebar.deck)
+                        }
+                    }
                 } else if (inspectorDrawer.visible) {
                     inspectorDrawer.close()
                 } else {
-                    document.forceActiveFocus()
-                    inspectorDrawer.open()
+                    root.openNarrowSidebarDeck(drawerSidebar.deck)
                 }
             }
             onStylesRequested: {
                 if (!sidebarAvailable)
                     return
                 if (!root.desktopSidebarAvailable) {
-                    document.forceActiveFocus()
-                    drawerSidebar.deck = 1
-                    inspectorDrawer.open()
+                    root.openNarrowSidebarDeck(1)
                     return
                 }
                 desktopSidebar.deck = 1
@@ -2092,7 +2111,8 @@ LmApplicationWindow {
                     anchors.top: parent.top
                     anchors.right: parent.right
                     // Keep the existing narrow edge swipe beside the thumb.
-                    anchors.rightMargin: inspectorDrawer.interactive ? inspectorDrawer.dragMargin : 0
+                    anchors.rightMargin: inspectorDrawer.interactive && !sidebarRail.visible
+                        ? inspectorDrawer.dragMargin : 0
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: documentHorizontalScrollbar.visible
                         ? documentHorizontalScrollbar.height : 0
@@ -2155,18 +2175,33 @@ LmApplicationWindow {
                 color: root.classicFrameFace
                 Layout.preferredWidth: implicitWidth
                 Layout.fillHeight: true
-                visible: root.classicSidebarVisible && root.classicDesktopSurface
+                Layout.rightMargin: root.classicNarrowSidebarRail ? inspectorDrawer.dragMargin : 0
+                visible: root.classicSidebarVisible
+                         && (root.classicDesktopSurface || root.classicNarrowSidebarRail)
                          && !root.classicFullScreen
                          && !root.writerStartPanelVisible
-                currentDeck: desktopSidebar.deck
-                expanded: root.inspectorOpen
+                currentDeck: root.classicNarrowSidebarRail ? drawerSidebar.deck : desktopSidebar.deck
+                expanded: root.classicNarrowSidebarRail ? inspectorDrawer.opened : root.inspectorOpen
                 onDeckRequested: function(deck) {
+                    if (root.classicNarrowSidebarRail) {
+                        root.openNarrowSidebarDeck(deck)
+                        return
+                    }
                     desktopSidebar.deck = deck
                     root.classicSidebarVisible = true
                     root.inspectorOpen = true
                 }
-                onCollapseRequested: root.inspectorOpen = false
+                onCollapseRequested: {
+                    if (root.classicNarrowSidebarRail)
+                        inspectorDrawer.close()
+                    else
+                        root.inspectorOpen = false
+                }
                 onSettingsDeckRequested: function(deck) {
+                    if (root.classicNarrowSidebarRail) {
+                        root.openNarrowSidebarDeck(deck)
+                        return
+                    }
                     desktopSidebar.deck = deck
                     root.classicSidebarVisible = true
                     root.inspectorOpen = true
@@ -2174,6 +2209,8 @@ LmApplicationWindow {
                 }
                 onSettingsCloseRequested: {
                     root.classicSidebarVisible = false
+                    if (root.classicNarrowSidebarRail)
+                        root.restoreNarrowSidebarDeck = false
                     Qt.callLater(document.forceActiveFocus)
                 }
             }
@@ -2280,6 +2317,8 @@ LmApplicationWindow {
         interactive: !root.desktopSidebarAvailable
         onInteractiveChanged: if (!interactive && visible) close()
         onOpened: {
+            if (root.classicNarrowSidebarRail)
+                root.classicSidebarVisible = true
             if (drawerSidebar.deck === 1)
                 drawerSidebar.focusStyles()
             else
@@ -2291,6 +2330,19 @@ LmApplicationWindow {
             autoRepeat: false
             enabled: classicChrome.sidebarShortcut.length > 0 && inspectorDrawer.opened
                 && classicChrome.visible && !root.designMode
+            onActivated: {
+                if (root.classicNarrowSidebarRail)
+                    classicChrome.sidebarRequested()
+                else
+                    inspectorDrawer.close()
+            }
+        }
+        Shortcut {
+            sequence: "Ctrl+F6"
+            context: Qt.WindowShortcut
+            autoRepeat: false
+            enabled: classicChrome.classicDesktopAccelerators
+                && root.classicNarrowSidebarRail && inspectorDrawer.opened
             onActivated: inspectorDrawer.close()
         }
         Shortcut {

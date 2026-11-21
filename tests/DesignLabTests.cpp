@@ -3037,6 +3037,8 @@ private slots:
     const auto source = temporary.path() + "/View controls owned.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
                         source));
+    const auto priorSidebar = window->property("classicSidebarVisible");
+    window->setProperty("classicSidebarVisible", true);
     auto cleanup = qScopeGuard([&] {
       if (auto *popup = window->findChild<QObject *>("classicReferenceMenu"))
         QMetaObject::invokeMethod(popup, "close");
@@ -3045,6 +3047,7 @@ private slots:
       window->setProperty("classicVerticalRulerVisible", false);
       window->setProperty("classicHorizontalScrollbarVisible", true);
       window->setProperty("classicVerticalScrollbarVisible", true);
+      window->setProperty("classicSidebarVisible", priorSidebar);
       session->close(true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
@@ -3292,8 +3295,13 @@ private slots:
     QTRY_VERIFY(verticalScrollbar->isVisible());
     QTRY_COMPARE(document->width(), verticalScrollbar->x());
     auto *inspector = window->findChild<QObject *>("inspectorDrawer");
-    QVERIFY(inspector);
+    auto *narrowRail = findItem("classicSidebarRail");
+    QVERIFY(inspector && narrowRail);
+    QTRY_VERIFY(narrowRail->isVisible());
     QTRY_COMPARE(canvas->width() - verticalScrollbar->x() - verticalScrollbar->width(),
+                 0.0);
+    QTRY_COMPARE(window->width() - narrowRail->mapToScene(QPointF()).x() -
+                     narrowRail->width(),
                  inspector->property("dragMargin").toReal());
     QTRY_COMPARE(ruler->width(), document->width());
     QTRY_COMPARE(ruler->mapToScene(QPointF()).x(),
@@ -22176,7 +22184,7 @@ private slots:
     capture("classic-desktop-edge-without-drawer");
 
     window->resize(800, 770);
-    QTRY_VERIFY(!properties->isVisible());
+    QTRY_VERIFY(properties->isVisible());
     QTRY_VERIFY(drawer->property("interactive").toBool());
     QVERIFY(!window->grabWindow().isNull());
     dragFromRight();
@@ -22195,10 +22203,18 @@ private slots:
     QCOMPARE(result.readAll(), original.readAll());
     capture("classic-desktop-sidebar-after-resize");
   }
+  void classicNarrowSidebarMenuWorkflow_data() {
+    QTest::addColumn<int>("width");
+    QTest::newRow("rail") << 800;
+    QTest::newRow("drawer-only") << 760;
+  }
   void classicNarrowSidebarMenuWorkflow() {
+    QFETCH(int, width);
+    const bool useRail = width == 800;
     const auto originalSize = window->size();
     const auto priorTools = window->property("developmentToolsVisible");
     const auto priorLayout = window->property("layoutMode");
+    const auto priorSidebar = window->property("classicSidebarVisible");
     auto *drawer = window->findChild<QObject *>("inspectorDrawer");
     auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
     auto *chrome = findItem("classicChrome");
@@ -22210,6 +22226,7 @@ private slots:
       session->close(true);
       window->setProperty("developmentToolsVisible", priorTools);
       window->setProperty("layoutMode", priorLayout);
+      window->setProperty("classicSidebarVisible", priorSidebar);
       window->resize(originalSize);
       // Acknowledging Close can show the lazily loaded start panel after
       // restoring the desktop width. Settle that frame before engine teardown.
@@ -22226,10 +22243,11 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
-    window->resize(800, 770);
+    window->setProperty("classicSidebarVisible", true);
+    window->resize(width, 770);
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                              .dir().filePath("search validation.odt");
-    const auto copy = temporary.path() + "/Narrow Sidebar menu.odt";
+    const auto copy = temporary.path() + QString("/Narrow Sidebar %1.odt").arg(width);
     QVERIFY(QFile::copy(fixture, copy));
     session->open(QUrl::fromLocalFile(copy));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && chrome->property("sidebarAvailable").toBool(), 20000);
@@ -22238,7 +22256,7 @@ private slots:
     window->requestActivate();
     QTRY_COMPARE(QGuiApplication::focusWindow(), static_cast<QWindow *>(window));
     document->forceActiveFocus();
-    QVERIFY(!chrome->property("sidebarVisible").toBool());
+    QCOMPARE(chrome->property("sidebarVisible").toBool(), useRail);
 
     auto *view = findItem("classic-menu-2");
     QTRY_VERIFY(view && view->isVisible() && view->isEnabled());
@@ -22257,31 +22275,65 @@ private slots:
                                       Q_ARG(int, 0)));
     auto *entry = list->property("currentItem").value<QQuickItem *>();
     QVERIFY(entry && entry->objectName() == "classic-menu-entry-.uno:Sidebar"
-            && entry->isEnabled() && !entry->property("checked").toBool());
+            && entry->isEnabled());
+    QCOMPARE(entry->property("checked").toBool(), useRail);
     capture("classic-narrow-view-sidebar-menu");
     pressRenderedButton(entry);
-    QTRY_VERIFY(drawer->property("opened").toBool() && chrome->property("sidebarVisible").toBool());
-    auto *close = findItem("classicSidebarClose");
-    QTRY_VERIFY(close && close->isVisible() && close->hasActiveFocus());
-    auto *accessible = QAccessible::queryAccessibleInterface(close);
-    QVERIFY(accessible);
-    QCOMPARE(accessible->text(QAccessible::Name), QString("Close Sidebar Deck"));
-    QTRY_COMPARE(QGuiApplication::focusWindow(),
-                 static_cast<QWindow *>(close->window()));
-    capture("classic-narrow-view-sidebar-open");
-    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
-    QTRY_VERIFY(!drawer->property("visible").toBool());
-    QTRY_VERIFY(document->hasActiveFocus());
-    QVERIFY(!chrome->property("sidebarVisible").toBool());
+    if (useRail) {
+      auto *rail = findItem("classicSidebarRail");
+      auto *properties = findItem("classicSidebarRail-PropertyDeck");
+      QVERIFY(rail && properties);
+      QTRY_VERIFY(!rail->isVisible() && !drawer->property("visible").toBool());
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(rail->isVisible() && !drawer->property("visible").toBool());
+      auto *accessible = QAccessible::queryAccessibleInterface(properties);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Properties"));
+      QVERIFY(!accessible->state().disabled);
+      capture("classic-narrow-sidebar-rail-collapsed");
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_F6, Qt::ShiftModifier);
+      QTRY_VERIFY(drawer->property("opened").toBool());
+      QTest::keyClick(window, Qt::Key_F6, Qt::ControlModifier);
+      QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
 
-    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
-    QTRY_VERIFY(drawer->property("opened").toBool() && close->hasActiveFocus());
-    pressRenderedButton(close);
-    QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
-    QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
-    QTRY_VERIFY(drawer->property("opened").toBool());
-    QTest::keyClick(window, Qt::Key_Escape);
-    QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
+      pressRenderedButton(properties);
+      QTRY_VERIFY(drawer->property("opened").toBool());
+      auto *close = findItem("classicSidebarClose");
+      QTRY_VERIFY(close && close->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(!rail->isVisible() && !drawer->property("visible").toBool());
+      QTRY_VERIFY(document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(rail->isVisible() && drawer->property("opened").toBool());
+      capture("classic-narrow-sidebar-rail-restored");
+      pressRenderedButton(close);
+      QTRY_VERIFY(rail->isVisible() && !drawer->property("visible").toBool());
+      QTRY_VERIFY(document->hasActiveFocus());
+    } else {
+      QTRY_VERIFY(drawer->property("opened").toBool() && chrome->property("sidebarVisible").toBool());
+      auto *close = findItem("classicSidebarClose");
+      QTRY_VERIFY(close && close->isVisible() && close->hasActiveFocus());
+      auto *accessible = QAccessible::queryAccessibleInterface(close);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Close Sidebar Deck"));
+      QTRY_COMPARE(QGuiApplication::focusWindow(),
+                   static_cast<QWindow *>(close->window()));
+      capture("classic-narrow-view-sidebar-open");
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(!drawer->property("visible").toBool());
+      QTRY_VERIFY(document->hasActiveFocus());
+      QVERIFY(!chrome->property("sidebarVisible").toBool());
+
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(drawer->property("opened").toBool() && close->hasActiveFocus());
+      pressRenderedButton(close);
+      QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
+      QTRY_VERIFY(drawer->property("opened").toBool());
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!drawer->property("visible").toBool() && document->hasActiveFocus());
+    }
     QVERIFY(!session->dirty());
     QFile result(copy), original(fixture);
     QVERIFY(result.open(QIODevice::ReadOnly) && original.open(QIODevice::ReadOnly));
