@@ -2038,8 +2038,11 @@ Qt 现复用已有 typed 搜索入口补齐前两项，窄屏保持同一顺序�
 Fcitx 本源码未运行。验证和负证据见
 `.local/classic-search-dialog-h1jvfdnu/exact-2983ec6/verification.json`。
 
-原版标题拖动 (150, 110) px 已有实图，Qt 同步骤仍居中。标题移动、当前选区限定、正则及完整
-原生历史和高级选项继续 PARTIAL。
+源码 `f1053c9` 跟随原版补齐桌面标题拖动。实际手势在固定版和 Qt 均移动 (150, 110) px，
+查询保留。两档 DPR 下，靠边时完整保留对话框，标题可访问名称、窄屏模态位置、正文焦点及旧匹配失效
+继续通过。私有生产从移动后的对话框转回正文，保存和撤销由独立 ODT 核验。早期不移动及一像素偏差
+保留在 `.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。窗口管理器级键盘移动、
+跨启动位置持久化、当前选区限定、正则及其他高级选项仍未验证为产品能力。
 
 ## Bounded literal Find All v1 — 2026-10-20
 
