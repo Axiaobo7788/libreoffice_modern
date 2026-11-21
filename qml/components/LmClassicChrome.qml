@@ -49,9 +49,21 @@ Rectangle {
     readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
     readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
     property Item tableToolbarDock
-    readonly property bool tableToolbarActive: visible && writerToolbarsAvailable
+    enum TableToolbarVisibility { TableToolbarAutomatic, TableToolbarHidden, TableToolbarShown }
+    property int tableToolbarVisibility: LmClassicChrome.TableToolbarAutomatic
+    readonly property bool tableToolbarAvailable: visible && writerToolbarsAvailable
         && tableToolbarDock !== null && documentSession.ready
-        && documentSession.tableContextGeneration > 0
+    readonly property bool tableToolbarHasContext: documentSession.tableContextGeneration > 0
+    readonly property bool tableToolbarOutsideContext: tableToolbarAvailable && !tableToolbarHasContext
+    readonly property bool tableToolbarActive: tableToolbarAvailable
+        && tableToolbarVisibility !== LmClassicChrome.TableToolbarHidden
+        && (tableToolbarHasContext || tableToolbarVisibility === LmClassicChrome.TableToolbarShown)
+    // Writer permits a manual show in body text until the next Table context.
+    // An explicit hide survives leaving and re-entering a table.
+    onTableToolbarOutsideContextChanged: {
+        if (!tableToolbarOutsideContext && tableToolbarVisibility === LmClassicChrome.TableToolbarShown)
+            tableToolbarVisibility = LmClassicChrome.TableToolbarAutomatic
+    }
     readonly property int toolbarBandCount: desktopToolbarRepeater.count + 1
 
     function toolbarBandOf(item) {
@@ -385,6 +397,7 @@ Rectangle {
     function toolbarVisible(toolbarIdentity) {
         if (toolbarIdentity === "standard") return standardToolbarVisible
         if (toolbarIdentity === "formatting") return formattingToolbarVisible
+        if (toolbarIdentity === "table") return tableToolbarActive
         if (toolbarIdentity === "track-changes")
             return trackChangesToolbarVisible
         return false
@@ -404,11 +417,15 @@ Rectangle {
              registryId: "", menuId: "toolbar-standard",
              toolbarIdentity: "standard",
              toolbarResource: "private:resource/toolbar/standardbar"},
+            {uno: "", label: qsTranslate("LibreOfficeClassicMenus", "Table"),
+             separator: false, visible: true, registryId: "", menuId: "toolbar-table",
+             toolbarIdentity: "table",
+             toolbarResource: "private:resource/toolbar/tableobjectbar"},
             {uno: "", label: "Track Changes", separator: false, visible: true,
              registryId: "", menuId: "toolbar-track-changes",
              toolbarIdentity: "track-changes",
              toolbarResource: "private:resource/toolbar/changes"}
-        ]
+        ].filter(entry => entry.toolbarIdentity !== "table" || tableToolbarDock !== null)
     }
     function resolveEntry(entry) {
         if (entry.uno === ".uno:AvailableToolbars")
@@ -1293,6 +1310,7 @@ Rectangle {
     function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || closesDocument(entry) || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
+        if (entry.toolbarIdentity === "table") return tableToolbarAvailable
         if (entry.toolbarIdentity !== undefined || entry.uno === ".uno:TrackChangesBar")
             return writerToolbarsAvailable
         if (entry.newWriterDocument === true) return true
@@ -1505,7 +1523,12 @@ Rectangle {
                     root.standardToolbarVisible = !root.standardToolbarVisible
                 else if (toolbarIdentity === "formatting")
                     root.formattingToolbarVisible = !root.formattingToolbarVisible
-                else if (toolbarIdentity === "track-changes")
+                else if (toolbarIdentity === "table" && root.tableToolbarAvailable) {
+                    root.tableToolbarVisibility = root.tableToolbarActive
+                        ? LmClassicChrome.TableToolbarHidden
+                        : root.tableToolbarOutsideContext ? LmClassicChrome.TableToolbarShown
+                                                          : LmClassicChrome.TableToolbarAutomatic
+                } else if (toolbarIdentity === "track-changes")
                     root.trackChangesToolbarVisible =
                         !root.trackChangesToolbarVisible
             }

@@ -3353,9 +3353,12 @@ private slots:
     auto *standard = findItem("classicStandardToolbar");
     auto *formatting = findItem("classicFormatToolbar");
     auto *changes = findItem("classicTrackChangesToolbar");
+    auto *tableDock = findItem("classicBottomDock");
     auto *canvas = findItem("documentCanvas");
     auto *popup = window->findChild<QObject *>("classicReferenceMenu");
-    QVERIFY(chrome && standard && formatting && changes && canvas && popup);
+    QVERIFY(chrome && standard && formatting && changes && tableDock &&
+            canvas && popup);
+    const auto initialTableVisibility = chrome->property("tableToolbarVisibility");
     chrome->setProperty("standardToolbarVisible", true);
     chrome->setProperty("formattingToolbarVisible", true);
     chrome->setProperty("trackChangesToolbarVisible", false);
@@ -3370,6 +3373,7 @@ private slots:
       chrome->setProperty("standardToolbarVisible", true);
       chrome->setProperty("formattingToolbarVisible", true);
       chrome->setProperty("trackChangesToolbarVisible", false);
+      chrome->setProperty("tableToolbarVisibility", initialTableVisibility);
       session->close(true);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
@@ -3394,7 +3398,7 @@ private slots:
       QVERIFY(list);
       const auto items =
           scriptVariant(chrome->property("currentItems")).toList();
-      QCOMPARE(items.size(), 3);
+      QCOMPARE(items.size(), 4);
       QCOMPARE(items[0].toMap().value("toolbarIdentity").toString(),
                QString("formatting"));
       QCOMPARE(items[0].toMap().value("toolbarResource").toString(),
@@ -3404,8 +3408,12 @@ private slots:
       QCOMPARE(items[1].toMap().value("toolbarResource").toString(),
                QString("private:resource/toolbar/standardbar"));
       QCOMPARE(items[2].toMap().value("toolbarIdentity").toString(),
-               QString("track-changes"));
+               QString("table"));
       QCOMPARE(items[2].toMap().value("toolbarResource").toString(),
+               QString("private:resource/toolbar/tableobjectbar"));
+      QCOMPARE(items[3].toMap().value("toolbarIdentity").toString(),
+               QString("track-changes"));
+      QCOMPARE(items[3].toMap().value("toolbarResource").toString(),
                QString("private:resource/toolbar/changes"));
       int index = -1;
       for (int i = 0; i < items.size(); ++i)
@@ -3526,6 +3534,70 @@ private slots:
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
+
+    openToolbarEntry("table", entry);
+    verifyToolbarEntry(entry, "Table", false);
+    auto *insertRows = findItem("tool-writer.tableRowsBefore");
+    QVERIFY(!tableDock->isVisible() && insertRows);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(tableDock->isVisible() && document->hasActiveFocus());
+    QVERIFY(!insertRows->isEnabled());
+    capture("classic-view-toolbars-table-readonly-body");
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    session->close(true);
+    QTRY_VERIFY(!tableDock->isVisible());
+    const auto tableSource = temporary.path() + "/Toolbar visibility in table.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("layout validation.odt"), tableSource));
+    QFile tableDocument(tableSource);
+    QVERIFY(tableDocument.open(QIODevice::ReadOnly));
+    const auto original = tableDocument.readAll();
+    tableDocument.close();
+    session->open(QUrl::fromLocalFile(tableSource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText().startsWith("Owned image and table"));
+    QVERIFY(!tableDock->isVisible());
+
+    const auto enterTable = [&] {
+      for (int i = 0; i < 10 && !session->tableContextGeneration(); ++i) {
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::qWait(100);
+      }
+      QTRY_VERIFY(session->tableContextGeneration() > 0);
+      QTRY_VERIFY(session->surroundingText().startsWith("Cell "));
+    };
+    enterTable();
+    QTRY_VERIFY(tableDock->isVisible() && insertRows->isEnabled());
+    const auto tableCanvasHeight = canvas->height();
+    openToolbarEntry("table", entry);
+    verifyToolbarEntry(entry, "Table", true);
+    capture("classic-view-toolbars-table-active");
+    pressRenderedButton(entry);
+    QTRY_VERIFY(!tableDock->isVisible() && document->hasActiveFocus());
+    QTRY_VERIFY(canvas->height() > tableCanvasHeight);
+
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(!session->tableContextGeneration());
+    enterTable();
+    QVERIFY(!tableDock->isVisible());
+    configure(0, 1, false, false, "zh");
+    openToolbarEntry("table", entry);
+    verifyToolbarEntry(entry, QString::fromUtf8("表格"), false);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(tableDock->isVisible() && document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(!session->tableContextGeneration() && !tableDock->isVisible());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QVERIFY(tableDocument.open(QIODevice::ReadOnly));
+    QCOMPARE(tableDocument.readAll(), original);
   }
   void classicStatusBarSegmentLayout() {
     configure(0, 1, false, false, "en");
