@@ -579,6 +579,15 @@ Shared Core Smoke **11/11 PASS**。排除且仅排除 Human-gated native Fcitx �
 manifest-bound runtime 的 ready 失败作为负证据保留。完整 Classic Human/Reviewer fidelity 继续
 **PARTIAL / REVIEW_PENDING**。
 
+### Classic View > Toolbars > Find（2026-11-21）
+
+`60c181f` 在原菜单显示和隐藏现有查找底栏。固定版用菜单显示时正文保有焦点，使用 Ctrl+F 时聚焦同一栏的查询框。
+两侧真实窗口均验证菜单勾选、鼠标与键盘；Qt 实际搜索并选中 Alpha，关闭后焦点回到正文，受控 ODT 的字节不变。
+两档 DPR 还验证查找和其它工具栏的独立行为、简体中文“查找”及辅助功能。当前未接通 Match Diacritics。
+精确记录见 `.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
+[WriterWindowState](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/WriterWindowState.xcu)
+和[官方简体中文资源](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po)。
+
 ### Contextual Table toolbar — bounded v1（2026-11-21）
 
 固定 Writer 25.8.3.2 默认在表格内显示状态栏上方的 Table toolbar，离开表格后隐藏。源码 `3e51374` 根据真实原生

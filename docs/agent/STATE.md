@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `90974bc06723d91aec121ed2bf8402f7968b4517`
-REMAINDER_AUDIT_SOURCE: `90974bc06723d91aec121ed2bf8402f7968b4517`
+CURRENT_CHECKPOINT_SOURCE: `60c181ff5e1458845a7caf85f1d49c735936fa91`
+REMAINDER_AUDIT_SOURCE: `60c181ff5e1458845a7caf85f1d49c735936fa91`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer 非模态字数统计与空白文档入口`
-NEXT_READY: `核对固定 Writer 的 View > Toolbars > Find 显隐、焦点及 Ctrl+F 是否共享同一个底栏，补齐 Qt 可见菜单入口和真实勾选，继续复用已有查找工作流。`
-VALIDATION_STATUS: `完整注册 36/37，仅已知 Save As；Writer 164/164，DPR1 Design Lab 241 项通过，DPR2 专项 11/11，Logic 80/80，Shared Core 5/5。两条精确源码私有生产走查通过。完整 DPR2 和 native Fcitx NOT RUN。`
-CI_SOURCE: `ab3aca4a9ccf8161241d23d2f3eeec4220db4100`
+CURRENT_PRODUCT_BATCH: `Classic Find toolbar 菜单补全与原生焦点`
+NEXT_READY: `固定版 Find 底栏的 Match Diacritics 可用，Qt 仍禁用。先用受控重音样本验证默认、严格及 Match Case 组合，再选择不改变旧搜索／替换语义的 typed 路径。`
+VALIDATION_STATUS: `Feature gate 两档 DPR 各 25/25，Shared Core 5/5，精确等效生产窗口完成菜单、Ctrl+F、真实选择与文档不变。当前完整注册 CTest 和 native Fcitx NOT RUN；前一强门禁 36/37，已知 Save As 保留。`
+CI_SOURCE: `38dd2e7d3be586d1ab09175fc9ab2a4388276471`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`90974bc06723d91aec121ed2bf8402f7968b4517`
+最新验证应用 source：`60c181ff5e1458845a7caf85f1d49c735936fa91`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
+Word Count 前一强门禁：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
 表格底栏两个对话框的前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
 表格显隐前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。
 表格上下文底栏前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。
@@ -128,8 +129,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `90974bc` 让桌面 Word Count 保持开启、可拖动，并同步原生正文和选区统计。空白文档也可打开，窄屏与可选标准页维持快照。
   精确源码两条生产流程确认 2→3、选区 3、Ctrl+S 实际 ODT、关闭及重做后的保存保护。原版与 Qt 同步复现重做后总数暂留 2，
   正文仍正确，保留为原生 P2。原模态、试验 teardown 崩溃、空白入口禁用和重做负证据均收入当前验证索引。
-- 已核对固定版 WriterWindowState 的 Find 默认底栏身份，Qt 已有真实 Find strip 但 View > Toolbars 缺该入口。
-  下一项先核对原生显示时焦点以及菜单、Ctrl+F 和 Escape 的同一可见状态。现有搜索数据／匹配语义继续复用。
+- `60c181f` 通过 View > Toolbars > Find 显隐现有查找底栏，按固定版保留正文焦点；Ctrl+F 聚焦同一栏的输入框。
+  私有生产实测勾选、键入并找到 Alpha、菜单／Escape 归还焦点和 ODT 字节不变。两档 DPR 验证“查找”的官方简体中文、
+  工具栏顺序和其他启用入口。应用 diff 限于 Find 显隐分支、同栏焦点和翻译，完整当前 CTest 不在此次 Feature gate。
+- 原生底栏还显示已启用的 Match Diacritics。Qt 此项仍禁用；受控重音样本先核对原版结果和固定参数，再处理实际搜索差异。
   Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
   只读选择光标缺少已确认的初始及切换状态，记录为 PARKED，证据 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json`。
 
