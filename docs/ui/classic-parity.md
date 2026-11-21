@@ -2027,8 +2027,19 @@ Qt 现复用已有 typed 搜索入口补齐前两项，窄屏保持同一顺序�
 `40aa622`；夹具修复 `91abb71` 的应用和 helper 二进制哈希一致，只重建 Design Lab
 源码标记。完整相关门禁和原始负证据见 `.local/classic-search-dialog-h1jvfdnu/exact-40aa622/fixture-repaired/verification.json`。
 
-桌面非模态对话框、当前选区限定、正则及完整原生历史／高级选项继续 PARTIAL。原版在对话框
-打开时可返回正文，当前 Qt 的模态差距已复现，见 STATE 的下一项。
+### Desktop modeless Find and Replace — 2026-11-21
+
+固定版原版对话框开启时可返回正文，正文按 Ctrl+H 会关闭它。源码 `2983ec6` 在 Classic 桌面
+跟随此行为，窄屏和实验布局保留原模态对话框。正文移动令旧匹配失效，键入不会改查找字段。
+从快速查找打开后，正文关闭路径保留正文焦点。普通键入撤销后的保守 dirty 状态由实际保存解除。
+
+精确 Design Lab DPR1/2 各 16 项 Qt Test 结果，邻近焦点 9 项、Writer 搜索 11 项及 Shared Core
+5 个用例通过。私有生产鼠标、快捷键、保存与撤销另由独立 ODT 检查确认。完整 CTest 和 native
+Fcitx 本源码未运行。验证和负证据见
+`.local/classic-search-dialog-h1jvfdnu/exact-2983ec6/verification.json`。
+
+原版标题拖动 (150, 110) px 已有实图，Qt 同步骤仍居中。标题移动、当前选区限定、正则及完整
+原生历史和高级选项继续 PARTIAL。
 
 ## Bounded literal Find All v1 — 2026-10-20
 
