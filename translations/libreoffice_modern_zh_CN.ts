@@ -2931,6 +2931,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::LibreOfficeEngine</name>
     <message>
+        <source>The active helper does not support replacement in a selection</source>
+        <translation>当前辅助进程不支持在选区内替换</translation>
+    </message>
+    <message>
         <source>The active helper does not support whole-word search</source>
         <translation>当前文档辅助进程不支持全字查找</translation>
     </message>
@@ -2940,7 +2944,34 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
 </context>
 <context>
+    <name>lm::LibreOfficeWorker</name>
+    <message>
+        <source>The selected range changed or cannot be verified</source>
+        <translation>所选范围已经改变或无法核实</translation>
+    </message>
+</context>
+<context>
     <name>LmReplaceDialog</name>
+    <message>
+        <source>Other options</source>
+        <translation>其它选项</translation>
+    </message>
+    <message>
+        <source>Current selection only</source>
+        <translation>仅在当前选中范围内</translation>
+    </message>
+    <message>
+        <source>Applies to Replace All for the selected text.</source>
+        <translation>将全部替换限制在选中的文本内。</translation>
+    </message>
+    <message>
+        <source>Replace All is limited to the selected text.</source>
+        <translation>全部替换仅作用于选中的文本。</translation>
+    </message>
+    <message>
+        <source>Select text again and turn Current selection only off and on.</source>
+        <translation>请重新选择文本，然后取消并重新勾选「仅在当前选中范围内」。</translation>
+    </message>
     <message>
         <source>Whole words only</source>
         <translation>全字匹配</translation>

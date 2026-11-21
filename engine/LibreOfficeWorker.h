@@ -162,7 +162,8 @@ public:
   void replaceAllLiteral(const QString &text, const QString &replacement,
                          bool matchCase, const QString &expectedText,
                          int cursor, int anchor, quint64 contextGeneration,
-                         quint64 epoch, quint64 intent, bool wholeWords = false);
+                         quint64 epoch, quint64 intent, bool wholeWords = false,
+                         bool selectionOnly = false, QRectF scopeCaret = {});
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void splitTableCell(int amount, bool horizontal, bool proportional,

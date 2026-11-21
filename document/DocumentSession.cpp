@@ -1508,11 +1508,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       emit changed();
     }
   });
-  connect(m_engine, &LibreOfficeEngine::wholeWordSearchCapability, this,
-          [this](quint64 epoch, bool supported) {
+  connect(m_engine, &LibreOfficeEngine::literalSearchCapabilities, this,
+          [this](quint64 epoch, bool wholeWords, bool scopedReplace) {
             if (epoch != m_epoch)
               return;
-            m_wholeWordSearchEpoch = supported ? epoch : 0;
+            m_wholeWordSearchEpoch = wholeWords ? epoch : 0;
+            m_scopedReplaceEpoch = scopedReplace ? epoch : 0;
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::opened, this,
@@ -5839,6 +5840,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasFindAvailable = findAvailable();
             const bool wasPageAvailable = pageNavigationAvailable();
             const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
+            const bool wasScopedReplaceAvailable = literalScopedReplaceAvailable();
             const bool wasTableSelectionAvailable = tableSelectionAvailable();
             const bool wasTextToTableAvailable = textToTableAvailable();
             const bool wasTextSortAvailable = textSortAvailable();
@@ -5936,6 +5938,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasFindAvailable != findAvailable() ||
                 wasPageAvailable != pageNavigationAvailable() ||
                 wasLiteralReplaceAvailable != literalReplaceAvailable() ||
+                wasScopedReplaceAvailable != literalScopedReplaceAvailable() ||
                 wasTableSelectionAvailable != tableSelectionAvailable() ||
                 wasTextToTableAvailable != textToTableAvailable() ||
                 wasTextSortAvailable != textSortAvailable() ||
@@ -10359,6 +10362,15 @@ bool DocumentSession::literalReplaceAllAvailable() const {
       !m_graphicSelectionActive && textContextValid() &&
       (m_contextNoSelection || textSelectionValid());
 }
+bool DocumentSession::literalScopedReplaceAvailable() const {
+  if (!m_scopedReplaceEpoch || m_scopedReplaceEpoch != m_epoch ||
+      !literalReplaceAllAvailable() || !m_nativeTextSelectionActive ||
+      !textSelectionValid() || m_caret.height() <= 0)
+    return false;
+  const auto selected = currentTextSelection();
+  return !selected.isEmpty() && selected.size() <= 8192 &&
+         selected.toUtf8().size() <= 8192;
+}
 bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch, bool wholeWords) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text) ||
       (wholeWords && !wholeWordSearchSupported())) {
@@ -10487,10 +10499,12 @@ bool DocumentSession::replaceCurrentLiteral(
 }
 bool DocumentSession::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
-    quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords) {
+    quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords,
+    bool selectionOnly, QRectF scopeCaret) {
   if (expectedEpoch != m_epoch ||
       expectedContextGeneration != m_textContextGeneration ||
       (wholeWords && !wholeWordSearchSupported()) ||
+      (selectionOnly && (!literalScopedReplaceAvailable() || scopeCaret != m_caret)) ||
       !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
       (matchCase && replacement == text) ||
       !literalReplaceAllAvailable()) {
@@ -10519,7 +10533,8 @@ bool DocumentSession::replaceAllLiteral(
   m_literalReplaceIntent = intent;
   emit changed();
   if (epoch != m_epoch || intent != m_literalReplaceIntent ||
-      generation != m_textContextGeneration || !m_ready || m_readOnly) {
+      generation != m_textContextGeneration || !m_ready || m_readOnly ||
+      (selectionOnly && scopeCaret != m_caret)) {
     if (epoch == m_epoch && intent == m_literalReplaceIntent) {
       m_unconfirmedEdits.remove(intent);
       m_literalReplaceIntent = 0;
@@ -10537,9 +10552,10 @@ bool DocumentSession::replaceAllLiteral(
   QMetaObject::invokeMethod(
       m_engine,
       [this, text, replacement, matchCase, context, cursor, anchor,
-       generation, epoch, intent, wholeWords] {
+       generation, epoch, intent, wholeWords, selectionOnly, scopeCaret] {
         m_engine->replaceAllLiteral(text, replacement, matchCase, context,
-                                    cursor, anchor, generation, epoch, intent, wholeWords);
+                                    cursor, anchor, generation, epoch, intent,
+                                    wholeWords, selectionOnly, scopeCaret);
       });
   return true;
 }
@@ -13308,10 +13324,13 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     const auto p = bytes.split(',');
     if (p.size() >= 4) {
       const bool wasPageAvailable = pageNavigationAvailable();
+      const bool hadCaret = m_caret.height() > 0;
       m_caret = QRectF(p[0].toDouble(), p[1].toDouble(), p[2].toDouble(),
                        p[3].toDouble());
       emit caretChanged();
-      if (wasPageAvailable != pageNavigationAvailable()) emit changed();
+      if (wasPageAvailable != pageNavigationAvailable() ||
+          (hadCaret != (m_caret.height() > 0) && m_nativeTextSelectionActive))
+        emit changed();
     }
     break;
   }

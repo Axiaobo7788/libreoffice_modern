@@ -65,12 +65,14 @@ inline QByteArray literalFindAllArguments(const QString &text,
 inline QByteArray literalReplacementArguments(const QString &text,
                                               const QString &replacement,
                                               bool backward, bool matchCase,
-                                              int command, bool wholeWords) {
+                                              int command, bool wholeWords,
+                                              bool selectionOnly = false) {
   if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
     return {};
   // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
   // boundary closed to every other search mode.
-  if (command != 2 && command != 3) return {};
+  if ((command != 2 && command != 3) || (selectionOnly && command != 3))
+    return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type,
                             QJsonValue value) {
@@ -80,7 +82,9 @@ inline QByteArray literalReplacementArguments(const QString &text,
   property("SearchItem.ReplaceString", "string", replacement);
   property("SearchItem.CellType", "short", 1);
   property("SearchItem.Backward", "boolean", backward);
-  property("SearchItem.SearchFlags", "long", wholeWords ? 0x10 : 0);
+  // SvxSearchItem::SetSelection in 25.8.3.2 adds both REG_NOT_*OFLINE flags.
+  property("SearchItem.SearchFlags", "long",
+           (wholeWords ? 0x10 : 0) | (selectionOnly ? 0x1800 : 0));
   property("SearchItem.TransliterateFlags", "long",
            (matchCase ? 0 : 0x100) | 0x40000000);
   property("SearchItem.Command", "short", command);
@@ -100,9 +104,10 @@ inline QByteArray literalReplaceArguments(const QString &text,
 inline QByteArray literalReplaceAllArguments(const QString &text,
                                              const QString &replacement,
                                              bool matchCase,
-                                             bool wholeWords = false) {
+                                             bool wholeWords = false,
+                                             bool selectionOnly = false) {
   return literalReplacementArguments(text, replacement, false, matchCase, 3,
-                                     wholeWords);
+                                     wholeWords, selectionOnly);
 }
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};

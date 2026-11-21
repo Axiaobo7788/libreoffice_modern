@@ -55,9 +55,13 @@ class FormattingTests : public QObject {
     session->key(LOK_KEYEVENT_KEYINPUT, 0, code);
     barrier();
   }
-  void open(const QString &name = "formatting validation.odt") {
+  void open(const QString &name = "formatting validation.odt",
+            const QString &dataTag = {}) {
+    auto caseName = QString::fromLatin1(QTest::currentTestFunction());
+    if (!dataTag.isEmpty())
+      caseName += "-" + dataTag;
     auto config = lm::RuntimeConfig::discover();
-    config.profile = work.path() + "/profile-" + QTest::currentTestFunction();
+    config.profile = work.path() + "/profile-" + caseName;
     session = std::make_unique<lm::DocumentSession>(config);
     commands = std::make_unique<lm::CommandRegistry>(session.get());
     states.clear();
@@ -80,7 +84,7 @@ class FormattingTests : public QObject {
                   uno.startsWith(".uno:SpacePara"))
                 qInfo() << "native formatting state" << uno << value;
             });
-    owned = work.path() + "/" + QTest::currentTestFunction() + " 中文 font.odt";
+    owned = work.path() + "/" + caseName + " 中文 font.odt";
     QFile::remove(owned); // Only this test's owned temporary copy.
     QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                            .dir().filePath(name), owned));
@@ -1106,24 +1110,76 @@ private slots:
     QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
   }
+  void literalReplaceAllWorkflow_data() {
+    QTest::addColumn<bool>("selectionOnly");
+    QTest::newRow("document") << false;
+    QTest::newRow("selected-paragraph") << true;
+  }
   void literalReplaceAllWorkflow() {
-    open("search validation.odt");
+    QFETCH(bool, selectionOnly);
+    const auto row = QString::fromLatin1(QTest::currentDataTag());
+    open(selectionOnly ? "scoped search.odt" : "search validation.odt", row);
     const auto source = owned;
-    const auto originalText =
-        QStringLiteral("Alpha alpha 中文查找 Alpha omega 中文查找.");
-    const auto replacedText =
-        QStringLiteral("Alpha alpha 已替换 Alpha omega 已替换.");
+    const auto originalText = selectionOnly
+        ? QStringLiteral("Scope target target")
+        : QStringLiteral("Alpha alpha 中文查找 Alpha omega 中文查找.");
+    const auto replacedText = selectionOnly
+        ? QStringLiteral("Scope CHANGED CHANGED")
+        : QStringLiteral("Alpha alpha 已替换 Alpha omega 已替换.");
+    const auto query = selectionOnly ? QString("target") : QString("中文查找");
+    const auto replacement = selectionOnly ? QString("CHANGED") : QString("已替换");
     QCOMPARE(session->surroundingText(), originalText);
     QSignalSpy replaced(session.get(),
                         &lm::DocumentSession::literalReplaceAllFinished);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     QTRY_VERIFY(session->literalReplaceAllAvailable());
+    const auto selectFirstParagraph = [&] {
+      key(1028 | 0x2000); // Ctrl+Home
+      key(1029 | 0x1000); // Shift+End on the single rendered line
+    };
+    if (selectionOnly) {
+      QVERIFY(!session->literalScopedReplaceAvailable());
+      QVERIFY(!session->replaceAllLiteral(
+          query, replacement, true, session->documentEpoch(),
+          session->textContextGeneration(), false, true, session->caret()));
+      selectFirstParagraph();
+      QTRY_VERIFY(session->literalScopedReplaceAvailable());
+      const auto oldGeneration = session->textContextGeneration();
+      const auto originalCaret = session->caret();
+      const int originalCursor = session->cursorPosition();
+      const int originalAnchor = session->anchorPosition();
+      key(1029 | 0x2000); // Ctrl+End, into the identical third paragraph
+      key(1028);
+      key(1029 | 0x1000);
+      QTRY_VERIFY(session->literalScopedReplaceAvailable());
+      QTRY_VERIFY(session->caret() != originalCaret);
+      QCOMPARE(session->surroundingText(), originalText);
+      QCOMPARE(session->cursorPosition(), originalCursor);
+      QCOMPARE(session->anchorPosition(), originalAnchor);
+      QVERIFY(!session->replaceAllLiteral(
+          query, replacement, true, session->documentEpoch(),
+          session->textContextGeneration(), false, true, originalCaret));
+      key(1028 | 0x2000);
+      QTRY_VERIFY(!session->literalScopedReplaceAvailable());
+      selectFirstParagraph();
+      QTRY_VERIFY(session->literalScopedReplaceAvailable());
+      QVERIFY(!session->replaceAllLiteral(
+          query, replacement, true, session->documentEpoch(),
+          oldGeneration, false, true, session->caret()));
+      QVERIFY(!session->replaceAllLiteral(
+          query, replacement, true, session->documentEpoch(),
+          session->textContextGeneration(), false, true,
+          session->caret().translated(0, 1)));
+      QVERIFY(!session->dirty());
+    }
     const auto epoch = session->documentEpoch();
     const auto generation = session->textContextGeneration();
     QVERIFY(!session->replaceAllLiteral(
-        "中文查找", "已替换", true, epoch - 1, generation));
+        query, replacement, true, epoch - 1, generation, false, selectionOnly,
+        session->caret()));
     QVERIFY(!session->replaceAllLiteral(
-        "中文查找", "已替换", true, epoch, generation + 1));
+        query, replacement, true, epoch, generation + 1, false, selectionOnly,
+        session->caret()));
     QVERIFY(!session->replaceAllLiteral(
         "same", "same", true, epoch, generation));
     session->command(
@@ -1133,13 +1189,14 @@ private slots:
 
     QStringList snapshots;
     const auto snapshot = [&](const QString &phase) {
-      const auto path = work.path() + "/replace-all-" + phase + ".odt";
+      const auto path = work.path() + "/replace-all-" + row + "-" + phase + ".odt";
       QVERIFY(QFile::copy(source, path));
       snapshots.append(path);
     };
     snapshot("baseline");
     QVERIFY(session->replaceAllLiteral(
-        "中文查找", "已替换", true, epoch, generation));
+        query, replacement, true, epoch, generation, false, selectionOnly,
+        session->caret()));
     QVERIFY(session->literalReplacePending() && session->dirty());
     QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 35000);
     QVERIFY2(replaced.last()[1].toBool(),
@@ -1176,6 +1233,8 @@ private slots:
     QProcess oracle;
     QStringList arguments{QStringLiteral(
         LM_TEST_SCRIPTS "/verify_literal_replace_all.py")};
+    if (selectionOnly)
+      arguments.append("--selection");
     arguments.append(snapshots);
     oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), arguments);
     QVERIFY(oracle.waitForFinished(10000));
@@ -1186,9 +1245,14 @@ private slots:
 
     const auto beforeMissing = replaced.size();
     QTRY_VERIFY(session->literalReplaceAllAvailable());
+    if (selectionOnly) {
+      selectFirstParagraph();
+      QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    }
     QVERIFY(session->replaceAllLiteral(
         "NO_MATCH_REPLACE_ALL_37B9", "BAD", true,
-        session->documentEpoch(), session->textContextGeneration()));
+        session->documentEpoch(), session->textContextGeneration(),
+        false, selectionOnly, session->caret()));
     QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), beforeMissing + 1, 35000);
     QVERIFY(!replaced.last()[1].toBool() &&
             replaced.last()[2].toString().isEmpty());
@@ -1197,15 +1261,19 @@ private slots:
 
     const auto readOnly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                               .dir()
-                              .filePath("readonly search.odt");
+                              .filePath(selectionOnly ? "readonly scoped search.odt"
+                                                      : "readonly search.odt");
     QFile readOnlyFile(readOnly); QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
     const auto readOnlyBytes = readOnlyFile.readAll(); readOnlyFile.close();
     session->open(QUrl::fromLocalFile(readOnly));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
     QVERIFY(session->readOnly() && !session->literalReplaceAllAvailable());
+    if (selectionOnly)
+      selectFirstParagraph();
+    QVERIFY(!session->literalScopedReplaceAvailable());
     QVERIFY(!session->replaceAllLiteral(
-        "alpha", "BLOCKED", false, session->documentEpoch(),
-        session->textContextGeneration()));
+        query, "BLOCKED", false, session->documentEpoch(),
+        session->textContextGeneration(), false, selectionOnly, session->caret()));
     session->command(
         ".uno:ExecuteSearch",
         R"({"SearchItem.Command":{"type":"short","value":3}})");
@@ -1213,20 +1281,31 @@ private slots:
     QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
   }
+  void literalReplaceAllCrashRecovery_data() {
+    literalReplaceAllWorkflow_data();
+  }
   void literalReplaceAllCrashRecovery() {
 #ifdef Q_OS_UNIX
-    open("search validation.odt");
+    QFETCH(bool, selectionOnly);
+    open(selectionOnly ? "scoped search.odt" : "search validation.odt",
+         QString::fromLatin1(QTest::currentDataTag()));
     QFile source(owned); QVERIFY(source.open(QIODevice::ReadOnly));
     const auto sourceBytes = source.readAll(); source.close();
     QSignalSpy replaced(session.get(),
                         &lm::DocumentSession::literalReplaceAllFinished);
     QTRY_VERIFY(session->literalReplaceAllAvailable());
+    if (selectionOnly) {
+      key(1028 | 0x2000);
+      key(1029 | 0x1000);
+      QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    }
     const auto pid = session->engineProcessId();
     QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
     auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
     QVERIFY(session->replaceAllLiteral(
-        "中文查找", "已替换", true, session->documentEpoch(),
-        session->textContextGeneration()));
+        selectionOnly ? "target" : "中文查找", "REPLACED", true,
+        session->documentEpoch(), session->textContextGeneration(),
+        false, selectionOnly, session->caret()));
     QVERIFY(session->literalReplacePending() && session->dirty());
     QVERIFY(::kill(pid, SIGKILL) == 0); resume.dismiss();
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
@@ -1235,7 +1314,8 @@ private slots:
     QVERIFY(!replaced.last()[1].toBool() &&
             !replaced.last()[2].toString().isEmpty());
     QVERIFY(!session->literalReplacePending() &&
-            !session->literalReplaceAllAvailable() && session->dirty());
+            !session->literalReplaceAllAvailable() &&
+            !session->literalScopedReplaceAvailable() && session->dirty());
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), sourceBytes);
 #endif

@@ -8885,6 +8885,87 @@ private slots:
     }
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
   }
+  void classicReplaceAllInCurrentSelection() {
+    configure(0, 1, false, false, "zh");
+    window->resize(1280, 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto target = temporary.path() + "/Scoped replace workflow.odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("scoped search.odt");
+    QVERIFY(QFile::copy(fixture, target));
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(target));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    const auto selectFirstLine = [&] {
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_End, Qt::ShiftModifier);
+    };
+    selectFirstLine();
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *dialog = window->findChild<QObject *>("literalReplaceDialog");
+    auto *query = findItem("replaceFindText");
+    auto *replacement = findItem("replaceWithText");
+    auto *options = findItem("replaceOtherOptions");
+    auto *scope = findItem("replaceSelectionOnly");
+    auto *all = findItem("replaceAllReference");
+    auto *next = findItem("replaceFindNext");
+    auto *result = findItem("replaceResultLabel");
+    QVERIFY(dialog && query && replacement && options && scope && all && next && result);
+    QTRY_VERIFY(query->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("target");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    replacement->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("CHANGED");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QVERIFY(!scope->isVisible());
+    pressRenderedButton(options);
+    QTRY_VERIFY(scope->isVisible() && scope->isEnabled());
+    const auto *accessible = QAccessible::queryAccessibleInterface(scope);
+    QVERIFY(accessible && accessible->text(QAccessible::Name) == QString("仅在当前选中范围内"));
+    scope->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(scope->property("checked").toBool() && all->isEnabled());
+    QVERIFY(!next->isEnabled());
+    const auto selectedCaret = dialog->property("selectionScopeCaret").toRectF();
+    capture("classic-replace-all-in-selection");
+
+    const auto point = document->mapToScene(QPointF(4, 4)).toPoint();
+    auto *dialogContent = dialog->property("contentItem").value<QQuickItem *>();
+    QVERIFY(dialogContent && !dialogContent->contains(dialogContent->mapFromScene(point)));
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_VERIFY(!all->isEnabled() && !session->dirty());
+    QTRY_VERIFY(!session->literalScopedReplaceAvailable());
+    QVERIFY(scope->property("checked").toBool() && !next->isEnabled());
+    QTRY_VERIFY(result->property("text").toString().startsWith("请重新选择文本"));
+    selectFirstLine();
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    QTRY_COMPARE(session->caret(), selectedCaret);
+    QVERIFY(!all->isEnabled());
+    pressRenderedButton(scope);
+    QTRY_VERIFY(!scope->property("checked").toBool() && scope->isEnabled());
+    pressRenderedButton(scope);
+    QTRY_VERIFY(scope->property("checked").toBool());
+    QTRY_COMPARE(dialog->property("selectionScopeCaret").toRectF(), selectedCaret);
+    QTRY_VERIFY(all->isEnabled());
+    QSignalSpy replaced(session.get(), &lm::DocumentSession::literalReplaceAllFinished);
+    pressRenderedButton(all);
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 35000);
+    QVERIFY2(replaced.last()[1].toBool(), qPrintable(replaced.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), QString("Scope CHANGED CHANGED"));
+    QVERIFY(session->dirty());
+    capture("classic-replace-all-in-selection-applied");
+  }
   void classicWholeWordReplaceWorkflow_data() {
     QTest::addColumn<bool>("readonly");
     QTest::newRow("writable-desktop") << false;

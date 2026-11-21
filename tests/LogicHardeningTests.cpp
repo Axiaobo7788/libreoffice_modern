@@ -1332,6 +1332,13 @@ private slots:
       QCOMPARE(flags.value("type").toString(), QString("long"));
       QCOMPARE(flags.value("value").toInt(), 0x10);
     }
+    const auto scopedArgs = QJsonDocument::fromJson(
+        lm::literalReplaceAllArguments("target", "CHANGED", true, true, true))
+                                .object();
+    QCOMPARE(scopedArgs.value("SearchItem.SearchFlags").toObject(),
+             (QJsonObject{{"type", "long"}, {"value", 0x1810}}));
+    QVERIFY(lm::literalReplacementArguments("target", "CHANGED", false, true,
+                                            2, false, true).isEmpty());
     QVERIFY(lm::validLiteralReplacement(QString()));
     QVERIFY(lm::validLiteralReplacement(QStringLiteral("替换 Beta")));
     for (const auto &text : {QString(1025, 'x'), QString("a\nb"),

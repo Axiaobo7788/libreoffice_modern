@@ -66,17 +66,29 @@ LmDialog {
     property bool lastFindMatchCase: false
     property bool lastFindWholeWords: false
     property string resultText: ""
+    property double selectionScopeGeneration: -1
+    property rect selectionScopeCaret: Qt.rect(0, 0, 0, 0)
+    property bool editorFocused: false
+    onEditorFocusedChanged: if (visible && editorFocused) selectionScopeGeneration = -1
 
     readonly property bool contextCurrent: requestEpoch === documentSession.documentEpoch
                                                 && documentSession.ready
+    readonly property bool scopeCurrent: documentSession.literalScopedReplaceAvailable
+                                         && selectionScopeGeneration === documentSession.textContextGeneration
+                                         && selectionScopeCaret.x === documentSession.caret.x
+                                         && selectionScopeCaret.y === documentSession.caret.y
+                                         && selectionScopeCaret.width === documentSession.caret.width
+                                         && selectionScopeCaret.height === documentSession.caret.height
     readonly property bool findReady: contextCurrent && !pendingFindTicket
                                       && !pendingReplaceMatchTicket
                                       && !pendingReplaceAll
+                                      && !selectionOnly.checked
                                       && documentSession.findAvailable
                                       && findText.text.length > 0
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
+                                         && !selectionOnly.checked
                                          && documentSession.literalReplaceAvailable
                                          && lastFindQuery === findText.text
                                          && lastFindMatchCase === matchCase.checked
@@ -87,6 +99,7 @@ LmDialog {
                                             && !pendingReplaceMatchTicket
                                             && !pendingReplaceAll
                                             && documentSession.literalReplaceAllAvailable
+                                            && (!selectionOnly.checked || scopeCurrent)
                                             && findText.text.length > 0
                                             && (!matchCase.checked
                                                 || replacementText.text !== findText.text)
@@ -100,6 +113,10 @@ LmDialog {
         pendingReplacementText = ""
         pendingReplaceMatchCase = false
         pendingReplaceWholeWords = false
+        selectionScopeGeneration = -1
+        selectionScopeCaret = Qt.rect(0, 0, 0, 0)
+        otherOptions.checked = false
+        selectionOnly.checked = false
         findText.text = query
         replacementText.text = ""
         matchCase.checked = caseSensitive
@@ -162,7 +179,9 @@ LmDialog {
         if (!replaceAllReady) return
         if (documentSession.replaceAllLiteral(
                 findText.text, replacementText.text, matchCase.checked,
-                requestEpoch, documentSession.textContextGeneration, wholeWords.checked)) {
+                requestEpoch, selectionOnly.checked ? selectionScopeGeneration
+                                                    : documentSession.textContextGeneration,
+                wholeWords.checked, selectionOnly.checked, selectionScopeCaret)) {
             pendingReplaceAll = true
             pendingReplaceQuery = findText.text
             pendingReplacementText = replacementText.text
@@ -331,7 +350,11 @@ LmDialog {
             objectName: "replaceResultLabel"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: documentSession.literalReplaceError || root.resultText
+            text: documentSession.literalReplaceError || root.resultText ||
+                  (selectionOnly.checked && !root.pendingReplaceAll
+                   ? (root.scopeCurrent ? qsTr("Replace All is limited to the selected text.")
+                                        : qsTr("Select text again and turn Current selection only off and on."))
+                   : "")
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
             Accessible.name: text
         }
@@ -398,6 +421,33 @@ LmDialog {
                     if (!event.isAutoRepeat && enabled) click()
                 }
                 onClicked: root.replaceAll()
+            }
+        }
+        LmButton {
+            id: otherOptions
+            objectName: "replaceOtherOptions"
+            text: qsTr("Other options")
+            checkable: true
+            Accessible.name: text
+            Keys.onReturnPressed: event => {
+                if (!event.isAutoRepeat) click()
+            }
+        }
+        CheckBox {
+            id: selectionOnly
+            objectName: "replaceSelectionOnly"
+            visible: otherOptions.checked
+            text: qsTr("Current selection only")
+            enabled: root.contextCurrent && !root.pendingFindTicket &&
+                     !root.pendingReplaceMatchTicket && !root.pendingReplaceAll &&
+                     (checked || documentSession.literalScopedReplaceAvailable)
+            Accessible.name: text
+            Accessible.description: qsTr("Applies to Replace All for the selected text.")
+            onToggled: {
+                root.selectionScopeGeneration = checked
+                    ? documentSession.textContextGeneration : -1
+                root.selectionScopeCaret = checked ? documentSession.caret : Qt.rect(0, 0, 0, 0)
+                root.clearCompletedMatch()
             }
         }
         LmButton {

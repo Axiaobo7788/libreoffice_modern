@@ -65,7 +65,8 @@ int main(int argc, char **argv) {
                              {"characterStyleCatalogueError",
                               characterStyleError},
                              {"dictionaryAvailable", dictionaryAvailable},
-                             {"wholeWordSearchSupported", true}});
+                             {"wholeWordSearchSupported", true},
+                             {"scopedReplaceSupported", true}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
@@ -986,7 +987,12 @@ int main(int argc, char **argv) {
                 break;
               case Message::LiteralReplace: {
                 const auto wholeWords = data.value("wholeWords");
-                if (wholeWords.isValid() && wholeWords.typeId() != QMetaType::Bool) {
+                const auto selectionOnly = data.value("selectionOnly");
+                const bool replaceAll = data.value("all").toBool();
+                if ((wholeWords.isValid() && wholeWords.typeId() != QMetaType::Bool) ||
+                    (selectionOnly.isValid() &&
+                     (selectionOnly.typeId() != QMetaType::Bool ||
+                      (selectionOnly.toBool() && !replaceAll)))) {
                   const auto intent = data.value("intent").toULongLong();
                   const auto matchTicket = data.value("matchTicket").toULongLong();
                   const auto error = QStringLiteral("Literal replacement rejected before mutation");
@@ -996,7 +1002,7 @@ int main(int argc, char **argv) {
                         {"replaced", false}, {"foundNext", false}, {"error", error}});
                   break;
                 }
-                if (data.value("all").toBool())
+                if (replaceAll)
                   worker->replaceAllLiteral(
                       data.value("text").toString(),
                       data.value("replacement").toString(),
@@ -1005,7 +1011,8 @@ int main(int argc, char **argv) {
                       data.value("cursor").toInt(),
                       data.value("anchor").toInt(),
                       data.value("generation").toULongLong(), e,
-                      data.value("intent").toULongLong(), wholeWords.toBool());
+                      data.value("intent").toULongLong(), wholeWords.toBool(),
+                      selectionOnly.toBool(), data.value("scopeCaret").toRectF());
                 else
                   worker->replaceCurrentLiteral(
                       data.value("text").toString(),

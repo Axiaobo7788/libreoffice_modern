@@ -225,11 +225,17 @@ for name, readonly in [('font color validation.odt', False),
 search_content = format_content[:format_content.index('<office:body>')] + '<office:body><office:text><text:p text:style-name="Uniform">Alpha alpha 中文查找 Alpha omega 中文查找.</text:p></office:text></office:body></office:document-content>'
 word_search_content = search_content.replace(
     'Alpha alpha 中文查找 Alpha omega 中文查找.', 'cater cat scatter CAT catfish.')
+scoped_search_content = search_content.replace(
+    'Alpha alpha 中文查找 Alpha omega 中文查找.',
+    'Scope target target</text:p><text:p text:style-name="Uniform">Outside target target'
+    '</text:p><text:p text:style-name="Uniform">Scope target target')
 for name, readonly, search_document in [
     ('search validation.odt', False, search_content),
     ('readonly search.odt', True, search_content),
     ('whole word search.odt', False, word_search_content),
     ('readonly whole word search.odt', True, word_search_content),
+    ('scoped search.odt', False, scoped_search_content),
+    ('readonly scoped search.odt', True, scoped_search_content),
 ]:
     with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
         z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)

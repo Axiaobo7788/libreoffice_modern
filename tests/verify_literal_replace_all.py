@@ -20,19 +20,25 @@ def paragraphs(path):
     return ["".join(node.itertext()) for node in body.findall(".//text:p", NS)]
 
 
-paths = [Path(value) for value in sys.argv[1:]]
+args = sys.argv[1:]
+scoped = bool(args and args[0] == "--selection")
+paths = [Path(value) for value in (args[1:] if scoped else args)]
 if len(paths) != 5:
-    raise SystemExit("usage: verify_literal_replace_all.py baseline applied undo redo reopened")
+    raise SystemExit("usage: verify_literal_replace_all.py [--selection] baseline applied undo redo reopened")
 
-original = "Alpha alpha 中文查找 Alpha omega 中文查找."
-replaced = "Alpha alpha 已替换 Alpha omega 已替换."
+if scoped:
+    original = ["Scope target target", "Outside target target", "Scope target target"]
+    replaced = ["Scope CHANGED CHANGED", "Outside target target", "Scope target target"]
+else:
+    original = ["Alpha alpha 中文查找 Alpha omega 中文查找."]
+    replaced = ["Alpha alpha 已替换 Alpha omega 已替换."]
 expected = [original, replaced, original, replaced, replaced]
 checks = []
 for path, wanted in zip(paths, expected):
     actual = paragraphs(path)
-    assert actual == [wanted], (path, actual, wanted)
+    assert actual == wanted, (path, actual, wanted)
     checks.append({"file": path.name,
-                   "paragraph": wanted,
+                   "paragraphs": wanted,
                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
 
 print(json.dumps({"status": "PASS",

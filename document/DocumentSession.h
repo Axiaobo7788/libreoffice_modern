@@ -44,6 +44,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
   Q_PROPERTY(bool literalReplaceAvailable READ literalReplaceAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplaceAllAvailable READ literalReplaceAllAvailable NOTIFY changed)
+  Q_PROPERTY(bool literalScopedReplaceAvailable READ literalScopedReplaceAvailable NOTIFY changed)
   Q_PROPERTY(bool literalReplacePending READ literalReplacePending NOTIFY changed)
   Q_PROPERTY(QString literalReplaceError READ literalReplaceError NOTIFY changed)
   Q_PROPERTY(bool textCaseAvailable READ textCaseAvailable NOTIFY changed)
@@ -352,6 +353,7 @@ public:
   bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
   bool literalReplaceAvailable() const;
   bool literalReplaceAllAvailable() const;
+  bool literalScopedReplaceAvailable() const;
   QString literalReplaceError() const { return m_literalReplaceError; }
   bool textMutationContextAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
@@ -853,7 +855,8 @@ public:
       quint64 expectedContextGeneration, bool wholeWords = false);
   Q_INVOKABLE bool replaceAllLiteral(
       const QString &text, const QString &replacement, bool matchCase,
-      quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords = false);
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
+      bool wholeWords = false, bool selectionOnly = false, QRectF scopeCaret = {});
   Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
@@ -1709,6 +1712,7 @@ private:
   QTimer *m_pageDeadline = nullptr;
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   quint64 m_wholeWordSearchEpoch = 0;
+  quint64 m_scopedReplaceEpoch = 0;
   QString m_pendingFindText;
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
   bool m_pendingFindWholeWords = false;

@@ -621,6 +621,7 @@ void LibreOfficeEngine::send(Message type, QVariantMap payload) {
 void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
+  m_scopedReplaceEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -640,6 +641,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
 void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
+  m_scopedReplaceEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -659,6 +661,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
 void LibreOfficeEngine::close(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
+  m_scopedReplaceEpoch = 0;
   m_openPending = false;
   if (m_process && m_process->state() != QProcess::NotRunning)
     send(Message::Close);
@@ -1222,7 +1225,8 @@ void LibreOfficeEngine::replaceCurrentLiteral(
 void LibreOfficeEngine::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
-    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords) {
+    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords,
+    bool selectionOnly, QRectF scopeCaret) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation: stale document");
@@ -1236,9 +1240,18 @@ void LibreOfficeEngine::replaceAllLiteral(
     emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
     return;
   }
+  // A legacy helper would ignore the scope field and replace across the file.
+  if (selectionOnly && (!m_scopedReplaceEpoch || m_scopedReplaceEpoch != epoch)) {
+    const QString error = tr("The active helper does not support replacement in a selection");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
+    return;
+  }
   send(Message::LiteralReplace,
        {{"all", true}, {"text", text}, {"replacement", replacement},
-        {"matchCase", matchCase}, {"wholeWords", wholeWords}, {"expectedText", expectedText},
+        {"matchCase", matchCase}, {"wholeWords", wholeWords},
+        {"selectionOnly", selectionOnly}, {"scopeCaret", scopeCaret},
+        {"expectedText", expectedText},
         {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
@@ -2160,11 +2173,16 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     const bool wholeWordSearchSupported =
         p.value("wholeWordSearchSupported").typeId() == QMetaType::Bool &&
         p.value("wholeWordSearchSupported").toBool();
+    const bool scopedReplaceSupported =
+        p.value("scopedReplaceSupported").typeId() == QMetaType::Bool &&
+        p.value("scopedReplaceSupported").toBool();
     if (epoch == m_epoch) {
       m_openPending = false;
       m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
+      m_scopedReplaceEpoch = scopedReplaceSupported ? epoch : 0;
     }
-    emit wholeWordSearchCapability(epoch, wholeWordSearchSupported);
+    emit literalSearchCapabilities(epoch, wholeWordSearchSupported,
+                                   scopedReplaceSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),

@@ -9165,7 +9165,8 @@ void LibreOfficeWorker::replaceCurrentLiteral(
 void LibreOfficeWorker::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
-    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords) {
+    quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords,
+    bool selectionOnly, QRectF scopeCaret) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation");
@@ -9178,16 +9179,29 @@ void LibreOfficeWorker::replaceAllLiteral(
     reject("Replace All is unavailable for this request");
     return;
   }
-  if (const auto error =
-          literalReplaceAllContextError(expectedText, cursor, anchor, epoch);
-      !error.isEmpty()) {
+  if (selectionOnly) {
+    const int start = std::min(cursor, anchor), end = std::max(cursor, anchor);
+    // Identical paragraphs can have matching local text and offsets. The
+    // retained document-space caret must still identify the same location.
+    if (scopeCaret.height() <= 0 || scopeCaret != m_nativeCaret ||
+        start < 0 || start == end || end > expectedText.size() ||
+        !literalReplaceContextError(
+             expectedText, cursor, anchor, expectedText.mid(start, end - start),
+             epoch).isEmpty()) {
+      reject(tr("The selected range changed or cannot be verified"));
+      return;
+    }
+  } else if (const auto error =
+                 literalReplaceAllContextError(expectedText, cursor, anchor, epoch);
+             !error.isEmpty()) {
     reject(error);
     return;
   }
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
   const auto arguments =
-      literalReplaceAllArguments(text, replacement, matchCase, wholeWords);
+      literalReplaceAllArguments(text, replacement, matchCase, wholeWords,
+                                 selectionOnly);
   if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
     reject("Replace All could not establish native history state");
     return;

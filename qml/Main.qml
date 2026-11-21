@@ -2296,6 +2296,7 @@ LmApplicationWindow {
     LmReplaceDialog {
         id: replaceDialog
         modal: !root.classicDesktopSurface
+        editorFocused: document.activeFocus
         onClosed: {
             if (!modal && document.activeFocus)
                 return
