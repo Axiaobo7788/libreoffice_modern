@@ -103,6 +103,9 @@ LmApplicationWindow {
         useApplicationMenuFont: !root.designMode && LmTheme.skin === 0
     }
     readonly property bool desktopSidebarAvailable: !phone && (!tablet || classicDesktopSurface)
+    readonly property bool classicStylesShortcutAvailable:
+        (Qt.platform.os === "linux" || Qt.platform.os === "windows")
+        && classicChrome.visible && !designMode && documentSession.ready
     property alias documentView: document
     property alias scaleLab: scale
     property alias designLab: design
@@ -1678,9 +1681,7 @@ LmApplicationWindow {
         sequence: "F11"
         context: Qt.WindowShortcut
         autoRepeat: false
-        enabled: (Qt.platform.os === "linux" || Qt.platform.os === "windows") &&
-                 classicChrome.visible && root.classicDesktopSurface &&
-                 !root.designMode && documentSession.ready
+        enabled: root.classicStylesShortcutAvailable && !inspectorDrawer.visible
         onActivated: {
             if (desktopSidebar.visible && desktopSidebar.deck === 1) {
                 root.classicSidebarVisible = false
@@ -1688,7 +1689,8 @@ LmApplicationWindow {
                 return
             }
             classicChrome.stylesRequested()
-            Qt.callLater(desktopSidebar.focusStyles)
+            if (root.desktopSidebarAvailable)
+                Qt.callLater(desktopSidebar.focusStyles)
         }
     }
     Shortcut {
@@ -1835,8 +1837,14 @@ LmApplicationWindow {
                 }
             }
             onStylesRequested: {
-                if (root.writerStartPanelVisible)
+                if (!sidebarAvailable)
                     return
+                if (!root.desktopSidebarAvailable) {
+                    document.forceActiveFocus()
+                    drawerSidebar.deck = 1
+                    inspectorDrawer.open()
+                    return
+                }
                 desktopSidebar.deck = 1
                 root.classicSidebarVisible = true
                 root.inspectorOpen = true
@@ -2271,7 +2279,12 @@ LmApplicationWindow {
         focus: true
         interactive: !root.desktopSidebarAvailable
         onInteractiveChanged: if (!interactive && visible) close()
-        onOpened: drawerSidebar.focusHeader()
+        onOpened: {
+            if (drawerSidebar.deck === 1)
+                drawerSidebar.focusStyles()
+            else
+                drawerSidebar.focusHeader()
+        }
         Shortcut {
             sequence: classicChrome.sidebarShortcut
             context: Qt.WindowShortcut
@@ -2279,6 +2292,20 @@ LmApplicationWindow {
             enabled: classicChrome.sidebarShortcut.length > 0 && inspectorDrawer.opened
                 && classicChrome.visible && !root.designMode
             onActivated: inspectorDrawer.close()
+        }
+        Shortcut {
+            sequence: "F11"
+            context: Qt.WindowShortcut
+            autoRepeat: false
+            enabled: root.classicStylesShortcutAvailable && inspectorDrawer.opened
+            onActivated: {
+                if (drawerSidebar.deck === 1)
+                    inspectorDrawer.close()
+                else {
+                    drawerSidebar.deck = 1
+                    Qt.callLater(drawerSidebar.focusStyles)
+                }
+            }
         }
         LmClassicSidebar {
             id: drawerSidebar

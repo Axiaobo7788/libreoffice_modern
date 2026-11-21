@@ -1434,22 +1434,26 @@ private slots:
     QTest::addColumn<bool>("keyboard");
     QTest::addColumn<int>("rootIndex");
     QTest::addColumn<QString>("entryUno");
-    QTest::newRow("view-mouse") << false << 2 << ".uno:ViewSidebarStyles";
-    QTest::newRow("view-keyboard") << true << 2 << ".uno:ViewSidebarStyles";
-    QTest::newRow("styles-mouse") << false << 5 << ".uno:DesignerDialog";
-    QTest::newRow("styles-keyboard") << true << 5 << ".uno:DesignerDialog";
+    QTest::addColumn<bool>("useDrawer");
+    QTest::newRow("view-mouse") << false << 2 << ".uno:ViewSidebarStyles" << false;
+    QTest::newRow("view-keyboard") << true << 2 << ".uno:ViewSidebarStyles" << false;
+    QTest::newRow("styles-mouse") << false << 5 << ".uno:DesignerDialog" << false;
+    QTest::newRow("styles-keyboard") << true << 5 << ".uno:DesignerDialog" << false;
+    QTest::newRow("narrow-view-mouse") << false << 2 << ".uno:ViewSidebarStyles" << true;
+    QTest::newRow("narrow-styles-keyboard") << true << 5 << ".uno:DesignerDialog" << true;
   }
   void classicStylesMenuEntry() {
     QFETCH(bool, keyboard);
     QFETCH(int, rootIndex);
     QFETCH(QString, entryUno);
+    QFETCH(bool, useDrawer);
     const auto fixture =
         QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT"));
     if (!session->ready())
       session->open(fixture);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     configure(0, 0, false, false, "en");
-    window->resize(1280, 800);
+    window->resize(useDrawer ? QSize(800, 770) : QSize(1280, 800));
     window->setProperty("layoutMode", 0);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
@@ -1457,7 +1461,15 @@ private slots:
     window->setProperty("developmentToolsVisible", false);
     const auto epochBefore = session->documentEpoch();
     const bool dirtyBefore = session->dirty();
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    QVERIFY(drawer);
     auto cleanup = qScopeGuard([&] {
+      if (useDrawer && drawer->property("visible").toBool()) {
+        if (auto *sidebar = findItem("classicSidebar"))
+          sidebar->setProperty("deck", 0);
+        QMetaObject::invokeMethod(drawer, "close");
+        QTRY_VERIFY(!drawer->property("visible").toBool());
+      }
       window->setProperty("inspectorOpen", false);
       window->setProperty("developmentToolsVisible", true);
       configure(0, 0, false, false, "en");
@@ -1520,22 +1532,38 @@ private slots:
     }
 
     QTRY_COMPARE(requested.size(), 1);
-    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    if (useDrawer)
+      QTRY_VERIFY(drawer->property("opened").toBool());
+    else
+      QTRY_VERIFY(window->property("inspectorOpen").toBool());
     auto *sidebar = findItem("classicSidebar");
     auto *styleList = findItem("classicParagraphStyleList");
     auto *railEntry = findItem("classicSidebarRail-StyleListDeck");
     QVERIFY(sidebar && sidebar->isVisible());
     QCOMPARE(sidebar->property("deck").toInt(), 1);
     QVERIFY(styleList && styleList->isVisible());
-    QVERIFY(railEntry && railEntry->property("checked").toBool());
+    if (!useDrawer)
+      QVERIFY(railEntry && railEntry->property("checked").toBool());
     auto *listAccessible = QAccessible::queryAccessibleInterface(styleList);
     QVERIFY(listAccessible);
     QCOMPARE(listAccessible->text(QAccessible::Name), QString("Style List"));
     QCOMPARE(session->documentEpoch(), epochBefore);
     QCOMPARE(session->dirty(), dirtyBefore);
-    capture(QString("classic-%1-styles-%2")
+    capture(QString("classic-%1-styles-%2%3")
                 .arg(rootIndex == 2 ? "view" : "manage")
-                .arg(keyboard ? "keyboard" : "mouse"));
+                .arg(keyboard ? "keyboard" : "mouse")
+                .arg(useDrawer ? "-narrow" : ""));
+    if (useDrawer) {
+      QTRY_VERIFY(styleList->hasActiveFocus());
+#if (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)) || defined(Q_OS_WIN)
+      QTest::keyClick(window, Qt::Key_F11);
+      QTRY_VERIFY(!drawer->property("visible").toBool());
+      auto *document = findItem("documentView");
+      QTRY_VERIFY(document && document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_F11);
+      QTRY_VERIFY(drawer->property("opened").toBool() && styleList->hasActiveFocus());
+#endif
+    }
   }
   void classicQuickStylesMenuWorkflow() {
     configure(0, 0, false, false, "en");

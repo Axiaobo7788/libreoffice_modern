@@ -1353,7 +1353,7 @@ Rectangle {
         }
         if (entry.uno === ".uno:Sidebar") return sidebarAvailable
         if (entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog")
-            return writerToolbarsAvailable
+            return writerToolbarsAvailable && sidebarAvailable
         if (entry.uno === ".uno:Navigator") return navigatorAvailable
         if (entry.uno === ".uno:StatusBarVisible") return statusBarToggleAvailable
         if (entry.uno === ".uno:Ruler") return rulerToggleAvailable
