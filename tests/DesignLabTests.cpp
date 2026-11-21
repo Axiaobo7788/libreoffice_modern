@@ -3319,6 +3319,28 @@ private slots:
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
+
+    QQuickItem *scrollbarSubmenu = nullptr;
+    openViewEntry(QStringLiteral(".uno:ScrollBarMenu"), scrollbarSubmenu);
+    QVERIFY(scrollbarSubmenu && scrollbarSubmenu->isEnabled());
+    const auto scrollbarsPoint = scrollbarSubmenu->mapToScene(
+        QPointF(scrollbarSubmenu->width() / 2, scrollbarSubmenu->height() / 2));
+    QTest::mouseMove(window, scrollbarsPoint.toPoint());
+    pressRenderedButton(scrollbarSubmenu);
+    QTRY_VERIFY(cascade->property("opened").toBool());
+    QSignalSpy cascadeVisibility(cascade, SIGNAL(visibleChanged()));
+    QVERIFY(cascadeVisibility.isValid());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool());
+    auto *hoverTimer = window->findChild<QObject *>("classicDesktopSubmenuHoverTimer");
+    QVERIFY(hoverTimer);
+    // The old popup could re-open on the next hover timer after closing.
+    QTest::qWait(2 * hoverTimer->property("interval").toInt());
+    QCOMPARE(cascadeVisibility.size(), 1);
+    QVERIFY(popup->property("visible").toBool());
+    QTRY_VERIFY(scrollbarSubmenu->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
     window->resize(799, 770);
     QTRY_VERIFY(!ruler->isVisible() && !horizontalScrollbar->isVisible());
     window->resize(1440, 900);

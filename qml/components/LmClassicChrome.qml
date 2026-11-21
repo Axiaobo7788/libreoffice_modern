@@ -25,6 +25,7 @@ Rectangle {
     property Item cascadeAnchor
     property var pendingDesktopHoverEntry: null
     property Item pendingDesktopHoverAnchor
+    property Item dismissedCascadeAnchor
     property var nestedCascadeItems: []
     property string nestedCascadeTitle: ""
     property var nestedCascadeAncestors: []
@@ -252,6 +253,12 @@ Rectangle {
                 font.pixelSize: LmTheme.bodySize
             }
         }
+    }
+    // The cascade can cover its parent row while the pointer stays still.
+    HoverHandler {
+        id: desktopMenuPointer
+        parent: referenceMenu.parent
+        enabled: referenceMenu.visible && root.currentMenuUsesSideCascade
     }
     Timer {
         id: desktopSubmenuHoverTimer
@@ -1042,6 +1049,7 @@ Rectangle {
     }
     function scheduleDesktopSubmenuHover(entry, anchor) {
         if (!entry || !anchor || !anchor.enabled
+                || anchor === dismissedCascadeAnchor
                 || !currentMenuUsesSideCascade
                 || !referenceMenu.visible)
             return
@@ -1137,8 +1145,15 @@ Rectangle {
             resetCascadeViewport(focusCascade)
         return true
     }
-    function closeDesktopCascade(restoreAnchor) {
+    function closeDesktopCascade(restoreAnchor, fromKeyboard) {
         if (cascadeMenu.visible) {
+            if (fromKeyboard && cascadeAnchor && desktopMenuPointer.hovered
+                    && cascadeAnchor.contains(cascadeAnchor.mapFromItem(
+                        desktopMenuPointer.parent, desktopMenuPointer.point.position))) {
+                // Uncovering the hovered parent row must not reopen its child.
+                dismissedCascadeAnchor = cascadeAnchor
+                cancelDesktopSubmenuHover(cascadeAnchor)
+            }
             cancelNestedSubmenuHover(pendingNestedHoverAnchor)
             if (nestedCascadeMenu.visible)
                 closeNestedCascade(true, false)
@@ -2351,6 +2366,7 @@ Rectangle {
             restoreDocumentOnEscape = false
             openedFromF10 = false
             focusedGeneration = -1
+            root.dismissedCascadeAnchor = null
             root.returnToDocument = false
             root.documentContextMenu = false
             root.imageContext = null
@@ -2483,8 +2499,11 @@ Rectangle {
                     onHoveredChanged: {
                         if (hovered)
                             root.scheduleDesktopSubmenuHover(modelData, this)
-                        else
+                        else {
+                            if (!cascadeMenu.visible && root.dismissedCascadeAnchor === this)
+                                root.dismissedCascadeAnchor = null
                             root.cancelDesktopSubmenuHover(this)
+                        }
                     }
                     Keys.onReturnPressed: if (enabled) root.activateFrom(modelData, this, false)
                     Keys.onEnterPressed: if (enabled) root.activateFrom(modelData, this, false)
@@ -2672,7 +2691,7 @@ Rectangle {
                         root.menuTitle = previous.title
                         root.resetCascadeViewport(true)
                     } else {
-                        root.closeDesktopCascade()
+                        root.closeDesktopCascade(true, true)
                     }
                     event.accepted = true
                 }
@@ -2685,7 +2704,7 @@ Rectangle {
                         root.menuTitle = previous.title
                         root.resetCascadeViewport(true)
                     } else {
-                        root.closeDesktopCascade()
+                        root.closeDesktopCascade(true, true)
                     }
                     event.accepted = true
                 }
