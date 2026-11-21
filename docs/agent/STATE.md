@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
-REMAINDER_AUDIT_SOURCE: `5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
+CURRENT_CHECKPOINT_SOURCE: `6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
+REMAINDER_AUDIT_SOURCE: `6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 窄窗正文导航、侧栏和只读布局`
-NEXT_READY: `转回文件工作流，实测固定 Writer Start Center 移除单项最近记录的原可见入口，与 Qt 列表比较；用受控文件验证不删文件、不清空其他历史。可见入口和安全路径确认后再实现。`
-VALIDATION_STATUS: `只读 Formatting Feature gate DPR1/DPR2 各 9/9、Shared Core 5/5、私有生产 1/1；两档 QML warning 为 0，既有 libcurl 诊断留档。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `21cbe006bc234ac9dcc2e6d8bbb379c4a7176739`
+CURRENT_PRODUCT_BATCH: `Classic 文件入口和窄窗起始页`
+NEXT_READY: `从实际起始页对照固定 Writer 的单项最近记录移除。GTK3 已确认有最近项但未采到移除按钮；已签名的 25.8.3.2 KF6 reference 是接下来的证据路径。只有证实入口和行为才实现；否则返回可见工作流队列。`
+VALIDATION_STATUS: `800 px Start Center 专项 DPR1/DPR2 各 3/3、Shared Core 5/5、私有生产 1/1，五条相邻文件用例 DPR1 各 3/3。应用 6b7714e，测试 2501dea。旧组合 teardown 在基线也失败，继续保留并单独 REVIEW_PENDING。完整 CTest 与 native Fcitx NOT RUN。`
+CI_SOURCE: `083aed8739eb82bb1aa3de667086aa9f9d401164`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`5ae4f4f675279b3b684e3a7a82b921d3d34709e8`
+最新验证应用 source：`6b7714e8f13b39bfdd148daf6fd5061dc13af9e3`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
+只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
 窄窗折叠侧栏前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-rail-cff7303/verification.json`。
 窄窗 Styles 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
 窄窗竖向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
@@ -178,10 +179,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   760 px 仍可从菜单打开既有抽屉。窄窗 Qt 展开的控件仍是抽屉，原版是停靠 deck。
 - `5ae4f4f` 让只读 Classic 文档按固定版默认隐藏 Formatting。View > Toolbars 可手动显示，三个格式选择器
   继续禁用；再次关闭归还正文焦点与 32 px 高度。重开只读恢复默认，可写偏好独立；实际 ODT 字节不变。
-- 可见页诊断已让现有 Worker 用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和
-  dirty 保持。页码保持 PARKED，待获得可信的可见页范围。正文导航和窄窗侧栏已取得可用切片，下一轮
-  检查起始页的单项最近文档管理。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
-  例行 Reviewer 为 **REVIEW_DEFERRED**。
+- `6b7714e` 让 800 px 正式 Classic 在 Ctrl+W 后回到已有起始页。真实生产走查覆盖打开并取消选择器、
+  鼠标重开只读最近文件、再次关闭并新建空白 Writer。可访问名称、键盘焦点、只读和 ODT 字节不变已验证。
+  旧组合退出的 Qt 创建警告在远端基线使用相同诊断测试程序复现；两次无效的通用收尾变更已撤回。
+- 可见页诊断已用第 7 页原生矩形完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和 dirty 保持。
+  页码仍 PARKED，待获得可信的可见页范围。起始页的单项最近记录管理仍待原版实际控件取证。
+  跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
@@ -516,6 +519,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P1 | Row Split / Header Rows Repeat | 首次 mutation/Undo 正常，Redo 不恢复属性，raw command 可修改 readonly；Core/LOK 修复后恢复 |
 | PARKED | Image anchor state | runtime command-values 无可用状态契约；获得 authoritative native state 后恢复 |
 | PARKED | Paragraph indent / spacing current state | mutation/history/ODF 已验证，但 LR/UL state 缺失或陈旧；获得 uniform/mixed query 或 Human 接受 set-only UI 时恢复 |
+| PARKED / REVIEW_PENDING | 文件工作流组合测试的 Qt teardown | 旧组合和隔离换回 `083aed8` 的 Main.qml 都复现未完成创建；专项两档和相邻独立进程通过。定位组合顺序中的 Qt pending creator，或固定 Qt 提供可验证修复后恢复；原始失败和两次撤回日志见当前索引。 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 间歇 `DelegateModel::cancel` warning；定位并取得可重复零 warning 证据后恢复，不阻塞串行 gate |
 | PARKED / P0 native crash | Image Crop teardown | pinned Core 进入 crop 后销毁文档 3/3 SIGSEGV；能安全退出 mode 并 teardown 后恢复，入口保持 disabled |
 | PARKED | Rich Text Content Control / Chart / Frame / Text Box | preflight 得到 disabled/no-op、无 mutation 或未拥有 interactive lifecycle；获得完整 state/history/readonly/save/teardown 后逐项恢复 |

@@ -3110,6 +3110,19 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 
 范围限桌面 Writer。完整应用启动器、菜单替换、缩略图、跨工具包主题及 Human 视觉仍 PARTIAL。
 
+#### 800 px 关闭后回起始页（2026-11-21）
+
+固定 Writer 25.8.3.2 的私有 800 px 窗口关闭最后一份受控文档后显示 Open File 和真实最近记录。
+旧 Qt 同宽仅显示空白提示和灰色编辑栏。`6b7714e` 让 800 px 正式 Classic 使用既有起始页，不重建打开、
+最近文档或新建逻辑。私有生产以 Ctrl+W、回车、Escape 与鼠标完成取消选择器、重开只读文件、新建空白 Writer，
+两次回到正确的焦点；原文件字节不变。
+
+应用 `6b7714e`，测试 `2501dea`，应用与 helper 哈希在测试修订前后相同。窄窗专项 DPR1/DPR2
+各 **3/3**、Shared Core **5/5**、生产 **1/1**；五条相邻文件用例在 DPR1 各 **3/3**。组合运行的
+teardown 诊断保留 **FAIL / REVIEW_PENDING**，对照远端基线 `083aed8` 同样复现，未改动警告门禁。
+完整 CTest、native Fcitx **NOT RUN**，更窄窗口和原版完整起始页样式仍 **PARTIAL**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
+
 #### 从已知路径打开（2026-11-20）
 
 生产 source `fa7e26e` 的 Qt fallback 选择器支持 Ctrl+L。私有 Wayland 走查从 Ctrl+W 后的
