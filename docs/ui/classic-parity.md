@@ -583,10 +583,28 @@ manifest-bound runtime 的 ready 失败作为负证据保留。完整 Classic Hu
 
 `60c181f` 在原菜单显示和隐藏现有查找底栏。固定版用菜单显示时正文保有焦点，使用 Ctrl+F 时聚焦同一栏的查询框。
 两侧真实窗口均验证菜单勾选、鼠标与键盘；Qt 实际搜索并选中 Alpha，关闭后焦点回到正文，受控 ODT 的字节不变。
-两档 DPR 还验证查找和其它工具栏的独立行为、简体中文“查找”及辅助功能。当前未接通 Match Diacritics。
+两档 DPR 还验证查找和其它工具栏的独立行为、简体中文“查找”及辅助功能。该检查点尚未接通 Match Diacritics。
 精确记录见 `.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
 [WriterWindowState](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/UI/WriterWindowState.xcu)
 和[官方简体中文资源](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po)。
+
+### 查找底栏的 Match Diacritics（2026-11-21）
+
+固定版 Writer 和精确 Qt 生产窗口中，受控正文 `cafe café Cafe Café` 查找 `cafe` 分别得到
+默认 **4**、匹配变音符号 **2**、同时匹配大小写 **1** 处。底栏的选项随原入口带入 Find and Replace；
+实际替换并保存后独立 ODT 检查得到 `tea café Cafe Café`，对照文件字节不变。
+`0348076` 按 helper 声明的能力启用，选项随当前请求和匹配标识验证。默认不勾选延续既有行为。
+只读、旧 helper、选项改变后的迟到回执、撤销和保存重开均有证据。官方按钮尺寸、完整 Find 界面
+与主观视觉验收继续 **PARTIAL / REVIEW_DEFERRED**。
+
+完整强门禁 **36/37**，仅既有 Save As picker 未通过。Writer **166/166**、Logic
+**81/81**、相关 DPR2 **25/25**、
+Shared Core **5/5**。完整 DPR1 保留原有 Save As、全屏独立验收及 5 条已知类型 Qt 委托 warning。
+原版初次坐标和退出失败、自动化撤销时序和 Match Case 用例状态遗留均留档。
+仅测试修复 `7dafd60`，应用与 worker 二进制哈希与 `0348076` 相同。精确证据见 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/exact-0348076/verification.json`。
+[官方 Find 控制器](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/tbxctrls/tbunosearchcontrollers.cxx#L115)、
+[原版对话框资源](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/findreplacedialog.ui#L859)、
+[原版简体中文目录](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/svx/messages.po)。
 
 ### Contextual Table toolbar — bounded v1（2026-11-21）
 

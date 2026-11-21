@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `60c181ff5e1458845a7caf85f1d49c735936fa91`
-REMAINDER_AUDIT_SOURCE: `60c181ff5e1458845a7caf85f1d49c735936fa91`
+CURRENT_CHECKPOINT_SOURCE: `0348076b4772c6e6e891c88e6b91bef89b101ec1`
+REMAINDER_AUDIT_SOURCE: `0348076b4772c6e6e891c88e6b91bef89b101ec1`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Find toolbar 菜单补全与原生焦点`
-NEXT_READY: `固定版 Find 底栏的 Match Diacritics 可用，Qt 仍禁用。先用受控重音样本验证默认、严格及 Match Case 组合，再选择不改变旧搜索／替换语义的 typed 路径。`
-VALIDATION_STATUS: `Feature gate 两档 DPR 各 25/25，Shared Core 5/5，精确等效生产窗口完成菜单、Ctrl+F、真实选择与文档不变。当前完整注册 CTest 和 native Fcitx NOT RUN；前一强门禁 36/37，已知 Save As 保留。`
-CI_SOURCE: `38dd2e7d3be586d1ab09175fc9ab2a4388276471`
+CURRENT_PRODUCT_BATCH: `Classic 查找与替换的实际交互一致性`
+NEXT_READY: `窄窗口的查找结果提示藏在横向滚动区。先在受控 Classic 生产窗口复核窄宽与焦点，再让结果保持可见，并保留桌面原单行布局。`
+VALIDATION_STATUS: `强门禁 36/37 可运行项，仅既有 Save As picker 预选失败；Writer 166/166，Logic 81/81，DPR1 243 PASS／1 既有失败，相关 DPR2 25/25，Shared Core 5/5，精确生产 ODT 通过。native Fcitx NOT RUN。`
+CI_SOURCE: `eed8ed3daab78f5e94c4b9667ec9043bc5cf9d5a`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`60c181ff5e1458845a7caf85f1d49c735936fa91`
+最新验证应用 source：`0348076b4772c6e6e891c88e6b91bef89b101ec1`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/exact-0348076/verification.json`。
+查找底栏显隐的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/exact-60c181f/verification.json`。
 Word Count 前一强门禁：`.local/word-count-live-product-lR192QOy/exact-90974bc/verification.json`。
 表格底栏两个对话框的前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e81a4d/verification.json`。
 表格显隐前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。
@@ -132,9 +133,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `60c181f` 通过 View > Toolbars > Find 显隐现有查找底栏，按固定版保留正文焦点；Ctrl+F 聚焦同一栏的输入框。
   私有生产实测勾选、键入并找到 Alpha、菜单／Escape 归还焦点和 ODT 字节不变。两档 DPR 验证“查找”的官方简体中文、
   工具栏顺序和其他启用入口。应用 diff 限于 Find 显隐分支、同栏焦点和翻译，完整当前 CTest 不在此次 Feature gate。
-- 原生底栏还显示已启用的 Match Diacritics。Qt 此项仍禁用；受控重音样本先核对原版结果和固定参数，再处理实际搜索差异。
-  Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
-  只读选择光标缺少已确认的初始及切换状态，记录为 PARKED，证据 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json`。
+- `0348076` 接通 Match Diacritics，并在从底栏打开查找和替换时保留该选择。固定版与精确生产 Qt 对同一
+  受控 ODT 得出 4→2→1 处，搜索期间文件字节不变；实际保存的正文为 `tea café Cafe Café`。
+  只读搜索、旧 helper 拒绝严格模式、异步选项变更、原生撤销与保存重开均已验证。首次不准确的原版点击、
+  可访问坐标偏差及自动化过早读取撤销启用态保留在证据索引。
+  完整 Design Lab 首次因测试间遗留 Match Case 失败；仅测试 harness `7dafd60` 恢复用例原状态，
+  应用、worker 与 Writer/Logic 测试二进制哈希一致。
+- 800 px 和 390 px 的实际截图显示，查找框保有焦点时结果文字滚到视口外。下一项先做正式 Classic 生产窗口
+  回放，再验证可见提示与焦点。跨工作流的高影响限制仍为 Save As 预选、打印／预览和缺少可靠原生撤销的格式，
+  其恢复条件仍见下表。例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
@@ -402,7 +409,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `7e60278b19a6383d42ec215d2bc597bd94d06ae1` |
+| origin/main | `eed8ed3daab78f5e94c4b9667ec9043bc5cf9d5a` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
