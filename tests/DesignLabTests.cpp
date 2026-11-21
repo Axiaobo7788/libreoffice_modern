@@ -6800,6 +6800,7 @@ private slots:
       recentDocuments->clear();
       window->setProperty("developmentToolsVisible", true);
       window->resize(1280, 800);
+      window->requestActivate();
     });
 
     session->open(QUrl::fromLocalFile(source));
@@ -6824,8 +6825,14 @@ private slots:
 
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(picker->property("visible").toBool());
-    QMetaObject::invokeMethod(picker, "close");
+    QQuickItem *filename = nullptr;
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QTest::keyClick(filename->window(), Qt::Key_Escape);
     QTRY_VERIFY(!picker->property("visible").toBool() && recent->isVisible());
+    // The offscreen QPA does not pick a replacement active window when a
+    // separate file chooser surface closes.
+    window->requestActivate();
+    QTRY_VERIFY(window->isActive());
     recent->forceActiveFocus();
     QTRY_VERIFY(recent->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
