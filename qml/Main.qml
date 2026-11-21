@@ -52,6 +52,11 @@ LmApplicationWindow {
     // independent from the wider tablet breakpoint used by experimental
     // layouts.
     readonly property bool classicDesktopSurface: layoutMode === 0 && width >= 1024
+    // The fixed Writer reference still shows the horizontal ruler at 800 px.
+    // Leave the vertical ruler and Sidebar on their own layout boundaries.
+    readonly property bool classicHorizontalRulerSurface: classicDesktopSurface
+        || (layoutMode === 0 && width >= 800 && !designMode && !scaleMode
+            && documentSession.ready)
     readonly property bool writerStartPanelVisible: classicDesktopPresentation
         && !classicFullScreen && documentSession.lifecycle === DocumentSession.Ready
         && !documentSession.ready && !documentSession.title.length && !documentSession.error.length
@@ -1796,7 +1801,7 @@ LmApplicationWindow {
                 ? root.classicSidebarVisible : inspectorDrawer.visible)
             statusBarToggleAvailable: !root.writerStartPanelVisible
             statusBarVisible: root.classicStatusBarVisible
-            rulerToggleAvailable: root.classicDesktopSurface && !root.writerStartPanelVisible
+            rulerToggleAvailable: root.classicHorizontalRulerSurface && !root.writerStartPanelVisible
             rulerVisible: root.classicHorizontalRulerVisible
             verticalRulerVisible: root.classicVerticalRulerVisible
             verticalRulerToggleAvailable: root.classicDesktopSurface
@@ -1940,7 +1945,7 @@ LmApplicationWindow {
                         platformTypography: root.classicDesktopPresentation
                         Layout.fillWidth: true
                         Layout.leftMargin: verticalRuler.visible ? verticalRuler.width : 0
-                        visible: root.classicDesktopSurface
+                        visible: root.classicHorizontalRulerSurface
                                  && root.classicHorizontalRulerVisible
                                  && !root.classicFullScreen
                                  && !root.writerStartPanelVisible

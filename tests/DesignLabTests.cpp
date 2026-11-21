@@ -3253,6 +3253,44 @@ private slots:
                 0.5);
     document->setZoom(1.0);
 
+    // The fixed Writer reference retains its horizontal ruler at 800 px.
+    // This must not pull in the desktop vertical ruler or scrollbars.
+    window->resize(800, 770);
+    QTRY_VERIFY(!window->property("classicDesktopSurface").toBool());
+    QTRY_VERIFY(!verticalRuler->isVisible() && !verticalScrollbar->isVisible() &&
+                !horizontalScrollbar->isVisible());
+    QTRY_VERIFY(ruler->isVisible() && ruler->property("stateAvailable").toBool());
+    QTRY_COMPARE(ruler->width(), document->width());
+    QTRY_COMPARE(ruler->mapToScene(QPointF()).x(),
+                 document->mapToScene(QPointF()).x());
+    const auto narrowDocumentTop = document->mapToScene(QPointF()).y();
+    const auto narrowRulerHeight = ruler->height();
+    capture("classic-view-narrow-horizontal-ruler");
+    openRulerEntry(QStringLiteral(".uno:Ruler"), rulerEntry);
+    verifyViewEntry(rulerEntry, QString("Rulers"), true);
+    pressRenderedButton(rulerEntry);
+    QTRY_VERIFY(!ruler->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->mapToScene(QPointF()).y(),
+                 narrowDocumentTop - narrowRulerHeight);
+    capture("classic-view-narrow-horizontal-ruler-hidden");
+    openRulerEntry(QStringLiteral(".uno:Ruler"), rulerEntry);
+    verifyViewEntry(rulerEntry, QString("Rulers"), false);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list && list->window());
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(list->window(), Qt::Key_Return);
+    QTRY_VERIFY(ruler->isVisible() && document->hasActiveFocus());
+    QTRY_COMPARE(document->mapToScene(QPointF()).y(), narrowDocumentTop);
+    QCOMPARE(document->zoom(), 1.0);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    window->resize(799, 770);
+    QTRY_VERIFY(!ruler->isVisible());
+    window->resize(1440, 900);
+    QTRY_VERIFY(ruler->isVisible() && verticalRuler->isVisible());
+
     session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
                                  session->physicalPageCount() > 1 &&
