@@ -6793,14 +6793,11 @@ private slots:
     auto *document = findItem("documentView");
     auto *standard = findItem("classicStandardToolbar");
     QVERIFY(picker && document && standard);
-    const auto priorStatusBar = window->property("classicStatusBarVisible");
     const auto cleanup = qScopeGuard([&] {
       if (picker->property("visible").toBool())
         QMetaObject::invokeMethod(picker, "close");
       session->close(true);
       recentDocuments->clear();
-      window->setProperty("classicStatusBarVisible", priorStatusBar);
-      QVERIFY(uiLanguage->setLocale("en"));
       window->setProperty("developmentToolsVisible", true);
       window->resize(1280, 800);
       window->requestActivate();
@@ -6808,21 +6805,10 @@ private slots:
 
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    const auto name = QFileInfo(source).fileName();
-    const auto readOnlyTitle =
-        QStringLiteral("%1 (read-only) — LibreOffice Modern Writer").arg(name);
-    QTRY_COMPARE(window->title(), readOnlyTitle);
-    QVERIFY(window->setProperty("classicStatusBarVisible", false));
-    QVERIFY(uiLanguage->setLocale("zh_CN"));
-    QTRY_COMPARE(window->title(),
-                 QStringLiteral("%1（只读）— LibreOffice Modern Writer").arg(name));
-    QVERIFY(uiLanguage->setLocale("en"));
-    QTRY_COMPARE(window->title(), readOnlyTitle);
     document->forceActiveFocus();
     QTRY_VERIFY(standard->isVisible() && document->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
     QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
     auto *open = findItem("startWriterOpenFile");
     auto *create = findItem("startWriterNewDocument");
     auto *recent = findItem("startWriterRecentList");
@@ -6854,7 +6840,6 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
                 !recent->isVisible());
     QCOMPARE(session->documentUrl(), QUrl::fromLocalFile(source));
-    QCOMPARE(window->title(), readOnlyTitle);
     QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
 
@@ -6865,7 +6850,6 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus() && standard->isVisible() &&
                 !open->isVisible());
     QCOMPARE(session->title(), QString("Untitled 1"));
-    QTRY_COMPARE(window->title(), QStringLiteral("Untitled 1 — LibreOffice Modern Writer"));
     QVERIFY(!session->dirty() && session->documentUrl().isEmpty());
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), original);
@@ -6877,6 +6861,69 @@ private slots:
     QTRY_VERIFY(!session->ready() && open->isVisible() && open->hasActiveFocus());
     QVERIFY(recentDocuments->clear());
     QTRY_COMPARE(recent->property("count").toInt(), 0);
+    QVERIFY(!window->grabWindow().isNull());
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+    auto *incubation = engine->incubationController();
+    QVERIFY(incubation);
+    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+  }
+  void classicReadOnlyWindowTitleWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto priorStatusBar = window->property("classicStatusBarVisible");
+    const auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("classicStatusBarVisible", priorStatusBar);
+      QVERIFY(uiLanguage->setLocale("en"));
+      window->resize(1280, 800);
+    });
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = temporary.path() + "/Read-only title.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly style update.odt"), source));
+    QFile originalFile(source);
+    QVERIFY(originalFile.open(QIODevice::ReadOnly));
+    const auto original = originalFile.readAll();
+    originalFile.close();
+    QVERIFY(!original.isEmpty());
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    const auto name = QFileInfo(source).fileName();
+    const auto readOnlyTitle =
+        QStringLiteral("%1 (read-only) — LibreOffice Modern Writer").arg(name);
+    QTRY_COMPARE(window->title(), readOnlyTitle);
+    QVERIFY(window->setProperty("classicStatusBarVisible", false));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(window->title(),
+                 QStringLiteral("%1（只读）— LibreOffice Modern Writer").arg(name));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(window->title(), readOnlyTitle);
+    capture("classic-readonly-window-title");
+
+    session->close();
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                              5000);
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_COMPARE(window->title(), readOnlyTitle);
+    session->createWriter();
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->readOnly() &&
+                                 session->documentUrl().isEmpty(), 20000);
+    QTRY_COMPARE(window->title(), QStringLiteral("Untitled 1 — LibreOffice Modern Writer"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QVERIFY(originalFile.open(QIODevice::ReadOnly));
+    QCOMPARE(originalFile.readAll(), original);
+    capture("classic-editable-window-title");
+
+    session->close();
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                              5000);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
     QVERIFY(!window->grabWindow().isNull());
     QCoreApplication::sendPostedEvents();
     QCoreApplication::processEvents();
