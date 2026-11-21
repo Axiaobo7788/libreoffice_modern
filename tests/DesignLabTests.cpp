@@ -11,6 +11,7 @@
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QElapsedTimer>
+#include <QRegularExpression>
 #include <QFile>
 #include <QFontMetricsF>
 #include <QImage>
@@ -22297,6 +22298,18 @@ private slots:
       session.reset();
       return;
     }
+    QTest::failOnWarning(QRegularExpression(
+        QStringLiteral("items in the process of being created at engine destruction")));
+    const auto dpr = window->devicePixelRatio();
+    window->hide();
+    // Hiding the test window ends the normal frame-driven incubation budget.
+    // Let any queued delegates finish while the QML engine is still alive.
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+    if (auto *incubation = engine->incubationController()) {
+      incubation->incubateFor(50);
+      QCOMPARE(incubation->incubatingObjectCount(), 0);
+    }
     QFile report(evidence + "/report.json");
     QVERIFY(report.open(QIODevice::WriteOnly));
     report.write(
@@ -22304,14 +22317,13 @@ private slots:
             QJsonObject{{"captures", captures},
                         {"images", captureMetadata},
                         {"sourceCommit", designLabSourceCommit()},
-                        {"dpr", window->devicePixelRatio()},
+                        {"dpr", dpr},
                         {"qmlWarnings", QJsonArray::fromStringList(warnings)},
                         {"scope",
                          "Design fixtures and real semantic shell; live LOK "
                          "is covered by architecture-runtime"}})
             .toJson());
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
-    window->hide();
     theme.reset();
     engine.reset();
     uiLanguage.reset();
