@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6efd6e33accf9e2e82016ba6a8ac9858ed404231`
-REMAINDER_AUDIT_SOURCE: `6efd6e33accf9e2e82016ba6a8ac9858ed404231`
+CURRENT_CHECKPOINT_SOURCE: `0e5d76a92b0270f9198873902ad3e125b4728945`
+REMAINDER_AUDIT_SOURCE: `0e5d76a92b0270f9198873902ad3e125b4728945`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 窄窗检查入口与正文视口`
-NEXT_READY: `核对 800 px Classic 生产 View > Styles、Styles 菜单和 F11。当前样式信号指向不可见的桌面 dock；确认后把入口接到现有窄窗 Styles deck，验证选样式、退出及只读。`
-VALIDATION_STATUS: `竖向滚动 Feature gate DPR1/DPR2 各 12/12、Shared Core 5/5、私有生产 1/1。八页正文拖到可见第 7 页，菜单与侧栏边缘手势均验证。保留早期手势冲突和状态页码失配。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `6d7628f68b36c6a15d2bc61d01c7dd1eafe3d857`
+CURRENT_PRODUCT_BATCH: `Classic 窄窗正文导航与 Styles 工作流`
+NEXT_READY: `同宽官方 collapsed Sidebar rail 已出现在 800 px 生产截图。实测其鼠标 Properties、Styles 和 View > Sidebar 关闭/恢复，与现有 Qt 抽屉和右缘操作区分别取证，再决定有界 rail 实现。`
+VALIDATION_STATUS: `样式 Feature gate DPR1/DPR2 各 16/16、Shared Core 5/5、私有生产 2/2、私有 Wayland 全屏 3/3。应用 0e5d76a，测试 b103435。真实保存/撤销/重做/重开和只读守卫；原 teardown warning 留档。完整 CTest 和 native Fcitx NOT RUN。`
+CI_SOURCE: `8bcd25a9d1fb21ac7e79c94f3f0427c2eb7c33db`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6efd6e33accf9e2e82016ba6a8ac9858ed404231`
+最新验证应用 source：`0e5d76a92b0270f9198873902ad3e125b4728945`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
+窄窗竖向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
 子菜单关闭前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-escape-1356203/verification.json`。
 窄窗横向滚动前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-scrollbar-f63ac98/verification.json`。
 窄窗水平标尺前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-17b2121/verification.json`。
@@ -167,9 +168,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `6efd6e3` 恢复 800 px 八页文档的竖向鼠标滚动以及原始 View 菜单。滚动条 14 px，既有 Drawer
   手势独占右缘 10 px；显示与隐藏实测正文宽度 776↔800 px，缩放、ODT 字节和焦点回归通过。
   正文已显示第 7 页而状态栏仍显示第 1 页，独立留档；固定版状态栏依据可见页范围。
-- 窄窗实质进展为独立标尺、双向鼠标滚动及菜单键盘退出。下一优先验证 Styles 入口无可见反馈、F11 和
-  已有样式抽屉路径；Sidebar rail 保留后续同机对照。跨工作流高影响限制仍是 Save As 预选、
-  打印／预览和不可靠的原生撤销。
+- `0e5d76a` 将窄窗启用后无反应的 View > Styles、Styles 菜单入口及 F11 接到实际样式抽屉。
+  改成 Heading 1、撤销和重做后的 ODT 结构依次为一级标题、普通段落、一级标题，重开原生选择仍为 Heading 1。
+  只读可以从 Properties 切到 Styles 浏览，尝试套用后选中信息、正文与文档字节不变。
+- 窄窗实际新增双向鼠标滚动、菜单键盘退出和可保存的 Styles 工作流。可见页诊断使用现有 Worker 发送第 7 页
+  原生矩形并完成真实绘制，状态仍为 Page 1 of 8，caret、epoch 和 dirty 保持。下一优先对照官方 Sidebar rail
+  的正常鼠标入口。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
   例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
@@ -518,7 +522,7 @@ checkpoint 覆盖或重跑。
 | PARKED / HIGH lifecycle | Writer Reload | official path 跳过 dirty prompt 并替换 object shell，raw dispatch 会 wedge session；public LOK 提供 acknowledged replacement/rollback/stale-result 后恢复 |
 | PARKED | Writer Repeat | public state 缺失，raw Repeat 可 mutation 但返回 `success=false`；获得 target-specific availability/history/readonly 后恢复 |
 | PARKED | Heading outline / Navigator | public LOK 无 live heading catalogue，`.uno:JumpToMark` 对真实 outline 目标失败；获得 live catalogue 和可确认 caret geometry 后恢复 |
-| PARKED P2 | 滚动后的可见页状态 | 八页私有生产已显示第 7 页正文，状态栏仍为 Page 1 of 8。已核对现有 `setClientVisibleArea` 路径和官方可见范围语义。获得可验证的当前可见页范围及及时更新证据后恢复，保留现有 typed Go to Page 和 caret 语义 |
+| PARKED P2 | 滚动后的可见页状态 | 八页私有生产已显示第 7 页正文，状态栏仍为 Page 1 of 8。现有 Worker/MATCHED runtime 诊断使用第 7 页的 native y=97028 并实际绘制，仍无新页码事件。获得权威并及时更新的可见页范围后恢复，保留现有 typed Go to Page 和 caret 语义。证据见 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/visible-page-status-preflight/native-status.json` |
 | PARKED / P0 native crash | Page Style / orientation | pinned LOK `.uno:ToggleOrientation` 第一次 writable 调用便 SIGSEGV；Core 不再崩溃且有可验证 history/save 或 bounded dialog transport 后恢复 |
 | DEFERRED P2 | Continue Numbering availability | Core 不发布 previous-list state；v1 只在 observed current-list context 启用，获得 authority 后再提高精度 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits；只有能区分当前 epoch 编辑且不漏报时恢复 |

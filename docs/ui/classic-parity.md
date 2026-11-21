@@ -912,6 +912,19 @@ Escape 后子菜单仍显示，需点到菜单外，后续单独修正。完整 
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-vertical-6efd6e3/verification.json`。
 [Writer 页码状态源码](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/view2.cxx#L1673-L1700)，[Qt Drawer 手势区](https://doc.qt.io/qt-6/qml-qtquick-controls-drawer.html#dragMargin-prop)。
 
+### Classic 窄窗 Styles（2026-11-21）
+
+固定 Writer 25.8.3.2 在 800 逻辑像素用 F11 开关 Styles。旧 Qt 的 View 入口虽然启用，点击与 F11 均
+没有显示样式。应用 `0e5d76a` 把原 View 和 Styles 菜单与作用域内的 F11 接到实际窄窗抽屉，原桌面
+dock 路径仍执行。可写文档用鼠标选择、Return 套用 Heading 1，再用实际保存及 Undo/Redo，独立 ODT
+核验一级标题→段落→一级标题，重开后原生选中样式一致。只读实测可从 Properties 切到 Styles，尝试应用后
+选中信息、可见正文和文件字节均保持；关闭归还正文焦点。
+
+测试 harness `b103435` 处理 Qt 窗口隐藏后仍在创建的委托，并在同一诊断再次出现时失败。DPR1/DPR2
+各 **16/16**、Shared Core **5/5**、生产 **2/2**、私有 Wayland 全屏 **3/3**。原 teardown 警告和
+首次只读样本预期错误留档。完整 CTest、native Fcitx **NOT RUN**。样式 deck 的 VCL 布局仍 **PARTIAL**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-styles-0e5d76a/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2
