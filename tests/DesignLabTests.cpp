@@ -22090,6 +22090,10 @@ private slots:
       window->setProperty("developmentToolsVisible", priorTools);
       window->setProperty("layoutMode", priorLayout);
       window->resize(originalSize);
+      // Opening the Drawer can queue scene delegates even after it closes.
+      auto *incubation = engine->incubationController();
+      QVERIFY(incubation);
+      QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
     });
     configure(0, 1, false, false, "en");
     window->setProperty("layoutMode", 0);
@@ -22103,6 +22107,10 @@ private slots:
     QVERIFY(QFile::copy(fixture, copy));
     session->open(QUrl::fromLocalFile(copy));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && chrome->property("sidebarAvailable").toBool(), 20000);
+    // Earlier tests may leave a transient window as the offscreen shortcut
+    // context. Start this Writer keyboard workflow with the main window active.
+    window->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), static_cast<QWindow *>(window));
     document->forceActiveFocus();
     QVERIFY(!chrome->property("sidebarVisible").toBool());
 
@@ -22132,6 +22140,8 @@ private slots:
     auto *accessible = QAccessible::queryAccessibleInterface(close);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Close Sidebar Deck"));
+    QTRY_COMPARE(QGuiApplication::focusWindow(),
+                 static_cast<QWindow *>(close->window()));
     capture("classic-narrow-view-sidebar-open");
     QTest::keyClick(window, Qt::Key_F5, Qt::ControlModifier);
     QTRY_VERIFY(!drawer->property("visible").toBool());
