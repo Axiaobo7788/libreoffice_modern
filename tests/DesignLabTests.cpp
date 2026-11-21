@@ -6869,6 +6869,8 @@ private slots:
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
   void classicStartCenterRemoveRecentWorkflow() {
+    QTest::failOnWarning(QRegularExpression(
+        QStringLiteral("Cannot set activeFocusOnTab to false")));
     configure(0, 0, false, false, "en");
     window->resize(800, 770);
     window->setProperty("designMode", false);
@@ -6931,6 +6933,7 @@ private slots:
     QTest::keyClick(window, Qt::Key_Delete);
     QTRY_COMPARE(list->property("count").toInt(), 0);
     QTRY_VERIFY(open->hasActiveFocus());
+    QVERIFY(!list->activeFocusOnTab());
     QCOMPARE(bytes(retained), original);
     QCOMPARE(session->documentEpoch(), epoch);
     QVERIFY(!window->grabWindow().isNull());

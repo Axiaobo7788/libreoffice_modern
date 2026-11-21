@@ -78,7 +78,8 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    activeFocusOnTab: count > 0
+                    // Release the empty list's Tab stop after focus has left.
+                    activeFocusOnTab: count > 0 || activeFocus
                     keyNavigationEnabled: true
                     Accessible.role: Accessible.List
                     Accessible.name: qsTr("Recent Documents")
