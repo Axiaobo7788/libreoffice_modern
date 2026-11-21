@@ -2016,6 +2016,20 @@ Qt 现复用已有 typed 搜索入口补齐前两项，窄屏保持同一顺序�
 `.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。完整 CTest 和 native Fcitx
 本次未运行。整词匹配已有独立 native 预检，但 Qt 功能仍未实现；完整查找对话框仍 PARTIAL。
 
+### Whole words only — 2026-11-21
+
+同版本 Writer 的 Find and Replace 提供官方 Whole words only（全字匹配）。Qt 通过
+`SearchItem.SearchFlags=0x10` 的 typed 路径接入 Find Next/Previous、Find All、Replace 和 Replace All。
+修改查询选项使旧匹配失效。当前 helper 必须先声明能力，旧 helper 的运行实例保持普通字面查找。
+
+受控正文 `cater cat scatter CAT catfish.` 普通查找得 5 处，全字得 2 处，叠加大小写得 1 处。
+私有生产窗口和独立 ODT oracle 验证单项／全部替换、撤销和重做保存均保持三个较长单词。产品实现
+`40aa622`；夹具修复 `91abb71` 的应用和 helper 二进制哈希一致，只重建 Design Lab
+源码标记。完整相关门禁和原始负证据见 `.local/classic-search-dialog-h1jvfdnu/exact-40aa622/fixture-repaired/verification.json`。
+
+桌面非模态对话框、当前选区限定、正则及完整原生历史／高级选项继续 PARTIAL。原版在对话框
+打开时可返回正文，当前 Qt 的模态差距已复现，见 STATE 的下一项。
+
 ## Bounded literal Find All v1 — 2026-10-20
 
 固定 LibreOffice 25.8.3.2 `SearchItem` enum、Writer search handler 与 manifest-bound runtime 共同证明

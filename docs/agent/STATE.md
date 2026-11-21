@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
-REMAINDER_AUDIT_SOURCE: `286ec1a20fecdb3983904c86f09df64fa9f72bcb`
+CURRENT_CHECKPOINT_SOURCE: `91abb71fd78e801fddb63a3a214dff4f90417f6e`
+REMAINDER_AUDIT_SOURCE: `91abb71fd78e801fddb63a3a214dff4f90417f6e`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 查找与替换修复：对话框内向前／向后定位和全选匹配，以及从查找进入替换与保存`
-NEXT_READY: `接通官方查找与替换的整词匹配选项，贯通单项／全部查找与替换参数及当前匹配身份。先验证 stale 选项、撤销和保存后的实际词边界。`
-VALIDATION_STATUS: `查找相关 Writer 用例 9/9，DPR1/2 各 12 个相关用例通过，Shared Core 5 项实际用例通过，私有生产窗口及独立 ODT oracle 通过。完整 CTest 与 Native Fcitx NOT RUN。`
-CI_SOURCE: `ff932ddc16d344e612945698e9d40124098f92f8`
+CURRENT_PRODUCT_BATCH: `Classic 查找与替换已验证对话框导航、全字查找与单项／全部替换`
+NEXT_READY: `Classic 桌面查找对话框保持打开时允许回到正文。先验证旧匹配失效、焦点、再次 Ctrl+H 关闭，以及窄屏现有模态路径。`
+VALIDATION_STATUS: `注册套件 35/36，唯一剩余失败为已知 Save As。Writer 160/160，修复夹具后的 Logic 79/79，DPR1 Design Lab 231 通过，4 条 Qt 委托警告保留，DPR2 相关 Qt Test 17/17。Native Fcitx NOT RUN。`
+CI_SOURCE: `4d4426e65f1b7fe01824f8c68150d7576cf73b11`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`286ec1a20fecdb3983904c86f09df64fa9f72bcb`
+最新验证应用 source：`91abb71fd78e801fddb63a3a214dff4f90417f6e`
 
-最新验证记录：`.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。
+最新验证记录：`.local/classic-search-dialog-h1jvfdnu/exact-40aa622/fixture-repaired/verification.json`。
+查找对话框导航前一验证：`.local/classic-search-dialog-h1jvfdnu/exact-286ec1a/verification.json`。
 上一完整门禁记录：`.local/classic-properties-options-ilCpCV/custom-size-repair/size-a11y-candidate/exact-92344e2/verification.json`。
 关闭、侧栏、重开焦点和自定义字号的前一验证在 `.local/classic-properties-options-ilCpCV/exact-46e957d/verification.json`。
 上一完整应用验证保留在 `.local/classic-image-paste-special-preflight/exact-1d00e2f/verification.json`。
@@ -87,13 +88,20 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- 全字匹配已通过真实查找、单项／全部替换、保存重开、撤销和重做。五处子串缩到两个整词，组合大小写后只选一处。
+  匹配和选项必须同属当前 ticket，旧 helper 未声明能力时保留普通查找并禁用全字选项。
+- 原始注册 Logic 在图片／表格样本发现生成器覆盖模板。修复后 XML 可解析，除 layout 样本外，旧 .odt 内容逐项一致。
+  应用及 helper 二进制哈希保持一致，完整 Logic 复测修复；原测试和 Qt 委托警告完整保留。
+- 同版本原版查找对话框保持开启时可点击正文并取回焦点，从正文再次 Ctrl+H 会关闭它。
+  当前 Qt 生产窗口点击相应正文位置仍保持查找框焦点。对照证据在 `.local/classic-search-dialog-h1jvfdnu/official-refocus/`
+  和 `.local/classic-search-dialog-h1jvfdnu/modeless-qt/`；桌面候选与焦点回归草案在 `.local/classic-search-dialog-h1jvfdnu/modeless-draft/`，尚未应用。
+
+
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
   同一拼写出现在多个位置时，成功单匹配先同步原生选区才能交给替换。私有生产 Writer 的真实操作和
   ODT 解析证明从上一匹配替换、保存、撤销保存、重做保存精确命中文档位置。
 - 关闭对话框后快速查找栏保持焦点，Ctrl+S 未保存；工具栏保存同一文档通过。同版本原版 GTK3 Writer
   用实际键盘、焦点和 ODT 核验复现相同行为。差异候选撤回，保留原版截图、候选 QML warning 与日志。
-- 官方整词匹配可见，固定 Core 预检已区分整词与子串（2 对 5），并验证单项替换、后续匹配、全部替换与撤销。
-  Qt 参数、焦点、重复请求和交接尚未实现，列为 READY。原始日志在 `.local/classic-search-dialog-h1jvfdnu/`。
 
 - 全 Classic 可见面重新走查见 `.local/classic-visible-remainder-yGZ9nZ/verification.json`。11 个菜单、
   两工具栏、侧栏、状态栏、标尺、正文、上下文菜单、Open、Find/Replace 和键盘焦点均已观察。图片路径退出优先队列。
