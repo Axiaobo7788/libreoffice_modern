@@ -877,6 +877,18 @@ synthetic click closure 仍 **DEFERRED**。完整 settings/decks、跨 toolkit p
 用 Escape 关闭的独立观察。完整 CTest 和 native Fcitx **NOT RUN**，标尺拖动与完整窄窗对照仍 **PARTIAL**。
 精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-17b2121/verification.json`。
 
+### Classic 窄窗横向滚动（2026-11-21）
+
+固定版 Writer 在 800 逻辑像素宽和 100% 缩放下，普通鼠标拖动横向滚动条可查看右页缘。`f63ac98`
+在 Classic 800 px 正文横向溢出时沿用同一滚动行为和原 View > Scrollbars > Horizontal Scroll Bar 菜单。
+生产 Qt 的受控段落横移 86 px，隐藏滚动条还给正文 14 px 高度，恢复后几何复原。焦点回到正文，水平标尺
+与页面同向移动，缩放和 ODT 字节不变。竖向滚动条控制仍按桌面边界。
+
+应用 `f63ac98`、测试 `1959f93`，相关两档 DPR 各 **12/12**、Shared Core **5/5**、私有生产 **1/1**。
+原测试 teardown 警告和缺少滚动条的负证据保留。鼠标点击展开时，原版可用 Escape 关闭整组菜单，Qt 中
+Escape 后子菜单仍显示，需点到菜单外，后续单独修正。完整 CTest 和 native Fcitx **NOT RUN**。
+精确证据 `.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-scrollbar-f63ac98/verification.json`。
+
 ### LibreOfficeKit-compatible Sidebar Settings menu bounded v1（2026-11-02）
 
 source `4848b691b58fdba97ea73a5581480ab06a7a1c03` 依据 Writer 25.8.3.2

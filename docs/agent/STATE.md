@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `17b2121066d9c02f11ef87732fdcefde949aa1fa`
-REMAINDER_AUDIT_SOURCE: `17b2121066d9c02f11ef87732fdcefde949aa1fa`
+CURRENT_CHECKPOINT_SOURCE: `f63ac984bac80c1aa7d4351ff40f5429ab6353bb`
+REMAINDER_AUDIT_SOURCE: `f63ac984bac80c1aa7d4351ff40f5429ab6353bb`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 窄窗检查入口与正文视口`
-NEXT_READY: `800 px 固定版生产 Writer 在 100% 有横向滚动条，Qt 同宽右页缘超出正文且 View > Scrollbars 禁用。通过原版滚动条拖动证据和现有宽屏滚动路径，优先补足窄窗鼠标横移；验证同一子菜单的 Escape。`
-VALIDATION_STATUS: `水平标尺 Feature gate DPR1/DPR2 各 12/12、Shared Core 5/5、私有生产 2/2。应用 17b2121，测试 dd61eb1。测试窗口上下文和委托销毁负证据保留。完整 CTest 和 native Fcitx NOT RUN。`
-CI_SOURCE: `3f51c8f9c4f25a2a126521b5f3f21407a1ab158b`
+NEXT_READY: `已复现 800 px View > Scrollbars 在鼠标展开子菜单后吞掉 Escape。原版同手势一次 Escape 退出，Qt 启用横向滚动后仍有该问题。先定位鼠标停留与 Popup 焦点，再修正退出路径并重测键盘级联和正文焦点。`
+VALIDATION_STATUS: `水平滚动 Feature gate DPR1/DPR2 各 12/12、Shared Core 5/5、私有生产 1/1。应用 f63ac98，测试 1959f93。早期 DPR1 teardown 警告和真实 Escape 负证据保留。完整 CTest 和 native Fcitx NOT RUN。`
+CI_SOURCE: `de58ec3b12af7289c3ae5fe384ddf20d5044ae1d`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`17b2121066d9c02f11ef87732fdcefde949aa1fa`
+最新验证应用 source：`f63ac984bac80c1aa7d4351ff40f5429ab6353bb`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-17b2121/verification.json`。
+最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-scrollbar-f63ac98/verification.json`。
+窄窗水平标尺前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-17b2121/verification.json`。
 窄窗 Sidebar 入口前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/exact-96dcbdd/verification.json`。
 桌面 Sidebar 边缘手势前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/exact-e3a4fd0/verification.json`。
 窄窗口查找反馈前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/exact-c977ea2/verification.json`。
@@ -155,8 +156,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `17b2121` 使 800 逻辑像素的 Classic 生产正文显示只读水平标尺。两边原版与 Qt 同宽取证；Qt 实际菜单关闭、
   恢复各移动 22 px 的正文高度，100% 缩放、宽度和 ODT 字节不变。真实 Ctrl+F5 仍能切换窄窗抽屉并回到正文。
   Qt 的无效窗口快捷键上下文、销毁时委托工作以及全禁用 Scrollbars 子菜单无法用 Escape 关闭的原始证据保留。
-- 800 px 固定版同时保留横向滚动条，Qt 的右页缘当前超出正文，View > Scrollbars 两个条目禁用。优先恢复鼠标
-  横向移动。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。例行 Reviewer 为 **REVIEW_DEFERRED**。
+- `f63ac98` 接通 800 px 有横向溢出时的原滚动条，鼠标拖动使正文文字横移 86 px 并露出右页缘。原 View
+  菜单切换后只释放 14 px 高度，水平标尺、100% 缩放与 ODT 字节保持。早期测试在 Close 回执前销毁，后续按原生
+  回执和起始页实际渲染收尾。固定版与 Qt 对照确认 Escape 退出仍有差异，即使子菜单已有启用的横向入口。
+- 下项优先解决可见键盘退出断点。跨工作流高影响限制仍是 Save As 预选、打印／预览和不可靠的原生撤销。
+  例行 Reviewer 为 **REVIEW_DEFERRED**。
 
 
 - 新走查扩到正式用户工作流，而非只清点禁用菜单。查找与替换现包含官方查找全部、查找上一项。
