@@ -6854,6 +6854,19 @@ private slots:
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), original);
     capture("classic-narrow-start-center-new-writer");
+
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
+                              5000);
+    QTRY_VERIFY(!session->ready() && open->isVisible() && open->hasActiveFocus());
+    QVERIFY(recentDocuments->clear());
+    QTRY_COMPARE(recent->property("count").toInt(), 0);
+    QVERIFY(!window->grabWindow().isNull());
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+    auto *incubation = engine->incubationController();
+    QVERIFY(incubation);
+    QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
   }
   void classicPasteUnformattedWorkflow() {
     configure(0, 1, false, false, "en");
