@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3e5137464df949c3eeafcf594f33fe4f5c5d744b`
-REMAINDER_AUDIT_SOURCE: `3e5137464df949c3eeafcf594f33fe4f5c5d744b`
+CURRENT_CHECKPOINT_SOURCE: `ff5a00e81c2f392aba9899e22a385d5394176a33`
+REMAINDER_AUDIT_SOURCE: `ff5a00e81c2f392aba9899e22a385d5394176a33`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic Writer 上下文表格工具栏首三个官方组，九个已验证的表格操作`
-NEXT_READY: `同机核对 View > Toolbars > Table 显式显示与隐藏语义，覆盖正文、当前表格及离开再进入。固定源码确认 checked 来自实际布局、显式切换通过 LayoutManager；取得窗口行为后复用现有菜单映射。`
-VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As。Writer 两个私有组逐数据行 164/164，DPR1 Design Lab 238 项通过、DPR2 专项 10/10，Shared Core 5/5。生产 ODT 行数 2→3→2→3、只读选择不改文件；完整 DPR2 和 native Fcitx NOT RUN。`
-CI_SOURCE: `93f4815c158cee243f9facbaf8186fc73bc11932`
+CURRENT_PRODUCT_BATCH: `Classic 表格底栏已有前三组真实操作与 View > Toolbars > Table 显隐`
+NEXT_READY: `将固定版已启用的 Split Cells 与 Table Properties 接到现有表格底栏。已有真实 typed 对话框；验证鼠标、键盘、取消、只读和实际 ODT。Merge Cells 等历史 blocker 保持停放。`
+VALIDATION_STATUS: `精确注册 36/37，仅已知 Save As。Writer 164/164，DPR1 Design Lab 238 项通过，DPR2 专项 8/8，Shared Core 5/5。私有生产窗口核对临时显示、进入、离开、显式隐藏及重进，文件字节不变。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `84f131dfe0a77d01844af3a2ae4a28a99f710634`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`3e5137464df949c3eeafcf594f33fe4f5c5d744b`
+最新验证应用 source：`ff5a00e81c2f392aba9899e22a385d5394176a33`
 
-最新验证记录：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。
+最新验证记录：`.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。
+表格上下文底栏前一强门禁：`.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。
 选区查找的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。
 选区限量替换的前一强门禁：`.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/exact-6e80af7/verification.json`。
 对话框拖动验证：`.local/classic-search-dialog-h1jvfdnu/exact-f1053c9/verification.json`。
@@ -117,7 +118,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   插入、撤销、重做行数为 2→3→2→3。只读禁止七种写入，仍可选整表，文件字节不变。
 - 原 Qt 缺少表格底栏、原版和草稿焦点对照均保留。两个私有进程逐项覆盖全部 164 个 Writer 用例，
   6 条已知类型 Qt 委托警告与 Save As 失败均有原始记录。其余表格组依官方布局记录，合并与公式继续遵守原边界。
-- 下一项核对 Table 的显式工具栏显示。Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
+- `ff5a00e` 从 View > Toolbars > Table 手动显示或隐藏表格底栏。正文中手动显示后，进入表格再离开即可收起。
+  表格内手动隐藏后重新进入仍隐藏。实际菜单勾选、焦点归还、只读禁用和 ODT 字节不变均有私有生产证据。
+- 固定版底栏可直接打开 Split Cells 与 Table Properties。Qt 已有这两个真实对话框，当前底栏缺少直接入口。
+  Save As 预选、打印／预览与不可靠原生撤销的格式仍是更大的限制。
   只读选择光标缺少已确认的初始及切换状态，记录为 PARKED，证据 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json`。
 
 

@@ -566,7 +566,7 @@ Human/Reviewer 验收仍 **PARTIAL / REVIEW_PENDING**。
 
 source `1184215cbdaddcde52145d158341e8ad66f809f1` 根据 Writer 25.8.3.2
 `ToolbarsMenuController` 与 `WriterWindowState.xcu` 建立 `.uno:AvailableToolbars` 的真实 checked
-submenu。当前只列出 Qt shell 确实拥有的 `Formatting`、`Standard` 与 `Track Changes` 三条 band，
+submenu。该源码列出 Qt shell 确实拥有的 `Formatting`、`Standard` 与 `Track Changes` 三条 band，
 使用官方 UIName、resource identity 和排序；隐藏/恢复会改变真实 Classic chrome 与 canvas allocation，
 不会发送 raw UNO、修改 Registry 或污染 dirty/history。mouse、Return、Space、focus、Accessible、readonly
 均由生产 QML workflow 覆盖。完整任意安装 toolbar、Configure/Restore/Lock、官方 localized metadata
@@ -587,7 +587,13 @@ manifest-bound runtime 的 ready 失败作为负证据保留。完整 Classic Hu
 生产鼠标与独立 ODT 核验 2→3→2→3。键盘用 F6、方向键和 Return，并按实测原版保留工具栏按钮焦点；
 Escape 返回正文。只读七个写操作禁用，选择整表与文件不变均有生产证据。简体中文标签来自固定版 WriterCommands 的 Label。
 精确验证见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。Table 的全部 48 条
-源记录及 18 个深浅 Colibre 资产已填写来源。后续命令组和 explicit View 菜单显隐仍为 PARTIAL。
+源记录及 18 个深浅 Colibre 资产已填写来源。
+
+`ff5a00e` 加入原 View > Toolbars > Table。与固定版对照，正文中可手动显示，进入表格后离开时收起，在表格内手动
+隐藏后重新进入仍保持隐藏。菜单勾选来自真实底栏，隐藏后画布收回其空间。生产鼠标与 ODT 字节不变量通过；
+两档 DPR 验证键盘、只读禁用、中文可访问名称及焦点归还。Qt 的 Linux 无障碍层在本次走查中可读取勾选状态，
+没有报告 CHECKABLE 标志；Qt Test 独立验证本地 QAccessible。原观察失败及固定版首轮超时已保留。
+证据见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-ff5a00e/verification.json`。跨启动偏好、其余命令组和完整 Classic 继续 PARTIAL。
 
 ### Classic viewport zoom bounded v1（2026-10-26）
 
