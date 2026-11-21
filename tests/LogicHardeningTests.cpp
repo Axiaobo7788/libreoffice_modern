@@ -2244,6 +2244,60 @@ private slots:
     payload["error"] = QString();
     QVERIFY(!lm::wordCountResultPayloadValid(payload));
   }
+  void liveWordCountSchemaAndSessionRejectStaleUpdates() {
+    const quint64 epoch = session->documentEpoch();
+    constexpr quint64 ticket = 62;
+    const auto data = validWordCountData();
+    QVariantMap update{{"ticket", QVariant::fromValue(ticket)}, {"data", data},
+                       {"error", QString()}};
+    QVERIFY(lm::wordCountLiveResultPayloadValid(update));
+    update["error"] = QStringLiteral("wrong");
+    QVERIFY(!lm::wordCountLiveResultPayloadValid(update));
+    update["data"] = QVariantMap();
+    QVERIFY(lm::wordCountLiveResultPayloadValid(update));
+    update["ticket"] = QStringLiteral("62");
+    QVERIFY(!lm::wordCountLiveResultPayloadValid(update));
+
+    auto live = data;
+    live.insert("live", true);
+    QVariantMap receipt{{"ticket", QVariant::fromValue(ticket)},
+                        {"generation", QVariant::fromValue<quint64>(7)},
+                        {"data", live}, {"success", true},
+                        {"mutationObserved", false}, {"error", QString()}};
+    QVERIFY(lm::wordCountResultPayloadValid(receipt));
+    receipt["generation"] = QVariant::fromValue<quint64>(0);
+    QVERIFY(lm::wordCountResultPayloadValid(receipt));
+    receipt["generation"] = 0;
+    QVERIFY(!lm::wordCountResultPayloadValid(receipt));
+    receipt["generation"] = QVariant::fromValue<quint64>(7);
+    live.insert("live", QStringLiteral("true"));
+    receipt["data"] = live;
+    QVERIFY(!lm::wordCountResultPayloadValid(receipt));
+
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
+        "mixed script formatting.odt"));
+    const auto currentEpoch = session->documentEpoch();
+    QVERIFY(epoch != currentEpoch);
+    session->m_wordCount.liveTicket = ticket;
+    QSignalSpy changed(session.get(), &lm::DocumentSession::wordCountLiveChanged);
+    emit session->m_engine->wordCountLiveResult(epoch, ticket, data, {});
+    emit session->m_engine->wordCountLiveResult(currentEpoch, ticket + 1, {}, {});
+    QTest::qWait(20);
+    QVERIFY(changed.isEmpty());
+    emit session->m_engine->wordCountLiveResult(currentEpoch, ticket, data, {});
+    QTRY_COMPARE(changed.size(), 1);
+    QCOMPARE(changed.last()[2].toMap(), data);
+    session->closeLiveWordCount(epoch, ticket);
+    QVERIFY(!session->m_wordCount.closing);
+    session->closeLiveWordCount(currentEpoch, ticket);
+    QVERIFY(session->m_wordCount.closing);
+    emit session->m_engine->wordCountLiveResult(currentEpoch, ticket, data, {});
+    emit session->m_engine->wordCountLiveResult(currentEpoch, ticket, {}, {});
+    QTRY_COMPARE(changed.size(), 2);
+    QVERIFY(changed.last()[2].toMap().isEmpty());
+    QVERIFY(!session->dirty() && !session->wordCountPending() &&
+            !session->m_wordCount.liveTicket);
+  }
   void wordCountRequestIsReadOnlyContextBoundAndSingleFlight() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));
@@ -2270,9 +2324,9 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 
     constexpr quint64 staleTicket = 999;
-    session->m_wordCountTicket = staleTicket;
-    session->m_wordCountContextGeneration = generation;
-    session->m_wordCountDeadline->start(60000);
+    session->m_wordCount.ticket = staleTicket;
+    session->m_wordCount.contextGeneration = generation;
+    session->m_wordCount.deadline->start(60000);
     ++session->m_textContextGeneration;
     emit session->m_engine->wordCountResult(
         epoch, staleTicket, generation, validWordCountData(), true, false, {});
@@ -2282,12 +2336,12 @@ private slots:
     QVERIFY(!session->wordCountPending() && !session->dirty());
     --session->m_textContextGeneration;
 
-    session->m_wordCountTicket = staleTicket + 1;
-    session->m_wordCountContextGeneration = generation;
-    session->m_wordCountDeadline->start(1);
+    session->m_wordCount.ticket = staleTicket + 1;
+    session->m_wordCount.contextGeneration = generation;
+    session->m_wordCount.deadline->start(1);
     QTRY_COMPARE(finished.size(), 3);
     QVERIFY(!finished.last()[4].toBool());
-    QVERIFY(session->m_wordCountBlocked && !session->dirty() &&
+    QVERIFY(session->m_wordCount.blocked && !session->dirty() &&
             session->ready() && !session->recoveryRequired());
     emit session->m_engine->wordCountResult(
         epoch, staleTicket + 1, generation, validWordCountData(), true, false,
@@ -2304,16 +2358,16 @@ private slots:
     const auto generation = session->textContextGeneration();
     constexpr quint64 ticket = 504;
     QSignalSpy finished(session.get(), &lm::DocumentSession::wordCountFinished);
-    session->m_wordCountTicket = ticket;
-    session->m_wordCountContextGeneration = generation;
-    session->m_wordCountDeadline->start(60000);
+    session->m_wordCount.ticket = ticket;
+    session->m_wordCount.contextGeneration = generation;
+    session->m_wordCount.deadline->start(60000);
     emit session->m_engine->wordCountResult(
         epoch, ticket, generation, {}, false, true,
         QStringLiteral("native history changed"));
     QTRY_COMPARE(finished.size(), 1);
     QVERIFY(!finished.last()[4].toBool());
     QVERIFY(session->dirty() && session->recoveryRequired() &&
-            !session->ready() && session->m_wordCountBlocked);
+            !session->ready() && session->m_wordCount.blocked);
     emit session->m_engine->wordCountResult(
         epoch, ticket, generation, validWordCountData(), true, false, {});
     QTest::qWait(20);
@@ -2349,13 +2403,36 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
     QVERIFY(!finished.last()[4].toBool());
     QVERIFY(finished.last()[5].toString().contains("disconnected"));
-    QVERIFY(!session->wordCountPending() && session->m_wordCountBlocked);
+    QVERIFY(!session->wordCountPending() && session->m_wordCount.blocked);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     session->open(url, true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
     barrier();
     QVERIFY(session->engineProcessId() > 0 &&
             session->engineProcessId() != oldPid);
+    QTRY_VERIFY(session->wordCountAvailable());
+
+    const auto reopenedEpoch = session->documentEpoch();
+    QVERIFY(session->requestWordCount(reopenedEpoch,
+                                      session->textContextGeneration(), true));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QVERIFY(finished.last()[3].toMap().value("live").toBool());
+    QVERIFY(!session->wordCountPending() && !session->wordCountAvailable());
+    const auto liveTicket = session->m_wordCount.liveTicket;
+    QVERIFY(liveTicket);
+    QVERIFY(::kill(session->engineProcessId(), SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QVERIFY(!session->m_wordCount.liveTicket && !session->dirty());
+    QSignalSpy updates(session.get(), &lm::DocumentSession::wordCountLiveChanged);
+    emit session->m_engine->wordCountLiveResult(reopenedEpoch, liveTicket,
+                                               validWordCountData(), {});
+    QTest::qWait(20);
+    QVERIFY(updates.isEmpty() && !session->recoveryRequired());
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    barrier();
     QTRY_VERIFY(session->wordCountAvailable());
 #endif
   }

@@ -1,4 +1,5 @@
 #pragma once
+#include "writer/statistics/WordCountSessionState.h"
 #include "engine/LibreOfficeEngine.h"
 #include "writer/bookmarks/BookmarkSessionState.h"
 #include "writer/sections/SectionSessionState.h"
@@ -1311,10 +1312,12 @@ public:
   }
   QString sortError() const { return m_sortError; }
   Q_INVOKABLE bool requestWordCount(quint64 expectedEpoch,
-                                    quint64 expectedContextGeneration);
+                                    quint64 expectedContextGeneration,
+                                    bool live = false);
+  Q_INVOKABLE void closeLiveWordCount(quint64 expectedEpoch, quint64 ticket);
   bool wordCountAvailable() const;
-  bool wordCountPending() const { return m_wordCountTicket != 0; }
-  QString wordCountError() const { return m_wordCountError; }
+  bool wordCountPending() const { return m_wordCount.ticket != 0; }
+  QString wordCountError() const { return m_wordCount.error; }
   Q_INVOKABLE bool requestSpellingDialog(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool applySpellingSuggestion(
@@ -1536,6 +1539,7 @@ signals:
   void wordCountFinished(quint64 epoch, quint64 contextGeneration,
                          quint64 ticket, QVariantMap data, bool success,
                          QString error);
+  void wordCountLiveChanged(quint64 epoch, quint64 ticket, QVariantMap data);
   void spellingDialogPrepared(quint64 epoch, quint64 contextGeneration,
                               quint64 ticket, QVariantMap data, bool success,
                               QString error);
@@ -2116,12 +2120,7 @@ private:
   bool m_sortBlocked = false;
   QTimer *m_sortCaptureDeadline = nullptr;
   QTimer *m_sortDeadline = nullptr;
-  quint64 m_nextWordCountTicket = 0;
-  quint64 m_wordCountTicket = 0;
-  quint64 m_wordCountContextGeneration = 0;
-  QString m_wordCountError;
-  bool m_wordCountBlocked = false;
-  QTimer *m_wordCountDeadline = nullptr;
+  WordCountSessionState m_wordCount;
   SpellingSessionState *m_spellingState = nullptr;
   quint64 m_nextDocumentPropertiesTicket = 0;
   quint64 m_documentPropertiesTicket = 0;

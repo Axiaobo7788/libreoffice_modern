@@ -109,28 +109,7 @@ bool sortSelectionResultPayloadValid(const QVariantMap &payload) {
       (!unchanged || (!mutationStarted && hasError)) &&
       (sorted || unchanged || (mutationStarted && hasError));
 }
-bool wordCountResultPayloadValid(const QVariantMap &payload) {
-  const bool types =
-      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
-      payload.value("generation").metaType() ==
-          QMetaType::fromType<quint64>() &&
-      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
-      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
-      payload.value("mutationObserved").metaType() ==
-          QMetaType::fromType<bool>() &&
-      payload.value("error").metaType() == QMetaType::fromType<QString>();
-  if (!types || !payload.value("ticket").toULongLong() ||
-      !payload.value("generation").toULongLong() ||
-      payload.value("error").toString().size() > 4096)
-    return false;
-  const bool success = payload.value("success").toBool();
-  const bool mutationObserved = payload.value("mutationObserved").toBool();
-  const auto error = payload.value("error").toString();
-  const auto data = payload.value("data").toMap();
-  if (!success)
-    return data.isEmpty() && !error.isEmpty();
-  if (mutationObserved || !error.isEmpty())
-    return false;
+static bool wordCountDataValid(const QVariantMap &data) {
   const QStringList requiredStrings = {
       "title", "selectionLabel", "documentLabel", "wordsLabel",
       "charactersIncludingSpacesLabel", "charactersExcludingSpacesLabel",
@@ -156,10 +135,52 @@ bool wordCountResultPayloadValid(const QVariantMap &payload) {
     if (data.value(key).metaType() != QMetaType::fromType<QString>() ||
         data.value(key).toString().size() > 128)
       return false;
-  return data.value("cjkVisible").metaType() ==
+  return data.size() == 23 && data.value("cjkVisible").metaType() ==
              QMetaType::fromType<bool>() &&
       data.value("standardizedPagesVisible").metaType() ==
           QMetaType::fromType<bool>();
+}
+bool wordCountResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationObserved").metaType() ==
+          QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const bool mutationObserved = payload.value("mutationObserved").toBool();
+  const auto error = payload.value("error").toString();
+  const auto data = payload.value("data").toMap();
+  if (!success)
+    return data.isEmpty() && !error.isEmpty();
+  if (mutationObserved || !error.isEmpty())
+    return false;
+  if (!data.contains("live"))
+    return wordCountDataValid(data);
+  auto snapshot = data;
+  const auto live = snapshot.take("live");
+  return live.metaType() == QMetaType::fromType<bool>() && live.toBool() &&
+      !snapshot.value("standardizedPagesVisible").toBool() &&
+      wordCountDataValid(snapshot);
+}
+bool wordCountLiveResultPayloadValid(const QVariantMap &payload) {
+  if (payload.value("ticket").metaType() != QMetaType::fromType<quint64>() ||
+      !payload.value("ticket").toULongLong() ||
+      payload.value("data").metaType() != QMetaType::fromType<QVariantMap>() ||
+      payload.value("error").metaType() != QMetaType::fromType<QString>() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const auto data = payload.value("data").toMap();
+  return data.isEmpty() ||
+      (payload.value("error").toString().isEmpty() &&
+       !data.value("standardizedPagesVisible").toBool() &&
+       wordCountDataValid(data));
 }
 namespace {
 bool spellingDialogDataValid(const QVariantMap &data) {
@@ -954,16 +975,23 @@ void LibreOfficeEngine::sortSelection(
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::requestWordCount(quint64 contextGeneration,
-                                         quint64 epoch, quint64 ticket) {
-  if (epoch != m_epoch || !contextGeneration || !ticket) {
+                                         quint64 epoch, quint64 ticket, bool live) {
+  if (epoch != m_epoch || !ticket) {
     emit wordCountResult(
         epoch, ticket, contextGeneration, {}, false, false,
         "Word Count rejected: stale or invalid document context");
     return;
   }
-  send(Message::RequestWordCount,
-       {{"generation", QVariant::fromValue(contextGeneration)},
-        {"ticket", QVariant::fromValue(ticket)}});
+  QVariantMap payload{{"generation", QVariant::fromValue(contextGeneration)},
+                      {"ticket", QVariant::fromValue(ticket)}};
+  if (live)
+    payload.insert("live", true);
+  send(Message::RequestWordCount, payload);
+}
+void LibreOfficeEngine::closeLiveWordCount(quint64 epoch, quint64 ticket) {
+  if (epoch == m_epoch && ticket)
+    send(Message::CloseLiveWordCount,
+         {{"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::requestSpellingDialog(quint64 contextGeneration,
                                               quint64 epoch,
@@ -2448,6 +2476,12 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("success").toBool(),
         p.value("mutationObserved").toBool(), p.value("error").toString());
+    break;
+  case Message::WordCountLiveResult:
+    if (wordCountLiveResultPayloadValid(p))
+      emit wordCountLiveResult(epoch, p.value("ticket").toULongLong(),
+                               p.value("data").toMap(),
+                               p.value("error").toString());
     break;
   case Message::SpellingDialogResult:
     if (!spellingDialogResultPayloadValid(p)) {

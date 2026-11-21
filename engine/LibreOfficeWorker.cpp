@@ -17,6 +17,7 @@
 #include "writer/indexes/IndexEntryWorkerState.h"
 #include "writer/proofreading/SpellingWorkerState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
+#include "writer/statistics/WordCountState.h"
 #include "HyperlinkActions.h"
 #include "ReferenceActions.h"
 #include "CommentActions.h"
@@ -808,11 +809,13 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishSortSelection(
         "Sort timed out; reopen before retrying. Unsaved state remains protected");
   });
-  m_wordCountDeadline = new QTimer(this);
-  m_wordCountDeadline->setSingleShot(true);
-  connect(m_wordCountDeadline, &QTimer::timeout, this, [this] {
+  m_wordCount = new WordCountWorkerState(this);
+  connect(m_wordCount->deadline, &QTimer::timeout, this, [this] {
     cancelWordCountDialog();
-    finishWordCount("Word Count timed out; reopen before retrying");
+    if (m_wordCount->phase == WordCountWorkerState::Phase::Closing)
+      finishLiveWordCount("Word Count close was not confirmed; reopen before retrying");
+    else
+      finishWordCount("Word Count timed out; reopen before retrying");
   });
   connect(m_spellingState->deadline, &QTimer::timeout, this, [this] {
     cancelSpellingDialog();
@@ -2163,82 +2166,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Thesaurus");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCountTicket) {
-    const auto object = QJsonDocument::fromJson(
-        QByteArray(payload ? payload : "")).object();
-    auto *worker = c->engine;
-    const auto epoch = c->epoch;
-    const auto ticket = worker->m_wordCountTicket;
-    const auto queueFailure = [worker, epoch, ticket](const QString &error) {
-      if (worker->m_wordCountFinishQueued)
-        return;
-      worker->m_wordCountFinishQueued = true;
-      QMetaObject::invokeMethod(worker, [worker, epoch, ticket, error] {
-        worker->enqueue([worker, epoch, ticket, error] {
-          if (worker->m_epoch != epoch ||
-              worker->m_wordCountTicket != ticket)
-            return;
-          worker->cancelWordCountDialog();
-          worker->finishWordCount(error);
-        });
-      });
-    };
-    if (object.value("jsontype") == "dialog" &&
-        object.value("dialogid") == "WordCountDialog" &&
-        !worker->m_wordCountWindowId) {
-      worker->m_wordCountWindowId =
-          object.value("id").toVariant().toULongLong();
-      QString contractError;
-      const auto data = wordCountDialogData(object, &contractError);
-      if (!contractError.isEmpty() || !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
-        queueFailure(contractError.isEmpty()
-                         ? QStringLiteral("Word Count native dialog control is unavailable")
-                         : contractError);
-      } else {
-        worker->m_wordCountData = data;
-        worker->m_wordCountResponseSent = true;
-        const auto windowId = worker->m_wordCountWindowId;
-        QMetaObject::invokeMethod(worker, [worker, epoch, ticket, windowId] {
-          worker->enqueue([worker, epoch, ticket, windowId] {
-            if (worker->m_epoch != epoch ||
-                worker->m_wordCountTicket != ticket ||
-                worker->m_wordCountWindowId != windowId ||
-                !worker->m_document)
-              return;
-            const QByteArray close =
-                R"({"id":"close","type":"responsebutton","cmd":"click","data":"7"})";
-            worker->m_document->pClass->sendDialogEvent(
-                worker->m_document.get(), windowId, close.constData());
-          });
-        });
-      }
-    } else if (object.value("jsontype") == "dialog" &&
-               object.value("action") == "close" &&
-               object.value("id").toVariant().toULongLong() ==
-                   worker->m_wordCountWindowId) {
-      worker->m_wordCountDialogClosed = true;
-      if (!worker->m_wordCountResponseSent ||
-          worker->m_wordCountData.isEmpty()) {
-        queueFailure(
-            "LibreOffice closed Word Count before returning its values");
-      } else if (!worker->m_wordCountFinishQueued) {
-        worker->m_wordCountFinishQueued = true;
-        QTimer::singleShot(200, worker, [worker, epoch, ticket] {
-          worker->enqueue([worker, epoch, ticket] {
-            if (worker->m_epoch == epoch &&
-                worker->m_wordCountTicket == ticket)
-              worker->finishWordCount();
-          });
-        });
-      }
-    } else if (object.value("jsontype") == "dialog" &&
-               object.value("action").toString().isEmpty() &&
-               !worker->m_wordCountWindowId) {
-      queueFailure("LibreOffice opened an unexpected dialog for Word Count");
-    }
-  }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCount->ticket)
+    c->engine->receiveWordCountDialog(QByteArray(payload ? payload : ""));
   if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sortIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -4557,13 +4486,7 @@ void LibreOfficeWorker::close() {
       m_sortConfigurationSent = m_sortDirectionObserved =
           m_sortFinishQueued = false;
   cancelWordCountDialog();
-  m_wordCountDeadline->stop();
-  m_wordCountTicket = m_wordCountContextGeneration = 0;
-  m_wordCountUndoBefore = m_wordCountRedoBefore = -1;
-  m_wordCountWindowId = 0;
-  m_wordCountData.clear();
-  m_wordCountResponseSent = m_wordCountDialogClosed =
-      m_wordCountFinishQueued = false;
+  m_wordCount->reset();
   cancelSpellingDialog();
   m_spellingState->reset();
   cancelThesaurusDialog();
@@ -5571,7 +5494,9 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_viewLayoutState->ticket || m_selectionModeState->ticket ||
       m_spellOnlineTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
-      m_textToTableIntent || m_sortIntent || m_wordCountTicket ||
+      m_textToTableIntent || m_sortIntent ||
+      (m_wordCount->ticket &&
+       m_wordCount->phase == WordCountWorkerState::Phase::Opening) ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
       m_pageColumnsState->ticket || m_pageColumnsState->intent ||
@@ -10311,13 +10236,14 @@ void LibreOfficeWorker::finishSortSelection(const QString &failure) {
   refreshTextContext();
 }
 void LibreOfficeWorker::requestWordCount(quint64 contextGeneration,
-                                         quint64 epoch, quint64 ticket) {
+                                         quint64 epoch, quint64 ticket,
+                                         bool live) {
   const auto reject = [&](const QString &error) {
     emit wordCountResult(epoch, ticket, contextGeneration, {}, false, false,
                          error);
   };
-  if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
-      bookmarkNavigationConflictPending() ||
+  if (!m_document || epoch != m_epoch || !ticket ||
+      m_wordCount->ticket || bookmarkNavigationConflictPending() ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
     reject("Word Count is unavailable for this document context");
     return;
@@ -10328,56 +10254,162 @@ void LibreOfficeWorker::requestWordCount(quint64 contextGeneration,
     reject("Word Count could not establish native history state");
     return;
   }
-  m_wordCountTicket = ticket;
-  m_wordCountContextGeneration = contextGeneration;
-  m_wordCountUndoBefore = undoBefore;
-  m_wordCountRedoBefore = redoBefore;
-  m_wordCountWindowId = 0;
-  m_wordCountData.clear();
-  m_wordCountResponseSent = m_wordCountDialogClosed =
-      m_wordCountFinishQueued = false;
-  m_wordCountDeadline->start(20000);
+  auto &state = *m_wordCount;
+  state.ticket = ticket;
+  state.contextGeneration = contextGeneration;
+  state.undoBefore = undoBefore;
+  state.redoBefore = redoBefore;
+  state.wantLive = live;
+  state.deadline->start(20000);
   m_document->pClass->postUnoCommand(
       m_document.get(), ".uno:WordCountDialog", nullptr, true);
 }
+void LibreOfficeWorker::receiveWordCountDialog(const QByteArray &payload) {
+  if (payload.size() > 64 * 1024)
+    return;
+  const auto event = QJsonDocument::fromJson(payload).object();
+  if (event.value("jsontype") != "dialog")
+    return;
+  auto &state = *m_wordCount;
+  const auto epoch = m_epoch;
+  const auto ticket = state.ticket;
+  const auto window = event.value("id").toInteger();
+  const auto action = event.value("action").toString();
+  const auto queueFinish = [this, epoch, ticket](const QString &error,
+                                                 int settleMs) {
+    if (m_wordCount->finishQueued)
+      return;
+    m_wordCount->finishQueued = true;
+    QTimer::singleShot(settleMs, this, [this, epoch, ticket, error] {
+      enqueue([this, epoch, ticket, error] {
+        if (m_epoch != epoch || m_wordCount->ticket != ticket)
+          return;
+        if (m_wordCount->phase != WordCountWorkerState::Phase::Opening) {
+          finishLiveWordCount(error);
+          return;
+        }
+        if (!error.isEmpty())
+          cancelWordCountDialog();
+        finishWordCount(error);
+      });
+    });
+  };
+
+  if (!state.windowId && action.isEmpty()) {
+    if (event.value("dialogid") != "WordCountDialog") {
+      queueFinish("LibreOffice opened an unexpected dialog for Word Count", 0);
+      return;
+    }
+    if (window > 0)
+      state.windowId = quint64(window);
+    QString error;
+    state.data = wordCountDialogData(event, &error);
+    if (!state.windowId || !error.isEmpty()) {
+      queueFinish(error.isEmpty()
+                      ? QStringLiteral("LibreOffice omitted the Word Count window")
+                      : error,
+                  0);
+      return;
+    }
+    // The standardized-pages row is optional. Keep the existing snapshot
+    // behavior for that configuration until its live updates are verified.
+    state.wantLive = state.wantLive &&
+        !state.data.value("standardizedPagesVisible").toBool();
+    if (state.wantLive) {
+      state.updates.emplace(state.windowId, state.data);
+      queueFinish({}, 200);
+    } else {
+      QMetaObject::invokeMethod(this, [this, epoch, ticket] {
+        enqueue([this, epoch, ticket] {
+          if (m_epoch == epoch && m_wordCount->ticket == ticket)
+            cancelWordCountDialog();
+        });
+      });
+    }
+    return;
+  }
+  if (window <= 0 || quint64(window) != state.windowId)
+    return;
+  if (action == "close") {
+    state.dialogClosed = true;
+    if (state.phase == WordCountWorkerState::Phase::Opening &&
+        (!state.responseSent || state.data.isEmpty())) {
+      queueFinish("LibreOffice closed Word Count before returning its values", 0);
+    } else {
+      queueFinish({}, 200);
+    }
+    return;
+  }
+  if (!state.updates || state.dialogClosed ||
+      state.phase == WordCountWorkerState::Phase::Closing)
+    return;
+  if (auto update = state.updates->update(event)) {
+    state.data = std::move(*update);
+    if (state.phase == WordCountWorkerState::Phase::Live)
+      emit wordCountLiveResult(epoch, ticket, state.data, {});
+  }
+}
 void LibreOfficeWorker::cancelWordCountDialog() {
-  if (!m_wordCountWindowId || m_wordCountResponseSent || !m_document ||
+  auto &state = *m_wordCount;
+  if (!state.windowId || state.responseSent || state.dialogClosed ||
+      !m_document ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
     return;
+  state.responseSent = true;
   const QByteArray close =
       R"({"id":"close","type":"responsebutton","cmd":"click","data":"7"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), m_wordCountWindowId,
+  m_document->pClass->sendDialogEvent(m_document.get(), state.windowId,
                                       close.constData());
 }
+void LibreOfficeWorker::closeLiveWordCount(quint64 epoch, quint64 ticket) {
+  auto &state = *m_wordCount;
+  if (epoch != m_epoch || !ticket || ticket != state.ticket ||
+      state.phase != WordCountWorkerState::Phase::Live || state.dialogClosed)
+    return;
+  state.phase = WordCountWorkerState::Phase::Closing;
+  state.deadline->start(5000);
+  cancelWordCountDialog();
+}
+void LibreOfficeWorker::finishLiveWordCount(const QString &error) {
+  const auto ticket = m_wordCount->ticket;
+  m_wordCount->reset();
+  emit wordCountLiveResult(m_epoch, ticket, {}, error);
+}
 void LibreOfficeWorker::finishWordCount(const QString &failure) {
-  if (!m_wordCountTicket)
+  auto &state = *m_wordCount;
+  if (!state.ticket)
     return;
   const auto epoch = m_epoch;
-  const auto ticket = m_wordCountTicket;
-  const auto generation = m_wordCountContextGeneration;
+  const auto ticket = state.ticket;
+  const auto generation = state.contextGeneration;
   const int undoAfter = m_document ? historyCount(false) : -1;
   const int redoAfter = m_document ? historyCount(true) : -1;
-  const bool mutationObserved =
-      m_wordCountUndoBefore >= 0 && m_wordCountRedoBefore >= 0 &&
+  const bool mutationObserved = state.undoBefore >= 0 && state.redoBefore >= 0 &&
       undoAfter >= 0 && redoAfter >= 0 &&
-      (undoAfter != m_wordCountUndoBefore || redoAfter != m_wordCountRedoBefore);
+      (undoAfter != state.undoBefore || redoAfter != state.redoBefore);
+  const bool live = state.wantLive && !state.dialogClosed && !state.responseSent;
   const bool complete = failure.isEmpty() && m_document &&
-      m_wordCountResponseSent && m_wordCountDialogClosed &&
-      !m_wordCountData.isEmpty() && !mutationObserved &&
-      undoAfter == m_wordCountUndoBefore && redoAfter == m_wordCountRedoBefore;
+      (live || (state.responseSent && state.dialogClosed)) &&
+      !state.data.isEmpty() && !mutationObserved &&
+      undoAfter == state.undoBefore && redoAfter == state.redoBefore;
+  if (complete && live) {
+    state.deadline->stop();
+    state.phase = WordCountWorkerState::Phase::Live;
+    state.finishQueued = false;
+    auto data = state.data;
+    data.insert("live", true);
+    emit wordCountResult(epoch, ticket, generation, data, true, false, {});
+    return;
+  }
   QString error = failure;
   if (mutationObserved)
     error = "Word Count changed native history; unsaved state remains protected";
   else if (!complete && error.isEmpty())
     error = "LibreOffice did not confirm the Word Count dialog lifecycle";
-  const auto data = complete ? m_wordCountData : QVariantMap();
-  m_wordCountDeadline->stop();
-  m_wordCountTicket = m_wordCountContextGeneration = 0;
-  m_wordCountUndoBefore = m_wordCountRedoBefore = -1;
-  m_wordCountWindowId = 0;
-  m_wordCountData.clear();
-  m_wordCountResponseSent = m_wordCountDialogClosed =
-      m_wordCountFinishQueued = false;
+  const auto data = complete ? state.data : QVariantMap();
+  if (!complete)
+    cancelWordCountDialog();
+  state.reset();
   emit wordCountResult(epoch, ticket, generation, data, complete,
                        mutationObserved, error);
 }

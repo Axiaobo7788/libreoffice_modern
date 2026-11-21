@@ -338,6 +338,14 @@ int main(int argc, char **argv) {
                 {"mutationObserved", mutationObserved}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::wordCountLiveResult, &app,
+        [&](quint64 e, quint64 ticket, const QVariantMap &data,
+            const QString &error) {
+          send(lm::Message::WordCountLiveResult, e,
+               {{"ticket", QVariant::fromValue(ticket)}, {"data", data},
+                {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::spellingDialogResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QVariantMap &data, bool success, bool mutationObserved,
@@ -1231,7 +1239,14 @@ int main(int argc, char **argv) {
               case Message::RequestWordCount:
                 worker->requestWordCount(
                     data.value("generation").toULongLong(), e,
-                    data.value("ticket").toULongLong());
+                    data.value("ticket").toULongLong(),
+                    data.value("live").metaType() == QMetaType::fromType<bool>() &&
+                        data.value("live").toBool());
+                break;
+              case Message::CloseLiveWordCount:
+                if (data.value("ticket").metaType() ==
+                    QMetaType::fromType<quint64>())
+                  worker->closeLiveWordCount(e, data.value("ticket").toULongLong());
                 break;
               case Message::RequestSpellingDialog:
                 worker->requestSpellingDialog(

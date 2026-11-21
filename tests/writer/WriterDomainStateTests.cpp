@@ -12,6 +12,7 @@
 #include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
+#include "engine/writer/statistics/WordCountState.h"
 #include "engine/writer/sections/SectionWorkerState.h"
 #include "engine/writer/proofreading/SpellingWorkerState.h"
 #include "engine/writer/proofreading/ThesaurusWorkerState.h"
@@ -29,6 +30,8 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QtTest>
+#include <array>
+#include <utility>
 
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
@@ -59,6 +62,48 @@ private slots:
     const auto action = state.consume(cut, "image-two", 4);
     QVERIFY(action && *action == Action::Cut);
     QVERIFY(!state.consume(cut, "image-two", 4));
+  }
+
+  void wordCountPublishesOnlyCompleteUpdatesFromTheOwnedWindow() {
+    lm::WordCountUpdates updates(17, {{"documentWords", QStringLiteral("2")},
+                                      {"title", QStringLiteral("Word Count")}});
+    const auto event = [](const char *id, const QString &text, int window = 17) {
+      return QJsonObject{
+          {"id", window}, {"jsontype", "dialog"}, {"action", "update"},
+          {"control", QJsonObject{{"id", id}, {"type", "fixedtext"},
+                                  {"text", text}}}};
+    };
+    const auto start = event("selectwords", "1");
+    QVERIFY(!updates.update(start));
+    QVERIFY(!updates.update(event("docwords", "80"))); // out of order
+    QVERIFY(!updates.update(event("docComments", "9")));
+    QVERIFY(!updates.update(start));
+    QVERIFY(!updates.update(event("selectchars", QString(129, '1'))));
+    QVERIFY(!updates.update(event("docComments", "8")));
+    const auto refresh = [&] {
+      const auto fields = std::array{
+          std::pair{"selectwords", "1"},
+          std::pair{"selectchars", "2"},
+          std::pair{"selectcharsnospaces", "2"},
+          std::pair{"selectcjkchars", "2"},
+          std::pair{"docwords", "3"},
+          std::pair{"docchars", "13"},
+          std::pair{"doccharsnospaces", "11"},
+          std::pair{"doccjkchars", "2"}};
+      for (const auto &[id, value] : fields) {
+        QVERIFY(!updates.update(event(id, "91", 73)));
+        QVERIFY(!updates.update(event(id, value)));
+      }
+    };
+    refresh();
+    const auto result = updates.update(event("docComments", "0"));
+    QVERIFY(result);
+    QCOMPARE(result->value("documentWords").toString(), QString("3"));
+    QCOMPARE(result->value("selectionCharacters").toString(), QString("2"));
+    QCOMPARE(result->value("selectionCjk").toString(), QString("2"));
+    QCOMPARE(result->value("title").toString(), QString("Word Count"));
+    refresh();
+    QVERIFY(!updates.update(event("docComments", "0")));
   }
 
   void undoRedoHistoryContract() {

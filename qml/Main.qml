@@ -421,7 +421,8 @@ LmApplicationWindow {
                 documentSession.textContextGeneration
         wordCountPopup.waiting = documentSession.requestWordCount(
                 wordCountPopup.requestEpoch,
-                wordCountPopup.requestContextGeneration)
+                wordCountPopup.requestContextGeneration,
+                root.classicDesktopSurface)
         wordCountPopup.problem = wordCountPopup.waiting
                 ? "" : documentSession.wordCountError
         if (!wordCountPopup.waiting) wordCountPopup.open()
@@ -1379,9 +1380,19 @@ LmApplicationWindow {
                        wordCountPopup.requestContextGeneration) return
             wordCountPopup.waiting = false
             wordCountPopup.requestTicket = ticket
+            wordCountPopup.live = success && data.live === true
             wordCountPopup.data = success ? data : ({})
             wordCountPopup.problem = error
             wordCountPopup.open()
+        }
+        function onWordCountLiveChanged(epoch, ticket, data) {
+            if (!wordCountPopup.visible || epoch !== wordCountPopup.requestEpoch
+                    || ticket !== wordCountPopup.requestTicket) return
+            if (!data.wordsLabel) {
+                wordCountPopup.close()
+                return
+            }
+            wordCountPopup.data = data
         }
         function onSpellingDialogPrepared(epoch, contextGeneration, ticket,
                                            data, success, error) {
@@ -4041,7 +4052,12 @@ LmApplicationWindow {
     LmDialog {
         id: wordCountPopup
         objectName: "wordCountDialog"
-        anchors.centerIn: parent
+        modal: !live || !root.classicDesktopSurface
+        anchors.centerIn: modal ? parent : null
+        x: parent ? positionWithin(desktopPosition.x, parent.width - width) : 0
+        y: parent ? positionWithin(desktopPosition.y, parent.height - height) : 0
+        property point desktopPosition: Qt.point(-1, -1)
+        property bool live: false
         property double requestEpoch: -1
         property double requestContextGeneration: -1
         property double requestTicket: 0
@@ -4054,11 +4070,42 @@ LmApplicationWindow {
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
         onOpened: wordCountClose.forceActiveFocus()
         onClosed: {
+            if (live)
+                documentSession.closeLiveWordCount(requestEpoch, requestTicket)
+            const restoreFocus = modal || !document.activeFocus
             waiting = false
             requestTicket = 0
+            live = false
             data = ({})
             problem = ""
-            root.restoreSaveAsFocus()
+            if (restoreFocus) root.restoreSaveAsFocus()
+        }
+        function positionWithin(requested, available) {
+            const limit = Math.max(0, Math.floor(available))
+            return requested < 0 ? Math.round(limit / 2)
+                                 : Math.min(Math.round(requested), limit)
+        }
+        header: Text {
+            objectName: "wordCountTitle"
+            Accessible.name: wordCountPopup.title
+            text: wordCountPopup.title
+            font.pixelSize: LmTheme.headingSize
+            color: LmTheme.text
+            padding: LmTheme.pageMargin
+            DragHandler {
+                enabled: !wordCountPopup.modal
+                cursorShape: Qt.SizeAllCursor
+                target: null
+                property point origin
+                onActiveChanged: {
+                    if (active) origin = Qt.point(wordCountPopup.x, wordCountPopup.y)
+                }
+                onActiveTranslationChanged: {
+                    if (active) wordCountPopup.desktopPosition = Qt.point(
+                        Math.max(0, origin.x + activeTranslation.x),
+                        Math.max(0, origin.y + activeTranslation.y))
+                }
+            }
         }
         function rows() {
             if (!data || !data.wordsLabel) return []

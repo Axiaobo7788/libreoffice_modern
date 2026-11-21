@@ -30,6 +30,7 @@ class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
 class SpellingWorkerState;
 class ThesaurusWorkerState;
+class WordCountWorkerState;
 class IndexEntryWorkerState;
 class ViewLayoutWorkerState;
 class SelectionModeWorkerState;
@@ -209,7 +210,8 @@ public:
       quint64 contextGeneration, quint64 tableContextGeneration,
       quint64 epoch, quint64 intent);
   void requestWordCount(quint64 contextGeneration, quint64 epoch,
-                        quint64 ticket);
+                        quint64 ticket, bool live = false);
+  void closeLiveWordCount(quint64 epoch, quint64 ticket);
   void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
                              quint64 ticket);
   void applySpellingSuggestion(const QByteArray &identity,
@@ -361,6 +363,8 @@ signals:
   void wordCountResult(quint64 epoch, quint64 ticket,
                        quint64 contextGeneration, QVariantMap data,
                        bool success, bool mutationObserved, QString error);
+  void wordCountLiveResult(quint64 epoch, quint64 ticket, QVariantMap data,
+                           QString error);
   void spellingDialogResult(quint64 epoch, quint64 ticket,
                             quint64 contextGeneration, QVariantMap data,
                             bool success, bool mutationObserved,
@@ -748,18 +752,11 @@ private:
   bool m_sortDirectionObserved = false;
   bool m_sortFinishQueued = false;
   QTimer *m_sortDeadline = nullptr;
+  void receiveWordCountDialog(const QByteArray &payload);
   void finishWordCount(const QString &error = {});
   void cancelWordCountDialog();
-  quint64 m_wordCountTicket = 0;
-  quint64 m_wordCountContextGeneration = 0;
-  int m_wordCountUndoBefore = -1;
-  int m_wordCountRedoBefore = -1;
-  quint64 m_wordCountWindowId = 0;
-  QVariantMap m_wordCountData;
-  bool m_wordCountResponseSent = false;
-  bool m_wordCountDialogClosed = false;
-  bool m_wordCountFinishQueued = false;
-  QTimer *m_wordCountDeadline = nullptr;
+  void finishLiveWordCount(const QString &error = {});
+  WordCountWorkerState *m_wordCount = nullptr;
   void beginSpellingDialog();
   void cancelSpellingDialog();
   void finishSpellingDialog(const QString &error = {});

@@ -20185,6 +20185,150 @@ private slots:
     session->close(true);
     QTRY_VERIFY(!session->ready() && !statusCount->isEnabled());
   }
+  void classicLiveWordCountFollowsEditingAndReopen() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("blank validation.odt");
+    const auto source = temporary.path() + "/live-word-count.odt";
+    const auto independent = temporary.path() + "/live-word-count-next.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, independent));
+    auto *dialog = window->findChild<QObject *>("wordCountDialog");
+    auto *document = findItem("documentView");
+    auto *status = findItem("statusBarDetail");
+    QVERIFY(dialog && document && status);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-word-count-live-failure");
+      QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      window->resize(1440, 900);
+    });
+    const auto value = [&](const QString &field) {
+      return dialog->property("data").toMap().value(field).toString();
+    };
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy updates(session.get(), &lm::DocumentSession::wordCountLiveChanged);
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(status->isEnabled(), 15000);
+    pressRenderedButton(status);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("visible").toBool(), 12000);
+    QVERIFY(dialog->property("live").toBool());
+    QVERIFY(!dialog->property("modal").toBool());
+    QCOMPARE(value("documentWords"), QString("0"));
+    QCOMPARE(value("selectionWords"), QString("0"));
+    QVERIFY(!session->wordCountPending() && !session->dirty());
+    QVERIFY(!commands->get("edit.undo")->enabled);
+    capture("classic-word-count-live-empty");
+
+    auto *title = findItem("wordCountTitle");
+    QVERIFY(title);
+    const auto from =
+        title->mapToScene(QPointF(title->width() / 2, title->height() / 2))
+            .toPoint();
+    const int originalX = dialog->property("x").toInt();
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(window, from + QPoint(60, -45));
+    QTest::mouseMove(window, from + QPoint(180, -155));
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier,
+                        from + QPoint(180, -155));
+    QTRY_VERIFY(dialog->property("x").toInt() > originalX);
+
+    const auto body = document->mapToScene(
+        QPointF(document->width() / 3, document->height() / 3)).toPoint();
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, body);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QGuiApplication::clipboard()->setText(QStringLiteral("Alpha beta"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(value("documentWords"), QString("2"), 10000);
+    QCOMPARE(value("documentCharacters"), QString("10"));
+    QCOMPARE(value("selectionWords"), QString("0"));
+    QVERIFY(!updates.isEmpty() && session->dirty() &&
+            dialog->property("visible").toBool());
+    capture("classic-word-count-live-edit");
+
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(value("selectionWords"), QString("2"), 10000);
+    QCOMPARE(value("selectionCharacters"), QString("10"));
+    QCOMPARE(value("documentWords"), QString("2"));
+    capture("classic-word-count-live-selection");
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 15000);
+    QVERIFY(saved.last()[0].toBool());
+    QVERIFY(dialog->property("visible").toBool() && !session->dirty());
+
+    // The pinned reference can leave its document total stale after Redo.
+    // Check real document text and history without inventing a fresh count.
+    const auto checkActualText = [&](const QString &expected) {
+      QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      session->requestSelection();
+      QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+      QCOMPARE(selection.last()[0].toString().trimmed(), expected);
+      QVERIFY(dialog->property("visible").toBool());
+    };
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("edit.redo")->enabled, 10000);
+    checkActualText(QString());
+    QTest::keyClick(window, Qt::Key_Y, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("edit.redo")->enabled, 10000);
+    checkActualText(QStringLiteral("Alpha beta"));
+
+    auto *close = findItem("wordCountClose");
+    QVERIFY(close);
+    pressRenderedButton(close);
+    QTRY_VERIFY_WITH_TIMEOUT(!dialog->property("visible").toBool() &&
+                             document->hasActiveFocus() &&
+                             session->wordCountAvailable(), 10000);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->dirty(), 15000);
+
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(status->isEnabled(), 15000);
+    pressRenderedButton(status);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("visible").toBool(), 12000);
+    QCOMPARE(value("documentWords"), QString("2"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    session->open(QUrl::fromLocalFile(independent), true);
+    QTRY_VERIFY_WITH_TIMEOUT(!dialog->property("visible").toBool() &&
+                             session->ready() && status->isEnabled(), 15000);
+    pressRenderedButton(status);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("visible").toBool(), 12000);
+    QCOMPARE(value("documentWords"), QString("0"));
+    QVERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY_WITH_TIMEOUT(!dialog->property("visible").toBool() &&
+                             session->wordCountAvailable(), 10000);
+    window->resize(800, 800);
+    auto *tools = findItem("classic-menu-8");
+    QVERIFY(tools && tools->isVisible());
+    pressRenderedButton(tools);
+    auto *items = findItem("classicMenuEntries");
+    QVERIFY(items);
+    QQuickItem *entry = nullptr;
+    for (int i = 0; i < items->property("count").toInt() && !entry; ++i) {
+      items->setProperty("currentIndex", i);
+      QCoreApplication::processEvents();
+      auto *item = items->property("currentItem").value<QQuickItem *>();
+      if (item && item->objectName() == "classic-menu-entry-writer.wordCount") {
+        QMetaObject::invokeMethod(items, "positionViewAtIndex",
+                                  Q_ARG(int, i), Q_ARG(int, 0));
+        QCoreApplication::processEvents();
+        entry = items->property("currentItem").value<QQuickItem *>();
+      }
+    }
+    QVERIFY(entry && entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("visible").toBool(), 12000);
+    QVERIFY(dialog->property("modal").toBool() &&
+            !dialog->property("live").toBool());
+    QCOMPARE(value("documentWords"), QString("0"));
+    QVERIFY(!session->dirty());
+  }
   void classicDocumentPropertiesWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

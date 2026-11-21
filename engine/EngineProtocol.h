@@ -199,6 +199,8 @@ enum class Message : quint16 {
   ImageClipboardReady,
   CutImage,
   ImageCutResult,
+  CloseLiveWordCount,
+  WordCountLiveResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

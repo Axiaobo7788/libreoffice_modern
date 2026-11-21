@@ -1104,21 +1104,33 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit sortSelectionFinished(epoch, generation, ticket, mode, descending,
                                false, m_sortError);
   });
-  m_wordCountDeadline = new QTimer(this);
-  m_wordCountDeadline->setSingleShot(true);
-  connect(m_wordCountDeadline, &QTimer::timeout, this, [this] {
-    if (!m_wordCountTicket)
+  m_wordCount.deadline = new QTimer(this);
+  m_wordCount.deadline->setSingleShot(true);
+  connect(m_wordCount.deadline, &QTimer::timeout, this, [this] {
+    if (m_wordCount.closing) {
+      m_wordCount.liveTicket = 0;
+      m_wordCount.closing = false;
+      m_wordCount.blocked = true;
+      m_wordCount.error = m_error =
+          tr("Word Count could not close safely; reopen before retrying");
+      emit changed();
+      return;
+    }
+    if (!m_wordCount.ticket)
       return;
     const auto epoch = m_epoch;
-    const auto generation = m_wordCountContextGeneration;
-    const auto ticket = m_wordCountTicket;
-    m_wordCountTicket = m_wordCountContextGeneration = 0;
-    m_wordCountBlocked = true;
-    m_wordCountError = m_error = tr(
+    const auto generation = m_wordCount.contextGeneration;
+    const auto ticket = m_wordCount.ticket;
+    if (m_wordCount.requestedLive)
+      m_wordCount.expiredLiveTicket = ticket;
+    m_wordCount.ticket = m_wordCount.contextGeneration = 0;
+    m_wordCount.requestedLive = false;
+    m_wordCount.blocked = true;
+    m_wordCount.error = m_error = tr(
         "Word Count timed out; reopen before retrying");
     emit changed();
     emit wordCountFinished(epoch, generation, ticket, {}, false,
-                           m_wordCountError);
+                           m_wordCount.error);
   });
   connect(m_spellingState->deadline, &QTimer::timeout, this, [this] {
     const auto epoch = m_epoch;
@@ -2071,12 +2083,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             clearSortOperation();
             m_sortBlocked = true;
             m_sortError = sortDisplayError;
-            const auto wordCountTicket = m_wordCountTicket;
-            const auto wordCountGeneration = m_wordCountContextGeneration;
-            m_wordCountDeadline->stop();
-            m_wordCountTicket = m_wordCountContextGeneration = 0;
-            m_wordCountBlocked = true;
-            m_wordCountError = tr(
+            const auto wordCountTicket = m_wordCount.ticket;
+            const auto wordCountGeneration = m_wordCount.contextGeneration;
+            m_wordCount.deadline->stop();
+            m_wordCount.ticket = m_wordCount.contextGeneration = 0;
+            m_wordCount.liveTicket = m_wordCount.expiredLiveTicket = 0;
+            m_wordCount.closing = m_wordCount.requestedLive = false;
+            m_wordCount.blocked = true;
+            m_wordCount.error = tr(
                 "Word Count helper disconnected; reopen before retrying");
             const auto spellingDialogTicket = m_spellingState->ticket;
             const auto spellingDialogIntent =
@@ -2338,7 +2352,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (wordCountTicket)
               emit wordCountFinished(epoch, wordCountGeneration,
                                      wordCountTicket, {}, false,
-                                     m_wordCountError);
+                                     m_wordCount.error);
             if (spellingDialogTicket)
               emit spellingDialogPrepared(
                   epoch, spellingDialogGeneration, spellingDialogTicket,
@@ -3867,27 +3881,44 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           [this](quint64 epoch, quint64 ticket, quint64 generation,
                  const QVariantMap &data, bool success, bool mutationObserved,
                  const QString &error) {
-            if (epoch != m_epoch || !ticket || ticket != m_wordCountTicket ||
-                generation != m_wordCountContextGeneration)
+            if (epoch != m_epoch || !ticket)
               return;
-            m_wordCountDeadline->stop();
-            m_wordCountTicket = m_wordCountContextGeneration = 0;
+            const bool live = success && data.value("live").toBool();
+            if (live && ticket == m_wordCount.expiredLiveTicket) {
+              m_wordCount.expiredLiveTicket = 0;
+              QMetaObject::invokeMethod(m_engine, [this, epoch, ticket] {
+                m_engine->closeLiveWordCount(epoch, ticket);
+              });
+              return;
+            }
+            if (ticket != m_wordCount.ticket ||
+                generation != m_wordCount.contextGeneration)
+              return;
+            m_wordCount.deadline->stop();
+            m_wordCount.ticket = m_wordCount.contextGeneration = 0;
+            const bool current = generation == m_textContextGeneration &&
+                (!live || m_wordCount.requestedLive);
+            m_wordCount.requestedLive = false;
             QString problem;
-            const bool current = generation == m_textContextGeneration;
             const bool accepted = success && current;
+            if (live) {
+              m_wordCount.liveTicket = ticket;
+              if (!accepted)
+                closeLiveWordCount(epoch, ticket);
+            }
             if (success && !current) {
               problem = tr("The document context changed before Word Count completed");
             } else if (!success) {
               problem = mutationObserved
                   ? tr("Word Count changed native history; unsaved state remains protected")
                   : tr("Word Count could not be read safely; reopen before retrying");
-              m_wordCountBlocked = true;
+              m_wordCount.blocked = true;
             }
             if (accepted) {
-              m_wordCountError.clear();
+              m_wordCount.error.clear();
               m_error.clear();
             } else {
-              m_wordCountError = m_error = problem;
+              m_wordCount.error = m_error = problem;
               if (mutationObserved) {
                 m_dirty = true;
                 m_ready = false;
@@ -3899,6 +3930,26 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit wordCountFinished(epoch, generation, ticket,
                                    accepted ? data : QVariantMap(), accepted,
                                    problem.isEmpty() ? error : problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::wordCountLiveResult, this,
+          [this](quint64 epoch, quint64 ticket, const QVariantMap &data,
+                 const QString &error) {
+            if (epoch != m_epoch || !ticket || ticket != m_wordCount.liveTicket)
+              return;
+            if (data.isEmpty()) {
+              m_wordCount.deadline->stop();
+              m_wordCount.liveTicket = 0;
+              m_wordCount.closing = false;
+              if (!error.isEmpty()) {
+                m_wordCount.blocked = true;
+                m_wordCount.error = m_error =
+                    tr("Word Count could not close safely; reopen before retrying");
+              }
+              emit changed();
+            } else if (m_wordCount.closing || !m_ready || m_recoveryRequired) {
+              return;
+            }
+            emit wordCountLiveChanged(epoch, ticket, data);
           });
   connect(m_engine, &LibreOfficeEngine::spellingDialogResult, this,
           [this](quint64 epoch, quint64 ticket, quint64 generation,
@@ -6723,10 +6774,11 @@ void DocumentSession::resetDocument() {
   m_quarantinedSortIntent = 0;
   m_sortBlocked = false;
   m_sortError.clear();
-  m_wordCountDeadline->stop();
-  m_wordCountTicket = m_wordCountContextGeneration = 0;
-  m_wordCountBlocked = false;
-  m_wordCountError.clear();
+  m_wordCount.deadline->stop();
+  m_wordCount.ticket = m_wordCount.contextGeneration = 0;
+  m_wordCount.liveTicket = m_wordCount.expiredLiveTicket = 0;
+  m_wordCount.closing = m_wordCount.requestedLive = m_wordCount.blocked = false;
+  m_wordCount.error.clear();
   m_spellingState->resetAll();
   m_thesaurusState->reset();
   m_documentPropertiesDeadline->stop();
@@ -7294,7 +7346,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   }
   if (wordCountPending()) {
-    m_wordCountError = m_error =
+    m_wordCount.error = m_error =
         tr("Wait for Word Count to finish before another document action");
     emit changed();
     return;
@@ -7342,7 +7394,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   }
   if (uno == ".uno:WordCountDialog") {
-    m_wordCountError = m_error = tr(
+    m_wordCount.error = m_error = tr(
         "Use the typed Word Count API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
@@ -9121,49 +9173,63 @@ bool DocumentSession::sortSelection(
   return true;
 }
 bool DocumentSession::wordCountAvailable() const {
-  return m_ready && !m_recoveryRequired && !m_wordCountBlocked &&
+  return m_ready && !m_recoveryRequired && !m_wordCount.blocked &&
+      !m_wordCount.liveTicket &&
       !wordCountPending() && !savePending() && !exportPending() &&
       !findPending() && !literalReplacePending() &&
-      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
-      m_textContextGeneration != 0;
+      !tableSelectionPending() && !exclusiveDocumentOperationPending();
 }
 bool DocumentSession::requestWordCount(
-    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+    quint64 expectedEpoch, quint64 expectedContextGeneration, bool live) {
   const auto reject = [&](const QString &reason) {
-    m_wordCountError = m_error = reason;
+    m_wordCount.error = m_error = reason;
     emit changed();
     return false;
   };
-  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+  // A newly opened, empty document may have no paragraph context yet.
+  // The snapshot still belongs to the current native view and exact epoch.
+  if (expectedEpoch != m_epoch ||
       expectedContextGeneration != m_textContextGeneration ||
       !wordCountAvailable())
     return reject(tr("Word Count requires the current Writer document context"));
-  auto ticket = ++m_nextWordCountTicket;
+  auto ticket = ++m_wordCount.nextTicket;
   if (!ticket)
-    ticket = ++m_nextWordCountTicket;
+    ticket = ++m_wordCount.nextTicket;
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
-  m_wordCountTicket = ticket;
-  m_wordCountContextGeneration = generation;
-  m_wordCountError.clear();
+  m_wordCount.ticket = ticket;
+  m_wordCount.contextGeneration = generation;
+  m_wordCount.requestedLive = live;
+  m_wordCount.error.clear();
   m_error.clear();
   emit changed();
   if (epoch != m_epoch || generation != m_textContextGeneration ||
-      ticket != m_wordCountTicket || !m_ready) {
-    if (epoch == m_epoch && ticket == m_wordCountTicket) {
-      m_wordCountTicket = m_wordCountContextGeneration = 0;
-      m_wordCountError = m_error =
+      ticket != m_wordCount.ticket || !m_ready) {
+    if (epoch == m_epoch && ticket == m_wordCount.ticket) {
+      m_wordCount.ticket = m_wordCount.contextGeneration = 0;
+      m_wordCount.requestedLive = false;
+      m_wordCount.error = m_error =
           tr("The document context changed before Word Count was sent");
       emit changed();
     }
     return false;
   }
-  m_wordCountDeadline->start(25000);
+  m_wordCount.deadline->start(25000);
   QMetaObject::invokeMethod(
-      m_engine, [this, generation, epoch, ticket] {
-        m_engine->requestWordCount(generation, epoch, ticket);
+      m_engine, [this, generation, epoch, ticket, live] {
+        m_engine->requestWordCount(generation, epoch, ticket, live);
       });
   return true;
+}
+void DocumentSession::closeLiveWordCount(quint64 expectedEpoch, quint64 ticket) {
+  if (expectedEpoch != m_epoch || !ticket || ticket != m_wordCount.liveTicket ||
+      m_wordCount.closing)
+    return;
+  m_wordCount.closing = true;
+  m_wordCount.deadline->start(8000);
+  QMetaObject::invokeMethod(m_engine, [this, expectedEpoch, ticket] {
+    m_engine->closeLiveWordCount(expectedEpoch, ticket);
+  });
 }
 bool DocumentSession::spellingDialogAvailable() const {
   return m_ready && !m_readOnly && !m_viewReadOnly &&

@@ -25,6 +25,7 @@ bool textToTableResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool sortSelectionResultPayloadValid(const QVariantMap &payload);
 bool wordCountResultPayloadValid(const QVariantMap &payload);
+bool wordCountLiveResultPayloadValid(const QVariantMap &payload);
 bool spellingDialogResultPayloadValid(const QVariantMap &payload);
 bool spellingSuggestionResultPayloadValid(const QVariantMap &payload);
 bool thesaurusDialogResultPayloadValid(const QVariantMap &payload);
@@ -215,7 +216,8 @@ public:
       quint64 contextGeneration, quint64 tableContextGeneration,
       quint64 epoch, quint64 intent);
   void requestWordCount(quint64 contextGeneration, quint64 epoch,
-                        quint64 ticket);
+                        quint64 ticket, bool live = false);
+  void closeLiveWordCount(quint64 epoch, quint64 ticket);
   void requestSpellingDialog(quint64 contextGeneration, quint64 epoch,
                              quint64 ticket);
   void applySpellingSuggestion(const QByteArray &identity,
@@ -371,6 +373,8 @@ signals:
   void wordCountResult(quint64 epoch, quint64 ticket,
                        quint64 contextGeneration, QVariantMap data,
                        bool success, bool mutationObserved, QString error);
+  void wordCountLiveResult(quint64 epoch, quint64 ticket, QVariantMap data,
+                           QString error);
   void spellingDialogResult(quint64 epoch, quint64 ticket,
                             quint64 contextGeneration, QVariantMap data,
                             bool success, bool mutationObserved,
