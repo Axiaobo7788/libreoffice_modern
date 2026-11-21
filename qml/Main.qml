@@ -2244,7 +2244,28 @@ LmApplicationWindow {
                 document.forceActiveFocus()
         }
     }
-    LmDrawer { id: inspectorDrawer; objectName: "inspectorDrawer"; width: Math.min(300, root.width - 40); height: root.height; edge: Qt.RightEdge; LmClassicSidebar { anchors.fill: parent; onFormattingCompleted: document.forceActiveFocus(); onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }; onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }; onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }; onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }; onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }; onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }; onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }; onParagraphStyleCreationRequested: root.requestParagraphStyleCreation(); onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) } } }
+    LmDrawer {
+        id: inspectorDrawer
+        objectName: "inspectorDrawer"
+        width: Math.min(300, root.width - 40)
+        height: root.height
+        edge: Qt.RightEdge
+        interactive: !root.desktopSidebarAvailable
+        onInteractiveChanged: if (!interactive && visible) close()
+        LmClassicSidebar {
+            anchors.fill: parent
+            onFormattingCompleted: document.forceActiveFocus()
+            onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }
+            onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }
+            onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }
+            onRedlineDecisionRequested: function(redlineId, accept) { root.decideRedline(redlineId, accept) }
+            onRedlineBulkDecisionRequested: function(accept) { root.decideAllRedlines(accept) }
+            onParagraphStyleApplicationRequested: function(styleName) { root.applyParagraphStyle(styleName) }
+            onCharacterStyleApplicationRequested: function(styleName) { root.applyCharacterStyle(styleName) }
+            onParagraphStyleCreationRequested: root.requestParagraphStyleCreation()
+            onParagraphStyleDeletionRequested: function(styleName) { root.requestParagraphStyleDeletion(styleName) }
+        }
+    }
     // The Qt fallback's file-name field commits on Return, but a focused
     // AbstractButton only activates with Space. Add Return/Enter for its
     // focused button via the public click() method (Qt >= 6.8). The normal

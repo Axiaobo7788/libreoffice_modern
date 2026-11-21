@@ -21962,6 +21962,80 @@ private slots:
              "The empty Recent Documents submenu must remain content-sized");
     closeRecentMenu();
   }
+  // Run this live-document case after the uninitialized shell geometry cases.
+  void classicSidebarDrawerIsResponsive() {
+    const auto originalSize = window->size();
+    const auto priorInspector = window->property("inspectorOpen");
+    const auto priorSidebar = window->property("classicSidebarVisible");
+    const auto priorTools = window->property("developmentToolsVisible");
+    const auto priorLayout = window->property("layoutMode");
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *canvas = findItem("documentCanvas");
+    QVERIFY(drawer && document && canvas);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(drawer, "close");
+      session->close(true);
+      window->setProperty("inspectorOpen", priorInspector);
+      window->setProperty("classicSidebarVisible", priorSidebar);
+      window->setProperty("developmentToolsVisible", priorTools);
+      window->setProperty("layoutMode", priorLayout);
+      window->resize(originalSize);
+    });
+    configure(0, 0, false, false, "en");
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
+    window->resize(1280, 820);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("search validation.odt");
+    const auto copy = temporary.path() + "/Sidebar drawer geometry.odt";
+    QVERIFY(QFile::copy(fixture, copy));
+    session->open(QUrl::fromLocalFile(copy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(!drawer->property("visible").toBool());
+    auto *properties = findItem("classicSidebarRail-PropertyDeck");
+    QTRY_VERIFY(properties && properties->isVisible() && properties->isEnabled());
+    const auto dragFromRight = [&] {
+      const auto y = window->height() - 110;
+      const auto x = window->width() - 3;
+      QTest::mousePress(window, Qt::LeftButton, {}, QPoint(x, y));
+      for (const auto distance : {30, 90, 160, 240, 340})
+        QTest::mouseMove(window, QPoint(x - distance, y), 15);
+      QTest::mouseRelease(window, Qt::LeftButton, {}, QPoint(x - 340, y));
+    };
+    QSignalSpy drawerShown(drawer, SIGNAL(visibleChanged()));
+    QVERIFY(drawerShown.isValid());
+    dragFromRight();
+    QVERIFY(!drawer->property("visible").toBool() && drawerShown.isEmpty());
+    QVERIFY(!window->property("inspectorOpen").toBool());
+    QVERIFY(!session->dirty());
+    capture("classic-desktop-edge-without-drawer");
+
+    window->resize(800, 770);
+    QTRY_VERIFY(!properties->isVisible());
+    QTRY_VERIFY(drawer->property("interactive").toBool());
+    QVERIFY(!window->grabWindow().isNull());
+    dragFromRight();
+    QTRY_VERIFY(drawer->property("opened").toBool());
+    capture("classic-narrow-sidebar-edge");
+
+    window->resize(1280, 820);
+    QTRY_VERIFY(!drawer->property("visible").toBool() && properties->isVisible());
+    QTRY_VERIFY(canvas->width() > 900);
+    const auto collapsedWidth = canvas->width();
+    pressRenderedButton(properties);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool() && canvas->width() < collapsedWidth);
+    QVERIFY(!drawer->property("visible").toBool() && !session->dirty());
+    QFile result(copy), original(fixture);
+    QVERIFY(result.open(QIODevice::ReadOnly) && original.open(QIODevice::ReadOnly));
+    QCOMPARE(result.readAll(), original.readAll());
+    capture("classic-desktop-sidebar-after-resize");
+  }
   void cleanupTestCase() {
     if (!window) {
       theme.reset();
