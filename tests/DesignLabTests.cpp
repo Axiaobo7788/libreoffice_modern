@@ -3719,14 +3719,38 @@ private slots:
                         readonlySource));
     session->open(QUrl::fromLocalFile(readonlySource));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!formatting->isVisible() && standard->isVisible());
+    QTRY_COMPARE(initialChromeHeight - chrome->height(),
+                 static_cast<qreal>(chrome->property("toolbarBandHeight").toInt()));
+    capture("classic-view-toolbars-readonly-default");
+    openToolbarEntry("formatting", entry);
+    verifyToolbarEntry(entry, "Formatting", false);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(formatting->isVisible() && document->hasActiveFocus());
+    auto *size = findItem("classic-reference-.uno:FontHeight", formatting);
+    QVERIFY(size && size->isVisible() && !size->isEnabled());
+    auto *sizeAccessible = QAccessible::queryAccessibleInterface(size);
+    QVERIFY(sizeAccessible && sizeAccessible->state().disabled);
+    QSignalSpy readOnlyDispatch(commands.get(), &lm::CommandRegistry::triggered);
+    click(size->objectName());
+    QVERIFY(!size->hasActiveFocus() && readOnlyDispatch.isEmpty());
+    QCOMPARE(chrome->height(), initialChromeHeight);
+    capture("classic-view-toolbars-readonly-formatting-shown");
+
     openToolbarEntry("formatting", entry);
     verifyToolbarEntry(entry, "Formatting", true);
-    pressRenderedButton(entry);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(!formatting->isVisible() && document->hasActiveFocus());
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
     QVERIFY(!commands->get("edit.undo")->enabled &&
             !commands->get("edit.redo")->enabled);
 
+    openToolbarEntry("formatting", entry);
+    pressRenderedButton(entry);
+    QTRY_VERIFY(formatting->isVisible() && document->hasActiveFocus());
     openToolbarEntry("table", entry);
     verifyToolbarEntry(entry, "Table", false);
     auto *insertRows = findItem("tool-writer.tableRowsBefore");
@@ -3743,6 +3767,10 @@ private slots:
 
     session->close(true);
     QTRY_VERIFY(!tableDock->isVisible());
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!formatting->isVisible());
+    session->close(true);
     const auto tableSource = temporary.path() + "/Toolbar visibility in table.odt";
     QVERIFY(QFile::copy(fixtureDir.filePath("layout validation.odt"), tableSource));
     QFile tableDocument(tableSource);
@@ -3751,6 +3779,7 @@ private slots:
     tableDocument.close();
     session->open(QUrl::fromLocalFile(tableSource));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && !session->readOnly(), 20000);
+    QTRY_VERIFY(formatting->isVisible());
     document->forceActiveFocus();
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
     QTRY_VERIFY(session->surroundingText().startsWith("Owned image and table"));
@@ -19292,6 +19321,8 @@ private slots:
     configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
     session->close(true); session->open(QUrl::fromLocalFile(dir.filePath("readonly reset.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !sup->isEnabled() && !sub->isEnabled() && a->state().disabled && b->state().disabled);
+    QVERIFY(findItem("classicChrome")->setProperty("readOnlyFormattingEpoch", session->documentEpoch()));
+    QTRY_VERIFY(sup->isVisible() && sub->isVisible());
     count=dispatched.size(); click(sup->objectName()); click(sub->objectName()); actions->doAction(QAccessibleActionInterface::pressAction());
     QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-escapement-readonly");
   }
@@ -19360,6 +19391,8 @@ private slots:
     configure(0,0,false,false,"en"); window->resize(1440,900); bar->setProperty("contentX",0);
     session->close(true); session->open(QUrl::fromLocalFile(dir.filePath("readonly reset.odt"))); QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     QVERIFY(session->readOnly() && !button->isEnabled() && accessible->state().disabled);
+    QVERIFY(findItem("classicChrome")->setProperty("readOnlyFormattingEpoch", session->documentEpoch()));
+    QTRY_VERIFY(button->isVisible());
     count=dispatched.size(); click(button->objectName()); actions->doAction(QAccessibleActionInterface::pressAction());
     QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-strikeout-readonly");
   }

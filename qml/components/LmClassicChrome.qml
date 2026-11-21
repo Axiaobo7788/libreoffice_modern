@@ -98,6 +98,13 @@ Rectangle {
     // commands, and remain recoverable through View > Toolbars.
     property bool standardToolbarVisible: true
     property bool formattingToolbarVisible: true
+    // The fixed Writer opens a read-only document with Formatting hidden.
+    // View > Toolbars can still reveal its disabled editing controls.
+    readonly property bool readOnlyWriter: documentSession.ready && documentSession.readOnly
+    property double readOnlyFormattingEpoch: -1
+    readonly property bool formattingToolbarDisplayed: readOnlyWriter
+        ? readOnlyFormattingEpoch === documentSession.documentEpoch
+        : formattingToolbarVisible
     // Official SvxTbxCtlDraw toggles private:resource/toolbar/changes. Keep the
     // same shell-level visibility state; individual actions retain their own
     // native Registry availability and document guards.
@@ -370,7 +377,7 @@ Rectangle {
         return alignment > 0 ? entries.slice(0, alignment) : []
     }
     implicitHeight: menubarHeight + toolbarBandHeight * (writerToolbarsAvailable
-        ? (standardToolbarVisible ? 1 : 0) + ((formattingToolbarVisible || frameToolbarActive) ? 1 : 0)
+        ? (standardToolbarVisible ? 1 : 0) + ((formattingToolbarDisplayed || frameToolbarActive) ? 1 : 0)
           + (trackChangesToolbarVisible ? 1 : 0)
         : 0)
     color: LmTheme.surface
@@ -399,7 +406,7 @@ Rectangle {
     function toolbarVisible(toolbarIdentity) {
         if (toolbarIdentity === "find") return findToolbarVisible
         if (toolbarIdentity === "standard") return standardToolbarVisible
-        if (toolbarIdentity === "formatting") return formattingToolbarVisible
+        if (toolbarIdentity === "formatting") return formattingToolbarDisplayed
         if (toolbarIdentity === "table") return tableToolbarActive
         if (toolbarIdentity === "track-changes")
             return trackChangesToolbarVisible
@@ -1535,14 +1542,19 @@ Rectangle {
         }
         if (entry.toolbarIdentity !== undefined) {
             const toolbarIdentity = entry.toolbarIdentity
+            const toolbarEpoch = documentSession.documentEpoch
             returnToDocument = documentSession.ready
             const toggleToolbar = function() {
                 if (toolbarIdentity === "find" && root.findToolbarAvailable)
                     root.findToolbarVisibilityRequested(!root.findToolbarVisible)
                 else if (toolbarIdentity === "standard")
                     root.standardToolbarVisible = !root.standardToolbarVisible
-                else if (toolbarIdentity === "formatting")
-                    root.formattingToolbarVisible = !root.formattingToolbarVisible
+                else if (toolbarIdentity === "formatting" && toolbarEpoch === documentSession.documentEpoch) {
+                    if (root.readOnlyWriter)
+                        root.readOnlyFormattingEpoch = root.formattingToolbarDisplayed ? -1 : toolbarEpoch
+                    else
+                        root.formattingToolbarVisible = !root.formattingToolbarVisible
+                }
                 else if (toolbarIdentity === "table" && root.tableToolbarAvailable) {
                     root.tableToolbarVisibility = root.tableToolbarActive
                         ? LmClassicChrome.TableToolbarHidden
@@ -1937,7 +1949,7 @@ Rectangle {
         readonly property bool rowVisible: tableBand ? root.tableToolbarActive
             : root.writerToolbarsAvailable
               && (index === 0 ? root.standardToolbarVisible
-                  : index === 1 ? (root.formattingToolbarVisible || frameBand)
+                  : index === 1 ? (root.formattingToolbarDisplayed || frameBand)
                   : root.trackChangesToolbarVisible)
         readonly property bool compactFormatting: root.presentation.compactFields && index === 1
         visible: rowVisible
