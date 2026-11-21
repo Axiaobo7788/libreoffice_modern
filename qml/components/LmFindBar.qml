@@ -15,7 +15,12 @@ Rectangle {
     signal closeRequested()
     signal replaceRequested(string query, bool matchCase, string selected,
                             double epoch, bool matchDiacritics)
-    implicitHeight: LmTheme.controlHeight + 8
+    readonly property int toolbarHeight: LmTheme.controlHeight + 8
+    readonly property int feedbackInset: 8
+    readonly property bool inlineFeedback: row.width + feedbackMetrics.advanceWidth
+                                            + 2 * feedbackInset <= width
+    implicitHeight: toolbarHeight + (feedback.visible && !inlineFeedback
+                                     ? feedback.implicitHeight + feedbackInset : 0)
     color: LmTheme.surface
     Accessible.name: qsTr("Find Bar")
     function revealFocusedControl() {
@@ -118,7 +123,9 @@ Rectangle {
     Flickable {
         id: viewport
         objectName: "findViewport"
-        anchors.fill: parent; clip: true
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: root.toolbarHeight
+        clip: true
         contentWidth: row.width; contentHeight: height
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.HorizontalFlick
@@ -167,8 +174,41 @@ Rectangle {
                                           root.requestEpoch, diacritics.checked)
                 }
             }
-            Rectangle { width: 8; height: LmTheme.controlHeight; color: "transparent"; Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: LmTheme.border } }
-            Text { objectName: "find-result-label"; text: documentSession.findError || root.resultText; color: documentSession.findError ? LmTheme.error : LmTheme.text; height: LmTheme.controlHeight; verticalAlignment: Text.AlignVCenter; Accessible.name: text }
         }
+    }
+
+    Rectangle {
+        visible: feedback.visible && root.inlineFeedback
+        width: 1
+        height: 18
+        color: LmTheme.border
+        x: row.width + root.feedbackInset / 2
+        y: (root.toolbarHeight - height) / 2
+    }
+
+    // Status belongs to the viewport, even when keeping the query focused
+    // scrolls the toolbar controls to their leading edge.
+    TextMetrics {
+        id: feedbackMetrics
+        font: feedback.font
+        text: feedback.text
+    }
+    Text {
+        id: feedback
+        objectName: "find-result-label"
+        text: documentSession.findError || root.resultText
+        visible: text.length > 0
+        color: documentSession.findError ? LmTheme.error : LmTheme.text
+        x: root.inlineFeedback ? row.width + root.feedbackInset : root.feedbackInset
+        y: root.inlineFeedback ? (root.toolbarHeight - height) / 2 : root.toolbarHeight
+        width: Math.max(0, root.width - x - root.feedbackInset)
+        wrapMode: root.inlineFeedback ? Text.NoWrap : Text.Wrap
+        maximumLineCount: root.inlineFeedback ? 1 : 2
+        elide: Text.ElideRight
+        Accessible.name: text
+        ToolTip.text: text
+        ToolTip.visible: truncated && feedbackHover.hovered
+        ToolTip.delay: 500
+        HoverHandler { id: feedbackHover }
     }
 }

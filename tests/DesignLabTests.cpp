@@ -8660,6 +8660,15 @@ private slots:
     }
     else QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);
     QTRY_VERIFY(bar->isVisible());auto *query=findItem("find-query");QVERIFY(query);QTRY_VERIFY(query->hasActiveFocus());
+    const auto feedbackIsVisible = [&] {
+      auto *result = findItem("find-result-label");
+      if (!result || !result->isVisible() || result->width() <= 0 || result->height() <= 0)
+        return false;
+      const auto feedbackRect = result->mapRectToItem(
+          bar, QRectF(0, 0, result->width(), result->height()));
+      return QRectF(0, 0, bar->width(), bar->height()).contains(feedbackRect) &&
+             query->hasActiveFocus() && !result->hasActiveFocus();
+    };
     QCOMPARE(triggered.size(),1);QVERIFY(!findItem("find-next")->isEnabled());
     QVERIFY(findItem("find-all-reference") && !findItem("find-all-reference")->isEnabled());
     auto *diacritics = findItem("find-match-diacritics");
@@ -8691,10 +8700,13 @@ private slots:
     const auto allBounds=foundAll.last()[3].toRectF();QVERIFY(!allBounds.isEmpty());
     QTRY_VERIFY(document->documentRectToItem(allBounds).intersects(QRectF(0,0,document->width(),document->height())));
     QTRY_VERIFY(bar->property("resultText").toString().contains("3"));
+    QTRY_VERIFY(feedbackIsVisible());
     QCOMPARE(bar->property("matchedText").toString(),QString());capture("classic-find-all-"+name);
     type("中文查找");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QCOMPARE(found.last()[3].toString(),QString("中文查找"));capture("classic-find-chinese-"+name);
     type("NO_MATCH_UI_BA72");count=found.size();QTest::keyClick(window,Qt::Key_Return);QTRY_COMPARE_WITH_TIMEOUT(found.size(),count+1,10000);QVERIFY(!found.last()[2].toBool() && found.last()[5].toString().isEmpty());
-    QTRY_VERIFY(!bar->property("resultText").toString().isEmpty());capture("classic-find-not-found-"+name);QVERIFY(!session->dirty());
+    QTRY_VERIFY(!bar->property("resultText").toString().isEmpty());
+    QTRY_VERIFY(feedbackIsVisible());
+    capture("classic-find-not-found-"+name);QVERIFY(!session->dirty());
     QTest::keyClick(window,Qt::Key_F,Qt::ControlModifier);QTRY_COMPARE(query->property("selectedText").toString(),QString("NO_MATCH_UI_BA72"));
     QTest::keyClick(window,Qt::Key_Escape);QTRY_VERIFY(!bar->isVisible() && document->hasActiveFocus());
     // Find must not capture the official document-level F3/Shift+F3 bindings.
