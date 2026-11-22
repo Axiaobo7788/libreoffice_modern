@@ -191,6 +191,8 @@ Item {
                             Accessible.role: Accessible.ListItem
                             Accessible.name: text
                             Accessible.selected: card.current
+                            ToolTip.text: text
+                            ToolTip.visible: hovered && cardName.truncated
                             onClicked: root.recentDocumentRequested(card.modelData.url)
                             background: Rectangle {
                                 color: recentCard.highlighted ? LmTheme.selected
@@ -215,10 +217,14 @@ Item {
                                     Accessible.ignored: true
                                 }
                                 Label {
+                                    id: cardName
+                                    objectName: "startWriterRecentName-" + card.index
                                     Layout.fillWidth: true
                                     text: recentCard.text
                                     color: recentCard.enabled ? LmTheme.text : LmTheme.muted
                                     horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     elide: Text.ElideRight
                                     Accessible.ignored: true
                                 }

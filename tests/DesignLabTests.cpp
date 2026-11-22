@@ -7064,9 +7064,12 @@ private slots:
     auto *firstCard = findItem("startWriterRecentCard-0");
     auto *secondCard = findItem("startWriterRecentCard-1");
     auto *icon = findItem("startWriterRecentIcon-0");
-    QVERIFY(firstCard && secondCard && icon);
+    auto *name = findItem("startWriterRecentName-0");
+    QVERIFY(firstCard && secondCard && icon && name);
     QTRY_COMPARE(icon->property("status").toInt(), 1); // Image.Ready
     QCOMPARE(icon->property("source").toUrl().fileName(), QString("start-writer128.png"));
+    QCOMPARE(name->property("text").toString(), QFileInfo(dismissed).fileName());
+    QTRY_VERIFY(!name->property("truncated").toBool());
     QCOMPARE(firstCard->mapToScene(QPointF()).y(), secondCard->mapToScene(QPointF()).y());
     QVERIFY(firstCard->mapToScene(QPointF(firstCard->width(), 0)).x() <=
             secondCard->mapToScene(QPointF()).x());
