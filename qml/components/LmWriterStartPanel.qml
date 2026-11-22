@@ -25,6 +25,34 @@ Item {
             root.focusOpenFile()
     }
 
+    component LauncherButton: LmButton {
+        id: launcher
+        required property string iconFile
+        icon.source: "../assets/classic/colibre/"
+                     + (LmTheme.effectiveDark ? "dark/" : "light/") + iconFile
+        implicitHeight: Math.max(LmTheme.controlHeight,
+                                 implicitContentHeight + topPadding + bottomPadding)
+        contentItem: RowLayout {
+            spacing: LmTheme.spacing
+            readonly property bool truncated: launcherLabel.truncated
+            Image {
+                objectName: "startWriterLauncherIcon"
+                Layout.preferredWidth: 32
+                Layout.preferredHeight: 32
+                source: launcher.icon.source
+                fillMode: Image.PreserveAspectFit
+            }
+            Text {
+                id: launcherLabel
+                Layout.fillWidth: true
+                text: launcher.text
+                color: LmTheme.text
+                font: launcher.labelFont
+                elide: Text.ElideRight
+            }
+        }
+    }
+
     GridLayout {
         anchors.fill: parent
         anchors.margins: LmTheme.pageMargin
@@ -36,20 +64,22 @@ Item {
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: root.compact
             Layout.preferredWidth: 232
-            LmButton {
+            LauncherButton {
                 id: openFile
                 classicStyle: root.classicStyle
                 objectName: "startWriterOpenFile"
                 Layout.fillWidth: true
+                iconFile: "start-open-file.png"
                 text: qsTr("Open File")
                 Keys.onReturnPressed: click()
                 Keys.onEnterPressed: click()
                 onClicked: root.openFileRequested()
             }
-            LmButton {
+            LauncherButton {
                 classicStyle: root.classicStyle
                 objectName: "startWriterNewDocument"
                 Layout.fillWidth: true
+                iconFile: "start-new-writer.png"
                 text: qsTr("Writer Document")
                 Keys.onReturnPressed: click()
                 Keys.onEnterPressed: click()

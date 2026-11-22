@@ -27,6 +27,18 @@ class IconTests(unittest.TestCase):
                 path = ROOT / f'qml/assets/classic/colibre/{mode}/start-writer128.png'
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
 
+    def test_start_center_launcher_icons(self):
+        hashes = {
+            ('light', 'start-open-file.png'): '4e13fd37acf02a6dd7cdef97598b36b987529cd6da6d286658d535b96ad96ec0',
+            ('dark', 'start-open-file.png'): '871f26c6002fbeececa967fe504414edc20d4682ff7630e23aec2216e3c4e8ef',
+            ('light', 'start-new-writer.png'): '946f9b302cdb2cf65a73c6f5e804704761f84341210b5d53ecdcfa585ac5f066',
+            ('dark', 'start-new-writer.png'): '22816be748cdaf86a8aed8ae07e587ef09492de59422ceb10b34c0e6b01eb48c',
+        }
+        for (mode, name), digest in hashes.items():
+            with self.subTest(mode=mode, name=name):
+                path = ROOT / 'qml/assets/classic/colibre' / mode / name
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
+
     def test_alias_chain(self):
         self.assertEqual(icons.resolve_alias('a', {'a': 'b', 'b': 'c'}), ('c', ['a', 'b']))
 

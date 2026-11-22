@@ -6840,11 +6840,32 @@ private slots:
     QTRY_VERIFY(open->isVisible() && open->hasActiveFocus());
     QVERIFY(create->isVisible() && recent->isVisible() && !standard->isVisible());
     auto *openAccessible = QAccessible::queryAccessibleInterface(open);
+    auto *createAccessible = QAccessible::queryAccessibleInterface(create);
     auto *recentAccessible = QAccessible::queryAccessibleInterface(recent);
-    QVERIFY(openAccessible && recentAccessible);
+    QVERIFY(openAccessible && createAccessible && recentAccessible);
     QCOMPARE(openAccessible->text(QAccessible::Name), QString("Open File"));
+    QCOMPARE(createAccessible->text(QAccessible::Name), QString("Writer Document"));
     QCOMPARE(recentAccessible->text(QAccessible::Name), QString("Recent Documents"));
     QTRY_COMPARE(recent->property("count").toInt(), 1);
+    const auto verifyLaunchers = [&](const QString &mode) {
+      for (auto *button : {open, create}) {
+        auto *icon = button->findChild<QQuickItem *>("startWriterLauncherIcon");
+        QVERIFY(icon && icon->isVisible());
+        const auto filename = button == open ? "start-open-file.png" : "start-new-writer.png";
+        QTRY_VERIFY(icon->property("source").toUrl().path().endsWith("/" + mode + "/" + filename));
+        QTRY_COMPARE(icon->property("sourceSize").toSize(), QSize(32, 32));
+        QCOMPARE(icon->size(), QSizeF(32, 32));
+        QVERIFY(icon->mapToItem(button, QPointF()).x() < button->width() / 2.0);
+        QVERIFY(!button->property("labelClipped").toBool());
+      }
+    };
+    verifyLaunchers("light");
+    configure(0, 2, true, false, "zh");
+    QVERIFY(!window->grabWindow().isNull());
+    verifyLaunchers("dark");
+    QVERIFY(open->hasActiveFocus());
+    capture("classic-narrow-start-center-launchers-dark-touch");
+    configure(0, 0, false, false, "en");
     capture("classic-narrow-start-center-readonly-closed");
 
     QTest::keyClick(window, Qt::Key_Return);
