@@ -15,12 +15,12 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `9853b882b56026c97a9bde97389ee957ec9ca482`
-REMAINDER_AUDIT_SOURCE: `9853b882b56026c97a9bde97389ee957ec9ca482`
+CURRENT_CHECKPOINT_SOURCE: `80fb8315db83bd9ac061c333df873f9e50a51d01`
+REMAINDER_AUDIT_SOURCE: `80fb8315db83bd9ac061c333df873f9e50a51d01`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `为起始中心的 Open File 和 Writer Document 接入已按 25.8.3.2 XML 与两套 Colibre 包逐字节核对的图标，验证原有选择器、新建和焦点路径。正文缩略图仍需清洁／加密状态依据。`
-VALIDATION_STATUS: `本地批次 PARTIAL。9853b88 卡片专项 DPR1/DPR2 各 3/3、Shared Core 5/5、私有生产重开与历史持久化通过。8d1c01b 的私有 Wayland 集成验证方向键和失踪项 3/3。StartModule DPR1 组合在 8d1c01b 界面断言通过但 Qt 收尾仍 FAIL。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
+NEXT_READY: `修复 Classic 在已验证窄桌面宽度关闭最后一个文档后丢失起始中心。先复用现有 Start Center，覆盖 731 px 与 800 px、打开／取消、最近文档、新建和焦点。另验错误、实验皮肤及更窄宽度边界，不推断移动端一致。`
+VALIDATION_STATUS: `本地批次 PARTIAL。80fb831 两个原版 Colibre 入口专项 DPR1/DPR2 各 3/3、Shared Core 5/5、私有生产打开选择器／取消、只读重开和新建通过。DPR1 StartModule 组合仍在 Qt 引擎销毁时 FAIL。731 px Qt 与原版的可见差距已实测。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
@@ -30,7 +30,8 @@ CI_STATUS: `SUCCESS`
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
 固定版缺省卡片实拍与资源哈希：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/native-recent-fallback-owned/reference.json`。
-卡片与文件名专项、失败证据以及下一项入口图标的核对索引：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-card-caption/checkpoint.json`。
+卡片与文件名专项及历史失败证据：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-card-caption/checkpoint.json`。
+入口图标、窄桌面实拍对照、私有运行清理凭据及本次组合失败：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-launchers-80fb831/checkpoint.json`。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
@@ -115,6 +116,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `80fb831` 接入两个固定版 Colibre 入口。原版在 731 逻辑像素保留起始中心，Qt 在 731×510 关闭文档后退回空编辑壳。优先修复这条可见路径，保留逐项验证和已有保存选择器边界。Qt 组合测试收尾复现同一失败，仍阻止批次推送。
 - `8d1c01b` 接入起始中心 Writer 类型卡片，`9853b88` 使两行标题与固定图标区域兼容。真实打开、关闭、方向键、失踪项拒绝、历史移除持久化和 ODT 字节不变均有证据。生产按 `File > Close` 正常返回，展开菜单时 `Ctrl+W` 在同版本原版与 Qt 都由菜单保留。旧测试引擎收尾仍待复核，未推送。
 - `2b8c71c` 的独立菜单及 `dc7373e` 的最近记录操作保存在本地。生产工作区已实测关闭、重开只读、菜单新建、
   清除不可用项和全部记录、退出再启动；实际文档不变。Qt 专项保留实际通过及收尾失败，候选尚未推送。
@@ -543,7 +545,7 @@ checkpoint 覆盖或重跑。
 | PARKED | Image anchor state | runtime command-values 无可用状态契约；获得 authoritative native state 后恢复 |
 | PARKED | Paragraph indent / spacing current state | mutation/history/ODF 已验证，但 LR/UL state 缺失或陈旧；获得 uniform/mixed query 或 Human 接受 set-only UI 时恢复 |
 | PARKED / REVIEW_PENDING | 文件工作流组合测试的 Qt teardown | 旧组合和隔离换回 `083aed8` 的 Main.qml 都复现未完成创建；专项两档和相邻独立进程通过。定位组合顺序中的 Qt pending creator，或固定 Qt 提供可验证修复后恢复；原始失败和两次撤回日志见当前索引。 |
-| PARKED / REVIEW_PENDING | StartModule DPR1 组合工作流收尾 | 私有生产和 DPR2 的菜单新建、关闭、重开已核对。DPR1 界面断言通过，销毁引擎时有一个未完成创建；稳定根按钮及等待 Close 后仍有失败。在已隔离进程的调试器下 45 次创建均配对，未复现。能在保留失败时序的前提下识别创建者再恢复发布验证。 |
+| PARKED / REVIEW_PENDING | StartModule DPR1 组合工作流收尾 | 私有生产和 DPR2 的菜单新建、关闭、重开已核对。最后在 `80fb831` 复现：DPR1 界面断言通过，销毁引擎时有一个未完成创建。稳定根按钮或等待 Close 后仍有失败；隔离调试器下 45 次组件创建均配对。能在保留失败时序的前提下识别创建者再恢复发布验证。 |
 | PARKED / P3 | 完整 DPR1/2 并行 | 间歇 `DelegateModel::cancel` warning；定位并取得可重复零 warning 证据后恢复，不阻塞串行 gate |
 | PARKED / P0 native crash | Image Crop teardown | pinned Core 进入 crop 后销毁文档 3/3 SIGSEGV；能安全退出 mode 并 teardown 后恢复，入口保持 disabled |
 | PARKED | Rich Text Content Control / Chart / Frame / Text Box | preflight 得到 disabled/no-op、无 mutation 或未拥有 interactive lifecycle；获得完整 state/history/readonly/save/teardown 后逐项恢复 |
