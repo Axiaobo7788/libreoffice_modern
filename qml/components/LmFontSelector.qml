@@ -42,12 +42,7 @@ LmFontPicker {
         return text.slice(0, -pointUnit.length).trim()
     }
     function restore() {
-        // Runtime retranslation can queue this callback while a Loader is
-        // tearing the selector down.  At that point QML has already removed
-        // JavaScript methods from the half-destroyed object.  Ignore that
-        // obsolete callback instead of evaluating it against the replacement
-        // selector; the live instance restores itself on completion.
-        if (!command || typeof root.displayValue !== "function") return
+        if (!command) return
         inputError = false
         currentIndex = find(command.value)
         editText = root.displayValue(command.value)
@@ -78,12 +73,19 @@ LmFontPicker {
         }
     }
     Component.onCompleted: restore()
-    onAccessibleLabelChanged: Qt.callLater(restore)
-    onPointUnitChanged: Qt.callLater(restore)
+    onAccessibleLabelChanged: translatedRestore?.restart()
+    onPointUnitChanged: translatedRestore?.restart()
     onModelChanged: restore()
     onEnabledChanged: if (!enabled) { popup.close(); restore() }
     onAccepted: apply(editText)
     onActivated: apply(currentText)
+    // Retranslation may change both labels in one turn. The selector owns the
+    // timer so a replaced toolbar cannot leave an old restore callback queued.
+    Timer {
+        id: translatedRestore
+        interval: 0
+        onTriggered: root.restore()
+    }
     delegate: ItemDelegate {
         required property var modelData
         width: root.width
