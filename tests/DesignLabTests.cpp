@@ -6795,16 +6795,26 @@ private slots:
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
   }
+  void classicNarrowStartCenterWorkflow_data() {
+    QTest::addColumn<QSize>("viewport");
+    QTest::newRow("desktop-800") << QSize(800, 770);
+    QTest::newRow("desktop-731") << QSize(731, 510);
+    QTest::newRow("compact-390") << QSize(390, 600);
+  }
   void classicNarrowStartCenterWorkflow() {
+    QFETCH(QSize, viewport);
+    const QString capturePrefix =
+        QStringLiteral("classic-start-center-%1").arg(viewport.width());
     configure(0, 0, false, false, "en");
-    window->resize(800, 770);
+    window->resize(viewport);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
     QVERIFY(recentDocuments->clear());
     const auto fixtureDir =
         QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
-    const auto source = temporary.path() + "/Narrow start readonly.odt";
+    const auto source = temporary.path() +
+        QStringLiteral("/Narrow start %1 readonly.odt").arg(viewport.width());
     QVERIFY(QFile::copy(fixtureDir.filePath("readonly style update.odt"), source));
     QFile file(source);
     QVERIFY(file.open(QIODevice::ReadOnly));
@@ -6839,6 +6849,7 @@ private slots:
     QVERIFY(open && create && recent);
     QTRY_VERIFY(open->isVisible() && open->hasActiveFocus());
     QVERIFY(create->isVisible() && recent->isVisible() && !standard->isVisible());
+    QVERIFY(!findItem("emptyDocumentMessage")->isVisible());
     auto *openAccessible = QAccessible::queryAccessibleInterface(open);
     auto *createAccessible = QAccessible::queryAccessibleInterface(create);
     auto *recentAccessible = QAccessible::queryAccessibleInterface(recent);
@@ -6858,15 +6869,23 @@ private slots:
         QVERIFY(icon->mapToItem(button, QPointF()).x() < button->width() / 2.0);
         QVERIFY(!button->property("labelClipped").toBool());
       }
+      const auto recentBounds = recent->mapRectToScene(recent->boundingRect());
+      const auto createBounds = create->mapRectToScene(create->boundingRect());
+      QVERIFY(!recentBounds.isEmpty());
+      QVERIFY(QRectF(QPointF(), QSizeF(window->size())).contains(recentBounds));
+      if (viewport.width() < 560)
+        QVERIFY(createBounds.bottom() < recentBounds.top());
+      else
+        QVERIFY(createBounds.right() < recentBounds.left());
     };
     verifyLaunchers("light");
     configure(0, 2, true, false, "zh");
     QVERIFY(!window->grabWindow().isNull());
     verifyLaunchers("dark");
     QVERIFY(open->hasActiveFocus());
-    capture("classic-narrow-start-center-launchers-dark-touch");
+    capture(capturePrefix + "-launchers-dark-touch");
     configure(0, 0, false, false, "en");
-    capture("classic-narrow-start-center-readonly-closed");
+    capture(capturePrefix + "-readonly-closed");
 
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(picker->property("visible").toBool());
@@ -6898,7 +6917,7 @@ private slots:
     QVERIFY(!session->dirty() && session->documentUrl().isEmpty());
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), original);
-    capture("classic-narrow-start-center-new-writer");
+    capture(capturePrefix + "-new-writer");
 
     QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
     QTRY_COMPARE_WITH_TIMEOUT(session->lifecycle(), lm::DocumentSession::Ready,
