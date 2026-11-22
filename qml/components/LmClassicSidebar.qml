@@ -596,7 +596,8 @@ Rectangle {
                                 (event.key === Qt.Key_F10 &&
                                  (event.modifiers & Qt.ShiftModifier)))) {
                             paragraphStyleList.currentIndex = index
-                            styleMenu.popup()
+                            styleMenuLoader.active = true
+                            styleMenuLoader.item.popup()
                             event.accepted = true
                         }
                     }
@@ -618,31 +619,40 @@ Rectangle {
                         onTapped: {
                             paragraphStyleList.currentIndex = styleRow.index
                             styleRow.forceActiveFocus()
-                            styleMenu.popup()
+                            styleMenuLoader.active = true
+                            styleMenuLoader.item.popup()
                         }
                     }
-                    Menu {
-                        id: styleMenu
-                        objectName: "classicParagraphStyleMenu-" + styleRow.index
-                        MenuItem {
-                            objectName: "classicParagraphStyleNew-" + styleRow.index
-                            text: qsTr("New…")
-                            Accessible.name: text
-                            enabled: commandRegistry.get("writer.createParagraphStyle").enabled
-                            onTriggered: root.paragraphStyleCreationRequested()
-                        }
-                        MenuItem {
-                            objectName: "classicParagraphStyleEdit-" + styleRow.index
-                            text: qsTr("Edit Style… — not implemented")
-                            Accessible.name: text
-                            enabled: false
-                        }
-                        MenuItem {
-                            objectName: "classicParagraphStyleDelete-" + styleRow.index
-                            text: qsTr("Delete…")
-                            Accessible.name: text
-                            enabled: documentSession.paragraphStyleDeletionAvailable
-                            onTriggered: root.paragraphStyleDeletionRequested(styleRow.modelData)
+                    Loader {
+                        id: styleMenuLoader
+                        objectName: "classicParagraphStyleMenuLoader"
+                        // List delegates can disappear while Qt is creating
+                        // their deferred menu content. Only create it once the
+                        // user asks for this row's context menu.
+                        active: false
+                        sourceComponent: Menu {
+                            parent: styleRow
+                            objectName: "classicParagraphStyleMenu-" + styleRow.index
+                            MenuItem {
+                                objectName: "classicParagraphStyleNew-" + styleRow.index
+                                text: qsTr("New…")
+                                Accessible.name: text
+                                enabled: commandRegistry.get("writer.createParagraphStyle").enabled
+                                onTriggered: root.paragraphStyleCreationRequested()
+                            }
+                            MenuItem {
+                                objectName: "classicParagraphStyleEdit-" + styleRow.index
+                                text: qsTr("Edit Style… — not implemented")
+                                Accessible.name: text
+                                enabled: false
+                            }
+                            MenuItem {
+                                objectName: "classicParagraphStyleDelete-" + styleRow.index
+                                text: qsTr("Delete…")
+                                Accessible.name: text
+                                enabled: documentSession.paragraphStyleDeletionAvailable
+                                onTriggered: root.paragraphStyleDeletionRequested(styleRow.modelData)
+                            }
                         }
                     }
                 }

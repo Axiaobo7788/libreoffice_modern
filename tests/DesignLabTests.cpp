@@ -19025,10 +19025,21 @@ private slots:
     // The official sidebar owns Delete in its row context menu. The bounded
     // Qt surface conservatively confirms every target because public LOK does
     // not expose IsUserDefined/IsUsed metadata.
+    auto *menuLoader = row->findChild<QObject *>("classicParagraphStyleMenuLoader");
+    QVERIFY(menuLoader && !menuLoader->property("active").toBool());
+    QVERIFY(!menuLoader->property("item").value<QObject *>());
     QTest::mouseClick(
         window, Qt::RightButton, {},
         row->mapToScene(QPointF(row->width() / 2, row->height() / 2))
             .toPoint());
+    QObject *styleMenu = nullptr;
+    QTRY_VERIFY((styleMenu = menuLoader->property("item").value<QObject *>()) &&
+                styleMenu->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!styleMenu->property("visible").toBool());
+    row->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+    QTRY_VERIFY(styleMenu->property("opened").toBool());
     QQuickItem *deleteEntry = nullptr;
     QTRY_VERIFY((deleteEntry = findItem(
         "classicParagraphStyleDelete-" + QString::number(freshBodyB))) &&
