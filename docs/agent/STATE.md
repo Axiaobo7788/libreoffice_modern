@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-21**。
+状态日期：**2026-11-22**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,12 +15,12 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
-REMAINDER_AUDIT_SOURCE: `488939027d5fb3073b3ffa630f39bbe60023b9ca`
+CURRENT_CHECKPOINT_SOURCE: `9853b882b56026c97a9bde97389ee957ec9ca482`
+REMAINDER_AUDIT_SOURCE: `9853b882b56026c97a9bde97389ee957ec9ca482`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `以已实拍的官方 Writer 缺省卡片和 res/writer128.png 为依据，验证最小卡片呈现能保留当前键盘、删除历史、失踪文件和焦点行为。正文缩略图另需清洁／加密状态依据。`
-VALIDATION_STATUS: `本地批次 PARTIAL。4889390 的 Alt+F 与历史操作专项 DPR1/DPR2 各 3/3、Writer 菜单 3/3、Shared Core 5/5、私有生产 1/1。dc7373e 独立注册模型 1/1。StartModule DPR1 组合界面断言通过但 Qt 收尾仍 FAIL。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
+NEXT_READY: `为起始中心的 Open File 和 Writer Document 接入已按 25.8.3.2 XML 与两套 Colibre 包逐字节核对的图标，验证原有选择器、新建和焦点路径。正文缩略图仍需清洁／加密状态依据。`
+VALIDATION_STATUS: `本地批次 PARTIAL。9853b88 卡片专项 DPR1/DPR2 各 3/3、Shared Core 5/5、私有生产重开与历史持久化通过。8d1c01b 的私有 Wayland 集成验证方向键和失踪项 3/3。StartModule DPR1 组合在 8d1c01b 界面断言通过但 Qt 收尾仍 FAIL。最近完整 Feature gate b32810a；完整 CTest、native Fcitx、候选 exact HEAD CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
@@ -30,6 +30,7 @@ CI_STATUS: `SUCCESS`
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
 固定版缺省卡片实拍与资源哈希：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/native-recent-fallback-owned/reference.json`。
+卡片与文件名专项、失败证据以及下一项入口图标的核对索引：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-card-caption/checkpoint.json`。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
@@ -114,6 +115,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `8d1c01b` 接入起始中心 Writer 类型卡片，`9853b88` 使两行标题与固定图标区域兼容。真实打开、关闭、方向键、失踪项拒绝、历史移除持久化和 ODT 字节不变均有证据。生产按 `File > Close` 正常返回，展开菜单时 `Ctrl+W` 在同版本原版与 Qt 都由菜单保留。旧测试引擎收尾仍待复核，未推送。
 - `2b8c71c` 的独立菜单及 `dc7373e` 的最近记录操作保存在本地。生产工作区已实测关闭、重开只读、菜单新建、
   清除不可用项和全部记录、退出再启动；实际文档不变。Qt 专项保留实际通过及收尾失败，候选尚未推送。
 - `4889390` 补齐原版 Alt+F 和 Escape 焦点。独立历史操作 Popup 保有键盘所有权。F10 与固定版一致，

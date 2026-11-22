@@ -3136,6 +3136,13 @@ Design Lab DPR1/2 各 **5/5**，Shared Core **11/11**。保留中间版冗余编
 来自官方目录。最近历史操作菜单保持独占输入，[Qt 6.11.2 的 Alt 自动关闭](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quicktemplates/qquickmenu.cpp#L2278-L2284)
 只在这个起始页 Popup 中处理。两个 DPR、真实生产和 Writer 邻近菜单分别通过；旧 DPR1 组合 teardown 失败留档。
 
+`8d1c01b` 将 Writer 最近项改为卡片网格，浅色与深色图片来自固定版 Colibre `res/writer128.png`。
+卡片显示文件类型，仍以完整文件名提供 Accessible 名称。方向键按网格移动，失踪项保持禁用。
+私有生产实测鼠标打开只读文档、移除单项、退出后重启仍保留移除结果，两个受控文件的字节一致。
+正文缩略图仍需清洁、加密和隐私条件的验证。
+`12ecfcb` 与 `9853b88` 让普通文件名按两行显示，长名称仍可通过提示和 Accessible 名称读取，卡片图标高度一致。
+DPR1 与 DPR2 专项、Shared Core 和私有生产走查通过。保留了首版固定字号区域引发重复截断的失败证据。
+
 #### 800 px 关闭后回起始页（2026-11-21）
 
 固定 Writer 25.8.3.2 的私有 800 px 窗口关闭最后一份受控文档后显示 Open File 和真实最近记录。
