@@ -7038,7 +7038,7 @@ private slots:
     });
     QVERIFY(recentDocuments->clear());
     const auto fixture = qEnvironmentVariable("LM_TEST_DOCUMENT");
-    const auto retained = temporary.path() + "/Retained recent.odt";
+    const auto retained = temporary.path() + "/Keep.odt";
     const auto dismissed = temporary.path() + "/Dismissed recent.odt";
     QVERIFY(QFile::copy(fixture, retained));
     QVERIFY(QFile::copy(fixture, dismissed));
@@ -7065,11 +7065,13 @@ private slots:
     auto *secondCard = findItem("startWriterRecentCard-1");
     auto *icon = findItem("startWriterRecentIcon-0");
     auto *name = findItem("startWriterRecentName-0");
-    QVERIFY(firstCard && secondCard && icon && name);
+    auto *shortNameIcon = findItem("startWriterRecentIcon-1");
+    QVERIFY(firstCard && secondCard && icon && name && shortNameIcon);
     QTRY_COMPARE(icon->property("status").toInt(), 1); // Image.Ready
     QCOMPARE(icon->property("source").toUrl().fileName(), QString("start-writer128.png"));
     QCOMPARE(name->property("text").toString(), QFileInfo(dismissed).fileName());
     QTRY_VERIFY(!name->property("truncated").toBool());
+    QCOMPARE(icon->height(), shortNameIcon->height());
     QCOMPARE(firstCard->mapToScene(QPointF()).y(), secondCard->mapToScene(QPointF()).y());
     QVERIFY(firstCard->mapToScene(QPointF(firstCard->width(), 0)).x() <=
             secondCard->mapToScene(QPointF()).x());

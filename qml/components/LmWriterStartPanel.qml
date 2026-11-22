@@ -140,7 +140,7 @@ Item {
                     Layout.fillHeight: true
                     clip: true
                     cellWidth: Math.min(width, 156)
-                    cellHeight: 144
+                    cellHeight: 156
                     // Release the empty view's Tab stop after focus has left.
                     activeFocusOnTab: count > 0 || activeFocus
                     keyNavigationEnabled: true
@@ -201,13 +201,13 @@ Item {
                                 border.color: recentCard.highlighted
                                     ? (root.classicStyle?.controlFocus ?? LmTheme.accent) : "transparent"
                             }
-                            contentItem: ColumnLayout {
+                            contentItem: Column {
                                 spacing: LmTheme.spacing
                                 Image {
                                     objectName: "startWriterRecentIcon-" + card.index
-                                    Layout.alignment: Qt.AlignHCenter
-                                    Layout.fillHeight: true
-                                    Layout.preferredWidth: Math.min(96, recentCard.availableWidth)
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: Math.min(96, parent.width)
+                                    height: Math.min(width, parent.height * 0.6)
                                     fillMode: Image.PreserveAspectFit
                                     opacity: recentCard.enabled ? 1 : 0.55
                                     // The fixed icon represents the file type. Loading the
@@ -219,10 +219,11 @@ Item {
                                 Label {
                                     id: cardName
                                     objectName: "startWriterRecentName-" + card.index
-                                    Layout.fillWidth: true
+                                    width: parent.width
                                     text: recentCard.text
                                     color: recentCard.enabled ? LmTheme.text : LmTheme.muted
                                     horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignTop
                                     wrapMode: Text.Wrap
                                     maximumLineCount: 2
                                     elide: Text.ElideRight
