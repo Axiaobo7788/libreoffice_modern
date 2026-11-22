@@ -133,13 +133,15 @@ Item {
                     color: LmTheme.error
                     wrapMode: Text.WordWrap
                 }
-                ListView {
+                GridView {
                     id: recentList
                     objectName: "startWriterRecentList"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    // Release the empty list's Tab stop after focus has left.
+                    cellWidth: Math.min(width, 156)
+                    cellHeight: 144
+                    // Release the empty view's Tab stop after focus has left.
                     activeFocusOnTab: count > 0 || activeFocus
                     keyNavigationEnabled: true
                     Accessible.role: Accessible.List
@@ -169,36 +171,72 @@ Item {
                             removeEntry(entry.url, currentIndex)
                     }
                     ScrollBar.vertical: ScrollBar {}
-                    delegate: RowLayout {
-                        id: row
+                    delegate: Item {
+                        id: card
                         required property var modelData
                         required property int index
-                        readonly property bool current: ListView.isCurrentItem
-                        width: recentList.width
-                        spacing: 0
-                        HoverHandler { id: rowHover }
+                        readonly property bool current: GridView.isCurrentItem
+                        width: recentList.cellWidth
+                        height: recentList.cellHeight
+                        HoverHandler { id: cardHover }
                         ItemDelegate {
-                            Layout.fillWidth: true
-                            text: row.modelData.displayName
-                            enabled: row.modelData.available
-                            highlighted: row.current && recentList.activeFocus
+                            id: recentCard
+                            objectName: "startWriterRecentCard-" + card.index
+                            anchors.fill: parent
+                            anchors.margins: LmTheme.spacing / 2
+                            text: card.modelData.displayName
+                            enabled: card.modelData.available
+                            highlighted: card.current && recentList.activeFocus
                             activeFocusOnTab: false
                             Accessible.role: Accessible.ListItem
                             Accessible.name: text
-                            Accessible.selected: row.current
-                            onClicked: root.recentDocumentRequested(row.modelData.url)
+                            Accessible.selected: card.current
+                            onClicked: root.recentDocumentRequested(card.modelData.url)
+                            background: Rectangle {
+                                color: recentCard.highlighted ? LmTheme.selected
+                                    : cardHover.hovered ? (root.classicStyle?.controlHover ?? LmTheme.elevated)
+                                    : "transparent"
+                                border.color: recentCard.highlighted
+                                    ? (root.classicStyle?.controlFocus ?? LmTheme.accent) : "transparent"
+                            }
+                            contentItem: ColumnLayout {
+                                spacing: LmTheme.spacing
+                                Image {
+                                    objectName: "startWriterRecentIcon-" + card.index
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: Math.min(96, recentCard.availableWidth)
+                                    fillMode: Image.PreserveAspectFit
+                                    opacity: recentCard.enabled ? 1 : 0.55
+                                    // The fixed icon represents the file type. Loading the
+                                    // Start Center does not read the document for a preview.
+                                    source: "../assets/classic/colibre/"
+                                        + (LmTheme.effectiveDark ? "dark/" : "light/") + "start-writer128.png"
+                                    Accessible.ignored: true
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: recentCard.text
+                                    color: recentCard.enabled ? LmTheme.text : LmTheme.muted
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    Accessible.ignored: true
+                                }
+                            }
                         }
                         LmButton {
-                            objectName: "startWriterRecentRemove-" + row.index
+                            objectName: "startWriterRecentRemove-" + card.index
+                            anchors.top: recentCard.top
+                            anchors.right: recentCard.right
                             classicStyle: root.classicStyle
                             text: "×"
                             flatWhenIdle: true
                             focusPolicy: Qt.NoFocus
-                            visible: rowHover.hovered || (row.current && recentList.activeFocus)
-                            Accessible.name: qsTr("Remove %1 from Recent Documents").arg(row.modelData.displayName)
+                            visible: cardHover.hovered || (card.current && recentList.activeFocus)
+                            Accessible.name: qsTr("Remove %1 from Recent Documents").arg(card.modelData.displayName)
                             ToolTip.text: Accessible.name
                             ToolTip.visible: hovered
-                            onClicked: recentList.removeEntry(row.modelData.url, row.index)
+                            onClicked: recentList.removeEntry(card.modelData.url, card.index)
                         }
                     }
                 }

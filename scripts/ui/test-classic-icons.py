@@ -17,6 +17,16 @@ ROOT = icons.ROOT
 
 
 class IconTests(unittest.TestCase):
+    def test_start_center_writer_fallback_image(self):
+        hashes = {
+            'light': 'c18bce0e0b5a9924f98d082888e315edc117f68dbae6462edf07306afe071cf3',
+            'dark': 'a80071c8b564a7163d8fdccd89b9e64348689dcec3888cdf3e18efbc31db3204',
+        }
+        for mode, digest in hashes.items():
+            with self.subTest(mode=mode):
+                path = ROOT / f'qml/assets/classic/colibre/{mode}/start-writer128.png'
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
+
     def test_alias_chain(self):
         self.assertEqual(icons.resolve_alias('a', {'a': 'b', 'b': 'c'}), ('c', ['a', 'b']))
 

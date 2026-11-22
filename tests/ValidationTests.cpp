@@ -1080,35 +1080,20 @@ private slots:
     auto *referenceMenu = window->findChild<QObject *>("classicReferenceMenu");
     QVERIFY(chrome && referenceMenu);
     const auto startEpoch = session->documentEpoch();
-    for (const auto &[rootName, uno] :
-         QList<QPair<QString, QString>>{
-             {"classic-menu-2", ".uno:ViewSidebarStyles"},
-             {"classic-menu-5", ".uno:DesignerDialog"}}) {
-      auto *menuButton = renderedItem(rootName);
+    const QStringList startMenus{"File", "Tools", "Help"};
+    for (qsizetype index = 0; index < startMenus.size(); ++index) {
+      auto *menuButton = renderedItem(QString("classic-menu-%1").arg(index));
       QVERIFY(menuButton && menuButton->isVisible());
-      clickItem(menuButton);
-      QTRY_VERIFY(referenceMenu->property("opened").toBool());
-      auto *list = renderedItem("classicMenuEntries");
-      QVERIFY(list && list->isVisible());
-      const auto items = scriptVariant(chrome->property("currentItems")).toList();
-      int index = -1;
-      for (int row = 0; row < items.size(); ++row)
-        if (scriptVariant(items[row]).toMap().value("uno").toString() == uno)
-          index = row;
-      QVERIFY(index >= 0);
-      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, index),
-                                        Q_ARG(int, 0)));
-      QQuickItem *entry = nullptr;
-      QTRY_VERIFY((entry = renderedItem("classic-menu-entry-" + uno)) &&
-                  entry->isVisible() && !entry->isEnabled());
-      auto *accessible = QAccessible::queryAccessibleInterface(entry);
-      QVERIFY(accessible && accessible->state().disabled);
-      QCOMPARE(accessible->text(QAccessible::Name), QString("Styles"));
-      QVERIFY(!window->property("inspectorOpen").toBool());
-      QCOMPARE(session->documentEpoch(), startEpoch);
-      QTest::keyClick(window, Qt::Key_Escape);
-      QTRY_VERIFY(!referenceMenu->property("visible").toBool());
+      QCOMPARE(menuButton->property("text").toString(), startMenus.at(index));
     }
+    for (const auto *name : {"classic-menu-3", "classic-menu-5"}) {
+      auto *writerMenu = visualItem(name);
+      QVERIFY(!writerMenu || !writerMenu->isVisible());
+    }
+    QTest::keyClick(window, Qt::Key_F11);
+    QVERIFY(!window->property("inspectorOpen").toBool());
+    QVERIFY(!referenceMenu->property("visible").toBool());
+    QCOMPARE(session->documentEpoch(), startEpoch);
     openFile->forceActiveFocus();
     auto *create = visualItem("startWriterNewDocument");
     auto *recent = visualItem("startWriterRecentList");
@@ -1129,15 +1114,25 @@ private slots:
     QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(create->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Tab);
+    auto *actions = visualItem("startWriterRecentActions");
+    QTRY_VERIFY(actions && actions->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(recent->hasActiveFocus());
     QTRY_COMPARE(recent->property("currentIndex").toInt(), 0);
-    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Right);
     QTRY_COMPARE(recent->property("currentIndex").toInt(), 1);
     const auto emptyEpoch = session->documentEpoch();
+    auto *missingCard = renderedItem("startWriterRecentCard-1");
+    QVERIFY(missingCard && !missingCard->isEnabled());
+    auto *missingAccessible = QAccessible::queryAccessibleInterface(missingCard);
+    QVERIFY(missingAccessible && missingAccessible->state().disabled);
+    QCOMPARE(missingAccessible->text(QAccessible::Name), QFileInfo(missing).fileName());
+    clickItem(missingCard);
+    QCOMPARE(session->documentEpoch(), emptyEpoch);
     QTest::keyClick(window, Qt::Key_Return);
     QVERIFY(!session->ready());
     QCOMPARE(session->documentEpoch(), emptyEpoch);
-    QTest::keyClick(window, Qt::Key_Up);
+    QTest::keyClick(window, Qt::Key_Left);
     QTRY_COMPARE(recent->property("currentIndex").toInt(), 0);
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(session->ready() && session->documentUrl() == url);

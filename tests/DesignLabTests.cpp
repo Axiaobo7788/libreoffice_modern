@@ -7061,6 +7061,15 @@ private slots:
                 (list = findItem("startWriterRecentList")));
     open->forceActiveFocus();
     QTRY_COMPARE(list->property("count").toInt(), 2);
+    auto *firstCard = findItem("startWriterRecentCard-0");
+    auto *secondCard = findItem("startWriterRecentCard-1");
+    auto *icon = findItem("startWriterRecentIcon-0");
+    QVERIFY(firstCard && secondCard && icon);
+    QTRY_COMPARE(icon->property("status").toInt(), 1); // Image.Ready
+    QCOMPARE(icon->property("source").toUrl().fileName(), QString("start-writer128.png"));
+    QCOMPARE(firstCard->mapToScene(QPointF()).y(), secondCard->mapToScene(QPointF()).y());
+    QVERIFY(firstCard->mapToScene(QPointF(firstCard->width(), 0)).x() <=
+            secondCard->mapToScene(QPointF()).x());
     QQuickItem *remove = nullptr;
     QTRY_VERIFY((remove = findItem("startWriterRecentRemove-0")));
     auto *row = remove->parentItem();
