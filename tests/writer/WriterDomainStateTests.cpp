@@ -1464,7 +1464,25 @@ private slots:
     QCOMPARE(customValues.value("fontSizeIndex").toInt(), -1);
     QVERIFY(characterFormatCataloguesEqual(values, customValues));
     QVERIFY(!characterFormatValuesEqual(values, customValues));
-    QVERIFY(characterFormatDialogActions(values, customValues).isEmpty());
+    const auto sizeActions = characterFormatDialogActions(values, customValues);
+    QCOMPARE(sizeActions.size(), 1);
+    const QJsonObject expectedSizeAction{{"id", "cbWestSize"},
+                                        {"type", "combobox"},
+                                        {"cmd", "change"},
+                                        {"data", "18.5 pt"}};
+    QCOMPARE(QJsonDocument::fromJson(sizeActions.first()).object(),
+             expectedSizeAction);
+    for (const auto &text : {QStringLiteral("1 pt"), QStringLiteral("1000 pt"),
+                             QStringLiteral("18.5 invalid")}) {
+      auto rejectedSize = customValues;
+      rejectedSize.insert("fontSize", text);
+      QVERIFY(!characterFormatDataValid(rejectedSize));
+      QVERIFY(characterFormatDialogActions(values, rejectedSize).isEmpty());
+    }
+    auto inconsistentSize = customValues;
+    inconsistentSize.insert("fontSizeIndex", 1);
+    QVERIFY(!characterFormatDataValid(inconsistentSize));
+    QVERIFY(characterFormatDialogActions(values, inconsistentSize).isEmpty());
     auto customStyleTarget = customValues;
     customStyleTarget.insert("fontStyle", "Bold");
     customStyleTarget.insert("fontStyleIndex", 1);
