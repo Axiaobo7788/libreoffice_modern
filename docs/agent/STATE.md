@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-22**。
+状态日期：**2026-11-23**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `30a31982e66516f643312221f356aebc4ad78959`
-REMAINDER_AUDIT_SOURCE: `30a31982e66516f643312221f356aebc4ad78959`
+CURRENT_CHECKPOINT_SOURCE: `e536131d2e04ca54eaf0fa46030f4096a8f59c77`
+REMAINDER_AUDIT_SOURCE: `e536131d2e04ca54eaf0fa46030f4096a8f59c77`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换与输出工作流`
-NEXT_READY: `沿真实 Writer 直接 PDF 导出继续，先比对固定版与 Qt 的文件名初值、键盘焦点及 Escape 返回正文。只选择证据明确且能安全验证的差异，已有 Save As 预选门禁保持 PARKED。`
-VALIDATION_STATUS: `30a3198 状态栏原生表格坐标 VERIFIED，精确构建，两档 DPR 各 10/10，相关注册 5/5，Shared Core 五项。私有 800 px 窗对可写和只读 B1、删表及正文清空、跨文档切换有实拍。acc8948 底栏两档各 23/23 和相关注册 15/15。1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。完整最新 CTest、native Fcitx 和候选 CI NOT RUN。`
-CI_SOURCE: `5394db39caab23cdcae0a72360b5cc35ce22dfa3`
+CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换、视图切换与输出工作流`
+NEXT_READY: `在 800 px Classic 状态栏恢复原单页、多页、书本布局入口。固定版同一八页文件实测可点击，无缩放或文件变化；Qt 同宽三项均缺。复用已有 typed 路径，先验证只读、键盘、焦点、缩放及 799 px 边界。`
+VALIDATION_STATUS: `e536131 PDF 导出界面词条 VERIFIED，精确完整构建，两档 DPR 各 8/8、相关注册 6/6、Shared Core 五项。两轮私有生产窗口核对中英文、取消返回和 ODT 字节。Qt 未存在文件预填与初始文件名焦点仍 PARKED。完整最新 CTest、native Fcitx 和候选 CI NOT RUN；1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。`
+CI_SOURCE: `b7f1f9a5692109b5ed2d2727448a281b5ffa4202`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`30a31982e66516f643312221f356aebc4ad78959`
+最新验证应用 source：`e536131d2e04ca54eaf0fa46030f4096a8f59c77`
 
-最新验证记录：`.local/classic-writer-table-ux/status-object-info/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/pdf-picker/verification.json`。
+格内坐标及可写、只读状态栏：`.local/classic-writer-table-ux/status-object-info/verification.json`。
 格内表格栏持续显示：`.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
 查找、替换、直接导出及完整授权注册门禁：`.local/classic-writer-table-ux/search-export/caret-final/verification.json`。
 保留首版未匹配后无法重查、首次 Ctrl+Home 底栏消失的误判、前后图及 Save As 负证据。
@@ -549,6 +550,7 @@ checkpoint 覆盖或重跑。
 | DEFERRED | Properties Sidebar Line Spacing popup | 两次真实 QML 点击尝试分别未找到 popup children、随后 popup 未保持 visible；增量已回退。现有 toolbar/menu Line Spacing 继续可用；在收益高于新的 direct-control 能力且能闭合 popup lifecycle 时恢复 |
 | PARKED | 直接 Line Spacing 1.15 | pinned callback 未发布当前 1.15 选中状态。实际 typed Paragraph 可保存／撤销。获得同步状态及有界当前段落分发后恢复 |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
+| PARKED | 直接 PDF 导出的建议文件名和初始名称框焦点 | 固定版预填并选中文档基名；Qt 6.11.2 仅为已存在文件填写名称框，初始焦点在弹窗。两者 Escape 可返回正文。Qt 公开提供独立建议名称及焦点契约，或 Human 同意文件选择器边界变更后恢复。见当前 PDF 索引 |
 | PARKED / P1 native history | Text from File DOCX 扩展 | 已试普通 DOCX、带页眉源及带页眉目标；有页眉的目标原有首段在原生 Undo 后消失，尽管历史条目正常；得到能独立恢复原正文的导入与 Undo 契约后恢复 |
 | PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |

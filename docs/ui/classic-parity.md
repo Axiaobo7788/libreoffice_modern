@@ -1894,6 +1894,22 @@ Strategic re-plan selects Image embed/context/API/chooser, then Table. Ordinary 
 and default PDF v1 are bounded machine closure candidates; full Writer/Classic PARTIAL,
 architecture ACCEPT WITH CONDITIONS. Native Image preflight never makes its fixture usable.
 
+### 直接 PDF 导出控件语言与焦点对照（2026-11-23）
+
+同一八页 ODT 下，固定 Writer 25.8.3.2.0 GTK3 用已有文档基名预填名称框并选中文字。旧 Qt 在
+800 px 私有窗口将焦点给弹窗、名称框留空，英文界面还显示系统中文取消按钮。两边按 Escape 都能
+退出，源 ODT 字节不变。固定版使用
+[Core 推荐文件名](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/doc/guisaveas.cxx#L1353-L1388)。
+Qt 6.11.2 [后备实现](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quickdialogs/quickdialogsquickimpl/qquickfiledialogimpl.cpp#L137-L146)
+只为已存在的文件填写名称框。建议文件名和名称框初始焦点保持 **PARKED**，等待支持的新建目标建议名和焦点 API。
+
+`e536131` 让导出主操作、取消名称和 PDF 格式文字服从应用界面语言；工具栏提示与无障碍名称采用
+固定版 [官方简体中文 TooltipLabel](https://github.com/LibreOffice/translations/blob/libreoffice-25.8.3.2/source/zh-CN/officecfg/registry/data/org/openoffice/Office/UI.po#L23221-L23229)。
+私有生产窗口核对两种语言、真正的 Escape 和源文件字节，500 px 高候选另外核对主要控件均在窗口内。
+两档 DPR 分别 8/8，相关注册 6/6，Shared Core 五项。完整 CTest 未在该提交重跑。旧 Design Safety
+二进制与当前 QML 属性不匹配导致 warning/清理 abort，完整重建后单次注册复核通过。保留旧截图、原始
+日志、工具栏英文观察和测试调用错误，详见 `.local/classic-writer-table-ux/pdf-picker/verification.json`。
+
 ## Embedded PNG v1 and modal focus checkpoint — 2026-10-13
 
 Application source `8d8a46de715360f569df0be6b43a2f5d46ddb2a1` connects the original
