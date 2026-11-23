@@ -222,6 +222,7 @@ LmDialog {
                         {name: "background", label: qsTranslate("LibreOfficeClassicTableProperties", "Background")}
                     ]
                     TabButton {
+                        id: pageButton
                         required property var modelData
                         objectName: "tablePropertiesTab-" + modelData.name
                         width: implicitWidth
@@ -229,9 +230,18 @@ LmDialog {
                         enabled: !dialog.waiting && modelData.name !== "columns"
                         focusPolicy: Qt.StrongFocus
                         onClicked: forceActiveFocus(Qt.OtherFocusReason)
-                        KeyNavigation.priority: KeyNavigation.BeforeItem
-                        KeyNavigation.tab: modelData.name === "borders"
-                            ? borderPresetRepeater.itemAt(0) : null
+                        Keys.onTabPressed: event => {
+                            event.accepted = false
+                            if (modelData.name !== "borders" || pages.currentItem !== pageButton)
+                                return
+                            // Resolve the delegate on keypress, after the selected page
+                            // has been created, rather than binding to Repeater.itemAt().
+                            const firstPreset = borderPresetRepeater.itemAt(0)
+                            if (!firstPreset || !firstPreset.enabled)
+                                return
+                            event.accepted = true
+                            firstPreset.forceActiveFocus(Qt.TabFocusReason)
+                        }
                     }
                 }
             }
