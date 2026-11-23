@@ -68,7 +68,11 @@ Rectangle {
     property int tableToolbarVisibility: LmClassicChrome.TableToolbarAutomatic
     readonly property bool tableToolbarAvailable: visible && writerToolbarsAvailable
         && tableToolbarDock !== null && documentSession.ready
+    // Core enables Select Table in the table shell. A caret-only update can
+    // retire the typed cell context temporarily while the shell stays active.
+    readonly property var selectTableCommand: commandRegistry.get("writer.tableSelectTable")
     readonly property bool tableToolbarHasContext: documentSession.tableContextGeneration > 0
+        || (selectTableCommand.stateObserved && selectTableCommand.value === "enabled")
     readonly property bool tableToolbarOutsideContext: tableToolbarAvailable && !tableToolbarHasContext
     readonly property bool tableToolbarActive: tableToolbarAvailable
         && tableToolbarVisibility !== LmClassicChrome.TableToolbarHidden

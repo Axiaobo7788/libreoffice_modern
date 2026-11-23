@@ -221,6 +221,14 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
     m_lastReady = m_session->ready();
     m_lastReadOnly = m_session->readOnly();
     for (auto *c : m_commands) {
+      if (c->id == "writer.tableSelectTable" && !m_session->ready()) {
+        if (c->stateObserved || !c->value.isEmpty()) {
+          c->stateObserved = false;
+          c->value.clear();
+          emit c->stateChanged();
+        }
+        continue;
+      }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         bool changed = false;
         if (!m_session->ready()) {

@@ -8846,6 +8846,9 @@ private slots:
       QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
       QTRY_VERIFY_WITH_TIMEOUT(!session->textContextValid() &&
                                   session->findAvailable(), 10000);
+      QTRY_VERIFY(tableDock->isVisible());
+      QVERIFY(entry->isVisible() && !entry->isEnabled());
+      QVERIFY(!session->tableSelectionAvailable());
       QVERIFY(!session->literalReplaceAvailable() &&
               !session->literalReplaceAllAvailable() &&
               !session->literalScopedFindAllAvailable());
