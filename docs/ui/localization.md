@@ -33,6 +33,12 @@ fallback; unsupported or missing catalogues also fail safely to English. Locale 
 call `QLocale::setDefault()` and does not alter Writer document language, content, dirty state or
 history.
 
+Classic **Tools > Options > Languages and Locales – General** exposes the supported interface
+languages through the same controller. Apply and OK save the choice in the application's Qt
+settings and apply it immediately. Cancel drops an unapplied choice, and a new process restores
+the saved preference before loading QML. This page covers the application interface language.
+Writer document language remains available through its separate document controls.
+
 Official Classic commands and menus originate in LibreOffice. The bounded Chinese labels already
 used by the product live in the `CommandLabels` and `LibreOfficeClassicMenus` catalogue contexts,
 with provenance comments, only to preserve current UX. `QT_TRANSLATE_NOOP` keeps dynamic command

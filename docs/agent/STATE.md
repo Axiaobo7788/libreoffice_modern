@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `a17ae442cc2459992625d1a5efb651b3a2da9a95`
-REMAINDER_AUDIT_SOURCE: `a17ae442cc2459992625d1a5efb651b3a2da9a95`
+CURRENT_CHECKPOINT_SOURCE: `b903248921a0595f9985eeddb2f174c1775ffa24`
+REMAINDER_AUDIT_SOURCE: `b903248921a0595f9985eeddb2f174c1775ffa24`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `核对起始中心与 Writer 的 Tools > Options 中界面语言入口。以固定版界面和资源为依据预检现有 Qt 语言控制器的可见入口，独立于 Writer 文档语言和实验外观。`
-VALIDATION_STATUS: `a17ae44 相关 Feature gate VERIFIED。DPR1/2 各 11/11、Shared Core 5/5、私有 Wayland 从失败提示经 Open File 实际重试通过。此前 aee288f 完整 Design Lab 255 通过，唯一失败为既有 Save As 预选，保留五条委托警告；私有 Wayland 全屏通过。03cb64f 注册回归恢复后 36/37。当前 source 的完整 CTest、native Fcitx 和候选 CI NOT RUN。`
-CI_SOURCE: `5296599d125aa627454d536da0b4a86cbc98da33`
+CURRENT_PRODUCT_BATCH: `Classic 应用级起始中心、文件打开与界面语言`
+NEXT_READY: `从真实生产 Writer 界面接续可写文档流程，以用户操作核查插入表格和编辑反馈。先保存可观察证据，再选最影响普通工作流的断点。`
+VALIDATION_STATUS: `b903248 Options 界面语言 Feature gate VERIFIED。正常构建，DPR1/2 各 7/7，Shared Core 5/5。私有 Wayland 验证鼠标菜单、取消、即时应用、重启后的中文和源文件字节不变。a17ae44 损坏文件重试相关 DPR1/2 各 11/11。aee288f 完整 Design Lab 255 通过，保留已知 Save As 预选失败和委托警告。当前 source 的完整 CTest、native Fcitx 和候选 CI NOT RUN。`
+CI_SOURCE: `a699f2edf1bdbea150affcfea844e68d914d0173`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`a17ae442cc2459992625d1a5efb651b3a2da9a95`
+最新验证应用 source：`b903248921a0595f9985eeddb2f174c1775ffa24`
 
-最新验证记录：`.local/start-center-open-recovery/loader-ready/verification.json`。
+最新验证记录：`.local/classic-ui-language-options/final/verification.json`。
+起始中心打开失败与重试验证：`.local/start-center-open-recovery/loader-ready/verification.json`。
 拖入、编辑保存重开和上一份较广门禁：`.local/start-center-file-drop-draft/exact-aee288f/verification.json`。
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
@@ -122,6 +123,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `b903248` 将原先禁用的 Classic Tools > Options 接到界面语言页，支持菜单、Alt+F12、取消、应用、确认、程序重启与文档状态不变。首次候选下拉框在翻译后重置索引的失败保留。正式配置页其他内容仍 PARTIAL，先回到用户可见的 Writer 编辑流程。
 - `a17ae44` 已处理从起始中心打开失败后的应用级提示、焦点和重试。固定版选择不修复后回到起始中心，Qt 通过自己的 Open File 入口换开文件。失败文件未加入历史，两份文件未写入。Writer 已打开文档的故障及未保存保护沿用原路径。
 - 原生损坏包修复与加速失败为 **PARKED**。**REASON**：LOK 把损坏包请求交给原生交互处理，当前安全的打开路径仍依赖既有超时。**ATTEMPTED**：固定版真实修复确认及拒绝、实际 Qt 超时、私有 LOK unipoll 的 `Batch` 预检。当前进程启用 `Batch` 后，下一次未传参数也继承快速拒绝，无法把该效果当作单次打开选项。**RESUME WHEN**：有作用域明确的原生失败／修复契约，并能覆盖打开、只读与保护对话。
 - `aee288f` 补齐单个本地 ODT／DOCX 起始页拖入及空历史说明。官方 `BackingWindow` 在最近文档区装配文件拖放监听器。私有生产验证拖入、正文焦点及可编辑 ODT 保存重开，拒绝选择器可见、中途消失、多项、非本地或无复制动作。保留修复前截断 ODT 的等待及原始 helper 错误截图。

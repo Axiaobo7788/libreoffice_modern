@@ -3157,6 +3157,8 @@ DPR1 与 DPR2 专项、Shared Core 和私有生产走查通过。保留了首版
 
 当前 LOK [损坏包请求](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/lokinteractionhandler.cxx#L330-L343) 仍交给原生交互处理。[Batch 选项](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx#L2720-L2724) 设置进程的对话取消模式。私有 unipoll 中，同一 helper 启用 Batch 后的下一次无参数打开也快速拒绝截断文件。继续使用现有打开和保护语义，原生修复与更快失败需要独立的安全契约。
 
+`b903248` 接通应用级 Options 的界面语言。固定版 [语言页面资源](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/uiconfig/ui/optlanguagespage.ui#L57-L87) 和已验证的 25.8.3.2 GTK3 运行显示 User interface 单独存在于 Languages and Locales > General。早期 KF6 归档的 Tools 菜单显示相同 Options 入口及 Alt+F12，该归档进入完整选项时的异常亦保留。Qt 从起始中心和 Writer 的同名菜单打开已实现的页面，桌面并排呈现标签与选择器，紧凑窗口上下排列。两档 DPR 各 7/7，Shared Core 5/5。生产验证取消保留英语、应用后即时中文、重启仍为中文，并保持受控文件字节。当前范围是两个已安装 Qt 界面语言。完整 Options 树与格式/文档语言配置不计为完成。
+
 #### 800 px 关闭后回起始页（2026-11-21）
 
 固定 Writer 25.8.3.2 的私有 800 px 窗口关闭最后一份受控文档后显示 Open File 和真实最近记录。
