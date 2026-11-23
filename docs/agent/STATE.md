@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
-REMAINDER_AUDIT_SOURCE: `3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
+CURRENT_CHECKPOINT_SOURCE: `6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
+REMAINDER_AUDIT_SOURCE: `6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `用同一受控 ODT 对照固定版与 Qt 在 F6 移到 Standard/Formatting 工具栏后 Ctrl+S 的实际保存。只在证实缺口的可见焦点区域接入现有命令，验证单次分发、模态边界及只读字节不变。`
-VALIDATION_STATUS: `3bee1ea 状态栏 Ctrl+S 与选择模式菜单 VERIFIED；完整授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 专项各 8/8，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `826c1ab822177d495cbe69107dd3e641ff689f5a`
+NEXT_READY: `修复 Selection Mode 打开后，状态触发项的延迟 tooltip 遮盖 Block selection。实际私有生产截图和无障碍坐标确认重叠 75×27 逻辑像素。仅在菜单显示时抑制提示，复测鼠标停留、正常提示与键盘。`
+VALIDATION_STATUS: `6c8ef92 Classic Standard、Formatting、Sidebar 的 F6 焦点下 Ctrl+S VERIFIED；授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 各 9/9，Shared Core 五项，私有生产可写三路径和 Sidebar 只读均验证。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `23daa4424a9f4bfca8119f6f5c0e4ca8fa424280`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
+最新验证应用 source：`6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
 
-最新验证记录：`.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
+状态栏和选择模式：`.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
 仅选区不检查拼写：`.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
 800 px 书本视图：`.local/classic-writer-table-ux/book-layout-matched/verification.json`。
 状态栏语言菜单：`.local/classic-writer-table-ux/status-language/verification.json`。
@@ -135,9 +136,9 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- 私有生产确认窄窗表格查找替换、保存、PDF 与页视图。状态栏语言菜单退出时焦点仍在触发项，Ctrl+S 现沿既有命令写盘。选择模式菜单回到触发项上方，方向键及 Enter 操作均实测，切换不写 ODT。
-- 状态栏“不检查拼写”的有界选区完成。固定版的 Reset to Default Language 可移除选区直接语言属性并保留加粗，但对已经继承默认语言的选区也变脏并增加撤销记录。未取得可信的直接语言身份／no-op 回执前保持 PARKED。
-- 状态栏之外的 Ctrl+S 仍需按用户 F6 步骤核查。Save As/PDF 选择器预填、Print/Preview 原生契约和部分 Writer 动作的撤销边界仍各有恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
+- Classic 生产窗 F6 到 Standard、Formatting、Sidebar 后 Ctrl+S 已用同一八页 ODT 验证，并保留其焦点。正文和状态栏行为保留，Go to Page 模态不分发保存，Sidebar 只读文件字节不变。
+- 选择模式菜单已经锚定且可用键盘。复核鼠标停在触发项时的实拍，延迟 tooltip 与 Block selection 重叠 75×27 逻辑像素，作为下一处有直接证据的 GUI 缺口。
+- Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
 

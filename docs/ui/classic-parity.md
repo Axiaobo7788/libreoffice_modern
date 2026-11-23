@@ -5371,6 +5371,13 @@ until the native history and saved-document behavior can be reconciled. See
 `official-load-styles-preflight` and `native-load-style-undo` in the same evidence directory.
 [Pinned command arguments](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/sdi/swriter.sdi#L3929-L3938).
 
+在实际私有窗口逐次 F6 后，固定 25.8.3.2 KF6 能在 Standard 的 New、Formatting 的段落样式、
+Sidebar 的帮助按钮持焦点时保存。Qt 基线三处只能用工具栏按钮写出对同一八页 ODT 的单字符修改。
+`8821cab` 与 `6c8ef92` 经现有 Save 命令修复三个路径，正常刷新保留焦点。
+隔离 QML 验证每次仅分发一次、Go to Page 模态不分发、重开读回；
+独立私有生产测到 Sidebar 在只读时保持初始字节。exact `6c8ef92` 两档 DPR 各 9/9，
+完整授权注册 36/37 唯一已知 Save As 预选失败。证据 `.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
+
 ### Classic Word Count status entry（2026-11-18）
 
 固定 25.8.3.2 在受控文档的状态栏字数上单击即可打开 Word Count，原 Qt 同位置只显示
