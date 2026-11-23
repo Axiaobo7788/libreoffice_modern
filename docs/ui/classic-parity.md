@@ -627,6 +627,13 @@ Escape 返回正文。只读七个写操作禁用，选择整表与文件不变�
 精确验证见 `.local/classic-table-toolbar-reference-UmSwViUY/exact-3e51374/verification.json`。Table 的全部 48 条
 源记录及 18 个深浅 Colibre 资产已填写来源。
 
+`14d094e` 将同一底栏接入 800 px 起的正式 Classic 文档区域。固定 25.8.3.2.0 GTK3 参考在测试专用
+Wayland 输出 1.6 倍缩放下量得 800 逻辑像素：光标进入单元格时 Table 紧贴状态栏上方，返回正文则收起。
+Qt 旧版同宽只显示 Table Contents。修正后实际鼠标点击底栏 Insert Rows Below，保存的 ODT 由两行变三行，
+两处原文字仍处于不同单元格，受控源文件未改变。DPR1/2 各 16/16，含窄窗鼠标、F6/Return、
+中英 Accessible 名称、只读、撤销、重做和重开。Shared Core 五项通过。保留两次驱动启动前提错误；
+完整 CTest 与 Subjective Visual Acceptance 仍未运行。证据 `.local/classic-writer-table-ux/candidate/verification.json`。
+
 `ff5a00e` 加入原 View > Toolbars > Table。与固定版对照，正文中可手动显示，进入表格后离开时收起，在表格内手动
 隐藏后重新进入仍保持隐藏。菜单勾选来自真实底栏，隐藏后画布收回其空间。生产鼠标与 ODT 字节不变量通过；
 两档 DPR 验证键盘、只读禁用、中文可访问名称及焦点归还。Qt 的 Linux 无障碍层在本次走查中可读取勾选状态，

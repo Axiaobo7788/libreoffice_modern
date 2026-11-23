@@ -15,18 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b903248921a0595f9985eeddb2f174c1775ffa24`
-REMAINDER_AUDIT_SOURCE: `b903248921a0595f9985eeddb2f174c1775ffa24`
+CURRENT_CHECKPOINT_SOURCE: `14d094e8a82d4f2b72032870771a3a03bf65801c`
+REMAINDER_AUDIT_SOURCE: `14d094e8a82d4f2b72032870771a3a03bf65801c`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 应用级起始中心、文件打开与界面语言`
-NEXT_READY: `从真实生产 Writer 界面接续可写文档流程，以用户操作核查插入表格和编辑反馈。先保存可观察证据，再选最影响普通工作流的断点。`
-VALIDATION_STATUS: `b903248 Options 界面语言 Feature gate VERIFIED。正常构建，DPR1/2 各 7/7，Shared Core 5/5。私有 Wayland 验证鼠标菜单、取消、即时应用、重启后的中文和源文件字节不变。a17ae44 损坏文件重试相关 DPR1/2 各 11/11。aee288f 完整 Design Lab 255 通过，保留已知 Save As 预选失败和委托警告。当前 source 的完整 CTest、native Fcitx 和候选 CI NOT RUN。`
-CI_SOURCE: `a699f2edf1bdbea150affcfea844e68d914d0173`
+CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换与输出工作流`
+NEXT_READY: `在 800 px 私有生产窗口用刚编辑保存的表格继续查找、替换与直接 PDF 导出；凭实际焦点、匹配反馈和独立 ODT / PDF 选择下一处需要修复的断点。`
+VALIDATION_STATUS: `14d094e 窄窗表格底栏 Feature gate VERIFIED，DPR1/2 各 16/16，Shared Core 五项，真实鼠标插行保存后 ODT oracle 三行且源文件不变。b903248 的界面语言仍有独立证据。完整 CTest、native Fcitx 和候选 CI NOT RUN；保留 aee288f 的已知 Save As 预选失败和委托警告。`
+CI_SOURCE: `45979e35618a66b2267bfc0526f6bca3ac9266ed`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b903248921a0595f9985eeddb2f174c1775ffa24`
+最新验证应用 source：`14d094e8a82d4f2b72032870771a3a03bf65801c`
 
-最新验证记录：`.local/classic-ui-language-options/final/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/candidate/verification.json`。
+固定版实拍、Qt 前后图、实际插行和两个驱动启动失败均由该记录索引。
+前一界面语言验证：`.local/classic-ui-language-options/final/verification.json`。
 起始中心打开失败与重试验证：`.local/start-center-open-recovery/loader-ready/verification.json`。
 拖入、编辑保存重开和上一份较广门禁：`.local/start-center-file-drop-draft/exact-aee288f/verification.json`。
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
