@@ -36,6 +36,7 @@
 #include <QQuickWindow>
 #include <QScreen>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QWheelEvent>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -7094,6 +7095,115 @@ private slots:
     QVERIFY(damaged.open(QIODevice::ReadOnly));
     QCOMPARE(damaged.readAll(), originalBytes.left(109));
     capture("classic-start-center-drop-writer");
+  }
+  void classicInterfaceLanguageOptionsWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    auto *dialog = window->findChild<QObject *>("classicOptionsDialog");
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(dialog && menu);
+    const auto originalOrganization = QCoreApplication::organizationName();
+    QCoreApplication::setOrganizationName("LibreOfficeModern");
+    const QString preferenceKey = "interface/locale";
+    QSettings settings;
+    const auto originalPreference = settings.value(preferenceKey);
+    const auto cleanup = qScopeGuard([&] {
+      if (dialog->property("visible").toBool())
+        QMetaObject::invokeMethod(dialog, "reject");
+      if (menu->property("visible").toBool())
+        QMetaObject::invokeMethod(menu, "close");
+      if (originalPreference.isValid())
+        settings.setValue(preferenceKey, originalPreference);
+      else
+        settings.remove(preferenceKey);
+      settings.sync();
+      QCoreApplication::setOrganizationName(originalOrganization);
+      uiLanguage->setLocale("en");
+      session->close(true);
+      window->resize(1280, 800);
+    });
+
+    session->createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    auto openOptions = [&](const char *toolsName) {
+      auto *tools = findItem(toolsName);
+      QVERIFY(tools && tools->isVisible());
+      pressRenderedButton(tools);
+      QTRY_VERIFY(menu->property("opened").toBool());
+      QTest::keyClick(window, Qt::Key_End);
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = findItem("classic-menu-entry-.uno:OptionsTreeDialog")) &&
+                  entry->isVisible() && entry->isEnabled());
+      pressRenderedButton(entry);
+    };
+    openOptions("classic-menu-1");
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    auto *picker = findItem("classicInterfaceLanguage");
+    QVERIFY(picker);
+    QTRY_VERIFY(picker->hasActiveFocus());
+    const auto *accessible = QAccessible::queryAccessibleInterface(picker);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("User interface:"));
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(dialog->property("draftLocale").toString(), QString("zh_CN"));
+    auto *cancel = findItem("classicInterfaceLanguageCancel");
+    QVERIFY(cancel);
+    pressRenderedButton(cancel);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QCOMPARE(uiLanguage->locale(), QString("en"));
+    QCOMPARE(settings.value(preferenceKey), originalPreference);
+
+    QTest::keyClick(window, Qt::Key_F12, Qt::AltModifier);
+    QTRY_VERIFY(dialog->property("opened").toBool() && picker->hasActiveFocus());
+    auto *filePicker = window->findChild<QObject *>("openDocumentDialog");
+    QVERIFY(filePicker);
+    QTest::keyClick(window, Qt::Key_O, Qt::ControlModifier);
+    QVERIFY(!filePicker->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(dialog->property("draftLocale").toString(), QString("zh_CN"));
+    auto *apply = findItem("classicInterfaceLanguageApply");
+    QVERIFY(apply);
+    pressRenderedButton(apply);
+    QTRY_VERIFY(uiLanguage->simplifiedChinese() && dialog->property("opened").toBool());
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QString("用户界面:"));
+    QCOMPARE(settings.value(preferenceKey).toString(), QString("zh_CN"));
+    QVERIFY(!session->ready() && !session->dirty());
+    capture("classic-options-language-zh");
+    window->resize(390, 600);
+    QTRY_VERIFY(picker->isVisible() && dialog->property("width").toInt() <= window->width());
+    const auto pickerBounds = picker->mapRectToScene(picker->boundingRect());
+    QVERIFY(QRectF(QPointF(), QSizeF(window->size())).contains(pickerBounds));
+    capture("classic-options-language-zh-compact");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+
+    window->resize(800, 770);
+    session->createWriter();
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *view = findItem("documentView");
+    QVERIFY(view);
+    view->forceActiveFocus();
+    const auto epoch = session->documentEpoch();
+    const auto writerLanguage = session->languageStatus();
+    openOptions("classic-menu-8");
+    QTRY_VERIFY(dialog->property("opened").toBool() && picker->hasActiveFocus());
+    QTRY_COMPARE(picker->property("currentText").toString(), QString("zh_CN"));
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_COMPARE(dialog->property("draftLocale").toString(), QString("en"));
+    auto *accept = findItem("classicInterfaceLanguageAccept");
+    QVERIFY(accept);
+    pressRenderedButton(accept);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && view->hasActiveFocus());
+    QCOMPARE(settings.value(preferenceKey).toString(), QString("en"));
+    QCOMPARE(uiLanguage->locale(), QString("en"));
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->languageStatus(), writerLanguage);
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
   }
   void classicStartModuleMenuWorkflow() {
     configure(0, 0, false, false, "en");

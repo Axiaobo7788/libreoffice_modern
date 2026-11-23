@@ -1114,6 +1114,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeClassicMenus</name>
     <message>
+        <source>Options...</source>
+        <translation>选项...</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="83"/>
         <source>File</source>
         <extracomment>LibreOffice-originated top-level labels; temporary compatibility translations pending authoritative upstream-localized metadata.</extracomment>
@@ -7255,6 +7259,56 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../models/RecentDocuments.cpp" line="144"/>
         <source>Only existing local documents can be added to history</source>
         <translation>只能将现有的本地文档添加到历史记录</translation>
+    </message>
+</context>
+<context>
+    <name>LmClassicOptionsDialog</name>
+    <message>
+        <source>Options</source>
+        <translation>选项</translation>
+    </message>
+    <message>
+        <source>Languages and Locales – General</source>
+        <extracomment>LibreOffice 25.8.3.2 cui/inc/treeopt.hrc, language options category and General page.</extracomment>
+        <translation>语言和区域 – 通用</translation>
+    </message>
+    <message>
+        <source>Language Of</source>
+        <extracomment>LibreOffice 25.8.3.2 optlanguagespage|label1.</extracomment>
+        <translation>语言</translation>
+    </message>
+    <message>
+        <source>User interface:</source>
+        <extracomment>LibreOffice 25.8.3.2 optlanguagespage|label4, with the toolkit mnemonic omitted.</extracomment>
+        <translation>用户界面:</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>英语</translation>
+    </message>
+    <message>
+        <source>Chinese (simplified)</source>
+        <translation>简体中文</translation>
+    </message>
+    <message>
+        <source>This changes the application interface. Document languages are set in Writer.</source>
+        <translation>此设置只更改应用界面。文档语言在 Writer 中设置。</translation>
+    </message>
+    <message>
+        <source>Could not save the interface language.</source>
+        <translation>无法保存界面语言。</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
     </message>
 </context>
 </TS>

@@ -21,6 +21,8 @@ public:
 
   QString locale() const;
   bool simplifiedChinese() const;
+  void restorePreference();
+  Q_INVOKABLE bool savePreference(const QString &locale);
   Q_INVOKABLE bool setLocale(const QString &requestedLocale);
   Q_INVOKABLE bool toggleLocale();
 

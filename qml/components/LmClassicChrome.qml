@@ -342,6 +342,8 @@ Rectangle {
     signal commandPaletteRequested()
     signal helpRequested()
     signal aboutRequested()
+    signal optionsRequested()
+    property bool applicationOptionsAvailable: false
     signal statusBarVisibilityRequested()
     signal rulerVisibilityRequested()
     signal verticalRulerVisibilityRequested()
@@ -457,6 +459,11 @@ Rectangle {
         ].filter(entry => entry.toolbarIdentity !== "table" || tableToolbarDock !== null)
     }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:OptionsTreeDialog")
+            return Object.assign({}, entry, {
+                label: qsTranslate("LibreOfficeClassicMenus", "Options..."),
+                shortcut: applicationOptionsAvailable ? "Alt+F12" : ""
+            })
         if (startCenter && entry.uno === ".uno:AddDirect")
             return Object.assign({}, entry, {children: toolbarDropDownEntries(entry)})
         if (entry.uno === ".uno:AvailableToolbars")
@@ -1348,8 +1355,9 @@ Rectangle {
         // The last Writer document view returns to the start workspace.
         return entry.uno === ".uno:CloseDoc" || entry.uno === ".uno:CloseWin"
     }
-    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || closesDocument(entry) || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
+    function supported(entry) { return entry.styleName !== undefined || entry.toolbarIdentity !== undefined || entry.selectionMode !== undefined || entry.viewLayoutMode !== undefined || entry.historyCommandId !== undefined || entry.manualBreakDialog === true || entry.newWriterDocument === true || entry.recentPlaceholder === true || entry.recentDocument === true || entry.clearRecentDocuments === true || entry.languageName !== undefined || entry.viewportZoomValue !== undefined || entry.viewportZoomMode !== undefined || entry.viewportZoomDialog === true || entry.registryId !== "" || entry.uno === ".uno:AddDirect" || entry.uno === ".uno:Open" || entry.uno === ".uno:OpenFromWriter" || closesDocument(entry) || entry.uno === ".uno:Quit" || entry.uno === ".uno:Sidebar" || entry.uno === ".uno:ViewSidebarStyles" || entry.uno === ".uno:DesignerDialog" || entry.uno === ".uno:Navigator" || entry.uno === ".uno:CommandPopup" || entry.uno === ".uno:HelpIndex" || entry.uno === ".uno:OptionsTreeDialog" || entry.uno === ".uno:About" || entry.uno === ".uno:StatusBarVisible" || entry.uno === ".uno:Ruler" || entry.uno === ".uno:VRuler" || entry.uno === ".uno:HScroll" || entry.uno === ".uno:VScroll" || entry.uno === ".uno:TrackChangesBar" || entry.uno === ".uno:FullScreen" }
     function available(entry) {
+        if (entry.uno === ".uno:OptionsTreeDialog") return applicationOptionsAvailable
         if (entry.styleName !== undefined) return quickStyleAvailable(entry)
         if (entry.toolbarIdentity === "find") return findToolbarAvailable
         if (entry.toolbarIdentity === "table") return tableToolbarAvailable
@@ -1634,6 +1642,15 @@ Rectangle {
                 return
             }
             afterMenuClose = function() { root.helpRequested() }
+            referenceMenu.close()
+            return
+        }
+        if (entry.uno === ".uno:OptionsTreeDialog") {
+            if (!referenceMenu.visible) {
+                optionsRequested()
+                return
+            }
+            afterMenuClose = () => root.optionsRequested()
             referenceMenu.close()
             return
         }

@@ -109,6 +109,7 @@ int main(int argc, char **argv) {
                    });
   QQmlApplicationEngine engine;
   lm::UiLanguageController uiLanguage(&engine);
+  uiLanguage.restorePreference();
   auto *context = engine.rootContext();
   context->setContextProperty("uiLanguage", &uiLanguage);
   context->setContextProperty("documentSession", &session);

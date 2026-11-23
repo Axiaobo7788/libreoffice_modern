@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QQmlEngine>
+#include <QSettings>
 
 namespace lm {
 
@@ -20,6 +21,28 @@ QString UiLanguageController::locale() const { return locale_; }
 
 bool UiLanguageController::simplifiedChinese() const {
   return locale_ == QStringLiteral("zh_CN") && translator_;
+}
+
+void UiLanguageController::restorePreference() {
+  const QSettings settings;
+  setLocale(settings.value(QStringLiteral("interface/locale"),
+                           QStringLiteral("en")).toString());
+}
+
+bool UiLanguageController::savePreference(const QString &locale) {
+  if (locale != QStringLiteral("en") && locale != QStringLiteral("zh_CN"))
+    return false;
+  const auto previous = locale_;
+  if (locale != previous && !setLocale(locale))
+    return false;
+  QSettings settings;
+  settings.setValue(QStringLiteral("interface/locale"), locale_);
+  settings.sync();
+  if (settings.status() == QSettings::NoError)
+    return true;
+  if (locale_ != previous)
+    setLocale(previous);
+  return false;
 }
 
 void UiLanguageController::applyEnglishFallback() {
