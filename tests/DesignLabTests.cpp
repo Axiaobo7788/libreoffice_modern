@@ -4699,11 +4699,22 @@ private slots:
   void popupKeyboardAndFocus() {
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
+    const auto designMode = window->property("designMode");
+    const auto scaleMode = window->property("scaleMode");
+    const auto scenario = window->property("designScenario");
+    const auto restoreFixture = qScopeGuard([&] {
+      window->setProperty("designScenario", scenario);
+      window->setProperty("scaleMode", scaleMode);
+      window->setProperty("designMode", designMode);
+    });
+    window->setProperty("designMode", true);
+    window->setProperty("scaleMode", false);
     window->setProperty("designScenario", 1);
-    QTest::qWait(25);
-    auto *colorPicker = findItem("fixtureColorPicker");
-    QVERIFY(colorPicker);
+    QQuickItem *colorPicker = nullptr;
+    QTRY_VERIFY((colorPicker = findItem("fixtureColorPicker")) &&
+                colorPicker->isVisible());
     colorPicker->forceActiveFocus();
+    QTRY_VERIFY(colorPicker->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(window->activeFocusItem() &&
                 window->activeFocusItem()->objectName().startsWith(
