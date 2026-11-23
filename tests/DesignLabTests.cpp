@@ -22127,6 +22127,9 @@ private slots:
         session.get(), &lm::DocumentSession::paragraphIndentsPrepared),
         updated(session.get(), &lm::DocumentSession::paragraphIndentsUpdated),
         triggered(commands.get(), &lm::CommandRegistry::triggered);
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(menu && chrome);
     auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
         capture("paragraph-indents-ui-failure");
@@ -22139,29 +22142,32 @@ private slots:
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
     });
-    const auto findCurrentEntry = [&](const QString &name) {
+    const auto openEntry = [&](QQuickItem *&entry) {
+      entry = nullptr;
+      auto *format = findItem("classic-menu-4");
+      QVERIFY(format && format->isVisible() && format->isEnabled());
+      QSignalSpy clicked(format, SIGNAL(clicked()));
+      pressRenderedButton(format);
+      QCOMPARE(clicked.size(), 1);
+      // Opening the popup also resets its list position. Select the rendered
+      // paragraph delegate only after that initial reset has completed.
+      QTRY_VERIFY(menu->property("opened").toBool());
       auto *list = findItem("classicMenuEntries");
-      QQuickItem *entry = nullptr;
-      if (!list)
-        return entry;
-      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
-        list->setProperty("currentIndex", i);
-        QCoreApplication::processEvents();
-        auto *candidate = list->property("currentItem").value<QQuickItem *>();
-        if (candidate && candidate->objectName() == name) {
-          QMetaObject::invokeMethod(list, "positionViewAtIndex",
-                                    Q_ARG(int, i), Q_ARG(int, 0));
-          QCoreApplication::processEvents();
-          entry = list->property("currentItem").value<QQuickItem *>();
-        }
-      }
-      return entry;
-    };
-    const auto openEntry = [&]() -> QQuickItem * {
-      pressRenderedButton(findItem("classic-menu-4"));
-      auto *entry = findCurrentEntry(
-          QStringLiteral("classic-menu-entry-writer.paragraphDialog"));
-      return entry && entry->isVisible() ? entry : nullptr;
+      QVERIFY(list && list->isVisible());
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      const auto paragraph = std::find_if(items.cbegin(), items.cend(),
+          [](const QVariant &item) {
+            return item.toMap().value("uno").toString() == ".uno:ParagraphDialog";
+          });
+      QVERIFY(paragraph != items.cend());
+      const int index = static_cast<int>(paragraph - items.cbegin());
+      list->setProperty("currentIndex", index);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                       Q_ARG(int, index), Q_ARG(int, 0)));
+      QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-writer.paragraphDialog" &&
+                  entry->isVisible());
     };
 
     session->open(QUrl::fromLocalFile(source));
@@ -22175,7 +22181,8 @@ private slots:
             !action->requiresValue);
     document->forceActiveFocus();
 
-    auto *entry = openEntry();
+    QQuickItem *entry = nullptr;
+    openEntry(entry);
     QVERIFY(entry && entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
@@ -22387,7 +22394,7 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus());
     QCOMPARE(updated.size(), 0);
 
-    entry = openEntry();
+    openEntry(entry);
     QVERIFY(entry && entry->isEnabled());
     auto *list = findItem("classicMenuEntries");
     QVERIFY(list);
@@ -22536,7 +22543,7 @@ private slots:
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
-    entry = openEntry();
+    openEntry(entry);
     QVERIFY(entry && entry->isEnabled());
     pressRenderedButton(entry);
     QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 3, 15000);
@@ -22581,7 +22588,7 @@ private slots:
 
     QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable() &&
                                  action->enabled, 10000);
-    entry = openEntry();
+    openEntry(entry);
     QVERIFY(entry && entry->isEnabled());
     pressRenderedButton(entry);
     QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 4, 15000);
@@ -22636,7 +22643,7 @@ private slots:
     session->open(QUrl::fromLocalFile(readonly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
-    entry = openEntry();
+    openEntry(entry);
     QVERIFY(entry && !entry->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
