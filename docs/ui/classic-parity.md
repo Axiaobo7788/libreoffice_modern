@@ -641,8 +641,15 @@ DPR1/2 各 16/16，含窄窗鼠标、F6/Return、
 经核实的原生文字光标可以立即查找，未匹配后可更换关键词继续。选区查找、替换和其它段落操作仍核对
 原生段落或精确选区。私有 800 px 生产窗用真实菜单与键盘完成插行、查找未命中、立即重查、替换、保存和直接
 导出。独立 ODT 核验保留三行和另一单元格文字，PDF 核验读到 8 页和两段文字。DPR1/2 专项各 12/12。
-固定版首次 Ctrl+Home 后保留表格底栏。Qt 仍需补齐独立的底栏显示证据。定位、失败与前后图在
+固定版首次 Ctrl+Home 后保留表格底栏。`1684ed7` 当时仍缺独立的底栏显示依据。定位、失败与前后图在
 `.local/classic-writer-table-ux/search-export/caret-final/production-verification.json`。
+
+`acc8948` 让底栏也读取原生 Select Table 命令的观察状态。Writer 25.8.3.2 在表格 shell 内提供该命令，
+Qt 用它保持底栏显示，具体按钮仍依赖已验证的单元格上下文。私有生产窗确认第一次 Ctrl+Home 后底栏留在
+B1，写入按钮在单元格待证实时禁用。正文与删表后收起，跨文档切换清除旧观察。ODT 独立确认保存行数
+3→2→3→0→3，只读文件字节不变。DPR1/2 各 23/23，相关注册项 15/15，Shared Core 五项通过。
+本次验证范围为表格栏显示和该命令的观察状态，完整注册 CTest 按 `1684ed7` 另外保留。已知 Qt 委托
+和计时器警告原样保留。证据 `.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
 
 `ff5a00e` 加入原 View > Toolbars > Table。与固定版对照，正文中可手动显示，进入表格后离开时收起，在表格内手动
 隐藏后重新进入仍保持隐藏。菜单勾选来自真实底栏，隐藏后画布收回其空间。生产鼠标与 ODT 字节不变量通过；
