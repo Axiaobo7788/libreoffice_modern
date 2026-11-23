@@ -5611,3 +5611,18 @@ Tab、Accessible、非法数值、撤销/重做及保存。原生失败、旧截
 
 授权注册回归 36/37，唯一失败仍为已知 Qt Quick Save As 预选。完整 DPR2、native Fcitx 与
 独立 Asian/Complex 字号编辑未验证。Classic/Writer 继续 PARTIAL。
+
+## Properties Sidebar Line Spacing 有界入口
+
+固定 Writer 25.8.3.2 可在 Properties > Paragraph 打开行距预设及 Custom Value。实际鼠标和
+Escape 截图见 `.local/classic-writer-table-ux/sidebar-line-spacing-reference/exact-layout/verification.json`。[固定版工具栏打开逻辑](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/sidebar/paragraph/ParaLineSpacingPopup.cxx#L32-L63)。
+
+Qt 源码 `477bf05` 在桌面 Properties 中复用现有 Classic 行距菜单及 1、1.5、2 的实际命令状态。
+鼠标打开后 Esc 回正文，键盘打开后回到侧栏触发钮。切换文档或隐藏触发钮会关闭旧菜单，
+只读时入口不可用。新菜单宽度按原有字体、列和标题测量，禁用的 1.15 保留完整标签。
+当前段落应用 1.5 后，独立 ODT 检查只在 Alpha 段落发现 `150%`。已保留初次真实鼠标
+回焦失败及 180 px 时裁剪禁用项的截图。授权注册 36/37，唯一已知 Save As 预选失败，
+相关 DPR1/DPR2 各 7/7，Shared Core 5/5，Writer 格式 169/169。完整 DPR2 和 native Fcitx 未运行。
+
+1.15 的侧栏/工具栏选中态、Custom Value 与窄屏侧栏入口仍待验收。Tabs 新的直接确认路径
+已通过独立原生预检，生产 UI 尚未接通，旧 New/OK 失败仍保留。完整 Classic 保持 PARTIAL。

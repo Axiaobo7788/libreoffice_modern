@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d80f5ae39cdf04a66e8369837e00b6182942aacb`
-REMAINDER_AUDIT_SOURCE: `d80f5ae39cdf04a66e8369837e00b6182942aacb`
+CURRENT_CHECKPOINT_SOURCE: `477bf053b261b0708ac4141ea51d6e7eff99ac23`
+REMAINDER_AUDIT_SOURCE: `477bf053b261b0708ac4141ea51d6e7eff99ac23`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `Classic 桌面 Properties > Paragraph > Line Spacing。固定版实测展开、四个预设与 Escape 回正文，Qt 当前缺少入口。复用现有工具栏 popup 和已验证的 1/1.5/2 状态及分发，逐一验证显示锚点、焦点和只读。1.15 直达与 Custom Value 仍待权威状态。`
-VALIDATION_STATUS: `d80f5ae 验证 Character 可录入 13.7 pt，前一次 Font Effects 不丢失，单次撤销/重做、ODF 与重开成立。授权注册 36/37，唯一已知 Save As 预选失败。DPR1 Design Lab 265 项，Writer 格式 169/169，实测相关 DPR1/DPR2 各 7/7，Shared Core 5/5。完整 DPR2 与 native Fcitx NOT RUN。`
-CI_SOURCE: `2bf0f4fd8aeaf50adf88db08a3ec7e6cd33c442b`
+CURRENT_PRODUCT_BATCH: `Classic 格式输入、桌面 Properties 与段落对话框`
+NEXT_READY: `Format > Paragraph > Tabs 的单项添加。固定版进入 Tabs 后用 ED_TABPOS 输入并直接按 OK。在空列表与保有 1 in 的文档上，新增 1/2 in 均有独立 ODF、原生列表及一次撤销/重做证据。继续限定同一可写段落及已证实的 Left/Top、None，复用现有 Paragraph transaction 验证。`
+VALIDATION_STATUS: `477bf05 校验 Properties 行距 1/1.5/2、鼠标 Escape 回正文、键盘焦点/无障碍、只读及文档替换。真实 ODT 只改当前段落。授权注册 36/37，唯一已知 Save As 预选，完整 DPR1 Design Lab 266 项，Writer 格式 169/169，两档 DPR 相关各 7/7，Shared Core 5/5。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `df6e51c69a597a33f45fc1533e4835a952b0ad27`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`d80f5ae39cdf04a66e8369837e00b6182942aacb`
+最新验证应用 source：`477bf053b261b0708ac4141ea51d6e7eff99ac23`
 
-最新验证记录：`.local/classic-writer-table-ux/character-custom-size-preflight/font-tab-exact/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/sidebar-line-spacing-reference/exact-layout/verification.json`。
+前一 Character 自定义字号：`.local/classic-writer-table-ux/character-custom-size-preflight/font-tab-exact/verification.json`。
 前一 Character Alt+C 验收：`.local/classic-writer-table-ux/character-shortcut-reference/exact/verification.json`。
 级联菜单鼠标验收：`.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
 选择模式选中标记验收：`.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
@@ -152,7 +153,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - Format > Text 子菜单展开时，Qt 旧版从 0 到 75 ms 的四档祖先点击都会关闭菜单且无对话框。固定版三档全开。Qt 现按祖先可见范围判断外部关闭，六档都能打开 Character；正文 ODT 字节不变。深层子菜单、Escape 和真实外部点击回归保留。
 - 英文和简中固定版与 Qt 已在私有生产窗口用 Alt+C 打开 Character。旧 Qt 未打开且将未保存状态标为未知；现从正文进入已有 typed dialog，Esc 后焦点恢复、样本字节不变，正常退出不提示。
 - Character 的 Western Size 现可实际录入 13.7 pt。私有生产窗口先应用字体轮廓，再以鼠标选中 Size 并录入，ODF 仅修改选中的 Alpha，重开显示 13.7 pt。整套先后顺序复现过原生页签未切回时的无变化错误，源码 `d80f5ae` 显式选中 Font 后恢复。
-- 固定版 Properties > Paragraph 的 Line Spacing 已用真实鼠标打开，Escape 回到正文。Qt 同场景缺少入口，现有工具栏 1/1.5/2 状态及分发可复用。较大的缺口仍是 Save As 预选与 Print/Preview、直接段落状态及高级表格历史。
+- 桌面 Properties 行距已接通三个原生预设。私有生产窗真实鼠标验证 Escape 回正文、1.5 保存仅当前段落。捕获并修正了真实鼠标焦点与 1.15 标签裁剪。
+- 段落 Tabs 的下一项已经有固定版证据。准备后取消、重新打开并明确进入 Tabs，输入后直接确认，空列表及保有 1 in 的段落均原生读回、独立 ODF、撤销/重做成立。旧 New/OK 产品负证据保留。见 `.local/paragraph-tabs-refresh/verification.json`。
+- 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
+- 跨工作流缺口仍是 Save As 预选及 Print/Preview、直接段落状态和高级表格历史。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
@@ -576,7 +580,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P2 | 表格撤销后的同格上下文 | ODT 已正确恢复。生产走查点击同一格后，上下文仍未重新取得。移到正文再进表格可恢复。得到可验证的新鲜同格 identity 且无光标跳动后恢复。见 `.local/classic-table-toolbar-reference-UmSwViUY/table-dialog-dock-candidate/same-cell-undo-boundary.json` |
 | PARKED | Edit > Select Text 只读选择光标 | 固定 LOK 返回 false，无当前开关状态，方向键行为没有可重复切换证据。 public LOK 能确认初始／切换状态及实际只读导航后恢复；见 `.local/classic-readonly-selection-cursor-ZQpIvSwA/verification.json` |
 | PARKED | Sidebar Quick Find deck | 官方 deck 需要逐结果 identity/snippet/page grouping/navigation；当前 typed Find All 只有 aggregate count/bounds；获得 bounded result catalogue 与 navigation contract 后恢复 |
-| DEFERRED | Properties Sidebar Line Spacing Custom Value | 固定版已验证四预设与 Custom Value 位置。Qt 两次独立 popup 尝试未能保持可见，已完整回退。桌面预设入口改为复用已有 popup，属于当前 READY。自定义值恢复条件是可验证的选区状态和原生写入。 |
+| DEFERRED | Properties Sidebar Line Spacing Custom Value | 固定版含四预设及 Custom Value。Qt 桌面 1/1.5/2 已用真实流程验证。自定义模式在可确认选区状态和原生写入后恢复。 |
 | PARKED | 直接 Line Spacing 1.15 | pinned callback 未发布当前 1.15 选中状态。实际 typed Paragraph 可保存／撤销。获得同步状态及有界当前段落分发后恢复 |
 | PARKED / HUMAN | Qt Quick Save As picker post-Ready 预选失效 | public Qt Quick contract 下无法可靠校正；Human 授权 production Widgets/QApplication adapter 或 Qt 提供受支持 contract 时恢复 |
 | PARKED | 直接 PDF 导出的建议文件名和初始名称框焦点 | 固定版预填并选中文档基名；Qt 6.11.2 仅为已存在文件填写名称框，初始焦点在弹窗。两者 Escape 可返回正文。Qt 公开提供独立建议名称及焦点契约，或 Human 同意文件选择器边界变更后恢复。见当前 PDF 索引 |
