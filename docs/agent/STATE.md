@@ -15,12 +15,12 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `03cb64f6cccc2619639e6194bc495483cc63d282`
-REMAINDER_AUDIT_SOURCE: `03cb64f6cccc2619639e6194bc495483cc63d282`
+CURRENT_CHECKPOINT_SOURCE: `aee288f40f9e770b8589dc93e3d10fbe153c2ec2`
+REMAINDER_AUDIT_SOURCE: `aee288f40f9e770b8589dc93e3d10fbe153c2ec2`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `验证 08d6586 修正后的完整 Design Lab，核对其他注册回归结果。下一项产品工作是单个本地 ODT/DOCX 的起始页拖入及空状态提示，复用保护后的打开入口。`
-VALIDATION_STATUS: `本地批次 PARTIAL。03cb64f 起始中心和侧栏组合 DPR1/2 各 9/9，字体与样式 DPR1/2 各 6/6，Shared Core 5/5，私有生产 File > New 往返通过。注册 DPR1 中断后按名称继续，Design Lab 发现四个断言失败及关闭用例测试进程 SIGSEGV。08d6586 对应私有预检 7/7，其完整 Design Lab 与其余注册用例继续收集。native Fcitx、候选 exact HEAD CI NOT RUN。`
+NEXT_READY: `完成 aee288f 的相关 Design Lab、Shared Core 和正常 CMake 门禁。对损坏的受控 ODT 核验普通用户是否能看懂打开失败并从起始中心重试。`
+VALIDATION_STATUS: `本地批次 PARTIAL。aee288f 的等同源码隔离候选在 DPR1/2 各 10/10，私有 Wayland 对 ODT、DOCX 的真实拖入、正文接焦及文件字节不变通过。可写 ODT 经真实输入、保存、关闭和最近记录重开后由 XML 核验。03cb64f 原始注册回归恢复后 36/37，失败为旧 Design Lab。aee288f 正常编译、相关完整 Design Lab 和 Shared Core 仍待收集。native Fcitx、候选 exact HEAD CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
@@ -34,7 +34,9 @@ CI_STATUS: `SUCCESS`
 入口图标、窄桌面实拍对照、私有运行清理凭据及本次组合失败：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-launchers-80fb831/checkpoint.json`。
 窄窗口修复、两种私有生产尺寸、DPR 与初始失败、销毁计数器证据：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-responsive-6432031/checkpoint.json`。
 组合收尾修复、格式选择器回归和生产往返证据：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-font-restore-03cb64f/checkpoint.json`。
-注册续跑保留同目录 `registered-dpr1*.log` 和失败栈。测试修复预检及完整复测在 `.local/start-center-registered-fix-draft/`，拖入文档候选位于 `.local/start-center-file-drop-draft/`。
+注册续跑保留同目录 `registered-dpr1*.log` 和失败栈。分段回收 37 个唯一注册名，原 Design Lab 有测试崩溃。
+`.local/start-center-registered-fix-draft/` 中的完整复测有 254 通过、3 失败，另有 1 项由独立私有 Wayland 全屏注册验证。两个新增失败分别是共享临时文件和错用起始中心像素，现由 `d88137d`、`b0057e6` 修正并通过两档专项。保留已知 Save As 预选失败和 Qt 委托警告。
+拖入、真实编辑重开及临时编译边界在 `.local/start-center-file-drop-draft/`。保留 offscreen 选择器遮挡后的失败和实际 Wayland 基线拒绝。
 起始页最近记录移除的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-recent-remove-773e905/verification.json`。
 800 px 关闭返回起始页的前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-center-6b7714e/verification.json`。
 只读 Formatting 前一 Feature gate：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-format-5ae4f4f/verification.json`。
@@ -119,6 +121,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
+- `aee288f` 补齐单个本地 ODT／DOCX 的起始页拖入及空历史说明。官方 `BackingWindow` 在最近文档区装配文件拖放监听器。私有生产复用同一打开入口并回到正文焦点，验证可编辑 ODT 实际保存重开。文件选择器可见、拖拽中消失、多项、非本地或无复制动作拒绝。剩余可执行工作是当前源码的相关门禁及已接受文件损坏时的真实反馈和重试入口。
 - `b6156f3` 延后创建侧栏样式行菜单，`03cb64f` 将翻译恢复绑定到格式选择器的生命周期。实际从失败进程查到三个选择器的旧回调；原版空起始页同机实拍与原始 `BackingWindow` 文件接收器是下一项产品候选依据。
 - `6432031` 使起始中心的可见性由应用状态决定。私有生产在 731×510 与 390×600 验证打开与取消选择器、重开只读、新建及文件字节不变；390 px 使用已有垂直布局。Qt 计数器观察到销毁时仍有一个延迟创建，先闭合发布门禁。原版正文缩略图仍缺安全来源和加密状态依据。
 - `80fb831` 接入两个固定版 Colibre 入口。原版在 731 逻辑像素保留起始中心，Qt 在 731×510 关闭文档后退回空编辑壳。优先修复这条可见路径，保留逐项验证和已有保存选择器边界。Qt 组合测试收尾复现同一失败，仍阻止批次推送。
