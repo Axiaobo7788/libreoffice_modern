@@ -79,6 +79,16 @@ LmDialog {
         endBracket.currentIndex = values.endBracketIndex
         twoLines.checked = values.twoLines
         pageTabs.currentIndex = 0
+        // Set the initial field before showing the prepared popup so a
+        // deferred reset cannot take back focus after the first Tab.
+        fontSize.focus = false
+        fontStyle.focus = false
+        caseEffect.focus = false
+        relief.focus = false
+        overline.focus = false
+        strikeout.focus = false
+        underline.focus = false
+        fontName.focus = true
     }
     function valuesChanged() {
         return fontName.currentIndex !== data.fontNameIndex ||
@@ -133,6 +143,8 @@ LmDialog {
         return endBracket.enabled ? endBracket : twoLines
     }
     function focusCurrentPage() {
+        if (!dialog.opened)
+            return
         Qt.callLater(function() {
             if (!dialog.visible || dialog.waiting ||
                     dialog.preparationTicket <= 0) return
@@ -172,22 +184,10 @@ LmDialog {
                     fontSize.unchanged || fontSize.entryIndex >= 0 ? 0 : fontSize.typedTenths)
         if (!waiting) problem = session.characterFormatError
     }
-    // Popup finishes restoring its focus chain after emitting opened. Clear
-    // retained ComboBox focus only if the prepared Font page is still active.
-    // A tab activated before this callback already owns the focus transition.
-    onOpened: Qt.callLater(function() {
-        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket
-                || pageTabs.currentIndex !== 0) return
-        fontSize.focus = false
-        fontStyle.focus = false
-        caseEffect.focus = false
-        relief.focus = false
-        overline.focus = false
-        strikeout.focus = false
-        underline.focus = false
-        fontName.focus = true
-        fontName.forceActiveFocus(Qt.TabFocusReason)
-    })
+    onOpened: {
+        if (!waiting && preparationTicket && pageTabs.currentIndex === 0)
+            fontName.forceActiveFocus(Qt.TabFocusReason)
+    }
     onClosed: {
         waiting = false
         preparationTicket = 0

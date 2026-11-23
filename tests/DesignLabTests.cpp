@@ -37,6 +37,7 @@
 #include <QScreen>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QSignalMapper>
 #include <QWheelEvent>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -23220,19 +23221,27 @@ private slots:
     QVERIFY(sizeCommand);
     QTRY_COMPARE(sizeCommand->value, QString("12"));
     QSignalSpy updated(session.get(), &lm::DocumentSession::characterFormatUpdated);
+    // Deliver the user's first Tab on the opened notification. A delayed
+    // initial-focus reset must not undo the keyboard move to Style.
+    QSignalMapper opened;
+    opened.setMapping(dialog, 0);
+    QVERIFY(connect(dialog, SIGNAL(opened()), &opened, SLOT(map())));
+    bool sentFirstTab = false;
+    connect(&opened, &QSignalMapper::mappedInt, this, [&](int) {
+      auto *fontName = findItem("characterFormatFontName");
+      QVERIFY(fontName && fontName->hasActiveFocus());
+      QVERIFY(!sentFirstTab);
+      sentFirstTab = true;
+      QTest::keyClick(window, Qt::Key_Tab);
+    });
     QVERIFY(commands->trigger("writer.characterDialog"));
-    QTRY_VERIFY(dialog->property("opened").toBool());
-    auto *fontName = findItem("characterFormatFontName");
+    QTRY_VERIFY(dialog->property("opened").toBool() && sentFirstTab);
     auto *fontStyle = findItem("characterFormatFontStyle");
-    QVERIFY(fontName && fontStyle);
-    // Wait for the dialog's deferred initial focus before interacting with it.
-    QTRY_VERIFY(fontName->hasActiveFocus());
     auto *size = findItem("characterFormatFontSize");
     auto *apply = findItem("characterFormatApply");
     auto *sizeEditor = findItem("characterFormatFontSizeEditor");
-    QVERIFY(size && apply && sizeEditor);
+    QVERIFY(fontStyle && size && apply && sizeEditor);
     QTRY_COMPARE(sizeEditor->property("text").toString(), QString("12 pt"));
-    QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(fontStyle->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(sizeEditor->hasActiveFocus());
