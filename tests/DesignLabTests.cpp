@@ -22764,6 +22764,23 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus());
     QCOMPARE(updated.size(), 0);
 
+    // Activate the real tab while the popup's deferred open-time focus
+    // callback is pending. That callback must not overwrite the activation.
+    QQmlComponent openInteraction(engine.get());
+    openInteraction.setData(R"qml(
+      import QtQml
+      Connections {
+          required property QtObject characterDialog
+          required property QtObject fontEffectsTab
+          target: characterDialog
+          function onOpened() { fontEffectsTab.click() }
+      }
+    )qml", QUrl());
+    QVERIFY2(openInteraction.isReady(), qPrintable(openInteraction.errorString()));
+    std::unique_ptr<QObject> earlyTabClick(openInteraction.createWithInitialProperties(
+        {{"characterDialog", QVariant::fromValue(dialog)},
+         {"fontEffectsTab", QVariant::fromValue(effectsTab)}}));
+    QVERIFY2(earlyTabClick, qPrintable(openInteraction.errorString()));
     entry = openEntry();
     QVERIFY(entry && entry->isEnabled());
     auto *list = findItem("classicMenuEntries");
@@ -22776,9 +22793,11 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
-    QTRY_VERIFY(dialog->property("visible").toBool());
-    // Closing clears the native tab model, so Repeater delegates are new
-    // objects on every prepare. Never reuse pointers from the previous open.
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    QTRY_VERIFY(caseEffect->hasActiveFocus());
+    QVERIFY(effectsTab->property("checked").toBool());
+    earlyTabClick.reset();
+    // Resolve the currently rendered tabs after the native prepare step.
     fontTab = findItem("characterFormatTabFont");
     effectsTab = findItem("characterFormatTabEffects");
     positionTab = findItem("characterFormatTabPosition");
@@ -22796,6 +22815,8 @@ private slots:
             noHyphenation && twoLines && startBracket && endBracket &&
             otherCharacters && fontTab->isVisible() && effectsTab->isVisible() &&
             positionTab->isVisible() && asianTab->isVisible());
+    pressRenderedButton(fontTab);
+    QTRY_VERIFY(fontName->hasActiveFocus());
     const auto values = prepared.last()[3].toMap();
     const int targetSize = values.value("fontSizes").toStringList()
                                .indexOf("14 pt");

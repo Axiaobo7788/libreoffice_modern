@@ -168,11 +168,11 @@ LmDialog {
         if (!waiting) problem = session.characterFormatError
     }
     // Popup finishes restoring its focus chain after emitting opened. Clear
-    // any ComboBox focus state retained by the control implementation before
-    // selecting Writer's first Font-page field on the next event-loop turn.
+    // retained ComboBox focus only if the prepared Font page is still active.
+    // A tab activated before this callback already owns the focus transition.
     onOpened: Qt.callLater(function() {
-        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket) return
-        pageTabs.setCurrentIndex(0)
+        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket
+                || pageTabs.currentIndex !== 0) return
         fontSize.focus = false
         fontStyle.focus = false
         caseEffect.focus = false
