@@ -7374,4 +7374,108 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>确定</translation>
     </message>
 </context>
+<context>
+    <name>LibreOfficeClassicTableProperties</name>
+    <message>
+        <source>Table</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|table.</extracomment>
+        <translation>表格</translation>
+    </message>
+    <message>
+        <source>Text Flow</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|textflow.</extracomment>
+        <translation>文字流</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|columns.</extracomment>
+        <translation>表格列</translation>
+    </message>
+    <message>
+        <source>Borders</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|borders.</extracomment>
+        <translation>边框</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|background.</extracomment>
+        <translation>背景</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|label45.</extracomment>
+        <translation>属性</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|nameft.</extracomment>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|widthft.</extracomment>
+        <translation>宽度</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|label43.</extracomment>
+        <translation>对齐</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|full.</extracomment>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|left.</extracomment>
+        <translation>左对齐</translation>
+    </message>
+    <message>
+        <source>From left</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|fromleft.</extracomment>
+        <translation>从左</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|right.</extracomment>
+        <translation>右对齐</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|center.</extracomment>
+        <translation>居中</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po formattablepage|free.</extracomment>
+        <translation>手动</translation>
+    </message>
+</context>
+<context>
+    <name>LmTableLayoutPage</name>
+    <message>
+        <source>Current table name</source>
+        <translation>当前表格名称</translation>
+    </message>
+    <message>
+        <source>Table width in inches</source>
+        <translation>表格宽度，单位为英寸</translation>
+    </message>
+</context>
+<context>
+    <name>LmTablePropertiesDialog</name>
+    <message>
+        <source>Table geometry is unavailable for the current cell.</source>
+        <translation>当前单元格无法使用表格布局设置。</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Apply table layout</source>
+        <translation>应用表格布局</translation>
+    </message>
+</context>
 </TS>

@@ -9362,6 +9362,80 @@ private slots:
     accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
     capture("classic-split-cell-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void classicTableGeometryWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI table geometry.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QSignalSpy updated(session.get(), &lm::DocumentSession::tableLayoutUpdated);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-table-geometry-failure");
+      if (auto *dialog = window->findChild<QObject *>("tablePropertiesDialog"))
+        QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->tableInsertionAvailable(),
+                             20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY(session->surroundingText() == QStringLiteral("Beta 字体测试。"));
+    pressRenderedButton(findItem("tool-writer.insertTable"));
+    auto *insert = window->findChild<QObject *>("tableInsertionDialog");
+    QVERIFY(insert);
+    QTRY_VERIFY(insert->property("opened").toBool());
+    pressRenderedButton(findItem("tableInsertionAccept"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableLayoutAvailable(), 10000);
+
+    auto *dialog = window->findChild<QObject *>("tablePropertiesDialog");
+    QVERIFY(dialog);
+    QQuickItem *entry = nullptr;
+    QTRY_VERIFY((entry = findItem("tool-writer.tableProperties")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 15000);
+    auto *name = findItem("tableLayoutName");
+    auto *automatic = findItem("tableLayoutAutomatic");
+    auto *center = findItem("tableLayoutCenter");
+    auto *width = findItem("tableLayoutWidth");
+    auto *apply = findItem("tablePropertiesLayoutApply");
+    QVERIFY(name && automatic && center && width && apply);
+    QVERIFY(name->property("readOnly").toBool() && !name->property("text").toString().isEmpty());
+    QVERIFY(automatic->property("checked").toBool());
+    QVERIFY(!width->isEnabled() && !apply->isEnabled());
+    pressRenderedButton(center);
+    QTRY_VERIFY(center->property("checked").toBool() && width->isEnabled());
+    auto *editor = width->property("contentItem").value<QQuickItem *>();
+    QVERIFY(editor);
+    pressRenderedButton(editor);
+    QTRY_VERIFY(editor->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(width);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Width"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (const auto key : {Qt::Key_4, Qt::Key_Period, Qt::Key_5, Qt::Key_0})
+      QTest::keyClick(window, key);
+    QTRY_COMPARE(editor->property("text").toString(), QString("4.50"));
+    QTRY_VERIFY(apply->isEnabled());
+    capture("classic-table-geometry-typed");
+    apply->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 20000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("widthHundredths").toInt(), 450);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    capture("classic-table-geometry-applied");
+  }
+
   void classicTableBordersWorkflow_data() {
     QTest::addColumn<bool>("viaDock");
     QTest::newRow("menu") << false;
@@ -9453,7 +9527,19 @@ private slots:
       capture("classic-table-properties-menu");
       pressRenderedButton(entry);
     }
-    auto *dialog=window->findChild<QObject *>("tablePropertiesDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *dialog=window->findChild<QObject *>("tablePropertiesDialog");QVERIFY(dialog);QTRY_VERIFY(dialog->property("opened").toBool());
+    const auto openPage = [&](const QString &name) {
+      QTRY_VERIFY(dialog->property("opened").toBool());
+      auto *tab = findItem("tablePropertiesTab-" + name);
+      QVERIFY(tab && tab->isVisible() && tab->isEnabled());
+      auto *viewport = findItem("tablePropertiesTabsViewport");
+      QVERIFY(viewport);
+      viewport->setProperty("contentX", std::max(0.0, tab->x()));
+      pressRenderedButton(tab);
+      QTRY_VERIFY(tab->property("checked").toBool() && tab->hasActiveFocus());
+    };
+    openPage("borders");
+    QTest::keyClick(window, Qt::Key_Tab);
     QStringList presets{"none","left","right","left-right","top","bottom","top-bottom","outer"};
     for(const auto &preset:presets) {
       auto *button=findItem("tableBorderPreset-"+preset);QVERIFY(button && button->isVisible() && button->isEnabled());
@@ -9475,7 +9561,7 @@ private slots:
     entry=menuList->property("currentItem").value<QQuickItem *>();
     QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTest::keyClick(window,Qt::Key_Return);
-    QTRY_VERIFY(dialog->property("visible").toBool());auto *outer=findItem("tableBorderPreset-outer");QVERIFY(outer && outer->isEnabled());
+    QTRY_VERIFY(dialog->property("visible").toBool());openPage("borders");auto *outer=findItem("tableBorderPreset-outer");QVERIFY(outer && outer->isEnabled());
     outer->forceActiveFocus();QTRY_VERIFY(outer->hasActiveFocus());n=borders.size();QTest::keyClick(window,Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(borders.size(),n+1,10000);QVERIFY(borders.last()[3].toBool());
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());capture("classic-table-border-outer-keyboard");
@@ -9488,6 +9574,7 @@ private slots:
     QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
     pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+    openPage("textFlow");
     auto *alignTop=findItem("tableCellVerticalAlignment-top"),
         *alignCenter=findItem("tableCellVerticalAlignment-center"),
         *alignBottom=findItem("tableCellVerticalAlignment-bottom");
@@ -9511,6 +9598,7 @@ private slots:
     QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
     QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY(dialog->property("visible").toBool());
+    openPage("textFlow");
     alignBottom=findItem("tableCellVerticalAlignment-bottom");QVERIFY(alignBottom && alignBottom->isEnabled());
     alignBottom->forceActiveFocus();QTRY_VERIFY(alignBottom->hasActiveFocus());
     n=alignments.size();QTest::keyClick(window,Qt::Key_Space);
@@ -9527,6 +9615,7 @@ private slots:
     QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     QTRY_VERIFY((entry=findItem("classic-menu-entry-writer.tableProperties")) && entry->isVisible() && entry->isEnabled());
     pressRenderedButton(entry);QTRY_VERIFY(dialog->property("visible").toBool());
+    openPage("background");
     auto *noFill=findItem("tableCellBackgroundNone"),*picker=findItem("tableCellBackgroundPicker");
     QVERIFY(noFill && picker && noFill->isVisible() && picker->isVisible() && noFill->isEnabled() && picker->isEnabled());
     accessible=QAccessible::queryAccessibleInterface(noFill);QVERIFY(accessible);
@@ -9554,6 +9643,7 @@ private slots:
     QVERIFY(QMetaObject::invokeMethod(menuList,"positionViewAtEnd"));
     entry=menuList->property("currentItem").value<QQuickItem *>();QVERIFY(entry && entry->isEnabled());
     QTest::keyClick(window,Qt::Key_Return);QTRY_VERIFY(dialog->property("visible").toBool());
+    openPage("background");
     noFill=findItem("tableCellBackgroundNone");QVERIFY(noFill && noFill->isEnabled());
     noFill->forceActiveFocus();QTRY_VERIFY(noFill->hasActiveFocus());n=backgrounds.size();QTest::keyClick(window,Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(backgrounds.size(),n+1,10000);
@@ -9574,9 +9664,12 @@ private slots:
       return top.x()>=0 && top.y()>=0 && bottom.x()<=window->width() && bottom.y()<=window->height();
     };
     QVERIFY(!window->grabWindow().isNull());
+    openPage("textFlow");
     for(const auto &name:{"tableCellVerticalAlignment-top","tableCellVerticalAlignment-center",
-                          "tableCellVerticalAlignment-bottom","tableCellBackgroundNone",
-                          "tableCellBackgroundPicker","tablePropertiesCancel"}) {
+                          "tableCellVerticalAlignment-bottom","tablePropertiesCancel",
+                          "tableCellBackgroundNone","tableCellBackgroundPicker"}) {
+      if (QString::fromLatin1(name) == QStringLiteral("tableCellBackgroundNone"))
+        openPage("background");
       auto *item=findItem(name);QVERIFY2(item,name);QVERIFY2(item->isVisible(),name);QVERIFY2(item->isEnabled(),name);
       item->ensurePolished();QTRY_VERIFY_WITH_TIMEOUT(insideWindow(item),1000);
       const auto top=item->mapToScene(QPointF(0,0));

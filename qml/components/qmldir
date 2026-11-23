@@ -42,3 +42,6 @@ LmPasteSpecialDialog 1.0 LmPasteSpecialDialog.qml
 LmPdfExportOptionsDialog 1.0 LmPdfExportOptionsDialog.qml
 LmHyperlinkDialog 1.0 LmHyperlinkDialog.qml
 LmHyperlinkOpenDialog 1.0 LmHyperlinkOpenDialog.qml
+
+LmTablePropertiesDialog 1.0 LmTablePropertiesDialog.qml
+LmTableLayoutPage 1.0 LmTableLayoutPage.qml

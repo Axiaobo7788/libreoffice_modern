@@ -179,7 +179,8 @@ LmApplicationWindow {
     property alias splitTableCellDialog: splitCellDialog
     readonly property bool splitTableCellOpen: splitCellDialog.visible
     property alias tablePropertiesDialog: tableBorderDialog
-    readonly property bool tablePropertiesOpen: tableBorderDialog.visible
+    readonly property bool tablePropertiesOpen: tableBorderDialog.visible ||
+        documentSession.tableLayoutPending
     property alias tableToTextDialog: tableToTextPopup
     readonly property bool tableToTextOpen: tableToTextPopup.visible
     property alias textToTableDialog: textToTablePopup
@@ -357,15 +358,8 @@ LmApplicationWindow {
                 || root.goToPageOpen || root.literalReplaceOpen
                 || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen
                 || foreignFormat.visible || unsaved.visible) return
-        tableBorderDialog.requestEpoch = documentSession.documentEpoch
-        tableBorderDialog.requestContextGeneration = documentSession.tableContextGeneration
-        tableBorderDialog.waiting = false
-        tableBorderDialog.problem = ""
-        tableBorderDialog.preset = ""
-        tableBorderDialog.operation = ""
-        tableBorderDialog.backgroundColor = ""
-        tableBorderDialog.verticalAlignment = ""
-        tableBorderDialog.open()
+        tableBorderDialog.prepare(documentSession.documentEpoch,
+                                  documentSession.tableContextGeneration)
     }
     function requestTableToText() {
         const command = commandRegistry.get("writer.tableToText")
@@ -1297,39 +1291,6 @@ LmApplicationWindow {
             splitCellDialog.waiting = false
             splitCellDialog.problem = error
             if (applied) splitCellDialog.close()
-        }
-        function onTableBorderFinished(epoch, contextGeneration, preset,
-                                       applied, error) {
-            if (!tableBorderDialog.visible || !tableBorderDialog.waiting
-                    || tableBorderDialog.operation !== "border"
-                    || epoch !== tableBorderDialog.requestEpoch
-                    || contextGeneration !== tableBorderDialog.requestContextGeneration
-                    || preset !== tableBorderDialog.preset) return
-            tableBorderDialog.waiting = false
-            tableBorderDialog.problem = error
-            if (applied) tableBorderDialog.close()
-        }
-        function onTableCellBackgroundFinished(epoch, contextGeneration,
-                                               color, applied, error) {
-            if (!tableBorderDialog.visible || !tableBorderDialog.waiting
-                    || tableBorderDialog.operation !== "background"
-                    || epoch !== tableBorderDialog.requestEpoch
-                    || contextGeneration !== tableBorderDialog.requestContextGeneration
-                    || color !== tableBorderDialog.backgroundColor) return
-            tableBorderDialog.waiting = false
-            tableBorderDialog.problem = error
-            if (applied) tableBorderDialog.close()
-        }
-        function onTableCellVerticalAlignmentFinished(
-            epoch, contextGeneration, alignment, applied, error) {
-            if (!tableBorderDialog.visible || !tableBorderDialog.waiting
-                    || tableBorderDialog.operation !== "alignment"
-                    || epoch !== tableBorderDialog.requestEpoch
-                    || contextGeneration !== tableBorderDialog.requestContextGeneration
-                    || alignment !== tableBorderDialog.verticalAlignment) return
-            tableBorderDialog.waiting = false
-            tableBorderDialog.problem = error
-            if (applied) tableBorderDialog.close()
         }
         function onTableToTextFinished(epoch, tableGeneration, delimiter,
                                        converted, error) {
@@ -4690,282 +4651,11 @@ LmApplicationWindow {
             }
         }
     }
-    LmDialog {
+    LmTablePropertiesDialog {
         id: tableBorderDialog
-        objectName: "tablePropertiesDialog"
-        anchors.centerIn: parent
-        property double requestEpoch: -1
-        property double requestContextGeneration: -1
-        property bool waiting: false
-        property string problem: ""
-        property string preset: ""
-        property string operation: ""
-        property string backgroundColor: ""
-        property string verticalAlignment: ""
-        //: LibreOffice-originated labels kept in the Qt catalogue until
-        //: authoritative localized command metadata is available.
-        readonly property var presets: [
-            { id: "none", label: qsTranslate("TableBorderPresets", "None") },
-            { id: "left", label: qsTranslate("TableBorderPresets", "Left") },
-            { id: "right", label: qsTranslate("TableBorderPresets", "Right") },
-            { id: "left-right", label: qsTranslate("TableBorderPresets", "Left and Right") },
-            { id: "top", label: qsTranslate("TableBorderPresets", "Top") },
-            { id: "bottom", label: qsTranslate("TableBorderPresets", "Bottom") },
-            { id: "top-bottom", label: qsTranslate("TableBorderPresets", "Top and Bottom") },
-            { id: "outer", label: qsTranslate("TableBorderPresets", "Outer") }
-        ]
-        title: qsTr("Table Properties")
-        width: Math.min(470, root.width - 32)
-        standardButtons: Dialog.NoButton
-        closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: Qt.callLater(function() {
-            const first = borderPresetRepeater.itemAt(0)
-            if (first) first.forceActiveFocus()
-        })
-        onClosed: {
-            waiting = false
-            problem = ""
-            preset = ""
-            operation = ""
-            backgroundColor = ""
-            verticalAlignment = ""
-            root.restoreSaveAsFocus()
-        }
-        function submit(nextPreset) {
-            if (waiting || requestEpoch !== documentSession.documentEpoch
-                    || requestContextGeneration !== documentSession.tableContextGeneration
-                    || !documentSession.tableBorderAvailable) return
-            operation = "border"
-            preset = nextPreset
-            waiting = documentSession.setTableBorder(
-                preset, requestEpoch, requestContextGeneration)
-            if (!waiting) problem = documentSession.tableBorderError
-        }
-        function focusBackgroundIndex(index) {
-            const item = tableCellBackgroundRepeater.itemAt(
-                Math.max(0, Math.min(index, Palette.entries.length - 1)))
-            if (item) item.forceActiveFocus()
-        }
-        function submitBackground(nextColor) {
-            if (waiting || requestEpoch !== documentSession.documentEpoch
-                    || requestContextGeneration !== documentSession.tableContextGeneration
-                    || !documentSession.tableCellBackgroundAvailable) return
-            operation = "background"
-            backgroundColor = nextColor
-            waiting = documentSession.setTableCellBackground(
-                backgroundColor, requestEpoch, requestContextGeneration)
-            if (!waiting) problem = documentSession.tableCellBackgroundError
-            if (waiting) tableCellBackgroundPopup.close()
-        }
-        function submitVerticalAlignment(nextAlignment) {
-            if (waiting || requestEpoch !== documentSession.documentEpoch
-                    || requestContextGeneration !== documentSession.tableContextGeneration
-                    || !documentSession.tableCellVerticalAlignmentAvailable) return
-            operation = "alignment"
-            verticalAlignment = nextAlignment
-            waiting = documentSession.setTableCellVerticalAlignment(
-                verticalAlignment, requestEpoch, requestContextGeneration)
-            if (!waiting)
-                problem = documentSession.tableCellVerticalAlignmentError
-        }
-        ColumnLayout {
-            width: parent.width
-            spacing: LmTheme.spacing
-            Text {
-                text: qsTr("Borders")
-                color: LmTheme.text
-                font.bold: true
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Choose a border arrangement for the current cell.")
-                color: LmTheme.muted
-                wrapMode: Text.WordWrap
-            }
-            GridLayout {
-                Layout.fillWidth: true
-                columns: 2
-                columnSpacing: LmTheme.spacing
-                rowSpacing: LmTheme.spacing
-                Repeater {
-                    id: borderPresetRepeater
-                    model: tableBorderDialog.presets
-                    LmButton {
-                        required property var modelData
-                        objectName: "tableBorderPreset-" + modelData.id
-                        Layout.fillWidth: true
-                        text: modelData.label
-                        enabled: !tableBorderDialog.waiting
-                                 && tableBorderDialog.requestEpoch === documentSession.documentEpoch
-                                 && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
-                                 && documentSession.tableBorderAvailable
-                        Accessible.name: qsTranslate(
-                            "TableBorderPresets", "%1 border arrangement").arg(
-                                modelData.label)
-                        onClicked: tableBorderDialog.submit(modelData.id)
-                    }
-                }
-            }
-            Text {
-                text: qsTr("Cell vertical alignment")
-                color: LmTheme.text
-                font.bold: true
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Align content to the top, center, or bottom of the current cell.")
-                color: LmTheme.muted
-                wrapMode: Text.WordWrap
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: LmTheme.spacing
-                Repeater {
-                    model: [
-                        { id: "top", label: qsTranslate("TableCellAlignment", "Top") },
-                        { id: "center", label: qsTranslate("TableCellAlignment", "Center") },
-                        { id: "bottom", label: qsTranslate("TableCellAlignment", "Bottom") }
-                    ]
-                    LmButton {
-                        required property var modelData
-                        objectName: "tableCellVerticalAlignment-" + modelData.id
-                        Layout.fillWidth: true
-                        text: modelData.label
-                        enabled: !tableBorderDialog.waiting
-                                 && tableBorderDialog.requestEpoch === documentSession.documentEpoch
-                                 && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
-                                 && documentSession.tableCellVerticalAlignmentAvailable
-                        Accessible.name: qsTranslate(
-                            "TableCellAlignment", "%1 cell vertical alignment").arg(
-                                modelData.label)
-                        Accessible.description: qsTr("Applies an official Writer cell vertical-alignment action; current checked state is unavailable")
-                        onClicked: tableBorderDialog.submitVerticalAlignment(
-                            modelData.id)
-                    }
-                }
-            }
-            Text {
-                text: qsTr("Cell background")
-                color: LmTheme.text
-                font.bold: true
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Apply No Fill or an official LibreOffice standard palette color to the current cell.")
-                color: LmTheme.muted
-                wrapMode: Text.WordWrap
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: LmTheme.spacing
-                LmButton {
-                    objectName: "tableCellBackgroundNone"
-                    Layout.fillWidth: true
-                    text: qsTr("No Fill")
-                    enabled: !tableBorderDialog.waiting
-                             && tableBorderDialog.requestEpoch === documentSession.documentEpoch
-                             && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
-                             && documentSession.tableCellBackgroundAvailable
-                    Accessible.name: qsTr("No Fill cell background")
-                    onClicked: tableBorderDialog.submitBackground("none")
-                }
-                LmButton {
-                    id: tableCellBackgroundPicker
-                    objectName: "tableCellBackgroundPicker"
-                    Layout.fillWidth: true
-                    text: qsTr("Choose Color…")
-                    enabled: !tableBorderDialog.waiting
-                             && tableBorderDialog.requestEpoch === documentSession.documentEpoch
-                             && tableBorderDialog.requestContextGeneration === documentSession.tableContextGeneration
-                             && documentSession.tableCellBackgroundAvailable
-                    Accessible.name: qsTr("Choose cell background color")
-                    onClicked: tableCellBackgroundPopup.open()
-                    Keys.onReturnPressed: event => {
-                        tableCellBackgroundPopup.open(); event.accepted = true
-                    }
-                    Keys.onEnterPressed: event => {
-                        tableCellBackgroundPopup.open(); event.accepted = true
-                    }
-                    LmPopover {
-                        id: tableCellBackgroundPopup
-                        objectName: "tableCellBackgroundPopup"
-                        x: Math.min(0, root.width - tableCellBackgroundPicker.mapToItem(root.contentItem, 0, 0).x - width - 16)
-                        y: tableCellBackgroundPicker.height + LmTheme.spacing
-                        width: 12 * 24 + 2 * padding
-                        height: 10 * 24 + 2 * padding
-                        onOpened: Qt.callLater(function() {
-                            tableBorderDialog.focusBackgroundIndex(0)
-                        })
-                        onClosed: if (!tableBorderDialog.waiting)
-                            tableCellBackgroundPicker.forceActiveFocus()
-                        contentItem: GridLayout {
-                            columns: 12
-                            rowSpacing: 2
-                            columnSpacing: 2
-                            Repeater {
-                                id: tableCellBackgroundRepeater
-                                model: Palette.entries
-                                delegate: LmButton {
-                                    required property var modelData
-                                    required property int index
-                                    objectName: "tableCellBackgroundSwatch-" + index
-                                    Layout.preferredWidth: 22
-                                    Layout.preferredHeight: 22
-                                    padding: 2
-                                    text: ""
-                                    Accessible.name: modelData.name + " " + modelData.color
-                                    Accessible.description: qsTr("Official LibreOffice standard palette cell background")
-                                    background: Rectangle {
-                                        color: modelData.color
-                                        border.color: parent.activeFocus
-                                            ? LmTheme.accent : LmTheme.border
-                                        border.width: parent.activeFocus ? 2 : 1
-                                    }
-                                    onClicked: tableBorderDialog.submitBackground(modelData.color)
-                                    Keys.onReturnPressed: event => {
-                                        tableBorderDialog.submitBackground(modelData.color)
-                                        event.accepted = true
-                                    }
-                                    Keys.onEnterPressed: event => {
-                                        tableBorderDialog.submitBackground(modelData.color)
-                                        event.accepted = true
-                                    }
-                                    Keys.onLeftPressed: event => {
-                                        tableBorderDialog.focusBackgroundIndex(index - 1)
-                                        event.accepted = true
-                                    }
-                                    Keys.onRightPressed: event => {
-                                        tableBorderDialog.focusBackgroundIndex(index + 1)
-                                        event.accepted = true
-                                    }
-                                    Keys.onUpPressed: event => {
-                                        tableBorderDialog.focusBackgroundIndex(index - 12)
-                                        event.accepted = true
-                                    }
-                                    Keys.onDownPressed: event => {
-                                        tableBorderDialog.focusBackgroundIndex(index + 12)
-                                        event.accepted = true
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                visible: tableBorderDialog.problem !== ""
-                text: tableBorderDialog.problem
-                wrapMode: Text.WordWrap
-                color: LmTheme.error
-            }
-            LmButton {
-                objectName: "tablePropertiesCancel"
-                text: qsTr("Cancel")
-                enabled: !tableBorderDialog.waiting
-                onClicked: tableBorderDialog.close()
-            }
-        }
+        session: documentSession
+        workspace: root.contentItem
+        onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
     Component { id: imageInsertionComponent; FileDialog {
         id: imagePicker
