@@ -4297,8 +4297,11 @@ private slots:
     QVERIFY(QAccessible::queryAccessibleInterface(standard)->state().checked);
     QVERIFY(!QAccessible::queryAccessibleInterface(block)->state().checked);
     const auto menuAnchored = [&] {
-      const auto trigger = sceneBounds(control);
-      const auto options = sceneBounds(standard).united(sceneBounds(block));
+      const auto bounds = [&](QQuickItem *item) {
+        return item->mapRectToItem(window->contentItem(), item->boundingRect());
+      };
+      const auto trigger = bounds(control);
+      const auto options = bounds(standard).united(bounds(block));
       return options.left() <= trigger.right() &&
           options.right() >= trigger.left() &&
           qAbs(options.bottom() - (trigger.top() - 8)) <= 1.0 &&
