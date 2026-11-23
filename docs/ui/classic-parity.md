@@ -184,6 +184,13 @@ from `GetAnchorObjDiff()`, whereas the current public LOK callback exposes docum
 bounded slice therefore does not claim Position, rotated-object dimensions, complete status-bar
 parity or Human/Reviewer visual acceptance.
 
+`30a3198` 让同一个 Size 状态槽显示原生 `.uno:StateTableCell` 文本。固定版
+[Size 控制器](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/stbctrls/pszctrl.cxx#L203-L221)
+直接监听这项状态。800 px 私有生产窗在可写和只读文件中显示 `Table1:B1`，同格移动时保留文本，删表、
+离开表格和切换到新文档正文时清空。真实图片尺寸回归通过。DPR1/2 各 10/10，相关注册 5/5，
+Shared Core 五项通过。完整状态栏、其它原生文本类别与位置度量仍为 PARTIAL。证据
+`.local/classic-writer-table-ux/status-object-info/verification.json`。
+
 ### Official Writer Selection Mode status control（2026-10-30）
 
 source `ea3a958f` fills the pinned Writer 25.8.3.2 status-bar order 7 / width 32 slot. The

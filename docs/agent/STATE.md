@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `acc8948bed01772fd1d80a173211c28cdd1b6fe1`
-REMAINDER_AUDIT_SOURCE: `acc8948bed01772fd1d80a173211c28cdd1b6fe1`
+CURRENT_CHECKPOINT_SOURCE: `30a31982e66516f643312221f356aebc4ad78959`
+REMAINDER_AUDIT_SOURCE: `30a31982e66516f643312221f356aebc4ad78959`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换与输出工作流`
-NEXT_READY: `补齐 Writer 状态栏已有 Size 槽中的表格位置反馈。固定版实拍显示 Table1:B1，原生 StateTableCell 已实际观察正文清空与只读格坐标。先按官方状态控制器查证文本和图形尺寸的取舍，并核对 800 px 布局及换文档清空。`
-VALIDATION_STATUS: `acc8948 格内表格栏持续显示 VERIFIED，精确构建，两档 DPR 各 23/23，相关注册 15/15，Shared Core 五项。生产私有窗验证同格 Ctrl+Home、真实删表、撤销重做、正文与只读。完整授权注册 CTest 在 1684ed7 为 36/37，唯一已知 Save As 预选失败；该 source 还验证了未命中后重查、替换、保存与 8 页 PDF。native Fcitx 和候选 CI NOT RUN。`
-CI_SOURCE: `dd2a5c7773647018fb60f0408bf2d85e513ad6ae`
+NEXT_READY: `沿真实 Writer 直接 PDF 导出继续，先比对固定版与 Qt 的文件名初值、键盘焦点及 Escape 返回正文。只选择证据明确且能安全验证的差异，已有 Save As 预选门禁保持 PARKED。`
+VALIDATION_STATUS: `30a3198 状态栏原生表格坐标 VERIFIED，精确构建，两档 DPR 各 10/10，相关注册 5/5，Shared Core 五项。私有 800 px 窗对可写和只读 B1、删表及正文清空、跨文档切换有实拍。acc8948 底栏两档各 23/23 和相关注册 15/15。1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。完整最新 CTest、native Fcitx 和候选 CI NOT RUN。`
+CI_SOURCE: `5394db39caab23cdcae0a72360b5cc35ce22dfa3`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`acc8948bed01772fd1d80a173211c28cdd1b6fe1`
+最新验证应用 source：`30a31982e66516f643312221f356aebc4ad78959`
 
-最新验证记录：`.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/status-object-info/verification.json`。
+格内表格栏持续显示：`.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
 查找、替换、直接导出及完整授权注册门禁：`.local/classic-writer-table-ux/search-export/caret-final/verification.json`。
 保留首版未匹配后无法重查、首次 Ctrl+Home 底栏消失的误判、前后图及 Save As 负证据。
 800 px 表格底栏首版接入：`.local/classic-writer-table-ux/candidate/verification.json`。
