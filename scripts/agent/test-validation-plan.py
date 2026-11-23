@@ -209,7 +209,7 @@ class PlannerTests(unittest.TestCase):
             'architecture-runtime', 'architecture-native-fcitx-isolated',
             'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
             'table-select', 'table-split', 'table-borders',
-            'table-cell-background', 'table-cell-vertical-alignment',
+            'table-cell-background', 'table-cell-vertical-alignment', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
             'table-text-to-table', 'render-hardening', 'logic-hardening',
             'writer-formatting', 'design-safety', 'foundation-input',
@@ -240,6 +240,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-borders'], 'table-tests')
         self.assertEqual(registered['table-cell-background'], 'table-tests')
         self.assertEqual(registered['table-cell-vertical-alignment'], 'table-tests')
+        self.assertEqual(registered['table-layout'], 'table-tests')
         self.assertEqual(registered['table-convert'], 'table-tests')
         self.assertEqual(registered['table-text-to-table-preflight'], 'table-tests')
         self.assertEqual(registered['table-text-to-table'], 'table-tests')
