@@ -23015,6 +23015,10 @@ private slots:
     QSignalSpy updated(session.get(), &lm::DocumentSession::characterFormatUpdated);
     QVERIFY(commands->trigger("writer.characterDialog"));
     QTRY_VERIFY(dialog->property("opened").toBool());
+    auto *fontName = findItem("characterFormatFontName");
+    QVERIFY(fontName);
+    // Wait for the dialog's deferred initial focus before interacting with it.
+    QTRY_VERIFY(fontName->hasActiveFocus());
     auto *size = findItem("characterFormatFontSize");
     auto *apply = findItem("characterFormatApply");
     auto *sizeEditor = findItem("characterFormatFontSizeEditor");
