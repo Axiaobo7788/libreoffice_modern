@@ -6545,6 +6545,83 @@ private slots:
     QVERIFY(fileMenu->hasActiveFocus());
     QVERIFY(!document->hasActiveFocus() && !session->dirty());
   }
+  void classicSaveFromStatusFocus() {
+    configure(0, 0, false, false, "en");
+    window->resize(800, 770);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto source = temporary.path() + "/keyboard status save.odt";
+    const auto readOnly = temporary.path() + "/keyboard status readonly.odt";
+    const auto fixture = qEnvironmentVariable("LM_TEST_DOCUMENT");
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, readOnly));
+    QVERIFY(QFile::setPermissions(
+        readOnly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
+                      QFileDevice::ReadOther));
+    auto *popup = window->findChild<QObject *>("statusLanguagePopup");
+    auto *document = findItem("documentView");
+    auto *language = findItem("statusBarLanguage");
+    QVERIFY(popup && document && language);
+    auto closeOwned = qScopeGuard([&] {
+      QMetaObject::invokeMethod(popup, "close");
+      session->close(true);
+      window->resize(1280, 800);
+    });
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    const auto readonlyOriginal = bytes(readOnly);
+    QVERIFY(!original.isEmpty() && original == readonlyOriginal);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(!session->surroundingText().isEmpty());
+    const auto originalParagraph = session->surroundingText();
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_COMPARE(session->surroundingText(), "x" + originalParagraph);
+    QTRY_VERIFY(session->dirty() && commands->get("file.save")->enabled);
+    QTRY_VERIFY(language->isVisible() && language->isEnabled());
+    pressRenderedButton(language);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(language->hasActiveFocus() && !document->hasActiveFocus());
+
+    QSignalSpy dispatch(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QCOMPARE(bytes(source), original);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QCOMPARE(dispatch.size(), 1);
+    QCOMPARE(dispatch.last()[0].toString(), QString("file.save"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(bytes(source) != original);
+    capture("classic-status-focus-keyboard-save");
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_COMPARE(session->surroundingText(), "x" + originalParagraph);
+    QVERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(readOnly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    auto *zoom = findItem("statusZoomValue");
+    QVERIFY(zoom && zoom->isEnabled());
+    zoom->forceActiveFocus();
+    QTRY_VERIFY(zoom->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QVERIFY(!session->savePending());
+    QCOMPARE(saved.size(), 1);
+    QCOMPARE(dispatch.size(), 1);
+    QCOMPARE(bytes(readOnly), readonlyOriginal);
+  }
   void classicNewWriterWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

@@ -2341,6 +2341,14 @@ LmApplicationWindow {
                 if (documentSession.ready && !root.designMode && !root.scaleMode)
                     document.forceActiveFocus()
             }
+            Keys.onPressed: function(event) {
+                if (root.layoutMode !== 0 || root.designMode || root.scaleMode ||
+                        !event.matches(StandardKey.Save))
+                    return
+                event.accepted = true
+                if (statusBar.saveEnabled && !event.isAutoRepeat)
+                    statusBar.saveRequested()
+            }
             onSaveRequested: {
                 commandRegistry.trigger("file.save")
                 if (documentSession.ready && !root.designMode && !root.scaleMode)
