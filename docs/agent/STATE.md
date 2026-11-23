@@ -19,14 +19,14 @@ CURRENT_CHECKPOINT_SOURCE: `aee288f40f9e770b8589dc93e3d10fbe153c2ec2`
 REMAINDER_AUDIT_SOURCE: `aee288f40f9e770b8589dc93e3d10fbe153c2ec2`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 应用级 Start Center 与 Writer 编辑界面`
-NEXT_READY: `完成 aee288f 的相关 Design Lab、Shared Core 和正常 CMake 门禁。对损坏的受控 ODT 核验普通用户是否能看懂打开失败并从起始中心重试。`
-VALIDATION_STATUS: `本地批次 PARTIAL。aee288f 的等同源码隔离候选在 DPR1/2 各 10/10，私有 Wayland 对 ODT、DOCX 的真实拖入、正文接焦及文件字节不变通过。可写 ODT 经真实输入、保存、关闭和最近记录重开后由 XML 核验。03cb64f 原始注册回归恢复后 36/37，失败为旧 Design Lab。aee288f 正常编译、相关完整 Design Lab 和 Shared Core 仍待收集。native Fcitx、候选 exact HEAD CI NOT RUN。`
+NEXT_READY: `修复从起始中心打开受控损坏文档后的失败反馈和重试入口。先对照固定版文件打开失败的真实路径，保留已打开文档崩溃与未保存保护。起始中心拖入批次同步后检查 exact HEAD Static quality。`
+VALIDATION_STATUS: `aee288f 相关 Feature gate VERIFIED。正常 CMake 构建，DPR1/2 各 10/10，Shared Core 5/5，独立私有 Wayland 全屏 1/1。等同源码的完整 Design Lab 255 通过，唯一失败为原 Save As 预选，保留五条 Qt 委托警告。正式构建私有生产拖入、编辑保存并从最近记录重开 ODT，通过 XML 核验。03cb64f 原始注册续跑 36/37。当前 source 完整 CTest、native Fcitx 和候选 CI NOT RUN。`
 CI_SOURCE: `1d6877b25502e7a1ee51f4ec01c10bf49b7b42f6`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`b32810ad6690cccd6a196de1a625966f3cff0027`
+最新验证应用 source：`aee288f40f9e770b8589dc93e3d10fbe153c2ec2`
 
-最新验证记录：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-readonly-title-b32810a/verification.json`。
+最新验证记录：`.local/start-center-file-drop-draft/exact-aee288f/verification.json`。
 本地起始中心批次记录（PARTIAL）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-actions-dc7373e/checkpoint.json`。
 本地起始中心键盘验证（含负证据）：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/exact-start-mnemonic/checkpoint.json`。
 固定版缺省卡片实拍与资源哈希：`.local/word-count-live-product-lR192QOy/next-find-toolbar/next-visible-diacritics/followup-narrow-feedback/followup-desktop-sidebar-edge/followup-narrow-sidebar-menu/followup-narrow-horizontal-ruler/native-recent-fallback-owned/reference.json`。
@@ -121,7 +121,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- `aee288f` 补齐单个本地 ODT／DOCX 的起始页拖入及空历史说明。官方 `BackingWindow` 在最近文档区装配文件拖放监听器。私有生产复用同一打开入口并回到正文焦点，验证可编辑 ODT 实际保存重开。文件选择器可见、拖拽中消失、多项、非本地或无复制动作拒绝。剩余可执行工作是当前源码的相关门禁及已接受文件损坏时的真实反馈和重试入口。
+- `aee288f` 补齐单个本地 ODT／DOCX 起始页拖入及空历史说明。官方 `BackingWindow` 在最近文档区装配文件拖放监听器。私有生产复用同一打开入口并回到正文焦点，验证可编辑 ODT 实际保存重开。文件选择器可见、拖拽中消失、多项、非本地或无复制动作拒绝。在私有生产打开受控截断 ODT 时，20 秒仍等待，之后显示 `LOK helper exited (9, crash)` 并停留在没有文档的编辑壳。保留两个阶段截图；后续可执行工作是用户可理解的反馈和重试。在 Writer 编辑期间发生的 helper 故障继续走原数据恢复路径。
 - `b6156f3` 延后创建侧栏样式行菜单，`03cb64f` 将翻译恢复绑定到格式选择器的生命周期。实际从失败进程查到三个选择器的旧回调；原版空起始页同机实拍与原始 `BackingWindow` 文件接收器是下一项产品候选依据。
 - `6432031` 使起始中心的可见性由应用状态决定。私有生产在 731×510 与 390×600 验证打开与取消选择器、重开只读、新建及文件字节不变；390 px 使用已有垂直布局。Qt 计数器观察到销毁时仍有一个延迟创建，先闭合发布门禁。原版正文缩略图仍缺安全来源和加密状态依据。
 - `80fb831` 接入两个固定版 Colibre 入口。原版在 731 逻辑像素保留起始中心，Qt 在 731×510 关闭文档后退回空编辑壳。优先修复这条可见路径，保留逐项验证和已有保存选择器边界。Qt 组合测试收尾复现同一失败，仍阻止批次推送。

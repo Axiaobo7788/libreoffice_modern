@@ -3151,7 +3151,9 @@ DPR1 与 DPR2 专项、Shared Core 和私有生产走查通过。保留了首版
 
 `b6156f3` 调整侧栏样式行的菜单生命周期。右键和 Shift+F10 只有在用户需要菜单时创建它。`03cb64f` 让字号、字体和段落样式选择器的翻译刷新与实例同生共灭。原先的销毁与无效上下文警告在两档 DPR 的起始中心组合各 9/9、字体与样式各 6/6 中均未出现；私有生产的 File > New > Text Document 往返通过。失败运行与调试日志保留作为边界证据。固定版空起始页的拖入文档入口另行验证。
 
-`aee288f` 在最近文档区接收单个可读取的本地 ODT 或 DOCX，空记录时显示操作提示。固定版 [BackingWindow](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/backingwindow.cxx#L543-L555) 在该区域设置文件拖放监听器，实际空起始页也提示拖入。Qt 使用 Copy 动作并复用常规打开路径。隔离 QML 用例在 DPR1 和 DPR2 各 10/10，覆盖不合格 URL、文件消失、选择器打开、窄屏邻近路径和正文焦点。对应源码的私有 Wayland 生产候选从真实拖放源打开两种文件，实际键入、保存、关闭并从最近文档重开可写 ODT。独立 XML 核对保存结果，原只读文件保持字节一致。相关完整 Design Lab 和正常 CMake 产物的门禁仍在收集。
+`aee288f` 在最近文档区接收单个可读取的本地 ODT 或 DOCX，空记录时显示操作提示。固定版 [BackingWindow](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/backingwindow.cxx#L543-L555) 在该区域设置文件拖放监听器，实际空起始页也提示拖入。Qt 使用 Copy 动作并复用常规打开路径。隔离 QML 用例在 DPR1 和 DPR2 各 10/10，覆盖不合格 URL、文件消失、选择器打开、窄屏邻近路径和正文焦点。对应源码的私有 Wayland 生产候选从真实拖放源打开两种文件，正常 CMake 产物又完成键入、保存、关闭并从最近文档重开可写 ODT。独立 XML 核对保存结果，原只读文件保持字节一致。Shared Core 5/5，完整 Design Lab 保留既有 Save As 预选失败和 Qt 委托警告，全屏另在私有 Wayland 通过。
+
+受控截断 ODT 可通过拖入的文件类型检查，但原生打开超时后编辑壳显示 helper 退出，失去起始中心的醒目重试入口。现象已有私有生产截图，打开失败反馈与重试列为下一项。完整 Start Center 仍 PARTIAL。
 
 #### 800 px 关闭后回起始页（2026-11-21）
 
