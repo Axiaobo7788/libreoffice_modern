@@ -1382,6 +1382,9 @@ public:
       bool keepWithNextParagraph, bool orphanControl, bool widowControl,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
       quint64 expectedPreparationTicket);
+  Q_INVOKABLE bool addParagraphTabStop(
+      int positionHundredths, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
   bool paragraphIndentsAvailable() const;
   bool paragraphIndentsPending() const {
     return m_paragraphIndentState->ticket || m_paragraphIndentState->intent;
@@ -1731,6 +1734,10 @@ private:
   void exportPortable(const QUrl &url, quint64 expectedEpoch,
                       PortableExportKind kind,
                       std::optional<PdfPageSelection> pages = std::nullopt);
+  bool paragraphIndentPreparationCurrent(quint64 epoch, quint64 generation,
+                                         quint64 ticket) const;
+  bool beginParagraphIndentUpdate(const QVariantMap &target,
+                                  quint64 preparationTicket);
   friend class ::LogicHardeningTests;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;

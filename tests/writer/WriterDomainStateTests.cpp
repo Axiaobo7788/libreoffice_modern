@@ -945,6 +945,78 @@ private slots:
     QVERIFY(!values.value("widowControl").toBool());
     QCOMPARE(values.value("tabLabels").toStringList(), tabLabels);
 
+    auto tabPage = QJsonObject{
+        {"id", "ParagraphTabsPage"},
+        {"children", QJsonArray{
+            QJsonObject{{"id", "label1"}, {"type", "fixedtext"},
+                        {"text", "Position"}},
+            QJsonObject{{"id", "ED_TABPOS"}, {"type", "edit"},
+                        {"enabled", true}},
+            QJsonObject{{"id", "SP_TABPOS"}, {"type", "formattedfield"},
+                        {"min", -22.05}, {"max", 22.05}, {"text", "2.00″"}},
+            QJsonObject{
+                {"id", "LB_TABPOS"}, {"type", "treelistbox"}, {"enabled", true},
+                {"entries", QJsonArray{QJsonObject{
+                     {"row", 0}, {"text", "2.00″"},
+                     {"columns", QJsonArray{QJsonObject{{"text", "2.00″"}}}}}}}},
+            QJsonObject{{"id", "radiobuttonST_LEFTTAB_ASIAN"},
+                        {"type", "radiobutton"}, {"enabled", true},
+                        {"checked", true}},
+            QJsonObject{{"id", "radiobuttonBTN_FILLCHAR_NO"},
+                        {"type", "radiobutton"}, {"enabled", true},
+                        {"checked", true}}}}};
+    auto tabDialog = dialog;
+    auto children = dialog.value("children").toArray();
+    children.append(tabPage);
+    tabDialog.insert("children", children);
+    const auto tabValues = paragraphIndentDialogData(tabDialog, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(tabValues.value("tabStops").toMap().value("positions").toList(),
+             QVariantList{200});
+    const auto withTab = paragraphWithAddedTabStop(tabValues, 125);
+    QCOMPARE(withTab.value("tabStops").toMap().value("positions").toList(),
+             (QVariantList{125, 200}));
+    QVERIFY(paragraphWithAddedTabStop(tabValues, 200).isEmpty());
+    QVERIFY(paragraphWithAddedTabStop(tabValues, 2206).isEmpty());
+    QVERIFY(paragraphWithAddedTabStop(values, 125).isEmpty());
+    QVERIFY(paragraphIndentValuesEqual(withTab, tabValues));
+    QVERIFY(!paragraphIndentValuesEqual(withTab, tabValues, true));
+    const auto tabActions = paragraphIndentDialogActions(tabValues, withTab);
+    QCOMPARE(tabActions.size(), 2);
+    QCOMPARE(QJsonDocument::fromJson(tabActions.at(0)).object(),
+             (QJsonObject{{"id", "tabcontrol"}, {"type", "tabcontrol"},
+                          {"cmd", "selecttab"}, {"data", "5"}}));
+    QCOMPARE(QJsonDocument::fromJson(tabActions.at(1)).object(),
+             (QJsonObject{{"id", "ED_TABPOS"}, {"type", "edit"},
+                          {"cmd", "change"}, {"data", "1.25″"}}));
+    auto changedIndent = withTab;
+    changedIndent.insert("beforeText", 0.75);
+    QVERIFY(paragraphIndentDialogActions(tabValues, changedIndent).isEmpty());
+    auto metricControls = tabPage.value("children").toArray();
+    auto metricRange = metricControls.at(2).toObject();
+    metricRange.insert("max", 56.0);
+    metricRange.insert("text", "0.00 cm");
+    metricControls.replace(2, metricRange);
+    auto emptyList = metricControls.at(3).toObject();
+    emptyList.insert("entries", QJsonArray{});
+    metricControls.replace(3, emptyList);
+    auto metricPage = tabPage;
+    metricPage.insert("children", metricControls);
+    children.replace(children.size() - 1, metricPage);
+    tabDialog.insert("children", children);
+    QCOMPARE(paragraphIndentDialogData(tabDialog, &error), values);
+    QVERIFY(error.isEmpty());
+
+    auto unsupportedControls = tabPage.value("children").toArray();
+    auto fill = unsupportedControls.last().toObject();
+    fill.insert("checked", false);
+    unsupportedControls.replace(unsupportedControls.size() - 1, fill);
+    tabPage.insert("children", unsupportedControls);
+    children.replace(children.size() - 1, tabPage);
+    tabDialog.insert("children", children);
+    QCOMPARE(paragraphIndentDialogData(tabDialog, &error), values);
+    QVERIFY(error.isEmpty());
+
     auto target = values;
     target.insert("beforeText", 0.75);
     target.insert("aboveParagraph", 0.08);

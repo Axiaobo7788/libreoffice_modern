@@ -6,6 +6,9 @@
 #include <QTimer>
 #include <QtMath>
 
+#include <algorithm>
+#include <optional>
+
 namespace lm {
 namespace {
 QJsonObject findControl(const QJsonValue &value, const QString &id) {
@@ -75,6 +78,99 @@ QByteArray action(const QString &id, const QString &type,
   return QJsonDocument(QJsonObject{{"id", id}, {"type", type},
                                    {"cmd", command}, {"data", data}})
       .toJson(QJsonDocument::Compact);
+}
+
+QString tabPositionText(int hundredths) {
+  return QStringLiteral("%1\u2033").arg(hundredths / 100.0, 0, 'f', 2);
+}
+
+std::optional<int> parseTabPosition(const QString &text, int maximum) {
+  if (!text.endsWith(QChar(0x2033)) || text.size() > 9)
+    return std::nullopt;
+  bool ok = false;
+  const double value = text.chopped(1).toDouble(&ok);
+  if (!ok || !qIsFinite(value) || value < 0 || value > maximum / 100.0)
+    return std::nullopt;
+  const int hundredths = qRound(value * 100);
+  if (tabPositionText(hundredths) != text)
+    return std::nullopt;
+  return hundredths;
+}
+
+QVariantMap paragraphTabStopData(const QJsonObject &dialog) {
+  const auto page = findControl(dialog, "ParagraphTabsPage");
+  const auto label = findControl(page, "label1");
+  const auto positionLabel = label.value("text").toString();
+  const auto editor = findControl(page, "ED_TABPOS");
+  const auto range = findControl(page, "SP_TABPOS");
+  const auto stops = findControl(page, "LB_TABPOS");
+  const auto checkedRadio = [&page](const char *id) {
+    const auto value = findControl(page, QString::fromLatin1(id));
+    return value.value("type") == "radiobutton" &&
+        value.value("enabled") == true && value.value("checked") == true &&
+        value.value("visible") != false;
+  };
+  if (label.value("type") != "fixedtext" || !safeText(positionLabel) ||
+      editor.value("type") != "edit" || editor.value("enabled") != true ||
+      range.value("type") != "formattedfield" ||
+      !range.value("max").isDouble() || !range.value("min").isDouble() ||
+      range.value("min").toDouble() > 0 ||
+      stops.value("type") != "treelistbox" ||
+      stops.value("enabled") != true || !stops.value("entries").isArray() ||
+      (!checkedRadio("radiobuttonST_LEFTTAB_ASIAN") &&
+       !checkedRadio("radiobuttonBTN_TABTYPE_LEFT")) ||
+      !checkedRadio("radiobuttonBTN_FILLCHAR_NO"))
+    return {};
+  const auto limit = range.value("max").toDouble();
+  if (!qIsFinite(limit) || limit <= 0 || limit > 100)
+    return {};
+  const int maximum = qRound(limit * 100);
+  // Check the unit even when no existing stop exposes a formatted position.
+  if (maximum <= 0 || !parseTabPosition(range.value("text").toString(), maximum))
+    return {};
+  const auto entries = stops.value("entries").toArray();
+  if (entries.size() > 64)
+    return {};
+  QVariantList positions;
+  int last = 0;
+  for (const auto &entry : entries) {
+    if (!entry.isObject())
+      return {};
+    const auto row = entry.toObject();
+    const auto cells = row.value("columns").toArray();
+    const auto text = row.value("text").toString();
+    const auto position = parseTabPosition(text, maximum);
+    if (row.value("row").toInt(-1) != positions.size() || cells.size() != 1 ||
+        cells.first().toObject().value("text") != text ||
+        !position || *position <= last)
+      return {};
+    last = *position;
+    positions.append(last);
+  }
+  return {{"maximumHundredths", maximum}, {"positions", positions},
+          {"positionLabel", positionLabel}};
+}
+
+bool paragraphTabStopDataValid(const QVariantMap &data) {
+  const auto limit = data.value("maximumHundredths");
+  const auto rows = data.value("positions");
+  if (data.size() != 3 || limit.metaType().id() != QMetaType::Int ||
+      limit.toInt() <= 0 || limit.toInt() > 10000 ||
+      rows.metaType().id() != QMetaType::QVariantList ||
+      !safeText(data.value("positionLabel").toString()))
+    return false;
+  const auto positions = rows.toList();
+  if (positions.size() > 64)
+    return false;
+  int previous = 0;
+  for (const auto &position : positions) {
+    const int value = position.toInt();
+    if (position.metaType().id() != QMetaType::Int ||
+        value <= previous || value > limit.toInt())
+      return false;
+    previous = value;
+  }
+  return true;
 }
 } // namespace
 
@@ -307,6 +403,8 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   }
   result.insert("tabLabels", tabLabels);
   result.insert("unit", QStringLiteral("in"));
+  if (const auto stops = paragraphTabStopData(dialog); !stops.isEmpty())
+    result.insert("tabStops", stops);
   if (!paragraphIndentDataValid(result))
     return fail("LibreOffice returned invalid Paragraph indent values");
   if (error)
@@ -315,7 +413,11 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 }
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
-  if (data.size() != 40 || data.value("unit") != QStringLiteral("in") ||
+  const bool hasTabStops = data.contains("tabStops");
+  if (data.size() != (hasTabStops ? 41 : 40) ||
+      (hasTabStops &&
+       !paragraphTabStopDataValid(data.value("tabStops").toMap())) ||
+      data.value("unit") != QStringLiteral("in") ||
       !listValid(data.value("lineSpacings").toStringList(), 8) ||
       !listValid(data.value("alignmentLabels").toStringList(), 4) ||
       !safeText(data.value("hyphenationSectionLabel").toString()) ||
@@ -395,8 +497,10 @@ bool paragraphIndentCataloguesEqual(const QVariantMap &left,
 }
 
 bool paragraphIndentValuesEqual(const QVariantMap &left,
-                                const QVariantMap &right) {
-  if (!paragraphIndentDataValid(left) || !paragraphIndentDataValid(right))
+                                const QVariantMap &right,
+                                bool compareTabStops) {
+  if (!paragraphIndentDataValid(left) || !paragraphIndentDataValid(right) ||
+      (compareTabStops && left.value("tabStops") != right.value("tabStops")))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
                          "aboveParagraph", "belowParagraph"})
@@ -416,10 +520,54 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
       left.value("widowControl") == right.value("widowControl");
 }
 
+QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
+                                      int positionHundredths) {
+  if (!paragraphIndentDataValid(data))
+    return {};
+  auto tabStops = data.value("tabStops").toMap();
+  auto positions = tabStops.value("positions").toList();
+  if (tabStops.isEmpty() || positions.size() >= 64 ||
+      positionHundredths <= 0 ||
+      positionHundredths > tabStops.value("maximumHundredths").toInt())
+    return {};
+  const auto insertionPoint = std::lower_bound(
+      positions.begin(), positions.end(), positionHundredths,
+      [](const QVariant &position, int value) {
+        return position.toInt() < value;
+      });
+  if (insertionPoint != positions.end() &&
+      insertionPoint->toInt() == positionHundredths)
+    return {};
+  positions.insert(insertionPoint, positionHundredths);
+  tabStops.insert("positions", positions);
+  auto target = data;
+  target.insert("tabStops", tabStops);
+  return target;
+}
+
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target) {
-  if (!paragraphIndentCataloguesEqual(expected, target) ||
-      paragraphIndentValuesEqual(expected, target))
+  if (!paragraphIndentCataloguesEqual(expected, target))
+    return {};
+  const bool otherValuesEqual = paragraphIndentValuesEqual(expected, target);
+  if (expected.value("tabStops") != target.value("tabStops")) {
+    const auto before =
+        expected.value("tabStops").toMap().value("positions").toList();
+    const auto after =
+        target.value("tabStops").toMap().value("positions").toList();
+    if (!otherValuesEqual || after.size() != before.size() + 1)
+      return {};
+    const auto addition =
+        std::mismatch(before.begin(), before.end(), after.begin());
+    const int position = addition.second->toInt();
+    if (paragraphWithAddedTabStop(expected, position) != target)
+      return {};
+    // The pinned Writer FillItemSet accepts the pending position on OK.
+    // Sending New as well is a different native path.
+    return {action("tabcontrol", "tabcontrol", "selecttab", "5"),
+            action("ED_TABPOS", "edit", "change", tabPositionText(position))};
+  }
+  if (otherValuesEqual)
     return {};
   QList<QByteArray> result;
   const auto appendField = [&](const char *id, const char *key) {

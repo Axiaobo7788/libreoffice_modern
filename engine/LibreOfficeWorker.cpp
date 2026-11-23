@@ -1547,7 +1547,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                          : contractError);
       } else if (state->phase == ParagraphIndentWorkerState::Phase::Mutate &&
                  (!paragraphIndentCataloguesEqual(data, state->expected) ||
-                  !paragraphIndentValuesEqual(data, state->expected))) {
+                  !paragraphIndentValuesEqual(data, state->expected,
+                                              state->tabStopUpdate()))) {
         queueFailure(
             "The native Paragraph values changed before the dialog opened");
       } else {
@@ -11020,9 +11021,6 @@ void LibreOfficeWorker::updateParagraphIndents(
   };
   if (!intent || !contextGeneration || m_paragraphIndentState->ticket ||
       m_paragraphIndentState->intent || !paragraphIndentDataValid(expected) ||
-      !paragraphIndentDataValid(target) ||
-      !paragraphIndentCataloguesEqual(expected, target) ||
-      paragraphIndentValuesEqual(expected, target) ||
       paragraphIndentDialogActions(expected, target).isEmpty() ||
       bookmarkNavigationConflictPending()) {
     reject("Paragraph indents require current prepared values");
@@ -11130,11 +11128,13 @@ void LibreOfficeWorker::finishParagraphIndents(const QString &failure) {
       historyUnchanged;
   const bool updated = intent && failure.isEmpty() && dialogComplete &&
       state->phase == ParagraphIndentWorkerState::Phase::Readback &&
-      paragraphIndentValuesEqual(data, target) &&
+      paragraphIndentValuesEqual(data, target, state->tabStopUpdate()) &&
       undoAfter == state->undoBefore + 1 && redoAfter == 0;
   const bool unchanged = intent && failure.isEmpty() && dialogComplete &&
       state->phase == ParagraphIndentWorkerState::Phase::Readback &&
-      paragraphIndentValuesEqual(data, state->expected) && historyUnchanged &&
+      paragraphIndentValuesEqual(data, state->expected,
+                                 state->tabStopUpdate()) &&
+      historyUnchanged &&
       paragraphSnapshot() == state->paragraphBefore &&
       m_document->pClass->getA11yCaretPosition(m_document.get()) ==
           state->cursorBefore &&

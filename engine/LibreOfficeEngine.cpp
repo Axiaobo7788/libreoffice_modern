@@ -1125,7 +1125,7 @@ void LibreOfficeEngine::updateParagraphIndents(
   if (epoch != m_epoch || !intent || !contextGeneration ||
       !paragraphIndentDataValid(expected) ||
       !paragraphIndentDataValid(target) ||
-      paragraphIndentValuesEqual(expected, target) ||
+      paragraphIndentDialogActions(expected, target).isEmpty() ||
       expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
       cursor > expectedText.size() || anchor > expectedText.size()) {
     emit editUnchanged(epoch, intent,

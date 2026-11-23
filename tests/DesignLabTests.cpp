@@ -22239,18 +22239,25 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(textFlowTab);
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Text Flow"));
-    const QStringList unavailableTabs{
-        "Asian Typography", "Outline & List",
-        "Tabs", "Drop Caps", "Borders", "Area", "Transparency"};
+    auto *tabsTab = findItem("paragraphFormatTabTabs");
+    QVERIFY(tabsTab && tabsTab->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(tabsTab);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Tabs"));
+    const QStringList remainingTabs{
+        "Asian Typography", "Outline & List", "Tabs", "Drop Caps",
+        "Borders", "Area", "Transparency"};
     QQuickItem *lastTab = nullptr;
-    for (int index = 3; index <= unavailableTabs.size() + 2; ++index) {
+    for (int index = 3; index <= remainingTabs.size() + 2; ++index) {
+      if (index == 5)
+        continue;
       auto *tab = findItem("paragraphFormatTabUnavailable-" +
                            QString::number(index));
       QVERIFY(tab && !tab->isEnabled());
       auto *tabAccessible = QAccessible::queryAccessibleInterface(tab);
       QVERIFY(tabAccessible && tabAccessible->state().disabled);
       QCOMPARE(tabAccessible->text(QAccessible::Name),
-               unavailableTabs.at(index - 3));
+               remainingTabs.at(index - 3));
       lastTab = tab;
     }
     QVERIFY(lastTab);
@@ -22529,6 +22536,48 @@ private slots:
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 3, 15000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    pressRenderedButton(tabsTab);
+    auto *tabPosition = findItem("paragraphTabPosition");
+    QTRY_VERIFY(tabPosition && tabPosition->isVisible());
+    QVERIFY(tabPosition->width() <= 244.5);
+    pressRenderedButton(tabPosition);
+    QTRY_VERIFY(tabPosition->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(tabPosition);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Position"));
+    QCOMPARE(accessible->text(QAccessible::Description),
+             QString("New tab stop in inches"));
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString::fromUtf8("以英寸为单位的新制表位"));
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(accessible->text(QAccessible::Description),
+                 QString("New tab stop in inches"));
+    QVERIFY(!apply->isEnabled());
+    QTest::keyClick(window, Qt::Key_0);
+    QVERIFY(!apply->isEnabled());
+    QTest::keyClick(window, Qt::Key_Backspace);
+    QTest::keyClick(window, Qt::Key_1);
+    QTRY_VERIFY(apply->isEnabled());
+    capture("classic-paragraph-tabs-position");
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(apply->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 2, 15000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("tabStops").toMap()
+                 .value("positions").toList(), QVariantList{100});
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
     session->open(QUrl::fromLocalFile(readonly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
@@ -22537,7 +22586,7 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
-    QCOMPARE(prepared.size(), 2);
+    QCOMPARE(prepared.size(), 3);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }

@@ -2766,6 +2766,32 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmParagraphIndentDialog</name>
     <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="657"/>
+        <source>New tab stop in inches</source>
+        <translation>以英寸为单位的新制表位</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="664"/>
+        <source>Enter a new left tab stop in inches, then choose OK.</source>
+        <translation>输入新的左对齐制表位（英寸），然后选择“确定”。</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="671"/>
+        <source>Enter a position not already used, up to %1 in.</source>
+        <translation>请输入尚未使用的位置，最大为 %1 英寸。</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="680"/>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="689"/>
+        <source>Existing tab stops</source>
+        <translation>已有制表位</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmParagraphIndentDialog.qml" line="702"/>
+        <source>Apply the new tab stop separately from other paragraph changes.</source>
+        <translation>请将新制表位与其他段落修改分开应用。</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmParagraphIndentDialog.qml" line="26"/>
         <source>Paragraph</source>
         <translation>段落</translation>
@@ -6889,6 +6915,16 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="9516"/>
         <source>Paragraph values are unchanged</source>
         <translation>段落值未更改</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="10075"/>
+        <source>Paragraph tabs require the current prepared paragraph</source>
+        <translation>制表位需要当前已读取的段落。</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="10079"/>
+        <source>Enter a new tab stop within the supported range</source>
+        <translation>请在支持范围内输入新的制表位。</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="11744"/>

@@ -12201,6 +12201,102 @@ private slots:
             !session->recoveryRequired());
 #endif
   }
+  void paragraphTabStopWorkflow() {
+    open();
+    QSignalSpy prepared(session.get(),
+                       &lm::DocumentSession::paragraphIndentsPrepared);
+    QSignalSpy updated(session.get(),
+                      &lm::DocumentSession::paragraphIndentsUpdated);
+    quint64 ticket = 0;
+    QVariantList positions;
+    int limit = 0;
+    const auto prepare = [&] {
+      const auto count = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable(), 10000);
+      QVERIFY(session->requestParagraphIndents(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 15000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      ticket = prepared.last()[2].toULongLong();
+      const auto tabStops = prepared.last()[3].toMap().value("tabStops").toMap();
+      positions = tabStops.value("positions").toList();
+      limit = tabStops.value("maximumHundredths").toInt();
+      QVERIFY(ticket && limit >= 200);
+    };
+    const auto apply = [&](int position, const QVariantList &expected) {
+      const auto count = updated.size();
+      QVERIFY(session->addParagraphTabStop(
+          position, session->documentEpoch(), session->textContextGeneration(),
+          ticket));
+      QTRY_COMPARE_WITH_TIMEOUT(updated.size(), count + 1, 15000);
+      QVERIFY2(updated.last()[4].toBool(),
+               qPrintable(updated.last()[5].toString()));
+      QCOMPARE(updated.last()[2].toULongLong(), ticket);
+      QCOMPARE(updated.last()[3].toMap().value("tabStops").toMap()
+                   .value("positions").toList(), expected);
+      QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+              !session->recoveryRequired());
+    };
+    const auto saveAndVerify = [&](const QStringList &expected) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   QStringList{QStringLiteral(LM_TEST_SCRIPTS
+                                              "/verify_paragraph_tabs.py"),
+                               owned} + expected);
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    prepare();
+    QVERIFY(positions.isEmpty());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->addParagraphTabStop(0, epoch, generation, ticket));
+    QVERIFY(!session->addParagraphTabStop(limit + 1, epoch, generation, ticket));
+    QVERIFY(!session->addParagraphTabStop(125, epoch, generation, ticket + 1));
+    key(1027);
+    QTRY_VERIFY(session->textContextGeneration() != generation);
+    QVERIFY(!session->addParagraphTabStop(125, epoch, generation, ticket));
+    QVERIFY(!session->dirty() && updated.isEmpty());
+    prepare();
+    apply(125, {125});
+    saveAndVerify({"1.25"});
+
+    prepare();
+    QCOMPARE(positions, QVariantList{125});
+    QVERIFY(!session->addParagraphTabStop(
+        125, session->documentEpoch(), session->textContextGeneration(),
+        ticket));
+    QVERIFY(!session->dirty());
+    apply(200, (QVariantList{125, 200}));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QCOMPARE(positions, QVariantList{125});
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(positions, (QVariantList{125, 200}));
+    saveAndVerify({"1.25", "2"});
+
+    const auto previousTicket = ticket;
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->addParagraphTabStop(250, epoch, generation, previousTicket));
+    prepare();
+    QCOMPARE(positions, (QVariantList{125, 200}));
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+  }
   void pageColumnsWorkflow() {
     open("mixed script formatting.odt");
     auto *action = commands->get("writer.pageColumns");

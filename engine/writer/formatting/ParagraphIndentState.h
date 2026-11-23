@@ -16,7 +16,10 @@ bool paragraphIndentDataValid(const QVariantMap &data);
 bool paragraphIndentCataloguesEqual(const QVariantMap &left,
                                     const QVariantMap &right);
 bool paragraphIndentValuesEqual(const QVariantMap &left,
-                                const QVariantMap &right);
+                                const QVariantMap &right,
+                                bool compareTabStops = false);
+QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
+                                      int positionHundredths);
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target);
 
@@ -46,6 +49,9 @@ public:
   bool dialogClosed = false;
   bool finishQueued = false;
   Phase phase = Phase::None;
+  bool tabStopUpdate() const {
+    return expected.value("tabStops") != target.value("tabStops");
+  }
   QTimer *deadline = nullptr;
 };
 

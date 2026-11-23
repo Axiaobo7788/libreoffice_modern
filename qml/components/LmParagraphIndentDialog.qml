@@ -24,6 +24,15 @@ LmDialog {
     property bool orphanControl: false
     property bool widowControl: false
     property string problem: ""
+    readonly property var tabStops: data.tabStops || null
+    readonly property bool tabEditPending: tabPosition.text.length > 0
+    readonly property int tabPositionHundredths: tabPosition.acceptableInput
+        ? Math.round(Number(tabPosition.text.replace(",", ".")) * 100) : 0
+    readonly property bool tabPositionValid: tabStops !== null &&
+        tabPositionHundredths > 0 &&
+        tabPositionHundredths <= tabStops.maximumHundredths &&
+        tabStops.positions.length < 64 &&
+        !Array.from(tabStops.positions).includes(tabPositionHundredths)
     title: qsTr("Paragraph")
     focus: true
     width: Math.min(920, (parent ? parent.width : 952) - 32)
@@ -35,6 +44,7 @@ LmDialog {
         requestContextGeneration = generation
         preparationTicket = 0
         data = ({})
+        tabPosition.clear()
         problem = ""
         waiting = session.requestParagraphIndents(epoch, generation)
         if (!waiting) {
@@ -99,6 +109,13 @@ LmDialog {
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
+        if (tabEditPending) {
+            waiting = session.addParagraphTabStop(
+                        tabPositionHundredths, requestEpoch,
+                        requestContextGeneration, preparationTicket)
+            if (!waiting) problem = session.paragraphIndentsError
+            return
+        }
         waiting = session.updateParagraphIndentsAndSpacing(
                     beforeText.value / 100.0,
                     afterText.value / 100.0,
@@ -139,6 +156,7 @@ LmDialog {
         orphanControl = false
         widowControl = false
         lineSpacing.model = []
+        tabPosition.clear()
         pageTabs.currentIndex = 0
         problem = ""
         restoreFocusRequested()
@@ -243,13 +261,18 @@ LmDialog {
                                         "paragraphFormatTabAlignment" :
                                     index === 2 ?
                                         "paragraphFormatTabTextFlow" :
+                                    index === 5 ?
+                                        "paragraphFormatTabTabs" :
                                         "paragraphFormatTabUnavailable-" + index
                         width: implicitWidth
                         // AbstractButton treats '&' as a mnemonic marker.
                         // Preserve the native LibreOffice label for semantics
                         // while escaping it only for the rendered button text.
                         text: modelData.replace(/&/g, "&&")
-                        enabled: index <= 2 && !dialog.waiting
+                        enabled: !dialog.waiting &&
+                                 (index <= 2 ||
+                                  (index === 5 && dialog.tabStops !== null))
+                        KeyNavigation.tab: index === 5 ? tabPosition : null
                         Accessible.name: modelData
                     }
                 }
@@ -608,6 +631,79 @@ LmDialog {
                 onClicked: dialog.widowControl = checked
             }
         }
+        ColumnLayout {
+            id: tabsPage
+            readonly property real positionWidth: Math.min(width, 244)
+            Layout.fillWidth: true
+            visible: pageTabs.currentIndex === 5 && dialog.tabStops !== null
+            spacing: LmTheme.spacing
+            Text {
+                text: dialog.tabStops ? dialog.tabStops.positionLabel : ""
+                color: LmTheme.text
+            }
+            TextField {
+                id: tabPosition
+                objectName: "paragraphTabPosition"
+                Layout.fillWidth: true
+                Layout.maximumWidth: tabsPage.positionWidth
+                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                focusPolicy: Qt.StrongFocus
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                maximumLength: 6
+                validator: RegularExpressionValidator {
+                    regularExpression: /[0-9]{1,3}([.,][0-9]{1,2})?/
+                }
+                Accessible.name: dialog.tabStops ? dialog.tabStops.positionLabel : ""
+                Accessible.description: qsTr("New tab stop in inches")
+                KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                KeyNavigation.backtab: pageTabs.currentItem
+                onAccepted: if (applyButton.enabled) dialog.submit()
+            }
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Enter a new left tab stop in inches, then choose OK.")
+                color: LmTheme.text
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: dialog.tabEditPending && !dialog.tabPositionValid
+                text: qsTr("Enter a position not already used, up to %1 in.")
+                      .arg(dialog.tabStops
+                           ? (dialog.tabStops.maximumHundredths / 100.0).toFixed(2) : "")
+                color: LmTheme.error
+                wrapMode: Text.WordWrap
+                Accessible.name: text
+            }
+            Label {
+                visible: dialog.tabStops !== null && dialog.tabStops.positions.length > 0
+                text: qsTr("Existing tab stops")
+            }
+            ListView {
+                objectName: "paragraphTabPositions"
+                Layout.fillWidth: true
+                Layout.maximumWidth: tabsPage.positionWidth
+                Layout.preferredHeight: Math.min(contentHeight, LmTheme.controlHeight * 3)
+                clip: true
+                model: dialog.tabStops ? dialog.tabStops.positions : []
+                Accessible.name: qsTr("Existing tab stops")
+                delegate: Label {
+                    required property int modelData
+                    width: ListView.view.width
+                    text: qsTr("%1 in").arg((modelData / 100.0).toFixed(2))
+                    Accessible.name: text
+                }
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: dialog.tabEditPending && dialog.valuesChanged()
+            text: qsTr("Apply the new tab stop separately from other paragraph changes.")
+            wrapMode: Text.WordWrap
+            color: LmTheme.error
+            Accessible.name: text
+        }
         Text {
             Layout.fillWidth: true
             visible: dialog.problem !== ""
@@ -625,7 +721,9 @@ LmDialog {
                 objectName: "paragraphIndentApply"
                 text: qsTr("OK")
                 enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
-                         dialog.valuesChanged() &&
+                         (dialog.tabEditPending
+                            ? dialog.tabPositionValid && !dialog.valuesChanged()
+                            : dialog.valuesChanged()) &&
                          dialog.requestEpoch === dialog.session.documentEpoch &&
                          dialog.requestContextGeneration ===
                              dialog.session.textContextGeneration &&
@@ -634,9 +732,13 @@ LmDialog {
                 KeyNavigation.backtab: pageTabs.currentIndex === 1
                                        ? alignmentRepeater.itemAt(3)
                                        : pageTabs.currentIndex === 2
-                                         ? textFlowWidow : lineSpacing
+                                         ? textFlowWidow
+                                         : pageTabs.currentIndex === 5
+                                           ? tabPosition : lineSpacing
                 Accessible.name: qsTr("Apply paragraph formatting")
                 Accessible.description: qsTr("Apply these paragraph formatting values")
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: dialog.submit()
             }
             LmButton {
@@ -647,7 +749,9 @@ LmDialog {
                 KeyNavigation.tab: pageTabs.currentIndex === 1
                                    ? alignmentRepeater.itemAt(0)
                                    : pageTabs.currentIndex === 2
-                                     ? hyphenateAutomaticallyControl : beforeText
+                                     ? hyphenateAutomaticallyControl
+                                     : pageTabs.currentIndex === 5
+                                       ? tabPosition : beforeText
                 KeyNavigation.backtab: applyButton
                 Accessible.name: text
                 onClicked: dialog.close()

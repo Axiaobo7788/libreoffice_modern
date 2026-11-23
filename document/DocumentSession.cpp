@@ -4365,7 +4365,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasValidatedHistory = state->validatedHistoryBoundary;
             const auto previousDirtyReason = state->dirtyReason;
             const bool current = generation == m_textContextGeneration;
-            const bool exact = paragraphIndentValuesEqual(data, target);
+            const bool exact = paragraphIndentValuesEqual(
+                data, target,
+                state->preparedData.value("tabStops") != target.value("tabStops"));
             const bool accepted = updated && current && exact && error.isEmpty();
             const bool safeUnchanged = unchanged && !mutationStarted && current;
             QString problem = error;
@@ -10014,14 +10016,9 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
       !std::isfinite(belowParagraph) || lineSpacingIndex < 0 ||
       alignmentIndex < 0 || alignmentIndex >= 4 || breakTypeIndex < 0 ||
       breakTypeIndex >= 2 || breakPositionIndex < 0 ||
-      breakPositionIndex >= 2 || expectedEpoch != m_epoch ||
-      !expectedContextGeneration ||
-      expectedContextGeneration != m_textContextGeneration ||
-      !expectedPreparationTicket ||
-      expectedPreparationTicket != state->preparedTicket ||
-      expectedContextGeneration != state->preparedContextGeneration ||
-      !paragraphIndentDataValid(state->preparedData) ||
-      !paragraphIndentsAvailable())
+      breakPositionIndex >= 2 ||
+      !paragraphIndentPreparationCurrent(expectedEpoch, expectedContextGeneration,
+                                         expectedPreparationTicket))
     return reject(tr(
         "Paragraph indents requires the current prepared writable text context"));
   QVariantMap target = state->preparedData;
@@ -10050,13 +10047,48 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
     return reject(tr("Paragraph values are outside the supported range"));
   if (paragraphIndentValuesEqual(state->preparedData, target))
     return reject(tr("Paragraph values are unchanged"));
+  return beginParagraphIndentUpdate(target, expectedPreparationTicket);
+}
 
+bool DocumentSession::paragraphIndentPreparationCurrent(
+    quint64 epoch, quint64 generation, quint64 ticket) const {
+  const auto *state = m_paragraphIndentState;
+  return epoch == m_epoch && generation &&
+      generation == m_textContextGeneration && ticket &&
+      ticket == state->preparedTicket &&
+      generation == state->preparedContextGeneration &&
+      paragraphIndentDataValid(state->preparedData) &&
+      paragraphIndentsAvailable();
+}
+
+bool DocumentSession::addParagraphTabStop(
+    int positionHundredths, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  auto *state = m_paragraphIndentState;
+  const auto reject = [&](const QString &reason) {
+    state->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!paragraphIndentPreparationCurrent(expectedEpoch, expectedContextGeneration,
+                                         expectedPreparationTicket))
+    return reject(tr("Paragraph tabs require the current prepared paragraph"));
+  const auto target =
+      paragraphWithAddedTabStop(state->preparedData, positionHundredths);
+  if (target.isEmpty())
+    return reject(tr("Enter a new tab stop within the supported range"));
+  return beginParagraphIndentUpdate(target, expectedPreparationTicket);
+}
+
+bool DocumentSession::beginParagraphIndentUpdate(
+    const QVariantMap &target, quint64 preparationTicket) {
+  auto *state = m_paragraphIndentState;
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
   const auto expected = state->preparedData;
   const auto reservation = std::numeric_limits<quint64>::max();
   state->intent = reservation;
-  state->preparationTicket = expectedPreparationTicket;
+  state->preparationTicket = preparationTicket;
   state->contextGeneration = generation;
   state->targetData = target;
   state->wasDirty = m_dirty;
