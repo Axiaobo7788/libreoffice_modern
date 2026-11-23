@@ -1465,12 +1465,18 @@ private slots:
     QVERIFY(characterFormatCataloguesEqual(values, customValues));
     QVERIFY(!characterFormatValuesEqual(values, customValues));
     const auto sizeActions = characterFormatDialogActions(values, customValues);
-    QCOMPARE(sizeActions.size(), 1);
+    QCOMPARE(sizeActions.size(), 2);
+    const QJsonObject expectedFontPageAction{{"id", "tabcontrol"},
+                                            {"type", "tabcontrol"},
+                                            {"cmd", "selecttab"},
+                                            {"data", "0"}};
+    QCOMPARE(QJsonDocument::fromJson(sizeActions.first()).object(),
+             expectedFontPageAction);
     const QJsonObject expectedSizeAction{{"id", "cbWestSize"},
                                         {"type", "combobox"},
                                         {"cmd", "change"},
                                         {"data", "18.5 pt"}};
-    QCOMPARE(QJsonDocument::fromJson(sizeActions.first()).object(),
+    QCOMPARE(QJsonDocument::fromJson(sizeActions.last()).object(),
              expectedSizeAction);
     for (const auto &text : {QStringLiteral("1 pt"), QStringLiteral("1000 pt"),
                              QStringLiteral("18.5 invalid")}) {
@@ -1491,6 +1497,14 @@ private slots:
     QCOMPARE(customActions.size(), 1);
     QCOMPARE(QJsonDocument::fromJson(customActions.first()).object().value("id"),
              QJsonValue("cbWestStyle"));
+    const auto combinedActions = characterFormatDialogActions(values, customStyleTarget);
+    QCOMPARE(combinedActions.size(), 3);
+    QCOMPARE(QJsonDocument::fromJson(combinedActions.first()).object(),
+             expectedFontPageAction);
+    QCOMPARE(QJsonDocument::fromJson(combinedActions[1]).object(),
+             QJsonDocument::fromJson(customActions.first()).object());
+    QCOMPARE(QJsonDocument::fromJson(combinedActions.last()).object(),
+             expectedSizeAction);
 
     customSize.insert("selectedEntries", QJsonArray{"1"});
     customSizeChildren.replace(3, customSize);

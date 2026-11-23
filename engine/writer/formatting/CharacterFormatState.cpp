@@ -543,6 +543,16 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
       characterFormatValuesEqual(expected, target))
     return {};
   QList<QByteArray> result;
+  const bool sizeChanged = expected.value("fontSize") != target.value("fontSize");
+  const int sizeIndex = target.value("fontSizeIndex").toInt();
+  const auto size = target.value("fontSize").toString();
+  if (sizeChanged && sizeIndex < 0) {
+    if (!unlistedFontSize(size, target.value("fontSizes").toStringList()))
+      return {};
+    // The native dialog remembers its last page. Editable size changes need
+    // the Font page active before sending any of this transaction's font fields.
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "0"));
+  }
   if (expected.value("fontName") != target.value("fontName")) {
     const int index = target.value("fontNameIndex").toInt();
     if (index < 0)
@@ -559,15 +569,11 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
                              .arg(index)
                              .arg(target.value("fontStyle").toString())));
   }
-  if (expected.value("fontSize") != target.value("fontSize")) {
-    const int index = target.value("fontSizeIndex").toInt();
-    const auto size = target.value("fontSize").toString();
-    if (index >= 0) {
+  if (sizeChanged) {
+    if (sizeIndex >= 0) {
       result.append(action("cbWestSize", "combobox", "selected",
-                           QStringLiteral("%1;%2").arg(index).arg(size)));
+                           QStringLiteral("%1;%2").arg(sizeIndex).arg(size)));
     } else {
-      if (!unlistedFontSize(size, target.value("fontSizes").toStringList()))
-        return {};
       // 25.8.3.2 JSDialog executor accepts change for the editable cbWestSize.
       result.append(action("cbWestSize", "combobox", "change", size));
     }

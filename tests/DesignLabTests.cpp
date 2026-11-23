@@ -23016,7 +23016,8 @@ private slots:
     QVERIFY(commands->trigger("writer.characterDialog"));
     QTRY_VERIFY(dialog->property("opened").toBool());
     auto *fontName = findItem("characterFormatFontName");
-    QVERIFY(fontName);
+    auto *fontStyle = findItem("characterFormatFontStyle");
+    QVERIFY(fontName && fontStyle);
     // Wait for the dialog's deferred initial focus before interacting with it.
     QTRY_VERIFY(fontName->hasActiveFocus());
     auto *size = findItem("characterFormatFontSize");
@@ -23024,7 +23025,9 @@ private slots:
     auto *sizeEditor = findItem("characterFormatFontSizeEditor");
     QVERIFY(size && apply && sizeEditor);
     QTRY_COMPARE(sizeEditor->property("text").toString(), QString("12 pt"));
-    pressRenderedButton(sizeEditor);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(fontStyle->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(sizeEditor->hasActiveFocus());
     auto *accessible = QAccessible::queryAccessibleInterface(sizeEditor);
     QVERIFY(accessible && accessible->state().editable);
