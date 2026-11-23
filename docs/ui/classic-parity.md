@@ -5642,3 +5642,23 @@ Writer 格式 170/170，授权注册 36/37，唯一失败是已知 Save As 预�
 
 本切片无既有行编辑、删除、类型/前导符或与其他页同时提交，遇到不支持的原生单位和模式会关闭该页。
 完整的段落对话框与 Classic 保持 PARTIAL。
+
+## Paragraph Proportional 行距
+
+固定 Writer 25.8.3.2 的 Indents & Spacing 在选择 Proportional 时显示独立的百分比数值。
+固定版原图、137% 与 143% 的原生读回，以及 115% 读回 1.15 Lines 的结果均保留。
+[固定版模式写入逻辑](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/tabpages/paragrph.cxx#L135-L176)。
+
+`13de6f3` 在当前可写段落复用现有事务，支持原生范围内且最高 300% 的整数百分比。
+生产窗口用鼠标选择模式，Tab 进入数值，输入 137 并按 Return 确认。独立 ODT 核对
+当前段落的 `fo:line-height="137%"`，相邻段落保持。回归验证 143% 撤销/重做、
+115% 归一为原预设、只读、重开和保留现有制表位。首次窄窗测试在弹窗初始聚焦完成前
+发送鼠标操作而未打开下拉。首次整编也发现数值查询函数覆盖了 Qt 内置间距信号，已改名。再次打开时也发现延迟的初始聚焦会重置已选择的页签，已保留实际点击的页签。保留截屏和警告，验证仍用真实鼠标和键盘。记录见 `.local/paragraph-proportional-preflight/character-focus/exact/verification.json`。
+
+DPR1/DPR2 相关各 6/6，Shared Core 5/5，Writer 格式 171/171。
+授权注册两轮分别捕获第四次段落菜单未就绪和 Character 的首次 Tab 焦点回退。
+同一私有生产窗口的四次打开已通过。最小复现里，Character 从 Font 移到 Style 后，
+旧延迟初始化把焦点抢回；修正后已在生产窗用键盘从 Font 到 Style、Size，并保存读回 13.7 pt。
+新精确源码重跑全部 37 个授权注册，唯一保留失败是既有 Save As 预选。
+固定 Reviewer 尝试超时（REVIEW_PENDING），没有发送资料。完整 DPR2 和 native Fcitx 未运行。
+At least、Leading、Fixed 与 Sidebar Custom Value 保持原有边界。
