@@ -4446,16 +4446,46 @@ private slots:
                         &lm::DocumentSession::languageSelectionFinished);
     auto *popup = window->findChild<QObject *>("statusLanguagePopup");
     QVERIFY(popup && !popup->property("visible").toBool());
+    const auto verifyPopupPosition = [&] {
+      const auto positionsMatch = [&] {
+        const auto anchor = language->mapRectToItem(window->contentItem(),
+                                                   language->boundingRect());
+        const auto options = language->mapRectToItem(
+            window->contentItem(),
+            QRectF(popup->property("x").toReal(), popup->property("y").toReal(),
+                   popup->property("width").toReal(), popup->property("height").toReal()));
+        return !options.isEmpty() &&
+               options.left() <= anchor.right() && options.right() >= anchor.left() &&
+               qAbs(options.bottom() - anchor.top()) <= 1.0 &&
+               QRectF(QPointF(), QSizeF(window->size())).contains(options);
+      };
+      QTRY_VERIFY(positionsMatch());
+    };
     language->forceActiveFocus();
     QTRY_VERIFY(language->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(popup->property("visible").toBool());
+    verifyPopupPosition();
+    auto *english = findItem("statusLanguage-English-USA");
+    auto *french = findItem("statusLanguage-French-France");
+    QVERIFY(english && french && french->isVisible() && french->isEnabled());
+    QTRY_VERIFY(english->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(french->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_VERIFY(english->hasActiveFocus());
+    window->resize(800, 800);
+    QTRY_COMPARE(window->width(), 800);
+    verifyPopupPosition();
+    capture("classic-language-status-menu-anchored");
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
+    QTRY_VERIFY(language->hasActiveFocus());
+    QVERIFY(finished.isEmpty() && !session->dirty());
+    window->resize(1440, 900);
     pressRenderedButton(language);
     QTRY_VERIFY(popup && popup->property("visible").toBool());
-    auto *french = findItem("statusLanguage-French-France");
-    QVERIFY(french && french->isVisible() && french->isEnabled());
+    QTRY_VERIFY(french->isVisible() && french->isEnabled());
     pressRenderedButton(french);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
     QVERIFY2(finished.last()[4].toBool(),

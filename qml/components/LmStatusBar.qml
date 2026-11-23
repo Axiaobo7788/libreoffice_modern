@@ -572,17 +572,51 @@ Rectangle {
     Popup {
         id: languagePopup
         objectName: "statusLanguagePopup"
-        parent: Overlay.overlay
+        parent: languageStatusControl
         width: 240; padding: 8
+        y: -height
+        margins: 12
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { color: LmTheme.surface; radius: LmTheme.radius; border.color: LmTheme.border }
         onOpened: english.forceActiveFocus()
         contentItem: Column {
             spacing: 2
-            Text { text: qsTr("For Selection"); color: LmTheme.text; font.bold: true; padding: 6 }
-            LmButton { id: english; objectName: "statusLanguage-English-USA"; width: parent.width; text: "English (USA)"; checked: root.languageStatus === "English (USA);en-US"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
-            LmButton { objectName: "statusLanguage-French-France"; width: parent.width; text: "French (France)"; checked: root.languageStatus === "French (France);fr-FR"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
-            LmButton { objectName: "statusLanguage-Chinese-simplified"; width: parent.width; text: "Chinese (simplified)"; checked: root.languageStatus === "Chinese (simplified);zh-CN"; onClicked: { languagePopup.close(); root.languageRequested("Current", text) } }
+            Text {
+                text: qsTr("For Selection")
+                color: LmTheme.text; font.bold: true; padding: 6
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            LmButton {
+                id: english
+                objectName: "statusLanguage-English-USA"
+                width: parent.width
+                text: "English (USA)"
+                checked: root.languageStatus === "English (USA);en-US"
+                KeyNavigation.up: chinese
+                KeyNavigation.down: french
+                onClicked: { languagePopup.close(); root.languageRequested("Current", text) }
+            }
+            LmButton {
+                id: french
+                objectName: "statusLanguage-French-France"
+                width: parent.width
+                text: "French (France)"
+                checked: root.languageStatus === "French (France);fr-FR"
+                KeyNavigation.up: english
+                KeyNavigation.down: chinese
+                onClicked: { languagePopup.close(); root.languageRequested("Current", text) }
+            }
+            LmButton {
+                id: chinese
+                objectName: "statusLanguage-Chinese-simplified"
+                width: parent.width
+                text: "Chinese (simplified)"
+                checked: root.languageStatus === "Chinese (simplified);zh-CN"
+                KeyNavigation.up: french
+                KeyNavigation.down: english
+                onClicked: { languagePopup.close(); root.languageRequested("Current", text) }
+            }
         }
     }
     Popup {
