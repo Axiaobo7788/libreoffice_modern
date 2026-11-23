@@ -6321,6 +6321,14 @@ QVariantMap DocumentSession::verticalRulerGeometry() const {
           {QStringLiteral("margin2Mm100"), ruler.margin2Mm100},
           {QStringLiteral("unit"), ruler.unit}};
 }
+bool DocumentSession::canOpenDroppedWriterDocument(const QUrl &url) const {
+  if (!url.isLocalFile() || !url.authority().isEmpty())
+    return false;
+  const QFileInfo file(url.toLocalFile());
+  const auto suffix = file.suffix().toLower();
+  return file.isAbsolute() && file.isFile() && file.isReadable() &&
+         (suffix == QStringLiteral("odt") || suffix == QStringLiteral("docx"));
+}
 void DocumentSession::open(const QUrl &url, bool discardChanges) {
   // A storeToURL request cannot be cancelled after it reaches Core. Replacing
   // the document here would only discard its receipt while the old helper can

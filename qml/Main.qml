@@ -2107,8 +2107,10 @@ LmApplicationWindow {
                                 classicStyle: classicPresentation
                                 recentDocuments: recentDocumentsModel
                                 onOpenFileRequested: openDialog.open()
+                                fileDropEnabled: !openDialog.visible && !unsaved.visible && !root.aboutOpen
+                                    && !classicChrome.menuVisible
                                 onNewWriterRequested: root.requestNewDocument()
-                                onRecentDocumentRequested: target => root.requestOpenDocument(target)
+                                onDocumentRequested: target => root.requestOpenDocument(target)
                             }
                             onVisibleChanged: if (visible) Qt.callLater(present)
                             onLoaded: Qt.callLater(present)

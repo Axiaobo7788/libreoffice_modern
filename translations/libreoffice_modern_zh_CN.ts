@@ -3342,6 +3342,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmWriterStartPanel</name>
     <message>
+        <source>Drop an ODT or DOCX file here, or use Open File or Writer Document.</source>
+        <translation>将 ODT 或 DOCX 文件拖到这里，也可选择「打开文件」或「Writer 文本文档」。</translation>
+    </message>
+    <message>
         <source>Actions</source>
         <translatorcomment>LibreOffice libreoffice-25.8.3.2, source/zh-CN/sfx2/messages.po, startcenter|mbActions|tool_tip.</translatorcomment>
         <translation>操作</translation>

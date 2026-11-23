@@ -9,7 +9,8 @@ Item {
     property LmClassicStyle classicStyle: null
     signal openFileRequested()
     signal newWriterRequested()
-    signal recentDocumentRequested(url target)
+    required property bool fileDropEnabled
+    signal documentRequested(url target)
 
     readonly property bool compact: width < 560
     readonly property bool recentActionsOpen: actionsMenu.visible
@@ -91,10 +92,10 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             color: root.classicStyle?.field ?? LmTheme.surface
-            border.color: recentList.activeFocus
+            border.color: recentList.activeFocus || fileDropArea.containsDrag
                 ? (root.classicStyle?.controlFocus ?? LmTheme.accent)
                 : (root.classicStyle?.controlBorder ?? LmTheme.border)
-            border.width: recentList.activeFocus ? LmTheme.focusWidth : 1
+            border.width: recentList.activeFocus || fileDropArea.containsDrag ? LmTheme.focusWidth : 1
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: LmTheme.spacing
@@ -177,10 +178,46 @@ Item {
                     Accessible.role: Accessible.List
                     Accessible.name: qsTr("Recent Documents")
                     model: root.recentDocuments.entries
+                    Label {
+                        parent: recentList
+                        objectName: "startWriterEmptyHistoryHint"
+                        anchors.centerIn: parent
+                        width: Math.max(0, parent.width - 2 * LmTheme.pageMargin)
+                        visible: recentList.count === 0 && !root.recentDocuments.storageError
+                        text: qsTr("Drop an ODT or DOCX file here, or use Open File or Writer Document.")
+                        color: LmTheme.text
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                    }
+                    DropArea {
+                        id: fileDropArea
+                        parent: recentList
+                        anchors.fill: parent
+                        enabled: root.fileDropEnabled && !root.recentActionsOpen
+                        function canOpen(event) {
+                            return (event.supportedActions & Qt.CopyAction) !== 0
+                                && event.hasUrls && event.urls.length === 1
+                                && documentSession.canOpenDroppedWriterDocument(event.urls[0])
+                        }
+                        onEntered: drag => {
+                            if (canOpen(drag))
+                                drag.accept(Qt.CopyAction)
+                            else
+                                drag.accepted = false
+                        }
+                        onDropped: drop => {
+                            if (!enabled || !canOpen(drop)) {
+                                drop.accepted = false
+                                return
+                            }
+                            drop.accept(Qt.CopyAction)
+                            root.documentRequested(drop.urls[0])
+                        }
+                    }
                     function openCurrent() {
                         const entry = root.recentDocuments.entries[currentIndex]
                         if (entry?.available)
-                            root.recentDocumentRequested(entry.url)
+                            root.documentRequested(entry.url)
                     }
                     function removeEntry(url, index) {
                         if (!root.recentDocuments.removeDocument(url))
@@ -223,7 +260,7 @@ Item {
                             Accessible.selected: card.current
                             ToolTip.text: text
                             ToolTip.visible: hovered && cardName.truncated
-                            onClicked: root.recentDocumentRequested(card.modelData.url)
+                            onClicked: root.documentRequested(card.modelData.url)
                             background: Rectangle {
                                 color: recentCard.highlighted ? LmTheme.selected
                                     : cardHover.hovered ? (root.classicStyle?.controlHover ?? LmTheme.elevated)

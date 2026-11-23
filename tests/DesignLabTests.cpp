@@ -10,6 +10,9 @@
 #include <QCryptographicHash>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDropEvent>
 #include <QElapsedTimer>
 #include <QRegularExpression>
 #include <QFile>
@@ -6960,6 +6963,105 @@ private slots:
     auto *incubation = engine->incubationController();
     QVERIFY(incubation);
     QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
+  }
+  void classicStartCenterDropWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(731, 510);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    QVERIFY(recentDocuments->clear());
+    auto *picker = window->findChild<QObject *>("openDocumentDialog");
+    QVERIFY(picker);
+    const auto cleanup = qScopeGuard([&] {
+      if (picker->property("visible").toBool())
+        QMetaObject::invokeMethod(picker, "close");
+      window->requestActivate();
+      session->close(true);
+      recentDocuments->clear();
+      window->resize(1280, 800);
+    });
+
+    session->createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    auto *history = findItem("startWriterRecentList");
+    auto *hint = findItem("startWriterEmptyHistoryHint");
+    QVERIFY(history && hint && hint->isVisible());
+    QVERIFY(hint->property("text").toString().contains("Drop an ODT or DOCX"));
+    QVERIFY(!window->grabWindow().isNull());
+
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("readonly style update.odt");
+    const QString documentPath = temporary.filePath(QStringLiteral("Dragged 文档.ODT"));
+    QVERIFY(QFile::copy(fixture, documentPath));
+    const auto url = QUrl::fromLocalFile(documentPath);
+    const QString directoryPath = temporary.filePath("folder.odt");
+    QVERIFY(QDir().mkdir(directoryPath));
+    const auto point = history->mapToScene(history->boundingRect().center()).toPoint();
+    auto deliver = [&](const QList<QUrl> &urls, Qt::DropActions actions) {
+      QMimeData mime;
+      mime.setUrls(urls);
+      QDragEnterEvent enter(point, actions, &mime, Qt::LeftButton, Qt::NoModifier);
+      QCoreApplication::sendEvent(window, &enter);
+      if (!enter.isAccepted()) {
+        QDragLeaveEvent leave;
+        QCoreApplication::sendEvent(window, &leave);
+        return Qt::IgnoreAction;
+      }
+      QDropEvent event(point, actions, &mime, Qt::LeftButton, Qt::NoModifier);
+      QCoreApplication::sendEvent(window, &event);
+      return event.isAccepted() ? event.dropAction() : Qt::IgnoreAction;
+    };
+
+    const auto epoch = session->documentEpoch();
+    QVERIFY(QMetaObject::invokeMethod(picker, "open"));
+    QTRY_VERIFY(picker->property("visible").toBool());
+    QCOMPARE(deliver({url}, Qt::CopyAction), Qt::IgnoreAction);
+    QVERIFY(QMetaObject::invokeMethod(picker, "close"));
+    QTRY_VERIFY(!picker->property("visible").toBool());
+    // Offscreen QPA does not reactivate the main window after the picker closes.
+    window->requestActivate();
+    QTRY_VERIFY(window->isActive());
+    QCOMPARE(deliver({}, Qt::CopyAction), Qt::IgnoreAction);
+    QCOMPARE(deliver({url, url}, Qt::CopyAction), Qt::IgnoreAction);
+    QCOMPARE(deliver({QUrl("file://example.invalid/bogus.odt")}, Qt::CopyAction),
+             Qt::IgnoreAction);
+    QCOMPARE(deliver({QUrl::fromLocalFile(directoryPath)}, Qt::CopyAction),
+             Qt::IgnoreAction);
+    QCOMPARE(deliver({QUrl::fromLocalFile(temporary.filePath("missing.docx"))},
+                    Qt::CopyAction), Qt::IgnoreAction);
+    QCOMPARE(deliver({url}, Qt::MoveAction), Qt::IgnoreAction);
+    const auto disappearingPath = temporary.filePath("Removed during drag.odt");
+    QVERIFY(QFile::copy(fixture, disappearingPath));
+    QMimeData disappearingMime;
+    disappearingMime.setUrls({QUrl::fromLocalFile(disappearingPath)});
+    QDragEnterEvent disappearingEnter(point, Qt::CopyAction, &disappearingMime,
+                                    Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(window, &disappearingEnter);
+    QVERIFY(disappearingEnter.isAccepted());
+    QVERIFY(QFile::remove(disappearingPath));
+    QDropEvent disappeared(point, Qt::CopyAction, &disappearingMime,
+                           Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(window, &disappeared);
+    QVERIFY(!disappeared.isAccepted());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(recentDocuments->count(), 0);
+
+    capture("classic-start-center-drop-empty");
+    QCOMPARE(deliver({url}, Qt::CopyAction | Qt::MoveAction), Qt::CopyAction);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QCOMPARE(session->documentUrl(), url);
+    auto *view = findItem("documentView");
+    QVERIFY(view);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QCOMPARE(recentDocuments->count(), 1);
+    QVERIFY(!session->dirty());
+    QVERIFY(!window->property("writerStartPanelVisible").toBool());
+    QFile original(fixture), dropped(documentPath);
+    QVERIFY(original.open(QIODevice::ReadOnly) && dropped.open(QIODevice::ReadOnly));
+    QCOMPARE(dropped.readAll(), original.readAll());
+    capture("classic-start-center-drop-writer");
   }
   void classicStartModuleMenuWorkflow() {
     configure(0, 0, false, false, "en");

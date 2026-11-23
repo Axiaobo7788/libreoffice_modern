@@ -741,6 +741,7 @@ public:
   void mouse(int type, QPoint twips, int count, int buttons, int modifiers);
   bool requestPointerMenu(QPoint twips, quint64 ticket);
   void composition(int type, const QString &text);
+  Q_INVOKABLE bool canOpenDroppedWriterDocument(const QUrl &url) const;
   Q_INVOKABLE void open(const QUrl &url, bool discardChanges = false);
   Q_INVOKABLE void createWriter(bool discardChanges = false);
   Q_INVOKABLE void close(bool discardChanges = false);
