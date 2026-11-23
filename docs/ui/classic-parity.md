@@ -275,6 +275,26 @@ Shared Core 五项，授权完整注册 36/37，仅既有 Save As 预选失败�
 已有 Qt 动画驱动 warning 在原日志。完整 DPR2 和 native Fcitx 未运行。
 证据 `.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
 
+#### 正文用 Alt+C 打开 Character（2026-11-24）
+
+固定 Writer `libreoffice-25.8.3.2`（源码 `8ca8d55`）在 `Accelerators.xcu` 将 `C_MOD2`
+映射到 `FontDialog`，固定版 `XCUBasedAcceleratorConfiguration` 在无 locale override 时回退到
+`en-US`。英文和简中实际私有 Writer 均由 Alt+C 打开对话框。Qt 旧版把字符按键传到 LOK，
+没有打开对话框，同时将未保存状态标为未知；退出时正确地启动保护提示。
+
+源码 `0e04b98` 在 Classic 正文焦点内使用同一按键触发已有 Character action，Format 菜单
+显示相同键位。英文与简中实际打开、Escape 返回正文、正常退出，样本文件字节均不变。
+两档 DPR 各 12/12，检查菜单、只读、已有字符对话框内重复 Alt+C 和历史/dirty 边界。
+Shared Core 五项，授权注册 36/37，唯一失败为既有 Save As 预选，Writer 格式 169/169。
+首次注册运行中断前完成 18 项；续跑用相同源码、二进制和 runtime 补齐余下 19 项，重复
+执行的 fixture setup 已去重。
+首次测试的鼠标菜单 Escape 回焦假设和固定版简中对话框标题误判保留原记录。完整 DPR2、
+native Fcitx 和 Windows 实机未运行。证据 `.local/classic-writer-table-ux/character-shortcut-reference/exact/verification.json`。
+
+后续字号 preflight 同一可见对话框发现：固定版接受键入 13.7，Qt 逐键跳到 72 pt 预设。
+固定 native 的 `cbWestSize` 文本动作已证实单次撤销、重做、保存重开，并且仅选区 ODF
+变化。此处记录差距，Qt 实现待后续独立验收。
+
 ### Standard toolbar New document split controller（2026-10-30）
 
 source `d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e` 从固定 25.8.3.2 `Office/Common.xcu`

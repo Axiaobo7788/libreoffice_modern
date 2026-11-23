@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `39743b577225c53a69551311ff16657b74026179`
-REMAINDER_AUDIT_SOURCE: `39743b577225c53a69551311ff16657b74026179`
+CURRENT_CHECKPOINT_SOURCE: `0e04b9845e1e0e041343ad4ef186345daf0fedd1`
+REMAINDER_AUDIT_SOURCE: `0e04b9845e1e0e041343ad4ef186345daf0fedd1`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `复核已接通的 Format > Character 正式键盘工作流。固定版从原始菜单实际显示 Alt+C，且 25.8.3.2 Accelerators.xcu 把英语环境 C_MOD2 映射到 FontDialog；先比较两边真实正文中的按键、只读和模态边界，再决定增量接入。`
-VALIDATION_STATUS: `39743b5 已验证级联展开时快速点击祖先菜单、相关键盘和外部关闭；授权注册 36/37，唯一已知 Save As 预选失败，完整 DPR1 Design Lab 264 项通过，Writer 格式 169/169，相关两档 DPR 各 9/9，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `3d109d65b1155690db5bec82d60209976bbb63d4`
+NEXT_READY: `按已证实的可见字号输入缺口推进 Format > Character > Size。旧 Qt 键入 13.7 会跳到预设 72 pt；固定版可直接录入。固定 runtime 的 editable cbWestSize 已验证 13.7 pt 可应用、单次撤销／重做和重开。复用现有 Character staged apply / native readback；Qt 候选尚待实际验证。`
+VALIDATION_STATUS: `0e04b98 验证英文与简中生产 Alt+C、菜单标注、Escape 回焦、模态／只读与无历史边界。授权注册 36/37，唯一已知 Save As 预选失败，完整 DPR1 Design Lab 264 项通过，Writer 格式 169/169，相关两档 DPR 各 12/12，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `b12c31e81806c88737ba5e405bd8632d2b81fd52`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`39743b577225c53a69551311ff16657b74026179`
+最新验证应用 source：`0e04b9845e1e0e041343ad4ef186345daf0fedd1`
 
-最新验证记录：`.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/character-shortcut-reference/exact/verification.json`。
+级联菜单鼠标验收：`.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
 选择模式选中标记验收：`.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
 选择模式键盘、遮挡和字符对话框重开：`.local/classic-writer-table-ux/selection-mode-tooltip/exact/verification.json`。
 前一 Writer 工具栏焦点保存验证：`.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
@@ -148,7 +149,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 同一个八页 ODT：选择模式菜单的提示遮挡从 75×27 降为 0，按 Esc 后悬停提示仍正常出现。真实拖窄至 795 px 会关闭失去锚点的菜单并将焦点还给正文。固定版和 Qt 的 Alt+Shift+F8、Ctrl+Shift+F8 均可在块选择与标准选择间切换，正文和文件字节不变。
 - 固定版状态菜单的单选圆点随当前模式保留。Qt 私有生产窗已验证焦点移到 Extending 时，圆点仍在 Block，无障碍选中/焦点与源文件字节不变。深色、只读和两档 DPR 的相关路径通过。
 - Format > Text 子菜单展开时，Qt 旧版从 0 到 75 ms 的四档祖先点击都会关闭菜单且无对话框。固定版三档全开。Qt 现按祖先可见范围判断外部关闭，六档都能打开 Character；正文 ODT 字节不变。深层子菜单、Escape 和真实外部点击回归保留。
-- 下一处先看可见的 FontDialog 快捷键。真实固定版 Format 菜单显示 Alt+C；对照现有 Qt 正文、只读和模态的实际按键表现。
+- 英文和简中固定版与 Qt 已在私有生产窗口用 Alt+C 打开 Character。旧 Qt 未打开且将未保存状态标为未知；现从正文进入已有 typed dialog，Esc 后焦点恢复、样本字节不变，正常退出不提示。
+- 下一处推进 Character 真实字号输入。固定和 Qt 的同条件截图中，键入 13.7 分别显示 13.7 与 72 pt。13.7 pt 已由固定 native dialog 验证单次撤销和重开。现有保存选择器、高级表格原生历史、Sidebar 直接值等边界仍保留。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
