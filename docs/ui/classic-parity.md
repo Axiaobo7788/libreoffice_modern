@@ -245,6 +245,19 @@ opened 信号激活标签，旧延迟回调重置到「字体」，焦点断言�
 保留原版首轮观察启动时机、离屏提示探测、菜单关闭后失焦及字符重开负证据。完整 DPR2 和 native Fcitx
 未运行。完整日志也保留既有间歇性 Qt `DelegateModel::cancel` 警告。证据 `.local/classic-writer-table-ux/selection-mode-tooltip/exact/verification.json`。
 
+#### 选择模式已选标记与焦点（2026-11-23）
+
+固定 Writer 的 [Selection Mode UI](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/uiconfig/ui/selectionmenu.ui)
+为四个选项声明单选项。原版运行中按方向键移走高亮时，Block 圆点仍存在。Qt 原版具有正确的
+native checked 和 Accessible 状态，实拍只有选项着色，缺少独立标记。source `c37ab9b` 绘制四个
+单选圈，实心标记只跟随原生已选模式，文字按左侧排列。Qt 当前实际画面中，Block 中心 5×5 区域
+由 0 个深色像素变为 21 个，移动到 Extending 后仍为 21，焦点行中心无实心标记。该测量比较的是
+同一 Qt 场景，固定版截图用于核对单选语义和结构。受控 ODT 字节不变。
+
+DPR1/2 各 6/6，包含浅色、深色、只读和现有键盘交互。Shared Core 五项，完整授权注册 36/37，
+仅既有 Save As 预选失败，Writer 格式 169/169。完整 DPR2 和 native Fcitx 未运行。
+证据 `.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
+
 ### Standard toolbar New document split controller（2026-10-30）
 
 source `d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e` 从固定 25.8.3.2 `Office/Common.xcu`
