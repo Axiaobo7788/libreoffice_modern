@@ -127,7 +127,7 @@ private:
   void postMouse(QMouseEvent *, int type, int count = 1);
   void postKey(QKeyEvent *, int type);
   void updateCaret();
-  void revealDocumentRectangle(QRectF rectangle);
+  void revealDocumentRectangle(QRectF rectangle, bool pageLayoutCaret = false);
   void updateSelectionHandles();
   void updateGraphicHandles();
   void cancelGraphicDrag();

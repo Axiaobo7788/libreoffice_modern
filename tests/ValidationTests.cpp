@@ -2068,6 +2068,32 @@ private slots:
 
     session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    window->resize(800, 600);
+    QTRY_COMPARE(window->width(), 800);
+    view->setZoom(1.0);
+    QTRY_VERIFY(session->viewLayoutAvailable());
+    auto *singleStatus = renderedItem("statusViewLayout-single");
+    auto *bookStatus = renderedItem("statusViewLayout-book");
+    QVERIFY(singleStatus && bookStatus);
+    QTRY_VERIFY(singleStatus->isVisible() && singleStatus->isEnabled());
+    clickItem(singleStatus);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("single"), 15000);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(session->caret().height() > 0);
+    clickItem(bookStatus);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("book"), 15000);
+    QTRY_VERIFY(view->scrollX() > 0);
+    QTRY_VERIFY(view->documentRectToItem(session->caret()).right() <=
+                view->width() * 0.70 + 1.0);
+    QCOMPARE(view->zoom(), 1.0);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+    screenshot("classic-narrow-book-view-caret-context");
+    const auto manualScroll = view->scrollX() - 40;
+    view->setScrollX(manualScroll);
+    QVERIFY(!window->grabWindow().isNull());
+    QCOMPARE(view->scrollX(), manualScroll);
+    window->resize(1280, 820);
     metrics["classicPageLayoutMenuVerified"] = true;
   }
   void classicWholePageZoomWorkflow() {

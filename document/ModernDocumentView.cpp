@@ -295,23 +295,35 @@ QRectF ModernDocumentView::documentRectToItem(QRectF r) const {
   return QRectF(documentToItem(r.topLeft()), r.size() * m_zoom / 15.0);
 }
 void ModernDocumentView::revealCaret() {
-  revealDocumentRectangle(m_session ? m_session->caret() : QRectF());
+  if (!m_session)
+    return;
+  const bool pageLayoutCaret =
+      m_session->viewLayoutPending() ||
+      m_session->viewLayoutMode() == QStringLiteral("book");
+  revealDocumentRectangle(m_session->caret(), pageLayoutCaret);
 }
-void ModernDocumentView::revealDocumentRectangle(QRectF rectangle) {
+void ModernDocumentView::revealDocumentRectangle(QRectF rectangle,
+                                                 bool pageLayoutCaret) {
   const qreal margin = 16;
   auto r = documentRectToItem(rectangle);
   if (r.height() <= 0)
     return;
-  r.setWidth(qMax(1.5, r.width()));
   if (r.top() < margin)
     setScrollY(m_scrollY + r.top() - margin);
   else if (r.bottom() > height() - margin)
     setScrollY(m_scrollY + r.bottom() - height() + margin);
   r = documentRectToItem(rectangle);
-  if (r.left() < margin)
-    setScrollX(m_scrollX + r.left() - margin);
-  else if (r.right() > width() - margin)
-    setScrollX(m_scrollX + r.right() - width() + margin);
+  // Writer's viewport CalcPt/GetXScroll leaves 30% of the visible width
+  // ahead of a caret that moved beyond the view. In Book mode that context
+  // keeps text at the start of a right-hand page visible after rearrangement.
+  if (pageLayoutCaret)
+    r.setWidth(qMax(1.5, r.width()));
+  const qreal horizontalMargin = pageLayoutCaret ? width() * 0.30 : margin;
+  const qreal horizontalEdge = pageLayoutCaret ? 0.0 : margin;
+  if (r.left() < horizontalEdge)
+    setScrollX(m_scrollX + r.left() - horizontalMargin);
+  else if (r.right() > width() - horizontalEdge)
+    setScrollX(m_scrollX + r.right() - width() + horizontalMargin);
 }
 bool ModernDocumentView::selectionHandlesVisible() const {
   return m_touchSelection && !m_selections.isEmpty() &&
