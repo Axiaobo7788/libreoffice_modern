@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `a02d624d49db3880e95e42ea83b9ade0f05d8277`
-REMAINDER_AUDIT_SOURCE: `a02d624d49db3880e95e42ea83b9ade0f05d8277`
+CURRENT_CHECKPOINT_SOURCE: `3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
+REMAINDER_AUDIT_SOURCE: `3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `复现并修正 Classic 退出语言菜单后状态栏持焦点时的 Ctrl+S。固定版普通编辑后关闭菜单仍可保存，Qt 保持 dirty 与原文件字节；工具栏 Save 可正常落盘。用同一受控 ODT 比对，沿用既有保存命令，验证单次分发、正文与只读不回归。`
-VALIDATION_STATUS: `a02d624 状态栏“不检查拼写”在真实可写选区 VERIFIED。完整授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 专项 8/8、8/8，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `483984d12062ae84a8d5d9c1f832c1b0cd65936e`
+NEXT_READY: `用同一受控 ODT 对照固定版与 Qt 在 F6 移到 Standard/Formatting 工具栏后 Ctrl+S 的实际保存。只在证实缺口的可见焦点区域接入现有命令，验证单次分发、模态边界及只读字节不变。`
+VALIDATION_STATUS: `3bee1ea 状态栏 Ctrl+S 与选择模式菜单 VERIFIED；完整授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 专项各 8/8，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `826c1ab822177d495cbe69107dd3e641ff689f5a`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`a02d624d49db3880e95e42ea83b9ade0f05d8277`
+最新验证应用 source：`3bee1ea92c33e18d0b89042ac48dfda6502e3b24`
 
-最新验证记录：`.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
+仅选区不检查拼写：`.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
 800 px 书本视图：`.local/classic-writer-table-ux/book-layout-matched/verification.json`。
 状态栏语言菜单：`.local/classic-writer-table-ux/status-language/verification.json`。
 800 px 页视图：`.local/classic-writer-table-ux/status-view-layout/verification.json`。
@@ -134,10 +135,9 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- 窄窗真实工作流已覆盖表格内查找替换、保存与 PDF、表格工具栏和单元格状态、三种页视图。书本视图在 100% 修复后可见页面约 298 px，固定版约 289 px。
-- 固定版状态栏“不检查拼写”已经通过正式 Qt 菜单验证键盘、鼠标与原生选区，重开后选中单词不再标红，邻词仍有拼写提示。光标态、整段、整篇与重置默认语言未闭合。
-- 已实测固定版关闭语言菜单后 Ctrl+S 写盘。Qt 同一步焦点在状态触发项，原文件不变，文档仍标为修改，工具栏 Save 正常。继续在同一受控文档复现并验证绑定，保留只读和既有保存保护。选择模式菜单离触发项较远也有实图与固定版点击矩形依据，排在保存之后。
-- Save As/PDF 选择器预填、Print/Preview 原生契约与部分动作撤销安全仍有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
+- 私有生产确认窄窗表格查找替换、保存、PDF 与页视图。状态栏语言菜单退出时焦点仍在触发项，Ctrl+S 现沿既有命令写盘。选择模式菜单回到触发项上方，方向键及 Enter 操作均实测，切换不写 ODT。
+- 状态栏“不检查拼写”的有界选区完成。固定版的 Reset to Default Language 可移除选区直接语言属性并保留加粗，但对已经继承默认语言的选区也变脏并增加撤销记录。未取得可信的直接语言身份／no-op 回执前保持 PARKED。
+- 状态栏之外的 Ctrl+S 仍需按用户 F6 步骤核查。Save As/PDF 选择器预填、Print/Preview 原生契约和部分 Writer 动作的撤销边界仍各有恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
 
@@ -548,6 +548,7 @@ checkpoint 覆盖或重跑。
 | --- | --- | --- |
 | PARKED | Format > Image > Save Image | 私有原版验证了原图 JPEG/PNG、后缀、只读、取消和拒绝覆盖；现有 typed selected PNG 只有图像像素，缺少绑定同一选中图像的导出锁、原始编码及变换契约；旧 raw SaveGraphic teardown SIGSEGV 保留。契约可核验后恢复，见 `.local/save-image-recheck-kaD7Pr/verification.json` |
 | PARKED | Styles > Numbering 123 List Style | 固定版应用样式出现两个 native history 项，无可信 radio state；可精确确认首用 Undo/Redo 分组与当前样式后恢复，见 `.local/classic-numbered-style-nyt4mL/verification.json` |
+| PARKED | 状态栏 Reset to Default Language | 固定版 `Current_RESET_LANGUAGES` 可清除直接 `zxx-none` 并保留所选加粗，撤销、重做及重开成立。但受控已经继承默认语言的选区仍会变脏并增加撤销记录。首个只读造样加载失败。取得直接语言状态或原生 no-op 证据并复核只读后恢复。见 `.local/classic-writer-table-ux/reset-language-preflight/verification.json` |
 | PARKED | Edit > Hyperlink | Native modeless 对话框可核验 URL、文字、确认和关闭及一条历史。即使 Apply 后未保存就 Undo，独立 ODF 仍丢失原链接。得到一次可靠 Undo 恢复原 URL 的路径并覆盖 readonly 后恢复。证据 `.local/classic-edit-hyperlink-6uiKOJ/verification.json` |
 | PARKED | Tools > Footnote/Endnote Settings | 固定版取消无修改，脚注前缀保存可核验。一次 OK 增加两条历史，第一次 Undo 未恢复原前缀。获得单一可靠可撤销操作或已有安全分组契约后恢复。证据 `.local/classic-footnote-settings-Nkw6vQ/verification.json` |
 | PARKED | Format > Comments 样式单项 | 原生 Format All 会复制首条批注的其余字体属性，混合字号和斜体被归一；一次 Undo 可以恢复混合原值。显式支持完整格式范围或能权威核验不应变化的各条批注格式后恢复。证据 `.local/classic-comment-format-Rr8gBo/verification.json` |

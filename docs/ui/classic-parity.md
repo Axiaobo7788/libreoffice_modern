@@ -208,6 +208,21 @@ dispatch, focus restoration, Accessible radio/check state, runtime zh_CN and nar
 covered. Shared Core Smoke is **11/11 PASS**. Insert/Overwrite and digital-signature slots remain
 incomplete; this slice does not make the whole status bar or Classic baseline complete.
 
+#### 状态栏键盘保存和选择模式菜单（2026-11-23）
+
+关闭语言菜单后，固定 Writer 以 Ctrl+S 写盘。Qt 原界面在语言触发项持有焦点时保留 dirty，
+需要使用工具栏保存。产品 source `0256e5f` 在 Classic 状态栏复用现有 Save 命令。
+同一八页 ODT 的私有生产复测验证按键后第一段增量写盘；QML 回归检验只分发一次、
+正文回焦、关闭重开与只读字节不变。
+
+固定版 [Selection Mode 控制器](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/svx/source/stbctrls/selctrl.cxx#L133-L152)
+把四个选项锚在点击位置。Qt 1200 逻辑像素私有生产对照中，状态触发项都在 `[503,746]`，
+第一项从 `[311,258]` 移至 `[511,618]`。source `89bbe1d` 贴回状态项，Down 移到下一项，
+Enter/Return 能实际切换原生模式且源文件字节不变。readonly 与 Edit 菜单入口有实测回归。
+最终 exact source `3bee1ea` 两档 DPR 各 8/8、Shared Core 五项通过，
+授权注册 36/37，仅已知 Save As 预选失败。保留夹具焦点及首次测试坐标构建失败。
+证据 `.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
+
 ### Standard toolbar New document split controller（2026-10-30）
 
 source `d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e` 从固定 25.8.3.2 `Office/Common.xcu`
