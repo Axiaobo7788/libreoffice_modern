@@ -4303,12 +4303,17 @@ private slots:
     auto *adding = findItem("statusSelectionModeAdding");
     auto *block = findItem("statusSelectionModeBlock");
     QVERIFY(standard && extending && adding && block);
+    const auto radioMark = [](QQuickItem *item) {
+      return item->findChild<QQuickItem *>("selectionModeRadioMark");
+    };
     for (auto *choice : {standard, extending, adding, block}) {
       QVERIFY(choice->isVisible() && choice->isEnabled());
       auto *accessible = QAccessible::queryAccessibleInterface(choice);
       QVERIFY(accessible);
       QCOMPARE(accessible->role(), QAccessible::RadioButton);
       QVERIFY(accessible->state().checkable);
+      QVERIFY(radioMark(choice));
+      QCOMPARE(radioMark(choice)->isVisible(), accessible->state().checked);
     }
     QVERIFY(QAccessible::queryAccessibleInterface(standard)->state().checked);
     QVERIFY(!QAccessible::queryAccessibleInterface(block)->state().checked);
@@ -4342,6 +4347,8 @@ private slots:
     QTRY_VERIFY(popup->property("visible").toBool());
     standard = findItem("statusSelectionModeStandard");
     QVERIFY(standard && standard->hasActiveFocus());
+    QVERIFY(radioMark(block)->isVisible() && !radioMark(standard)->isVisible());
+    capture("classic-selection-mode-radio-focus");
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 0, 15000);
     QTRY_VERIFY(document->hasActiveFocus());
@@ -4352,6 +4359,7 @@ private slots:
     QTRY_VERIFY(standard->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Down);
     QTRY_VERIFY(extending->hasActiveFocus());
+    QVERIFY(radioMark(standard)->isVisible() && !radioMark(extending)->isVisible());
     QTest::keyClick(window, Qt::Key_Up);
     QTRY_VERIFY(standard->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Down);
@@ -4487,8 +4495,11 @@ private slots:
     selectWithShortcut(altBlock, 3);
     selectWithShortcut(controlBlock, 0);
 
+    configure(0, 1, true, false, "en");
     pressRenderedButton(control);
     QTRY_VERIFY(popup->property("visible").toBool());
+    QTRY_VERIFY(radioMark(standard)->isVisible() && !radioMark(block)->isVisible());
+    capture("classic-selection-mode-radio-dark");
     window->resize(800, 800);
     QTRY_VERIFY(!control->isVisible() && !popup->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());

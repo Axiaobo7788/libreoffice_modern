@@ -37,6 +37,52 @@ Rectangle {
             elide: Text.ElideRight
         }
     }
+    component SelectionModeChoice: LmButton {
+        id: choice
+        required property int mode
+        width: parent.width
+        flatWhenIdle: true
+        text: root.selectionModeLabel(mode)
+        checked: root.selectionMode === mode
+        Accessible.role: Accessible.RadioButton
+        Accessible.checked: checked
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
+        onClicked: root.chooseSelectionMode(mode)
+        contentItem: RowLayout {
+            readonly property bool truncated: label.truncated
+            spacing: LmTheme.spacing
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 13
+                Layout.preferredHeight: 13
+                radius: width / 2
+                color: "transparent"
+                border.width: 1
+                border.color: LmTheme.muted
+                Accessible.ignored: true
+                Rectangle {
+                    objectName: "selectionModeRadioMark"
+                    anchors.centerIn: parent
+                    width: 5
+                    height: 5
+                    radius: width / 2
+                    visible: choice.checked
+                    color: LmTheme.text
+                    Accessible.ignored: true
+                }
+            }
+            Text {
+                id: label
+                Layout.fillWidth: true
+                text: choice.text
+                color: LmTheme.text
+                font: choice.labelFont
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+        }
+    }
     property string status: ""
     property string pageDetail: ""
     property bool pageNavigationEnabled: false
@@ -661,65 +707,33 @@ Rectangle {
         contentItem: Column {
             id: selectionModeChoices
             spacing: 0
-            LmButton {
+            SelectionModeChoice {
                 id: standardSelection
                 objectName: "statusSelectionModeStandard"
-                width: parent.width
-                flatWhenIdle: true
-                text: root.selectionModeLabel(0)
-                checked: root.selectionMode === 0
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: checked
+                mode: 0
                 KeyNavigation.up: blockSelection
                 KeyNavigation.down: extendingSelection
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                onClicked: root.chooseSelectionMode(0)
             }
-            LmButton {
+            SelectionModeChoice {
                 id: extendingSelection
                 objectName: "statusSelectionModeExtending"
-                width: parent.width
-                flatWhenIdle: true
-                text: root.selectionModeLabel(1)
-                checked: root.selectionMode === 1
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: checked
+                mode: 1
                 KeyNavigation.up: standardSelection
                 KeyNavigation.down: addingSelection
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                onClicked: root.chooseSelectionMode(1)
             }
-            LmButton {
+            SelectionModeChoice {
                 id: addingSelection
                 objectName: "statusSelectionModeAdding"
-                width: parent.width
-                flatWhenIdle: true
-                text: root.selectionModeLabel(2)
-                checked: root.selectionMode === 2
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: checked
+                mode: 2
                 KeyNavigation.up: extendingSelection
                 KeyNavigation.down: blockSelection
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                onClicked: root.chooseSelectionMode(2)
             }
-            LmButton {
+            SelectionModeChoice {
                 id: blockSelection
                 objectName: "statusSelectionModeBlock"
-                width: parent.width
-                flatWhenIdle: true
-                text: root.selectionModeLabel(3)
-                checked: root.selectionMode === 3
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: checked
+                mode: 3
                 KeyNavigation.up: addingSelection
                 KeyNavigation.down: standardSelection
-                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
-                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
-                onClicked: root.chooseSelectionMode(3)
             }
         }
     }
