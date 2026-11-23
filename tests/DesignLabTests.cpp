@@ -20358,6 +20358,9 @@ private slots:
     QVERIFY(unavailable->isVisible() && !unavailable->isEnabled());
     auto *unavailableAccessible = QAccessible::queryAccessibleInterface(unavailable);
     QVERIFY(unavailableAccessible && unavailableAccessible->state().disabled);
+    auto *caption = findItem("classic-menu-label-.uno:SpacePara115");
+    QVERIFY(caption && caption->property("truncated").isValid());
+    QTRY_VERIFY(!caption->property("truncated").toBool());
     const auto x = menu->property("x").toReal();
     const auto width = menu->property("width").toReal();
     const auto anchorCenter = anchor->mapToScene(QPointF(anchor->width() / 2, 0)).x();

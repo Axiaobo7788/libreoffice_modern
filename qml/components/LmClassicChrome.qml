@@ -2342,15 +2342,25 @@ Rectangle {
         readonly property bool menuHeaderVisible: !toolbarPresentation
             && (!root.documentContextMenu || root.ancestors.length > 0)
             && !root.currentMenuIsDesktopMenubarRoot
+        TextMetrics {
+            id: sidebarSpacingCaption
+            font.pixelSize: LmTheme.bodySize
+            text: root.currentMenuIsSidebarLineSpacing
+                ? root.currentItems.find(item => item.uno === ".uno:SpacePara115")?.label || ""
+                : ""
+        }
         // The official long labels plus their shortcut column do not fit in
         // the old 280 px document-context width once the state/arrow columns
         // are represented faithfully. Keep toolbar overflow compact, while
         // giving the production text context menu the same readable scale as
         // Writer's roughly 315 px Classic menu reference.
-        width: Math.min(root.currentMenuIsSidebarLineSpacing ? 180
-                                            : toolbarPresentation ? 280
-                                            : root.documentContextMenu ? 310 : 370,
-                        parent.width - 24)
+        // The Sidebar preset caption needs room for the standard indicator,
+        // arrow column and popup padding as well as the current font width.
+        width: Math.min(
+            root.currentMenuIsSidebarLineSpacing
+                ? Math.max(180, Math.ceil(sidebarSpacingCaption.advanceWidth) + 68)
+                : toolbarPresentation ? 280 : root.documentContextMenu ? 310 : 370,
+            parent.width - 24)
         height: Math.min(toolbarPresentation
                          ? (toolbarOverflowPresentation
                             ? Math.min(root.toolbarOverflowMenuHeight(root.currentItems),
