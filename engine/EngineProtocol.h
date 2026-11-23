@@ -201,6 +201,10 @@ enum class Message : quint16 {
   ImageCutResult,
   CloseLiveWordCount,
   WordCountLiveResult,
+  RequestTableLayout,
+  TableLayoutResult,
+  UpdateTableLayout,
+  TableLayoutUpdateResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

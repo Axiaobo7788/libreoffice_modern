@@ -19,6 +19,9 @@ class QProcess;
 class QTemporaryDir;
 class QTemporaryFile;
 namespace lm {
+struct TableLayoutCellContext;
+struct TableLayoutSnapshot;
+enum class TableHorizontalAlignment;
 bool tableToTextResultPayloadValid(const QVariantMap &payload);
 bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool textToTableResultPayloadValid(const QVariantMap &payload);
@@ -52,6 +55,12 @@ public:
              quint64 revision);
   void cancelPaint(quint64 ticket);
   void command(const QString &uno, const QByteArray &args, quint64 intent = 0);
+  void requestTableLayout(const TableLayoutCellContext &cell, quint64 epoch,
+                          quint64 ticket);
+  void updateTableLayout(const TableLayoutCellContext &cell,
+                         const TableLayoutSnapshot &expected,
+                         TableHorizontalAlignment alignment, int widthHundredths,
+                         quint64 epoch, quint64 intent);
   void requestPageColumns(const QString &expectedText, int cursor, int anchor,
                           quint64 contextGeneration, quint64 epoch,
                           quint64 ticket);
@@ -413,6 +422,12 @@ signals:
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
+  void tableLayoutResult(quint64 epoch, quint64 ticket, quint64 generation,
+                         QVariantMap data, bool success,
+                         bool mutationObserved, QString error);
+  void tableLayoutUpdateResult(quint64 epoch, quint64 intent, quint64 generation,
+                               QVariantMap data, bool updated, bool unchanged,
+                               bool mutationStarted, QString error);
   void pageColumnsResult(quint64 epoch, quint64 ticket,
                          quint64 contextGeneration, QVariantMap data,
                          bool success, bool mutationObserved, QString error);

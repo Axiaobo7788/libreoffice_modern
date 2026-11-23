@@ -1,4 +1,6 @@
 #include "LibreOfficeEngine.h"
+#include "writer/formatting/TableLayoutCellContext.h"
+#include "writer/formatting/TableLayoutState.h"
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
 #include "BookmarkActions.h"
@@ -1139,6 +1141,33 @@ void LibreOfficeEngine::updateParagraphIndents(
        {{"expected", expected}, {"target", target},
         {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::requestTableLayout(
+    const TableLayoutCellContext &cell, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket) {
+    emit tableLayoutResult(epoch, ticket, cell.generation, {}, false, false,
+                           tr("The current table cell has changed"));
+    return;
+  }
+  send(Message::RequestTableLayout, {{"cell", cell.payload()},
+                                     {"ticket", QVariant::fromValue(ticket)}});
+}
+void LibreOfficeEngine::updateTableLayout(
+    const TableLayoutCellContext &cell, const TableLayoutSnapshot &expected,
+    TableHorizontalAlignment alignment, int widthHundredths,
+    quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !intent ||
+      tableLayoutActions(expected, alignment, widthHundredths).isEmpty()) {
+    emit tableLayoutUpdateResult(
+        epoch, intent, cell.generation, {}, false, true, false,
+        tr("Table layout needs current writable table values"));
+    return;
+  }
+  send(Message::UpdateTableLayout,
+       {{"cell", cell.payload()}, {"expected", expected.payload()},
+        {"alignment", static_cast<int>(alignment)},
+        {"widthHundredths", widthHundredths},
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::requestPageColumns(
@@ -2629,6 +2658,32 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("updated").toBool(), p.value("unchanged").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
     break;
+  case Message::TableLayoutResult: {
+    const auto ticket = p.value("ticket").toULongLong();
+    const auto generation = p.value("generation").toULongLong();
+    if (!tableLayoutReplyValid(p, false)) {
+      emit tableLayoutResult(epoch, ticket, generation, {}, false, true,
+                             tr("Malformed Table Properties result"));
+      break;
+    }
+    emit tableLayoutResult(epoch, ticket, generation, p.value("data").toMap(),
+        p.value("success").toBool(), p.value("mutationObserved").toBool(),
+        p.value("error").toString());
+    break;
+  }
+  case Message::TableLayoutUpdateResult: {
+    const auto intent = p.value("intent").toULongLong();
+    const auto generation = p.value("generation").toULongLong();
+    if (!tableLayoutReplyValid(p, true)) {
+      emit tableLayoutUpdateResult(epoch, intent, generation, {}, false, false,
+          true, tr("Malformed Table Properties update; unsaved state remains protected"));
+      break;
+    }
+    emit tableLayoutUpdateResult(epoch, intent, generation, p.value("data").toMap(),
+        p.value("updated").toBool(), p.value("unchanged").toBool(),
+        p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  }
   case Message::PageColumnsResult:
     if (!pageColumnsResultPayloadValid(p)) {
       emit pageColumnsResult(

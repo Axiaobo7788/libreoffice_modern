@@ -1,4 +1,6 @@
 #include "EngineProtocol.h"
+#include "writer/formatting/TableLayoutCellContext.h"
+#include "writer/formatting/TableLayoutState.h"
 #include "LibreOfficeWorker.h"
 #include <QCoreApplication>
 #include <QLocalSocket>
@@ -437,6 +439,29 @@ int main(int argc, char **argv) {
                 {"data", data}, {"updated", updated},
                 {"unchanged", unchanged},
                 {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableLayoutResult, &app,
+        [&](quint64 epoch, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, bool mutationObserved,
+            const QString &error) {
+          send(lm::Message::TableLayoutResult, epoch,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success},
+                {"mutationObserved", mutationObserved}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableLayoutUpdateResult, &app,
+        [&](quint64 epoch, quint64 intent, quint64 generation,
+            const QVariantMap &data, bool updated, bool unchanged,
+            bool mutationStarted, const QString &error) {
+          send(lm::Message::TableLayoutUpdateResult, epoch,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"updated", updated},
+                {"unchanged", unchanged}, {"mutationStarted", mutationStarted},
+                {"error", error}});
         });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::pageColumnsResult, &app,
@@ -1327,6 +1352,30 @@ int main(int argc, char **argv) {
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;
+              case Message::RequestTableLayout: {
+                const auto cell = lm::TableLayoutCellContext::fromPayload(
+                    data.value("cell").toMap());
+                const auto ticket = data.value("ticket");
+                if (cell && ticket.metaType().id() == QMetaType::ULongLong)
+                  worker->requestTableLayout(*cell, e, ticket.toULongLong());
+                break;
+              }
+              case Message::UpdateTableLayout: {
+                const auto cell = lm::TableLayoutCellContext::fromPayload(
+                    data.value("cell").toMap());
+                const auto snapshot = lm::TableLayoutSnapshot::fromPayload(
+                    data.value("expected").toMap());
+                const auto intent = data.value("intent");
+                const auto alignment = data.value("alignment");
+                const auto width = data.value("widthHundredths");
+                if (cell && snapshot && intent.metaType().id() == QMetaType::ULongLong &&
+                    alignment.metaType().id() == QMetaType::Int &&
+                    width.metaType().id() == QMetaType::Int)
+                  worker->updateTableLayout(*cell, *snapshot,
+                      static_cast<lm::TableHorizontalAlignment>(alignment.toInt()),
+                      width.toInt(), e, intent.toULongLong());
+                break;
+              }
               case Message::RequestPageColumns:
                 worker->requestPageColumns(
                     data.value("text").toString(), data.value("cursor").toInt(),

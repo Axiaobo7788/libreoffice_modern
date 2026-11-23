@@ -21,11 +21,15 @@ struct _LibreOfficeKitDocument;
 class QTimer;
 class QTemporaryFile;
 namespace lm {
+struct TableLayoutCellContext;
+struct TableLayoutSnapshot;
+enum class TableHorizontalAlignment;
 class BookmarkWorkerState;
 class SectionWorkerState;
 class HyperlinkWorkerState;
 class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
+class TableLayoutWorkerState;
 class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
 class SpellingWorkerState;
@@ -53,6 +57,12 @@ public:
                bool validatedFieldsUpdate = false, int anchor = -1,
                quint64 contextGeneration = 0,
                bool validatedPlainTextContentControl = false);
+  void requestTableLayout(const TableLayoutCellContext &cell, quint64 epoch,
+                          quint64 ticket);
+  void updateTableLayout(const TableLayoutCellContext &cell,
+                         const TableLayoutSnapshot &expected,
+                         TableHorizontalAlignment alignment, int widthHundredths,
+                         quint64 epoch, quint64 intent);
   void requestPageColumns(const QString &expectedText, int cursor, int anchor,
                           quint64 contextGeneration, quint64 epoch,
                           quint64 ticket);
@@ -402,6 +412,12 @@ signals:
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
+  void tableLayoutResult(quint64 epoch, quint64 ticket, quint64 generation,
+                         QVariantMap data, bool success,
+                         bool mutationObserved, QString error);
+  void tableLayoutUpdateResult(quint64 epoch, quint64 intent, quint64 generation,
+                               QVariantMap data, bool updated, bool unchanged,
+                               bool mutationStarted, QString error);
   void pageColumnsResult(quint64 epoch, quint64 ticket,
                          quint64 contextGeneration, QVariantMap data,
                          bool success, bool mutationObserved, QString error);
@@ -804,11 +820,19 @@ private:
                                       int cursor, int anchor,
                                       quint64 epoch) const;
   ParagraphIndentWorkerState *m_paragraphIndentState = nullptr;
+  QString tableLayoutContextError(const TableLayoutCellContext &cell,
+                                  quint64 epoch) const;
+  void beginTableLayoutDialog();
+  void handleTableLayoutDialog(const QJsonObject &event, quint64 epoch);
+  void sendNextTableLayoutAction();
+  void scheduleTableLayoutStep(bool close, const QString &error = {});
+  void finishTableLayout(const QString &error = {});
   void beginPageColumnsDialog();
   void cancelPageColumnsDialog();
   void finishPageColumns(const QString &error = {});
   QString pageColumnsContextError(const QString &expectedText, int cursor,
                                   int anchor, quint64 epoch) const;
+  TableLayoutWorkerState *m_tableLayoutState = nullptr;
   PageColumnsWorkerState *m_pageColumnsState = nullptr;
   void beginCharacterFormatDialog();
   void cancelCharacterFormatDialog();

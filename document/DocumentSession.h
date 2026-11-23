@@ -5,6 +5,7 @@
 #include "writer/sections/SectionSessionState.h"
 #include "writer/formatting/ParagraphIndentSessionState.h"
 #include "writer/formatting/CharacterFormatSessionState.h"
+#include "writer/formatting/TableLayoutSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/images/ImageClipboardState.h"
@@ -100,6 +101,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool paragraphIndentsAvailable READ paragraphIndentsAvailable NOTIFY changed)
   Q_PROPERTY(bool paragraphIndentsPending READ paragraphIndentsPending NOTIFY changed)
   Q_PROPERTY(QString paragraphIndentsError READ paragraphIndentsError NOTIFY changed)
+  Q_PROPERTY(bool tableLayoutAvailable READ tableLayoutAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableLayoutPending READ tableLayoutPending NOTIFY changed)
+  Q_PROPERTY(QString tableLayoutError READ tableLayoutError NOTIFY changed)
   Q_PROPERTY(bool pageColumnsAvailable READ pageColumnsAvailable NOTIFY changed)
   Q_PROPERTY(bool pageColumnsPending READ pageColumnsPending NOTIFY changed)
   Q_PROPERTY(QString pageColumnsError READ pageColumnsError NOTIFY changed)
@@ -1233,6 +1237,7 @@ public:
         paragraphStyleDeletionPending() ||
         languageSelectionPending() ||
         splitTableCellPending() ||
+        tableLayoutPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
         textToTablePending() || sortPending() || wordCountPending() ||
@@ -1392,6 +1397,13 @@ public:
   QString paragraphIndentsError() const {
     return m_paragraphIndentState->error;
   }
+  Q_INVOKABLE bool requestTableLayout(quint64 epoch, quint64 cellGeneration);
+  Q_INVOKABLE bool updateTableLayout(int alignment, int widthHundredths,
+                                       quint64 epoch, quint64 cellGeneration,
+                                       quint64 preparationTicket);
+  bool tableLayoutAvailable() const;
+  bool tableLayoutPending() const { return m_tableLayoutState->pending(); }
+  QString tableLayoutError() const { return m_tableLayoutState->error; }
   Q_INVOKABLE bool requestPageColumns(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updatePageColumns(
@@ -1591,6 +1603,10 @@ signals:
   void paragraphIndentsUpdated(quint64 epoch, quint64 contextGeneration,
                                quint64 preparationTicket, QVariantMap data,
                                bool updated, QString error);
+  void tableLayoutPrepared(quint64 epoch, quint64 generation, quint64 ticket,
+                           QVariantMap values, bool ok, QString error);
+  void tableLayoutUpdated(quint64 epoch, quint64 generation, quint64 ticket,
+                          QVariantMap values, bool ok, QString error);
   void pageColumnsPrepared(quint64 epoch, quint64 contextGeneration,
                            quint64 ticket, QVariantMap data, bool success,
                            QString error);
@@ -1730,6 +1746,8 @@ signals:
   void tileInvalidationObserved(QByteArray payload, bool partial, int evicted);
 
 private:
+  void restoreUnsentTableLayout();
+  void failTableLayout(const QString &error);
   enum class PortableExportKind { None, Pdf, Epub, Html };
   void exportPortable(const QUrl &url, quint64 expectedEpoch,
                       PortableExportKind kind,
@@ -2170,6 +2188,7 @@ private:
   bool m_documentPropertiesBlocked = false;
   QTimer *m_documentPropertiesDeadline = nullptr;
   ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
+  TableLayoutSessionState *m_tableLayoutState = nullptr;
   PageColumnsSessionState *m_pageColumnsState = nullptr;
   CharacterFormatSessionState *m_characterFormatState = nullptr;
   ThesaurusSessionState *m_thesaurusState = nullptr;

@@ -10,6 +10,7 @@
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/formatting/PageColumnsState.h"
+#include "engine/writer/formatting/TableLayoutState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/statistics/WordCountState.h"
@@ -24,6 +25,8 @@
 #include "document/writer/view/ViewLayoutSessionState.h"
 #include "document/writer/view/SelectionModeSessionState.h"
 
+#include <QDataStream>
+#include <QIODevice>
 #include <QJsonArray>
 #include <QCryptographicHash>
 #include <QJsonDocument>
@@ -36,6 +39,43 @@
 class WriterDomainStateTests : public QObject {
   Q_OBJECT
 private slots:
+  void tableLayoutWireRetainsEpochAndRejectsMalformedResult() {
+    const lm::TableLayoutSnapshot table{
+        "Example Table", lm::TableHorizontalAlignment::Center, 450, 12, 693};
+    const QVariantMap prepared{
+        {"epoch", QVariant::fromValue(quint64(14))},
+        {"ticket", QVariant::fromValue(quint64(4))},
+        {"generation", QVariant::fromValue(quint64(8))},
+        {"data", table.payload()}, {"success", true}, {"mutationObserved", false},
+        {"error", QString()}};
+    QByteArray frame;
+    QDataStream encode(&frame, QIODevice::WriteOnly);
+    encode.setVersion(QDataStream::Qt_6_8);
+    encode << prepared;
+    QDataStream decode(frame);
+    decode.setVersion(QDataStream::Qt_6_8);
+    QVariantMap decoded;
+    decode >> decoded;
+    QCOMPARE(decode.status(), QDataStream::Ok);
+    QVERIFY(lm::tableLayoutReplyValid(decoded, false));
+    auto malformed = decoded;
+    malformed.remove("epoch");
+    QVERIFY(!lm::tableLayoutReplyValid(malformed, false));
+    malformed = decoded;
+    malformed.insert("epoch", 14);
+    QVERIFY(!lm::tableLayoutReplyValid(malformed, false));
+    auto changed = std::move(decoded);
+    changed.remove("ticket");
+    changed.remove("success");
+    changed.remove("mutationObserved");
+    changed.insert("intent", QVariant::fromValue(quint64(15)));
+    changed.insert("updated", true);
+    changed.insert("unchanged", false);
+    changed.insert("mutationStarted", true);
+    QVERIFY(lm::tableLayoutReplyValid(changed, true));
+    changed.insert("unchanged", true);
+    QVERIFY(!lm::tableLayoutReplyValid(changed, true));
+  }
   void imageClipboardRequestIsSingleUse() {
     lm::ImageClipboardState state;
     const auto first = state.begin("image-one", 1);

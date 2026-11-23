@@ -1,3 +1,4 @@
+#include "engine/writer/formatting/TableLayoutCellContext.h"
 #include "DocumentSession.h"
 #include "engine/BookmarkActions.h"
 #include "engine/SectionActions.h"
@@ -408,6 +409,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_selectionModeState = new SelectionModeSessionState(this);
   m_sectionState = new SectionSessionState(this);
   m_paragraphIndentState = new ParagraphIndentSessionState(this);
+  m_tableLayoutState = new TableLayoutSessionState(this);
+  connect(m_tableLayoutState->deadline, &QTimer::timeout, this, [this] {
+    failTableLayout(tr("Table Properties timed out; reopen before retrying"));
+  });
   m_pageColumnsState = new PageColumnsSessionState(this);
   m_characterFormatState = new CharacterFormatSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
@@ -2156,6 +2161,14 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_paragraphIndentState->blocked = true;
             m_paragraphIndentState->error = tr(
                 "Paragraph indents helper disconnected; reopen before retrying");
+            auto *layout = m_tableLayoutState;
+            const auto layoutPrepare = layout->preparation.pendingTicket();
+            const auto layoutIntent = layout->intent;
+            const auto layoutTicket = layout->preparationTicket;
+            const auto layoutGeneration = layout->generation;
+            layout->reset();
+            layout->blocked = true;
+            layout->error = tr("Table Properties helper disconnected; reopen before retrying");
             const auto pageColumnsTicket = m_pageColumnsState->ticket;
             const auto pageColumnsIntent = m_pageColumnsState->intent;
             const auto pageColumnsGeneration =
@@ -2390,6 +2403,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                   epoch, paragraphIndentGeneration,
                   paragraphIndentPreparationTicket, {}, false,
                   m_paragraphIndentState->error);
+            if (layoutPrepare)
+              emit tableLayoutPrepared(epoch, layoutGeneration, layoutPrepare, {}, false, layout->error);
+            if (layoutIntent)
+              emit tableLayoutUpdated(epoch, layoutGeneration, layoutTicket, {}, false, layout->error);
             if (pageColumnsTicket)
               emit pageColumnsPrepared(
                   epoch, pageColumnsGeneration, pageColumnsTicket, {}, false,
@@ -4418,6 +4435,74 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 epoch, generation, ticket, accepted ? data : QVariantMap(),
                 accepted, accepted ? QString() : state->error);
           });
+  connect(m_engine, &LibreOfficeEngine::tableLayoutResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, bool mutationObserved,
+                 const QString &error) {
+    auto *state = m_tableLayoutState;
+    if (epoch != m_epoch || !ticket ||
+        ticket != state->preparation.pendingTicket() || generation != state->generation)
+      return;
+    if (mutationObserved) {
+      m_dirty = true;
+      m_ready = false;
+      m_recoveryRequired = true;
+      m_lifecycle = TimedOut;
+      failTableLayout(error.isEmpty()
+          ? tr("Table Properties native history could not be confirmed; unsaved state remains protected")
+          : error);
+      return;
+    }
+    state->deadline->stop();
+    const auto native = success && generation == tableContextGeneration()
+        ? TableLayoutSnapshot::fromPayload(data) : std::nullopt;
+    if (!state->preparation.complete(epoch, generation, ticket, native))
+      return;
+    const auto problem = native ? QString() : (error.isEmpty()
+        ? tr("The table cell changed or geometry is unavailable") : error);
+    state->error = m_error = problem;
+    emit changed();
+    emit tableLayoutPrepared(epoch, generation, ticket,
+                             native ? native->payload() : QVariantMap(),
+                             native.has_value(), problem);
+  });
+  connect(m_engine, &LibreOfficeEngine::tableLayoutUpdateResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QVariantMap &data, bool updated, bool unchanged,
+                 bool mutationStarted, const QString &error) {
+    auto *state = m_tableLayoutState;
+    if (epoch != m_epoch || !intent || intent != state->intent ||
+        generation != state->generation)
+      return;
+    const auto ticket = state->preparationTicket;
+    const auto native = TableLayoutSnapshot::fromPayload(data);
+    const bool exact = updated && mutationStarted && error.isEmpty() && native &&
+        state->original && confirmsTableLayout(*state->original, *native,
+                                               state->alignment, state->width);
+    if (exact) {
+      m_unconfirmedEdits.remove(intent);
+      m_confirmedDirty = m_dirty = true;
+      m_validatedHistoryBoundary = true;
+      m_dirtyReason = tr("Native Table Properties readback confirms unsaved table layout");
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = Editing;
+      state->reset();
+      m_error.clear();
+      emit changed();
+      emit tableLayoutUpdated(epoch, generation, ticket, data, true, {});
+    } else if (unchanged && !mutationStarted) {
+      restoreUnsentTableLayout();
+      state->error = m_error = error;
+      emit changed();
+      emit tableLayoutUpdated(epoch, generation, ticket, {}, false, error);
+    } else {
+      failTableLayout(error.isEmpty()
+          ? tr("Table Properties update could not be confirmed; unsaved state remains protected")
+          : error);
+    }
+  });
   connect(m_engine, &LibreOfficeEngine::pageColumnsResult, this,
           [this](quint64 epoch, quint64 ticket, quint64 generation,
                  const QVariantMap &data, bool success, bool mutationObserved,
@@ -6817,6 +6902,7 @@ void DocumentSession::resetDocument() {
   m_pendingDocumentPropertiesDirtyReason.clear();
   m_documentPropertiesBlocked = false;
   m_documentPropertiesError.clear();
+  m_tableLayoutState->reset();
   m_paragraphIndentState->reset();
   m_pageColumnsState->reset();
   m_characterFormatState->reset();
@@ -7388,6 +7474,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (paragraphIndentsPending()) {
     m_paragraphIndentState->error = m_error = tr(
         "Wait for Paragraph indents to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (tableLayoutPending()) {
+    m_tableLayoutState->error = m_error = tr(
+        "Wait for Table Properties to finish before another document action");
     emit changed();
     return;
   }
@@ -8526,6 +8618,141 @@ bool DocumentSession::splitTableCell(
                                  generation, epoch, intent);
       });
   return true;
+}
+bool DocumentSession::tableLayoutAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !m_tableLayoutState->blocked &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !tableSelectionPending() &&
+      !exclusiveDocumentOperationPending() && m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      m_graphicSelectionKnown && !m_graphicSelectionActive && m_contextNoSelection &&
+      textContextValid() && tableContextGeneration() != 0;
+}
+
+bool DocumentSession::requestTableLayout(quint64 epoch, quint64 generation) {
+  auto *state = m_tableLayoutState;
+  if (epoch != m_epoch || generation != tableContextGeneration() ||
+      !tableLayoutAvailable()) {
+    state->error = m_error = tr("Table Properties needs the current writable table cell");
+    emit changed();
+    return false;
+  }
+  const auto ticket = state->preparation.begin(epoch, generation);
+  if (!ticket)
+    return false;
+  state->generation = generation;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != tableContextGeneration() || !m_ready ||
+      state->preparation.pendingTicket() != ticket) {
+    if (epoch == m_epoch && state->preparation.pendingTicket() == ticket) {
+      state->preparation.reset();
+      state->error = m_error = tr("The table cell changed before Table Properties opened");
+      emit changed();
+    }
+    return false;
+  }
+  const TableLayoutCellContext cell{generation, m_tableRow, m_tableColumn,
+                                    m_tableRows, m_tableColumns, m_contextText,
+                                    m_contextCursor};
+  state->deadline->start(25000);
+  QMetaObject::invokeMethod(m_engine, [this, cell, epoch, ticket] {
+    m_engine->requestTableLayout(cell, epoch, ticket);
+  });
+  return true;
+}
+
+bool DocumentSession::updateTableLayout(
+    int alignment, int widthHundredths, quint64 epoch, quint64 generation,
+    quint64 preparationTicket) {
+  auto *state = m_tableLayoutState;
+  const auto reject = [&](const QString &error) {
+    state->error = m_error = error;
+    emit changed();
+    return false;
+  };
+  if (epoch != m_epoch || generation != tableContextGeneration() ||
+      !tableLayoutAvailable())
+    return reject(tr("Table Properties needs the current writable table cell"));
+  const auto target = static_cast<TableHorizontalAlignment>(alignment);
+  const auto original = state->preparation.take(epoch, generation,
+      preparationTicket, target, widthHundredths);
+  if (!original)
+    return reject(tr("The table layout is unchanged or its prepared values expired"));
+  state->original = original;
+  state->alignment = target;
+  state->width = widthHundredths;
+  state->generation = generation;
+  state->preparationTicket = preparationTicket;
+  state->wasDirty = m_dirty;
+  state->wasConfirmedDirty = m_confirmedDirty;
+  state->hadValidatedHistory = m_validatedHistoryBoundary;
+  state->dirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  state->intent = reservation;
+  const auto intent = markEdited();
+  if (epoch != m_epoch || state->intent != reservation)
+    return false;
+  state->intent = intent;
+  state->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != tableContextGeneration() ||
+      intent != state->intent || !m_ready || m_readOnly || m_viewReadOnly) {
+    if (epoch == m_epoch && intent == state->intent) {
+      restoreUnsentTableLayout();
+      return reject(tr("The table cell changed before the layout edit was sent"));
+    }
+    return false;
+  }
+  const TableLayoutCellContext cell{generation, m_tableRow, m_tableColumn,
+                                    m_tableRows, m_tableColumns, m_contextText,
+                                    m_contextCursor};
+  state->deadline->start(35000);
+  QMetaObject::invokeMethod(m_engine,
+      [this, cell, original = *original, target, widthHundredths, epoch, intent] {
+    m_engine->updateTableLayout(cell, original, target, widthHundredths,
+                                epoch, intent);
+  });
+  return true;
+}
+
+void DocumentSession::restoreUnsentTableLayout() {
+  auto *state = m_tableLayoutState;
+  m_unconfirmedEdits.remove(state->intent);
+  m_confirmedDirty = state->wasConfirmedDirty;
+  m_dirty = state->wasDirty || !m_unconfirmedEdits.isEmpty();
+  m_validatedHistoryBoundary = state->hadValidatedHistory;
+  m_dirtyReason = state->dirtyReason;
+  if (m_unconfirmedEdits.isEmpty())
+    m_visualEditPending = false;
+  if (!savePending())
+    m_lifecycle = m_dirty ? Editing : DocumentOpen;
+  state->reset();
+}
+
+void DocumentSession::failTableLayout(const QString &error) {
+  auto *state = m_tableLayoutState;
+  const auto epoch = m_epoch;
+  const auto generation = state->generation;
+  const auto pending = state->preparation.pendingTicket();
+  const auto ticket = state->preparationTicket;
+  const bool editing = state->intent != 0;
+  state->reset();
+  state->blocked = true;
+  state->error = m_error = error;
+  if (editing) {
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+  }
+  emit changed();
+  if (pending)
+    emit tableLayoutPrepared(epoch, generation, pending, {}, false, error);
+  if (editing)
+    emit tableLayoutUpdated(epoch, generation, ticket, {}, false, error);
 }
 bool DocumentSession::tableBorderAvailable() const {
   // SplitCell's native enabled state is the conservative Writer-table-shell
@@ -12956,6 +13183,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     reject(problem);
     return;
   }
+  if (tableLayoutPending()) {
+    const auto problem =
+        tr("Wait for Table Properties to finish before %1 export").arg(label);
+    m_tableLayoutState->error = problem;
+    reject(problem);
+    return;
+  }
   if (pageColumnsPending()) {
     const auto problem =
         tr("Wait for Page columns to finish before %1 export").arg(label);
@@ -13129,6 +13363,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (tableLayoutPending()) {
+    m_tableLayoutState->error = m_error = tr(
+        "Wait for Table Properties to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (pageColumnsPending()) {
     m_pageColumnsState->error = m_error = tr(
         "Wait for Page columns to finish before saving");
@@ -13266,6 +13507,13 @@ void DocumentSession::save(const QUrl &url) {
   if (paragraphIndentsPending()) {
     m_paragraphIndentState->error = m_error = tr(
         "Wait for Paragraph indents to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (tableLayoutPending()) {
+    m_tableLayoutState->error = m_error = tr(
+        "Wait for Table Properties to finish before saving");
     emit changed();
     emit saved(false);
     return;

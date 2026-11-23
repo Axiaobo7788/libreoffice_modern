@@ -11,6 +11,7 @@
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
+#include "writer/formatting/TableLayoutWorkerState.h"
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/formatting/CharacterFormatState.h"
 #include "writer/history/UndoRedoHistory.h"
@@ -574,6 +575,10 @@ LibreOfficeWorker::LibreOfficeWorker(
         "Index entry insertion timed out; unsaved state remains protected");
   });
   m_paragraphIndentState = new ParagraphIndentWorkerState(this);
+  m_tableLayoutState = new TableLayoutWorkerState(this);
+  connect(m_tableLayoutState->deadline, &QTimer::timeout, this, [this] {
+    scheduleTableLayoutStep(true, tr("Table Properties timed out"));
+  });
   m_pageColumnsState = new PageColumnsWorkerState(this);
   m_characterFormatState = new CharacterFormatWorkerState(this);
   m_spellingState = new SpellingWorkerState(this);
@@ -1613,6 +1618,10 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                !state->windowId) {
       queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
     }
+  }
+  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_tableLayoutState->pending()) {
+    const auto event = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
+    c->engine->handleTableLayoutDialog(event, c->epoch);
   }
   if (type == LOK_CALLBACK_JSDIALOG &&
       (c->engine->m_pageColumnsState->ticket ||
@@ -4542,6 +4551,7 @@ void LibreOfficeWorker::close() {
   cancelParagraphIndentDialog();
   m_paragraphIndentState->reset();
   cancelPageColumnsDialog();
+  m_tableLayoutState->reset();
   m_pageColumnsState->reset();
   cancelCharacterFormatDialog();
   m_characterFormatState->reset();
@@ -5530,6 +5540,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
        m_wordCount->phase == WordCountWorkerState::Phase::Opening) ||
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
+      m_tableLayoutState->pending() ||
       m_pageColumnsState->ticket || m_pageColumnsState->intent ||
       m_characterFormatState->ticket || m_characterFormatState->intent ||
       m_thesaurusState->ticket || m_thesaurusState->intent;
@@ -11164,6 +11175,230 @@ void LibreOfficeWorker::finishParagraphIndents(const QString &failure) {
   }
   refreshTextContext();
 }
+QString LibreOfficeWorker::tableLayoutContextError(
+    const TableLayoutCellContext &cell, quint64 epoch) const {
+  if (m_tableStack.size() != 1 || cell.generation != m_tableContextGeneration ||
+      cell.row != m_tableRow || cell.column != m_tableColumn ||
+      cell.rows != m_tableStack.constFirst().height() ||
+      cell.columns != m_tableStack.constFirst().width() ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell") || !m_imageViewWritable)
+    return tr("Table Properties needs the current ordinary writable table cell");
+  return insertionContextError(cell.paragraph, cell.cursor, epoch);
+}
+
+void LibreOfficeWorker::requestTableLayout(
+    const TableLayoutCellContext &cell, quint64 epoch, quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit tableLayoutResult(epoch, ticket, cell.generation, {}, false, false, error);
+  };
+  auto *state = m_tableLayoutState;
+  if (!ticket || bookmarkNavigationConflictPending() || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject(tr("Table Properties is unavailable for this document"));
+    return;
+  }
+  if (const auto error = tableLayoutContextError(cell, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undo = historyCount(false);
+  const int redo = historyCount(true);
+  if (undo < 0 || redo < 0 || !state->transaction.prepare(epoch, cell.generation, ticket)) {
+    reject(tr("Table Properties could not establish native history"));
+    return;
+  }
+  state->cell = cell;
+  state->undoBefore = undo;
+  state->redoBefore = redo;
+  state->deadline->start(20000);
+  beginTableLayoutDialog();
+}
+
+void LibreOfficeWorker::updateTableLayout(
+    const TableLayoutCellContext &cell, const TableLayoutSnapshot &expected,
+    TableHorizontalAlignment alignment, int widthHundredths,
+    quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &error) {
+    emit editUnchanged(epoch, intent, tr("Table Properties rejected before editing"));
+    emit tableLayoutUpdateResult(epoch, intent, cell.generation, {}, false, true,
+                                 false, error);
+  };
+  auto *state = m_tableLayoutState;
+  if (!intent || bookmarkNavigationConflictPending() || !m_document ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+    reject(tr("Table Properties is unavailable for this document"));
+    return;
+  }
+  if (const auto error = tableLayoutContextError(cell, epoch); !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undo = historyCount(false);
+  const int redo = historyCount(true);
+  if (undo < 0 || redo < 0 ||
+      !state->transaction.change(epoch, cell.generation, intent, expected,
+                                 alignment, widthHundredths)) {
+    reject(tr("Table Properties requires current prepared geometry and observable history"));
+    return;
+  }
+  state->cell = cell;
+  state->original = expected;
+  state->alignment = alignment;
+  state->width = widthHundredths;
+  state->undoBefore = undo;
+  state->redoBefore = redo;
+  state->deadline->start(30000);
+  beginTableLayoutDialog();
+}
+
+void LibreOfficeWorker::beginTableLayoutDialog() {
+  const auto *state = m_tableLayoutState;
+  if (state->pending() && m_document)
+    m_document->pClass->postUnoCommand(m_document.get(), ".uno:TableDialog",
+                                        nullptr, true);
+}
+
+void LibreOfficeWorker::handleTableLayoutDialog(const QJsonObject &event,
+                                                quint64 epoch) {
+  auto &transaction = m_tableLayoutState->transaction;
+  if (event.value("jsontype") != "dialog" || epoch != transaction.epoch())
+    return;
+  if (event.value("action") == "close") {
+    const auto window = event.value("id").toVariant().toULongLong();
+    if (window && window == transaction.window()) {
+      if (transaction.close(epoch, window))
+        scheduleTableLayoutStep(true);
+      else
+        scheduleTableLayoutStep(true, tr("LibreOffice closed the table dialog unexpectedly"));
+    }
+    return;
+  }
+  using OpenResult = TableLayoutTransaction::OpenResult;
+  const auto opened = transaction.open(epoch, event);
+  if (opened == OpenResult::Invalid)
+    scheduleTableLayoutStep(false, tr("LibreOffice did not confirm the table or its geometry controls"));
+  else if (opened != OpenResult::Ignored)
+    scheduleTableLayoutStep(false);
+}
+
+void LibreOfficeWorker::scheduleTableLayoutStep(bool closed, const QString &error) {
+  auto *state = m_tableLayoutState;
+  if (!state->pending())
+    return;
+  if (!error.isEmpty())
+    state->failure = error;
+  if (state->phaseStepPending)
+    return;
+  state->phaseStepPending = true;
+  const auto epoch = state->transaction.epoch();
+  const auto ticket = state->transaction.ticket();
+  const auto intent = state->transaction.intent();
+  QTimer::singleShot(350, this, [this, state, epoch, ticket, intent, closed] {
+    enqueue([this, state, epoch, ticket, intent, closed] {
+      auto &transaction = state->transaction;
+      if (!state->pending() || m_epoch != epoch ||
+          transaction.ticket() != ticket || transaction.intent() != intent)
+        return;
+      state->phaseStepPending = false;
+      if (!state->failure.isEmpty()) {
+        const auto window = transaction.window();
+        if (m_document && transaction.markResponseSent(
+                epoch, window, m_tableContextGeneration, false))
+          m_document->pClass->sendDialogEvent(m_document.get(), window,
+              R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})");
+        finishTableLayout(state->failure);
+        return;
+      }
+      if (!closed) {
+        sendNextTableLayoutAction();
+        return;
+      }
+      using Phase = TableLayoutTransaction::Phase;
+      if (transaction.phase() == Phase::ReadingBack && !transaction.window()) {
+        beginTableLayoutDialog();
+        return;
+      }
+      finishTableLayout();
+    });
+  });
+}
+
+void LibreOfficeWorker::sendNextTableLayoutAction() {
+  auto *state = m_tableLayoutState;
+  auto &transaction = state->transaction;
+  if (!m_document || !state->cell)
+    return;
+  const auto epoch = transaction.epoch();
+  const auto window = transaction.window();
+  const auto generation = m_tableContextGeneration;
+  const bool applying = transaction.phase() == TableLayoutTransaction::Phase::Applying;
+  if (applying) {
+    if (const auto error = tableLayoutContextError(*state->cell, epoch);
+        !error.isEmpty()) {
+      scheduleTableLayoutStep(false, error);
+      return;
+    }
+    if (const auto action = transaction.nextAction(epoch, window, generation)) {
+      m_document->pClass->sendDialogEvent(m_document.get(), window, action->constData());
+      scheduleTableLayoutStep(false);
+      return;
+    }
+  }
+  if (!transaction.markResponseSent(epoch, window, generation, applying)) {
+    scheduleTableLayoutStep(false, tr("Table Properties could not confirm the current dialog"));
+    return;
+  }
+  const char *response = applying
+      ? R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})"
+      : R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
+  m_document->pClass->sendDialogEvent(m_document.get(), window, response);
+}
+
+void LibreOfficeWorker::finishTableLayout(const QString &failure) {
+  auto *state = m_tableLayoutState;
+  auto &transaction = state->transaction;
+  if (!state->pending() || !state->cell)
+    return;
+  const auto epoch = transaction.epoch();
+  const auto ticket = transaction.ticket();
+  const auto intent = transaction.intent();
+  const auto generation = transaction.cellGeneration();
+  const auto actual = transaction.observed();
+  const int undo = m_document ? historyCount(false) : -1;
+  const int redo = m_document ? historyCount(true) : -1;
+  const bool same = tableLayoutContextError(*state->cell, epoch).isEmpty();
+  const bool historyPreserved = undo >= 0 && redo >= 0 &&
+      undo == state->undoBefore && redo == state->redoBefore;
+  const bool prep = ticket && failure.isEmpty() && actual &&
+      transaction.dialogClosed() && same && historyPreserved;
+  using Outcome = TableLayoutUpdateOutcome;
+  const auto outcome = intent && failure.isEmpty() && actual && state->original
+      ? classifyTableLayoutUpdate(*state->original, *actual, state->alignment,
+            state->width, state->undoBefore, state->redoBefore, undo, redo,
+            same, transaction.dialogClosed())
+      : Outcome::Unconfirmed;
+  const bool applied = outcome == Outcome::Applied;
+  const bool unknown = outcome == Outcome::Unconfirmed &&
+      (transaction.mutationStarted() || !historyPreserved);
+  auto error = failure;
+  if (error.isEmpty() && !prep && !applied)
+    error = unknown || ticket ? tr("LibreOffice did not confirm Table Properties")
+                              : tr("The table's layout was unchanged");
+  state->reset();
+  if (ticket)
+    emit tableLayoutResult(epoch, ticket, generation,
+                           prep ? actual->payload() : QVariantMap(), prep,
+                           !historyPreserved, error);
+  else {
+    if (!applied && !unknown)
+      emit editUnchanged(epoch, intent, error);
+    emit tableLayoutUpdateResult(epoch, intent, generation,
+        applied ? actual->payload() : QVariantMap(), applied,
+        !applied && !unknown, applied || unknown, error);
+  }
+  refreshTextContext();
+}
+
 QString LibreOfficeWorker::pageColumnsContextError(
     const QString &expectedText, int cursor, int anchor, quint64 epoch) const {
   auto *document = m_document.get();

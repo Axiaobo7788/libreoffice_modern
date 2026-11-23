@@ -13,6 +13,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 #ifdef Q_OS_UNIX
 #include <signal.h>
 #endif
@@ -522,6 +523,160 @@ private slots:
     QVERIFY(!owned.setTableCellBackground("#ffbf00",owned.documentEpoch(),owned.tableContextGeneration()));
     QVERIFY(!owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void tableLayoutWorkflow() {
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto prefix = work.path() + "/table layout";
+    const auto source = prefix + " 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " profile";
+    lm::DocumentSession document(config);
+    QSignalSpy prepared(&document, &lm::DocumentSession::tableLayoutPrepared),
+        updated(&document, &lm::DocumentSession::tableLayoutUpdated),
+        commands(&document, &lm::DocumentSession::commandResult),
+        saved(&document, &lm::DocumentSession::saved);
+    const auto command = [&](const char *uno) {
+      const auto from = commands.size();
+      document.command(QString::fromLatin1(uno));
+      QTRY_VERIFY_WITH_TIMEOUT(std::any_of(commands.cbegin() + from, commands.cend(),
+          [uno](const QList<QVariant> &result) {
+            return QJsonDocument::fromJson(result[0].toByteArray())
+                       .object().value("commandName") == QString::fromLatin1(uno);
+          }), 10000);
+    };
+    const auto save = [&](const QString &path) {
+      const auto from = saved.size();
+      document.save(QUrl::fromLocalFile(path));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), from + 1, 15000);
+      QVERIFY2(saved.last()[0].toBool(), qPrintable(document.error()));
+    };
+    quint64 ticket = 0;
+    QVariantMap layout;
+    const auto read = [&](const char *stage) {
+      layout.clear();
+      ticket = 0;
+      QTRY_VERIFY2_WITH_TIMEOUT(document.tableLayoutAvailable(), stage, 15000);
+      const auto from = prepared.size();
+      QVERIFY(document.requestTableLayout(document.documentEpoch(),
+                                          document.tableContextGeneration()));
+      QVERIFY(document.tableLayoutPending());
+      QVERIFY(!document.requestTableLayout(document.documentEpoch(),
+                                           document.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), from + 1, 15000);
+      QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+      ticket = prepared.last()[2].toULongLong();
+      layout = prepared.last()[3].toMap();
+      QVERIFY(ticket && !document.tableLayoutPending());
+    };
+
+    QVERIFY(!document.requestTableLayout(0, 0));
+    document.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready(), 20000);
+    QVERIFY(!document.tableLayoutAvailable() && !document.dirty());
+    command(".uno:GoToEndOfDoc");
+    QTRY_VERIFY(document.tableInsertionAvailable());
+    QVERIFY(document.insertTable(2, 2, document.documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(document.tableLayoutAvailable(), 10000);
+    document.paste("Table geometry 中文");
+    QTRY_COMPARE(document.surroundingText(), QStringLiteral("Table geometry 中文"));
+    const auto baseline = prefix + " baseline.odt";
+    const auto centered = prefix + " centered.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    save(baseline);
+    read("first saved table");
+    QVERIFY(ticket);
+    QVERIFY(!document.dirty());
+    QCOMPARE(layout.value("alignment").toInt(), 0);
+    const auto epoch = document.documentEpoch();
+    const auto generation = document.tableContextGeneration();
+    QVERIFY(!document.updateTableLayout(1, 450, epoch, generation + 1, ticket));
+    QVERIFY(!document.updateTableLayout(1, 450, epoch - 1, generation, ticket));
+    QVERIFY(!document.updateTableLayout(1, 450, epoch, generation, ticket + 1));
+    QVERIFY(!document.updateTableLayout(1, 0, epoch, generation, ticket));
+    QVERIFY(!document.updateTableLayout(0, 0, epoch, generation, ticket));
+    QVERIFY(!document.dirty());
+
+    QVERIFY(document.updateTableLayout(1, 450, epoch, generation, ticket));
+    QVERIFY(document.tableLayoutPending());
+    QVERIFY(!document.updateTableLayout(1, 500, epoch, generation, ticket));
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 20000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("widthHundredths").toInt(), 450);
+    QVERIFY(document.dirty() && !document.dirtyStateUnknown());
+    save(centered);
+    command(".uno:Undo");
+    save(undone);
+    command(".uno:Redo");
+    save(redone);
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_layout.py"),
+                  baseline, centered, undone, redone});
+    QVERIFY2(oracle.waitForFinished(10000) && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    document.open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready(), 20000);
+    command(".uno:JumpToNextTable");
+    read("reopened centered table");
+    QVERIFY(ticket);
+    QCOMPARE(layout.value("alignment").toInt(), 1);
+    QCOMPARE(layout.value("widthHundredths").toInt(), 450);
+    QVERIFY(!document.dirty());
+
+#ifdef Q_OS_UNIX
+    const auto restart = prefix + " restart.odt";
+    QVERIFY(QFile::copy(redone, restart));
+    const auto helper = pid_t(document.engineProcessId());
+    QVERIFY(helper > 0 && ::kill(helper, SIGSTOP) == 0);
+    auto resume = qScopeGuard([&] { ::kill(helper, SIGCONT); });
+    const auto crashedEpoch = document.documentEpoch();
+    const auto crashedGeneration = document.tableContextGeneration();
+    const auto crashedTicket = ticket;
+    QVERIFY(document.updateTableLayout(1, 525, crashedEpoch, crashedGeneration, crashedTicket));
+    const auto blockedSave = prefix + " blocked.odt";
+    const auto saveCount = saved.size();
+    document.save(QUrl::fromLocalFile(blockedSave));
+    QTRY_COMPARE(saved.size(), saveCount + 1);
+    QVERIFY(!saved.last()[0].toBool() && !QFileInfo::exists(blockedSave));
+    QVERIFY(::kill(helper, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(document.recoveryRequired() && !document.ready() &&
+                                 !document.tableLayoutPending(), 10000);
+    QVERIFY(document.dirty());
+
+    QSignalSpy protection(&document, &lm::DocumentSession::protectedAction);
+    document.close();
+    QCOMPARE(protection.size(), 1);
+    document.open(QUrl::fromLocalFile(restart), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready() && !document.readOnly(), 20000);
+    QVERIFY(document.documentEpoch() != crashedEpoch);
+    command(".uno:GoToStartOfDoc");
+    command(".uno:JumpToNextTable");
+    QVERIFY(!document.updateTableLayout(1, 525, crashedEpoch, crashedGeneration, crashedTicket));
+    read("first table after helper restart");
+    QVERIFY(ticket);
+    QCOMPARE(layout.value("widthHundredths").toInt(), 450);
+#endif
+
+    const auto readonly = prefix + " readonly.odt";
+    QProcess readonlyCopy;
+    readonlyCopy.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),
+         "--readonly-copy", centered, readonly});
+    QVERIFY2(readonlyCopy.waitForFinished(10000) && readonlyCopy.exitCode() == 0,
+             readonlyCopy.readAllStandardError().constData());
+    document.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready() && document.readOnly(), 20000);
+    command(".uno:JumpToNextTable");
+    QVERIFY(!document.tableLayoutAvailable());
+    QVERIFY(!document.updateTableLayout(0, 0, document.documentEpoch(),
+                                        document.tableContextGeneration(), ticket));
+    QVERIFY(!document.dirty());
+  }
+
   void tableCellVerticalAlignmentWorkflow() {
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     const auto prefix=work.path()+"/table cell vertical alignment",source=prefix+" source 中文.odt";
