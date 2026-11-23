@@ -12,6 +12,11 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 Human 当前方向（2026-11-17）：日常 Product Batch Reviewer/Human 复核延期，持续 GUI-first 自治推进；在 remainder
 audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。该百分比只是复核时机，不是可由 Feature 数量机械凑出的完成度 oracle。
 
+Human blocker 调查方向（2026-11-23）：高价值可见 Classic workflow 若因 public LOK contract 缺失或不安全而 `PARKED`，
+在不扩展产品范围的前提下按 pinned LibreOffice 25.8.3.2 → current/upstream LibreOffice → matching Collabora
+Office/Online implementation 顺序做有界调查，并只评估最小、可审计、version-pinned 的 transport/state backport。
+Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切换 engine/runtime，也不把全仓研究变成新 Milestone。
+
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
