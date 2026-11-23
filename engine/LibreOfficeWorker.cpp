@@ -6631,12 +6631,13 @@ void LibreOfficeWorker::setLanguage(
     return;
   }
   if (!contextGeneration || !m_imageViewWritable || m_languageIntent ||
-      !m_languageStatusObserved) {
+      !m_languageStatusObserved ||
+      (language == "LANGUAGE_NONE" && cursor == anchor)) {
     reject("Language selection is unavailable in the current native context");
     return;
   }
   if (scope == "Current" &&
-      m_nativeLanguageStatus == languageStatusForName(language)) {
+      languageStatusMatchesName(m_nativeLanguageStatus, language)) {
     reject("The current selection already uses this language");
     return;
   }

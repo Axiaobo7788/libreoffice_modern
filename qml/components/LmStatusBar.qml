@@ -593,7 +593,7 @@ Rectangle {
                 width: parent.width
                 text: "English (USA)"
                 checked: root.languageStatus === "English (USA);en-US"
-                KeyNavigation.up: chinese
+                KeyNavigation.up: noSpelling
                 KeyNavigation.down: french
                 onClicked: { languagePopup.close(); root.languageRequested("Current", text) }
             }
@@ -614,8 +614,25 @@ Rectangle {
                 text: "Chinese (simplified)"
                 checked: root.languageStatus === "Chinese (simplified);zh-CN"
                 KeyNavigation.up: french
-                KeyNavigation.down: english
+                KeyNavigation.down: noSpelling
                 onClicked: { languagePopup.close(); root.languageRequested("Current", text) }
+            }
+            LmButton {
+                id: noSpelling
+                objectName: "statusLanguageNoSpelling"
+                width: parent.width
+                text: qsTranslate("LibreOfficeClassicMenus", "None (Do not check spelling)")
+                enabled: root.languageEnabled && (root.writerSession?.selectedText.length ?? 0) > 0
+                checked: root.languageStatus.endsWith(";-")
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: checked
+                KeyNavigation.up: chinese
+                KeyNavigation.down: english
+                onClicked: {
+                    languagePopup.close()
+                    if (!checked)
+                        root.languageRequested("Current", "LANGUAGE_NONE")
+                }
             }
         }
     }

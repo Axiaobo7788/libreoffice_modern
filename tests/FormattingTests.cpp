@@ -11539,9 +11539,31 @@ private slots:
     QVERIFY(!session->dirty() && !session->recoveryRequired());
 #endif
   }
+  void languageSelectionWorkflow_data() {
+    QTest::addColumn<QString>("choice");
+    QTest::addColumn<QString>("status");
+    QTest::addColumn<QString>("language");
+    QTest::addColumn<QString>("country");
+    QTest::newRow("french") << QString("French (France)")
+                            << QString("French (France);fr-FR")
+                            << QString("fr") << QString("FR");
+    QTest::newRow("no-spelling") << QString("LANGUAGE_NONE") << QString("[None];-")
+                                 << QString("zxx") << QString("none");
+  }
   void languageSelectionWorkflow() {
+    QFETCH(QString, choice);
+    QFETCH(QString, status);
+    QFETCH(QString, language);
+    QFETCH(QString, country);
     open("language selection.odt");
     key(1028 | 0x2000); // Ctrl+Home.
+    if (choice == "LANGUAGE_NONE") {
+      QTRY_VERIFY(session->languageSelectionAvailable());
+      QVERIFY(!session->setLanguage("Current", choice, session->documentEpoch(),
+                                    session->textContextGeneration()));
+      QVERIFY(session->error().contains("requires the current writable text context"));
+      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    }
     for (int i = 0; i < 5; ++i)
       key(1027 | 0x1000); // Shift+Right.
     QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
@@ -11549,9 +11571,13 @@ private slots:
     const auto epoch = session->documentEpoch();
     const auto generation = session->textContextGeneration();
     QVERIFY(!session->setLanguage("Current", "Unknown", epoch, generation));
-    QVERIFY(!session->setLanguage("Current", "French (France)", epoch - 1,
+    if (choice == QStringLiteral("LANGUAGE_NONE")) {
+      QVERIFY(!session->setLanguage("Paragraph", choice, epoch, generation));
+      QVERIFY(!session->setLanguage("Default", choice, epoch, generation));
+    }
+    QVERIFY(!session->setLanguage("Current", choice, epoch - 1,
                                   generation));
-    QVERIFY(!session->setLanguage("Current", "French (France)", epoch,
+    QVERIFY(!session->setLanguage("Current", choice, epoch,
                                   generation - 1));
     session->command(
         ".uno:LanguageStatus",
@@ -11561,7 +11587,7 @@ private slots:
 
     QSignalSpy finished(session.get(),
                         &lm::DocumentSession::languageSelectionFinished);
-    QVERIFY(session->setLanguage("Current", "French (France)", epoch,
+    QVERIFY(session->setLanguage("Current", choice, epoch,
                                  generation));
     QVERIFY(session->languageSelectionPending() && session->dirty());
     QVERIFY(!session->setLanguage("Current", "English (USA)", epoch,
@@ -11570,7 +11596,7 @@ private slots:
     QVERIFY2(finished.last()[4].toBool(),
              qPrintable(finished.last()[5].toString()));
     barrier();
-    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QTRY_COMPARE(session->languageStatus(), status);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
     QTRY_VERIFY(commands->get("edit.undo")->enabled);
     QVERIFY(commands->trigger("edit.undo"));
@@ -11580,7 +11606,7 @@ private slots:
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
-    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QTRY_COMPARE(session->languageStatus(), status);
 
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     session->save();
@@ -11590,7 +11616,7 @@ private slots:
     oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
                  {QStringLiteral(LM_TEST_SCRIPTS
                                      "/verify_language_selection.py"),
-                  owned, "fr", "FR"});
+                  owned, language, country});
     QVERIFY(oracle.waitForFinished(10000));
     QVERIFY2(oracle.exitCode() == 0,
              oracle.readAllStandardError().constData());
@@ -11600,9 +11626,9 @@ private slots:
     key(1028 | 0x2000);
     for (int i = 0; i < 5; ++i)
       key(1027 | 0x1000);
-    QTRY_COMPARE(session->languageStatus(), QString("French (France);fr-FR"));
+    QTRY_COMPARE(session->languageStatus(), status);
     QVERIFY(!session->dirty());
-    QVERIFY(!session->setLanguage("Current", "French (France)",
+    QVERIFY(!session->setLanguage("Current", choice,
                                   session->documentEpoch(),
                                   session->textContextGeneration()));
     QVERIFY(!session->dirty());
@@ -11617,7 +11643,7 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     barrier();
     QVERIFY(!session->languageSelectionAvailable());
-    QVERIFY(!session->setLanguage("Current", "French (France)",
+    QVERIFY(!session->setLanguage("Current", choice,
                                   session->documentEpoch(),
                                   session->textContextGeneration()));
     session->command(".uno:LanguageStatus");

@@ -1203,6 +1203,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu findbar UIName, matching zh-CN UI.po (UDnFL).</translatorcomment>
         <translation>查找</translation>
     </message>
+    <message>
+        <source>None (Do not check spelling)</source>
+        <translatorcomment>LibreOffice 25.8.3.2 zh-CN framework/messages.po, STR_LANGSTATUS_NONE.</translatorcomment>
+        <translation>无 (不检查拼写)</translation>
+    </message>
 </context>
 <context>
     <name>LibreOfficeInsertTableDialog</name>

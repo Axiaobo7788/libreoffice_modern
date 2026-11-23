@@ -20,7 +20,18 @@ inline bool isBoundedLanguageName(const QString &name) {
   return !languageStatusForName(name).isEmpty();
 }
 
+inline bool languageStatusMatchesName(const QString &status, const QString &name) {
+  if (name == "LANGUAGE_NONE")
+    return status.endsWith(";-");
+  return !status.isEmpty() && status == languageStatusForName(name);
+}
+
 inline QString languageArgument(const QString &scope, const QString &name) {
+  // The fixed Writer language-status popup uses this sentinel for the
+  // current selection. Other scopes keep the verified locale choices.
+  if (name == "LANGUAGE_NONE")
+    return scope == "Current" ? QStringLiteral("Current_LANGUAGE_NONE")
+                              : QString();
   return isLanguageScope(scope) && isBoundedLanguageName(name)
       ? scope + '_' + name
       : QString();

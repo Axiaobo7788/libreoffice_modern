@@ -11025,11 +11025,12 @@ bool DocumentSession::setLanguage(const QString &scope,
   if (languageArgument(scope, language).isEmpty())
     return reject("Unsupported language selection");
   if (scope == "Current" &&
-      m_languageStatus == languageStatusForName(language))
+      languageStatusMatchesName(m_languageStatus, language))
     return reject("The current selection already uses this language");
   if (expectedEpoch != m_epoch ||
       expectedContextGeneration != m_textContextGeneration ||
-      !languageSelectionAvailable())
+      !languageSelectionAvailable() ||
+      (language == "LANGUAGE_NONE" && !textSelectionValid()))
     return reject(
         "Language selection requires the current writable text context; choose it again");
   const auto epoch = m_epoch;
