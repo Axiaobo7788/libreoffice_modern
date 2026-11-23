@@ -3440,6 +3440,16 @@ Design Lab 各 **122/122**、各 597 captures、零 QML warning；Shared Core Sm
 此处只声明 common-language machine v1。完整 locale 选择器、None、词典/拼写/断词、复杂或保护选区与
 Human Classic 视觉验收仍为 **DEFERRED / PARTIAL**，不能把三种语言扩大成完整 Writer 语言工具。
 
+#### 状态栏语言弹出位置与键盘（2026-11-23）
+
+固定版 [LangSelectionStatusbarController](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/source/uielement/langselectionstatusbarcontroller.cxx#L201-L205)
+从点击处向上展开。旧 Qt 在左上角显示菜单，无法用 Down 到下一选项，且无障碍树缺少可见标题。
+`d2fe7fd` 使用 Qt Popup 的父项定位，让现有菜单跟随语言按钮，支持上下键和屏幕阅读器标题。
+800 px 私有实拍和键盘验证通过，Escape 返回按钮且源文件字节不变。两档 DPR 各 10/10，
+含 1440→800 px 打开时重算位置、现有真实语言动作和焦点。相关注册 6/6，Shared Core 五项。
+首版 overlay 坐标在文档就绪后停在旧位置，其截图和 Qt 现有工具包提示保留在
+`.local/classic-writer-table-ux/status-language/verification.json`。完整状态菜单仍 PARTIAL。
+
 ### Split Cells — bounded v1（2026-10-16）
 
 产品 source `87756bab6e2af6ed5c67576c6b5a60bf78ffb640` 将原 Classic

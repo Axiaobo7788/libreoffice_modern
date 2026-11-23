@@ -15,18 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `638e85f52e32b1975e27fd83fbab1d1c9e4e171a`
-REMAINDER_AUDIT_SOURCE: `638e85f52e32b1975e27fd83fbab1d1c9e4e171a`
+CURRENT_CHECKPOINT_SOURCE: `d2fe7fdeb3ed04ba7f0c747d9230a2db8c3153de`
+REMAINDER_AUDIT_SOURCE: `d2fe7fdeb3ed04ba7f0c747d9230a2db8c3153de`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换、视图切换与输出工作流`
-NEXT_READY: `修正正式 Writer 状态栏语言菜单的位置和方向键。固定版从语言槽上方展开；Qt 实拍显示在客户区左上角，下方向键未移至下一选项。复用现有选项和 typed language 动作，验证鼠标、键盘、Escape 焦点及文件不变量。`
-VALIDATION_STATUS: `9ab676c 狭窄状态栏页视图 VERIFIED，生产 800 px 切换三模式；638e85f 修复测试窗口归还激活，两档 DPR 各 10/10、相关注册 8/8、Shared Core 五项。完整最新 CTest、native Fcitx 和候选 CI NOT RUN；1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。`
-CI_SOURCE: `de3587ab3ed09c8b886545124f1ea3921fe541fa`
+NEXT_READY: `复现并修复从单页切换书本布局后正文挤到右边缘。800×526、相同 ODT、100% 时 Qt 露出约 92 px 页面、固定版约 289 px。以固定版 GetXScroll/CalcPt 的 30% 横向回视宽度为依据，试验有界原生光标回视，验证缩放不变、实际几何及其它导航。`
+VALIDATION_STATUS: `d2fe7fd 语言菜单的位置、方向键、无障碍说明及 Escape VERIFIED，私有 800 px 实拍、精确完整构建、两档 DPR 各 10/10、相关注册 6/6、Shared Core 五项。完整最新 CTest、native Fcitx 和候选 CI NOT RUN；1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。`
+CI_SOURCE: `077eda8f027d11ea4c57bfc9ec4b363d954f43d6`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`9ab676c8ae912522a3b15ce1b38be9c96a14ced4`
+最新验证应用 source：`d2fe7fdeb3ed04ba7f0c747d9230a2db8c3153de`
 
-最新验证记录：`.local/classic-writer-table-ux/status-view-layout/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/status-language/verification.json`。
+800 px 页视图：`.local/classic-writer-table-ux/status-view-layout/verification.json`。
+书本视图等条件实拍与采样：`.local/classic-writer-table-ux/book-layout-matched/measurement.json`。
 直接 PDF 导出本地化和选择器对照：`.local/classic-writer-table-ux/pdf-picker/verification.json`。
 格内坐标及可写、只读状态栏：`.local/classic-writer-table-ux/status-object-info/verification.json`。
 格内表格栏持续显示：`.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
@@ -132,8 +134,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 - 本批私有生产已跑通在表格内查找与重查、替换、保存及 PDF 写出；窄窗保留当前表格工具栏和坐标；状态栏可切换实际页视图。
   800 px Book 的页面横向落点仍和 GTK3 固定版不同，保留实图，继续由现有几何及缩放契约限定。
-- 真实点击语言状态进入左上角浮层，原版在触发处向上展开。Qt 原菜单的第一次 Down 未移动焦点。
-  这项独立可安全验证，随后复核 Book 视图从同一正文位置切换时的滚动落点。
+- 状态栏语言菜单已从触发处向上展开，可用上下键选择，Escape 归还焦点。书本视图的横向回视有明确
+  原版像素差异和固定 Core 百分比契约，可继续验证，不以缩放改变补偿。
 - 高影响限制仍包括 Save As/PDF 选择器预填、Print/Preview 原生契约、以及部分 Writer 动作撤销不可靠。
   这些项保持各自恢复条件。完整 Classic/Writer 为 PARTIAL，例行 Reviewer 继续 REVIEW_DEFERRED。
 
