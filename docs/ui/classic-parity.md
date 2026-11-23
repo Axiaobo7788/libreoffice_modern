@@ -3153,7 +3153,9 @@ DPR1 与 DPR2 专项、Shared Core 和私有生产走查通过。保留了首版
 
 `aee288f` 在最近文档区接收单个可读取的本地 ODT 或 DOCX，空记录时显示操作提示。固定版 [BackingWindow](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/backingwindow.cxx#L543-L555) 在该区域设置文件拖放监听器，实际空起始页也提示拖入。Qt 使用 Copy 动作并复用常规打开路径。隔离 QML 用例在 DPR1 和 DPR2 各 10/10，覆盖不合格 URL、文件消失、选择器打开、窄屏邻近路径和正文焦点。对应源码的私有 Wayland 生产候选从真实拖放源打开两种文件，正常 CMake 产物又完成键入、保存、关闭并从最近文档重开可写 ODT。独立 XML 核对保存结果，原只读文件保持字节一致。Shared Core 5/5，完整 Design Lab 保留既有 Save As 预选失败和 Qt 委托警告，全屏另在私有 Wayland 通过。
 
-受控截断 ODT 可通过拖入的文件类型检查，但原生打开超时后编辑壳显示 helper 退出，失去起始中心的醒目重试入口。现象已有私有生产截图，打开失败反馈与重试列为下一项。完整 Start Center 仍 PARTIAL。
+原先受控截断 ODT 打开超时后停在空编辑壳，显示 helper 退出。固定版 [BrokenPackageRequest 处理](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/uui/source/iahndl.cxx#L981-L1057) 与私有实拍确认，用户从起始中心拒绝修复后仍可就地打开其他文件。`a17ae44` 让从起始中心发起、尚未成功打开且无未保存编辑的失败回到起始中心，按纯文本显示文件名并聚焦 Open File。私有生产用回车打开选择器，换开另一份 Writer 文档并得到正文焦点。两个原文件字节一致。DPR1/2 各 11/11、Shared Core 5/5。现有打开超时仍生效，完整 Start Center 仍 PARTIAL。
+
+当前 LOK [损坏包请求](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/lokinteractionhandler.cxx#L330-L343) 仍交给原生交互处理。[Batch 选项](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/desktop/source/lib/init.cxx#L2720-L2724) 设置进程的对话取消模式。私有 unipoll 中，同一 helper 启用 Batch 后的下一次无参数打开也快速拒绝截断文件。继续使用现有打开和保护语义，原生修复与更快失败需要独立的安全契约。
 
 #### 800 px 关闭后回起始页（2026-11-21）
 
