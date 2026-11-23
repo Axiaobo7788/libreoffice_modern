@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `703a88a30cba7c94bbcaef49d078c6a9c00c735a`
-REMAINDER_AUDIT_SOURCE: `703a88a30cba7c94bbcaef49d078c6a9c00c735a`
+CURRENT_CHECKPOINT_SOURCE: `a02d624d49db3880e95e42ea83b9ade0f05d8277`
+REMAINDER_AUDIT_SOURCE: `a02d624d49db3880e95e42ea83b9ade0f05d8277`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换、视图切换与输出工作流`
-NEXT_READY: `补齐状态栏语言菜单的“不检查拼写”，限当前可写文本选区。固定版菜单可见，原生 Current_LANGUAGE_NONE 已由实际回调、Undo/Redo 与重开证实，ODF 按字符范围核对。用原 typed 语言通路闭合选区、焦点、安全边界和保存。`
-VALIDATION_STATUS: `c65e19c 书本视图回视 VERIFIED，800×526 同一八页 ODT、100% 时可见页面从 92 px 增至 298 px，固定版 289 px。已授权注册组合 36/37，只留既有 Save As 预选失败。703a88a 仅补齐 Help Index 与 About 测试的初始焦点等待，随后完整复测 Design Lab（260 通过、1 已知失败、全屏单独通过）。两档 DPR 专项各 12/12，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `4a7ce77379d31476a3c48d795883dc3635ae47d5`
+CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
+NEXT_READY: `复现并修正 Classic 退出语言菜单后状态栏持焦点时的 Ctrl+S。固定版普通编辑后关闭菜单仍可保存，Qt 保持 dirty 与原文件字节；工具栏 Save 可正常落盘。用同一受控 ODT 比对，沿用既有保存命令，验证单次分发、正文与只读不回归。`
+VALIDATION_STATUS: `a02d624 状态栏“不检查拼写”在真实可写选区 VERIFIED。完整授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 专项 8/8、8/8，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `483984d12062ae84a8d5d9c1f832c1b0cd65936e`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`c65e19c84dc21d1176526c906604015852b9d01f`
+最新验证应用 source：`a02d624d49db3880e95e42ea83b9ade0f05d8277`
 
-最新验证记录：`.local/classic-writer-table-ux/book-layout-matched/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
+800 px 书本视图：`.local/classic-writer-table-ux/book-layout-matched/verification.json`。
 状态栏语言菜单：`.local/classic-writer-table-ux/status-language/verification.json`。
 800 px 页视图：`.local/classic-writer-table-ux/status-view-layout/verification.json`。
 不检查拼写原生预检：`.local/classic-writer-table-ux/no-spelling-preflight/verification.json`。
@@ -133,9 +134,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 ### Current Remainder Audit
 
-- 本批私有生产窗在 800 px 实测表格内查找和重查、替换、保存与 PDF 写出。窄窗保留当前表格工具栏、单元格坐标及三种页视图。书本布局用同一 ODT 和 100% 缩放比对，横向回视后露出约 298 px 页面，原来约 92 px，固定版约 289 px。
-- 状态栏语言菜单已锚定触发点并支持方向键。固定 Writer 的“不检查拼写”是仍缺的可见入口，原生路径已在受控选区验证，可用现有 typed 语言 API 继续。保留光标模式、整段和整篇语义界限。
-- 高影响限制是 Save As/PDF 选择器预填、Print/Preview 原生契约、以及部分 Writer 动作撤销不可靠。各自恢复条件不变。完整 Classic/Writer 为 PARTIAL，例行 Reviewer 继续 REVIEW_DEFERRED。若进入主观对齐或完成度判断，再按对应边界复核。
+- 窄窗真实工作流已覆盖表格内查找替换、保存与 PDF、表格工具栏和单元格状态、三种页视图。书本视图在 100% 修复后可见页面约 298 px，固定版约 289 px。
+- 固定版状态栏“不检查拼写”已经通过正式 Qt 菜单验证键盘、鼠标与原生选区，重开后选中单词不再标红，邻词仍有拼写提示。光标态、整段、整篇与重置默认语言未闭合。
+- 已实测固定版关闭语言菜单后 Ctrl+S 写盘。Qt 同一步焦点在状态触发项，原文件不变，文档仍标为修改，工具栏 Save 正常。继续在同一受控文档复现并验证绑定，保留只读和既有保存保护。选择模式菜单离触发项较远也有实图与固定版点击矩形依据，排在保存之后。
+- Save As/PDF 选择器预填、Print/Preview 原生契约与部分动作撤销安全仍有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
 

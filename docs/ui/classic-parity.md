@@ -3450,6 +3450,21 @@ Human Classic 视觉验收仍为 **DEFERRED / PARTIAL**，不能把三种语言�
 首版 overlay 坐标在文档就绪后停在旧位置，其截图和 Qt 现有工具包提示保留在
 `.local/classic-writer-table-ux/status-language/verification.json`。完整状态菜单仍 PARTIAL。
 
+#### 仅选区不检查拼写（2026-11-23）
+
+固定版 [语言状态控制器](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/framework/source/uielement/langselectionstatusbarcontroller.cxx)
+的可见 “None (Do not check spelling)” 通过 `Current_LANGUAGE_NONE` 派发。源码 `a02d624`
+以同一 typed 语言链路实现状态栏入口，Qt 与 helper 分别要求真实选区。以原生 `;-` 后缀
+判定当前选择，支持鼠标、方向键、Return 和数字键盘 Enter。只读、无选区、整段及整篇不写入。
+简中来自固定版 framework/messages.po，保留原始命令身份。
+
+私有 800 px 生产窗实测键盘、Undo/Redo、Save、重开与 radio 可访问性。独立 ODF
+核验 `zxx-none` 只作用于所选五个字符，邻词保留原语言。自动拼写实图显示所选单词
+的红色波浪线消失，未选拼写标记保持，关闭并重开后同样成立。初始未传测试字典和真实
+Enter 未触发的旧记录保留。两档 DPR 专项各 8/8，Shared Core 五项，
+完整 Writer 格式回归 169/169，完整授权注册 36/37，仅已知 Save As 预选失败。
+测试未执行完整 DPR2 或 native Fcitx。证据 `.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
+
 ### Split Cells — bounded v1（2026-10-16）
 
 产品 source `87756bab6e2af6ed5c67576c6b5a60bf78ffb640` 将原 Classic
