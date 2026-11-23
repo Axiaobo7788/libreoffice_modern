@@ -67,6 +67,7 @@ Rectangle {
     property string measurementUnit: ""
     property bool compact: false
     property bool narrow: false
+    property bool showPageViewModes: !compact
     property real zoom: 1
     property bool modifiedFeedbackActive: false
     property bool previousModified: false
@@ -440,7 +441,7 @@ Rectangle {
         Item {
             id: statusViewLayout
             objectName: "statusViewLayout"
-            visible: !root.narrow && !root.compact
+            visible: !root.narrow && root.showPageViewModes
             Layout.preferredWidth: 74
             Layout.minimumWidth: 74
             Layout.maximumWidth: 74

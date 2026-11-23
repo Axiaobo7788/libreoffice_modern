@@ -4193,16 +4193,32 @@ private slots:
 
     window->resize(800, 800);
     QTRY_VERIFY(!pageStyle->isVisible());
-    QTRY_VERIFY(!viewLayout->isVisible());
     auto *zoomValue = findItem("statusZoomValue");
-    QVERIFY(zoomValue && zoomValue->isVisible());
-    const auto tabletBounds = zoomValue->mapRectToItem(
-        window->contentItem(), zoomValue->boundingRect());
-    QVERIFY(tabletBounds.left() >= 0.0 &&
-            tabletBounds.right() <= window->width());
-    capture("classic-status-bar-page-style-tablet");
+    singleView = findItem("statusViewLayout-single");
+    QVERIFY(zoomValue && singleView);
+    QTRY_VERIFY(zoomValue->isVisible() && viewLayout->isVisible());
+    QTRY_VERIFY(sceneBounds(viewLayout).left() >= 0.0 &&
+                sceneBounds(viewLayout).right() < sceneBounds(zoomValue).left() &&
+                sceneBounds(zoomValue).right() <= window->width());
+    const auto zoomBefore = document->property("zoom");
+    pressRenderedButton(bookView);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("book"), 15000);
+    auto *tabletBook = QAccessible::queryAccessibleInterface(bookView);
+    QVERIFY(tabletBook);
+    QTRY_VERIFY(tabletBook->state().checked && document->hasActiveFocus());
+    capture("classic-status-bar-page-view-tablet");
+    singleView->forceActiveFocus();
+    QTRY_VERIFY(singleView->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(session->viewLayoutMode(), QString("single"), 15000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(document->property("zoom"), zoomBefore);
+    QVERIFY(session->readOnly() && !session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+    window->resize(799, 800);
+    QTRY_VERIFY(!viewLayout->isVisible() && zoomValue->isVisible());
     window->resize(390, 760);
-    QTRY_VERIFY(!pageStyle->isVisible());
+    QTRY_VERIFY(!pageStyle->isVisible() && !viewLayout->isVisible());
     QVERIFY(statusBar->height() >= 28.0 && statusBar->height() <= 30.0);
     capture("classic-status-bar-page-style-phone");
   }

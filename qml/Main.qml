@@ -2300,6 +2300,7 @@ LmApplicationWindow {
             visible: root.classicStatusBarVisible && !root.classicFullScreen
                      && !root.writerStartPanelVisible
             Layout.fillWidth: true; compact: root.tablet; narrow: root.phone; zoom: document.zoom
+            showPageViewModes: !root.tablet || root.classicDocumentViewport
             status: root.designMode ? qsTr("UI fixtures") : root.scaleMode ? qsTr("Lazy models") : documentSession.exportPending ? qsTr("Exporting PDF…") : documentSession.copyPending ? qsTr("Saving a copy…") : documentSession.savePending ? qsTr("Saving…") : documentSession.dirtyStateUnknown ? qsTr("Unsaved state unknown — save to confirm") : documentSession.readOnly ? qsTr("Read-only Writer") : documentSession.ready ? "" : qsTr("No document open")
             documentAvailable: documentSession.ready
             wholePageFitAvailable: document.wholePageZoomAvailable
