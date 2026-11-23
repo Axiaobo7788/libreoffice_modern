@@ -223,6 +223,28 @@ Enter/Return 能实际切换原生模式且源文件字节不变。readonly 与 
 授权注册 36/37，仅已知 Save As 预选失败。保留夹具焦点及首次测试坐标构建失败。
 证据 `.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
 
+#### 选择模式的悬停、窄窗和块选择快捷键（2026-11-23）
+
+source `61be283` 移除菜单打开时覆盖「块选择」的提示；同一私有生产场景的重叠从
+75×27 降为 0 逻辑像素，按 Esc 后提示仍正常出现。真实右边框拖窄到 795×770 时，
+触发项消失；初次修复关闭了菜单但没有恢复正文焦点，窄窗按快捷键保持 Standard。
+source `932ddd8` 进一步恢复正文焦点；同样拖窄后，Ctrl+Shift+F8 可立即切到 Block。
+
+固定 Writer 25.8.3.2 对 Alt+Shift+F8、Ctrl+Shift+F8 的两次独立按键均表现
+Standard → Block → Standard，对应 Writer 的主、辅
+[Accelerators.xcu](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/officecfg/registry/data/org/openoffice/Office/Accelerators.xcu)
+和 [原生切换处理](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/shells/textsh1.cxx#L2072-L2087)。
+Qt 基线两组按键均未改变模式。source `139ffa1` 从 Classic 正文按键入口复用 typed selectionMode
+请求及当前 epoch；只读可用，自动重复和 Go to Page 模态均不分发。固定版及 Qt 使用同一八页
+ODT，独立文件字节不变；真实 native mode、Accessible、Undo/Redo 与 dirty 状态有两档 DPR 专项。
+
+exact `2d1dc79` 两档 DPR 各 10/10，Shared Core 五项，授权注册 36/37，唯一既有 Save As 预选失败。
+首次完整注册另复现字符对话框第二次打开后「字体效果」未保留。专项在真实 popup 的
+opened 信号激活标签，旧延迟回调重置到「字体」，焦点断言失败；`2d1dc79` 限定回调只初始化仍选中的
+「字体」页。两档保留选中和焦点断言，私有生产鼠标打开两次均可进入「字体效果」，样本文档未写入。
+保留原版首轮观察启动时机、离屏提示探测、菜单关闭后失焦及字符重开负证据。完整 DPR2 和 native Fcitx
+未运行。完整日志也保留既有间歇性 Qt `DelegateModel::cancel` 警告。证据 `.local/classic-writer-table-ux/selection-mode-tooltip/exact/verification.json`。
+
 ### Standard toolbar New document split controller（2026-10-30）
 
 source `d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e` 从固定 25.8.3.2 `Office/Common.xcu`

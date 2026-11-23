@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
-REMAINDER_AUDIT_SOURCE: `6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
+CURRENT_CHECKPOINT_SOURCE: `2d1dc7926f88fe2ad57c9a2b42dc329646a3812d`
+REMAINDER_AUDIT_SOURCE: `2d1dc7926f88fe2ad57c9a2b42dc329646a3812d`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `修复 Selection Mode 打开后，状态触发项的延迟 tooltip 遮盖 Block selection。实际私有生产截图和无障碍坐标确认重叠 75×27 逻辑像素。仅在菜单显示时抑制提示，复测鼠标停留、正常提示与键盘。`
-VALIDATION_STATUS: `6c8ef92 Classic Standard、Formatting、Sidebar 的 F6 焦点下 Ctrl+S VERIFIED；授权注册 36/37，唯一已知 Save As 预选失败，Writer 格式 169/169，两档 DPR 各 9/9，Shared Core 五项，私有生产可写三路径和 Sidebar 只读均验证。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `23daa4424a9f4bfca8119f6f5c0e4ca8fa424280`
+NEXT_READY: `核对选择模式菜单在当前项与键盘焦点分离时的可读性。固定 Writer 25.8.3.2 菜单有独立的单选标记；Qt 四项没有独立标记。先捕获块选择已选、焦点移到另一项的两套实拍，再复用已有选中语义加真实单选标记。`
+VALIDATION_STATUS: `2d1dc79 选择模式遮挡、窄窗回焦、块选择快捷键及字符对话框重开 VERIFIED；授权注册 36/37，唯一已知 Save As 预选失败，完整 DPR1 Design Lab 264 项通过，Writer 格式 169/169，两档 DPR 各 10/10，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `e4812fbd469fc30f8dea1e46674d6b6c7616f404`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`6c8ef9251496ce039b6ae9a38a41cb2a50942ae8`
+最新验证应用 source：`2d1dc7926f88fe2ad57c9a2b42dc329646a3812d`
 
-最新验证记录：`.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/selection-mode-tooltip/exact/verification.json`。
+前一 Writer 工具栏焦点保存验证：`.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
 状态栏和选择模式：`.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
 仅选区不检查拼写：`.local/classic-writer-table-ux/no-spelling-preflight/exact-keyboard/verification.json`。
 800 px 书本视图：`.local/classic-writer-table-ux/book-layout-matched/verification.json`。
@@ -137,7 +138,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 ### Current Remainder Audit
 
 - Classic 生产窗 F6 到 Standard、Formatting、Sidebar 后 Ctrl+S 已用同一八页 ODT 验证，并保留其焦点。正文和状态栏行为保留，Go to Page 模态不分发保存，Sidebar 只读文件字节不变。
-- 选择模式菜单已经锚定且可用键盘。复核鼠标停在触发项时的实拍，延迟 tooltip 与 Block selection 重叠 75×27 逻辑像素，作为下一处有直接证据的 GUI 缺口。
+- 同一个八页 ODT：选择模式菜单的提示遮挡从 75×27 降为 0，按 Esc 后悬停提示仍正常出现。真实拖窄至 795 px 会关闭失去锚点的菜单并将焦点还给正文。固定版和 Qt 的 Alt+Shift+F8、Ctrl+Shift+F8 均可在块选择与标准选择间切换，正文和文件字节不变。
+- 下一处可见缺口是已选状态和键盘焦点各自的指示。固定版状态菜单实际绘制单选标记，Qt 有 native checked 和 Accessible 状态，四行仍共用按钮着色；先对照焦点和已选分开时的实际图像。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
