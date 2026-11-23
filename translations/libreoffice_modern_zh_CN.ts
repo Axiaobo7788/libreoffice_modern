@@ -3958,6 +3958,10 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>检查器</translation>
     </message>
     <message>
+        <source>Could not open “%1”. Choose another file.</source>
+        <translation>无法打开“%1”。请选择其他文件。</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="1697"/>
         <source>Opening document…</source>
         <translation>正在打开文档…</translation>

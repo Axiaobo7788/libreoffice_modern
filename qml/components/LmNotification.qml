@@ -9,5 +9,14 @@ Rectangle {
     color: LmTheme.elevated; border.color: messageColor; radius: LmTheme.radius
     Accessible.role: Accessible.StaticText
     Accessible.name: text
-    Text { id: message; anchors.fill: parent; anchors.margins: LmTheme.spacing; color: root.messageColor; text: root.text; wrapMode: Text.WordWrap; font.pixelSize: LmTheme.smallSize }
+    Text {
+        id: message
+        anchors.fill: parent
+        anchors.margins: LmTheme.spacing
+        color: root.messageColor
+        text: root.text
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        font.pixelSize: LmTheme.smallSize
+    }
 }

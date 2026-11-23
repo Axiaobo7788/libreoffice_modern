@@ -6970,6 +6970,8 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     QVERIFY(recentDocuments->clear());
+    const QTemporaryDir dropFiles(temporary.filePath("start-center-drop-XXXXXX"));
+    QVERIFY(dropFiles.isValid());
     auto *picker = window->findChild<QObject *>("openDocumentDialog");
     QVERIFY(picker);
     const auto cleanup = qScopeGuard([&] {
@@ -6985,21 +6987,25 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
     QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
-    auto *history = findItem("startWriterRecentList");
-    auto *hint = findItem("startWriterEmptyHistoryHint");
-    QVERIFY(history && hint && hint->isVisible());
+    QQuickItem *history = nullptr;
+    QQuickItem *hint = nullptr;
+    QTRY_VERIFY((history = findItem("startWriterRecentList")) && history->isVisible() &&
+                (hint = findItem("startWriterEmptyHistoryHint")) && hint->isVisible());
     QVERIFY(hint->property("text").toString().contains("Drop an ODT or DOCX"));
     QVERIFY(!window->grabWindow().isNull());
 
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
                              .dir().filePath("readonly style update.odt");
-    const QString documentPath = temporary.filePath(QStringLiteral("Dragged 文档.ODT"));
+    const QString documentPath = dropFiles.filePath(QStringLiteral("Dragged 文档.ODT"));
     QVERIFY(QFile::copy(fixture, documentPath));
     const auto url = QUrl::fromLocalFile(documentPath);
-    const QString directoryPath = temporary.filePath("folder.odt");
+    const QString directoryPath = dropFiles.filePath("folder.odt");
     QVERIFY(QDir().mkdir(directoryPath));
-    const auto point = history->mapToScene(history->boundingRect().center()).toPoint();
+    auto dropPoint = [&] {
+      return history->mapToScene(history->boundingRect().center()).toPoint();
+    };
     auto deliver = [&](const QList<QUrl> &urls, Qt::DropActions actions) {
+      const auto point = dropPoint();
       QMimeData mime;
       mime.setUrls(urls);
       QDragEnterEvent enter(point, actions, &mime, Qt::LeftButton, Qt::NoModifier);
@@ -7029,13 +7035,14 @@ private slots:
              Qt::IgnoreAction);
     QCOMPARE(deliver({QUrl::fromLocalFile(directoryPath)}, Qt::CopyAction),
              Qt::IgnoreAction);
-    QCOMPARE(deliver({QUrl::fromLocalFile(temporary.filePath("missing.docx"))},
+    QCOMPARE(deliver({QUrl::fromLocalFile(dropFiles.filePath("missing.docx"))},
                     Qt::CopyAction), Qt::IgnoreAction);
     QCOMPARE(deliver({url}, Qt::MoveAction), Qt::IgnoreAction);
-    const auto disappearingPath = temporary.filePath("Removed during drag.odt");
+    const auto disappearingPath = dropFiles.filePath("Removed during drag.odt");
     QVERIFY(QFile::copy(fixture, disappearingPath));
     QMimeData disappearingMime;
     disappearingMime.setUrls({QUrl::fromLocalFile(disappearingPath)});
+    const auto point = dropPoint();
     QDragEnterEvent disappearingEnter(point, Qt::CopyAction, &disappearingMime,
                                     Qt::LeftButton, Qt::NoModifier);
     QCoreApplication::sendEvent(window, &disappearingEnter);
@@ -7049,6 +7056,28 @@ private slots:
     QCOMPARE(recentDocuments->count(), 0);
 
     capture("classic-start-center-drop-empty");
+    const QString damagedName = "Truncated sample.odt";
+    QFile original(fixture), damaged(dropFiles.filePath(damagedName));
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const auto originalBytes = original.readAll();
+    QVERIFY(originalBytes.startsWith("PK") && originalBytes.size() > 109);
+    QVERIFY(damaged.open(QIODevice::WriteOnly));
+    QCOMPARE(damaged.write(originalBytes.left(109)), 109);
+    damaged.close();
+    QCOMPARE(deliver({QUrl::fromLocalFile(damaged.fileName())}, Qt::CopyAction),
+             Qt::CopyAction);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->error().isEmpty(), 45000);
+    QVERIFY(!session->ready() && !session->dirty() && !session->recoveryRequired());
+    auto *openFile = findItem("startWriterOpenFile");
+    auto *notice = findItem("documentErrorNotice");
+    QVERIFY(openFile && notice);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool() &&
+                openFile->isVisible() && openFile->hasActiveFocus());
+    QCOMPARE(notice->property("text").toString(),
+             QStringLiteral("Could not open “Truncated sample.odt”. Choose another file."));
+    QCOMPARE(recentDocuments->count(), 0);
+    capture("classic-start-center-drop-failure");
+
     QCOMPARE(deliver({url}, Qt::CopyAction | Qt::MoveAction), Qt::CopyAction);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QCOMPARE(session->documentUrl(), url);
@@ -7058,9 +7087,12 @@ private slots:
     QCOMPARE(recentDocuments->count(), 1);
     QVERIFY(!session->dirty());
     QVERIFY(!window->property("writerStartPanelVisible").toBool());
-    QFile original(fixture), dropped(documentPath);
-    QVERIFY(original.open(QIODevice::ReadOnly) && dropped.open(QIODevice::ReadOnly));
-    QCOMPARE(dropped.readAll(), original.readAll());
+    QVERIFY(session->error().isEmpty());
+    QFile dropped(documentPath);
+    QVERIFY(dropped.open(QIODevice::ReadOnly));
+    QCOMPARE(dropped.readAll(), originalBytes);
+    QVERIFY(damaged.open(QIODevice::ReadOnly));
+    QCOMPARE(damaged.readAll(), originalBytes.left(109));
     capture("classic-start-center-drop-writer");
   }
   void classicStartModuleMenuWorkflow() {

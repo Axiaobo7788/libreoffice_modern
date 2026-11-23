@@ -66,10 +66,17 @@ LmApplicationWindow {
             && documentSession.ready)
     // Closing the last document returns to the Start Center. Its panel
     // handles the responsive layout independently of the Writer viewport.
+    property url startCenterOpenTarget
+    readonly property bool startCenterOpenFailed: startCenterOpenTarget.toString() !== ""
+        && startCenterOpenTarget.toString() === documentSession.documentUrl.toString()
+        && !documentSession.ready && !documentSession.dirty
+        && !documentSession.recoveryRequired && documentSession.error.length > 0
     readonly property bool writerStartPanelVisible: layoutMode === 0
         && !designMode && !scaleMode && LmTheme.skin === 0 && !classicFullScreen
-        && documentSession.lifecycle === DocumentSession.Ready
-        && !documentSession.ready && !documentSession.title.length && !documentSession.error.length
+        && (startCenterOpenFailed
+            || (documentSession.lifecycle === DocumentSession.Ready
+                && !documentSession.ready && !documentSession.title.length
+                && !documentSession.error.length))
     function moveClassicPaneFocus(step) {
         // Writer's desktop cycle follows the visible toolbars and Sidebar.
         const documentPane = 0
@@ -285,6 +292,7 @@ LmApplicationWindow {
         pendingAction = action; pendingTarget = target; protectionError = ""; unsaved.open()
     }
     function requestNewDocument() {
+        root.startCenterOpenTarget = ""
         const before = documentSession.documentEpoch
         documentSession.createWriter()
         if (documentSession.documentEpoch !== before) {
@@ -293,13 +301,8 @@ LmApplicationWindow {
         }
     }
     function requestOpenDocument(target) {
-        const fromStartPanel = writerStartPanelVisible
-        const before = documentSession.documentEpoch
+        root.startCenterOpenTarget = writerStartPanelVisible ? target : ""
         documentSession.open(target)
-        if (fromStartPanel && documentSession.documentEpoch !== before) {
-            activateWindowForDocumentFocus = false
-            pendingDocumentFocusEpoch = documentSession.documentEpoch
-        }
     }
     function continueProtectedAction(discard) {
         const action = pendingAction; const target = pendingTarget
@@ -1492,6 +1495,15 @@ LmApplicationWindow {
             if (inserted) commentDialog.close()
         }
         function onChanged() {
+            if (documentSession.ready && root.startCenterOpenTarget.toString() !== "") {
+                if (root.startCenterOpenTarget.toString() === documentSession.documentUrl.toString()) {
+                    // Recovery can stop and reopen the helper at a new epoch.
+                    // Focus only after this Start Center target actually opens.
+                    root.activateWindowForDocumentFocus = false
+                    root.pendingDocumentFocusEpoch = documentSession.documentEpoch
+                }
+                root.startCenterOpenTarget = ""
+            }
             if (root.pendingDocumentFocusEpoch === documentSession.documentEpoch &&
                     documentSession.ready) {
                 const epoch = root.pendingDocumentFocusEpoch
@@ -1975,8 +1987,10 @@ LmApplicationWindow {
                          || (documentSession.ready
                              && (root.copyNotice !== ""
                                  || root.exportNotice !== "")))
-            text: documentSession.error || root.applicationError
-                  || root.copyNotice || root.exportNotice
+            text: root.writerStartPanelVisible && root.startCenterOpenFailed
+                  ? qsTr("Could not open “%1”. Choose another file.").arg(documentSession.title)
+                  : (documentSession.error || root.applicationError
+                      || root.copyNotice || root.exportNotice)
             severity: documentSession.error ? documentSession.errorSeverity
                     : root.applicationError ? "error" : "success"
         }
