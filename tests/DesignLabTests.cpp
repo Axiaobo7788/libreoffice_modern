@@ -16420,7 +16420,8 @@ private slots:
     QTRY_VERIFY(sizeStatus->isVisible());
     auto *sizeDivider=findItem("statusDividerObjectSize");QVERIFY(sizeDivider);
     QTRY_VERIFY(sizeDivider->isVisible());
-    QCOMPARE(qRound(sizeDivider->width()),1);
+    // Native visibility can arrive before the status row's layout pass.
+    QTRY_COMPARE(qRound(sizeDivider->width()),1);
     auto *sizeText=findItem("statusObjectSizeText");QVERIFY(sizeText);
     const auto selectedBounds=session->graphicSelectionBounds();
     const auto selectedUnit=session->horizontalRulerUnit();
