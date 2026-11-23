@@ -641,17 +641,12 @@ Rectangle {
     Popup {
         id: selectionModePopup
         objectName: "statusSelectionModePopup"
-        parent: Overlay.overlay
+        parent: selectionModeControl
         width: 232
         height: selectionModeChoices.implicitHeight + 16
         padding: 8
-        x: Math.max(12, Math.min(parent.width - width - 12,
-                                 selectionModeControl.mapToItem(
-                                     parent, selectionModeControl.width - width,
-                                     0).x))
-        y: Math.max(12, Math.min(parent.height - height - 12,
-                                 selectionModeControl.mapToItem(
-                                     parent, 0, -height).y))
+        y: -height
+        margins: 12
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle {
             color: LmTheme.surface
@@ -671,9 +666,14 @@ Rectangle {
                 checked: root.selectionMode === 0
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: checked
+                KeyNavigation.up: blockSelection
+                KeyNavigation.down: extendingSelection
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: root.chooseSelectionMode(0)
             }
             LmButton {
+                id: extendingSelection
                 objectName: "statusSelectionModeExtending"
                 width: parent.width
                 flatWhenIdle: true
@@ -681,9 +681,14 @@ Rectangle {
                 checked: root.selectionMode === 1
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: checked
+                KeyNavigation.up: standardSelection
+                KeyNavigation.down: addingSelection
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: root.chooseSelectionMode(1)
             }
             LmButton {
+                id: addingSelection
                 objectName: "statusSelectionModeAdding"
                 width: parent.width
                 flatWhenIdle: true
@@ -691,9 +696,14 @@ Rectangle {
                 checked: root.selectionMode === 2
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: checked
+                KeyNavigation.up: extendingSelection
+                KeyNavigation.down: blockSelection
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: root.chooseSelectionMode(2)
             }
             LmButton {
+                id: blockSelection
                 objectName: "statusSelectionModeBlock"
                 width: parent.width
                 flatWhenIdle: true
@@ -701,6 +711,10 @@ Rectangle {
                 checked: root.selectionMode === 3
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: checked
+                KeyNavigation.up: addingSelection
+                KeyNavigation.down: standardSelection
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: root.chooseSelectionMode(3)
             }
         }

@@ -4296,6 +4296,15 @@ private slots:
     }
     QVERIFY(QAccessible::queryAccessibleInterface(standard)->state().checked);
     QVERIFY(!QAccessible::queryAccessibleInterface(block)->state().checked);
+    const auto menuAnchored = [&] {
+      const auto trigger = sceneBounds(control);
+      const auto options = sceneBounds(standard).united(sceneBounds(block));
+      return options.left() <= trigger.right() &&
+          options.right() >= trigger.left() &&
+          qAbs(options.bottom() - (trigger.top() - 8)) <= 1.0 &&
+          QRectF(QPointF(), QSizeF(window->size())).contains(options);
+    };
+    QTRY_VERIFY(menuAnchored());
     capture("classic-selection-mode-status-popup");
 
     pressRenderedButton(block);
@@ -4316,6 +4325,19 @@ private slots:
     QVERIFY(standard && standard->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 0, 15000);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    control->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(standard->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(extending->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_VERIFY(standard->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Enter);
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectionMode(), 1, 15000);
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
 
@@ -4438,7 +4460,8 @@ private slots:
     QTRY_VERIFY(language->isVisible() && language->isEnabled());
     QCOMPARE(language->property("text").toString(), QString("English (USA)"));
     QVERIFY(language->property("flatWhenIdle").toBool());
-    QVERIFY(!language->property("labelClipped").toBool());
+    // The native label can arrive before the deferred status-row layout.
+    QTRY_VERIFY(!language->property("labelClipped").toBool());
     auto *accessible = QAccessible::queryAccessibleInterface(language);
     QVERIFY(accessible);
     QVERIFY(accessible->text(QAccessible::Name).contains("English (USA)"));
