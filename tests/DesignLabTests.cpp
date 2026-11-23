@@ -22985,6 +22985,75 @@ private slots:
     QCOMPARE(prepared.size(), keyboardPrepareCount + 1);
     QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
   }
+  void classicCharacterCustomSizeWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("mixed script formatting.odt");
+    const auto source = temporary.path() + "/UI custom character size.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    auto *dialog = window->findChild<QObject *>("characterFormatDialog");
+    auto *document = findItem("documentView");
+    QVERIFY(dialog && document);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("character-custom-size-failure");
+      QMetaObject::invokeMethod(dialog, "close");
+      session->close(true);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    for (int column = 0; column < 5; ++column)
+      QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+    QTRY_VERIFY(session->textSelectionValid() && session->characterFormatAvailable());
+    const auto *sizeCommand = commands->get("writer.fontSize");
+    QVERIFY(sizeCommand);
+    QTRY_COMPARE(sizeCommand->value, QString("12"));
+    QSignalSpy updated(session.get(), &lm::DocumentSession::characterFormatUpdated);
+    QVERIFY(commands->trigger("writer.characterDialog"));
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    auto *size = findItem("characterFormatFontSize");
+    auto *apply = findItem("characterFormatApply");
+    auto *sizeEditor = findItem("characterFormatFontSizeEditor");
+    QVERIFY(size && apply && sizeEditor);
+    QTRY_COMPARE(sizeEditor->property("text").toString(), QString("12 pt"));
+    pressRenderedButton(sizeEditor);
+    QTRY_VERIFY(sizeEditor->hasActiveFocus());
+    auto *accessible = QAccessible::queryAccessibleInterface(sizeEditor);
+    QVERIFY(accessible && accessible->state().editable);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Font size"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_1);
+    QTRY_COMPARE(sizeEditor->property("text").toString(), QString("1"));
+    QVERIFY(!apply->isEnabled() && !session->dirty());
+    QTest::keyClick(window, Qt::Key_Return);
+    QVERIFY(updated.isEmpty() && dialog->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_3);
+    QTest::keyClick(window, Qt::Key_Period);
+    QTest::keyClick(window, Qt::Key_7);
+    QTRY_COMPARE(sizeEditor->property("text").toString(), QString("13.7"));
+    QTRY_VERIFY(apply->isEnabled());
+    QVERIFY(!session->dirty());
+    capture("classic-character-typed-size");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("fontSize").toString(), QString("13.7 pt"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE(sizeCommand->value, QString("13.7"));
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE(sizeCommand->value, QString("12"));
+    QTest::keyClick(window, Qt::Key_Y, Qt::ControlModifier);
+    QTRY_COMPARE(sizeCommand->value, QString("13.7"));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+  }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

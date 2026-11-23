@@ -17,6 +17,8 @@ LmDialog {
     property var data: ({})
     property var pageLabels: []
     property string problem: ""
+    readonly property string sizeValidationError: fontSize.sizeInputValid ? ""
+        : qsTranslate("LmFontSelector", "Enter 2–999.9 points, with at most one decimal.")
     title: qsTr("Character")
     focus: true
     width: Math.min(520, (parent ? parent.width : 552) - 32)
@@ -51,6 +53,7 @@ LmDialog {
         strikeout.model = values.strikeouts
         underline.model = values.underlines
         fontSize.currentIndex = values.fontSizeIndex
+        sizeEditor.text = values.fontSize
         fontStyle.currentIndex = values.fontStyleIndex
         fontName.currentIndex = values.fontNameIndex
         caseEffect.currentIndex = values.caseEffectIndex
@@ -80,7 +83,7 @@ LmDialog {
     function valuesChanged() {
         return fontName.currentIndex !== data.fontNameIndex ||
                 fontStyle.currentIndex !== data.fontStyleIndex ||
-                fontSize.currentIndex !== data.fontSizeIndex ||
+                !fontSize.unchanged ||
                 caseEffect.currentIndex !== data.caseEffectIndex ||
                 relief.currentIndex !== data.reliefIndex ||
                 overline.currentIndex !== data.overlineIndex ||
@@ -123,7 +126,7 @@ LmDialog {
                 (pageTabs.currentIndex === 2 ? normalPosition : twoLines))
     }
     function lastPageControl() {
-        if (pageTabs.currentIndex === 0) return fontSize
+        if (pageTabs.currentIndex === 0) return sizeEditor
         if (pageTabs.currentIndex === 1)
             return individualWords.enabled ? individualWords : underline
         if (pageTabs.currentIndex === 2) return noHyphenation
@@ -155,7 +158,8 @@ LmDialog {
         problem = ""
         waiting = session.updateCharacterFormatWithAsianLayout(
                     fontName.currentIndex, fontStyle.currentIndex,
-                    fontSize.currentIndex, caseEffect.currentIndex,
+                    fontSize.unchanged ? dialog.data.fontSizeIndex : fontSize.entryIndex,
+                    caseEffect.currentIndex,
                     relief.currentIndex, overline.currentIndex,
                     strikeout.currentIndex, underline.currentIndex,
                     outline.checked, shadow.checked, hidden.checked,
@@ -164,7 +168,8 @@ LmDialog {
                     noHyphenation.checked, twoLines.checked,
                     startBracket.currentIndex, endBracket.currentIndex,
                     requestEpoch,
-                    requestContextGeneration, preparationTicket)
+                    requestContextGeneration, preparationTicket,
+                    fontSize.unchanged || fontSize.entryIndex >= 0 ? 0 : fontSize.typedTenths)
         if (!waiting) problem = session.characterFormatError
     }
     // Popup finishes restoring its focus chain after emitting opened. Clear
@@ -326,22 +331,51 @@ LmDialog {
                     enabled: !dialog.waiting && dialog.preparationTicket > 0
                     Accessible.name: qsTr("Font style")
                     Accessible.description: qsTr("Font style reported by Writer")
-                    tabTarget: fontSize
+                    tabTarget: sizeEditor
                     backtabTarget: fontName
                 }
                 Text { text: qsTr("Size"); color: LmTheme.text }
                 FormatComboBox {
                     id: fontSize
                     objectName: "characterFormatFontSize"
-                    displayText: currentIndex < 0
-                                 ? (dialog.data.fontSize || "") : currentText
+                    displayText: sizeEditor.text
+                    readonly property bool unchanged: sizeEditor.text === (dialog.data.fontSize || "")
+                        || (typedTenths > 0 && typedTenths === pointTenths(dialog.data.fontSize || ""))
+                    readonly property int entryIndex: find(sizeEditor.text, Qt.MatchExactly)
+                    readonly property int typedTenths: pointTenths(sizeEditor.text)
+                    function pointTenths(value) {
+                        const text = value.trim().replace(/ pt$/, "")
+                        if (!/^[0-9]{1,3}(\.[0-9])?$/.test(text)) return 0
+                        const points = Math.round(Number(text) * 10)
+                        return points >= 20 && points <= 9999 ? points : 0
+                    }
+                    readonly property bool sizeInputValid: unchanged || entryIndex >= 0 || typedTenths > 0
                     enabled: !dialog.waiting && dialog.preparationTicket > 0
                     Accessible.name: qsTr("Font size")
-                    Accessible.description: displayText.length
-                                             ? qsTr("Font size reported by Writer (%1)").arg(displayText)
-                                             : qsTr("Font size reported by Writer")
+                    Accessible.description: !sizeInputValid ? dialog.sizeValidationError
+                        : dialog.data.fontSize
+                            ? qsTr("Font size reported by Writer (%1)").arg(dialog.data.fontSize)
+                            : qsTr("Font size reported by Writer")
                     tabTarget: applyButton
                     backtabTarget: fontStyle
+                    onCurrentTextChanged: if (currentIndex >= 0) sizeEditor.text = currentText
+                    // Keep typed point values exact. Qt's editable ComboBox would
+                    // autocomplete a numeric prefix to a different preset.
+                    contentItem: TextField {
+                        id: sizeEditor
+                        objectName: "characterFormatFontSizeEditor"
+                        padding: 0
+                        leftPadding: 6
+                        font: fontSize.font
+                        selectByMouse: true
+                        background: null
+                        Accessible.role: Accessible.EditableText
+                        Accessible.editable: !readOnly
+                        Accessible.name: fontSize.Accessible.name
+                        Accessible.description: fontSize.Accessible.description
+                        onTextEdited: fontSize.currentIndex = -1
+                        onAccepted: dialog.submit()
+                    }
                 }
             }
             ColumnLayout {
@@ -720,8 +754,8 @@ LmDialog {
         }
         Text {
             Layout.fillWidth: true
-            visible: dialog.problem !== ""
-            text: dialog.problem
+            visible: text !== ""
+            text: dialog.problem || dialog.sizeValidationError
             wrapMode: Text.WordWrap
             color: LmTheme.error
             Accessible.name: text
@@ -739,7 +773,7 @@ LmDialog {
                          dialog.requestContextGeneration ===
                              dialog.session.textContextGeneration &&
                          dialog.session.characterFormatAvailable &&
-                         dialog.valuesChanged()
+                         fontSize.sizeInputValid && dialog.valuesChanged()
                 KeyNavigation.tab: cancelButton
                 KeyNavigation.backtab: dialog.lastPageControl()
                 Accessible.name: qsTr("Apply character format")

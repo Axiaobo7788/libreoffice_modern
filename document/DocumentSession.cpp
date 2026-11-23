@@ -9792,7 +9792,8 @@ bool DocumentSession::updateCharacterFormatWithAsianLayout(
     bool individualWords, int positionModeIndex, int rotationIndex,
     bool pairKerning, bool noHyphenation, bool twoLines,
     int startBracketIndex, int endBracketIndex, quint64 expectedEpoch,
-    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket,
+    int typedFontSizeTenths) {
   const auto reject = [&](const QString &reason) {
     m_characterFormatState->error = m_error = reason;
     emit changed();
@@ -9819,8 +9820,17 @@ bool DocumentSession::updateCharacterFormatWithAsianLayout(
                   index < 0 ? QString() : values.at(index));
     return true;
   };
-  const bool preserveNativeSize =
-      fontSizeIndex == -1 && target.value("fontSizeIndex").toInt() == -1;
+  if (typedFontSizeTenths) {
+    if (fontSizeIndex != -1 || typedFontSizeTenths < 20 ||
+        typedFontSizeTenths > 9999)
+      return reject(tr("Character format selections are outside the native catalogue"));
+    // The native dialog reports canonical point text, including for unlisted sizes.
+    const QString value = QString::number(typedFontSizeTenths / 10.0) + " pt";
+    target.insert("fontSize", value);
+    target.insert("fontSizeIndex", target.value("fontSizes").toStringList().indexOf(value));
+  }
+  const bool preserveNativeSize = typedFontSizeTenths ||
+      (fontSizeIndex == -1 && target.value("fontSizeIndex").toInt() == -1);
   if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
       !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
       (!preserveNativeSize &&

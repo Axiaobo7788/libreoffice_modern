@@ -1426,7 +1426,8 @@ public:
       bool hidden, bool individualWords, int positionModeIndex,
       int rotationIndex, bool pairKerning, bool noHyphenation, bool twoLines,
       int startBracketIndex, int endBracketIndex, quint64 expectedEpoch,
-      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket,
+      int typedFontSizeTenths = 0);
   bool characterFormatAvailable() const;
   bool characterFormatPending() const {
     return m_characterFormatState->ticket || m_characterFormatState->intent;

@@ -561,12 +561,16 @@ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
   }
   if (expected.value("fontSize") != target.value("fontSize")) {
     const int index = target.value("fontSizeIndex").toInt();
-    if (index < 0)
-      return {};
-    result.append(action("cbWestSize", "combobox", "selected",
-                         QStringLiteral("%1;%2")
-                             .arg(index)
-                             .arg(target.value("fontSize").toString())));
+    const auto size = target.value("fontSize").toString();
+    if (index >= 0) {
+      result.append(action("cbWestSize", "combobox", "selected",
+                           QStringLiteral("%1;%2").arg(index).arg(size)));
+    } else {
+      if (!unlistedFontSize(size, target.value("fontSizes").toStringList()))
+        return {};
+      // 25.8.3.2 JSDialog executor accepts change for the editable cbWestSize.
+      result.append(action("cbWestSize", "combobox", "change", size));
+    }
   }
   const auto effectKeys = {"caseEffect", "relief",    "overline",
                            "strikeout",  "underline", "outline",
