@@ -41,6 +41,18 @@ After each Task, the agent MUST inventory the Active Milestone, Feature gaps, fa
 
 Engine/source investigation begins only after a product candidate has been selected. If a visible workflow is blocked by public LOK, the agent MAY perform a bounded blocker investigation. Once the missing/unsafe contract is established, the agent MUST record `PARKED` / `RESUME WHEN` and return to the visible queue rather than scanning neighboring commands for work. A minimal LibreOffice/LOK extension may be proposed as a remedy for that exact blocker under the existing risk rules; patchability alone never raises priority or creates a new Milestone.
 
+### LOK blocker escalation
+
+For an already-selected high-value visible blocker whose remaining cause is a missing or unsafe public LOK contract, investigation SHOULD be narrow and ordered:
+
+1. re-check the pinned LibreOffice 25.8.3.2 public API, source, runtime callbacks, command values, JSDialog transport, and negative evidence;
+2. check current/upstream LibreOffice for a maintained fix, callback, command-values transport, dialog transport, or small patch that can be backported without changing Writer semantics;
+3. inspect the matching Collabora Office/Online engine, frontend and protocol path for that same workflow, only far enough to identify how state, dispatch, dialog control, receipt, object identity, history, or teardown is transported;
+4. classify the result as **A** existing pinned path missed, **B** upstream LibreOffice fix/backport candidate, **C** bounded Collabora-derived transport/state patch candidate, **D** Collabora architecture-specific solution not suitable for this product, or **E** unresolved/no safe contract;
+5. only A/B/C may reopen implementation, and B/C must be the smallest version-pinned, auditable compatibility change with exact regression, safety, runtime identity, and rollback evidence. D/E remain `PARKED` with a precise `RESUME WHEN`.
+
+Collabora is evidence, not authority: the agent MUST NOT switch the product baseline or runtime to a Collabora engine, import Online/Web UI semantics, copy a large Collabora subsystem merely to avoid one LOK gap, or treat a Collabora-only behavior as Writer 25.8.3.2 truth. This escalation is a blocker-resolution tool, not a new research Milestone or a license to inventory Collabora for features. A patch that broadens the engine baseline, changes Writer behavior, or creates a general new product API beyond the selected blocker crosses the existing RED/Human architecture boundary.
+
 Agents MUST NOT repeatedly choose icons, spacing, documentation, test cleanup, or tiny visual polish while higher-value Writer work remains READY. Roughly three consecutive low-risk tasks in one family SHOULD trigger an explicit priority check. After 4–6 effective Tasks or one Feature, the agent SHOULD perform a Strategic Review covering:
 
 - user capability actually added;
