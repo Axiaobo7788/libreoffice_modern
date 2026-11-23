@@ -4784,6 +4784,18 @@ Qt 原来三个入口均隐藏。`9ab676c` 在既有 800 px Classic 视口恢复
 更正后两档各 10/10，相关注册 8/8，Shared Core 五项通过。完整最新 CTest 未运行。
 精确身份和失败记录见 `.local/classic-writer-table-ux/status-view-layout/verification.json`。
 
+精确应用源码 `c65e19c` 复用固定版 [GetXScroll](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/inc/view.hxx) /
+[CalcPt](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/uibase/uiview/viewport.cxx)
+的 30% 横向回视空间。仅在换布局或书本视图按原生光标回视时应用，保留原有明确导航、纵向滚动和缩放。
+同一八页 ODT、800×526、100% 下露出页面约 298 px（原来约 92 px，固定版约 289 px），
+三种布局切换、缩放、文档历史与源文件不变量均有实测。
+
+私有生产实拍、私有 Wayland 四项、两档 DPR 专项各 12/12、Shared Core 五项通过。原完整注册
+回归完整保存。首轮 Design Lab 同时发现 Help Index、About 测试在 Start Center 的初始焦点交接前开始；
+`703a88a` 仅补测试等待，生产键盘另实测。同一应用源码完整复测 Design Lab 260 通过，
+完整授权注册组合 36/37，只留已知 Save As 预选失败。全屏由独立注册项覆盖。
+完整 DPR2、native Fcitx NOT RUN。证据见 `.local/classic-writer-table-ux/book-layout-matched/verification.json`。
+
 ### Insert / Overwrite status preflight（2026-10-29）
 
 Writer 25.8.3.2 在 `statusbar.xml` order 6 把 `.uno:InsertMode` 放在 LanguageStatus 与
