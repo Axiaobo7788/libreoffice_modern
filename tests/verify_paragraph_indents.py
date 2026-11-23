@@ -21,7 +21,30 @@ def inches(value: str) -> float:
     return float(value[:-2])
 
 
+def verify_proportional(document: str, percent: int) -> None:
+    """Read automatic styles in the two controlled paragraphs independently."""
+    with zipfile.ZipFile(document) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    styles = {
+        node.get(f"{{{NS['style']}}}name"): node.find("style:paragraph-properties", NS)
+        for node in root.findall("./office:automatic-styles/style:style", NS)
+        if node.get(f"{{{NS['style']}}}family") == "paragraph"
+    }
+    facts = []
+    for paragraph in root.findall(".//office:text/text:p", NS):
+        style = styles.get(paragraph.get(f"{{{NS['text']}}}style-name"))
+        height = style.get(f"{{{NS['fo']}}}line-height") if style is not None else None
+        facts.append(("".join(paragraph.itertext()), height))
+    assert facts == [
+        ("Alpha formatting sample.", f"{percent}%"),
+        ("Beta formatting sample.", None),
+    ], facts
+
+
 def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "--proportional":
+        verify_proportional(sys.argv[2], int(sys.argv[3]))
+        return
     if len(sys.argv) != 15:
         raise SystemExit(
             "usage: verify_paragraph_indents.py DOCUMENT LEFT ABOVE BELOW "

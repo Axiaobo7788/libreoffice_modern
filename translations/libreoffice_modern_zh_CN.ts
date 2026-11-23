@@ -2766,6 +2766,14 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmParagraphIndentDialog</name>
     <message>
+        <source>Proportional line spacing percentage</source>
+        <translation>比例行距百分比</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
         <location filename="../qml/components/LmParagraphIndentDialog.qml" line="657"/>
         <source>New tab stop in inches</source>
         <translation>以英寸为单位的新制表位</translation>
@@ -6915,6 +6923,14 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="9516"/>
         <source>Paragraph values are unchanged</source>
         <translation>段落值未更改</translation>
+    </message>
+    <message>
+        <source>Select proportional line spacing to enter a percentage</source>
+        <translation>选择比例行距后可输入百分比。</translation>
+    </message>
+    <message>
+        <source>The line spacing percentage is outside the supported range</source>
+        <translation>行距百分比超出支持范围。</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="10075"/>

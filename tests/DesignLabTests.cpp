@@ -22578,6 +22578,57 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
 
+    window->resize(800, 800);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 4, 15000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(before->hasActiveFocus());
+    pressRenderedButton(lineSpacing);
+    auto *spacingPopup = lineSpacing->property("popup").value<QObject *>();
+    QVERIFY(spacingPopup);
+    QTRY_VERIFY(spacingPopup->property("visible").toBool());
+    QTRY_COMPARE(lineSpacing->property("highlightedIndex").toInt(), lineTarget);
+    for (int index = lineTarget; index < 4; ++index)
+      QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(lineSpacing->property("highlightedIndex").toInt(), 4);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!spacingPopup->property("visible").toBool());
+    auto *percent = findItem("paragraphLineSpacingPercent");
+    QTRY_VERIFY(percent && percent->isVisible());
+    QCOMPARE(lineSpacing->property("currentIndex").toInt(), 4);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(percent->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(percent);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Proportional line spacing percentage"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_1);
+    QTest::keyClick(window, Qt::Key_3);
+    QTest::keyClick(window, Qt::Key_7);
+    QTRY_COMPARE(percent->property("value").toInt(), 137);
+    const auto percentEnd = percent->mapToItem(
+        window->contentItem(), QPointF(percent->width(), percent->height()));
+    QVERIFY(percentEnd.x() <= window->width() && percentEnd.y() <= window->height());
+    capture("classic-paragraph-proportional-spacing");
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(apply->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 3, 15000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("proportionalSpacing").toMap()
+                 .value("percent").toInt(), 137);
+    QCOMPARE(updated.last()[3].toMap().value("tabStops").toMap()
+                 .value("positions").toList(), QVariantList{100});
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    window->resize(1440, 900);
+
     session->open(QUrl::fromLocalFile(readonly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
@@ -22586,7 +22637,7 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
-    QCOMPARE(prepared.size(), 3);
+    QCOMPARE(prepared.size(), 4);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }

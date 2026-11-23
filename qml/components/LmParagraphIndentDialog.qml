@@ -24,6 +24,9 @@ LmDialog {
     property bool orphanControl: false
     property bool widowControl: false
     property string problem: ""
+    readonly property var proportionalSpacing: data.proportionalSpacing || null
+    readonly property bool editProportional: lineSpacing.currentIndex === 4 &&
+        proportionalSpacing !== null
     readonly property var tabStops: data.tabStops || null
     readonly property bool tabEditPending: tabPosition.text.length > 0
     readonly property int tabPositionHundredths: tabPosition.acceptableInput
@@ -76,6 +79,11 @@ LmDialog {
         belowParagraph.value = Math.round(values.belowParagraph * 100)
         lineSpacing.model = values.lineSpacings
         lineSpacing.currentIndex = values.lineSpacingIndex
+        if (values.proportionalSpacing) {
+            percentSpacing.from = values.proportionalSpacing.minimum
+            percentSpacing.to = values.proportionalSpacing.maximum
+            percentSpacing.value = values.proportionalSpacing.percent
+        }
         alignmentIndex = values.alignmentIndex
         hyphenateAutomatically = values.hyphenateAutomatically
         breakEnabled = values.breakEnabled
@@ -89,13 +97,21 @@ LmDialog {
         widowControl = values.widowControl
         pageTabs.currentIndex = 0
     }
+    function spacingChanged() {
+        if (!editProportional)
+            return lineSpacing.currentIndex !== data.lineSpacingIndex
+        const preset = [100, 115, 150, 200].indexOf(percentSpacing.value)
+        return preset >= 0 ? preset !== data.lineSpacingIndex
+                           : data.lineSpacingIndex !== 4 ||
+                             percentSpacing.value !== proportionalSpacing.percent
+    }
     function valuesChanged() {
         return beforeText.value !== Math.round(data.beforeText * 100) ||
                 afterText.value !== Math.round(data.afterText * 100) ||
                 firstLine.value !== Math.round(data.firstLine * 100) ||
                 aboveParagraph.value !== Math.round(data.aboveParagraph * 100) ||
                 belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
-                lineSpacing.currentIndex !== data.lineSpacingIndex ||
+                spacingChanged() ||
                 alignmentIndex !== data.alignmentIndex ||
                 hyphenateAutomatically !== data.hyphenateAutomatically ||
                 breakEnabled !== data.breakEnabled ||
@@ -133,7 +149,7 @@ LmDialog {
                     orphanControl,
                     widowControl,
                     requestEpoch, requestContextGeneration,
-                    preparationTicket)
+                    preparationTicket, editProportional ? percentSpacing.value : 0)
         if (!waiting) problem = session.paragraphIndentsError
     }
     onOpened: Qt.callLater(function() {
@@ -358,33 +374,66 @@ LmDialog {
                 font.bold: true
             }
             Text { text: qsTr("Line spacing"); color: LmTheme.text }
-            ComboBox {
-                id: lineSpacing
-                objectName: "paragraphLineSpacing"
+            GridLayout {
                 Layout.fillWidth: true
-                enabled: !dialog.waiting && dialog.preparationTicket > 0
-                focusPolicy: Qt.StrongFocus
-                Accessible.role: Accessible.ComboBox
-                Accessible.name: qsTr("Line spacing")
-                delegate: ItemDelegate {
-                    required property int index
-                    required property string modelData
-                    width: lineSpacing.width
-                    text: modelData
-                    enabled: index <= 3 || index === dialog.data.lineSpacingIndex
-                    highlighted: lineSpacing.highlightedIndex === index
-                }
-                Keys.priority: Keys.BeforeItem
-                Keys.onTabPressed: function(event) {
-                    if (event.modifiers & Qt.ShiftModifier)
+                columns: dialog.width < 540 ? 1 : 3
+                columnSpacing: LmTheme.spacing
+                rowSpacing: LmTheme.spacing / 2
+                ComboBox {
+                    id: lineSpacing
+                    objectName: "paragraphLineSpacing"
+                    Layout.fillWidth: true
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.role: Accessible.ComboBox
+                    Accessible.name: qsTr("Line spacing")
+                    delegate: ItemDelegate {
+                        required property int index
+                        required property string modelData
+                        width: lineSpacing.width
+                        text: modelData
+                        enabled: index <= 3 ||
+                                 (index === 4 && dialog.proportionalSpacing !== null) ||
+                                 index === dialog.data.lineSpacingIndex
+                        highlighted: lineSpacing.highlightedIndex === index
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onTabPressed: function(event) {
+                        if (event.modifiers & Qt.ShiftModifier)
+                            belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
+                        else if (dialog.editProportional)
+                            percentSpacing.forceActiveFocus(Qt.TabFocusReason)
+                        else
+                            applyButton.forceActiveFocus(Qt.TabFocusReason)
+                        event.accepted = true
+                    }
+                    Keys.onBacktabPressed: function(event) {
                         belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
-                    else
-                        applyButton.forceActiveFocus(Qt.TabFocusReason)
-                    event.accepted = true
+                        event.accepted = true
+                    }
                 }
-                Keys.onBacktabPressed: function(event) {
-                    belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
-                    event.accepted = true
+                Label {
+                    visible: dialog.editProportional
+                    text: dialog.proportionalSpacing ? dialog.proportionalSpacing.label : ""
+                }
+                SpinBox {
+                    id: percentSpacing
+                    objectName: "paragraphLineSpacingPercent"
+                    visible: dialog.editProportional
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0
+                    editable: true
+                    live: true
+                    focusPolicy: Qt.StrongFocus
+                    Accessible.name: qsTr("Proportional line spacing percentage")
+                    KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                    KeyNavigation.backtab: lineSpacing
+                    textFromValue: function(value, locale) {
+                        return qsTr("%1%").arg(Number(value).toLocaleString(locale, 'f', 0))
+                    }
+                    valueFromText: function(text, locale) {
+                        const parsed = Number.fromLocaleString(locale, text.replace("%", ""))
+                        return isNaN(parsed) ? value : parsed
+                    }
                 }
             }
         }
@@ -721,6 +770,7 @@ LmDialog {
                 objectName: "paragraphIndentApply"
                 text: qsTr("OK")
                 enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                         (!dialog.editProportional || !percentSpacing.inputMethodComposing) &&
                          (dialog.tabEditPending
                             ? dialog.tabPositionValid && !dialog.valuesChanged()
                             : dialog.valuesChanged()) &&
@@ -734,7 +784,9 @@ LmDialog {
                                        : pageTabs.currentIndex === 2
                                          ? textFlowWidow
                                          : pageTabs.currentIndex === 5
-                                           ? tabPosition : lineSpacing
+                                           ? tabPosition
+                                           : dialog.editProportional
+                                             ? percentSpacing : lineSpacing
                 Accessible.name: qsTr("Apply paragraph formatting")
                 Accessible.description: qsTr("Apply these paragraph formatting values")
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }

@@ -7,6 +7,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 namespace lm {
@@ -149,6 +150,41 @@ QVariantMap paragraphTabStopData(const QJsonObject &dialog) {
   }
   return {{"maximumHundredths", maximum}, {"positions", positions},
           {"positionLabel", positionLabel}};
+}
+
+constexpr int ProportionalSpacingIndex = 4;
+constexpr int MaximumProportionalPercent = 300;
+constexpr std::array<int, ProportionalSpacingIndex> PresetSpacingPercents{
+    100, 115, 150, 200};
+
+QVariantMap proportionalSpacingData(const QJsonObject &dialog) {
+  const auto control = findControl(dialog, "spinED_LINEDISTPERCENT");
+  const auto label = findControl(dialog, "labelFT_LINEDIST");
+  const int minimum = control.value("min").toInt(-1);
+  const int maximum = qMin(control.value("max").toInt(-1),
+                           MaximumProportionalPercent);
+  const int percent = control.value("value").toInt(-1);
+  const auto text = control.value("text").toString();
+  const auto caption = label.value("text").toString();
+  if (control.value("type") != "formattedfield" ||
+      control.value("enabled") != true || label.value("type") != "fixedtext" ||
+      !safeText(caption) || minimum < 1 || percent < minimum ||
+      percent > maximum || text != QString::number(percent) + '%')
+    return {};
+  return {{"minimum", minimum}, {"maximum", maximum},
+          {"percent", percent}, {"label", caption}};
+}
+
+bool proportionalSpacingDataValid(const QVariantMap &data) {
+  const auto minimum = data.value("minimum");
+  const auto maximum = data.value("maximum");
+  const auto percent = data.value("percent");
+  return data.size() == 4 && minimum.metaType().id() == QMetaType::Int &&
+      maximum.metaType().id() == QMetaType::Int &&
+      percent.metaType().id() == QMetaType::Int &&
+      minimum.toInt() > 0 && maximum.toInt() <= MaximumProportionalPercent &&
+      percent.toInt() >= minimum.toInt() && percent.toInt() <= maximum.toInt() &&
+      safeText(data.value("label").toString());
 }
 
 bool paragraphTabStopDataValid(const QVariantMap &data) {
@@ -405,6 +441,8 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
   result.insert("unit", QStringLiteral("in"));
   if (const auto stops = paragraphTabStopData(dialog); !stops.isEmpty())
     result.insert("tabStops", stops);
+  if (const auto spacing = proportionalSpacingData(dialog); !spacing.isEmpty())
+    result.insert("proportionalSpacing", spacing);
   if (!paragraphIndentDataValid(result))
     return fail("LibreOffice returned invalid Paragraph indent values");
   if (error)
@@ -414,7 +452,10 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 
 bool paragraphIndentDataValid(const QVariantMap &data) {
   const bool hasTabStops = data.contains("tabStops");
-  if (data.size() != (hasTabStops ? 41 : 40) ||
+  const bool hasProportional = data.contains("proportionalSpacing");
+  if (data.size() != 40 + int(hasTabStops) + int(hasProportional) ||
+      (hasProportional && !proportionalSpacingDataValid(
+          data.value("proportionalSpacing").toMap())) ||
       (hasTabStops &&
        !paragraphTabStopDataValid(data.value("tabStops").toMap())) ||
       data.value("unit") != QStringLiteral("in") ||
@@ -500,7 +541,10 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
                                 const QVariantMap &right,
                                 bool compareTabStops) {
   if (!paragraphIndentDataValid(left) || !paragraphIndentDataValid(right) ||
-      (compareTabStops && left.value("tabStops") != right.value("tabStops")))
+      (compareTabStops && left.value("tabStops") != right.value("tabStops")) ||
+      (left.value("lineSpacingIndex").toInt() == ProportionalSpacingIndex &&
+       right.value("lineSpacingIndex").toInt() == ProportionalSpacingIndex &&
+       left.value("proportionalSpacing") != right.value("proportionalSpacing")))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
                          "aboveParagraph", "belowParagraph"})
@@ -545,6 +589,28 @@ QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
   return target;
 }
 
+QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
+                                             int requestedPercent) {
+  if (!paragraphIndentDataValid(data))
+    return {};
+  auto spacing = data.value("proportionalSpacing").toMap();
+  if (spacing.isEmpty() || requestedPercent < spacing.value("minimum").toInt() ||
+      requestedPercent > spacing.value("maximum").toInt())
+    return {};
+  const auto preset = std::find(PresetSpacingPercents.begin(),
+                                PresetSpacingPercents.end(), requestedPercent);
+  const int index = int(preset - PresetSpacingPercents.begin());
+  auto target = data;
+  // Writer presents these exact percentages as the existing presets on reopen.
+  if (index == ProportionalSpacingIndex) {
+    spacing.insert("percent", requestedPercent);
+    target.insert("proportionalSpacing", spacing);
+  }
+  target.insert("lineSpacingIndex", index);
+  target.insert("lineSpacing", data.value("lineSpacings").toStringList().at(index));
+  return target;
+}
+
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target) {
   if (!paragraphIndentCataloguesEqual(expected, target))
@@ -570,6 +636,21 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   if (otherValuesEqual)
     return {};
   QList<QByteArray> result;
+  const auto previousSpacing = expected.value("proportionalSpacing").toMap();
+  const auto requestedSpacing = target.value("proportionalSpacing").toMap();
+  const int spacingIndex = target.value("lineSpacingIndex").toInt();
+  const bool spacingModeChanged =
+      expected.value("lineSpacingIndex") != target.value("lineSpacingIndex");
+  const bool percentageChanged = spacingIndex == ProportionalSpacingIndex &&
+      (spacingModeChanged || previousSpacing != requestedSpacing);
+  if (percentageChanged) {
+    const auto spacingRequest = paragraphWithProportionalSpacing(
+        expected, requestedSpacing.value("percent").toInt());
+    if (spacingRequest.value("lineSpacingIndex").toInt() != spacingIndex ||
+        spacingRequest.value("proportionalSpacing").toMap() != requestedSpacing)
+      return {};
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "0"));
+  }
   const auto appendField = [&](const char *id, const char *key) {
     if (qAbs(expected.value(QString::fromLatin1(key)).toDouble() -
              target.value(QString::fromLatin1(key)).toDouble()) <= 0.005)
@@ -583,16 +664,17 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   appendField("spinED_FLINEINDENT", "firstLine");
   appendField("spinED_TOPDIST", "aboveParagraph");
   appendField("spinED_BOTTOMDIST", "belowParagraph");
-  if (expected.value("lineSpacingIndex") != target.value("lineSpacingIndex")) {
-    const int index = target.value("lineSpacingIndex").toInt();
-    // The first four native choices are self-contained. The remaining choices
-    // require a second value control and stay visible but unavailable in v1.
-    if (index < 0 || index > 3)
+  if (spacingModeChanged) {
+    if (spacingIndex < 0 || spacingIndex > ProportionalSpacingIndex)
       return {};
     result.append(action("comboLB_LINEDIST", "combobox", "selected",
                          QStringLiteral("%1;%2")
-                             .arg(index)
+                             .arg(spacingIndex)
                              .arg(target.value("lineSpacing").toString())));
+  }
+  if (percentageChanged) {
+    result.append(action("spinED_LINEDISTPERCENT", "spinfield", "change",
+                         QString::number(requestedSpacing.value("percent").toInt()) + '%'));
   }
   if (expected.value("alignmentIndex") != target.value("alignmentIndex")) {
     static const QStringList alignmentIds{

@@ -12201,6 +12201,89 @@ private slots:
             !session->recoveryRequired());
 #endif
   }
+  void paragraphProportionalSpacingWorkflow() {
+    open();
+    QSignalSpy prepared(session.get(), &lm::DocumentSession::paragraphIndentsPrepared);
+    QSignalSpy updated(session.get(), &lm::DocumentSession::paragraphIndentsUpdated);
+    QVariantMap values;
+    quint64 ticket = 0;
+    const auto prepare = [&] {
+      const auto count = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable(), 10000);
+      QVERIFY(session->requestParagraphIndents(
+          session->documentEpoch(), session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 15000);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      values = prepared.last()[3].toMap();
+      ticket = prepared.last()[2].toULongLong();
+      QVERIFY(ticket && !values.value("proportionalSpacing").toMap().isEmpty());
+    };
+    const auto request = [&](int percent, quint64 preparation) {
+      return session->updateParagraphIndentsAndSpacing(
+          values.value("beforeText").toDouble(), values.value("afterText").toDouble(),
+          values.value("firstLine").toDouble(), values.value("aboveParagraph").toDouble(),
+          values.value("belowParagraph").toDouble(), 4, values.value("alignmentIndex").toInt(),
+          values.value("hyphenateAutomatically").toBool(), values.value("breakEnabled").toBool(),
+          values.value("breakTypeIndex").toInt(), values.value("breakPositionIndex").toInt(),
+          values.value("allowSplitParagraph").toBool(), values.value("keepWithNextParagraph").toBool(),
+          values.value("orphanControl").toBool(), values.value("widowControl").toBool(),
+          session->documentEpoch(), session->textContextGeneration(), preparation, percent);
+    };
+    const auto apply = [&](int percent, int mode) {
+      const auto count = updated.size();
+      QVERIFY(request(percent, ticket));
+      QTRY_COMPARE_WITH_TIMEOUT(updated.size(), count + 1, 15000);
+      QVERIFY2(updated.last()[4].toBool(),
+               qPrintable(updated.last()[5].toString()));
+      const auto readback = updated.last()[3].toMap();
+      QCOMPARE(readback.value("lineSpacingIndex").toInt(), mode);
+      if (mode == 4)
+        QCOMPARE(readback.value("proportionalSpacing").toMap().value("percent").toInt(),
+                 percent);
+      QVERIFY(session->dirty() && !session->recoveryRequired());
+    };
+    const auto saveAndVerify = [&](int percent) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_paragraph_indents.py"),
+                    QStringLiteral("--proportional"), owned, QString::number(percent)});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    prepare();
+    QVERIFY(!request(301, ticket) && !request(137, ticket + 1));
+    QVERIFY(!session->dirty() && updated.isEmpty());
+    apply(137, 4);
+    saveAndVerify(137);
+    prepare();
+    QVERIFY(!request(137, ticket) && !session->dirty());
+    apply(143, 4);
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QCOMPARE(values.value("proportionalSpacing").toMap().value("percent").toInt(), 137);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(values.value("proportionalSpacing").toMap().value("percent").toInt(), 143);
+    apply(115, 1);
+    saveAndVerify(115);
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    QCOMPARE(values.value("lineSpacingIndex").toInt(), 1);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+  }
   void paragraphTabStopWorkflow() {
     open();
     QSignalSpy prepared(session.get(),

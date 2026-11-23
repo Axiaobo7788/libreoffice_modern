@@ -20,6 +20,8 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
                                 bool compareTabStops = false);
 QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
                                       int positionHundredths);
+QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
+                                             int requestedPercent);
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target);
 

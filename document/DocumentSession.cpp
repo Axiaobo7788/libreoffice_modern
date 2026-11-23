@@ -10004,7 +10004,7 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
     int breakTypeIndex, int breakPositionIndex, bool allowSplitParagraph,
     bool keepWithNextParagraph, bool orphanControl, bool widowControl,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
-    quint64 expectedPreparationTicket) {
+    quint64 expectedPreparationTicket, int lineSpacingPercentage) {
   const auto reject = [&](const QString &reason) {
     m_paragraphIndentState->error = m_error = reason;
     emit changed();
@@ -10022,18 +10022,26 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
     return reject(tr(
         "Paragraph indents requires the current prepared writable text context"));
   QVariantMap target = state->preparedData;
+  if (lineSpacingPercentage != 0) {
+    if (lineSpacingIndex != 4)
+      return reject(tr("Select proportional line spacing to enter a percentage"));
+    target = paragraphWithProportionalSpacing(target, lineSpacingPercentage);
+    if (target.isEmpty())
+      return reject(tr("The line spacing percentage is outside the supported range"));
+  } else {
+    const auto spacings = target.value("lineSpacings").toStringList();
+    if (lineSpacingIndex >= spacings.size() ||
+        (lineSpacingIndex > 3 &&
+         lineSpacingIndex != state->preparedData.value("lineSpacingIndex").toInt()))
+      return reject(tr("This advanced line spacing mode is not yet editable"));
+    target.insert("lineSpacingIndex", lineSpacingIndex);
+    target.insert("lineSpacing", spacings.at(lineSpacingIndex));
+  }
   target.insert("beforeText", beforeText);
   target.insert("afterText", afterText);
   target.insert("firstLine", firstLine);
   target.insert("aboveParagraph", aboveParagraph);
   target.insert("belowParagraph", belowParagraph);
-  const auto lineSpacings = target.value("lineSpacings").toStringList();
-  if (lineSpacingIndex >= lineSpacings.size() ||
-      (lineSpacingIndex > 3 &&
-       lineSpacingIndex != state->preparedData.value("lineSpacingIndex").toInt()))
-    return reject(tr("This advanced line spacing mode is not yet editable"));
-  target.insert("lineSpacingIndex", lineSpacingIndex);
-  target.insert("lineSpacing", lineSpacings.at(lineSpacingIndex));
   target.insert("alignmentIndex", alignmentIndex);
   target.insert("hyphenateAutomatically", hyphenateAutomatically);
   target.insert("breakEnabled", breakEnabled);
