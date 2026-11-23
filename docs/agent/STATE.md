@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `477bf053b261b0708ac4141ea51d6e7eff99ac23`
-REMAINDER_AUDIT_SOURCE: `477bf053b261b0708ac4141ea51d6e7eff99ac23`
+CURRENT_CHECKPOINT_SOURCE: `b0c4ca9baa69dfd40ad300446282dd0ebf7198d4`
+REMAINDER_AUDIT_SOURCE: `b0c4ca9baa69dfd40ad300446282dd0ebf7198d4`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 格式输入、桌面 Properties 与段落对话框`
-NEXT_READY: `Format > Paragraph > Tabs 的单项添加。固定版进入 Tabs 后用 ED_TABPOS 输入并直接按 OK。在空列表与保有 1 in 的文档上，新增 1/2 in 均有独立 ODF、原生列表及一次撤销/重做证据。继续限定同一可写段落及已证实的 Left/Top、None，复用现有 Paragraph transaction 验证。`
-VALIDATION_STATUS: `477bf05 校验 Properties 行距 1/1.5/2、鼠标 Escape 回正文、键盘焦点/无障碍、只读及文档替换。真实 ODT 只改当前段落。授权注册 36/37，唯一已知 Save As 预选，完整 DPR1 Design Lab 266 项，Writer 格式 169/169，两档 DPR 相关各 7/7，Shared Core 5/5。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `df6e51c69a597a33f45fc1533e4835a952b0ad27`
+CURRENT_PRODUCT_BATCH: `Classic 段落格式与原生属性操作`
+NEXT_READY: `Format > Paragraph > Proportional 百分比。固定版可见 137%；原生实测 137→143、一次撤销/重做及 ODF，115% 规范化为既有预设。按原页面补 typed 数值与精确读回，并验证 readonly；表格名称因原生撤销不恢复而 PARKED。`
+VALIDATION_STATUS: `b0c4ca9 完成当前可写段落新增一个左对齐无前导符制表位。真实鼠标与聚焦确定后 Return、Esc、ODT 与读回覆盖。两档 DPR 各 4/4，Writer 格式 170/170，完整 DPR1 Design Lab 266 项，授权注册 36/37 仅原 Save As 预选失败。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `b0f1b891a9106b7e0526f911a9901c6669c06e9c`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`477bf053b261b0708ac4141ea51d6e7eff99ac23`
+最新验证应用 source：`b0c4ca9baa69dfd40ad300446282dd0ebf7198d4`
 
-最新验证记录：`.local/classic-writer-table-ux/sidebar-line-spacing-reference/exact-layout/verification.json`。
+最新验证记录：`.local/paragraph-tabs-refresh/exact-product/verification.json`。
+前一 Properties 行距登记：`.local/classic-writer-table-ux/sidebar-line-spacing-reference/exact-layout/verification.json`。
 前一 Character 自定义字号：`.local/classic-writer-table-ux/character-custom-size-preflight/font-tab-exact/verification.json`。
 前一 Character Alt+C 验收：`.local/classic-writer-table-ux/character-shortcut-reference/exact/verification.json`。
 级联菜单鼠标验收：`.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
@@ -154,7 +155,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 英文和简中固定版与 Qt 已在私有生产窗口用 Alt+C 打开 Character。旧 Qt 未打开且将未保存状态标为未知；现从正文进入已有 typed dialog，Esc 后焦点恢复、样本字节不变，正常退出不提示。
 - Character 的 Western Size 现可实际录入 13.7 pt。私有生产窗口先应用字体轮廓，再以鼠标选中 Size 并录入，ODF 仅修改选中的 Alpha，重开显示 13.7 pt。整套先后顺序复现过原生页签未切回时的无变化错误，源码 `d80f5ae` 显式选中 Font 后恢复。
 - 桌面 Properties 行距已接通三个原生预设。私有生产窗真实鼠标验证 Escape 回正文、1.5 保存仅当前段落。捕获并修正了真实鼠标焦点与 1.15 标签裁剪。
-- 段落 Tabs 的下一项已经有固定版证据。准备后取消、重新打开并明确进入 Tabs，输入后直接确认，空列表及保有 1 in 的段落均原生读回、独立 ODF、撤销/重做成立。旧 New/OK 产品负证据保留。见 `.local/paragraph-tabs-refresh/verification.json`。
+- `b0c4ca9` 连接「格式 → 段落 → 制表位」。实测 1.25 和新增 2.00、撤销/重做、保存重开、只读/旧准备状态防线。原版实图和初次按 Enter 未提交保留在 `.local/paragraph-tabs-refresh/exact-product/verification.json`。目前只支持英寸及已确认的可写段落，1.15 直接状态、制表位批量和类型/前导符仍属其他边界。
+- 固定版 Table Properties > Name 能改名，但保存前后 Ctrl+Z 均未恢复原名，不能接入。已转回可见比例行距数值，三组原生证据与固定版截图见 `.local/paragraph-proportional-preflight/verification.json`。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 跨工作流缺口仍是 Save As 预选及 Print/Preview、直接段落状态和高级表格历史。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
@@ -589,6 +591,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARTIAL / P3 repository health | Wayland clipboard roundtrip | 历史 Ctrl+C 负证据保留。当前私有 KWin 已有独立进程读回双路纯文本及反向 HTML 保存；其它 compositor、格式与宿主环境仍未验收 |
 | DEFERRED / P2 | 文本与行内图片选区的跨文档粘贴 | 固定版和 Qt 均保存相同像素及行内锚定。Qt 保存多一个尾随空格和一个空段落。在普通使用中复现更实质影响，或取得有界原生格式契约后恢复 |
+| PARKED / P1 native history | Table Properties > Name | 固定版开放名称及单次历史，独立 ODT 证明保存前后撤销均未恢复原名。单次 Undo 可恢复原名并通过 ODT 及当前表格身份验证后恢复。见 `.local/table-name-visible-preflight/verification.json` |
 | PARKED | Table Merge Undo 丢失格式 | native Core 负例；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED / P1 native history | Current-cell Table Formula | 一次 Undo 移除 formula 后保留计算结果为文字；Core 修复或 public API 提供正确 history 后恢复 |
 | PARKED | Optimal/Minimal table row/column sizing | pinned public LOK 无 state、receipt、history/dirty/ODF mutation；出现可验证 public path 时恢复 |

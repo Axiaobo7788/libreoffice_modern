@@ -5624,5 +5624,21 @@ Qt 源码 `477bf05` 在桌面 Properties 中复用现有 Classic 行距菜单及
 回焦失败及 180 px 时裁剪禁用项的截图。授权注册 36/37，唯一已知 Save As 预选失败，
 相关 DPR1/DPR2 各 7/7，Shared Core 5/5，Writer 格式 169/169。完整 DPR2 和 native Fcitx 未运行。
 
-1.15 的侧栏/工具栏选中态、Custom Value 与窄屏侧栏入口仍待验收。Tabs 新的直接确认路径
-已通过独立原生预检，生产 UI 尚未接通，旧 New/OK 失败仍保留。完整 Classic 保持 PARTIAL。
+1.15 的侧栏/工具栏选中态、Custom Value 与窄屏侧栏入口仍待验收。在 `477bf05` 检查点，
+Tabs 的直接确认路径处于独立原生预检阶段，旧 New/OK 失败仍保留。完整 Classic 保持 PARTIAL。
+
+## Paragraph Tabs 新增单项
+
+固定 Writer 25.8.3.2 的制表位页包含位置、类型、前导符和编辑按钮。
+源应用先读取原生位置表和英寸单位，保留同一可写段落的事务。
+固定版确认对话框会提交待添加的位置。调查使用直接 OK 路径，旧 New/OK 后停在 1.50 in 的记录保留。
+[固定版确认逻辑](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/tabpages/tabstpge.cxx#L142-L153)。
+
+`b0c4ca9` 在现有 Format > Paragraph 提供一次新增左对齐、无前导符的位置。输入 1.25 英寸、
+Tab 到「确定」并按 Return 的私有生产走查保存了正确的 ODT，其他段落保持。撤销、重做和重开后
+核对了原生读回，保存结果另由独立 ODT 检查确认。保留首版 Enter 不触发及宽输入框实图，以及原版和正式窗口的截图。
+证据：`.local/paragraph-tabs-refresh/exact-product/verification.json`。DPR1/DPR2 各 4/4，Shared Core 5/5，
+Writer 格式 170/170，授权注册 36/37，唯一失败是已知 Save As 预选。完整 DPR2 和 native Fcitx 未运行。
+
+本切片无既有行编辑、删除、类型/前导符或与其他页同时提交，遇到不支持的原生单位和模式会关闭该页。
+完整的段落对话框与 Classic 保持 PARTIAL。
