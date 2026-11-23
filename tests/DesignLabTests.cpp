@@ -3838,6 +3838,12 @@ private slots:
   }
   void classicStatusBarSegmentLayout() {
     configure(0, 1, false, false, "en");
+    const auto restoreWindow = qScopeGuard([&] {
+      // The standalone status window owns activation while it is visible.
+      // Its destruction does not reactivate the Writer window offscreen.
+      window->requestActivate();
+      QTRY_COMPARE(QGuiApplication::focusWindow(), static_cast<QWindow *>(window));
+    });
     QQmlComponent component(engine.get());
     component.setData(
         "import QtQuick\n"
