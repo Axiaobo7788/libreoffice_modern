@@ -4282,29 +4282,20 @@ private slots:
 
     // Exercise the tooltip with the pointer left over its trigger. It may
     // explain the idle control, but must never cover the open choices.
-    const auto hasSelectionTooltip = [&](auto &&self, QAccessibleInterface *item) -> bool {
-      if (!item)
-        return false;
-      if (item->role() == QAccessible::ToolTip && !item->state().invisible &&
-          item->text(QAccessible::Name) == "Standard selection")
-        return true;
-      for (int i = 0; i < item->childCount(); ++i)
-        if (self(self, item->child(i)))
-          return true;
-      return false;
-    };
-    const auto tooltipVisible = [&] {
-      return hasSelectionTooltip(hasSelectionTooltip,
-                                 QAccessible::queryAccessibleInterface(window));
-    };
-    const auto pointer = control->mapToScene(control->boundingRect().center()).toPoint();
+    const QQmlProperty tooltip(control, "ToolTip.visible", qmlContext(control));
+    QVERIFY(tooltip.isValid());
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    QTest::mouseMove(window, window->contentItem()->boundingRect().center().toPoint());
+    QTRY_VERIFY(!tooltip.read().toBool());
+    const auto pointer =
+        control->mapToScene(control->boundingRect().center()).toPoint();
     QTest::mouseMove(window, pointer);
-    QTRY_VERIFY(tooltipVisible());
+    QTRY_VERIFY(tooltip.read().toBool());
     pressRenderedButton(control);
     QTRY_VERIFY(popup->property("visible").toBool());
-    QTRY_VERIFY(!tooltipVisible());
+    QTRY_VERIFY(!tooltip.read().toBool());
     QTest::qWait(650);  // The trigger's existing delayed tooltip is 500 ms.
-    QVERIFY(!tooltipVisible());
+    QVERIFY(!tooltip.read().toBool());
     auto *standard = findItem("statusSelectionModeStandard");
     auto *extending = findItem("statusSelectionModeExtending");
     auto *adding = findItem("statusSelectionModeAdding");
