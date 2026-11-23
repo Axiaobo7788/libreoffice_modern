@@ -4875,6 +4875,11 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     session->close();
     QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    // Wait for the Start Center loader to finish its initial focus before
+    // moving focus to Help, as keyboard interaction does after close.
+    auto *openFile = findItem("startWriterOpenFile");
+    QTRY_VERIFY((openFile = findItem("startWriterOpenFile")) &&
+                openFile->isVisible() && openFile->hasActiveFocus());
 
     const auto activateHelp = [&](const QString &locale,
                                   const QUrl &expected,
@@ -5016,6 +5021,11 @@ private slots:
     QTRY_VERIFY(!session->ready());
     QVERIFY(!session->runtimeVersion().isEmpty());
     QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    // Wait for the Start Center loader to finish its initial focus before
+    // moving focus to Help, as keyboard interaction does after close.
+    auto *openFile = findItem("startWriterOpenFile");
+    QTRY_VERIFY((openFile = findItem("startWriterOpenFile")) &&
+                openFile->isVisible() && openFile->hasActiveFocus());
 
     const auto openAbout = [&](bool keyboardActivation) {
       auto *help = findItem(session->ready() ? "classic-menu-10" : "classic-menu-2");
