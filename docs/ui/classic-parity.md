@@ -4763,6 +4763,17 @@ exact-source private offscreen 结构、split/overflow 及完整 Line Spacing �
 **11/11 PASS**。实际 PNG 确认 popup 锚定于官方 toolbar slot，checked 与 disabled row 可区分。
 完整 custom line-spacing dialog 与 Classic/Human 视觉验收继续 **PARTIAL / REVIEW_PENDING**。
 
+### 800 px Classic 状态栏页视图（2026-11-23）
+
+固定版 [statusbar.xml 的 74 px 视图槽](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/statusbar/statusbar.xml#L28-L33)
+在 800 逻辑像素保留单页、多页和书本布局。私有 GTK3 用同一八页文档点击书本及多页，仍为 100%，
+Qt 原来三个入口均隐藏。`9ab676c` 在既有 800 px Classic 视口恢复该槽，复用已验证的 typed API。
+私有生产逐个点击三种模式，真实勾选、页码、缩放、源文件不变量通过。只读、Return、视觉边界、焦点归还及
+799 px 降级由两档 DPR 核验。Book 的横向页面落点与 GTK3 仍不一致，保留前后实图。
+首轮组合测试受独立状态栏窗口抢占激活影响，`638e85f` 在其销毁后恢复 Writer 激活。
+更正后两档各 10/10，相关注册 8/8，Shared Core 五项通过。完整最新 CTest 未运行。
+精确身份和失败记录见 `.local/classic-writer-table-ux/status-view-layout/verification.json`。
+
 ### Insert / Overwrite status preflight（2026-10-29）
 
 Writer 25.8.3.2 在 `statusbar.xml` order 6 把 `.uno:InsertMode` 放在 LanguageStatus 与

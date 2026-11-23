@@ -15,18 +15,19 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `e536131d2e04ca54eaf0fa46030f4096a8f59c77`
-REMAINDER_AUDIT_SOURCE: `e536131d2e04ca54eaf0fa46030f4096a8f59c77`
+CURRENT_CHECKPOINT_SOURCE: `638e85f52e32b1975e27fd83fbab1d1c9e4e171a`
+REMAINDER_AUDIT_SOURCE: `638e85f52e32b1975e27fd83fbab1d1c9e4e171a`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换、视图切换与输出工作流`
-NEXT_READY: `在 800 px Classic 状态栏恢复原单页、多页、书本布局入口。固定版同一八页文件实测可点击，无缩放或文件变化；Qt 同宽三项均缺。复用已有 typed 路径，先验证只读、键盘、焦点、缩放及 799 px 边界。`
-VALIDATION_STATUS: `e536131 PDF 导出界面词条 VERIFIED，精确完整构建，两档 DPR 各 8/8、相关注册 6/6、Shared Core 五项。两轮私有生产窗口核对中英文、取消返回和 ODT 字节。Qt 未存在文件预填与初始文件名焦点仍 PARKED。完整最新 CTest、native Fcitx 和候选 CI NOT RUN；1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。`
-CI_SOURCE: `b7f1f9a5692109b5ed2d2727448a281b5ffa4202`
+NEXT_READY: `修正正式 Writer 状态栏语言菜单的位置和方向键。固定版从语言槽上方展开；Qt 实拍显示在客户区左上角，下方向键未移至下一选项。复用现有选项和 typed language 动作，验证鼠标、键盘、Escape 焦点及文件不变量。`
+VALIDATION_STATUS: `9ab676c 狭窄状态栏页视图 VERIFIED，生产 800 px 切换三模式；638e85f 修复测试窗口归还激活，两档 DPR 各 10/10、相关注册 8/8、Shared Core 五项。完整最新 CTest、native Fcitx 和候选 CI NOT RUN；1684ed7 完整授权注册 36/37，唯一已知 Save As 预选失败。`
+CI_SOURCE: `de3587ab3ed09c8b886545124f1ea3921fe541fa`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`e536131d2e04ca54eaf0fa46030f4096a8f59c77`
+最新验证应用 source：`9ab676c8ae912522a3b15ce1b38be9c96a14ced4`
 
-最新验证记录：`.local/classic-writer-table-ux/pdf-picker/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/status-view-layout/verification.json`。
+直接 PDF 导出本地化和选择器对照：`.local/classic-writer-table-ux/pdf-picker/verification.json`。
 格内坐标及可写、只读状态栏：`.local/classic-writer-table-ux/status-object-info/verification.json`。
 格内表格栏持续显示：`.local/classic-writer-table-ux/search-export/dock-state-followup/verification.json`。
 查找、替换、直接导出及完整授权注册门禁：`.local/classic-writer-table-ux/search-export/caret-final/verification.json`。
@@ -128,6 +129,15 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 或 document semantics。Character Highlighting 仍因 native mutation 不可靠而 PARKED。
 
 ### Current Remainder Audit
+
+- 本批私有生产已跑通在表格内查找与重查、替换、保存及 PDF 写出；窄窗保留当前表格工具栏和坐标；状态栏可切换实际页视图。
+  800 px Book 的页面横向落点仍和 GTK3 固定版不同，保留实图，继续由现有几何及缩放契约限定。
+- 真实点击语言状态进入左上角浮层，原版在触发处向上展开。Qt 原菜单的第一次 Down 未移动焦点。
+  这项独立可安全验证，随后复核 Book 视图从同一正文位置切换时的滚动落点。
+- 高影响限制仍包括 Save As/PDF 选择器预填、Print/Preview 原生契约、以及部分 Writer 动作撤销不可靠。
+  这些项保持各自恢复条件。完整 Classic/Writer 为 PARTIAL，例行 Reviewer 继续 REVIEW_DEFERRED。
+
+### 本阶段历史执行记录
 
 - `b903248` 将原先禁用的 Classic Tools > Options 接到界面语言页，支持菜单、Alt+F12、取消、应用、确认、程序重启与文档状态不变。首次候选下拉框在翻译后重置索引的失败保留。正式配置页其他内容仍 PARTIAL，先回到用户可见的 Writer 编辑流程。
 - `a17ae44` 已处理从起始中心打开失败后的应用级提示、焦点和重试。固定版选择不修复后回到起始中心，Qt 通过自己的 Open File 入口换开文件。失败文件未加入历史，两份文件未写入。Writer 已打开文档的故障及未保存保护沿用原路径。
