@@ -2065,6 +2065,18 @@ LmApplicationWindow {
                             visible: !root.writerStartPanelVisible
                             session: documentSession; commands: commandRegistry
                             documentTopMargin: root.layoutMode === 0 ? 0 : 16
+                            Keys.onPressed: function(event) {
+                                if (root.layoutMode !== 0 || root.designMode || root.scaleMode
+                                        || event.key !== Qt.Key_F8
+                                        || (event.modifiers !== (Qt.ShiftModifier | Qt.AltModifier)
+                                            && event.modifiers !== (Qt.ShiftModifier | Qt.ControlModifier)))
+                                    return
+                                event.accepted = true
+                                if (!event.isAutoRepeat && documentSession.selectionModeAvailable)
+                                    documentSession.setSelectionMode(
+                                        documentSession.selectionMode === 3 ? 0 : 3,
+                                        documentSession.documentEpoch)
+                            }
                             onContextMenuRequested: function(position) {
                                 classicChrome.openTextContextMenu(document,
                                                                   position)

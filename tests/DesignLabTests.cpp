@@ -4268,8 +4268,10 @@ private slots:
     auto *popup = window->findChild<QObject *>("statusSelectionModePopup");
     auto *classicPopup =
         window->findChild<QObject *>("classicReferenceMenu");
+    auto *goToPage = window->findChild<QObject *>("goToPageDialog");
     auto *chrome = findItem("classicChrome");
-    QVERIFY(document && control && icon && popup && classicPopup && chrome);
+    QVERIFY(document && control && icon && popup && classicPopup && chrome &&
+            goToPage);
     QVERIFY(control->isVisible() && control->isEnabled());
     QTRY_COMPARE(qRound(control->width()), 32);
     QVERIFY(icon->property("source").toUrl().path().endsWith(
@@ -4358,6 +4360,42 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
 
+    const auto altBlock = Qt::ShiftModifier | Qt::AltModifier;
+    const auto controlBlock = Qt::ShiftModifier | Qt::ControlModifier;
+    const auto selectWithShortcut = [&](Qt::KeyboardModifiers modifiers, int mode) {
+      QTRY_VERIFY(session->selectionModeAvailable());
+      QTest::keyClick(window, Qt::Key_F8, modifiers);
+      QTRY_VERIFY_WITH_TIMEOUT(session->selectionModeAvailable() &&
+                                   session->selectionMode() == mode,
+                               15000);
+      QVERIFY(document->hasActiveFocus());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QVERIFY(!commands->get("edit.undo")->enabled &&
+              !commands->get("edit.redo")->enabled);
+    };
+    selectWithShortcut(altBlock, 3);
+    selectWithShortcut(altBlock, 0);
+    selectWithShortcut(controlBlock, 3);
+    capture("classic-selection-mode-block-shortcut");
+    selectWithShortcut(controlBlock, 0);
+
+    QSignalSpy selectionResult(session.get(),
+                               &lm::DocumentSession::selectionModeFinished);
+    QKeyEvent repeat(QEvent::KeyPress, Qt::Key_F8, controlBlock, {}, true);
+    QCoreApplication::sendEvent(window, &repeat);
+    QVERIFY(!session->selectionModePending());
+    QTRY_VERIFY(commands->get("edit.gotoPage")->enabled);
+    QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+    QTRY_VERIFY(goToPage->property("visible").toBool());
+    QVERIFY(!document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_F8, controlBlock);
+    QVERIFY(goToPage->property("visible").toBool());
+    QVERIFY(!session->selectionModePending());
+    QCOMPARE(session->selectionMode(), 0);
+    QVERIFY(selectionResult.isEmpty());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!goToPage->property("visible").toBool());
+
     const auto selectCurrentEntry = [&](const QString &uno,
                                         QQuickItem *&entry) {
       auto *list = findItem("classicMenuEntries");
@@ -4443,6 +4481,11 @@ private slots:
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(controlAccessible->text(QAccessible::Name),
                  QString("Adding selection"));
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    selectWithShortcut(altBlock, 3);
+    selectWithShortcut(controlBlock, 0);
 
     pressRenderedButton(control);
     QTRY_VERIFY(popup->property("visible").toBool());
