@@ -258,6 +258,23 @@ DPR1/2 各 6/6，包含浅色、深色、只读和现有键盘交互。Shared Co
 仅既有 Save As 预选失败，Writer 格式 169/169。完整 DPR2 和 native Fcitx 未运行。
 证据 `.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
 
+#### 级联菜单展开时可点击祖先菜单（2026-11-24）
+
+同一受控 ODT 在固定 Writer 25.8.3.2 中，从 Format > Text 级联移到上一级 Character，
+在 0、75、150 ms 后按鼠标都能打开字符对话框。Qt 原版在 0、16、35、75 ms 只关闭
+菜单，150、300 ms 才能打开。source `39743b5` 将 Qt Popup 的外部点击边界限定到实际
+可见的祖先菜单，保留原有 150 ms 悬停切换和打开方向。Qt 私有生产六档均成功，
+按住时间固定为 40 ms，ODT 字节不变。
+[Qt 6.11.2 Popup 外部点击实现](https://github.com/qt/qtdeclarative/blob/v6.11.2/src/quicktemplates/qquickpopup.cpp#L495-L510)
+
+两档 DPR 各 9/9，包含父菜单点击、三层菜单的离开与焦点、正文上下文和起始中心。
+Shared Core 五项，授权完整注册 36/37，仅既有 Save As 预选失败，Writer 格式 169/169。
+首次完整注册中断，且旧替换图片测试把 Spacing 子菜单错当作根菜单。相同应用的私有生产
+图片选择器在 35 ms 点击后实际打开；测试助手源码 `8045807` 明确使用可见两级菜单，保留
+键盘、鼠标、禁用与文件选择器断言。图片状态分隔线仍断言精确宽度，等待实际布局赋值。
+已有 Qt 动画驱动 warning 在原日志。完整 DPR2 和 native Fcitx 未运行。
+证据 `.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
+
 ### Standard toolbar New document split controller（2026-10-30）
 
 source `d177d2dc6fee53e63f7b2c6c6c2070b0e1d1131e` 从固定 25.8.3.2 `Office/Common.xcu`

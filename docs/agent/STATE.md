@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-23**。
+状态日期：**2026-11-24**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `c37ab9b3d1e01f50874b86827a0ff0613bc33904`
-REMAINDER_AUDIT_SOURCE: `c37ab9b3d1e01f50874b86827a0ff0613bc33904`
+CURRENT_CHECKPOINT_SOURCE: `39743b577225c53a69551311ff16657b74026179`
+REMAINDER_AUDIT_SOURCE: `39743b577225c53a69551311ff16657b74026179`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的格式状态、选区与保存工作流`
-NEXT_READY: `验证 Format 一级菜单在 Text 级联展开后转点 Character 的常见鼠标路径。一次同帧移动与点击未触发，两步移动后点击能打开；用私有生产窗比较实际输入节奏，确认常见节奏也失败时再修复菜单生命周期。`
-VALIDATION_STATUS: `c37ab9b 获得与焦点独立的模式选中标记；授权注册 36/37，唯一已知 Save As 预选失败，完整 DPR1 Design Lab 264 项通过，Writer 格式 169/169，相关两档 DPR 各 6/6，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `653d6530d1ca40c0b22d9f35afb4313bf782bd22`
+NEXT_READY: `复核已接通的 Format > Character 正式键盘工作流。固定版从原始菜单实际显示 Alt+C，且 25.8.3.2 Accelerators.xcu 把英语环境 C_MOD2 映射到 FontDialog；先比较两边真实正文中的按键、只读和模态边界，再决定增量接入。`
+VALIDATION_STATUS: `39743b5 已验证级联展开时快速点击祖先菜单、相关键盘和外部关闭；授权注册 36/37，唯一已知 Save As 预选失败，完整 DPR1 Design Lab 264 项通过，Writer 格式 169/169，相关两档 DPR 各 9/9，Shared Core 五项。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `3d109d65b1155690db5bec82d60209976bbb63d4`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`c37ab9b3d1e01f50874b86827a0ff0613bc33904`
+最新验证应用 source：`39743b577225c53a69551311ff16657b74026179`
 
-最新验证记录：`.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
+最新验证记录：`.local/classic-writer-table-ux/root-format-menu-timing/exact/verification.json`。
+选择模式选中标记验收：`.local/classic-writer-table-ux/selection-mode-checked-focus/exact/verification.json`。
 选择模式键盘、遮挡和字符对话框重开：`.local/classic-writer-table-ux/selection-mode-tooltip/exact/verification.json`。
 前一 Writer 工具栏焦点保存验证：`.local/classic-writer-table-ux/save-pane-preflight/exact-all/verification.json`。
 状态栏和选择模式：`.local/classic-writer-table-ux/status-selection-mode/exact/verification.json`。
@@ -146,7 +147,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - Classic 生产窗 F6 到 Standard、Formatting、Sidebar 后 Ctrl+S 已用同一八页 ODT 验证，并保留其焦点。正文和状态栏行为保留，Go to Page 模态不分发保存，Sidebar 只读文件字节不变。
 - 同一个八页 ODT：选择模式菜单的提示遮挡从 75×27 降为 0，按 Esc 后悬停提示仍正常出现。真实拖窄至 795 px 会关闭失去锚点的菜单并将焦点还给正文。固定版和 Qt 的 Alt+Shift+F8、Ctrl+Shift+F8 均可在块选择与标准选择间切换，正文和文件字节不变。
 - 固定版状态菜单的单选圆点随当前模式保留。Qt 私有生产窗已验证焦点移到 Extending 时，圆点仍在 Block，无障碍选中/焦点与源文件字节不变。深色、只读和两档 DPR 的相关路径通过。
-- 下一处优先复查常见 Format > Character 菜单鼠标工作流。Text 级联展开后的一次同帧移动与点击未触发；分开移动后成功。以正常鼠标接近和点击间隔复查后再决定是否改动。
+- Format > Text 子菜单展开时，Qt 旧版从 0 到 75 ms 的四档祖先点击都会关闭菜单且无对话框。固定版三档全开。Qt 现按祖先可见范围判断外部关闭，六档都能打开 Character；正文 ODT 字节不变。深层子菜单、Escape 和真实外部点击回归保留。
+- 下一处先看可见的 FontDialog 快捷键。真实固定版 Format 菜单显示 Alt+C；对照现有 Qt 正文、只读和模态的实际按键表现。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
