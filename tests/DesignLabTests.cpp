@@ -22792,6 +22792,48 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus());
     QCOMPARE(updated.size(), 0);
 
+#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
+    QVERIFY(openEntry());
+    auto *shortcut = findItem("classic-menu-shortcut-writer.characterDialog");
+    QVERIFY(shortcut && shortcut->isVisible());
+    QCOMPARE(shortcut->property("text").toString(), QString("Alt+C"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(menu);
+    QTRY_VERIFY(!menu->property("visible").toBool());
+    document->forceActiveFocus();
+    auto *undo = commands->get("edit.undo");
+    auto *redo = commands->get("edit.redo");
+    QVERIFY(undo && redo);
+    const auto canUndo = undo->enabled;
+    const auto canRedo = redo->enabled;
+    for (const auto &locale : {QStringLiteral("en"), QStringLiteral("zh_CN")}) {
+      QVERIFY(uiLanguage->setLocale(locale));
+      const auto shortcutTriggerCount = triggered.size();
+      const auto shortcutPrepareCount = prepared.size();
+      QTest::keyClick(window, Qt::Key_C, Qt::AltModifier);
+      QTRY_COMPARE(prepared.size(), shortcutPrepareCount + 1);
+      QVERIFY2(prepared.last()[4].toBool(),
+               qPrintable(prepared.last()[5].toString()));
+      QTRY_VERIFY(fontName->hasActiveFocus());
+      QCOMPARE(triggered.size(), shortcutTriggerCount + 1);
+      QCOMPARE(triggered.last()[0].toString(), QString("writer.characterDialog"));
+      QTest::keyClick(window, Qt::Key_C, Qt::AltModifier);
+      QVERIFY(fontName->hasActiveFocus());
+      QCOMPARE(triggered.size(), shortcutTriggerCount + 1);
+      QCOMPARE(prepared.size(), shortcutPrepareCount + 1);
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!dialog->property("visible").toBool());
+      QTRY_VERIFY(document->hasActiveFocus());
+      QCOMPARE(updated.size(), 0);
+      QCOMPARE(undo->enabled, canUndo);
+      QCOMPARE(redo->enabled, canRedo);
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown() &&
+              !session->recoveryRequired());
+    }
+    QVERIFY(uiLanguage->setLocale("en"));
+#endif
+
     // Activate the real tab while the popup's deferred open-time focus
     // callback is pending. That callback must not overwrite the activation.
     QQmlComponent openInteraction(engine.get());
@@ -22815,10 +22857,11 @@ private slots:
     QVERIFY(list);
     list->forceActiveFocus();
     const auto keyboardTriggerCount = triggered.size();
+    const auto keyboardPrepareCount = prepared.size();
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
                               10000);
-    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), keyboardPrepareCount + 1, 20000);
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("opened").toBool());
@@ -22928,9 +22971,19 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Character..."));
-    QCOMPARE(prepared.size(), 2);
+    QCOMPARE(prepared.size(), keyboardPrepareCount + 1);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-character-format-readonly");
+    QTest::keyClick(window, Qt::Key_Escape);
+    auto *readonlyMenu = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(readonlyMenu);
+    QTRY_VERIFY(!readonlyMenu->property("visible").toBool());
+    document->forceActiveFocus();
+    const auto readonlyTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_C, Qt::AltModifier);
+    QCOMPARE(triggered.size(), readonlyTriggerCount);
+    QCOMPARE(prepared.size(), keyboardPrepareCount + 1);
+    QVERIFY(!dialog->property("visible").toBool() && !session->dirty());
   }
   void classicSortWorkflow() {
     configure(0, 0, false, false, "en");

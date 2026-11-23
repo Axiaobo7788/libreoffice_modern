@@ -60,6 +60,8 @@ Rectangle {
     readonly property bool classicDesktopAccelerators: Qt.platform.os === "linux" || Qt.platform.os === "windows"
     readonly property string sidebarShortcut: classicDesktopAccelerators ? "Ctrl+F5" : ""
     readonly property string navigatorShortcut: classicDesktopAccelerators ? "F5" : ""
+    // Writer's C_MOD2 maps to FontDialog in en-US and falls back to it in zh-CN.
+    readonly property string characterFormatShortcut: classicDesktopAccelerators ? "Alt+C" : ""
     property Item tableToolbarDock
     property bool findToolbarAvailable: false
     property bool findToolbarVisible: false
@@ -2590,8 +2592,9 @@ Rectangle {
                         visible: !modelData.separator
                         entryIdentity: rootMenuEntry.entryIdentity
                         displayLabel: rootMenuEntry.displayLabel
-                        shortcut: command ? command.shortcut
-                                          : modelData.shortcut || ""
+                        shortcut: modelData.registryId === "writer.characterDialog"
+                            ? root.characterFormatShortcut
+                            : command ? command.shortcut : modelData.shortcut || ""
                         hasChildren: !!modelData.children
                         checkable: rootMenuEntry.menuCheckable
                         checked: rootMenuEntry.checked

@@ -2065,6 +2065,14 @@ LmApplicationWindow {
                             visible: !root.writerStartPanelVisible
                             session: documentSession; commands: commandRegistry
                             documentTopMargin: root.layoutMode === 0 ? 0 : 16
+                            Shortcut {
+                                sequence: classicChrome.characterFormatShortcut
+                                context: Qt.WindowShortcut
+                                autoRepeat: false
+                                enabled: classicChrome.characterFormatShortcut.length > 0 && document.activeFocus
+                                    && documentSession.ready && classicChrome.visible && !root.designMode
+                                onActivated: commandRegistry.trigger("writer.characterDialog")
+                            }
                             Keys.onPressed: function(event) {
                                 if (root.layoutMode !== 0 || root.designMode || root.scaleMode
                                         || event.key !== Qt.Key_F8
