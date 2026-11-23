@@ -2209,6 +2209,13 @@ LmApplicationWindow {
                          && root.desktopSidebarAvailable && !root.classicFullScreen
                          && !root.writerStartPanelVisible
                 resizeEnabled: root.classicDesktopSurface
+                Keys.onPressed: function(event) {
+                    if (!editorFocusShortcut.enabled || !event.matches(StandardKey.Save))
+                        return
+                    event.accepted = true
+                    if (!event.isAutoRepeat)
+                        commandRegistry.trigger("file.save")
+                }
                 onWidthRequested: function(requestedWidth) {
                     root.classicSidebarDeckWidth = Math.round(Math.min(root.classicSidebarDeckLimit,
                         Math.max(resizeMinimumWidth, requestedWidth)))

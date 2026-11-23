@@ -6587,6 +6587,7 @@ private slots:
     QTest::newRow("status") << 0;
     QTest::newRow("standard") << 1;
     QTest::newRow("formatting") << 2;
+    QTest::newRow("sidebar") << 3;
   }
   void classicSaveFromChromeFocus() {
     QFETCH(int, toolbarSteps);
@@ -6607,9 +6608,15 @@ private slots:
     auto *document = findItem("documentView");
     auto *language = findItem("statusBarLanguage");
     QVERIFY(popup && document && language);
+    const auto previousSidebar = window->property("inspectorOpen");
+    const auto previousRail = window->property("classicSidebarVisible");
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("classicSidebarVisible", true);
     auto closeOwned = qScopeGuard([&] {
       QMetaObject::invokeMethod(popup, "close");
       session->close(true);
+      window->setProperty("inspectorOpen", previousSidebar);
+      window->setProperty("classicSidebarVisible", previousRail);
       window->resize(1280, 800);
     });
     const auto bytes = [](const QString &path) {
@@ -6637,11 +6644,16 @@ private slots:
       };
       QTest::keyClick(window, Qt::Key_F6);
       QTRY_VERIFY(inStandard());
-      if (toolbarSteps == 2) {
+      if (toolbarSteps >= 2) {
         auto *style = findItem("fontSelectorEditor-writer.paragraphStyle");
         QTRY_VERIFY(style && style->isVisible() && style->isEnabled());
         QTest::keyClick(window, Qt::Key_F6);
         QTRY_VERIFY(style->hasActiveFocus());
+      }
+      if (toolbarSteps == 3) {
+        QTest::keyClick(window, Qt::Key_F6);
+        auto *sidebarClose = findItem("classicSidebarClose");
+        QTRY_VERIFY(sidebarClose && sidebarClose->hasActiveFocus());
       }
     } else {
       QTRY_VERIFY(language->isVisible() && language->isEnabled());
@@ -6652,11 +6664,29 @@ private slots:
       QTRY_VERIFY(language->hasActiveFocus());
     }
     QVERIFY(!document->hasActiveFocus());
-    const auto *focusBeforeSave = window->activeFocusItem();
+    auto *focusBeforeSave = window->activeFocusItem();
+    QVERIFY(focusBeforeSave);
 
     QSignalSpy dispatch(commands.get(), &lm::CommandRegistry::triggered);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     QCOMPARE(bytes(source), original);
+    if (toolbarSteps == 3) {
+      auto *goTo = window->findChild<QObject *>("goToPageDialog");
+      QVERIFY(goTo);
+      QTRY_VERIFY(commands->get("edit.gotoPage")->enabled);
+      QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+      QTRY_VERIFY(goTo->property("visible").toBool());
+      const auto modalDispatchCount = dispatch.size();
+      QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+      QCOMPARE(dispatch.size(), modalDispatchCount);
+      QVERIFY(saved.isEmpty() && !session->savePending() && session->dirty());
+      QCOMPARE(bytes(source), original);
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!goTo->property("visible").toBool());
+      focusBeforeSave->forceActiveFocus();
+      QTRY_VERIFY(focusBeforeSave->hasActiveFocus());
+      dispatch.clear();  // The modal opening is an independent navigation command.
+    }
     QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
