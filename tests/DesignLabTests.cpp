@@ -2468,15 +2468,25 @@ private slots:
     QVERIFY(uiLanguage->setLocale("en"));
     configure(0, 0, false, false, "en");
     window->resize(1280, 820);
+    const bool developmentToolsWereVisible =
+        window->property("developmentToolsVisible").toBool();
+    window->setProperty("developmentToolsVisible", true);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     auto cleanup = qScopeGuard([&] {
       if (auto *dialog = window->findChild<QObject *>("appearanceDialog"))
         QMetaObject::invokeMethod(dialog, "close");
       session->close(true);
+      window->setProperty("developmentToolsVisible", developmentToolsWereVisible);
       QVERIFY(uiLanguage->setLocale("en"));
       configure(0, 0, false, false, "en");
     });
+
+    session->close(true);
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QQuickItem *openFile = nullptr;
+    QTRY_VERIFY((openFile = findItem("startWriterOpenFile")) && openFile->isVisible());
+    QCOMPARE(openFile->property("text").toString(), QString("Open File"));
 
     auto *about = findItem("aboutButton");
     auto *appearanceButton = findItem("appearanceButton");
@@ -2500,7 +2510,7 @@ private slots:
     QVERIFY2(boldCommand, "writer.bold must remain registered");
     QVERIFY2(appearance,
              "appearanceDialog must remain instantiated between UI tests");
-    QCOMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    QCOMPARE(window->title(), QString("LibreOffice Modern"));
     QCOMPARE(about->property("text").toString(), QString("About"));
     QCOMPARE(status->property("text").toString(), QString("No document open"));
     QCOMPARE(emptyDocumentMessage->property("text").toString(),
@@ -2528,7 +2538,8 @@ private slots:
 
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh_CN"));
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    QTRY_COMPARE(openFile->property("text").toString(), QString::fromUtf8("打开文件"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern"));
     QTRY_COMPARE(about->property("text").toString(), QString::fromUtf8("关于"));
     QTRY_COMPARE(status->property("text").toString(),
                  QString::fromUtf8("未打开文档"));
@@ -2550,7 +2561,8 @@ private slots:
 
     QVERIFY(!uiLanguage->setLocale("unsupported_TEST"));
     QTRY_COMPARE(uiLanguage->locale(), QString("en"));
-    QTRY_COMPARE(window->title(), QString("LibreOffice Modern Writer"));
+    QTRY_COMPARE(openFile->property("text").toString(), QString("Open File"));
+    QTRY_COMPARE(window->title(), QString("LibreOffice Modern"));
     QTRY_COMPARE(about->property("text").toString(), QString("About"));
     QTRY_COMPARE(appearance->property("title").toString(),
                  QString("Appearance"));
@@ -4622,16 +4634,18 @@ private slots:
     if (session->ready())
       session->close(true);
     configure(0, 0, false, false, "en");
-    // The narrow empty Writer shell retains Search Commands. The Start
-    // Module has its own Help menu and does not expose this Writer entry.
-    window->resize(760, 800);
+    window->resize(1024, 800);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("developmentToolsVisible", false);
 
+    // Search Commands belongs to Writer's Help menu. Start Center
+    // supplies its own, independent Help menu when no document is open.
+    session->createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *chrome = findItem("classicChrome");
     QVERIFY(chrome);
-    QTRY_COMPARE(window->width(), 760);
+    QTRY_VERIFY(!window->property("writerStartPanelVisible").toBool());
     QTRY_VERIFY(!chrome->property("narrow").toBool());
     auto *help = findItem("classic-menu-10");
     QVERIFY(chrome && help && help->isVisible() && help->isEnabled());
@@ -6305,7 +6319,13 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QGuiApplication::clipboard()->setText(QStringLiteral("toolbar split text"));
     QTRY_VERIFY(commands->get("edit.pasteUnformatted")->enabled);
-    QTRY_VERIFY(save->isEnabled() && paste->isEnabled());
+    // Leaving the fixture can replace the toolbar delegates while the
+    // application switches from Start Center to Writer.
+    QTRY_VERIFY((toolbar = findItem("classicStandardToolbar")) && toolbar->isVisible() &&
+                (save = findItem("classic-dropdown-.uno:Save")) &&
+                (paste = findItem("classic-dropdown-.uno:Paste")) &&
+                save->isVisible() && save->isEnabled() &&
+                paste->isVisible() && paste->isEnabled());
 
     revealStandardToolbarButton(save, toolbar);
     pressRenderedButton(save);
@@ -6568,29 +6588,29 @@ private slots:
   void classicCloseWriterWorkflow() {
     QFETCH(bool, windowMenu);
     configure(0, 0, false, false, "en");
-    // Below the current Start Center breakpoint the empty Writer shell
-    // still exposes the disabled Writer Close row.
     window->resize(760, 900);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     session->close(true);
-    QTRY_VERIFY(!session->ready());
+    QTRY_VERIFY(window->property("writerStartPanelVisible").toBool());
+    QVERIFY(!session->ready());
 
     auto *document = findItem("documentView");
-    auto *fileMenu = findItem("classic-menu-0");
     const QString closeUno = windowMenu ? ".uno:CloseWin" : ".uno:CloseDoc";
     const QString closeLabel = windowMenu ? "Close Window" : "Close";
     const QString capturePrefix = windowMenu ? "classic-window-close" : "classic-close";
     QObject *popup = nullptr;
     QQuickItem *entries = nullptr;
-    QVERIFY(document && fileMenu);
+    QVERIFY(document);
     const auto bytes = [](const QString &path) {
       QFile file(path);
       return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     };
     const auto closeEntry = [&](QQuickItem *&entry) {
-      auto *closeMenu = findItem(windowMenu ? "classic-menu-9" : "classic-menu-0");
-      QVERIFY(closeMenu);
+      entry = nullptr;
+      QQuickItem *closeMenu = nullptr;
+      QTRY_VERIFY((closeMenu = findItem(windowMenu ? "classic-menu-9" : "classic-menu-0")) &&
+                  closeMenu->isVisible() && closeMenu->isEnabled());
       pressRenderedButton(closeMenu);
       QTRY_VERIFY((popup =
                        window->findChild<QObject *>("classicReferenceMenu")) &&
@@ -6604,9 +6624,10 @@ private slots:
           index = i;
       QVERIFY(index >= 0);
       entries->setProperty("currentIndex", index);
-      QTRY_VERIFY((entry =
-                       entries->property("currentItem").value<QQuickItem *>()) &&
-                  entry->objectName() == "classic-menu-entry-" + closeUno);
+      QQuickItem *selectedRow = nullptr;
+      QTRY_VERIFY((selectedRow = entries->property("currentItem").value<QQuickItem *>()) &&
+                  selectedRow->objectName() == "classic-menu-entry-" + closeUno);
+      entry = selectedRow;
     };
     const auto cleanup = qScopeGuard([&] {
       if (popup && popup->property("visible").toBool())
@@ -6614,6 +6635,7 @@ private slots:
       if (auto *dialog = window->findChild<QObject *>("unsavedDocumentDialog"))
         QMetaObject::invokeMethod(dialog, "close");
       if (QTest::currentTestFailed()) capture(capturePrefix + "-writer-failure");
+      window->setProperty("designMode", false);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
       if (session->ready()) {
@@ -6622,10 +6644,13 @@ private slots:
       }
     });
 
-    // The official row stays visible while no document is open, but is not an
-    // active command until the typed session has a live document.
+    // Exercise the disabled Writer row in the explicit Classic fixture.
+    // In production an empty session shows the separate Start Center menubar.
+    window->setProperty("designScenario", 8);
+    window->setProperty("designMode", true);
     QQuickItem *entry = nullptr;
     closeEntry(entry);
+    QVERIFY(entry);
     QVERIFY(!entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
@@ -6637,7 +6662,7 @@ private slots:
     if (windowMenu) {
       QTest::keyClick(window, Qt::Key_Escape);
       QTRY_VERIFY(!popup->property("visible").toBool());
-      pressRenderedButton(fileMenu);
+      pressRenderedButton(findItem("classic-menu-0"));
       QTRY_VERIFY(popup->property("opened").toBool());
       entries = findItem("classicMenuEntries");
       QVERIFY(entries);
@@ -6671,6 +6696,7 @@ private slots:
     QTest::keyClick(entries->window(), Qt::Key_Escape);
     QTRY_VERIFY(!popup->property("visible").toBool());
 
+    window->setProperty("designMode", false);
     const auto source = temporary.path() + "/" + capturePrefix + " source 中文.odt";
     window->resize(1440, 900);
     QVERIFY(QFile::copy(qEnvironmentVariable("LM_TEST_DOCUMENT"), source));
@@ -6696,6 +6722,7 @@ private slots:
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
     const auto dirtyEpoch = session->documentEpoch();
     closeEntry(entry);
+    QVERIFY(entry);
     QVERIFY(entry->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
@@ -6718,7 +6745,7 @@ private slots:
     QVERIFY(session->ready() && session->dirty() && undo->enabled);
     QCOMPARE(bytes(source), original);
 
-    pressRenderedButton(fileMenu);
+    pressRenderedButton(findItem("classic-menu-0"));
     QTRY_VERIFY(popup->property("opened").toBool());
     entries = findItem("classicMenuEntries");
     QVERIFY(entries && entries->window());
@@ -6739,6 +6766,7 @@ private slots:
     document->forceActiveFocus();
     QTRY_VERIFY(document->hasActiveFocus());
     closeEntry(entry);
+    QVERIFY(entry);
     QVERIFY(entry->isEnabled());
     pressRenderedButton(entry);
     QTRY_COMPARE(protectedAction.size(), 2);
@@ -6780,6 +6808,7 @@ private slots:
     QTRY_VERIFY(session->readOnly());
     QVERIFY(!session->dirty());
     closeEntry(entry);
+    QVERIFY(entry);
     QVERIFY(entry->isEnabled());
     pressRenderedButton(entry);
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
