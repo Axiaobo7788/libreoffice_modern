@@ -2632,10 +2632,32 @@ Rectangle {
             }
         }
     }
+    // Use the visible ancestor menus as the logical outside-click boundary.
+    // The items still cover the overlay for unchanged popup positioning.
+    component CascadeParent: Item {
+        id: area
+        property Popup additionalAncestor: null
+        parent: root.Overlay.overlay
+        anchors.fill: parent
+        Accessible.ignored: true
+        function inside(menu: Popup, position: point): bool {
+            return menu !== null && menu.visible && position.x >= menu.x
+                && position.y >= menu.y && position.x < menu.x + menu.width
+                && position.y < menu.y + menu.height
+        }
+        containmentMask: QtObject {
+            function contains(position: point): bool {
+                return area.inside(referenceMenu, position)
+                    || area.inside(area.additionalAncestor, position)
+            }
+        }
+    }
+    CascadeParent { id: cascadeParent }
+    CascadeParent { id: nestedCascadeParent; additionalAncestor: cascadeMenu }
     Popup {
         id: cascadeMenu
         objectName: "classicCascadeMenu"
-        parent: Overlay.overlay
+        parent: cascadeParent
         z: referenceMenu.z + 1
         focus: true
         // Escape/Left are parent-navigation gestures.  An automatic outside
@@ -2660,7 +2682,7 @@ Rectangle {
              : referenceMenu.y))
         padding: 8
         closePolicy: nestedCascadeMenu.visible ? Popup.NoAutoClose
-                                               : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            : Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         background: Rectangle {
             color: root.presentation.menuSurface
             radius: root.presentation.controlRadius
@@ -2941,7 +2963,7 @@ Rectangle {
     Popup {
         id: nestedCascadeMenu
         objectName: "classicNestedCascadeMenu"
-        parent: Overlay.overlay
+        parent: nestedCascadeParent
         z: cascadeMenu.z + 1
         focus: true
         property bool keepParentOnClose: false
@@ -2969,7 +2991,7 @@ Rectangle {
              ? root.nestedCascadeAnchor.mapToItem(parent, 0, 0).y - 8
              : cascadeMenu.y))
         padding: 8
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         background: Rectangle {
             color: root.presentation.menuSurface
             radius: root.presentation.controlRadius

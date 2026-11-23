@@ -22671,6 +22671,12 @@ private slots:
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Character..."));
+    auto *textEntry = findItem("classic-menu-entry-.uno:FormatTextMenu");
+    auto *textCascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(textEntry && textCascade);
+    pressRenderedButton(textEntry);
+    QTRY_VERIFY(textCascade->property("visible").toBool());
+    QVERIFY(entry->isVisible() && entry->isEnabled());
     const auto mouseTriggerCount = triggered.size();
     pressRenderedButton(entry);
     QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), mouseTriggerCount + 1, 10000);
