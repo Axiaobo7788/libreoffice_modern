@@ -628,6 +628,8 @@ Rectangle {
                 Accessible.checked: checked
                 KeyNavigation.up: chinese
                 KeyNavigation.down: english
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: {
                     languagePopup.close()
                     if (!checked)

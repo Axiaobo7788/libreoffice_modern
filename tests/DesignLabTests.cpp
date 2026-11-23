@@ -4510,6 +4510,19 @@ private slots:
     finished.clear();
     pressRenderedButton(language);
     QTRY_VERIFY(popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_VERIFY(noSpelling->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(finished.last()[4].toBool());
+    QTRY_VERIFY(session->languageStatus().endsWith(";-") && document->hasActiveFocus());
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->languageStatus(), QString("English (USA);en-US"));
+    QTRY_VERIFY(!session->dirty() && language->isEnabled());
+    finished.clear();
+
+    pressRenderedButton(language);
+    QTRY_VERIFY(popup->property("visible").toBool());
     QTRY_VERIFY(french->isVisible() && french->isEnabled());
     pressRenderedButton(french);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
