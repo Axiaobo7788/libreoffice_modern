@@ -8838,6 +8838,43 @@ private slots:
     QTRY_VERIFY(document->hasActiveFocus());
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(),0,10000);capture("classic-table-structure-applied-"+route);
     n=saved.size();session->save(QUrl::fromLocalFile(applied));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    if (width == 800 && activation == 4) {
+      const auto undoBeforeFind = session->undoHistory();
+      const auto redoBeforeFind = session->redoHistory();
+      QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+      QTest::keyClick(window, Qt::Key_End);
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTRY_VERIFY_WITH_TIMEOUT(!session->textContextValid() &&
+                                  session->findAvailable(), 10000);
+      QVERIFY(!session->literalReplaceAvailable() &&
+              !session->literalReplaceAllAvailable() &&
+              !session->literalScopedFindAllAvailable());
+      QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+      auto *findBar = findItem("classicFindBar");
+      QTRY_VERIFY(findBar && findBar->isVisible());
+      auto *query = findItem("find-query");
+      QTRY_VERIFY(query && query->hasActiveFocus());
+      QGuiApplication::clipboard()->setText("No matching word ZXQ");
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 15000);
+      QVERIFY(!found.last()[2].toBool() && found.last()[5].toString().isEmpty());
+      QTRY_VERIFY(session->findAvailable() && !session->textContextValid());
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      QGuiApplication::clipboard()->setText("B1 value");
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_Return);
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), 2, 15000);
+      QVERIFY(found.last()[2].toBool());
+      QCOMPARE(found.last()[3].toString(), QStringLiteral("B1 value"));
+      QVERIFY(found.last()[5].toString().isEmpty());
+      capture("classic-find-after-narrow-table-cell-home");
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!findBar->isVisible() && document->hasActiveFocus());
+      QVERIFY(!session->dirty());
+      QCOMPARE(session->undoHistory(), undoBeforeFind);
+      QCOMPARE(session->redoHistory(), redoBeforeFind);
+    }
     QTRY_VERIFY(commands->get("edit.undo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.undo"));QTRY_VERIFY(receipt(".uno:Undo",n));
     n=saved.size();session->save(QUrl::fromLocalFile(undone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     QTRY_VERIFY(commands->get("edit.redo")->enabled);n=results.size();QVERIFY(commands->trigger("edit.redo"));QTRY_VERIFY(receipt(".uno:Redo",n));

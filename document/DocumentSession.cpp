@@ -3744,6 +3744,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_contextText.clear();
                 m_contextCursor = m_contextAnchor = -1;
                 m_contextValid = false;
+                m_searchCaretAvailable = false;
                 m_selectionValid = false;
                 m_contextNoSelection = false;
                 m_nativeTextSelectionActive = false;
@@ -5902,6 +5903,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               invalidate();
             const bool wasAvailable = imageInsertionAvailable();
             const bool wasFindAvailable = findAvailable();
+            const bool hadDocumentSearchContext = documentSearchContextAvailable();
             const bool wasPageAvailable = pageNavigationAvailable();
             const bool wasLiteralReplaceAvailable = literalReplaceAvailable();
             const bool wasScopedReplaceAvailable = literalScopedReplaceAvailable();
@@ -5946,6 +5948,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              cursor <= m_contextText.size() &&
                              m_contextAnchor >= 0 &&
                              m_contextAnchor <= m_contextText.size();
+            // A caret-only observation can start a whole-document Find, but
+            // provides no paragraph or selection for an editing operation.
+            m_searchCaretAvailable = object.value("searchCaretAvailable").toBool() &&
+                !object.contains("content") && cursor == -1;
             bool generationOk = false, rowOk = false, columnOk = false;
             bool rowsOk = false, columnsOk = false;
             const auto generation = object.value("tableContextGeneration")
@@ -6001,6 +6007,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit textContextChanged();
             if (wasAvailable != imageInsertionAvailable() ||
                 wasFindAvailable != findAvailable() ||
+                hadDocumentSearchContext != documentSearchContextAvailable() ||
                 wasPageAvailable != pageNavigationAvailable() ||
                 wasLiteralReplaceAvailable != literalReplaceAvailable() ||
                 wasScopedReplaceAvailable != literalScopedReplaceAvailable() ||
@@ -6826,6 +6833,7 @@ void DocumentSession::resetDocument() {
   m_contextCursor = m_contextAnchor = -1;
   m_textContextGeneration = 0;
   m_contextValid = false;
+  m_searchCaretAvailable = false;
   m_selectionValid = m_contextNoSelection = false;
   m_nativeTextSelectionActive = false;
   m_tableContextValid = false;

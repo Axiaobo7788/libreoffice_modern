@@ -4012,9 +4012,10 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   }
   if (type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)
     c->engine->updateTableContext(QByteArray(payload ? payload : ""));
-  if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED)
+  if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED) {
     c->engine->m_nonTextContext = true;
-  else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
+    c->engine->m_searchCaretPosition = -1;
+  } else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
            type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED ||
            type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
            type == LOK_CALLBACK_A11Y_CARET_CHANGED) {
@@ -4023,8 +4024,16 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     // A caret-only event can retain the previous cell's paragraph after
     // table Undo/Redo in Core25.8. Paragraph/focus or text-selection events
     // update the native paragraph, so only those can restore its availability.
-    if (type != LOK_CALLBACK_A11Y_CARET_CHANGED)
+    if (type != LOK_CALLBACK_A11Y_CARET_CHANGED) {
       c->engine->m_contextNeedsParagraph = false;
+      c->engine->m_searchCaretPosition = -1;
+    } else if (c->engine->m_contextNeedsParagraph) {
+      const auto caret = QJsonDocument::fromJson(payload ? QByteArray(payload)
+                                                         : QByteArray()).object();
+      bool positionOk = false;
+      const int position = caret.value("position").toVariant().toInt(&positionOk);
+      c->engine->m_searchCaretPosition = positionOk && position >= 0 ? position : -1;
+    }
     if (type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)
       c->engine->m_tableFocusObserved = true;
   }
@@ -4241,7 +4250,11 @@ void LibreOfficeWorker::refreshTextContext() {
                                   m_currentPageExtent);
   }
   if (m_nonTextContext || m_contextNeedsParagraph) {
-    emit textContext(m_epoch, {}, -1);
+    // Document-wide Find can start at a native text caret without using the
+    // cached paragraph. Continue withholding surrounding text and cell identity.
+    emit textContext(m_epoch, currentSearchCaretPosition() >= 0
+                         ? QByteArrayLiteral(R"({"searchCaretAvailable":true})")
+                         : QByteArray{}, -1);
     return;
   }
   char *paragraph = d->pClass->getA11yFocusedParagraph(d);
@@ -4328,12 +4341,28 @@ void LibreOfficeWorker::finishTableSelection(const QString &error) {
   emit tableSelectionResult(m_epoch, ticket, error.isEmpty(), error);
   refreshTextContext();
 }
-void LibreOfficeWorker::invalidateTableTextContext() {
+int LibreOfficeWorker::currentSearchCaretPosition() const {
+  auto *doc = m_document.get();
+  if (!doc || !m_textContextKnown || m_nonTextContext ||
+      m_graphicSelectionActive ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(doc, getA11yCaretPosition) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(doc, getSelectionType))
+    return -1;
+  const int position = doc->pClass->getA11yCaretPosition(doc);
+  if (position < 0 ||
+      (m_contextNeedsParagraph && position != m_searchCaretPosition))
+    return -1;
+  const auto selectionType = doc->pClass->getSelectionType(doc);
+  return selectionType == LOK_SELTYPE_NONE || selectionType == LOK_SELTYPE_TEXT
+      ? position : -1;
+}
+void LibreOfficeWorker::invalidateTableTextContext(int retainedSearchCaret) {
   if (!m_tableFocusObserved)
     return;
   // Keep this conservative until close: Core can omit table exit/focus
   // notifications after history restores. No cell text is synthesized.
   m_contextNeedsParagraph = true;
+  m_searchCaretPosition = retainedSearchCaret;
   emit textContext(m_epoch, {}, -1);
 }
 void LibreOfficeWorker::replaceTextContext(const QString &expected, int cursor,
@@ -4758,6 +4787,7 @@ void LibreOfficeWorker::close() {
   m_formatPaintbrushUndoBefore = m_formatPaintbrushRedoBefore = -1;
   m_textContextKnown = false;
   m_tableFocusObserved = m_contextNeedsParagraph = false;
+  m_searchCaretPosition = -1;
   m_tableCommandsEnabled.clear();
   m_documentPath.clear();
   m_document.reset();
@@ -8863,7 +8893,8 @@ void LibreOfficeWorker::finishPageNavigation(const QString &error) {
 void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords, bool matchDiacritics) {
   if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
       m_searchTicket || m_searchBlocked || m_literalReplaceIntent ||
-      m_pageTicket || m_composing || m_nonTextContext) {
+      m_pageTicket || m_composing || m_nonTextContext ||
+      (m_contextNeedsParagraph && currentSearchCaretPosition() < 0)) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
   }
   m_searchTicket = ticket; m_searchText = text; m_searchSelected.clear(); m_searchPayload.clear();
@@ -8873,7 +8904,9 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
   // allowed; after a timeout, reopening is required before accepting another.
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
-  invalidateTableTextContext();
+  // A miss may return without any caret callback. Retain the native text
+  // caret for another query while withholding paragraph-based operations.
+  invalidateTableTextContext(currentSearchCaretPosition());
   const auto arguments = literalSearchArguments(text, backward, matchCase, wholeWords, matchDiacritics);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
@@ -8883,7 +8916,8 @@ void LibreOfficeWorker::findAllLiteral(
   if (!m_document || epoch != m_epoch || !ticket ||
       !validLiteralSearch(text) || m_searchTicket || m_searchBlocked ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
-      m_nonTextContext) {
+      m_nonTextContext ||
+      (m_contextNeedsParagraph && !range && currentSearchCaretPosition() < 0)) {
     emit literalFindAllResult(
         epoch, ticket, 0, {},
         "Find All is unavailable for this request or native context");
@@ -8905,7 +8939,7 @@ void LibreOfficeWorker::findAllLiteral(
   // allowed; after a timeout, reopening is required before accepting another.
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
-  invalidateTableTextContext();
+  invalidateTableTextContext(currentSearchCaretPosition());
   const auto arguments = literalFindAllArguments(text, matchCase, wholeWords, range.has_value(),
                               matchDiacritics);
   m_document->pClass->postUnoCommand(
@@ -8935,14 +8969,14 @@ void LibreOfficeWorker::finishLiteralSearch(const QString &error) {
   m_searchAll = false;
   m_searchReceipt = m_searchNotFound = false;
   if (!reason.isEmpty()) m_searchBlocked = true;
+  if (reason.isEmpty() && (m_contextNeedsParagraph || (!findAll && found)))
+    refreshTextContext();
   if (findAll) {
     emit literalFindAllResult(
         m_epoch, ticket,
         reason.isEmpty() && found ? findAllSelection.count : 0,
         reason.isEmpty() && found ? rectangle : QRectF(), reason);
   } else {
-    if (reason.isEmpty() && found)
-      refreshTextContext();
     emit literalSearchResult(m_epoch, ticket, reason.isEmpty() && found,
                              reason.isEmpty() && found ? selected : QString(),
                              reason.isEmpty() && found ? rectangle : QRectF(),
@@ -9836,6 +9870,7 @@ void LibreOfficeWorker::finishTableToText(const QString &failure) {
     // after conversion. Remain fail-closed until a later real native focus or
     // text-selection callback proves that its A11y paragraph has advanced.
     m_contextNeedsParagraph = true;
+    m_searchCaretPosition = -1;
     error.clear();
   }
   emit tableToTextResult(epoch, intent, generation, delimiter, converted,
@@ -10024,6 +10059,7 @@ void LibreOfficeWorker::finishTextToTable(const QString &failure) {
     // If Core has not yet delivered the focused-cell callback, retire the
     // obsolete text identity. The later real callback restores context.
     m_contextNeedsParagraph = true;
+    m_searchCaretPosition = -1;
     emit textContext(epoch, {}, -1);
   } else {
     refreshTextContext();

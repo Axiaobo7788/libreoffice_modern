@@ -1119,7 +1119,8 @@ private:
   QByteArray paragraphSnapshot() const;
   void finishInlineInsertion();
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
-  void invalidateTableTextContext();
+  int currentSearchCaretPosition() const;
+  void invalidateTableTextContext(int retainedSearchCaret = -1);
   void runLoop();
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);
@@ -1149,6 +1150,7 @@ private:
   bool m_tableFocusObserved = false;
   QSet<QString> m_tableCommandsEnabled;
   bool m_contextNeedsParagraph = false;
+  int m_searchCaretPosition = -1;
   std::deque<std::function<void()>> m_operations;
 };
 } // namespace lm

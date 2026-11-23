@@ -354,7 +354,7 @@ public:
   quint64 findMatchTicket() const { return m_findMatchTicket; }
   bool findAvailable() const { return m_ready && !m_recoveryRequired && !m_findBlocked &&
       !findPending() && !literalReplacePending() && !pageNavigationPending() && !exclusiveDocumentOperationPending() &&
-      !savePending() && !exportPending() && textContextValid() && !m_graphicSelectionActive; }
+      !savePending() && !exportPending() && documentSearchContextAvailable(); }
   QString findError() const { return m_findError; }
   bool literalReplacePending() const { return m_literalReplaceIntent != 0; }
   bool literalReplaceAvailable() const;
@@ -662,6 +662,10 @@ public:
   int cursorPosition() const { return m_contextCursor; }
   int anchorPosition() const { return m_contextAnchor; }
   bool textContextValid() const { return m_contextValid && m_ready; }
+  bool documentSearchContextAvailable() const {
+    return m_ready && !m_graphicSelectionActive &&
+           (m_contextValid || m_searchCaretAvailable);
+  }
   bool textSelectionValid() const {
     return textContextValid() && m_selectionValid;
   }
@@ -2174,6 +2178,7 @@ private:
   QString m_contextText;
   int m_contextCursor = -1, m_contextAnchor = -1;
   bool m_contextValid = false;
+  bool m_searchCaretAvailable = false;
   bool m_selectionValid = false;
   bool m_contextNoSelection = false;
   bool m_nativeTextSelectionActive = false;

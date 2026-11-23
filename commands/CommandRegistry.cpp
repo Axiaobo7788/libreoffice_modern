@@ -810,11 +810,11 @@ void CommandRegistry::refreshValueAvailability() {
     if (page->enabled != enabled) { page->enabled=enabled; emit page->stateChanged(); }
   }
   if (auto *find=get("edit.find")) {
-    const bool enabled=ioAvailable && m_session->textContextValid();
+    const bool enabled=ioAvailable && m_session->documentSearchContextAvailable();
     if (find->enabled != enabled) { find->enabled=enabled; emit find->stateChanged(); }
   }
   if (auto *replace=get("edit.findReplace")) {
-    const bool enabled=ioAvailable && m_session->textContextValid();
+    const bool enabled=ioAvailable && m_session->documentSearchContextAvailable();
     if (replace->enabled != enabled) { replace->enabled=enabled; emit replace->stateChanged(); }
   }
   for (const auto &id : {"file.saveAs", "file.saveCopy", "file.exportPdf",
