@@ -1840,7 +1840,10 @@ LmApplicationWindow {
             color: root.classicFrameFace
             presentation: classicPresentation
             writerToolbarsAvailable: !root.writerStartPanelVisible
-            tableToolbarDock: root.classicDesktopPresentation ? classicBottomDock : null
+            // Writer keeps the contextual Table dock on the narrow document surface.
+            tableToolbarDock: root.classicDocumentViewport
+                && !root.designMode && !root.scaleMode && LmTheme.skin === 0
+                ? classicBottomDock : null
             findToolbarAvailable: documentSession.ready
                 && (findBar.visible || commandRegistry.get("edit.find").enabled)
             findToolbarVisible: findBar.visible

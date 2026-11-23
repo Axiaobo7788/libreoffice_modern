@@ -8711,16 +8711,20 @@ private slots:
   }
   void classicTableStructureWorkflow_data() {
     QTest::addColumn<QString>("mode");QTest::addColumn<QString>("id");QTest::addColumn<int>("activation");
-    QTest::newRow("rows-before") << QString("rows-before") << QString("writer.tableRowsBefore") << 0;
-    QTest::newRow("rows-after") << QString("rows-after") << QString("writer.tableRowsAfter") << 1;
-    QTest::newRow("columns-before") << QString("columns-before") << QString("writer.tableColumnsBefore") << 2;
-    QTest::newRow("columns-after") << QString("columns-after") << QString("writer.tableColumnsAfter") << 3;
-    QTest::newRow("dock-mouse") << QString("rows-after") << QString("writer.tableRowsAfter") << 4;
-    QTest::newRow("dock-keyboard") << QString("columns-before") << QString("writer.tableColumnsBefore") << 5;
+    QTest::addColumn<int>("width");
+    QTest::newRow("rows-before") << QString("rows-before") << QString("writer.tableRowsBefore") << 0 << 1440;
+    QTest::newRow("rows-after") << QString("rows-after") << QString("writer.tableRowsAfter") << 1 << 1440;
+    QTest::newRow("columns-before") << QString("columns-before") << QString("writer.tableColumnsBefore") << 2 << 1440;
+    QTest::newRow("columns-after") << QString("columns-after") << QString("writer.tableColumnsAfter") << 3 << 1440;
+    QTest::newRow("dock-mouse") << QString("rows-after") << QString("writer.tableRowsAfter") << 4 << 1440;
+    QTest::newRow("dock-keyboard") << QString("columns-before") << QString("writer.tableColumnsBefore") << 5 << 1440;
+    QTest::newRow("narrow-dock-mouse") << QString("rows-after") << QString("writer.tableRowsAfter") << 4 << 800;
+    QTest::newRow("narrow-dock-keyboard") << QString("columns-before") << QString("writer.tableColumnsBefore") << 5 << 800;
   }
   void classicTableStructureWorkflow() {
     QFETCH(QString,mode);QFETCH(QString,id);QFETCH(int,activation);
-    configure(0,0,false,false,activation == 5 ? "zh" : "en");window->resize(1440,900);
+    QFETCH(int,width);
+    configure(0,0,false,false,activation == 5 ? "zh" : "en");window->resize(width,900);
     window->setProperty("designMode",false);window->setProperty("scaleMode",false);
     const auto fixture=QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("mixed script formatting.odt");
     const auto route=QString::fromLatin1(QTest::currentDataTag());
