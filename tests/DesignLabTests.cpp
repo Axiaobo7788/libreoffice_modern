@@ -16536,42 +16536,50 @@ private slots:
       if (menus[i].toMap()["uno"] == QString(".uno:FormatMenu"))
         formatIndex = i;
     QVERIFY(formatIndex >= 0);
-    const auto openReplaceEntry = [&]() -> QQuickItem * {
-      pressRenderedButton(findItem(QString("classic-menu-%1").arg(formatIndex)));
-      auto *list = findItem("classicMenuEntries");
-      if (!list)
-        return nullptr;
-      const auto formatItems = scriptVariant(chrome->property("currentItems")).toList();
+    auto *formatButton = findItem(QString("classic-menu-%1").arg(formatIndex));
+    auto *formatPopup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *imagePopup = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(formatButton && formatPopup && imagePopup);
+    const auto popupList = [&](QObject *popup) {
+      auto *content = popup->property("contentItem").value<QQuickItem *>();
+      return content ? findItem("classicMenuEntries", content) : nullptr;
+    };
+    const auto replacementEntry = [&]() -> QQuickItem * {
+      auto *list = popupList(imagePopup);
+      return list ? findItem("classic-menu-entry-writer.replaceImage", list)
+                  : nullptr;
+    };
+    const auto openImageMenu = [&] {
+      pressRenderedButton(formatButton);
+      QTRY_VERIFY(formatPopup->property("opened").toBool());
+      // The pointer can initially overlap a Format row in a tall popup.
+      // Keep keyboard input on the rendered root and leave any hover target.
+      QTest::mouseMove(window, QPoint(window->width() - 24, window->height() - 48));
+      auto *list = popupList(formatPopup);
+      QVERIFY(list);
+      const auto formatItems = scriptVariant(list->property("model")).toList();
       int imageMenuIndex = -1;
       for (int i = 0; i < formatItems.size(); ++i)
-        if (formatItems[i].toMap()["uno"] ==
-            QString(".uno:FormatImageMenu"))
+        if (formatItems[i].toMap()["uno"] == QString(".uno:FormatImageMenu"))
           imageMenuIndex = i;
-      if (imageMenuIndex < 0)
-        return nullptr;
+      QVERIFY(imageMenuIndex >= 0);
       list->setProperty("currentIndex", imageMenuIndex);
       list->forceActiveFocus();
+      QTRY_VERIFY(list->hasActiveFocus());
       QTest::keyClick(window, Qt::Key_Return);
-      QElapsedTimer wait;
-      wait.start();
-      while (chrome->property("menuTitle").toString() != QString("Image") &&
-             wait.elapsed() < 5000) {
-        QCoreApplication::processEvents();
-        QTest::qWait(10);
-      }
-      if (chrome->property("menuTitle").toString() != QString("Image"))
-        return nullptr;
-      return findItem("classic-menu-entry-writer.replaceImage");
+      QTRY_VERIFY(imagePopup->property("opened").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Image"));
     };
     QQuickItem *entry = nullptr;
-    QTRY_VERIFY((entry = openReplaceEntry()) && entry->isVisible());
+    openImageMenu();
+    QTRY_VERIFY((entry = replacementEntry()) && entry->isVisible());
     QVERIFY(entry->isEnabled());
     auto *accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && !accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Replace Image"));
-    auto *menuList = findItem("classicMenuEntries");
+    auto *menuList = popupList(imagePopup);
     QVERIFY(menuList);
-    const auto imageItems = scriptVariant(chrome->property("currentItems")).toList();
+    const auto imageItems = scriptVariant(menuList->property("model")).toList();
     int replaceIndex = -1;
     for (int i = 0; i < imageItems.size(); ++i)
       if (imageItems[i].toMap()["registryId"] ==
@@ -16600,7 +16608,8 @@ private slots:
     capture("classic-replace-image-picker-keyboard", true);
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());
-    QTRY_VERIFY((entry = openReplaceEntry()) && entry->isEnabled());
+    openImageMenu();
+    QTRY_VERIFY((entry = replacementEntry()) && entry->isEnabled());
     pressRenderedButton(entry);
     QTRY_VERIFY((picker = window->property("imageInsertionDialog")
                               .value<QObject *>()) &&
@@ -16616,7 +16625,8 @@ private slots:
     session->command(".uno:GoToEndOfDoc");
     QTRY_VERIFY(receipt(".uno:GoToEndOfDoc", from));
     QTRY_VERIFY(!action->enabled && !session->imageReplacementAvailable());
-    QTRY_VERIFY((entry = openReplaceEntry()) && !entry->isEnabled());
+    openImageMenu();
+    QTRY_VERIFY((entry = replacementEntry()) && !entry->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     pressRenderedButton(entry);
