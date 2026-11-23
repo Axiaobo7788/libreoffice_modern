@@ -22578,7 +22578,8 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
 
-    window->resize(800, 800);
+    QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable() &&
+                                 action->enabled, 10000);
     entry = openEntry();
     QVERIFY(entry && entry->isEnabled());
     pressRenderedButton(entry);
@@ -22587,6 +22588,8 @@ private slots:
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
     QTRY_VERIFY(before->hasActiveFocus());
+    window->resize(800, 800);
+    QTRY_VERIFY(dialog->property("width").toReal() <= 768.5);
     pressRenderedButton(lineSpacing);
     auto *spacingPopup = lineSpacing->property("popup").value<QObject *>();
     QVERIFY(spacingPopup);

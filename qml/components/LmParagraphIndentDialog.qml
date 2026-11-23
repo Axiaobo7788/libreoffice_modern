@@ -97,7 +97,7 @@ LmDialog {
         widowControl = values.widowControl
         pageTabs.currentIndex = 0
     }
-    function spacingChanged() {
+    function lineSpacingValuesChanged() {
         if (!editProportional)
             return lineSpacing.currentIndex !== data.lineSpacingIndex
         const preset = [100, 115, 150, 200].indexOf(percentSpacing.value)
@@ -111,7 +111,7 @@ LmDialog {
                 firstLine.value !== Math.round(data.firstLine * 100) ||
                 aboveParagraph.value !== Math.round(data.aboveParagraph * 100) ||
                 belowParagraph.value !== Math.round(data.belowParagraph * 100) ||
-                spacingChanged() ||
+                lineSpacingValuesChanged() ||
                 alignmentIndex !== data.alignmentIndex ||
                 hyphenateAutomatically !== data.hyphenateAutomatically ||
                 breakEnabled !== data.breakEnabled ||
