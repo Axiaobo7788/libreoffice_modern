@@ -6582,13 +6582,21 @@ private slots:
     QVERIFY(fileMenu->hasActiveFocus());
     QVERIFY(!document->hasActiveFocus() && !session->dirty());
   }
-  void classicSaveFromStatusFocus() {
+  void classicSaveFromChromeFocus_data() {
+    QTest::addColumn<int>("toolbarSteps");
+    QTest::newRow("status") << 0;
+    QTest::newRow("standard") << 1;
+    QTest::newRow("formatting") << 2;
+  }
+  void classicSaveFromChromeFocus() {
+    QFETCH(int, toolbarSteps);
     configure(0, 0, false, false, "en");
-    window->resize(800, 770);
+    window->resize(toolbarSteps ? 1280 : 800, 770);
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
-    const auto source = temporary.path() + "/keyboard status save.odt";
-    const auto readOnly = temporary.path() + "/keyboard status readonly.odt";
+    const auto stem = temporary.path() + "/keyboard save " + QTest::currentDataTag();
+    const auto source = stem + ".odt";
+    const auto readOnly = stem + " readonly.odt";
     const auto fixture = qEnvironmentVariable("LM_TEST_DOCUMENT");
     QVERIFY(QFile::copy(fixture, source));
     QVERIFY(QFile::copy(fixture, readOnly));
@@ -6621,12 +6629,30 @@ private slots:
     QTest::keyClick(window, Qt::Key_X);
     QTRY_COMPARE(session->surroundingText(), "x" + originalParagraph);
     QTRY_VERIFY(session->dirty() && commands->get("file.save")->enabled);
-    QTRY_VERIFY(language->isVisible() && language->isEnabled());
-    pressRenderedButton(language);
-    QTRY_VERIFY(popup->property("visible").toBool());
-    QTest::keyClick(window, Qt::Key_Escape);
-    QTRY_VERIFY(!popup->property("visible").toBool());
-    QTRY_VERIFY(language->hasActiveFocus() && !document->hasActiveFocus());
+    if (toolbarSteps) {
+      const auto *standard = findItem("classicStandardToolbar");
+      const auto inStandard = [&] {
+        const auto *focused = window->activeFocusItem();
+        return standard && focused && standard->isAncestorOf(focused);
+      };
+      QTest::keyClick(window, Qt::Key_F6);
+      QTRY_VERIFY(inStandard());
+      if (toolbarSteps == 2) {
+        auto *style = findItem("fontSelectorEditor-writer.paragraphStyle");
+        QTRY_VERIFY(style && style->isVisible() && style->isEnabled());
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(style->hasActiveFocus());
+      }
+    } else {
+      QTRY_VERIFY(language->isVisible() && language->isEnabled());
+      pressRenderedButton(language);
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      QTRY_VERIFY(language->hasActiveFocus());
+    }
+    QVERIFY(!document->hasActiveFocus());
+    const auto *focusBeforeSave = window->activeFocusItem();
 
     QSignalSpy dispatch(commands.get(), &lm::CommandRegistry::triggered);
     QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
@@ -6636,9 +6662,12 @@ private slots:
     QVERIFY(saved.last()[0].toBool() && !session->dirty());
     QCOMPARE(dispatch.size(), 1);
     QCOMPARE(dispatch.last()[0].toString(), QString("file.save"));
-    QTRY_VERIFY(document->hasActiveFocus());
+    if (toolbarSteps)
+      QCOMPARE(window->activeFocusItem(), focusBeforeSave);
+    else
+      QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(bytes(source) != original);
-    capture("classic-status-focus-keyboard-save");
+    capture(QString("classic-%1-focus-keyboard-save").arg(QTest::currentDataTag()));
 
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
@@ -6649,10 +6678,19 @@ private slots:
 
     session->open(QUrl::fromLocalFile(readOnly));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
-    auto *zoom = findItem("statusZoomValue");
-    QVERIFY(zoom && zoom->isEnabled());
-    zoom->forceActiveFocus();
-    QTRY_VERIFY(zoom->hasActiveFocus());
+    if (toolbarSteps) {
+      const auto *standard = findItem("classicStandardToolbar");
+      QVERIFY(standard);
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_F6);
+      QTRY_VERIFY(window->activeFocusItem() &&
+                  standard->isAncestorOf(window->activeFocusItem()));
+    } else {
+      auto *zoom = findItem("statusZoomValue");
+      QVERIFY(zoom && zoom->isEnabled());
+      zoom->forceActiveFocus();
+      QTRY_VERIFY(zoom->hasActiveFocus());
+    }
     QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
     QVERIFY(!session->savePending());
     QCOMPARE(saved.size(), 1);

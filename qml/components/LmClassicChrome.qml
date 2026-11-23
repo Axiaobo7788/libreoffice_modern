@@ -2022,8 +2022,15 @@ Rectangle {
             return true
         }
         Keys.onPressed: event => {
-            if (!root.desktopToolbarKeyboardNavigation || (index > 1 && !tableBand) || root.narrow
-                    || event.modifiers !== Qt.NoModifier)
+            if (!root.desktopToolbarKeyboardNavigation || root.narrow)
+                return
+            if (index < 2 && !frameBand && event.matches(StandardKey.Save)) {
+                event.accepted = true
+                if (!event.isAutoRepeat)
+                    commandRegistry.trigger("file.save")
+                return
+            }
+            if ((index > 1 && !tableBand) || event.modifiers !== Qt.NoModifier)
                 return
             if (event.key === Qt.Key_Escape) {
                 root.formattingCompleted()
