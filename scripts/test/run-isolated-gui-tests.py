@@ -88,9 +88,22 @@ def process_executable(pid: int) -> str:
         return Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip()
 
 
-def owned_command(command: Sequence[str]) -> list[str]:
-    """Make a direct child die even when the launcher itself is SIGKILLed."""
-    return ["setpriv", "--pdeathsig", "SIGKILL", *command]
+def owned_command(
+    command: Sequence[str], *, no_new_privileges: bool = False
+) -> list[str]:
+    """Request a parent-death signal for a direct child."""
+    restrictions = ["--no-new-privs"] if no_new_privileges else []
+    return ["setpriv", *restrictions, "--pdeathsig", "SIGKILL", *command]
+
+
+def compositor_command(socket_name: str) -> list[str]:
+    # Some KWin packages grant CAP_SYS_NICE on exec, which clears the
+    # parent-death signal. The private virtual compositor needs no file caps.
+    return owned_command([
+        "kwin_wayland", "--virtual", "--socket", socket_name,
+        "--width", "1280", "--height", "900", "--no-lockscreen",
+        "--no-global-shortcuts", "--no-kactivities",
+    ], no_new_privileges=True)
 
 
 def wait_for_owned_exec(
@@ -730,11 +743,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if needs_compositor:
             kwin_log = (evidence_root / "kwin.log").open("wb")
             compositor = subprocess.Popen(
-                owned_command([
-                    "kwin_wayland", "--virtual", "--socket", socket_name,
-                    "--width", "1280", "--height", "900", "--no-lockscreen",
-                    "--no-global-shortcuts", "--no-kactivities",
-                ]),
+                compositor_command(socket_name),
                 env=environment, stdout=kwin_log, stderr=subprocess.STDOUT,
                 start_new_session=True,
             )

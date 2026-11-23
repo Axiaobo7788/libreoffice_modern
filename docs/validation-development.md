@@ -244,6 +244,16 @@ Qt Test processes. The offscreen regression covers interruption before the launc
 identity. Cleanup requires that identity and the private socket argument. A direct child still
 running after refused cleanup keeps its private directory and the run fails.
 
+Private virtual KWin also uses `setpriv --no-new-privs`. Linux can clear the parent-death
+signal when an executable gains file capabilities, and KWin packages can grant `CAP_SYS_NICE`.
+A cancelled run left a private compositor alive with that packaging. The executable check
+confirmed that the restricted compositor, private bus, bus monitor and controlled child exit
+when the launcher is killed after startup. Normal shutdown also removed the owned root.
+The same interrupted run left a stopped test helper, which was reaped separately after verifying
+its original binary hash and isolated run identity. Descendant cleanup after forcible termination
+remains a separate lifecycle boundary. Evidence is retained under `.local/gui-launcher-capability-cancel/`
+and the interrupted run's `.local/isolated-gui/` receipt.
+
 The earlier host-before/after comparison is retained only as **HOST FINAL OBSERVATION UNCHANGED**.
 Human concurrent use on 2026-10-22 reproduced visible host Fcitx interference and invalidated the
 former zero-interference acceptance claim. Machine equality cannot detect transient routing,

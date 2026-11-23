@@ -30,6 +30,15 @@ SPEC.loader.exec_module(launcher)
 
 
 class IsolatedGuiLauncherTests(unittest.TestCase):
+    def test_compositor_exec_cannot_acquire_file_capabilities(self):
+        command = launcher.compositor_command("lm-gui-example")
+        self.assertEqual(
+            command[:8],
+            ["setpriv", "--no-new-privs", "--pdeathsig", "SIGKILL",
+             "kwin_wayland", "--virtual", "--socket", "lm-gui-example"],
+        )
+        self.assertNotIn("--no-new-privs", launcher.owned_command(["sleep", "1"]))
+
     def test_compositor_identity_waits_for_intended_executable(self):
         child = mock.Mock(pid=123)
         child.poll.return_value = None
