@@ -4491,6 +4491,8 @@ private slots:
     QTRY_VERIFY(popup->property("visible").toBool());
     window->resize(800, 800);
     QTRY_VERIFY(!control->isVisible() && !popup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    selectWithShortcut(controlBlock, 3);
     capture("classic-selection-mode-tablet");
   }
   void classicLanguageStatusWorkflow() {

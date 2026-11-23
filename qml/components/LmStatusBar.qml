@@ -656,6 +656,8 @@ Rectangle {
             border.color: LmTheme.border
         }
         onOpened: standardSelection.forceActiveFocus()
+        onClosed: if (!selectionModeControl.visible)
+            root.focusRestoreRequested()
         contentItem: Column {
             id: selectionModeChoices
             spacing: 0
