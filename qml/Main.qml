@@ -2229,6 +2229,10 @@ LmApplicationWindow {
                          && root.desktopSidebarAvailable && !root.classicFullScreen
                          && !root.writerStartPanelVisible
                 resizeEnabled: root.classicDesktopSurface
+                paragraphLineSpacingAvailable: classicChrome.sidebarLineSpacingAvailable
+                paragraphLineSpacingMenuOpen: classicChrome.sidebarLineSpacingMenuOpen
+                onParagraphLineSpacingRequested: (anchor, returnToDocument) =>
+                    classicChrome.openSidebarLineSpacing(anchor, returnToDocument)
                 Keys.onPressed: function(event) {
                     if (!editorFocusShortcut.enabled || !event.matches(StandardKey.Save))
                         return

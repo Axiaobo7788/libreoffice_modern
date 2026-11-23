@@ -9,6 +9,8 @@ Rectangle {
     property int deck: 0
     property string styleFamily: "Paragraph"
     property bool resizeEnabled: false
+    property bool paragraphLineSpacingAvailable: false
+    property bool paragraphLineSpacingMenuOpen: false
     readonly property int contentMargin: 12
     readonly property bool compactDesktopStyles: resizeEnabled && deck === 1
         && LmTheme.skin === 0 && LmTheme.density === 0
@@ -27,6 +29,7 @@ Rectangle {
     signal paragraphStyleCreationRequested()
     signal paragraphStyleDeletionRequested(string styleName)
     signal formattingCompleted()
+    signal paragraphLineSpacingRequested(Item anchor, bool returnToDocument)
     color: LmTheme.surface; border.color: LmTheme.border
 
     // LibreOffice 25.8.3.2 Sidebar.xcu deck titles. The numeric values are
@@ -378,6 +381,42 @@ Rectangle {
                     }
                     PropertyCommandButton { commandId: "writer.indentIncrease"; uno: ".uno:IncrementIndent" }
                     PropertyCommandButton { commandId: "writer.indentDecrease"; uno: ".uno:DecrementIndent" }
+                }
+                LmButton {
+                    id: lineSpacing
+                    objectName: "classicSidebarLineSpacing"
+                    visible: propertiesDeck.classicStylePanel
+                    enabled: root.paragraphLineSpacingAvailable
+                    implicitWidth: LmTheme.controlHeight + 14
+                    leftPadding: 0
+                    rightPadding: 14
+                    flatWhenIdle: true
+                    focusPolicy: Qt.TabFocus
+                    text: qsTranslate("LmParagraphIndentDialog", "Line Spacing")
+                    icon.source: Qt.resolvedUrl("../assets/classic/colibre/"
+                                                + (LmTheme.effectiveDark ? "dark/" : "light/")
+                                                + Icons.formatting[".uno:LineSpacing"] + ".svg")
+                    icon.width: LmTheme.iconSize
+                    icon.height: LmTheme.iconSize
+                    ToolTip.visible: hovered && !root.paragraphLineSpacingMenuOpen
+                    ToolTip.text: text
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "▾"
+                        color: parent.enabled ? LmTheme.text : LmTheme.muted
+                        Accessible.ignored: true
+                    }
+                    Keys.onPressed: event => {
+                        if (event.modifiers !== Qt.NoModifier ||
+                                (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space))
+                            return
+                        event.accepted = true
+                        if (!event.isAutoRepeat)
+                            root.paragraphLineSpacingRequested(lineSpacing, false)
+                    }
+                    onClicked: root.paragraphLineSpacingRequested(lineSpacing, true)
                 }
                 RowLayout {
                     Layout.fillWidth: true

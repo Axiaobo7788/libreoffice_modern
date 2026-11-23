@@ -141,8 +141,12 @@ Rectangle {
         && menuAnchor?.entry?.uno === ".uno:OpenFromWriter"
     readonly property bool currentMenuIsToolbarDropDown: menuAnchor
         && (menuAnchor.objectName.indexOf("classic-dropdown-") === 0 || keyboardOpenRecent)
+    readonly property bool currentMenuIsSidebarLineSpacing: menuAnchor
+        && menuAnchor.objectName === "classicSidebarLineSpacing"
+    readonly property bool sidebarLineSpacingAvailable: toolbarDropDownAvailable({uno: ".uno:LineSpacing"})
+    readonly property bool sidebarLineSpacingMenuOpen: referenceMenu.visible && currentMenuIsSidebarLineSpacing
     readonly property bool currentMenuUsesToolbarPresentation:
-        currentMenuIsToolbarOverflow || currentMenuIsToolbarDropDown
+        currentMenuIsToolbarOverflow || currentMenuIsToolbarDropDown || currentMenuIsSidebarLineSpacing
     readonly property bool currentMenuIsDesktopMenubarRoot: ancestors.length === 0
         && menuAnchor
         && /^classic-menu-[0-9]+$/.test(menuAnchor.objectName)
@@ -833,6 +837,13 @@ Rectangle {
         if (entry.uno === ".uno:LineSpacing")
             return entry.children || lineSpacingToolbarEntries()
         return []
+    }
+    function openSidebarLineSpacing(anchor, returnToDocument) {
+        if (!anchor || !anchor.visible || !sidebarLineSpacingAvailable)
+            return
+        referenceMenu.sidebarSpacingEpoch = documentSession.documentEpoch
+        openMenu(lineSpacingToolbarEntries(),
+                 qsTranslate("LmParagraphIndentDialog", "Line Spacing"), anchor, returnToDocument)
     }
     function lineSpacingToolbarEntries() {
         const spacing = findOfficialEntry(root.menus, ".uno:FormatSpacingMenu")
@@ -1690,9 +1701,13 @@ Rectangle {
             // Mutating dispatch is deferred until popup focus is restored.
             // Never apply that captured action to a document opened in between.
             const epoch = documentSession.documentEpoch
+            const sidebarSpacingEpoch = root.currentMenuIsSidebarLineSpacing
+                ? referenceMenu.sidebarSpacingEpoch : null
             const imageContext = root.imageContext
             afterMenuClose = function() {
                 if (imageContext && !currentImageContext(imageContext, entry)) return
+                if (sidebarSpacingEpoch !== null && documentSession.documentEpoch !== sidebarSpacingEpoch)
+                    return
                 if ((id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
@@ -2317,6 +2332,7 @@ Rectangle {
         property bool restoreAnchorOnClose: true
         property bool restoreDocumentOnEscape: false
         property bool openedFromF10: false
+        property double sidebarSpacingEpoch: -1
         // A newly shown Popup can report a transient focus loss before its
         // ListView receives focus. Only auto-close a generation that really
         // owned active focus, otherwise the menu can close on its first frame.
@@ -2331,7 +2347,8 @@ Rectangle {
         // are represented faithfully. Keep toolbar overflow compact, while
         // giving the production text context menu the same readable scale as
         // Writer's roughly 315 px Classic menu reference.
-        width: Math.min(toolbarPresentation ? 280
+        width: Math.min(root.currentMenuIsSidebarLineSpacing ? 180
+                                            : toolbarPresentation ? 280
                                             : root.documentContextMenu ? 310 : 370,
                         parent.width - 24)
         height: Math.min(toolbarPresentation
@@ -2353,20 +2370,49 @@ Rectangle {
                                  root.menuAnchor
                                  ? root.menuAnchor.mapToItem(
                                        parent,
-                                       toolbarPresentation
+                                       root.currentMenuIsSidebarLineSpacing
+                                           ? (root.menuAnchor.width - width) / 2
+                                           : toolbarPresentation
                                            ? root.menuAnchor.width - width : 0,
                                        0).x
                                  : 12))
-        y: root.documentContextMenu
-           ? Math.max(12, Math.min(parent.height - height - 12,
-                                   root.menuPosition.y))
-           : Math.max(12, Math.min(parent.height - height - 12,
+        y: {
+            if (root.currentMenuIsSidebarLineSpacing && root.menuAnchor) {
+                const top = root.menuAnchor.mapToItem(parent, 0, 0).y
+                const bottom = top + root.menuAnchor.height
+                return Math.max(12, bottom + height <= parent.height - 12 ? bottom : top - height)
+            }
+            return root.documentContextMenu
+                ? Math.max(12, Math.min(parent.height - height - 12,
+                                        root.menuPosition.y))
+                : Math.max(12, Math.min(parent.height - height - 12,
                                  toolbarPresentation && root.menuAnchor
                                  ? root.menuAnchor.mapToItem(
                                        parent, 0, root.menuAnchor.height).y
                                  : root.mapToItem(
                                        parent, 0,
                                        LmTheme.controlHeight + 8).y))
+        }
+        Connections {
+            target: referenceMenu.visible && root.currentMenuIsSidebarLineSpacing
+                ? root.menuAnchor : null
+            function onVisibleChanged() {
+                if (target.visible)
+                    return
+                referenceMenu.restoreAnchorOnClose = false
+                referenceMenu.close()
+            }
+        }
+        Connections {
+            target: documentSession
+            enabled: referenceMenu.visible && root.currentMenuIsSidebarLineSpacing
+            function onChanged() {
+                if (documentSession.ready && documentSession.documentEpoch === referenceMenu.sidebarSpacingEpoch)
+                    return
+                referenceMenu.restoreAnchorOnClose = false
+                referenceMenu.close()
+            }
+        }
         padding: 8
         // While the side cascade is open it owns pointer-outside dismissal;
         // otherwise the parent would treat a click inside the child popup as

@@ -20310,6 +20310,99 @@ private slots:
     capture("classic-spacing-readonly");
     closeSpacingMenu();
   }
+  void classicSidebarLineSpacingWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("formatting validation.odt");
+    const auto owned = temporary.path() + "/Sidebar line spacing.odt";
+    QVERIFY(QFile::copy(fixture, owned));
+    auto *menu = window->findChild<QObject *>("classicReferenceMenu");
+    auto *document = findItem("documentView");
+    QVERIFY(menu && document);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-sidebar-line-spacing-failure");
+      QMetaObject::invokeMethod(menu, "close");
+      window->setProperty("inspectorOpen", false);
+      session->close(true);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing1")->checked);
+    auto *properties = findItem("classicSidebarRail-PropertyDeck");
+    QVERIFY(properties && properties->isEnabled());
+    pressRenderedButton(properties);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *anchor = findItem("classicSidebarLineSpacing");
+    QVERIFY(anchor);
+    QTRY_VERIFY(anchor->isVisible() && anchor->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(anchor);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Line Spacing"));
+
+    QTRY_VERIFY(properties->hasActiveFocus());
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    pressRenderedButton(anchor);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QTRY_VERIFY(findItem("classicMenuEntries"));
+    QCOMPARE(findItem("classicMenuEntries")->property("count").toInt(), 4);
+    QTRY_VERIFY(findItem("classic-menu-entry-.uno:SpacePara115"));
+    auto *unavailable = findItem("classic-menu-entry-.uno:SpacePara115");
+    QVERIFY(unavailable->isVisible() && !unavailable->isEnabled());
+    auto *unavailableAccessible = QAccessible::queryAccessibleInterface(unavailable);
+    QVERIFY(unavailableAccessible && unavailableAccessible->state().disabled);
+    const auto x = menu->property("x").toReal();
+    const auto width = menu->property("width").toReal();
+    const auto anchorCenter = anchor->mapToScene(QPointF(anchor->width() / 2, 0)).x();
+    QVERIFY(x >= 0 && x + width <= window->width());
+    QVERIFY(qAbs(x + width / 2 - anchorCenter) <= 1);
+    QVERIFY(menu->property("y").toReal() >= 0 &&
+            menu->property("y").toReal() + menu->property("height").toReal() <= window->height());
+    capture("classic-sidebar-line-spacing");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
+    QVERIFY(dispatched.isEmpty() && !session->dirty());
+
+    anchor->forceActiveFocus(Qt::TabFocusReason);
+    for (const auto key : {Qt::Key_Return, Qt::Key_Space}) {
+      QTest::keyClick(window, key);
+      QTRY_VERIFY(menu->property("opened").toBool());
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!menu->property("visible").toBool() && anchor->hasActiveFocus());
+    }
+    pressRenderedButton(anchor);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    QTRY_VERIFY(findItem("classic-menu-entry-writer.lineSpacing15"));
+    pressRenderedButton(findItem("classic-menu-entry-writer.lineSpacing15"));
+    QTRY_COMPARE(dispatched.size(), 1);
+    QCOMPARE(dispatched.last()[0].toString(), QString("writer.lineSpacing15"));
+    QTRY_VERIFY(document->hasActiveFocus() && commands->get("writer.lineSpacing15")->checked);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(commands->get("writer.lineSpacing1")->checked);
+    if (session->dirty()) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+      QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    }
+
+    pressRenderedButton(anchor);
+    QTRY_VERIFY(menu->property("opened").toBool());
+    session->open(QUrl::fromLocalFile(fixture), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!menu->property("visible").toBool() && !session->dirty());
+    window->setProperty("inspectorOpen", true);
+    QTRY_VERIFY(anchor->isVisible() && !anchor->isEnabled());
+    QVERIFY(accessible->state().disabled);
+  }
   void classicParagraphSpacingWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);
