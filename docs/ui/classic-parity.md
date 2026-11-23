@@ -5598,3 +5598,16 @@ Properties Sidebar Line Spacing popup 的两次有界实现尝试分别因测试
 `.local/classic-properties-paragraph-line-spacing/targeted.txt` 与
 `.local/classic-properties-paragraph-line-spacing-2/targeted.txt`。该未验证增量已完整回退并标记
 **DEFERRED**；Formatting toolbar/menu 中已有的真实 1 / 1.5 / 2 Line Spacing 工作流不受影响。
+
+## Classic Character Western Size 的真实输入
+
+固定 LibreOffice Writer 25.8.3.2 可直接输入 `13.7`。Qt 原入口曾改选 `72 pt` 预设。
+`d80f5ae` 保留原有字号下拉和 native staged apply，接受 2–999.9 pt 的有界 Western 值。
+固定 LOK 预检证实，如果上一笔停留在 Font Effects，原生对话框直接接收 typed size 会丢弃修改。
+提交现在先切到 Font 再发送 editable size。Qt 生产窗口先设置 Outline，再通过鼠标写入字号。
+受控 ODT 只修改选中的 Alpha，原有 Outline 保留，重开读回 13.7 pt。DPR1/DPR2 各 7 项也覆盖
+Tab、Accessible、非法数值、撤销/重做及保存。原生失败、旧截图和 exact-source 索引见
+`.local/classic-writer-table-ux/character-custom-size-preflight/font-tab-exact/verification.json`。
+
+授权注册回归 36/37，唯一失败仍为已知 Qt Quick Save As 预选。完整 DPR2、native Fcitx 与
+独立 Asian/Complex 字号编辑未验证。Classic/Writer 继续 PARTIAL。
