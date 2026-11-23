@@ -7061,7 +7061,9 @@ private slots:
       QTRY_COMPARE(incubation->incubatingObjectCount(), 0);
     });
     const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
-    const auto source = temporary.path() + "/Read-only title.odt";
+    const auto source = temporary.path() +
+        QStringLiteral("/Read-only title %1.odt")
+            .arg(QString::fromLatin1(QTest::currentDataTag()));
     QVERIFY(QFile::copy(fixtureDir.filePath("readonly style update.odt"), source));
     QFile file(source);
     QVERIFY(file.open(QIODevice::ReadOnly));
