@@ -17600,9 +17600,13 @@ private slots:
     configure(0, 0, false, false, "en");
     window->resize(1280, 800);
     window->setProperty("designMode", false);
-    QTest::qWait(30);
+    session->createWriter(true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentUrl().isEmpty(),
+                             20000);
+    QVERIFY(!window->property("writerStartPanelVisible").toBool());
     auto *formatMenu = findItem("classic-menu-4");
-    QVERIFY(formatMenu);
+    QVERIFY(formatMenu && formatMenu->isVisible());
+    QCOMPARE(formatMenu->property("text").toString(), QString("Format"));
     const auto menuRect =
         formatMenu
             ->mapRectToScene(
@@ -17633,6 +17637,8 @@ private slots:
         session->firstTileMs() >= 0 && session->pendingTileCount() == 0, 20000);
     capture("writer-live");
     checkOfficialToolbarGroups();
+    QVERIFY(formatMenu->isVisible());
+    QCOMPARE(formatMenu->property("text").toString(), QString("Format"));
     const auto menuAfter = window->grabWindow().copy(
         QRect(menuRect.topLeft() * window->devicePixelRatio(),
               menuRect.size() * window->devicePixelRatio()));
