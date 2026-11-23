@@ -4984,10 +4984,11 @@ LmApplicationWindow {
         property string initialFormat: "odt"
         title: pdfOptionsMode ? qsTr("Export as PDF") : pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
         fileMode: FileDialog.SaveFile
-        nameFilters: pdfExportMode ? ["PDF Document (*.pdf)"] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : genericExportMode ? [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+        nameFilters: pdfExportMode ? [qsTr("PDF Document (*.pdf)")] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : genericExportMode ? [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
                                               : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
         defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
         acceptLabel: pdfExportMode || epubExportMode || genericExportMode ? qsTr("Export") : ""
+        rejectLabel: pdfExportMode || epubExportMode || genericExportMode ? qsTr("Cancel") : ""
         onAcceptLabelChanged: if (visible) root.nameFileDialogButtons(picker)
         // Qt's default overwrite confirmation remains enabled. Never rewrite
         // the target extension after that confirmation; Core validates it.

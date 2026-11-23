@@ -693,7 +693,7 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="147"/>
         <source>Export Directly as PDF</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
+        <translatorcomment>LibreOffice 25.8.3.2 zh-CN Office/UI.po, GenericCommands.xcu .uno:ExportDirectToPDF TooltipLabel.</translatorcomment>
         <translation>直接导出为 PDF</translation>
     </message>
     <message>
@@ -3801,6 +3801,7 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/Main.qml" line="4199"/>
         <location filename="../qml/Main.qml" line="4341"/>
         <location filename="../qml/Main.qml" line="4375"/>
+        <location filename="../qml/Main.qml" line="4991"/>
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
@@ -4748,6 +4749,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/Main.qml" line="4305"/>
         <source>Export</source>
         <translation>导出</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="4987"/>
+        <source>PDF Document (*.pdf)</source>
+        <translation>PDF 文档 (*.pdf)</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4307"/>

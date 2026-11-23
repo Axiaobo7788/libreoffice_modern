@@ -16516,12 +16516,21 @@ private slots:
     auto *action=commands->get("file.exportPdf");QVERIFY(action && action->enabled);
     auto *tool=findItem("tool-file.exportPdf");QVERIFY(tool && tool->isEnabled());
     auto *accessible=QAccessible::queryAccessibleInterface(tool);QVERIFY(accessible);
-    QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QStringLiteral("Export Directly as PDF"));
     pressRenderedButton(tool);
     QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
     QQuickItem *filename=nullptr;QTRY_VERIFY((filename=visibleFileNameField()));
     QCOMPARE(filename->window(),window);QCOMPARE(picker->property("fileMode").toInt(),2);
     QCOMPARE(picker->property("nameFilters").toStringList(),QStringList{"PDF Document (*.pdf)"});
+    const auto checkCancelLabel = [&](const QString &label) {
+      QQuickItem *cancel = nullptr;
+      QTRY_VERIFY((cancel = standardRoleButton(window->contentItem(), 1)));
+      QTRY_COMPARE(cancel->property("text").toString(), label);
+      auto *iface = QAccessible::queryAccessibleInterface(cancel);
+      QVERIFY(iface);
+      QTRY_COMPARE(iface->text(QAccessible::Name), label);
+    };
+    checkCancelLabel("Cancel");
     capture("classic-pdf-export-picker",true,filename->window());
     QTest::keyClick(filename->window(),Qt::Key_Escape);
     QTRY_VERIFY(!picker || !picker->property("visible").toBool());QTRY_VERIFY(document->hasActiveFocus());
@@ -16536,6 +16545,22 @@ private slots:
       QTRY_VERIFY((picker=currentPicker()) && picker->property("visible").toBool());
       QTRY_VERIFY((filename=visibleFileNameField()));
     };
+    configure(0, 0, false, false, "zh");
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QStringLiteral("直接导出为 PDF"));
+    pressRenderedButton(tool);
+    QTRY_VERIFY((picker = currentPicker()) && picker->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QCOMPARE(picker->property("nameFilters").toStringList(),
+             QStringList{QStringLiteral("PDF 文档 (*.pdf)")});
+    checkCancelLabel(QStringLiteral("取消"));
+    capture("classic-pdf-export-picker-zh", true, filename->window());
+    pressRenderedButton(standardRoleButton(window->contentItem(), 1));
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(exported.isEmpty() && saved.isEmpty() && session->dirty());
+    QCOMPARE(bytes(source), original);
+    configure(0, 0, false, false, "en");
+    QTRY_COMPARE(accessible->text(QAccessible::Name), QStringLiteral("Export Directly as PDF"));
     const auto chooseName=[&](const QString &name) {
       filename->forceActiveFocus();QTRY_VERIFY(filename->hasActiveFocus());
       QGuiApplication::clipboard()->setText(name);

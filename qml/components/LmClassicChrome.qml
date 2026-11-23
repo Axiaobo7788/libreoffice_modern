@@ -2134,12 +2134,12 @@ Rectangle {
                                 readonly property QtObject command: entry.registryId ? commandRegistry.get(entry.registryId) : null
                                 readonly property bool listIndent: command && command.id.indexOf("writer.indent") === 0
                                 readonly property bool contextualLabel: command && (command.id.indexOf("writer.paragraphSpacing") === 0 || listIndent || command.id === "writer.clearDirectFormatting" || command.id === "writer.formatPaintbrush")
-                                // Table and paragraph-direction command labels
-                                // use their verified 25.8.3.2 translations for
-                                // tooltips and accessibility.
+                                // These command labels use their verified
+                                // Writer translations for tooltips and accessibility.
                                 readonly property bool localizedOfficialLabel: command
                                     && (toolbarBand.tableBand || command.id === "writer.directionLtr"
-                                        || command.id === "writer.directionRtl")
+                                        || command.id === "writer.directionRtl"
+                                        || entry.uno === ".uno:ExportDirectToPDF")
                                 readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
                                     || entry.uno === ".uno:AnchorMenu"
                                 readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
