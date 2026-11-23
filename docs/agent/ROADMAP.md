@@ -40,7 +40,7 @@ flowchart TD
     ImageAnchor["IN PROGRESS: 三种anchor action-only v1 DONE / 当前radio状态与To Frame BLOCKED"]
     ManualBreaks["DONE: Page + Line + Column Break + official Manual Break dialog bounded v1 / advanced options and complex contexts PARTIAL"]
     SpecialWhitespace["IN PROGRESS: No-break Space + Non-breaking Hyphen + Soft Hyphen bounded v1 DONE / rare marks PLANNED"]
-    Find["DONE: literal Find + View Toolbars Find + current-match Replace + Replace All + Find All + whole-word + diacritics + visible narrow-window feedback + movable desktop dialog + single-paragraph scoped Find All / Replace All bounded v1 / other scoped actions and advanced search PARTIAL"]
+    Find["DONE: literal Find + View Toolbars Find + current-match Replace + Replace All + Find All + whole-word + diacritics + visible narrow-window feedback + table-caret Find and retry after a miss + movable desktop dialog + single-paragraph scoped Find All / Replace All bounded v1 / other scoped actions and advanced search PARTIAL"]
     TableManagement["IN PROGRESS: 单层选择 + Table/Text 双向转换 + 800 px 起上下文 Table toolbar 前三组、显隐和两个 typed 对话框入口 bounded v1 DONE / Merge 与高级上下文 PARKED"]
     TableFormatting["IN PROGRESS: Split Cells + Borders + Background + Vertical Alignment bounded v1 DONE / sizing-number format-protection-pagination PARKED"]
     SortWorkflows["DONE: Table/Tools first-key selection Sort bounded v1 / advanced options DEFERRED"]

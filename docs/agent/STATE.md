@@ -15,19 +15,20 @@ audit 表明产品接近约 90% 成熟度时再请求一次集中人工复核。
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `14d094e8a82d4f2b72032870771a3a03bf65801c`
-REMAINDER_AUDIT_SOURCE: `14d094e8a82d4f2b72032870771a3a03bf65801c`
+CURRENT_CHECKPOINT_SOURCE: `1684ed755a9a5e34fefe2f2696aad38cacc6ca44`
+REMAINDER_AUDIT_SOURCE: `1684ed755a9a5e34fefe2f2696aad38cacc6ca44`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `正式 Writer 窄窗的表格、查找替换与输出工作流`
-NEXT_READY: `在 800 px 私有生产窗口用刚编辑保存的表格继续查找、替换与直接 PDF 导出；凭实际焦点、匹配反馈和独立 ODT / PDF 选择下一处需要修复的断点。`
-VALIDATION_STATUS: `14d094e 窄窗表格底栏 Feature gate VERIFIED，DPR1/2 各 16/16，Shared Core 五项，真实鼠标插行保存后 ODT oracle 三行且源文件不变。b903248 的界面语言仍有独立证据。完整 CTest、native Fcitx 和候选 CI NOT RUN；保留 aee288f 的已知 Save As 预选失败和委托警告。`
-CI_SOURCE: `45979e35618a66b2267bfc0526f6bca3ac9266ed`
+NEXT_READY: `对照固定版第一次 Ctrl+Home 后仍在单元格的底栏，用实际 StateTableCell 与 SelectTable 状态观察正文往返、只读和撤销后的原生状态是否可靠，再决定能否独立保持底栏显示。段落或选区未证实时继续阻止依赖它们的操作。`
+VALIDATION_STATUS: `1684ed7 表格光标后全文查找、未命中立即重查 VERIFIED。私有 800 px 实测完成替换、真实保存和 8 页直出，保护源文件与另一格。授权注册 CTest 36/37，唯一已知 Save As 预选失败。DPR1/2 专项各 12/12，Writer 格式 168/168，Foundation 32/32，逻辑 81/81。保留 Qt 委托警告。native Fcitx 和候选 CI NOT RUN。`
+CI_SOURCE: `aa3c9b48eddf30ae15bcc4f2314dfe12512f7a61`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`14d094e8a82d4f2b72032870771a3a03bf65801c`
+最新验证应用 source：`1684ed755a9a5e34fefe2f2696aad38cacc6ca44`
 
-最新验证记录：`.local/classic-writer-table-ux/candidate/verification.json`。
-固定版实拍、Qt 前后图、实际插行和两个驱动启动失败均由该记录索引。
+最新验证记录：`.local/classic-writer-table-ux/search-export/caret-final/verification.json`。
+保留首版未匹配后无法重查、首次 Ctrl+Home 底栏消失的误判、前后图及 Save As 负证据。
+800 px 表格底栏首版接入：`.local/classic-writer-table-ux/candidate/verification.json`。
 前一界面语言验证：`.local/classic-ui-language-options/final/verification.json`。
 起始中心打开失败与重试验证：`.local/start-center-open-recovery/loader-ready/verification.json`。
 拖入、编辑保存重开和上一份较广门禁：`.local/start-center-file-drop-draft/exact-aee288f/verification.json`。

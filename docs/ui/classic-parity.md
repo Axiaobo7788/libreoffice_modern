@@ -630,9 +630,19 @@ Escape 返回正文。只读七个写操作禁用，选择整表与文件不变�
 `14d094e` 将同一底栏接入 800 px 起的正式 Classic 文档区域。固定 25.8.3.2.0 GTK3 参考在测试专用
 Wayland 输出 1.6 倍缩放下量得 800 逻辑像素：光标进入单元格时 Table 紧贴状态栏上方，返回正文则收起。
 Qt 旧版同宽只显示 Table Contents。修正后实际鼠标点击底栏 Insert Rows Below，保存的 ODT 由两行变三行，
-两处原文字仍处于不同单元格，受控源文件未改变。DPR1/2 各 16/16，含窄窗鼠标、F6/Return、
+两处原文字仍处于不同单元格，受控源文件未改变。第一次 Ctrl+Home 实际到当前单元格开头，原走查
+将此时的底栏消失误记为返回正文。后续实拍以第二次到表格开头、第三次到第 1 页为准；Qt 第一次按键
+后的底栏消失及查找暂时失效，保留于 `.local/classic-writer-table-ux/search-export/`。
+DPR1/2 各 16/16，含窄窗鼠标、F6/Return、
 中英 Accessible 名称、只读、撤销、重做和重开。Shared Core 五项通过。保留两次驱动启动前提错误；
 完整 CTest 与 Subjective Visual Acceptance 仍未运行。证据 `.local/classic-writer-table-ux/candidate/verification.json`。
+
+`1684ed7` 从受保护的段落快照中独立出全文查找的可用性。第一次 Ctrl+Home 到当前格开头后，
+经核实的原生文字光标可以立即查找，未匹配后可更换关键词继续。选区查找、替换和其它段落操作仍核对
+原生段落或精确选区。私有 800 px 生产窗用真实菜单与键盘完成插行、查找未命中、立即重查、替换、保存和直接
+导出。独立 ODT 核验保留三行和另一单元格文字，PDF 核验读到 8 页和两段文字。DPR1/2 专项各 12/12。
+固定版首次 Ctrl+Home 后保留表格底栏。Qt 仍需补齐独立的底栏显示证据。定位、失败与前后图在
+`.local/classic-writer-table-ux/search-export/caret-final/production-verification.json`。
 
 `ff5a00e` 加入原 View > Toolbars > Table。与固定版对照，正文中可手动显示，进入表格后离开时收起，在表格内手动
 隐藏后重新进入仍保持隐藏。菜单勾选来自真实底栏，隐藏后画布收回其空间。生产鼠标与 ODT 字节不变量通过；
