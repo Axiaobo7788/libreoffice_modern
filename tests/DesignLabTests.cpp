@@ -4280,8 +4280,31 @@ private slots:
     QCOMPARE(controlAccessible->text(QAccessible::Name),
              QString("Standard selection"));
 
+    // Exercise the tooltip with the pointer left over its trigger. It may
+    // explain the idle control, but must never cover the open choices.
+    const auto hasSelectionTooltip = [&](auto &&self, QAccessibleInterface *item) -> bool {
+      if (!item)
+        return false;
+      if (item->role() == QAccessible::ToolTip && !item->state().invisible &&
+          item->text(QAccessible::Name) == "Standard selection")
+        return true;
+      for (int i = 0; i < item->childCount(); ++i)
+        if (self(self, item->child(i)))
+          return true;
+      return false;
+    };
+    const auto tooltipVisible = [&] {
+      return hasSelectionTooltip(hasSelectionTooltip,
+                                 QAccessible::queryAccessibleInterface(window));
+    };
+    const auto pointer = control->mapToScene(control->boundingRect().center()).toPoint();
+    QTest::mouseMove(window, pointer);
+    QTRY_VERIFY(tooltipVisible());
     pressRenderedButton(control);
     QTRY_VERIFY(popup->property("visible").toBool());
+    QTRY_VERIFY(!tooltipVisible());
+    QTest::qWait(650);  // The trigger's existing delayed tooltip is 500 ms.
+    QVERIFY(!tooltipVisible());
     auto *standard = findItem("statusSelectionModeStandard");
     auto *extending = findItem("statusSelectionModeExtending");
     auto *adding = findItem("statusSelectionModeAdding");
@@ -4430,8 +4453,10 @@ private slots:
     QTRY_COMPARE(controlAccessible->text(QAccessible::Name),
                  QString("Adding selection"));
 
+    pressRenderedButton(control);
+    QTRY_VERIFY(popup->property("visible").toBool());
     window->resize(800, 800);
-    QTRY_VERIFY(!control->isVisible());
+    QTRY_VERIFY(!control->isVisible() && !popup->property("visible").toBool());
     capture("classic-selection-mode-tablet");
   }
   void classicLanguageStatusWorkflow() {

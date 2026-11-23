@@ -293,9 +293,11 @@ Rectangle {
                 ? qsTr("Changing selection mode")
                 : root.selectionModeLabel(root.selectionMode)
             Accessible.description: qsTr("Choose how Writer extends a text selection")
-            ToolTip.visible: selectionModeHover.hovered
+            ToolTip.visible: selectionModeHover.hovered && !selectionModePopup.visible
             ToolTip.delay: 500
             ToolTip.text: Accessible.name
+            onVisibleChanged: if (!visible && selectionModePopup?.visible)
+                selectionModePopup.close()
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return ||
                         event.key === Qt.Key_Enter) {
