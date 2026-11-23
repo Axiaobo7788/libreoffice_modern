@@ -153,8 +153,9 @@ LmDialog {
         if (!waiting) problem = session.paragraphIndentsError
     }
     onOpened: Qt.callLater(function() {
-        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket) return
-        pageTabs.setCurrentIndex(0)
+        if (!dialog.visible || dialog.waiting || !dialog.preparationTicket ||
+                pageTabs.currentIndex !== 0)
+            return
         beforeText.focus = true
         beforeText.forceActiveFocus(Qt.TabFocusReason)
     })

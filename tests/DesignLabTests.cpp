@@ -22543,6 +22543,7 @@ private slots:
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(before->hasActiveFocus());
     pressRenderedButton(tabsTab);
     auto *tabPosition = findItem("paragraphTabPosition");
     QTRY_VERIFY(tabPosition && tabPosition->isVisible());
