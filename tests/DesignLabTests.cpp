@@ -8743,6 +8743,8 @@ private slots:
     auto *action=commands->get(id);QVERIFY(action && action->arguments.isEmpty() && !action->checkable);
     auto *tableDock=findItem("classicBottomDock");
     QVERIFY(tableDock && !tableDock->isVisible());
+    auto *objectStatus = findItem("statusObjectInfo");
+    QVERIFY(objectStatus && !objectStatus->isVisible());
     QTRY_VERIFY(action->stateObserved);QVERIFY(!action->enabled && !commands->trigger(id));QVERIFY(!session->dirty());
     auto *document=findItem("documentView");QVERIFY(document);document->forceActiveFocus();QTRY_VERIFY(document->hasActiveFocus());
     QTest::keyClick(window,Qt::Key_End,Qt::ControlModifier);
@@ -8752,6 +8754,13 @@ private slots:
     auto n=results.size();pressRenderedButton(findItem("tableInsertionAccept"));QTRY_VERIFY(receipt(".uno:InsertTable",n));QTRY_VERIFY(document->hasActiveFocus());
     QGuiApplication::clipboard()->setText("A1 中文");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));
     QTest::keyClick(window,Qt::Key_Tab);QGuiApplication::clipboard()->setText("B1 value");QTest::keyClick(window,Qt::Key_V,Qt::ControlModifier);QTRY_COMPARE(session->surroundingText(),QStringLiteral("B1 value"));
+    if (width == 800 && activation == 4) {
+      QTRY_VERIFY(objectStatus->isVisible());
+      QTRY_COMPARE(objectStatus->property("text").toString(), QStringLiteral("Table1:B1"));
+      const auto *accessible = QAccessible::queryAccessibleInterface(objectStatus);
+      QVERIFY(accessible && accessible->role() == QAccessible::StaticText);
+      QCOMPARE(accessible->text(QAccessible::Name), QStringLiteral("Table1:B1"));
+    }
     QTest::keyClick(window,Qt::Key_Tab,Qt::ShiftModifier);QTest::keyClick(window,Qt::Key_Home);QTest::keyClick(window,Qt::Key_End,Qt::ShiftModifier);
     QTRY_COMPARE(session->surroundingText(),QStringLiteral("A1 中文"));QTest::keyClick(window,Qt::Key_Home);QTRY_VERIFY(action->enabled);
     const auto baseline=prefix+" baseline.odt",applied=prefix+" applied.odt",undone=prefix+" undo.odt",redone=prefix+" redo.odt",reopened=prefix+" reopened.odt";
@@ -8884,6 +8893,7 @@ private slots:
     n=saved.size();session->save(QUrl::fromLocalFile(redone));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     session->close();QTRY_VERIFY(!session->ready());QVERIFY(!action->enabled);
     QTRY_VERIFY(!tableDock->isVisible());
+    QTRY_VERIFY(!objectStatus->isVisible());
     session->open(QUrl::fromLocalFile(redone));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
     n=saved.size();session->save(QUrl::fromLocalFile(reopened));QTRY_COMPARE_WITH_TIMEOUT(saved.size(),n+1,10000);QVERIFY(saved.last()[0].toBool());
     QProcess oracle;oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_insertion.py"),"--structure",mode,fixture,baseline,applied,undone,redone,reopened});
@@ -8894,6 +8904,7 @@ private slots:
     }
     const auto readonly=QFileInfo(fixture).dir().filePath("readonly mixed script.odt");const auto readonlyBytes=bytes(readonly);
     session->open(QUrl::fromLocalFile(readonly));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);QVERIFY(session->readOnly());
+    QTRY_VERIFY(!objectStatus->isVisible());
     // Old enabled state cannot override readonly or expose a queued mutation.
     QMetaObject::invokeMethod(session.get(),"commandState",Qt::DirectConnection,Q_ARG(QString,action->uno),Q_ARG(QString,QString("enabled")));
     QVERIFY(!action->enabled && !commands->trigger(id));

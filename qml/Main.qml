@@ -2330,6 +2330,8 @@ LmApplicationWindow {
             selectionModePending: documentSession.selectionModePending
             objectSizeAvailable: documentSession.graphicSelectionSizeAvailable
             objectBoundsTwips: documentSession.graphicSelectionBounds
+            objectStatusText: root.classicDocumentViewport && !root.designMode
+                && !root.scaleMode && LmTheme.skin === 0 ? documentSession.objectStatusText : ""
             measurementUnit: documentSession.horizontalRulerUnit
             onLanguageRequested: function(scope, language) {
                 documentSession.setLanguage(scope, language,

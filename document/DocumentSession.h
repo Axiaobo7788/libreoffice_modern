@@ -294,6 +294,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString pageStatus READ pageStatus NOTIFY changed)
   Q_PROPERTY(QString wordCountStatus READ wordCountStatus NOTIFY changed)
   Q_PROPERTY(QString pageStyleName READ pageStyleName NOTIFY changed)
+  Q_PROPERTY(QString objectStatusText READ objectStatusText NOTIFY changed)
   Q_PROPERTY(bool pageStyleNameObserved READ pageStyleNameObserved NOTIFY changed)
   Q_PROPERTY(QSize documentSize READ documentSize NOTIFY changed)
   Q_PROPERTY(bool horizontalRulerAvailable READ horizontalRulerAvailable NOTIFY changed)
@@ -685,6 +686,9 @@ public:
   }
   bool pageStyleNameObserved() const {
     return m_ready && m_pageStyleNameObserved;
+  }
+  QString objectStatusText() const {
+    return m_ready && !m_graphicSelectionActive ? m_objectStatusText : QString();
   }
   QSize documentSize() const { return m_size; }
   QVariantMap verticalRulerGeometry() const;
@@ -2190,6 +2194,7 @@ private:
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
   QString m_error, m_title, m_path, m_version;
   QString m_pageStatus, m_wordCountStatus, m_pageStyleName, m_languageStatus;
+  QString m_objectStatusText;
   bool m_pageStyleNameObserved = false;
   QStringList m_fontFamilies;
   QString m_fontCatalogueError;

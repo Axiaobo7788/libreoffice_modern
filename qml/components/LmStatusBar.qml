@@ -63,6 +63,7 @@ Rectangle {
     property bool selectionModePending: false
     property bool objectSizeAvailable: false
     property rect objectBoundsTwips: Qt.rect(0, 0, 0, 0)
+    property string objectStatusText: ""
     property string measurementUnit: ""
     property bool compact: false
     property bool narrow: false
@@ -400,9 +401,24 @@ Rectangle {
                 }
             }
         }
+        Text {
+            id: objectStatus
+            objectName: "statusObjectInfo"
+            text: root.objectStatusText
+            textFormat: Text.PlainText
+            visible: !root.narrow && !objectSizeStatus.visible && text.length > 0
+            color: LmTheme.text
+            font.pixelSize: LmTheme.smallSize
+            elide: Text.ElideRight
+            clip: true
+            Layout.preferredWidth: Math.min(160, implicitWidth)
+            Layout.maximumWidth: 160
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
         StatusDivider {
             objectName: "statusDividerObjectSize"
-            visible: objectSizeStatus.visible
+            visible: objectSizeStatus.visible || objectStatus.visible
         }
         Text {
             id: stateStatus

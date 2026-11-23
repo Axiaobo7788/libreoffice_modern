@@ -6527,6 +6527,7 @@ void DocumentSession::resetDocument() {
   m_wordCountStatus.clear();
   m_pageStyleName.clear();
   m_pageStyleNameObserved = false;
+  m_objectStatusText.clear();
   m_languageStatus.clear();
   m_title.clear();
   m_path.clear();
@@ -13534,6 +13535,17 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
           observed != m_pageStyleNameObserved) {
         m_pageStyleName = next;
         m_pageStyleNameObserved = observed;
+        emit changed();
+      }
+    }
+    if (i > 0 && uno == ".uno:StateTableCell") {
+      // Writer supplies the display text for the Size status control,
+      // including table coordinates and section names.
+      const auto value = QString::fromUtf8(statePayload.mid(i + 1));
+      const auto next = validUserFacingSingleLineText(value) &&
+          value != "disabled" && value != "enabled" ? value : QString();
+      if (m_objectStatusText != next) {
+        m_objectStatusText = next;
         emit changed();
       }
     }
