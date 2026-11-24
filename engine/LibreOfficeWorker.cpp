@@ -1589,6 +1589,23 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         }
       }
     } else if (object.value("jsontype") == "dialog" &&
+               object.value("action") == "update" &&
+               object.value("id").toVariant().toULongLong() == state->windowId &&
+               epoch == worker->m_epoch && intent && !state->responseSent &&
+               state->phase == ParagraphIndentWorkerState::Phase::Mutate &&
+               state->actionIndex == state->actions.size() &&
+               state->removesTabStop() && !state->tabDeletionConfirmed &&
+               paragraphTabDeletionControlMatches(
+                   object.value("control").toObject(),
+                   state->target.value("tabStops").toMap())) {
+      state->tabDeletionConfirmed = true;
+      const auto windowId = state->windowId;
+      QTimer::singleShot(250, worker, [worker, state, epoch, intent, windowId] {
+        if (worker->m_epoch == epoch && state->intent == intent &&
+            state->windowId == windowId)
+          worker->sendNextParagraphIndentAction();
+      });
+    } else if (object.value("jsontype") == "dialog" &&
                object.value("action") == "close" &&
                object.value("id").toVariant().toULongLong() ==
                    state->windowId) {
@@ -11071,6 +11088,7 @@ void LibreOfficeWorker::beginParagraphIndentDialog() {
   state->data.clear();
   state->actions.clear();
   state->actionIndex = 0;
+  state->tabDeletionConfirmed = false;
   state->responseSent = state->dialogClosed = state->finishQueued = false;
   m_document->pClass->postUnoCommand(
       m_document.get(), ".uno:ParagraphDialog", nullptr, true);
@@ -11108,6 +11126,10 @@ void LibreOfficeWorker::sendNextParagraphIndentAction() {
     });
     return;
   }
+  // A Delete changes the native dialog's draft. Delay the document's OK
+  // until that same window reports exactly the requested surviving positions.
+  if (state->removesTabStop() && !state->tabDeletionConfirmed)
+    return;
   state->mutationStarted = true;
   state->responseSent = true;
   const QByteArray accept =

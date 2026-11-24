@@ -10324,6 +10324,25 @@ bool DocumentSession::addParagraphTabStop(
   return beginParagraphIndentUpdate(target, expectedPreparationTicket);
 }
 
+bool DocumentSession::removeParagraphTabStop(
+    int positionHundredths, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
+  auto *state = m_paragraphIndentState;
+  const auto reject = [&](const QString &reason) {
+    state->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!paragraphIndentPreparationCurrent(expectedEpoch, expectedContextGeneration,
+                                         expectedPreparationTicket))
+    return reject(tr("Deleting a tab stop needs the current prepared paragraph"));
+  const auto target =
+      paragraphWithRemovedTabStop(state->preparedData, positionHundredths);
+  if (target.isEmpty())
+    return reject(tr("Select an existing tab stop to delete"));
+  return beginParagraphIndentUpdate(target, expectedPreparationTicket);
+}
+
 bool DocumentSession::beginParagraphIndentUpdate(
     const QVariantMap &target, quint64 preparationTicket) {
   auto *state = m_paragraphIndentState;

@@ -2766,6 +2766,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmParagraphIndentDialog</name>
     <message>
+        <source>Apply the tab stop deletion separately from other paragraph changes.</source>
+        <translation>请将制表位删除与其他段落更改分开应用。</translation>
+    </message>
+    <message>
         <source>Line spacing in inches</source>
         <translation>以英寸为单位的行距</translation>
     </message>
@@ -5189,6 +5193,14 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>lm::DocumentSession</name>
+    <message>
+        <source>Deleting a tab stop needs the current prepared paragraph</source>
+        <translation>删除制表位需要当前已准备的段落</translation>
+    </message>
+    <message>
+        <source>Select an existing tab stop to delete</source>
+        <translation>请选择要删除的现有制表位</translation>
+    </message>
     <message>
         <source>Enter line spacing in one supported unit</source>
         <translation>请输入使用一种受支持单位的行距</translation>

@@ -20,6 +20,10 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
                                 bool compareTabStops = false);
 QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
                                       int positionHundredths);
+QVariantMap paragraphWithRemovedTabStop(const QVariantMap &data,
+                                        int positionHundredths);
+bool paragraphTabDeletionControlMatches(const QJsonObject &control,
+                                        const QVariantMap &expectedTabs);
 QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
                                              int requestedPercent);
 QVariantMap paragraphWithAbsoluteSpacing(const QVariantMap &data, int index,
@@ -48,6 +52,7 @@ public:
   int redoBefore = -1;
   int cursorBefore = -1;
   int selectionBefore = -1;
+  bool tabDeletionConfirmed = false;
   bool mutationStarted = false;
   bool responseSent = false;
   bool dialogClosed = false;
@@ -55,6 +60,10 @@ public:
   Phase phase = Phase::None;
   bool tabStopUpdate() const {
     return expected.value("tabStops") != target.value("tabStops");
+  }
+  bool removesTabStop() const {
+    return expected.value("tabStops").toMap().value("positions").toList().size()
+        == target.value("tabStops").toMap().value("positions").toList().size() + 1;
   }
   QTimer *deadline = nullptr;
 };

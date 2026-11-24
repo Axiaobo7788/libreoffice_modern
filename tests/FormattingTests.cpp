@@ -12477,6 +12477,44 @@ private slots:
     prepare();
     QCOMPARE(positions, (QVariantList{125, 200}));
     QVERIFY(!session->dirty() && !session->recoveryRequired());
+    const auto remove = [&](int position, quint64 token) {
+      return session->removeParagraphTabStop(
+          position, session->documentEpoch(), session->textContextGeneration(),
+          token);
+    };
+    const auto applyRemoval = [&](int position, const QVariantList &expected) {
+      const auto count = updated.size();
+      QVERIFY(remove(position, ticket));
+      QTRY_COMPARE_WITH_TIMEOUT(updated.size(), count + 1, 15000);
+      QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+      QCOMPARE(updated.last()[3].toMap().value("tabStops").toMap()
+                   .value("positions").toList(), expected);
+      QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    };
+    QVERIFY(!remove(150, ticket) && !remove(200, ticket + 1));
+    QVERIFY(!session->dirty());
+    applyRemoval(200, {125});
+    saveAndVerify({"1.25"});
+
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    QCOMPARE(positions, (QVariantList{125, 200}));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    QCOMPARE(positions, QVariantList{125});
+    applyRemoval(125, {});
+    saveAndVerify({});
+    session->open(QUrl::fromLocalFile(owned),true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);
+    barrier();
+    prepare();
+    QVERIFY(positions.isEmpty() && !session->dirty());
+    QVERIFY(!remove(125,ticket));
   }
   void pageColumnsWorkflow() {
     open("mixed script formatting.odt");

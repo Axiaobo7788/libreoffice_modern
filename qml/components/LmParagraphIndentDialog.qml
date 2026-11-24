@@ -36,7 +36,11 @@ LmDialog {
     readonly property int absoluteValue: absoluteEditor.acceptableInput
         ? absoluteLength.valueFromText(absoluteEditor.text, absoluteLength.locale) : -1
     readonly property var tabStops: data.tabStops || null
-    readonly property bool tabEditPending: tabPosition.text.length > 0
+    property int pendingTabDeletion: 0
+    readonly property bool tabAdditionPending: tabPosition.text.length > 0
+    readonly property bool tabEditPending: tabAdditionPending || pendingTabDeletion > 0
+    readonly property var visibleTabStops: tabStops === null ? [] :
+        Array.from(tabStops.positions).filter(position => position !== pendingTabDeletion)
     readonly property int tabPositionHundredths: tabPosition.acceptableInput
         ? Math.round(Number(tabPosition.text.replace(",", ".")) * 100) : 0
     readonly property bool tabPositionValid: tabStops !== null &&
@@ -55,7 +59,9 @@ LmDialog {
         requestContextGeneration = generation
         preparationTicket = 0
         data = ({})
+        pendingTabDeletion = 0
         tabPosition.clear()
+        tabPositions.currentIndex = -1
         problem = ""
         waiting = session.requestParagraphIndents(epoch, generation)
         if (!waiting) {
@@ -108,6 +114,7 @@ LmDialog {
         keepWithNextParagraph = values.keepWithNextParagraph
         orphanControl = values.orphanControl
         widowControl = values.widowControl
+        tabPositions.currentIndex = values.tabStops && values.tabStops.positions.length > 0 ? 0 : -1
         pageTabs.currentIndex = 0
     }
     function lineSpacingValuesChanged() {
@@ -141,7 +148,14 @@ LmDialog {
     function submit() {
         if (!applyButton.enabled) return
         problem = ""
-        if (tabEditPending) {
+        if (pendingTabDeletion > 0) {
+            waiting = session.removeParagraphTabStop(
+                        pendingTabDeletion, requestEpoch,
+                        requestContextGeneration, preparationTicket)
+            if (!waiting) problem = session.paragraphIndentsError
+            return
+        }
+        if (tabAdditionPending) {
             waiting = session.addParagraphTabStop(
                         tabPositionHundredths, requestEpoch,
                         requestContextGeneration, preparationTicket)
@@ -190,6 +204,8 @@ LmDialog {
         orphanControl = false
         widowControl = false
         lineSpacing.model = []
+        pendingTabDeletion = 0
+        tabPositions.currentIndex = -1
         tabPosition.clear()
         pageTabs.currentIndex = 0
         problem = ""
@@ -762,7 +778,7 @@ LmDialog {
                 objectName: "paragraphTabPosition"
                 Layout.fillWidth: true
                 Layout.maximumWidth: tabsPage.positionWidth
-                enabled: !dialog.waiting && dialog.preparationTicket > 0
+                enabled: !dialog.waiting && dialog.preparationTicket > 0 && dialog.pendingTabDeletion === 0
                 focusPolicy: Qt.StrongFocus
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 maximumLength: 6
@@ -771,7 +787,8 @@ LmDialog {
                 }
                 Accessible.name: dialog.tabStops ? dialog.tabStops.positionLabel : ""
                 Accessible.description: qsTr("New tab stop in inches")
-                KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                KeyNavigation.tab: applyButton.enabled ? applyButton :
+                    tabPositions.count > 0 && tabDelete.visible ? tabPositions : cancelButton
                 KeyNavigation.backtab: pageTabs.currentItem
                 onAccepted: if (applyButton.enabled) dialog.submit()
             }
@@ -783,7 +800,7 @@ LmDialog {
             }
             Text {
                 Layout.fillWidth: true
-                visible: dialog.tabEditPending && !dialog.tabPositionValid
+                visible: dialog.tabAdditionPending && !dialog.tabPositionValid
                 text: qsTr("Enter a position not already used, up to %1 in.")
                       .arg(dialog.tabStops
                            ? (dialog.tabStops.maximumHundredths / 100.0).toFixed(2) : "")
@@ -792,30 +809,74 @@ LmDialog {
                 Accessible.name: text
             }
             Label {
-                visible: dialog.tabStops !== null && dialog.tabStops.positions.length > 0
+                visible: tabPositions.count > 0
                 text: qsTr("Existing tab stops")
             }
-            ListView {
-                objectName: "paragraphTabPositions"
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.maximumWidth: tabsPage.positionWidth
-                Layout.preferredHeight: Math.min(contentHeight, LmTheme.controlHeight * 3)
-                clip: true
-                model: dialog.tabStops ? dialog.tabStops.positions : []
-                Accessible.name: qsTr("Existing tab stops")
-                delegate: Label {
-                    required property int modelData
-                    width: ListView.view.width
-                    text: qsTr("%1 in").arg((modelData / 100.0).toFixed(2))
-                    Accessible.name: text
+                visible: tabPositions.count > 0
+                ListView {
+                    id: tabPositions
+                    objectName: "paragraphTabPositions"
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: tabsPage.positionWidth
+                    Layout.preferredHeight: Math.min(contentHeight, LmTheme.controlHeight * 3)
+                    clip: true
+                    model: dialog.visibleTabStops
+                    currentIndex: -1
+                    activeFocusOnTab: tabDelete.visible
+                    Accessible.role: Accessible.List
+                    Accessible.name: qsTr("Existing tab stops")
+                    KeyNavigation.tab: tabDelete.enabled ? tabDelete : cancelButton
+                    KeyNavigation.backtab: tabPosition
+                    onActiveFocusChanged: {
+                        if (activeFocus && currentIndex < 0 && count > 0)
+                            currentIndex = 0
+                    }
+                    delegate: ItemDelegate {
+                        required property int index
+                        required property int modelData
+                        objectName: "paragraphTabStop-" + modelData
+                        width: tabPositions.width
+                        highlighted: tabPositions.currentIndex === index
+                        text: qsTr("%1 in").arg((modelData / 100.0).toFixed(2))
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: text
+                        Accessible.selected: highlighted
+                        onClicked: {
+                            tabPositions.currentIndex = index
+                            tabPositions.forceActiveFocus(Qt.MouseFocusReason)
+                        }
+                    }
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 }
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                LmButton {
+                    id: tabDelete
+                    objectName: "paragraphTabDelete"
+                    Layout.alignment: Qt.AlignTop
+                    visible: dialog.tabStops !== null && !!dialog.tabStops.removeLabel
+                    enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
+                        tabPositions.currentIndex >= 0 && !dialog.tabEditPending &&
+                        !dialog.valuesChanged()
+                    text: visible ? dialog.tabStops.removeLabel.replace("~", "") : ""
+                    Accessible.name: text
+                    KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                    KeyNavigation.backtab: tabPositions
+                    onClicked: {
+                        dialog.pendingTabDeletion =
+                            dialog.visibleTabStops[tabPositions.currentIndex]
+                        applyButton.forceActiveFocus(Qt.TabFocusReason)
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
         }
         Text {
             Layout.fillWidth: true
             visible: dialog.tabEditPending && dialog.valuesChanged()
-            text: qsTr("Apply the new tab stop separately from other paragraph changes.")
+            text: dialog.pendingTabDeletion > 0
+                ? qsTr("Apply the tab stop deletion separately from other paragraph changes.")
+                : qsTr("Apply the new tab stop separately from other paragraph changes.")
             wrapMode: Text.WordWrap
             color: LmTheme.error
             Accessible.name: text
@@ -840,7 +901,7 @@ LmDialog {
                          (!dialog.editProportional || !percentSpacing.inputMethodComposing) &&
                          dialog.absoluteInputValid &&
                          (dialog.tabEditPending
-                            ? dialog.tabPositionValid && !dialog.valuesChanged()
+                            ? (dialog.pendingTabDeletion > 0 || dialog.tabPositionValid) && !dialog.valuesChanged()
                             : dialog.valuesChanged()) &&
                          dialog.requestEpoch === dialog.session.documentEpoch &&
                          dialog.requestContextGeneration ===

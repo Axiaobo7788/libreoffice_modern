@@ -98,6 +98,33 @@ std::optional<int> parseTabPosition(const QString &text, int maximum) {
   return hundredths;
 }
 
+std::optional<QVariantList> tabStopPositions(const QJsonObject &stops, int maximum) {
+  if (stops.value("id") != "LB_TABPOS" || stops.value("type") != "treelistbox" ||
+      stops.value("enabled") != true || !stops.value("entries").isArray() ||
+      maximum <= 0 || maximum > 10000)
+    return std::nullopt;
+  const auto entries = stops.value("entries").toArray();
+  if (entries.size() > 64)
+    return std::nullopt;
+  QVariantList positions;
+  int last = 0;
+  for (const auto &entry : entries) {
+    if (!entry.isObject())
+      return std::nullopt;
+    const auto row = entry.toObject();
+    const auto cells = row.value("columns").toArray();
+    const auto text = row.value("text").toString();
+    const auto position = parseTabPosition(text, maximum);
+    if (row.value("row").toInt(-1) != positions.size() || cells.size() != 1 ||
+        cells.first().toObject().value("text") != text ||
+        !position || *position <= last)
+      return std::nullopt;
+    last = *position;
+    positions.append(last);
+  }
+  return positions;
+}
+
 QVariantMap paragraphTabStopData(const QJsonObject &dialog) {
   const auto page = findControl(dialog, "ParagraphTabsPage");
   const auto label = findControl(page, "label1");
@@ -129,27 +156,16 @@ QVariantMap paragraphTabStopData(const QJsonObject &dialog) {
   // Check the unit even when no existing stop exposes a formatted position.
   if (maximum <= 0 || !parseTabPosition(range.value("text").toString(), maximum))
     return {};
-  const auto entries = stops.value("entries").toArray();
-  if (entries.size() > 64)
+  const auto positions = tabStopPositions(stops, maximum);
+  if (!positions)
     return {};
-  QVariantList positions;
-  int last = 0;
-  for (const auto &entry : entries) {
-    if (!entry.isObject())
-      return {};
-    const auto row = entry.toObject();
-    const auto cells = row.value("columns").toArray();
-    const auto text = row.value("text").toString();
-    const auto position = parseTabPosition(text, maximum);
-    if (row.value("row").toInt(-1) != positions.size() || cells.size() != 1 ||
-        cells.first().toObject().value("text") != text ||
-        !position || *position <= last)
-      return {};
-    last = *position;
-    positions.append(last);
-  }
-  return {{"maximumHundredths", maximum}, {"positions", positions},
-          {"positionLabel", positionLabel}};
+  QVariantMap data{{"maximumHundredths", maximum}, {"positions", *positions},
+                   {"positionLabel", positionLabel}};
+  const auto remove = findControl(page, "buttonBTN_DEL");
+  const auto removeLabel = remove.value("text").toString();
+  if (remove.value("type") == "pushbutton" && safeText(removeLabel))
+    data.insert("removeLabel", removeLabel);
+  return data;
 }
 
 constexpr int ProportionalSpacingIndex = 4;
@@ -241,7 +257,11 @@ bool absoluteSpacingDataValid(const QVariantMap &data) {
 bool paragraphTabStopDataValid(const QVariantMap &data) {
   const auto limit = data.value("maximumHundredths");
   const auto rows = data.value("positions");
-  if (data.size() != 3 || limit.metaType().id() != QMetaType::Int ||
+  const bool hasRemove = data.contains("removeLabel");
+  if (data.size() != 3 + int(hasRemove) ||
+      (hasRemove && (data.value("removeLabel").metaType().id() != QMetaType::QString ||
+                     !safeText(data.value("removeLabel").toString()))) ||
+      limit.metaType().id() != QMetaType::Int ||
       limit.toInt() <= 0 || limit.toInt() > 10000 ||
       rows.metaType().id() != QMetaType::QVariantList ||
       !safeText(data.value("positionLabel").toString()))
@@ -648,6 +668,29 @@ QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
   return target;
 }
 
+QVariantMap paragraphWithRemovedTabStop(const QVariantMap &data,
+                                        int positionHundredths) {
+  if (!paragraphIndentDataValid(data))
+    return {};
+  auto tabs = data.value("tabStops").toMap();
+  auto positions = tabs.value("positions").toList();
+  if (!tabs.contains("removeLabel") || !positions.removeOne(positionHundredths))
+    return {};
+  tabs.insert("positions", positions);
+  auto target = data;
+  target.insert("tabStops", tabs);
+  return target;
+}
+
+bool paragraphTabDeletionControlMatches(const QJsonObject &control,
+                                        const QVariantMap &expectedTabs) {
+  if (!paragraphTabStopDataValid(expectedTabs))
+    return false;
+  const auto actual = tabStopPositions(
+      control, expectedTabs.value("maximumHundredths").toInt());
+  return actual && *actual == expectedTabs.value("positions").toList();
+}
+
 QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
                                              int requestedPercent) {
   if (!paragraphIndentDataValid(data))
@@ -698,7 +741,19 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
         expected.value("tabStops").toMap().value("positions").toList();
     const auto after =
         target.value("tabStops").toMap().value("positions").toList();
-    if (!otherValuesEqual || after.size() != before.size() + 1)
+    if (!otherValuesEqual)
+      return {};
+    if (before.size() == after.size() + 1) {
+      const auto removal = std::mismatch(
+          before.begin(), before.end(), after.begin(), after.end());
+      const auto position = removal.first->toInt();
+      if (paragraphWithRemovedTabStop(expected, position) != target)
+        return {};
+      return {action("tabcontrol", "tabcontrol", "selecttab", "5"),
+              action("ED_TABPOS", "edit", "change", tabPositionText(position)),
+              action("buttonBTN_DEL", "pushbutton", "click", QString())};
+    }
+    if (after.size() != before.size() + 1)
       return {};
     const auto addition =
         std::mismatch(before.begin(), before.end(), after.begin());
@@ -861,6 +916,7 @@ void ParagraphIndentWorkerState::reset() {
   paragraphBefore.clear();
   actionIndex = 0;
   undoBefore = redoBefore = cursorBefore = selectionBefore = -1;
+  tabDeletionConfirmed = false;
   mutationStarted = responseSent = dialogClosed = finishQueued = false;
   phase = Phase::None;
 }

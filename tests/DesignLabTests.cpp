@@ -22783,6 +22783,56 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     window->resize(1440, 900);
 
+    const auto openTabStopRemoval = [&](int prepareCount) {
+      QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable() && action->enabled, 10000);
+      openEntry(entry);
+      QVERIFY(entry && entry->isEnabled());
+      pressRenderedButton(entry);
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), prepareCount, 15000);
+      QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+      QTRY_VERIFY(dialog->property("opened").toBool());
+      auto *tab = findItem("paragraphFormatTabTabs");
+      QVERIFY(tab && tab->isVisible() && tab->isEnabled());
+      pressRenderedButton(tab);
+      QTRY_VERIFY(tab->property("checked").toBool());
+    };
+    openTabStopRemoval(6);
+    QQuickItem *savedTab = nullptr;
+    auto *deleteTab = findItem("paragraphTabDelete");
+    QTRY_VERIFY((savedTab = findItem("paragraphTabStop-100")) && savedTab->isVisible());
+    // Writer selects the first existing position on opening the page.
+    QVERIFY(savedTab->property("highlighted").toBool());
+    QVERIFY(deleteTab && deleteTab->isEnabled());
+    QCOMPARE(deleteTab->property("text").toString(), QString("Delete"));
+    QVERIFY(!apply->isEnabled());
+    pressRenderedButton(savedTab);
+    QTRY_VERIFY(deleteTab->isEnabled());
+    auto *deleteAccessible = QAccessible::queryAccessibleInterface(deleteTab);
+    QVERIFY(deleteAccessible && !deleteAccessible->state().disabled);
+    QCOMPARE(deleteAccessible->text(QAccessible::Name), QString("Delete"));
+    capture("classic-paragraph-tab-selected-for-deletion");
+    pressRenderedButton(deleteTab);
+    QTRY_VERIFY(!findItem("paragraphTabStop-100") ||
+                !findItem("paragraphTabStop-100")->isVisible());
+    QCOMPARE(updated.size(), 4); // Delete edits the dialog until OK.
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+
+    openTabStopRemoval(7);
+    QTRY_VERIFY(findItem("paragraphTabStop-100") && findItem("paragraphTabStop-100")->isVisible());
+    pressRenderedButton(findItem("paragraphTabStop-100"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(deleteTab->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(apply->hasActiveFocus() && apply->isEnabled());
+    capture("classic-paragraph-tab-removal-draft");
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 5, 15000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QVERIFY(updated.last()[3].toMap().value("tabStops").toMap()
+                .value("positions").toList().isEmpty());
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+
     session->open(QUrl::fromLocalFile(readonly), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(!session->paragraphIndentsAvailable() && !action->enabled);
@@ -22791,7 +22841,7 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
-    QCOMPARE(prepared.size(), 5);
+    QCOMPARE(prepared.size(), 7);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }
