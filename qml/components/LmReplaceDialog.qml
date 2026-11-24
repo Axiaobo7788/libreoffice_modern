@@ -87,10 +87,11 @@ LmDialog {
                                       && !pendingReplaceMatchTicket
                                       && !pendingReplaceAll
                                       && documentSession.findAvailable
+                                      && (!regularExpression.checked || documentSession.regularExpressionSearchSupported)
                                       && findText.text.length > 0
     readonly property bool findReady: findRequestReady && !selectionOnly.checked
-    readonly property bool findAllReady: findRequestReady && !regularExpression.checked && (!selectionOnly.checked ||
-        (scopeCurrent && documentSession.literalScopedFindAllAvailable))
+    readonly property bool findAllReady: findRequestReady && (!selectionOnly.checked ||
+        (!regularExpression.checked && scopeCurrent && documentSession.literalScopedFindAllAvailable))
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
@@ -162,12 +163,17 @@ LmDialog {
         const wordsOnly = wholeWords.checked
         const accentsSensitive = diacritics.checked
         clearCompletedMatch()
-        const accepted = regularExpression.checked
-            ? documentSession.findRegularExpression(query, backward, sensitive, requestEpoch, accentsSensitive)
-            : all
-            ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly,
-                selectionOnly.checked, selectionScopeGeneration, selectionScopeCaret, accentsSensitive)
-            : documentSession.findLiteral(query, backward, sensitive, requestEpoch, wordsOnly, accentsSensitive)
+        let accepted
+        if (regularExpression.checked) {
+            accepted = all
+                ? documentSession.findAllRegularExpression(query, sensitive, requestEpoch, accentsSensitive)
+                : documentSession.findRegularExpression(query, backward, sensitive, requestEpoch, accentsSensitive)
+        } else {
+            accepted = all
+                ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly,
+                    selectionOnly.checked, selectionScopeGeneration, selectionScopeCaret, accentsSensitive)
+                : documentSession.findLiteral(query, backward, sensitive, requestEpoch, wordsOnly, accentsSensitive)
+        }
         if (accepted) {
             pendingFindTicket = documentSession.findTicket
             lastFindQuery = query
@@ -389,7 +395,7 @@ LmDialog {
                    ? (root.scopeCurrent ? qsTr("Actions are limited to the selected text.")
                                         : qsTr("Select text again and turn Current selection only off and on."))
                    : regularExpression.checked
-                     ? qsTr("Regular expressions are available for Find Next and Find Previous.")
+                     ? qsTr("Replacement with regular expressions is unavailable.")
                      : "")
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
             Accessible.name: text
@@ -492,7 +498,8 @@ LmDialog {
             objectName: "replaceRegularExpression"
             visible: otherOptions.checked || checked
             text: qsTr("Regular expressions")
-            enabled: root.contextCurrent && !selectionOnly.checked &&
+            enabled: root.contextCurrent && documentSession.regularExpressionSearchSupported &&
+                     !selectionOnly.checked &&
                      !root.pendingFindTicket && !root.pendingReplaceMatchTicket &&
                      !root.pendingReplaceAll
             Accessible.name: text

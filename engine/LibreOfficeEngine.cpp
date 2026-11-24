@@ -634,6 +634,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
+  m_regularExpressionSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
@@ -656,6 +657,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
+  m_regularExpressionSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
@@ -678,6 +680,7 @@ void LibreOfficeEngine::close(quint64 epoch) {
   m_epoch = epoch;
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
+  m_regularExpressionSearchEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   m_openPending = false;
@@ -1218,6 +1221,11 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward,
   if (epoch != m_epoch) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "The document changed before Find"); return;
   }
+  if (regularExpression && (!m_regularExpressionSearchEpoch || m_regularExpressionSearchEpoch != epoch)) {
+    emit literalSearchResult(epoch, ticket, false, {}, {},
+                             tr("The active helper does not support regular expressions"));
+    return;
+  }
   if (matchDiacritics && (!m_diacriticSearchEpoch || m_diacriticSearchEpoch != epoch)) {
     const auto error = tr("The active helper does not support matching diacritics");
     emit literalSearchResult(epoch, ticket, false, {}, {}, error);
@@ -1234,7 +1242,8 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward,
 }
 void LibreOfficeEngine::findAllLiteral(
     const QString &text, bool matchCase, quint64 epoch, quint64 ticket,
-    bool wholeWords, std::optional<LiteralSearchRange> range, bool matchDiacritics) {
+    bool wholeWords, std::optional<LiteralSearchRange> range, bool matchDiacritics,
+    bool regularExpression) {
   if (epoch != m_epoch) {
     emit literalFindAllResult(epoch, ticket, 0, {},
                               "The document changed before Find All");
@@ -1243,6 +1252,11 @@ void LibreOfficeEngine::findAllLiteral(
   if (matchDiacritics && (!m_diacriticSearchEpoch || m_diacriticSearchEpoch != epoch)) {
     const auto error = tr("The active helper does not support matching diacritics");
     emit literalFindAllResult(epoch, ticket, 0, {}, error);
+    return;
+  }
+  if (regularExpression && (!m_regularExpressionSearchEpoch || m_regularExpressionSearchEpoch != epoch)) {
+    emit literalFindAllResult(epoch, ticket, 0, {},
+                              tr("The active helper does not support regular expressions"));
     return;
   }
   if (wholeWords && (!m_wholeWordSearchEpoch || m_wholeWordSearchEpoch != epoch)) {
@@ -1256,7 +1270,8 @@ void LibreOfficeEngine::findAllLiteral(
     return;
   }
   QVariantMap payload{{"text", text}, {"matchCase", matchCase},
-                      {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics}, {"ticket", QVariant::fromValue(ticket)}};
+                      {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics},
+                      {"regularExpression", regularExpression}, {"ticket", QVariant::fromValue(ticket)}};
   if (range) {
     payload["selectionScope"] = QVariantMap{
         {"paragraph", range->paragraph}, {"cursor", range->cursor},
@@ -2263,6 +2278,9 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     const auto diacriticCapability = p.value("diacriticSearchSupported");
     const bool diacriticSearchSupported =
         diacriticCapability.typeId() == QMetaType::Bool && diacriticCapability.toBool();
+    const auto regularExpressionCapability = p.value("regularExpressionSearchSupported");
+    const bool regularExpressionSearchSupported = regularExpressionCapability.typeId() == QMetaType::Bool &&
+                                                  regularExpressionCapability.toBool();
     const bool scopedReplaceSupported =
         p.value("scopedReplaceSupported").typeId() == QMetaType::Bool &&
         p.value("scopedReplaceSupported").toBool();
@@ -2273,12 +2291,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       m_openPending = false;
       m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
       m_diacriticSearchEpoch = diacriticSearchSupported ? epoch : 0;
+      m_regularExpressionSearchEpoch = regularExpressionSearchSupported ? epoch : 0;
       m_scopedReplaceEpoch = scopedReplaceSupported ? epoch : 0;
       m_scopedFindAllEpoch = scopedFindAllSupported ? epoch : 0;
     }
     emit literalSearchCapabilities(epoch, wholeWordSearchSupported,
                                    scopedReplaceSupported, scopedFindAllSupported,
-                                   diacriticSearchSupported);
+                                   diacriticSearchSupported, regularExpressionSearchSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),

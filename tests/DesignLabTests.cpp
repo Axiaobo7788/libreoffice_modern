@@ -10860,7 +10860,7 @@ private slots:
       pressRenderedButton(regexp);
     }
     QTRY_VERIFY(regexp->property("checked").toBool() && next->isEnabled());
-    QVERIFY(!all->isEnabled() && !replace->isEnabled() && !replaceAll->isEnabled());
+    QVERIFY(all->isEnabled() && !replace->isEnabled() && !replaceAll->isEnabled());
     QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
     pressRenderedButton(next);
     QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
@@ -10875,6 +10875,26 @@ private slots:
     QCOMPARE(found.last()[3].toString(), QString("Alpha12"));
     QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled() && !session->dirty());
     capture(readonly ? "classic-regexp-find-readonly-zh" : "classic-regexp-find");
+    auto *result = findItem("replaceResultLabel");
+    QVERIFY(result);
+    QSignalSpy allFound(session.get(), &lm::DocumentSession::findAllFinished);
+    QVERIFY(all->isEnabled());
+    if (readonly) {
+      all->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(all);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), 1, 10000);
+    QCOMPARE(allFound[0][2].toInt(), 2);
+    QTRY_COMPARE(result->property("text").toString(),
+                 readonly ? QString::fromUtf8("已选中 2 个匹配项")
+                          : QString("2 matches selected"));
+    auto *accessibleResult = QAccessible::queryAccessibleInterface(result);
+    QVERIFY(accessibleResult);
+    QCOMPARE(accessibleResult->text(QAccessible::Name), result->property("text").toString());
+    QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled() && !session->dirty());
+    capture(readonly ? "classic-regexp-all-readonly-zh" : "classic-regexp-all");
     auto *close = findItem("replaceClose");
     QVERIFY(close);
     close->forceActiveFocus(Qt::TabFocusReason);

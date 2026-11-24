@@ -1530,11 +1530,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   });
   connect(m_engine, &LibreOfficeEngine::literalSearchCapabilities, this,
           [this](quint64 epoch, bool wholeWords, bool scopedReplace,
-                 bool scopedFindAll, bool matchDiacritics) {
+                 bool scopedFindAll, bool matchDiacritics, bool regularExpression) {
             if (epoch != m_epoch)
               return;
             m_wholeWordSearchEpoch = wholeWords ? epoch : 0;
             m_diacriticSearchEpoch = matchDiacritics ? epoch : 0;
+            m_regularExpressionSearchEpoch = regularExpression ? epoch : 0;
             m_scopedReplaceEpoch = scopedReplace ? epoch : 0;
             m_scopedFindAllEpoch = scopedFindAll ? epoch : 0;
             emit changed();
@@ -10842,6 +10843,7 @@ bool DocumentSession::startTextFind(const QString &text, bool backward,
                                     bool wholeWords, bool matchDiacritics,
                                     bool regularExpression) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text) ||
+      (regularExpression && !regularExpressionSearchSupported()) ||
       (wholeWords && !wholeWordSearchSupported()) ||
       (matchDiacritics && !diacriticSearchSupported())) {
     m_findError = regularExpression
@@ -10878,15 +10880,29 @@ bool DocumentSession::findAllLiteral(
     const QString &text, bool matchCase, quint64 expectedEpoch, bool wholeWords,
     bool selectionOnly, quint64 expectedSelectionGeneration, QRectF scopeCaret,
     bool matchDiacritics) {
+  return startTextFindAll(text, matchCase, expectedEpoch, wholeWords, selectionOnly,
+                          expectedSelectionGeneration, scopeCaret, matchDiacritics, false);
+}
+bool DocumentSession::findAllRegularExpression(const QString &pattern, bool matchCase,
+                                               quint64 expectedEpoch, bool matchDiacritics) {
+  return startTextFindAll(pattern, matchCase, expectedEpoch, false, false, 0, {},
+                          matchDiacritics, true);
+}
+bool DocumentSession::startTextFindAll(
+    const QString &text, bool matchCase, quint64 expectedEpoch, bool wholeWords,
+    bool selectionOnly, quint64 expectedSelectionGeneration, QRectF scopeCaret,
+    bool matchDiacritics, bool regularExpression) {
   const auto rangeCurrent = [&] {
     return expectedSelectionGeneration == m_textContextGeneration && scopeCaret == m_caret;
   };
   if (expectedEpoch != m_epoch || !findAvailable() ||
       !validLiteralSearch(text) || (wholeWords && !wholeWordSearchSupported()) ||
+      (regularExpression && !regularExpressionSearchSupported()) ||
       (matchDiacritics && !diacriticSearchSupported()) ||
       (selectionOnly && (!literalScopedFindAllAvailable() || !rangeCurrent()))) {
-    m_findError =
-        "Find All requires a current text document and a bounded nonempty literal query";
+    m_findError = regularExpression
+        ? tr("Find requires a current text document and a nonempty regular expression of up to 1024 characters.")
+        : QStringLiteral("Find All requires a current text document and a bounded nonempty literal query");
     emit changed();
     return false;
   }
@@ -10907,7 +10923,7 @@ bool DocumentSession::findAllLiteral(
   m_pendingFindWholeWords = wholeWords;
   m_pendingFindMatchDiacritics = matchDiacritics;
   m_pendingFindAll = true;
-  m_pendingFindRegularExpression = false;
+  m_pendingFindRegularExpression = regularExpression;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear();
   m_findMatchSelected.clear();
@@ -10927,8 +10943,10 @@ bool DocumentSession::findAllLiteral(
   }
   m_findDeadline->start(15000);
   QMetaObject::invokeMethod(
-      m_engine, [this, text, matchCase, epoch, ticket, wholeWords, range, matchDiacritics] {
-        m_engine->findAllLiteral(text, matchCase, epoch, ticket, wholeWords, range, matchDiacritics);
+      m_engine, [this, text, matchCase, epoch, ticket, wholeWords, range,
+                 matchDiacritics, regularExpression] {
+        m_engine->findAllLiteral(text, matchCase, epoch, ticket, wholeWords, range,
+                                 matchDiacritics, regularExpression);
       });
   return true;
 }

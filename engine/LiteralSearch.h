@@ -19,7 +19,7 @@ struct LiteralFindAllSelection {
   bool valid = false;
 };
 
-// Writer 25.8 SvxSearchItem/FindBar: bounded literal FIND/FIND_ALL only.
+// Writer 25.8 SvxSearchItem/FindBar: bounded literal or regex FIND/FIND_ALL only.
 // ExecuteSearch also implements replacement; raw UNO arguments never enter
 // this read-only API.
 inline bool validLiteralSearch(const QString &text) {
@@ -76,7 +76,7 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    bool regularExpression = false) {
   if (!validLiteralSearch(text) || (command != 0 && command != 1) ||
       (selectionOnly && command != 1) ||
-      (regularExpression && (command != 0 || wholeWords))) return {};
+      (regularExpression && (wholeWords || selectionOnly))) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
     args[name] = QJsonObject{{"type", type}, {"value", value}};
@@ -111,10 +111,12 @@ inline QByteArray literalFindAllArguments(const QString &text,
                                           bool matchCase,
                                           bool wholeWords = false,
                                           bool selectionOnly = false,
-                                          bool matchDiacritics = false) {
+                                          bool matchDiacritics = false,
+                                          bool regularExpression = false) {
   // Writer 25.8 SvxSearchCmd::FIND_ALL is command 1; it has no backward variant.
   return literalSearchArgumentsForCommand(text, false, matchCase, 1,
-                                          wholeWords, selectionOnly, matchDiacritics);
+                                          wholeWords, selectionOnly, matchDiacritics,
+                                          regularExpression);
 }
 inline QByteArray literalReplacementArguments(const QString &text,
                                               const QString &replacement,

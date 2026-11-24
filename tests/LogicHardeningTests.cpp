@@ -1339,6 +1339,20 @@ private slots:
                  .toInt(),
              0x40000000);
     QVERIFY(lm::literalFindAllArguments({}, false).isEmpty());
+    const auto regexpFindAll = QJsonDocument::fromJson(
+        lm::literalFindAllArguments("Alpha[0-9]+", true, false, false, false, true)).object();
+    const auto searchItem = [&](const QString &key) {
+      return regexpFindAll.value("SearchItem." + key).toObject();
+    };
+    QCOMPARE(searchItem("SearchString"),
+             (QJsonObject{{"type", "string"}, {"value", "Alpha[0-9]+"}}));
+    QCOMPARE(searchItem("Command"), (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(searchItem("AlgorithmType"), (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(searchItem("AlgorithmType2"), (QJsonObject{{"type", "short"}, {"value", 2}}));
+    QVERIFY(lm::literalFindAllArguments("Alpha[0-9]+", true, true,
+                                        false, false, true).isEmpty());
+    QVERIFY(lm::literalFindAllArguments("Alpha[0-9]+", true, false,
+                                        true, false, true).isEmpty());
     for (const auto &arguments : {
              lm::literalSearchArguments("cat", false, false, true),
              lm::literalFindAllArguments("cat", false, true),
@@ -1470,9 +1484,9 @@ private slots:
     barrier();
     const auto epoch = session->documentEpoch();
     QVERIFY(session->diacriticSearchSupported());
-    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, false);
+    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, false, true);
     QTRY_VERIFY(!session->diacriticSearchSupported());
-    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true);
+    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true);
     QVERIFY(!session->findLiteral("alpha", false, false, epoch, false, true));
     QVERIFY(!session->findAllLiteral("alpha", false, epoch, false, false, 0, {}, true));
     QVERIFY(!session->replaceAllLiteral("alpha", "tea", false, epoch,
@@ -1483,6 +1497,26 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
     QCOMPARE(found.last()[3].toString(), QString("Alpha"));
     QVERIFY(found.last()[5].toString().isEmpty() && !session->dirty());
+  }
+  void regularExpressionCompatibilityGuard() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir().filePath("search validation.odt"));
+    barrier();
+    const auto epoch = session->documentEpoch();
+    QVERIFY(session->regularExpressionSearchSupported());
+    // A mixed installation's older helper sends no regex capability. Its
+    // literal search path must remain usable and never misinterpret a pattern.
+    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, true, false);
+    QTRY_VERIFY(!session->regularExpressionSearchSupported());
+    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true);
+    QVERIFY(!session->findRegularExpression("alpha", false, false, epoch));
+    QVERIFY(!session->findAllRegularExpression("alpha", false, epoch));
+    QVERIFY(!session->findPending() && !session->dirty());
+    QSignalSpy result(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral("alpha", false, false, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(result.size(), 1, 10000);
+    QCOMPARE(result.last()[3].toString(), QString("Alpha"));
+    QVERIFY(result.last()[5].toString().isEmpty() && !session->dirty());
   }
   void literalReplaceMalformedReceipt() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))

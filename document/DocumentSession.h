@@ -42,6 +42,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool findPending READ findPending NOTIFY changed)
   Q_PROPERTY(bool wholeWordSearchSupported READ wholeWordSearchSupported NOTIFY changed)
   Q_PROPERTY(bool diacriticSearchSupported READ diacriticSearchSupported NOTIFY changed)
+  Q_PROPERTY(bool regularExpressionSearchSupported READ regularExpressionSearchSupported NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
@@ -351,6 +352,9 @@ public:
   bool findPending() const { return m_findTicket != 0; }
   bool diacriticSearchSupported() const {
     return m_ready && m_diacriticSearchEpoch && m_diacriticSearchEpoch == m_epoch;
+  }
+  bool regularExpressionSearchSupported() const {
+    return m_ready && m_regularExpressionSearchEpoch && m_regularExpressionSearchEpoch == m_epoch;
   }
   bool wholeWordSearchSupported() const {
     return m_ready && m_wholeWordSearchEpoch && m_wholeWordSearchEpoch == m_epoch;
@@ -881,6 +885,9 @@ public:
   Q_INVOKABLE bool findRegularExpression(const QString &pattern, bool backward,
                                          bool matchCase, quint64 expectedEpoch,
                                          bool matchDiacritics = false);
+  Q_INVOKABLE bool findAllRegularExpression(const QString &pattern, bool matchCase,
+                                            quint64 expectedEpoch,
+                                            bool matchDiacritics = false);
   Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
                                   quint64 expectedEpoch, bool wholeWords = false,
                                   bool selectionOnly = false,
@@ -1789,6 +1796,7 @@ private:
   quint64 m_nextFindTicket = 0, m_findTicket = 0;
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_diacriticSearchEpoch = 0;
+  quint64 m_regularExpressionSearchEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
   QString m_pendingFindText;
@@ -1800,6 +1808,10 @@ private:
   bool startTextFind(const QString &text, bool backward, bool matchCase,
                      quint64 expectedEpoch, bool wholeWords,
                      bool matchDiacritics, bool regularExpression);
+  bool startTextFindAll(const QString &text, bool matchCase, quint64 expectedEpoch,
+                        bool wholeWords, bool selectionOnly,
+                        quint64 expectedSelectionGeneration, QRectF scopeCaret,
+                        bool matchDiacritics, bool regularExpression);
   quint64 m_findMatchTicket = 0;
   quint64 m_findMatchContextGeneration = 0;
   QString m_findMatchText, m_findMatchSelected;

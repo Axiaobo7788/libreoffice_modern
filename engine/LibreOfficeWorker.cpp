@@ -8947,9 +8947,11 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward,
 }
 void LibreOfficeWorker::findAllLiteral(
     const QString &text, bool matchCase, quint64 epoch, quint64 ticket,
-    bool wholeWords, std::optional<LiteralSearchRange> range, bool matchDiacritics) {
+    bool wholeWords, std::optional<LiteralSearchRange> range, bool matchDiacritics,
+    bool regularExpression) {
   if (!m_document || epoch != m_epoch || !ticket ||
-      !validLiteralSearch(text) || m_searchTicket || m_searchBlocked ||
+      !validLiteralSearch(text) || (regularExpression && (wholeWords || range)) ||
+      m_searchTicket || m_searchBlocked ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
       m_nonTextContext ||
       (m_contextNeedsParagraph && !range && currentSearchCaretPosition() < 0)) {
@@ -8975,8 +8977,9 @@ void LibreOfficeWorker::findAllLiteral(
   m_searchDeadline->start(10000);
   invalidateGraphicContext();
   invalidateTableTextContext(currentSearchCaretPosition());
-  const auto arguments = literalFindAllArguments(text, matchCase, wholeWords, range.has_value(),
-                              matchDiacritics);
+  const auto arguments = literalFindAllArguments(text, matchCase, wholeWords,
+                                                 range.has_value(), matchDiacritics,
+                                                 regularExpression);
   m_document->pClass->postUnoCommand(
       m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }

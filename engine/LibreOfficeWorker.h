@@ -168,7 +168,8 @@ public:
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
                       quint64 ticket, bool wholeWords = false,
                       std::optional<LiteralSearchRange> range = std::nullopt,
-                      bool matchDiacritics = false);
+                      bool matchDiacritics = false,
+                      bool regularExpression = false);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,

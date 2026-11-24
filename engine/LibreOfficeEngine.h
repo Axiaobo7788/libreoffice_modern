@@ -170,7 +170,8 @@ public:
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
                       quint64 ticket, bool wholeWords = false,
                       std::optional<LiteralSearchRange> range = std::nullopt,
-                      bool matchDiacritics = false);
+                      bool matchDiacritics = false,
+                      bool regularExpression = false);
   void replaceCurrentLiteral(const QString &text, const QString &replacement,
                              bool backward, bool matchCase,
                              const QString &expectedText, int cursor,
@@ -322,7 +323,7 @@ signals:
               bool dictionaryAvailable);
   void literalSearchCapabilities(quint64 epoch, bool wholeWords,
                                  bool scopedReplace, bool scopedFindAll,
-                                 bool matchDiacritics);
+                                 bool matchDiacritics, bool regularExpression);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -595,6 +596,7 @@ private:
   quint64 m_epoch = 0;
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_diacriticSearchEpoch = 0;
+  quint64 m_regularExpressionSearchEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;

@@ -962,6 +962,35 @@ private slots:
     }
     QVERIFY(geometry[0] != geometry[1]);
     QCOMPARE(geometry[0], geometry[2]);
+    QVERIFY(!session->findAllRegularExpression(pattern, true, epoch + 1));
+    QSignalSpy allFound(session.get(), &lm::DocumentSession::findAllFinished);
+    struct SearchAll {
+      QString pattern;
+      bool matchCase;
+      int count;
+    };
+    for (const auto &[query, matchCase, count] :
+         QList<SearchAll>{{pattern, true, 2}, {pattern, false, 3},
+                          {"Missing[0-9]+", true, 0}, {"[", true, 0}, {"^", true, 0}}) {
+      QTRY_VERIFY(session->findAvailable());
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(query, matchCase, epoch));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      const auto result = allFound.last();
+      QCOMPARE(result[0].toULongLong(), epoch);
+      const auto ticket = result[1].toULongLong();
+      QVERIFY(ticket > lastTicket);
+      lastTicket = ticket;
+      QCOMPARE(result[2].toInt(), count);
+      QVERIFY2(result[4].toString().isEmpty(), qPrintable(result[4].toString()));
+      const auto bounds = result[3].toRectF();
+      QCOMPARE(bounds.isEmpty(), !count);
+      if (count > 0)
+        QVERIFY(bounds.contains(geometry[0]) && bounds.contains(geometry[1]));
+      QCOMPARE(session->findMatchTicket(), quint64(0));
+      QVERIFY(!session->literalReplaceAvailable() && !session->dirty());
+      QVERIFY(!session->dirtyStateUnknown());
+    }
     QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), original);

@@ -69,6 +69,7 @@ int main(int argc, char **argv) {
                              {"dictionaryAvailable", dictionaryAvailable},
                              {"wholeWordSearchSupported", true},
                              {"diacriticSearchSupported", true},
+                             {"regularExpressionSearchSupported", true},
                              {"scopedReplaceSupported", true},
                              {"scopedFindAllSupported", true}});
                      });
@@ -1037,11 +1038,19 @@ int main(int argc, char **argv) {
                 const auto raw = data.value("selectionScope");
                 const auto ticket = data.value("ticket").toULongLong();
                 const auto diacritics = data.value("matchDiacritics");
+                const auto regularExpression = data.value("regularExpression");
                 if (data.contains("matchDiacritics") &&
                     diacritics.typeId() != QMetaType::Bool) {
                   send(Message::LiteralFindAllResult, e,
                        {{"ticket", ticket}, {"count", 0},
                         {"error", "Find All rejected an invalid diacritic option"}});
+                  break;
+                }
+                if (data.contains("regularExpression") &&
+                    regularExpression.typeId() != QMetaType::Bool) {
+                  send(Message::LiteralFindAllResult, e,
+                       {{"ticket", ticket}, {"count", 0},
+                        {"error", "Find All rejected an invalid regular expression option"}});
                   break;
                 }
                 std::optional<lm::LiteralSearchRange> range;
@@ -1065,7 +1074,8 @@ int main(int argc, char **argv) {
                 }
                 worker->findAllLiteral(data.value("text").toString(),
                     data.value("matchCase").toBool(), e, ticket,
-                    data.value("wholeWords").toBool(), range, diacritics.toBool());
+                    data.value("wholeWords").toBool(), range, diacritics.toBool(),
+                    regularExpression.toBool());
                 break;
               }
               case Message::LiteralReplace: {

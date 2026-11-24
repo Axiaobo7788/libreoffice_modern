@@ -3046,6 +3046,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>lm::LibreOfficeEngine</name>
     <message>
+        <source>The active helper does not support regular expressions</source>
+        <translation>当前辅助进程不支持正则表达式</translation>
+    </message>
+    <message>
         <source>The active helper does not support matching diacritics</source>
         <translation>当前辅助进程不支持匹配变音符号</translation>
     </message>
@@ -3081,8 +3085,8 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>正则表达式</translation>
     </message>
     <message>
-        <source>Regular expressions are available for Find Next and Find Previous.</source>
-        <translation>可使用正则表达式查找下一个或上一个匹配。</translation>
+        <source>Replacement with regular expressions is unavailable.</source>
+        <translation>暂不支持使用正则表达式替换。</translation>
     </message>
     <message>
         <source>Diacritic-sensitive</source>
