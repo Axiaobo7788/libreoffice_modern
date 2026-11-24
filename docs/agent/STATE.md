@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
-REMAINDER_AUDIT_SOURCE: `794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
+CURRENT_CHECKPOINT_SOURCE: `cecb101338a42b0925d1306d9ab96473422de426`
+REMAINDER_AUDIT_SOURCE: `cecb101338a42b0925d1306d9ab96473422de426`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 文档属性与文件工作流`
-NEXT_READY: `File > Export As > Export as PDF 的 Images 降采样。固定版高密度样本确认默认 300 DPI、关闭后保留 192×128、75 DPI 输出 18×12，自定义 240 DPI 有效。接入选项并独立验证产物。`
-VALIDATION_STATUS: `794ff35 接通每次 PDF 导出的 JPEG 质量 1–100，默认 90。私有生产实际取消和导出，输出 JPEG 从 834 B 到 29665 B，独立解码误差下降，ODT 字节不变。Foundation 3/3、DPR1/2 各 2/2、Writer 格式 171/171、Shared Core 5/5、首次注册 36/38。Save a Copy 恢复计时已保留，双版本隔离与完整 Foundation 诊断复查通过。合计 37/38，未解决的既有失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `71a95bd1bb9bd80ad3a0bfa7def291022fb072b5`
+NEXT_READY: `PDF Options > View PDF after export。固定版在成功写出后由宿主应用打开系统 PDF 阅读器，LOK 不自动打开。以默认关的显式勾选绑定一次当前导出结果，分别验证取消、失败、过期和成功。`
+VALIDATION_STATUS: `cecb101 接通默认 300 DPI 的独立降采样开关、五档预设和 75–1200 自定义输入。私有实窗导出并解码验证关闭时 192×128、240 DPI 为 56×38，取消、原稿字节与无效输入提示通过。Foundation 3/3、两档 DPR 各 2/2、Writer 格式 171/171、Shared Core 5/5、本次一次注册 37/38。唯一失败为既有 Save As 预选，Qt DelegateModel::cancel 警告保留。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `493a881a213b29d1d7443bdc1c4cdda995dc7275`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
+最新验证应用 source：`cecb101338a42b0925d1306d9ab96473422de426`
 
-最新验证记录：`.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
+最新验证记录：`.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
+前一 JPEG 质量验证：`.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
 前一 Word 副本验证：`.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
 前一 PDF 图像验证：`.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
 前一文档属性验证：`.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
@@ -177,7 +178,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 9f2fdf5 从原 Save a Copy 入口保存普通 DOCX。固定版格式语义、只读、源文件别名保护及 helper 超时回归通过；真实鼠标与键盘走查保留未保存编辑，后续普通保存仅写回 ODT。已保留英文截短实图及首轮四套注册回归的超时和启动面板弹窗失败，串行诊断均未复现。
 - 794ff35 让 JPEG Quality 在原 PDF Options 中接受 1–100。真实生产测试显示两档大小、像素误差均不同，取消和两次导出不改原稿。保留首版窄窗裁剪实测。
 - 首次注册 Save a Copy 的恢复就绪为 22.950 秒，对照用例和一次完整 Foundation 诊断均通过，保留首次超限并维持原断言。
-- 文件批次已验证可用的文档属性、PDF 无损与 JPEG 质量、普通 DOCX 副本。PDF Images 可见末项仍缺降采样。固定版高密度样本已确认默认、关闭、75／240／300／1200 DPI 以及无损组合，详见 `.local/pdf-image-resolution-visible-preflight/`。Print/Preview、预选文件名和 PDF Selection 的恢复条件未改变。
+- cecb101 在 PDF Images 加入独立降采样。真实生产解码从 192×128 降到 56×38，保存的 PDF 从 32,716 降到 19,722 字节。越界与取消、两档 DPR 和第一次授权注册结果均有证据。
+- 本批完成文档属性、普通 DOCX 副本和 PDF Images 的逐次设置。实际优先缺口仍为打印／预览、选择器预选和 PDF 选区。Print Preview 的有界上游／Collabora 调查未获得桌面预览状态和切换契约。选择可独立验证、便于检查导出成品的 View PDF after export，先封住精确结果、文件身份和启动失败边界。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 前一批验证了页内几何、列宽和表格对齐。滚动后显示可见页仍保持原恢复条件。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
@@ -636,6 +638,7 @@ checkpoint 覆盖或重跑。
 | PARKED | Page Count In Range / variable Date / fixed Time fields | pinned LOK 不发布 state，dispatch `success=false` 或无 mutation；获得 state/dispatch/history/readonly 后分别恢复 |
 | PARKED | Character Highlighting mutation | state 可观察，但官方参数及兼容变体均无 mutation/dirty/history/ODF 变化；获得可复现 typed dispatch 后恢复 |
 | PARKED | Writer Print | 两次受控 90 秒 LOK 调用均 timeout，无输出/队列任务；获得可重复 receipt 或 file-print contract 后恢复 |
+| PARKED | Writer Print Preview | 固定版没有 native 预览 state/command values。经检视的上游与同系 Collabora 没有建立所需桌面视图契约。Online 的 downloadAs 属于导出方案。收到权威视图模式、进出回执和安全销毁契约后恢复。证据 `.local/print-preview-bounded-escalation/verification.json` |
 | PARKED / HIGH lifecycle | Writer Reload | official path 跳过 dirty prompt 并替换 object shell，raw dispatch 会 wedge session；public LOK 提供 acknowledged replacement/rollback/stale-result 后恢复 |
 | PARKED | Writer Repeat | public state 缺失，raw Repeat 可 mutation 但返回 `success=false`；获得 target-specific availability/history/readonly 后恢复 |
 | PARKED | Heading outline / Navigator | public LOK 无 live heading catalogue，`.uno:JumpToMark` 对真实 outline 目标失败；获得 live catalogue 和可确认 caret geometry 后恢复 |

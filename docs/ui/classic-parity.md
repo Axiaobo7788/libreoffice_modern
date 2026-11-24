@@ -3037,6 +3037,14 @@ Author `cf7bf3632bca448994a50de705c866eb74c5289df8ce17416b0bfa2cef7e0cfb`、Subj
 可刷新 state、可确认 mutation/toggle、history/readonly/save 或 view lifecycle 及安全 teardown；不得从相邻
 handler、SfxBoolItem 或命令名称推断可用性。
 
+2026-11-24 的 Print Preview 有界升级调查复用固定版负证据。参考 Writer 预览保持独立
+`SwPagePreview` 状态，退出通过同窗口的编辑 shell 切换。检视的 upstream 和同系 co-25.04
+LOK 接口未建立该流程。Online 的 `downloadAs`/print 生成临时输出并返回下载回执。
+它属于分类 D 的 Online 方案，桌面预览仍为 E / PARKED。浏览器调用方定位未闭合，记录保留。
+未在本轮分发命令，继续等待可靠 enter/exit、现有编辑身份和安全 teardown。
+本地证据 `.local/print-preview-bounded-escalation/verification.json`。
+
+
 ### Automatic Variable Date native contract preflight — 2026-10-15
 
 固定 25.8.3.2 的 `insertfield.xml` 与 `WriterCommands.xcu` 将 `.uno:InsertDateFieldVar` 定义为 Field popup
@@ -4346,6 +4354,18 @@ DPR2 核对对话框状态和键盘输入，首版 390 px 触屏密度的裁剪�
 保持断言的双版本及完整 Foundation 诊断通过，合计 37/38。
 尚未闭合的回归仍是既有的 Qt Quick Save As 预选。当前设置按次生效。持久偏好、降采样和高级选项仍为 PARTIAL。
 本地证据 `.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
+
+#### 图像分辨率增量（2026-11-24）
+
+Qt source `cecb101338a42b0925d1306d9ab96473422de426` 在同一 Images 区域加入固定版降采样开关和可编辑下拉框。
+默认启用 300 DPI，预设为 75／150／300／600／1200 DPI。单次自定义输入限于 75–1200，
+越界会显示提示并禁止导出。与 JPEG 质量及无损选择独立。
+生产鼠标及键盘实测关闭后维持 192×128，240 DPI 时解码为 56×38，
+两份 PDF 为 32,716 和 19,722 字节。原始 ODT 字节保持，取消不写出。物理页、只读、
+无损和原生状态在 Foundation 验证。DPR1/2 各 2/2、授权注册 37/38，
+唯一失败是已知 Save As 预选。前次降采样预检的候选补全误判和独立探针链接失败保留。
+索引 `.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
+[固定版控件与数值建议](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/uiconfig/ui/pdfgeneralpage.ui#L277-L326)。
 
 ### File > Reload typed contract preflight（2026-10-19）
 
