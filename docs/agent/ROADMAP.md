@@ -33,7 +33,7 @@ flowchart TD
     Sections["IN PROGRESS: named ordinary section insert + exact-one rename/remove bounded v1 DONE / multi-target and advanced options PARTIAL"]
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
     SaveCopy["DONE: ODT Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
-    Pdf["DONE: 默认 PDF 导出、官方 All/Pages 和导出控件本地化 / 完整 Options PARTIAL / 选择器文件名及初始焦点 BLOCKED"]
+    Pdf["DONE: 默认 PDF、All/Pages、JPEG/无损 / 完整 Options PARTIAL / 选择器文件名及初始焦点 BLOCKED"]
     Image["IN PROGRESS: 嵌入与选中图片替换 PNG/JPEG + Frame 锚点/环绕 + drag resize + 图片菜单首击与有界 Copy/Cut/Paste 已验证 / 完整图片管理 PARTIAL"]
     Table["DONE: basic Table + Heading/Don't split bounded v1 有界机器出口 / 完整Table未验收"]
     ImageWrap["DONE: 六种图片环绕v1 / 原入口、native history确认与保存 / 高级PARTIAL"]
@@ -255,6 +255,8 @@ inventory 转向 Properties Character 中已有 native-backed direct controls，
 Classic Table Properties 已接通 `1cd61bd` 的居中双列列宽和 `64789df` 的固定宽度左／右对齐。隔离生产及独立 ODT 验证两列、总宽和一步撤销。自动宽度列编辑及 Automatic 转 Left/Right 仍等待精确原生历史。其他尺寸、复杂表格和整体视觉继续 PARTIAL。
 
 Classic File > Properties 在 `766b3fa` 接通标题与主题。四字段通过固定版 Description 对话框的一次确认、重新读取和保存到 ODT。生产走查覆盖取消、键盘流程与焦点，readonly 保持查看。完整源对话框与其他页签仍 PARTIAL。
+
+Classic Export as PDF 在 `b3791ec` 按固定版 Images 顺序加入 JPEG／无损。隔离生产窗口导出后由独立 PDF 解码器核对原图 RGB，测试同时覆盖物理单页、只读与未保存源。Quality、重采样、高级选项仍 PARTIAL，Selection 有单独的原生 dirty 阻塞。
 
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、

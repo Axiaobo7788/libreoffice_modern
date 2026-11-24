@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `766b3fa41144080f18afcf5ef17d9a2473aaf142`
-REMAINDER_AUDIT_SOURCE: `766b3fa41144080f18afcf5ef17d9a2473aaf142`
+CURRENT_CHECKPOINT_SOURCE: `b3791ecc7f95418be8ec844d5c899c3c9cf07c35`
+REMAINDER_AUDIT_SOURCE: `b3791ecc7f95418be8ec844d5c899c3c9cf07c35`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 文档属性与文件工作流`
-NEXT_READY: `File > Export As > Export as PDF 的 Images 组选项。固定版经公共 filter 验证 JPEG 和无损复制，同一张 192×128 受控图在无损整稿及单页导出逐像素一致；先接入有界 JPEG／无损切换。`
-VALIDATION_STATUS: `766b3fa 开放标题、主题，原生确认同一草稿并重开读回。隔离生产鼠标键盘、Esc 字节不变、保存和 ODT 正文验证通过；DPR1/2 各 1/1、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38；唯一既有失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `404de4cf741c2975bc0dbc9a40a1f7df924397d0`
+NEXT_READY: `File > Save a Copy 目前只能保存为 ODT。固定版 DOCX 副本在未保存和只读样本中保持原文件、编辑身份与原生历史；接入官方 Word 2010–365 格式，复用文件目标确认和别名保护。`
+VALIDATION_STATUS: `b3791ec 接通 PDF Images 的 JPEG／无损选择。私有生产实测取消和真实导出，192×128 RGB 解码与原图逐像素一致；Foundation 3/3、DPR1/2 各 2/2、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38。唯一既有失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `3d807947e4d1563b275c269ef64e458e602bba7e`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`766b3fa41144080f18afcf5ef17d9a2473aaf142`
+最新验证应用 source：`b3791ecc7f95418be8ec844d5c899c3c9cf07c35`
 
-最新验证记录：`.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
+最新验证记录：`.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
+前一文档属性验证：`.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
 前一表格对齐验证：`.local/table-horizontal-alignment-visible-preflight/exact-alignment/verification.json`。
 前一列宽验证：`.local/table-columns-visible-preflight/exact-columns/verification.json`。
 前一制表位删除验证：`.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。
@@ -170,9 +171,10 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 1cd61bd 接通原 Columns 页的双列居中固定宽度。真实生产分别确认 1.75 + 2.75 和 1.50 + 3.00 in，总宽 4.50 in、文字和表外段落不变，一次撤销恢复两列。自动宽度与合并当前格仍受 native 支持边界约束。
 - 64789df 接通原 Table 页双列固定宽度左／右对齐。生产按 Tab 确认、取消和保存读回均使用真实界面，单次撤销还原左对齐，双列仍是 1.75 + 2.75 in。四个原生 Automatic 起点案例均有列宽漂移，此路径保持不可用。
 - 766b3fa 接通「文件 → 属性」标题与主题。独立 ODT 验证文件身份和正文不变，确认后重开读回两个新值；同时保留说明、关键字编辑。只读、过期请求与 helper 恢复专项通过。
-- 下一项为 PDF Images；固定版以原图像素哈希验证无损压缩的整稿、单页及 JPEG 对照。详见 `.local/pdf-lossless-visible-preflight/verification.json`。
+- b3791ec 从「文件 → 导出为 → 导出为 PDF」提供 JPEG／无损。真实生产窗口接受鼠标与键盘，无损与单页同时使用时 RGB 像素不变。直接导出保留原设置；Selection 因原生 dirty 副作用继续 PARKED。
+- 下一项为可见的 Save a Copy DOCX。固定版原生实际保存普通 DOCX，OOXML 与非拥有型副本防线通过。证据 `.local/save-copy-docx-visible-preflight/verification.json`。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
-- 本批验证了页内几何、列宽和表格对齐。跨工作流优先缺口仍是 Save As 预选、Print/Preview、滚动后显示可见页；分别保持原恢复条件。下一批处理已存在且已有原生写入证据的文件属性。
+- 前一批验证了页内几何、列宽和表格对齐。本批已验证文件属性和 PDF 无损压缩，继续有界 DOCX 副本。跨工作流缺口 Save As 预选、Print/Preview、滚动后显示可见页仍分别保持原恢复条件。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录

@@ -4313,6 +4313,16 @@ skip，946 PNG。唯一失败指纹为已知 Save As picker，原日志保留历
 exact 非 native 注册 CTest **36/37**。选区导出、PDF/A、签名、高级选项和产品视觉验收继续
 **PARTIAL**。本地证据索引为 `.local/classic-pdf-range-candidate/verification.json`。
 
+#### Images 压缩选项增量（2026-11-24）
+
+Qt source `b3791ecc7f95418be8ec844d5c899c3c9cf07c35` 复用上方固定版 Images 区域的选项顺序，只向 typed 导出路径传布尔
+`UseLosslessCompression`。私有生产实际通过原 Classic 菜单和文件选择器导出；独立解码确认
+无损 PDF 的 192×128 RGB 图像与原图逐像素一致。Foundation 核验 JPEG 区别、单页组合、只读、
+未保存源及原生历史。Esc 不创建文件，源 ODT 字节和当前文档身份保留。
+直接及通用导出继续使用默认过滤器。质量、重采样和其他高级设置保持 PARTIAL，Selection 单独 PARKED。
+准确提交的两档专项各 2/2，已授权注册项 37/38，唯一失败仍是 Qt Quick Save As 预选。
+本地证据 `.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
+
 ### File > Reload typed contract preflight（2026-10-19）
 
 官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::ExecReload_Impl` 对 API request 不显示 dirty discard
