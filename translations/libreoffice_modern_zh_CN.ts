@@ -865,6 +865,30 @@
         <translation>输入 JPEG 压缩的质量等级。</translation>
     </message>
     <message>
+        <source>Change image resolution to:</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|changeresolution, without mnemonic marker.</translatorcomment>
+        <translation>将图像分辨率更改为:</translation>
+    </message>
+    <message>
+        <source>Select to resample or down-size the images to a lower number of pixels per inch.</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|extended_tip|changeresolution.</translatorcomment>
+        <translation>选中此项会对图像重新采样或缩小其尺寸，降低每英寸像素数 (DPI)。</translation>
+    </message>
+    <message>
+        <source>Select the target resolution for the images.</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|extended_tip|resolution.</translatorcomment>
+        <translation>选择图像的压缩后目标分辨率。</translation>
+    </message>
+    <message>
+        <source>DPI</source>
+        <translatorcomment>Unit from LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|resolution.</translatorcomment>
+        <translation>DPI</translation>
+    </message>
+    <message>
+        <source>Use an image resolution from 75 to 1200 DPI.</source>
+        <translation>请输入 75 至 1200 DPI 之间的图像分辨率。</translation>
+    </message>
+    <message>
         <source>Images</source>
         <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|label2, without mnemonic marker.</translatorcomment>
         <translation>图像</translation>
@@ -5279,6 +5303,10 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>JPEG quality must be from 1 to 100 and applies only to JPEG compression.</source>
         <translation>JPEG 质量须在 1 至 100 之间，并且只适用于 JPEG 压缩。</translation>
+    </message>
+    <message>
+        <source>PDF image resolution must be from 75 to 1200 DPI.</source>
+        <translation>PDF 图像分辨率须在 75 至 1200 DPI 之间。</translation>
     </message>
     <message>
         <source>Choose a valid PDF page range</source>

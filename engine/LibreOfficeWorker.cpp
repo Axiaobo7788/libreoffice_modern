@@ -12806,7 +12806,7 @@ void LibreOfficeWorker::exportPdf(
     const PdfExportOptions &options) {
   auto *document = m_document.get();
   if (!request || epoch != m_epoch || !document ||
-      !options.validImageCompression() ||
+      !options.validImageCompression() || !options.validImageResolution() ||
       !safePortableExportTarget(path, m_documentPath, QStringLiteral("pdf"))) {
     emit exportedPdf(epoch, request, false);
     return;
@@ -12832,6 +12832,14 @@ void LibreOfficeWorker::exportPdf(
   if (options.jpegQuality)
     filterOptions.insert("Quality",
                          QJsonObject{{"type", "long"}, {"value", *options.jpegQuality}});
+  if (options.imageResolutionDpi) {
+    const int dpi = *options.imageResolutionDpi;
+    filterOptions.insert("ReduceImageResolution",
+                         QJsonObject{{"type", "boolean"}, {"value", dpi != 0}});
+    if (dpi)
+      filterOptions.insert("MaxImageResolution",
+                           QJsonObject{{"type", "long"}, {"value", dpi}});
+  }
   const auto arguments = QJsonDocument(filterOptions).toJson(QJsonDocument::Compact);
   // Store a copy. TakeOwnership would move the editable document to a PDF
   // location and incorrectly reset Core's native modified state.

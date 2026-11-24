@@ -18,8 +18,15 @@ LmDialog {
         session.physicalPageCount === observedPageCount
         && session.pdfPageRangeValid(pageRange.text, observedPageCount)
 
+    readonly property int imageResolutionDpi:
+        reduceResolution.checked ? Number(resolution.editText) : 0
+    readonly property bool resolutionValid:
+        !reduceResolution.checked || (resolution.acceptableInput
+            && !resolution.inputMethodComposing
+            && imageResolutionDpi >= 75 && imageResolutionDpi <= 1200)
+
     signal targetRequested(string pageRange, int pageCount, bool losslessImages,
-                           int jpegQuality, double epoch)
+                           int jpegQuality, int imageResolutionDpi, double epoch)
     signal restoreFocusRequested()
 
     title: qsTr("PDF Options")
@@ -34,6 +41,9 @@ LmDialog {
         allPages.checked = true
         jpegImages.checked = true
         quality.value = 90
+        reduceResolution.checked = true
+        resolution.currentIndex = 2
+        resolution.editText = resolution.currentText
         pageRange.clear()
         open()
     }
@@ -51,7 +61,7 @@ LmDialog {
             targetRequested(allPages.checked ? "" : pageRange.text,
                             allPages.checked ? 0 : observedPageCount,
                             losslessImages.checked, jpegImages.checked ? quality.value : 0,
-                            requestEpoch)
+                            imageResolutionDpi, requestEpoch)
         else
             restoreFocusRequested()
         proceeding = false
@@ -173,6 +183,47 @@ LmDialog {
                 Label { text: "%"; color: LmTheme.text }
             }
         }
+        Flow {
+            Layout.fillWidth: true
+            spacing: LmTheme.spacing
+            CheckBox {
+                id: reduceResolution
+                objectName: "pdfExportReduceImageResolution"
+                text: qsTr("Change image resolution to:")
+                palette.windowText: LmTheme.text
+                Accessible.name: text
+                Accessible.description: qsTr("Select to resample or down-size the images to a lower number of pixels per inch.")
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+            }
+            RowLayout {
+                spacing: LmTheme.spacing
+                enabled: reduceResolution.checked
+                ComboBox {
+                    id: resolution
+                    objectName: "pdfExportImageResolution"
+                    Layout.preferredWidth: 116
+                    Layout.preferredHeight: LmTheme.controlHeight
+                    editable: true
+                    model: ["75", "150", "300", "600", "1200"]
+                    currentIndex: 2
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    validator: RegularExpressionValidator { regularExpression: /[0-9]{1,4}/ }
+                    Accessible.name: reduceResolution.text
+                    Accessible.description: qsTr("Select the target resolution for the images.")
+                    onAccepted: dialog.proceed()
+                }
+                Label { text: qsTr("DPI"); color: LmTheme.text }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: reduceResolution.checked && resolution.editText.length > 0
+                && !resolution.inputMethodComposing && !dialog.resolutionValid
+            wrapMode: Text.WordWrap
+            text: qsTr("Use an image resolution from 75 to 1200 DPI.")
+            color: LmTheme.error
+        }
         RowLayout {
             Layout.alignment: Qt.AlignRight
             spacing: LmTheme.spacing
@@ -184,6 +235,7 @@ LmDialog {
                     || (dialog.rangeValid && !pageRange.inputMethodComposing))
                     && (!jpegImages.checked || (!quality.inputMethodComposing
                         && quality.contentItem?.acceptableInput === true))
+                    && dialog.resolutionValid
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: dialog.proceed()

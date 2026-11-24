@@ -13176,7 +13176,7 @@ bool DocumentSession::pdfPageRangeValid(const QString &range,
 void DocumentSession::exportPdfPages(const QUrl &url, const QString &range,
                                      int observedPageCount, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Pdf,
-                 {PdfPageSelection{range, observedPageCount}, {}, {}});
+                 {PdfPageSelection{range, observedPageCount}, {}, {}, {}});
 }
 void DocumentSession::exportPdfWithOptions(
     const QUrl &url, const QString &range, int observedPageCount,
@@ -13186,8 +13186,11 @@ void DocumentSession::exportPdfWithOptions(
 }
 void DocumentSession::exportPdfWithOptions(
     const QUrl &url, const QString &range, int observedPageCount,
-    bool losslessImages, int jpegQuality, quint64 expectedEpoch) {
-  PdfExportOptions options{std::nullopt, losslessImages, std::nullopt};
+    bool losslessImages, int jpegQuality, quint64 expectedEpoch,
+    int imageResolutionDpi) {
+  PdfExportOptions options{std::nullopt, losslessImages, {}, {}};
+  if (imageResolutionDpi != -1)
+    options.imageResolutionDpi = imageResolutionDpi;
   // No explicit quality is sent for lossless or for the legacy overload.
   if (jpegQuality)
     options.jpegQuality = jpegQuality;
@@ -13330,6 +13333,10 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   }
   if (!options.validImageCompression()) {
     reject(tr("JPEG quality must be from 1 to 100 and applies only to JPEG compression."));
+    return;
+  }
+  if (!options.validImageResolution()) {
+    reject(tr("PDF image resolution must be from 75 to 1200 DPI."));
     return;
   }
   if (auto &pages = options.pages; pages) {

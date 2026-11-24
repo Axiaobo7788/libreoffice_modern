@@ -968,7 +968,8 @@ LmApplicationWindow {
             pdfPageRange: pdfOptions ? pdfOptions.range : "",
             pdfPageCount: pdfOptions ? pdfOptions.count : 0,
             pdfLosslessImages: pdfOptions ? pdfOptions.losslessImages : false,
-            pdfJpegQuality: pdfOptions ? pdfOptions.jpegQuality : 0
+            pdfJpegQuality: pdfOptions ? pdfOptions.jpegQuality : 0,
+            pdfImageResolution: pdfOptions ? pdfOptions.imageResolutionDpi : -1
         })
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
@@ -2509,7 +2510,7 @@ LmApplicationWindow {
     LmPdfExportOptionsDialog {
         id: pdfOptionsPopup
         session: documentSession
-        onTargetRequested: (range, count, losslessImages, jpegQuality, epoch) => Qt.callLater(function() {
+        onTargetRequested: (range, count, losslessImages, jpegQuality, imageResolutionDpi, epoch) => Qt.callLater(function() {
             if (!documentSession.ready || documentSession.documentEpoch !== epoch) {
                 root.restoreSaveAsFocus()
                 return
@@ -2518,7 +2519,8 @@ LmApplicationWindow {
                 .replace(/\.(odt|docx)$/i, ".pdf")
             root.openFilePicker(target, "pdf", epoch, true, false, false,
                                 false, {range: range, count: count,
-                                        losslessImages: losslessImages, jpegQuality: jpegQuality})
+                                        losslessImages: losslessImages, jpegQuality: jpegQuality,
+                                        imageResolutionDpi: imageResolutionDpi})
         })
         onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
@@ -4738,6 +4740,7 @@ LmApplicationWindow {
         property int pdfPageCount: 0
         property bool pdfLosslessImages: false
         property int pdfJpegQuality: 0
+        property int pdfImageResolution: -1
         property bool epubExportMode: false
         property bool genericExportMode: false
         property bool saveCopyMode: false
@@ -4782,7 +4785,8 @@ LmApplicationWindow {
                 if (pdfOptionsMode)
                     documentSession.exportPdfWithOptions(selectedFile, pdfPageRange,
                                                          pdfPageCount, pdfLosslessImages,
-                                                         pdfJpegQuality, requestEpoch)
+                                                         pdfJpegQuality, requestEpoch,
+                                                         pdfImageResolution)
                 else
                     documentSession.exportPdf(selectedFile, requestEpoch)
             }

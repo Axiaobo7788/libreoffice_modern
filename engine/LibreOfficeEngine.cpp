@@ -2195,6 +2195,8 @@ void LibreOfficeEngine::exportPdf(
     message.insert("losslessImages", *options.losslessImages);
   if (options.jpegQuality)
     message.insert("jpegQuality", *options.jpegQuality);
+  if (options.imageResolutionDpi)
+    message.insert("imageResolutionDpi", *options.imageResolutionDpi);
   send(Message::ExportPdf, message);
 }
 void LibreOfficeEngine::exportEpub(const QString &path, quint64 epoch,

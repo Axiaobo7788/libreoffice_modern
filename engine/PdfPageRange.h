@@ -17,10 +17,17 @@ struct PdfExportOptions {
   std::optional<PdfPageSelection> pages;
   std::optional<bool> losslessImages;
   std::optional<int> jpegQuality;
+  // Unset preserves the filter default, zero explicitly disables downsampling.
+  std::optional<int> imageResolutionDpi;
 
   bool validImageCompression() const {
     return !jpegQuality || (losslessImages == false && *jpegQuality >= 1 &&
                             *jpegQuality <= 100);
+  }
+
+  bool validImageResolution() const {
+    return !imageResolutionDpi || *imageResolutionDpi == 0 ||
+           (*imageResolutionDpi >= 75 && *imageResolutionDpi <= 1200);
   }
 };
 

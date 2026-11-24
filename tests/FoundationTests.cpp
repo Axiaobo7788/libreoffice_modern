@@ -1159,16 +1159,23 @@ private slots:
       QVERIFY(!exported.last()[0].toBool() && !owned.exportPending());
       QVERIFY(!QFileInfo::exists(invalidTarget.toLocalFile()));
     }
+    for (const int dpi : {-2, 74, 1201}) {
+      const auto before = exported.size();
+      owned.exportPdfWithOptions(invalidTarget, {}, 0, true, 0, epoch, dpi);
+      QCOMPARE(exported.size(), before + 1);
+      QVERIFY(!exported.last()[0].toBool() && !owned.exportPending());
+      QVERIFY(!QFileInfo::exists(invalidTarget.toLocalFile()));
+    }
     QMap<int, quint64> errorByQuality;
     const auto exportImage = [&](const QString &name, bool lossless,
                                  const QString &range, int observedCount,
-                                 int quality = 0) {
+                                 int quality = 0, int dpi = -1) {
       const auto target = work.filePath(name + ".pdf");
       const auto requestCount = exported.size();
-      if (quality)
+      if (quality || dpi >= 0)
         owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
                                    observedCount, lossless, quality,
-                                   owned.documentEpoch());
+                                   owned.documentEpoch(), dpi);
       else
         owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
                                    observedCount, lossless, owned.documentEpoch());
@@ -1182,8 +1189,13 @@ private slots:
       QVERIFY2(images.exitStatus() == QProcess::NormalExit && images.exitCode() == 0,
                images.readAllStandardError().constData());
       const QImage decoded(prefix + "-000.ppm");
-      QCOMPARE(decoded.size(), expected.size());
-      QCOMPARE(decoded.convertToFormat(QImage::Format_RGB32) == expected, lossless);
+      if (dpi == 75) {
+        QVERIFY(decoded.width() < expected.width());
+        QVERIFY(decoded.height() < expected.height());
+      } else {
+        QCOMPARE(decoded.size(), expected.size());
+        QCOMPARE(decoded.convertToFormat(QImage::Format_RGB32) == expected, lossless);
+      }
       QVERIFY(!QFileInfo::exists(prefix + "-001.ppm"));
       if (quality) {
         quint64 error = 0;
@@ -1207,6 +1219,8 @@ private slots:
     QVERIFY(QFileInfo(work.filePath("JPEG 1.pdf")).size() <
             QFileInfo(work.filePath("JPEG 100.pdf")).size());
     exportImage("Lossless first page", true, "1", 3);
+    exportImage("Lossless without downsampling", true, "1", 3, 0, 0);
+    exportImage("Lossless downsampled to 75 DPI", true, "1", 3, 0, 75);
     QCOMPARE(owned.documentEpoch(), epoch);
     QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));
     QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());

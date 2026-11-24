@@ -17272,9 +17272,18 @@ private slots:
     auto *lossless = findItem("pdfExportLosslessImages");
     auto *jpeg = findItem("pdfExportJpegImages");
     auto *quality = findItem("pdfExportJpegQuality");
+    auto *reduceImages = findItem("pdfExportReduceImageResolution");
+    auto *resolution = findItem("pdfExportImageResolution");
     auto *next = findItem("pdfExportOptionsAccept");
     auto *cancel = findItem("pdfExportOptionsCancel");
-    QVERIFY(all && pages && range && lossless && jpeg && quality && next && cancel);
+    QVERIFY(all && pages && range && lossless && jpeg && quality && next &&
+            cancel && reduceImages && resolution);
+    QVERIFY(resolution->isEnabled() && reduceImages->property("checked").toBool());
+    QCOMPARE(resolution->property("editText").toString(), QString("300"));
+    auto *resolutionAccessible = QAccessible::queryAccessibleInterface(resolution);
+    QVERIFY(resolutionAccessible);
+    QCOMPARE(resolutionAccessible->text(QAccessible::Name),
+             QString("Change image resolution to:"));
     QTRY_VERIFY(all->hasActiveFocus() && all->property("checked").toBool());
     QVERIFY(!range->isEnabled() && next->isEnabled() && !picker());
     capture("classic-pdf-page-options-all");
@@ -17302,9 +17311,23 @@ private slots:
     QTRY_COMPARE(quality->property("value").toInt(), 42);
     QVERIFY(next->isEnabled());
     capture("classic-pdf-jpeg-quality");
+    auto *resolutionEditor = resolution->property("contentItem").value<QQuickItem *>();
+    QVERIFY(resolutionEditor);
+    resolutionEditor->forceActiveFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(resolutionEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Backspace);
+    QTRY_VERIFY(!next->isEnabled());
+    QTest::keyClick(window, Qt::Key_2);
+    QTest::keyClick(window, Qt::Key_4);
+    QTest::keyClick(window, Qt::Key_0);
+    QTRY_COMPARE(resolution->property("editText").toString(), QString("240"));
+    QVERIFY(next->isEnabled());
+    capture("classic-pdf-image-resolution");
     pressRenderedButton(next);
     QTRY_VERIFY(picker() && picker()->property("visible").toBool());
     QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 42);
+    QCOMPARE(picker()->property("pdfImageResolution").toInt(), 240);
     QVERIFY(!picker()->property("pdfLosslessImages").toBool());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!picker() || !picker()->property("visible").toBool());
@@ -17319,6 +17342,8 @@ private slots:
     pressRenderedButton(lossless);
     QTRY_VERIFY(lossless->property("checked").toBool());
     QVERIFY(!quality->isEnabled());
+    QVERIFY(resolution->isEnabled());
+    QCOMPARE(resolution->property("editText").toString(), QString("300"));
     capture("classic-pdf-options-lossless");
     pressRenderedButton(pages);
     QTRY_VERIFY(range->hasActiveFocus() && !next->isEnabled());
@@ -17343,9 +17368,13 @@ private slots:
     QTRY_COMPARE(options->property("title").toString(), QString::fromUtf8("PDF 选项"));
     QTRY_COMPARE(losslessAccessible->text(QAccessible::Name), QString::fromUtf8("无损压缩"));
     QTRY_COMPARE(qualityAccessible->text(QAccessible::Name), QString::fromUtf8("质量:"));
+    QTRY_COMPARE(resolutionAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("将图像分辨率更改为:"));
     lossless->forceActiveFocus(Qt::TabFocusReason);
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(lossless->property("checked").toBool());
+    pressRenderedButton(reduceImages);
+    QTRY_VERIFY(!resolution->isEnabled());
     pressRenderedButton(pages);
     QTRY_VERIFY(range->hasActiveFocus());
     QCOMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("页码范围"));
@@ -17357,6 +17386,7 @@ private slots:
     QCOMPARE(picker()->property("pdfPageRange").toString(), QString("3"));
     QVERIFY(picker()->property("pdfLosslessImages").toBool());
     QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 0);
+    QCOMPARE(picker()->property("pdfImageResolution").toInt(), 0);
     QQuickItem *filename = nullptr;
     QTRY_VERIFY((filename = visibleFileNameField()));
     const QString name = "Selected Writer page.pdf";

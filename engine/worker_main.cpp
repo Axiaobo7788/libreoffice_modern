@@ -1675,6 +1675,14 @@ int main(int argc, char **argv) {
                   }
                   options.jpegQuality = quality.toInt();
                 }
+                if (data.contains("imageResolutionDpi")) {
+                  const auto resolution = data.value("imageResolutionDpi");
+                  if (resolution.typeId() != QMetaType::Int) {
+                    send(Message::ExportedPdf, e, {{"request", request}, {"ok", false}});
+                    break;
+                  }
+                  options.imageResolutionDpi = resolution.toInt();
+                }
                 if (data.contains("pageRange") || data.contains("observedPageCount"))
                   options.pages = lm::PdfPageSelection{data.value("pageRange").toString(),
                                                data.value("observedPageCount").toInt()};
