@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `cecb101338a42b0925d1306d9ab96473422de426`
-REMAINDER_AUDIT_SOURCE: `cecb101338a42b0925d1306d9ab96473422de426`
+CURRENT_CHECKPOINT_SOURCE: `9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
+REMAINDER_AUDIT_SOURCE: `9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 文档属性与文件工作流`
-NEXT_READY: `PDF Options > View PDF after export。固定版在成功写出后由宿主应用打开系统 PDF 阅读器，LOK 不自动打开。以默认关的显式勾选绑定一次当前导出结果，分别验证取消、失败、过期和成功。`
-VALIDATION_STATUS: `cecb101 接通默认 300 DPI 的独立降采样开关、五档预设和 75–1200 自定义输入。私有实窗导出并解码验证关闭时 192×128、240 DPI 为 56×38，取消、原稿字节与无效输入提示通过。Foundation 3/3、两档 DPR 各 2/2、Writer 格式 171/171、Shared Core 5/5、本次一次注册 37/38。唯一失败为既有 Save As 预选，Qt DelegateModel::cancel 警告保留。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `493a881a213b29d1d7443bdc1c4cdda995dc7275`
+CURRENT_PRODUCT_BATCH: `Classic 查找与编辑导航`
+NEXT_READY: `查找与替换 > 其他选项 > 正则表达式。固定版已用普通和只读样本核验前后查找、无结果、选区回执及原件不变，以相同语义接入只读式查找导航。替换继续独立验收。`
+VALIDATION_STATUS: `9b8753c 在原 PDF Options 接通按次显式勾选导出后查看。取消和默认关无阅读器调用，勾选后关联的私有阅读器只收到成功文件一次且 SHA256 相同，原 ODT 不变。Foundation 4/4、两档 DPR 各 2/2、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38。唯一失败为既有 Save As 预选，完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `2a84ae2b884ea75ada5e8c4ecb9f002b81be5358`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`cecb101338a42b0925d1306d9ab96473422de426`
+最新验证应用 source：`9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
 
-最新验证记录：`.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
+最新验证记录：`.local/pdf-view-after-export-visible-preflight/exact-viewer/verification.json`。
+前一图像分辨率验证：`.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
 前一 JPEG 质量验证：`.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
 前一 Word 副本验证：`.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
 前一 PDF 图像验证：`.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
@@ -179,7 +180,9 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 794ff35 让 JPEG Quality 在原 PDF Options 中接受 1–100。真实生产测试显示两档大小、像素误差均不同，取消和两次导出不改原稿。保留首版窄窗裁剪实测。
 - 首次注册 Save a Copy 的恢复就绪为 22.950 秒，对照用例和一次完整 Foundation 诊断均通过，保留首次超限并维持原断言。
 - cecb101 在 PDF Images 加入独立降采样。真实生产解码从 192×128 降到 56×38，保存的 PDF 从 32,716 降到 19,722 字节。越界与取消、两档 DPR 和第一次授权注册结果均有证据。
-- 本批完成文档属性、普通 DOCX 副本和 PDF Images 的逐次设置。实际优先缺口仍为打印／预览、选择器预选和 PDF 选区。Print Preview 的有界上游／Collabora 调查未获得桌面预览状态和切换契约。选择可独立验证、便于检查导出成品的 View PDF after export，先封住精确结果、文件身份和启动失败边界。
+- 9b8753c 接通原 PDF Options 内「导出后查看」逐次勾选。生产同窗实际取消、默认关和开启导出均保留原稿，唯一的私有关联阅读器收到已确认的本地 PDF。
+- 文件批次完成文档属性、普通 DOCX 副本、PDF 图像与成品查看。文件主缺口仍为打印／预览、选择器预选及 PDF 选区，恢复条件见本表。下一批回到界面中可见的查找导航，先精确验证正则表达式的普通路径。
+- 查找与替换固定版「其他选项」的正则输入证据及受控预检保留在 `.local/classic-regexp-find-preflight/`。查找、替换的安全契约分别验收。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 前一批验证了页内几何、列宽和表格对齐。滚动后显示可见页仍保持原恢复条件。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。

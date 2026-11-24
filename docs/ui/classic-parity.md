@@ -4367,6 +4367,20 @@ Qt source `cecb101338a42b0925d1306d9ab96473422de426` 在同一 Images 区域加�
 索引 `.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
 [固定版控件与数值建议](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/uiconfig/ui/pdfgeneralpage.ui#L277-L326)。
 
+#### 导出后查看增量（2026-11-24）
+
+Qt source `9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff` 接通 Range 下方的「导出后查看 PDF」。
+固定版由宿主存储流程发起系统打开，LOK 路径交由前端处理。本实现默认关闭，
+只在显式勾选且当前 PDF 导出成功后向系统发送一次该本地目标。
+原生产菜单走查验证取消无产物，默认关的导出不会启动测试阅读器，开启后
+私有默认阅读器只收到 `viewed.pdf` 一次，SHA256 与实际文件一致，原 ODT 不变。
+只读、重入、过期、取消和 helper 故障均有对应验证，两档 DPR 各 2/2。
+授权注册 37/38，唯一失败是已知 Qt Quick Save As 预选。
+首轮关联配置使平台接受请求但进程未收到文件，作为负证据保留。
+测试阅读器证明实际文件接收，阅读器渲染、持久偏好与桌面打印预览仍独立。
+本地索引 `.local/pdf-view-after-export-visible-preflight/exact-viewer/verification.json`。
+[固定版存储及打开文件路径](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/doc/guisaveas.cxx#L1771-L1788)。
+
 ### File > Reload typed contract preflight（2026-10-19）
 
 官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::ExecReload_Impl` 对 API request 不显示 dirty discard
