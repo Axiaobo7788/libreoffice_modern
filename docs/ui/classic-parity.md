@@ -5710,3 +5710,13 @@ Esc 取消，再删除、确认、保存和重新打开该页，1.00 in 保留�
 一步撤销回到两列各 2.25 in。两档专项各 3/3，通过原入口、键盘、可访问名称及返回正文焦点。
 证据见 `.local/table-columns-visible-preflight/exact-columns/verification.json`。自动宽度微小几何漂移、早期原生重开页签及尾随零误判均保留。
 适应表格宽度、按比例调整、复杂结构、其他对齐的列宽设置及完整视觉验收仍 PARTIAL。
+
+## Table Properties 的双列固定宽度左／右对齐
+
+[固定 Writer 的 Table 页](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/formattablepage.ui)
+定义六种对齐。Qt source `64789df29f66ea6b27c9737dfce869c6a2ef057d` 接通确证为两列绝对宽度时的 Left / Right、回 Center
+和原有 Automatic 入口。切换固定对齐时，仅发送原生单选项，确认两列和总宽均保持。
+隔离生产由鼠标选择、Tab 到 OK 后回车，并用 Esc 取消一项草稿。确认后分别保存 Left / Right，一步撤销恢复 Left。
+独立 ODT 验证表名、正文及表外文字不变，列宽仍为 1.75 + 2.75 in，总宽 4.50 in。原生四个 Automatic 起点
+的失败仍保留。From left、Manual、相对宽度、复杂列宽与完整对话框视觉仍 PARTIAL。
+证据见 `.local/table-horizontal-alignment-visible-preflight/exact-alignment/verification.json`。保留首次无障碍名称失败及候选证据写入失败。
