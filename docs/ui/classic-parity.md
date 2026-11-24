@@ -5662,3 +5662,20 @@ DPR1/DPR2 相关各 6/6，Shared Core 5/5，Writer 格式 171/171。
 新精确源码重跑全部 37 个授权注册，唯一保留失败是既有 Save As 预选。
 固定 Reviewer 尝试超时（REVIEW_PENDING），没有发送资料。完整 DPR2 和 native Fcitx 未运行。
 At least、Leading、Fixed 与 Sidebar Custom Value 保持原有边界。
+
+## Table Properties 的整表对齐与宽度
+
+固定 Writer 25.8.3.2 的 [Table Properties](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/tableproperties.ui)
+和 [Table 页](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/formattablepage.ui)
+提供五页结构和绝对宽度。产品 source `8227d86c4152880828bf294c1f318cc6e7245b67` 从原 Table 菜单及底栏打开同一对话框。当前普通可写
+单层表格支持 Automatic 与 Center 绝对英寸宽度。名字只读，Columns、相对宽度及其它对齐暂未实现。
+原有单元格边框、背景与垂直对齐保留相应页签。
+
+固定版同机参考、实际生产鼠标/键盘、DPR1/2、保存及读回证据见
+`.local/table-layout-visible-preflight/exact-fixed-focus/verification.json`。生产 ODT 位于受控隔离目录，只写测试文件。
+输入 4.50、保存 4.5in、重开显示 Center／4.50，表格仍为 2×2；测试覆盖可写范围、只读、旧 epoch、
+重复票据、撤销/重做及 helper 失败。底栏进入边框页后 Tab 到 None。隔离注册 37/38，
+Save As 预选仍失败。完整注册首组结算 36/38，既有全屏第二次快捷键时序问题复现并保留；
+同源独立注册复验、生产真实键盘三次进入/退出及基线对照通过，限定结论 37/38。
+native Fcitx 与完整 DPR2 NOT RUN。原版 Spacing、Relative、文本方向、
+其它对齐、表格重命名及主观视觉复核将继续保持各自 PARTIAL／PARKED 边界。
