@@ -5679,3 +5679,14 @@ Save As 预选仍失败。完整注册首组结算 36/38，既有全屏第二次
 同源独立注册复验、生产真实键盘三次进入/退出及基线对照通过，限定结论 37/38。
 native Fcitx 与完整 DPR2 NOT RUN。原版 Spacing、Relative、文本方向、
 其它对齐、表格重命名及主观视觉复核将继续保持各自 PARTIAL／PARKED 边界。
+
+## Paragraph 的 At least 和 Fixed 行距
+
+固定版 Writer 分别保存最低行高及固定行高。产品 source `2b696bb86dee10dbce3e8b8e9386926daf8938d6` 接通原
+Format > Paragraph 的两种英寸绝对行距，通过同一原生字段验证当前值、提交和读回。[固定 Writer 源码](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/tabpages/paragrph.cxx#L135-L176)
+
+实际使用鼠标选模式、Tab 进入字段、输入 0.28／0.42、Tab 到确定，
+保存后分别确认最低及固定 ODF 属性，Beta 不变。后端另验同一模式再编辑、撤销/重做、只读及旧票据。
+DPR 1/2 专项为 5/5 及 5/5，Shared Core 5/5。证据见 `.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
+保留展开期间的 DPR 2 测量负例及测试驱动的无障碍代理失效记录。Leading、其它度量单位、
+复杂段落及 Sidebar Custom Value 仍 PARTIAL。完整 DPR 2 和 native Fcitx NOT RUN。
