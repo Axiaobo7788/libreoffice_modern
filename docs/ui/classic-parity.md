@@ -4336,6 +4336,17 @@ Qt source `b3791ecc7f95418be8ec844d5c899c3c9cf07c35` 复用上方固定版 Image
 准确提交的两档专项各 2/2，已授权注册项 37/38，唯一失败仍是 Qt Quick Save As 预选。
 本地证据 `.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
 
+#### JPEG 质量增量（2026-11-24）
+
+Qt source `794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676` 在同一 Images 区域接通固定版 [JPEG 质量输入](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/uiconfig/ui/pdfgeneralpage.ui#L5-L10)。
+接受 1–100，初始 90，仅在 JPEG 模式显式传入 `Quality:long`。官方源字符串和简中来源随现有 Qt
+翻译目录发布。私有生产窗口用鼠标及键盘实际取消并导出两档，嵌入 JPEG 分别为 834 和 29665 字节，
+产物独立解码误差下降，原始 ODT 未写入。Foundation 验证只读、未保存和页范围组合，DPR1/
+DPR2 核对对话框状态和键盘输入，首版 390 px 触屏密度的裁剪失败留存。首次授权注册 36/38，Save a Copy 在恢复时超限。
+保持断言的双版本及完整 Foundation 诊断通过，合计 37/38。
+尚未闭合的回归仍是既有的 Qt Quick Save As 预选。当前设置按次生效。持久偏好、降采样和高级选项仍为 PARTIAL。
+本地证据 `.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
+
 ### File > Reload typed contract preflight（2026-10-19）
 
 官方 `libreoffice-25.8.3.2` 的 `SfxViewFrame::ExecReload_Impl` 对 API request 不显示 dirty discard

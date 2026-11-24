@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `9f2fdf50f67745c301e2cbc551bbd30337b43922`
-REMAINDER_AUDIT_SOURCE: `9f2fdf50f67745c301e2cbc551bbd30337b43922`
+CURRENT_CHECKPOINT_SOURCE: `794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
+REMAINDER_AUDIT_SOURCE: `794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 文档属性与文件工作流`
-NEXT_READY: `File > Export As > Export as PDF 的 JPEG Quality 输入。固定版 1／90／100 原生输出及独立像素对照已验证，默认等于 90，只在 JPEG 模式生效；以每次导出参数接入，保留无损及页范围。`
-VALIDATION_STATUS: `9f2fdf5 接通普通 DOCX 副本，实窗取消、用户输入与另存成功。独立 OOXML 读回当前未保存编辑，原 ODT 和编辑身份保持，后续保存原件不重写副本；Foundation 3/3、DPR1/2 各 2/2、Writer 格式 171/171、Shared Core 5/5、综合注册验证 37/38。首轮四套回归有超时及启动面板弹窗失败，串行诊断跑完且仅留既有 Save As 预选失败。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `dc553781306d7997ede3ab9f136d0d5cccdbcd32`
+NEXT_READY: `File > Export As > Export as PDF 的 Images 降采样。固定版高密度样本确认默认 300 DPI、关闭后保留 192×128、75 DPI 输出 18×12，自定义 240 DPI 有效。接入选项并独立验证产物。`
+VALIDATION_STATUS: `794ff35 接通每次 PDF 导出的 JPEG 质量 1–100，默认 90。私有生产实际取消和导出，输出 JPEG 从 834 B 到 29665 B，独立解码误差下降，ODT 字节不变。Foundation 3/3、DPR1/2 各 2/2、Writer 格式 171/171、Shared Core 5/5、首次注册 36/38。Save a Copy 恢复计时已保留，双版本隔离与完整 Foundation 诊断复查通过。合计 37/38，未解决的既有失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `71a95bd1bb9bd80ad3a0bfa7def291022fb072b5`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`9f2fdf50f67745c301e2cbc551bbd30337b43922`
+最新验证应用 source：`794ff35fb73c6ee8c5cb1f0adf62c4e7b7f76676`
 
-最新验证记录：`.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
+最新验证记录：`.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
+前一 Word 副本验证：`.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
 前一 PDF 图像验证：`.local/pdf-lossless-visible-preflight/exact-lossless/verification.json`。
 前一文档属性验证：`.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
 前一表格对齐验证：`.local/table-horizontal-alignment-visible-preflight/exact-alignment/verification.json`。
@@ -174,9 +175,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 766b3fa 接通「文件 → 属性」标题与主题。独立 ODT 验证文件身份和正文不变，确认后重开读回两个新值；同时保留说明、关键字编辑。只读、过期请求与 helper 恢复专项通过。
 - b3791ec 从「文件 → 导出为 → 导出为 PDF」提供 JPEG／无损。真实生产窗口接受鼠标与键盘，无损与单页同时使用时 RGB 像素不变。直接导出保留原设置；Selection 因原生 dirty 副作用继续 PARKED。
 - 9f2fdf5 从原 Save a Copy 入口保存普通 DOCX。固定版格式语义、只读、源文件别名保护及 helper 超时回归通过；真实鼠标与键盘走查保留未保存编辑，后续普通保存仅写回 ODT。已保留英文截短实图及首轮四套注册回归的超时和启动面板弹窗失败，串行诊断均未复现。
-- 下一项为可见的 PDF JPEG Quality。固定版 1、90、100 通过独立图像解码比较，证据 `.local/pdf-jpeg-quality-visible-preflight/verification.json`。
+- 794ff35 让 JPEG Quality 在原 PDF Options 中接受 1–100。真实生产测试显示两档大小、像素误差均不同，取消和两次导出不改原稿。保留首版窄窗裁剪实测。
+- 首次注册 Save a Copy 的恢复就绪为 22.950 秒，对照用例和一次完整 Foundation 诊断均通过，保留首次超限并维持原断言。
+- 文件批次已验证可用的文档属性、PDF 无损与 JPEG 质量、普通 DOCX 副本。PDF Images 可见末项仍缺降采样。固定版高密度样本已确认默认、关闭、75／240／300／1200 DPI 以及无损组合，详见 `.local/pdf-image-resolution-visible-preflight/`。Print/Preview、预选文件名和 PDF Selection 的恢复条件未改变。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
-- 前一批验证了页内几何、列宽和表格对齐。本批已验证文件属性、PDF 无损压缩与普通 DOCX 副本。跨工作流缺口 Save As 预选、Print/Preview、滚动后显示可见页仍分别保持原恢复条件。
+- 前一批验证了页内几何、列宽和表格对齐。滚动后显示可见页仍保持原恢复条件。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
 
 ### 本阶段历史执行记录
