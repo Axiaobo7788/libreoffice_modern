@@ -22,6 +22,8 @@ QVariantMap paragraphWithAddedTabStop(const QVariantMap &data,
                                       int positionHundredths);
 QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
                                              int requestedPercent);
+QVariantMap paragraphWithAbsoluteSpacing(const QVariantMap &data, int index,
+                                           int requestedHundredths);
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target);
 

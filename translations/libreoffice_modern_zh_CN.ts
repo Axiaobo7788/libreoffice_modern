@@ -2766,6 +2766,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmParagraphIndentDialog</name>
     <message>
+        <source>Line spacing in inches</source>
+        <translation>以英寸为单位的行距</translation>
+    </message>
+    <message>
         <source>Proportional line spacing percentage</source>
         <translation>比例行距百分比</translation>
     </message>
@@ -5185,6 +5189,14 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>lm::DocumentSession</name>
+    <message>
+        <source>Enter line spacing in one supported unit</source>
+        <translation>请输入使用一种受支持单位的行距</translation>
+    </message>
+    <message>
+        <source>The line spacing length is outside the supported range</source>
+        <translation>行距数值超出受支持的范围</translation>
+    </message>
     <message>
         <source>The selected range changed or cannot be verified</source>
         <translation>所选范围已经改变或无法核实</translation>

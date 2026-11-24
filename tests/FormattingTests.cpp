@@ -12284,6 +12284,104 @@ private slots:
     QCOMPARE(values.value("lineSpacingIndex").toInt(), 1);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
   }
+  void paragraphAbsoluteSpacingWorkflow_data() {
+    QTest::addColumn<int>("mode");
+    QTest::newRow("at-least") << 5;
+    QTest::newRow("fixed") << 7;
+  }
+
+  void paragraphAbsoluteSpacingWorkflow() {
+    QFETCH(int, mode);
+    open();
+    QSignalSpy prepared(session.get(), &lm::DocumentSession::paragraphIndentsPrepared);
+    QSignalSpy changed(session.get(), &lm::DocumentSession::paragraphIndentsUpdated);
+    QVariantMap data;
+    quint64 ticket = 0;
+    const auto prepare = [&] {
+      const auto before = prepared.size();
+      QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable(), 10000);
+      QVERIFY(session->requestParagraphIndents(session->documentEpoch(),
+                                               session->textContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), before + 1, 15000);
+      QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+      data = prepared.last()[3].toMap();
+      ticket = prepared.last()[2].toULongLong();
+      QVERIFY(ticket && !data.value("absoluteSpacing").toMap().isEmpty());
+    };
+    const auto apply = [&](int length, quint64 requestedTicket, int percent = 0) {
+      return session->updateParagraphIndentsAndSpacing(
+          data.value("beforeText").toDouble(), data.value("afterText").toDouble(),
+          data.value("firstLine").toDouble(), data.value("aboveParagraph").toDouble(),
+          data.value("belowParagraph").toDouble(), mode, data.value("alignmentIndex").toInt(),
+          data.value("hyphenateAutomatically").toBool(), data.value("breakEnabled").toBool(),
+          data.value("breakTypeIndex").toInt(), data.value("breakPositionIndex").toInt(),
+          data.value("allowSplitParagraph").toBool(), data.value("keepWithNextParagraph").toBool(),
+          data.value("orphanControl").toBool(), data.value("widowControl").toBool(),
+          session->documentEpoch(), session->textContextGeneration(), requestedTicket,
+          percent, length);
+    };
+    const auto readback = [&](const QVariantMap &value, int expectedLength) {
+      QCOMPARE(value.value("lineSpacingIndex").toInt(), mode);
+      QCOMPARE(value.value("absoluteSpacing").toMap().value("hundredths").toInt(),
+               expectedLength);
+    };
+    const auto save = [&](int length) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_paragraph_indents.py"),
+                    QStringLiteral("--absolute"), owned, QString::number(mode),
+                    QString::number(length)});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    prepare();
+    QVERIFY(!apply(28, ticket + 1));
+    QVERIFY(!apply(28, ticket, 137));
+    QVERIFY(!apply(-2, ticket));
+    QVERIFY(!apply(data.value("absoluteSpacing").toMap().value("maximum").toInt() + 1,
+                   ticket));
+    if (mode == 7)
+      QVERIFY(!apply(0, ticket));
+    QVERIFY(changed.isEmpty() && !session->dirty());
+    QVERIFY(apply(28, ticket));
+    QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 15000);
+    QVERIFY2(changed.last()[4].toBool(), qPrintable(changed.last()[5].toString()));
+    readback(changed.last()[3].toMap(), 28);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    save(28);
+
+    prepare();
+    readback(data, 28);
+    QVERIFY(!apply(28, ticket));
+    QVERIFY(!session->dirty());
+    QVERIFY(apply(42, ticket));
+    QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 2, 15000);
+    QVERIFY2(changed.last()[4].toBool(), qPrintable(changed.last()[5].toString()));
+    readback(changed.last()[3].toMap(), 42);
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    prepare();
+    readback(data, 28);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    prepare();
+    readback(data, 42);
+    save(42);
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    prepare();
+    readback(data, 42);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+  }
   void paragraphTabStopWorkflow() {
     open();
     QSignalSpy prepared(session.get(),

@@ -27,6 +27,14 @@ LmDialog {
     readonly property var proportionalSpacing: data.proportionalSpacing || null
     readonly property bool editProportional: lineSpacing.currentIndex === 4 &&
         proportionalSpacing !== null
+    readonly property var absoluteSpacing: data.absoluteSpacing || null
+    readonly property bool editAbsolute: absoluteSpacing !== null &&
+        (lineSpacing.currentIndex === 5 || lineSpacing.currentIndex === 7)
+    readonly property bool absoluteInputValid: !editAbsolute ||
+        (absoluteEditor.acceptableInput && !absoluteEditor.inputMethodComposing &&
+         (lineSpacing.currentIndex !== 7 || absoluteValue > 0))
+    readonly property int absoluteValue: absoluteEditor.acceptableInput
+        ? absoluteLength.valueFromText(absoluteEditor.text, absoluteLength.locale) : -1
     readonly property var tabStops: data.tabStops || null
     readonly property bool tabEditPending: tabPosition.text.length > 0
     readonly property int tabPositionHundredths: tabPosition.acceptableInput
@@ -84,6 +92,11 @@ LmDialog {
             percentSpacing.to = values.proportionalSpacing.maximum
             percentSpacing.value = values.proportionalSpacing.percent
         }
+        if (values.absoluteSpacing) {
+            absoluteLength.from = values.absoluteSpacing.minimum
+            absoluteLength.to = values.absoluteSpacing.maximum
+            absoluteLength.value = values.absoluteSpacing.hundredths
+        }
         alignmentIndex = values.alignmentIndex
         hyphenateAutomatically = values.hyphenateAutomatically
         breakEnabled = values.breakEnabled
@@ -98,6 +111,9 @@ LmDialog {
         pageTabs.currentIndex = 0
     }
     function lineSpacingValuesChanged() {
+        if (editAbsolute)
+            return lineSpacing.currentIndex !== data.lineSpacingIndex ||
+                   absoluteValue !== absoluteSpacing.hundredths
         if (!editProportional)
             return lineSpacing.currentIndex !== data.lineSpacingIndex
         const preset = [100, 115, 150, 200].indexOf(percentSpacing.value)
@@ -149,7 +165,8 @@ LmDialog {
                     orphanControl,
                     widowControl,
                     requestEpoch, requestContextGeneration,
-                    preparationTicket, editProportional ? percentSpacing.value : 0)
+                    preparationTicket, editProportional ? percentSpacing.value : 0,
+                    editAbsolute ? absoluteValue : -1)
         if (!waiting) problem = session.paragraphIndentsError
     }
     onOpened: Qt.callLater(function() {
@@ -395,6 +412,7 @@ LmDialog {
                         text: modelData
                         enabled: index <= 3 ||
                                  (index === 4 && dialog.proportionalSpacing !== null) ||
+                                 ((index === 5 || index === 7) && dialog.absoluteSpacing !== null) ||
                                  index === dialog.data.lineSpacingIndex
                         highlighted: lineSpacing.highlightedIndex === index
                     }
@@ -404,6 +422,8 @@ LmDialog {
                             belowParagraph.forceActiveFocus(Qt.BacktabFocusReason)
                         else if (dialog.editProportional)
                             percentSpacing.forceActiveFocus(Qt.TabFocusReason)
+                        else if (dialog.editAbsolute)
+                            absoluteEditor.forceActiveFocus(Qt.TabFocusReason)
                         else
                             applyButton.forceActiveFocus(Qt.TabFocusReason)
                         event.accepted = true
@@ -414,8 +434,9 @@ LmDialog {
                     }
                 }
                 Label {
-                    visible: dialog.editProportional
-                    text: dialog.proportionalSpacing ? dialog.proportionalSpacing.label : ""
+                    visible: dialog.editProportional || dialog.editAbsolute
+                    text: dialog.editAbsolute ? dialog.absoluteSpacing.label
+                        : dialog.proportionalSpacing ? dialog.proportionalSpacing.label : ""
                 }
                 SpinBox {
                     id: percentSpacing
@@ -434,6 +455,51 @@ LmDialog {
                     valueFromText: function(text, locale) {
                         const parsed = Number.fromLocaleString(locale, text.replace("%", ""))
                         return isNaN(parsed) ? value : parsed
+                    }
+                }
+                RowLayout {
+                    visible: dialog.editAbsolute
+                    Layout.fillWidth: true
+                    SpinBox {
+                        id: absoluteLength
+                        objectName: "paragraphLineSpacingLength"
+                        Layout.fillWidth: true
+                        enabled: !dialog.waiting && dialog.preparationTicket > 0
+                        editable: true
+                        focusPolicy: Qt.StrongFocus
+                        Accessible.name: qsTr("Line spacing in inches")
+                        KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                        KeyNavigation.backtab: lineSpacing
+                        textFromValue: (value, locale) => Number(value / 100).toLocaleString(locale, "f", 2)
+                        valueFromText: (text, locale) => {
+                            const amount = Number.fromLocaleString(locale, text)
+                            return isFinite(amount) ? Math.round(amount * 100) : -1
+                        }
+                        validator: DoubleValidator {
+                            locale: absoluteLength.locale.name
+                            notation: DoubleValidator.StandardNotation
+                            decimals: 2
+                            bottom: absoluteLength.from / 100.0
+                            top: absoluteLength.to / 100.0
+                        }
+                        contentItem: TextInput {
+                            id: absoluteEditor
+                            text: absoluteLength.displayText
+                            font: absoluteLength.font
+                            validator: absoluteLength.validator
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                            horizontalAlignment: TextInput.AlignHCenter
+                            verticalAlignment: TextInput.AlignVCenter
+                            selectByMouse: true
+                            Accessible.name: qsTr("Line spacing in inches")
+                            KeyNavigation.tab: applyButton.enabled ? applyButton : cancelButton
+                            KeyNavigation.backtab: lineSpacing
+                        }
+                    }
+                    Text {
+                        text: "″"
+                        color: LmTheme.text
+                        Accessible.ignored: true
                     }
                 }
             }
@@ -772,6 +838,7 @@ LmDialog {
                 text: qsTr("OK")
                 enabled: !dialog.waiting && dialog.preparationTicket > 0 &&
                          (!dialog.editProportional || !percentSpacing.inputMethodComposing) &&
+                         dialog.absoluteInputValid &&
                          (dialog.tabEditPending
                             ? dialog.tabPositionValid && !dialog.valuesChanged()
                             : dialog.valuesChanged()) &&

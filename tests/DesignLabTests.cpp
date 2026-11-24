@@ -22732,6 +22732,51 @@ private slots:
                  .value("positions").toList(), QVariantList{100});
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
+
+    // Use the same original menu entry to edit the absolute height of the
+    // current paragraph, leaving its earlier tab stop intact.
+    QTRY_VERIFY_WITH_TIMEOUT(session->paragraphIndentsAvailable() &&
+                                 action->enabled, 10000);
+    openEntry(entry);
+    QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 5, 15000);
+    QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    QTRY_VERIFY(before->hasActiveFocus());
+    pressRenderedButton(lineSpacing);
+    QTRY_VERIFY(spacingPopup->property("opened").toBool());
+    for (int i = 0; i < 4 && lineSpacing->property("highlightedIndex").toInt() != 7; ++i)
+      QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE(lineSpacing->property("highlightedIndex").toInt(), 7);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!spacingPopup->property("visible").toBool());
+    auto *length=findItem("paragraphLineSpacingLength");
+    QVERIFY(length && length->isVisible() && length->isEnabled());
+    auto *lengthEditor=length->property("contentItem").value<QQuickItem *>();
+    QVERIFY(lengthEditor);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(lengthEditor->hasActiveFocus());
+    accessible=QAccessible::queryAccessibleInterface(lengthEditor);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Line spacing in inches"));
+    QVERIFY(!apply->isEnabled());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (const auto key : {Qt::Key_0, Qt::Key_Period, Qt::Key_2, Qt::Key_8})
+      QTest::keyClick(window, key);
+    QTRY_COMPARE(lengthEditor->property("text").toString(), QString("0.28"));
+    QTRY_VERIFY(apply->isEnabled());
+    capture("classic-paragraph-fixed-spacing");
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(apply->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 4, 15000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    const auto fixed = updated.last()[3].toMap();
+    QCOMPARE(fixed.value("lineSpacingIndex").toInt(), 7);
+    QCOMPARE(fixed.value("absoluteSpacing").toMap().value("hundredths").toInt(), 28);
+    QCOMPARE(fixed.value("tabStops").toMap().value("positions").toList(), QVariantList{100});
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     window->resize(1440, 900);
 
     session->open(QUrl::fromLocalFile(readonly), true);
@@ -22742,7 +22787,7 @@ private slots:
     accessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(accessible && accessible->state().disabled);
     QCOMPARE(accessible->text(QAccessible::Name), QString("Paragraph..."));
-    QCOMPARE(prepared.size(), 4);
+    QCOMPARE(prepared.size(), 5);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     capture("classic-paragraph-indents-readonly");
   }

@@ -154,6 +154,18 @@ QVariantMap paragraphTabStopData(const QJsonObject &dialog) {
 
 constexpr int ProportionalSpacingIndex = 4;
 constexpr int MaximumProportionalPercent = 300;
+constexpr int MinimumLineSpacingIndex = 5;
+constexpr int LeadingLineSpacingIndex = 6;
+constexpr int FixedLineSpacingIndex = 7;
+constexpr int MaximumLineSpacingHundredths = 10000;
+
+bool hasAbsoluteLineSpacing(int index) {
+  return index >= MinimumLineSpacingIndex && index <= FixedLineSpacingIndex;
+}
+
+QString lineSpacingLength(int hundredths) {
+  return QStringLiteral("%1\u2033").arg(hundredths / 100.0, 0, 'f', 2);
+}
 constexpr std::array<int, ProportionalSpacingIndex> PresetSpacingPercents{
     100, 115, 150, 200};
 
@@ -185,6 +197,45 @@ bool proportionalSpacingDataValid(const QVariantMap &data) {
       minimum.toInt() > 0 && maximum.toInt() <= MaximumProportionalPercent &&
       percent.toInt() >= minimum.toInt() && percent.toInt() <= maximum.toInt() &&
       safeText(data.value("label").toString());
+}
+
+QVariantMap absoluteSpacingData(const QJsonObject &dialog, int index) {
+  const auto field = findControl(dialog, "spinED_LINEDISTMETRIC");
+  const auto label = findControl(dialog, "labelFT_LINEDIST");
+  const auto minimum = field.value("min");
+  const auto maximum = field.value("max");
+  const auto value = field.value("value");
+  const auto caption = label.value("text").toString();
+  if (field.value("type") != "formattedfield" ||
+      field.value("enabled") != true ||
+      (field.value("visible") != false) != hasAbsoluteLineSpacing(index) ||
+      !minimum.isDouble() || !maximum.isDouble() || !value.isDouble() ||
+      !qIsFinite(minimum.toDouble()) || !qIsFinite(maximum.toDouble()) ||
+      !qIsFinite(value.toDouble()) || minimum.toDouble() < 0 ||
+      maximum.toDouble() * 100 > MaximumLineSpacingHundredths ||
+      value.toDouble() < minimum.toDouble() || value.toDouble() > maximum.toDouble() ||
+      label.value("type") != "fixedtext" || !safeText(caption))
+    return {};
+  const int hundredths = qRound(value.toDouble() * 100.0);
+  if (field.value("text") != lineSpacingLength(hundredths))
+    return {};
+  return {{"minimum", qRound(minimum.toDouble() * 100.0)},
+          {"maximum", qRound(maximum.toDouble() * 100.0)},
+          {"hundredths", hundredths}, {"label", caption}};
+}
+
+bool absoluteSpacingDataValid(const QVariantMap &data) {
+  const auto minimum = data.value("minimum");
+  const auto maximum = data.value("maximum");
+  const auto value = data.value("hundredths");
+  const auto label = data.value("label");
+  return data.size() == 4 && minimum.metaType().id() == QMetaType::Int &&
+      maximum.metaType().id() == QMetaType::Int &&
+      value.metaType().id() == QMetaType::Int &&
+      label.metaType().id() == QMetaType::QString &&
+      minimum.toInt() >= 0 && maximum.toInt() <= MaximumLineSpacingHundredths &&
+      value.toInt() >= minimum.toInt() && value.toInt() <= maximum.toInt() &&
+      safeText(label.toString());
 }
 
 bool paragraphTabStopDataValid(const QVariantMap &data) {
@@ -443,6 +494,9 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
     result.insert("tabStops", stops);
   if (const auto spacing = proportionalSpacingData(dialog); !spacing.isEmpty())
     result.insert("proportionalSpacing", spacing);
+  if (const auto spacing = absoluteSpacingData(dialog, lineSpacingIndex);
+      !spacing.isEmpty())
+    result.insert("absoluteSpacing", spacing);
   if (!paragraphIndentDataValid(result))
     return fail("LibreOffice returned invalid Paragraph indent values");
   if (error)
@@ -453,7 +507,9 @@ QVariantMap paragraphIndentDialogData(const QJsonObject &dialog,
 bool paragraphIndentDataValid(const QVariantMap &data) {
   const bool hasTabStops = data.contains("tabStops");
   const bool hasProportional = data.contains("proportionalSpacing");
-  if (data.size() != 40 + int(hasTabStops) + int(hasProportional) ||
+  const bool hasAbsolute = data.contains("absoluteSpacing");
+  if (data.size() != 40 + int(hasTabStops) + int(hasProportional) + int(hasAbsolute) ||
+      (hasAbsolute && !absoluteSpacingDataValid(data.value("absoluteSpacing").toMap())) ||
       (hasProportional && !proportionalSpacingDataValid(
           data.value("proportionalSpacing").toMap())) ||
       (hasTabStops &&
@@ -544,7 +600,10 @@ bool paragraphIndentValuesEqual(const QVariantMap &left,
       (compareTabStops && left.value("tabStops") != right.value("tabStops")) ||
       (left.value("lineSpacingIndex").toInt() == ProportionalSpacingIndex &&
        right.value("lineSpacingIndex").toInt() == ProportionalSpacingIndex &&
-       left.value("proportionalSpacing") != right.value("proportionalSpacing")))
+       left.value("proportionalSpacing") != right.value("proportionalSpacing")) ||
+      (hasAbsoluteLineSpacing(left.value("lineSpacingIndex").toInt()) &&
+       left.value("lineSpacingIndex") == right.value("lineSpacingIndex") &&
+       left.value("absoluteSpacing") != right.value("absoluteSpacing")))
     return false;
   for (const auto key : {"beforeText", "afterText", "firstLine",
                          "aboveParagraph", "belowParagraph"})
@@ -611,6 +670,24 @@ QVariantMap paragraphWithProportionalSpacing(const QVariantMap &data,
   return target;
 }
 
+QVariantMap paragraphWithAbsoluteSpacing(const QVariantMap &data, int index,
+                                           int requestedHundredths) {
+  if (!paragraphIndentDataValid(data) ||
+      (index != MinimumLineSpacingIndex && index != FixedLineSpacingIndex))
+    return {};
+  auto spacing = data.value("absoluteSpacing").toMap();
+  if (spacing.isEmpty() || requestedHundredths < spacing.value("minimum").toInt() ||
+      requestedHundredths > spacing.value("maximum").toInt() ||
+      (index == FixedLineSpacingIndex && requestedHundredths == 0))
+    return {};
+  spacing.insert("hundredths", requestedHundredths);
+  auto target = data;
+  target.insert("absoluteSpacing", spacing);
+  target.insert("lineSpacingIndex", index);
+  target.insert("lineSpacing", data.value("lineSpacings").toStringList().at(index));
+  return target;
+}
+
 QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target) {
   if (!paragraphIndentCataloguesEqual(expected, target))
@@ -651,6 +728,18 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
       return {};
     result.append(action("tabcontrol", "tabcontrol", "selecttab", "0"));
   }
+  const auto previousAbsolute = expected.value("absoluteSpacing").toMap();
+  const auto requestedAbsolute = target.value("absoluteSpacing").toMap();
+  const bool absoluteChanged = hasAbsoluteLineSpacing(spacingIndex) &&
+      (spacingModeChanged || previousAbsolute != requestedAbsolute);
+  if (absoluteChanged) {
+    const auto request = paragraphWithAbsoluteSpacing(
+        expected, spacingIndex, requestedAbsolute.value("hundredths", -1).toInt());
+    if (request.isEmpty() ||
+        request.value("absoluteSpacing").toMap() != requestedAbsolute)
+      return {};
+    result.append(action("tabcontrol", "tabcontrol", "selecttab", "0"));
+  }
   const auto appendField = [&](const char *id, const char *key) {
     if (qAbs(expected.value(QString::fromLatin1(key)).toDouble() -
              target.value(QString::fromLatin1(key)).toDouble()) <= 0.005)
@@ -665,7 +754,8 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   appendField("spinED_TOPDIST", "aboveParagraph");
   appendField("spinED_BOTTOMDIST", "belowParagraph");
   if (spacingModeChanged) {
-    if (spacingIndex < 0 || spacingIndex > ProportionalSpacingIndex)
+    if (spacingIndex < 0 || spacingIndex > FixedLineSpacingIndex ||
+        spacingIndex == LeadingLineSpacingIndex)
       return {};
     result.append(action("comboLB_LINEDIST", "combobox", "selected",
                          QStringLiteral("%1;%2")
@@ -675,6 +765,10 @@ QList<QByteArray> paragraphIndentDialogActions(const QVariantMap &expected,
   if (percentageChanged) {
     result.append(action("spinED_LINEDISTPERCENT", "spinfield", "change",
                          QString::number(requestedSpacing.value("percent").toInt()) + '%'));
+  }
+  if (absoluteChanged) {
+    result.append(action("spinED_LINEDISTMETRIC", "spinfield", "change",
+                         lineSpacingLength(requestedAbsolute.value("hundredths").toInt())));
   }
   if (expected.value("alignmentIndex") != target.value("alignmentIndex")) {
     static const QStringList alignmentIds{

@@ -1386,7 +1386,8 @@ public:
       int breakTypeIndex, int breakPositionIndex, bool allowSplitParagraph,
       bool keepWithNextParagraph, bool orphanControl, bool widowControl,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
-      quint64 expectedPreparationTicket, int lineSpacingPercentage = 0);
+      quint64 expectedPreparationTicket, int lineSpacingPercentage = 0,
+      int lineSpacingHundredths = -1);
   Q_INVOKABLE bool addParagraphTabStop(
       int positionHundredths, quint64 expectedEpoch,
       quint64 expectedContextGeneration, quint64 expectedPreparationTicket);

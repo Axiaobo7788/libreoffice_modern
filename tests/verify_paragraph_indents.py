@@ -41,7 +41,39 @@ def verify_proportional(document: str, percent: int) -> None:
     ], facts
 
 
+def verify_absolute(document: str, mode: int, hundredths: int) -> None:
+    """Check native ODF distinguishes minimum and fixed height on Alpha only."""
+    mode_keys = {
+        5: f"{{{NS['style']}}}line-height-at-least",
+        7: f"{{{NS['fo']}}}line-height",
+    }
+    assert mode in mode_keys and hundredths >= 0
+    with zipfile.ZipFile(document) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    styles = {
+        style.get(f"{{{NS['style']}}}name"): style.find("style:paragraph-properties", NS)
+        for style in root.findall("./office:automatic-styles/style:style", NS)
+        if style.get(f"{{{NS['style']}}}family") == "paragraph"
+    }
+    facts = []
+    for paragraph in root.findall(".//office:text/text:p", NS):
+        style = styles.get(paragraph.get(f"{{{NS['text']}}}style-name"))
+        matching = {key: style.attrib[key] for key in mode_keys.values()
+                    if style is not None and key in style.attrib}
+        facts.append(("".join(paragraph.itertext()), matching))
+    assert [text for text, _ in facts] == [
+        "Alpha formatting sample.", "Beta formatting sample.",
+    ], facts
+    assert not facts[1][1], facts
+    assert set(facts[0][1]) == {mode_keys[mode]}, facts
+    assert math.isclose(inches(facts[0][1][mode_keys[mode]]),
+                        hundredths / 100, abs_tol=0.0007), facts
+
+
 def main() -> None:
+    if len(sys.argv) == 5 and sys.argv[1] == "--absolute":
+        verify_absolute(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "--proportional":
         verify_proportional(sys.argv[2], int(sys.argv[3]))
         return

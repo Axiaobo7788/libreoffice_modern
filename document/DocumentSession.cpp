@@ -10231,7 +10231,8 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
     int breakTypeIndex, int breakPositionIndex, bool allowSplitParagraph,
     bool keepWithNextParagraph, bool orphanControl, bool widowControl,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
-    quint64 expectedPreparationTicket, int lineSpacingPercentage) {
+    quint64 expectedPreparationTicket, int lineSpacingPercentage,
+    int lineSpacingHundredths) {
   const auto reject = [&](const QString &reason) {
     m_paragraphIndentState->error = m_error = reason;
     emit changed();
@@ -10249,7 +10250,15 @@ bool DocumentSession::updateParagraphIndentsAndSpacing(
     return reject(tr(
         "Paragraph indents requires the current prepared writable text context"));
   QVariantMap target = state->preparedData;
-  if (lineSpacingPercentage != 0) {
+  if (lineSpacingHundredths < -1 ||
+      (lineSpacingPercentage != 0 && lineSpacingHundredths >= 0))
+    return reject(tr("Enter line spacing in one supported unit"));
+  if (lineSpacingHundredths >= 0) {
+    target = paragraphWithAbsoluteSpacing(target, lineSpacingIndex,
+                                          lineSpacingHundredths);
+    if (target.isEmpty())
+      return reject(tr("The line spacing length is outside the supported range"));
+  } else if (lineSpacingPercentage != 0) {
     if (lineSpacingIndex != 4)
       return reject(tr("Select proportional line spacing to enter a percentage"));
     target = paragraphWithProportionalSpacing(target, lineSpacingPercentage);
