@@ -4136,6 +4136,19 @@ system locale，在 English application locale 中仍可见中文“保存/取�
 P2 mixed-locale 边界，不扩展本保存安全 Feature。文件安全与 copy workflow
 bounded machine milestone 已达到 v1 出口；完整 Writer/Classic 继续 **PARTIAL**。
 
+#### Save a Copy DOCX 增量（2026-11-24）
+
+Qt source `9f2fdf50f67745c301e2cbc551bbd30337b43922` 通过同一文件选择器写出普通 DOCX 副本。ODT 和 DOCX 各以已打开文件类型
+作为默认，最终采用用户确认的格式和同后缀目标。[固定版保存副本及过滤器选择](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/doc/guisaveas.cxx#L960-L987)
+和 [Office Open XML Text](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/filter/source/config/fragments/filters/OOXML_Text.xcu)
+确定 Word 2010–365 身份。固定版 Save a Copy 走普通副本保存，原 Save As 仍有独立格式确认。
+私有实窗发现英文全称在 Qt 默认选择器里截掉扩展名，因此显示 `Word 2010–365 (*.docx)`。
+取消无输出，独立 OOXML 核对未保存内容；后续 Ctrl+S 只写回原 ODT。只读、错误后缀、硬链接、超时与 helper
+重启仍有专项。加密、签名、完整历史格式兼容与平台选择器视觉保持 PARTIAL。
+首轮四个注册套件保留运行时限、启动等待和 Start Panel 弹窗失败。
+同 SHA、同二进制和同超时配置的四套串行诊断完成，唯一剩余失败仍为既有 Save As 预选。
+证据 `.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
+
 ### Writer selection Sort — bounded first-key v1（2026-10-19）
 
 应用 source `f67f5065cf0559b02789016de014fe0d667e3ac3` 将官方 Writer 25.8.3.2

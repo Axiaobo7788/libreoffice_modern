@@ -32,7 +32,7 @@ flowchart TD
     TocManage["IN PROGRESS: default TOC insert + current update/edit-title/removal bounded v1 DONE / advanced index management PARTIAL"]
     Sections["IN PROGRESS: named ordinary section insert + exact-one rename/remove bounded v1 DONE / multi-target and advanced options PARTIAL"]
     SaveAs["DONE: ODT/DOCX Save As 普通 v1 机器工作流 / 高级 fidelity 未验收"]
-    SaveCopy["DONE: ODT Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
+    SaveCopy["DONE: ODT/DOCX Save a Copy non-owning v1 / 高级格式与原子性 PARTIAL"]
     Pdf["DONE: 默认 PDF、All/Pages、JPEG/无损 / 完整 Options PARTIAL / 选择器文件名及初始焦点 BLOCKED"]
     Image["IN PROGRESS: 嵌入与选中图片替换 PNG/JPEG + Frame 锚点/环绕 + drag resize + 图片菜单首击与有界 Copy/Cut/Paste 已验证 / 完整图片管理 PARTIAL"]
     Table["DONE: basic Table + Heading/Don't split bounded v1 有界机器出口 / 完整Table未验收"]
@@ -257,6 +257,8 @@ Classic Table Properties 已接通 `1cd61bd` 的居中双列列宽和 `64789df` 
 Classic File > Properties 在 `766b3fa` 接通标题与主题。四字段通过固定版 Description 对话框的一次确认、重新读取和保存到 ODT。生产走查覆盖取消、键盘流程与焦点，readonly 保持查看。完整源对话框与其他页签仍 PARTIAL。
 
 Classic Export as PDF 在 `b3791ec` 按固定版 Images 顺序加入 JPEG／无损。隔离生产窗口导出后由独立 PDF 解码器核对原图 RGB，测试同时覆盖物理单页、只读与未保存源。Quality、重采样、高级选项仍 PARTIAL，Selection 有单独的原生 dirty 阻塞。
+
+Classic Save a Copy 在 `9f2fdf5` 增加普通 DOCX。独立 OOXML、生产取消与实际保存覆盖文件类型、当前未保存编辑、只读、保护原件及后续 Save。高级格式兼容性和平台选择器视觉仍 PARTIAL。
 
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
