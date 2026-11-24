@@ -12,31 +12,46 @@ ColumnLayout {
     readonly property bool available: snapshot !== null
     readonly property int automaticAlignment: 0
     readonly property int centeredAlignment: 1
+    readonly property int leftAlignment: 2
+    readonly property int rightAlignment: 3
     readonly property int alignment: centerOption.checked ? centeredAlignment
-                                                           : automaticAlignment
+        : leftOption.checked ? leftAlignment : rightOption.checked ? rightAlignment
+        : automaticAlignment
+    readonly property bool fixedAlignmentAvailable: available && !!snapshot.columns
+    readonly property bool widthEditable: available && centerOption.checked &&
+        (snapshot.alignment === automaticAlignment || snapshot.alignment === centeredAlignment)
+
     // Reformatting on every keystroke overwrites the partially typed decimal.
-    readonly property int widthHundredths: centerOption.checked && widthEditor.acceptableInput
-        ? tableWidth.valueFromText(widthEditor.text, tableWidth.locale) : 0
+    readonly property int widthHundredths: alignment === automaticAlignment || !available ? 0
+        : widthEditable ? (widthEditor.acceptableInput
+            ? tableWidth.valueFromText(widthEditor.text, tableWidth.locale) : 0)
+        : snapshot.widthHundredths
     readonly property bool edited: available &&
         (alignment === automaticAlignment || widthHundredths > 0) &&
         (alignment !== snapshot.alignment ||
-         (alignment === centeredAlignment && widthHundredths !== snapshot.widthHundredths))
+         (widthEditable && widthHundredths !== snapshot.widthHundredths))
+
+    function restoreNativeWidth() {
+        if (available)
+            tableWidth.value = snapshot.widthHundredths
+    }
 
     function showPreparedValues() {
         if (!available)
             return
         automaticOption.checked = snapshot.alignment === automaticAlignment
         centerOption.checked = snapshot.alignment === centeredAlignment
-        tableWidth.value = snapshot.widthHundredths
+        leftOption.checked = snapshot.alignment === leftAlignment
+        rightOption.checked = snapshot.alignment === rightAlignment
+        restoreNativeWidth()
     }
 
     function focusInitialControl() {
         if (!available || pending)
             return
-        if (centerOption.checked)
-            centerOption.forceActiveFocus(Qt.TabFocusReason)
-        else
-            automaticOption.forceActiveFocus(Qt.TabFocusReason)
+        const current = centerOption.checked ? centerOption : leftOption.checked ? leftOption
+            : rightOption.checked ? rightOption : automaticOption
+        current.forceActiveFocus(Qt.TabFocusReason)
     }
 
     GridLayout {
@@ -78,7 +93,7 @@ ColumnLayout {
                     id: tableWidth
                     objectName: "tableLayoutWidth"
                     Layout.fillWidth: true
-                    enabled: page.available && !page.pending && centerOption.checked
+                    enabled: !page.pending && page.widthEditable
                     editable: true
                     from: page.available ? page.snapshot.minimumWidth : 0
                     to: page.available ? page.snapshot.maximumWidth : 0
@@ -136,18 +151,28 @@ ColumnLayout {
                     text: qsTranslate("LibreOfficeClassicTableProperties", "Automatic")
                     ButtonGroup.group: alignments
                 }
-                Repeater {
-                    model: [
-                        qsTranslate("LibreOfficeClassicTableProperties", "Left"),
-                        qsTranslate("LibreOfficeClassicTableProperties", "From left"),
-                        qsTranslate("LibreOfficeClassicTableProperties", "Right")
-                    ]
-                    RadioButton {
-                        required property string modelData
-                        enabled: false
-                        text: modelData
-                        ButtonGroup.group: alignments
-                    }
+                RadioButton {
+                    id: leftOption
+                    objectName: "tableLayoutLeft"
+                    enabled: page.fixedAlignmentAvailable
+                    text: qsTranslate("LibreOfficeClassicTableProperties", "Left")
+                    Accessible.name: text
+                    ButtonGroup.group: alignments
+                    onClicked: page.restoreNativeWidth()
+                }
+                RadioButton {
+                    enabled: false
+                    text: qsTranslate("LibreOfficeClassicTableProperties", "From left")
+                    ButtonGroup.group: alignments
+                }
+                RadioButton {
+                    id: rightOption
+                    objectName: "tableLayoutRight"
+                    enabled: page.fixedAlignmentAvailable
+                    text: qsTranslate("LibreOfficeClassicTableProperties", "Right")
+                    Accessible.name: text
+                    ButtonGroup.group: alignments
+                    onClicked: page.restoreNativeWidth()
                 }
                 RadioButton {
                     id: centerOption

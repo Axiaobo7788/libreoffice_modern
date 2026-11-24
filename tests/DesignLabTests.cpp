@@ -9411,6 +9411,8 @@ private slots:
     QVERIFY(name->property("readOnly").toBool() && !name->property("text").toString().isEmpty());
     QVERIFY(automatic->property("checked").toBool());
     QVERIFY(!width->isEnabled() && !apply->isEnabled());
+    QVERIFY(findItem("tableLayoutLeft") && !findItem("tableLayoutLeft")->isEnabled());
+    QVERIFY(findItem("tableLayoutRight") && !findItem("tableLayoutRight")->isEnabled());
     pressRenderedButton(center);
     QTRY_VERIFY(center->property("checked").toBool() && width->isEnabled());
     auto *editor = width->property("contentItem").value<QQuickItem *>();
@@ -9472,6 +9474,37 @@ private slots:
              (QVariantList{175, 275}));
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     capture("classic-table-column-width-applied");
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableLayoutAvailable(), 10000);
+    QTRY_VERIFY((entry = findItem("tool-writer.tableProperties")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 15000);
+    auto *left = findItem("tableLayoutLeft");
+    auto *right = findItem("tableLayoutRight");
+    QVERIFY(left && right && left->isEnabled() && right->isEnabled());
+    auto *leftAccessible = QAccessible::queryAccessibleInterface(left);
+    QVERIFY(leftAccessible && leftAccessible->text(QAccessible::Name) == QString("Left"));
+    pressRenderedButton(left);
+    QTRY_VERIFY(left->property("checked").toBool());
+    QVERIFY(!width->isEnabled() && apply->isEnabled());
+    capture("classic-table-left-draft");
+    apply->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 3, 20000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("alignment").toInt(), 2);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableLayoutAvailable(), 10000);
+    QTRY_VERIFY((entry = findItem("tool-writer.tableProperties")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 15000);
+    QTRY_VERIFY(left->property("checked").toBool());
+    QVERIFY(!apply->isEnabled());
+    capture("classic-table-left-native-readback");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
   }
 
   void classicTableBordersWorkflow_data() {

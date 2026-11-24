@@ -12,7 +12,9 @@ ColumnLayout {
     required property Item applyButton
     required property Item cancelButton
     required property Item currentTab
-    readonly property var columns: snapshot && snapshot.columns ? snapshot.columns : null
+    readonly property int centeredAlignment: 1
+    readonly property var columns: snapshot && snapshot.alignment === centeredAlignment && snapshot.columns
+        ? snapshot.columns : null
     readonly property bool available: columns !== null
     property int editedColumn: -1
     property int requestedWidth: 0

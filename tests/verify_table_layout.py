@@ -55,6 +55,14 @@ def table_columns(path):
 
 
 def main():
+    if len(sys.argv) == 7 and sys.argv[1] == "--alignments":
+        center, left, right, undo, redo = map(table_columns, sys.argv[2:])
+        assert center[1:3] == ("center", "4.5in"), center
+        assert center[4] == ["1.75in", "2.75in"], center
+        assert left == (center[0], "left", *center[2:]), left
+        assert right == (center[0], "right", *center[2:]), right
+        assert undo == left and redo == right, (undo, redo)
+        return
     if len(sys.argv) == 6 and sys.argv[1] == "--columns":
         before, after, undone, redone = map(table_columns, sys.argv[2:])
         assert before[1:3] == ("center", "4.5in"), before

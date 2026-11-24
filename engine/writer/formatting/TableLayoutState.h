@@ -11,7 +11,7 @@
 
 namespace lm {
 
-enum class TableHorizontalAlignment { Automatic, Center };
+enum class TableHorizontalAlignment { Automatic, Center, Left, Right };
 
 struct TableColumnWidths {
   std::array<int, 2> values;

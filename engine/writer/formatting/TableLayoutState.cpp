@@ -7,6 +7,12 @@
 namespace lm {
 namespace {
 
+constexpr std::array alignmentControls{"full", "center", "left", "right"};
+
+bool knownAlignment(int alignment) {
+  return alignment >= 0 && alignment < int(alignmentControls.size());
+}
+
 QJsonObject tableControl(const QJsonValue &value, const QString &id) {
   if (value.isObject()) {
     const auto object = value.toObject();
@@ -144,14 +150,12 @@ TableLayoutSnapshot::fromPayload(const QVariantMap &map) {
   const int width = map.value("widthHundredths").toInt();
   const int minimum = map.value("minimumWidth").toInt();
   const int maximum = map.value("maximumWidth").toInt();
-  if (!validTableName(name) ||
-      (mode != static_cast<int>(TableHorizontalAlignment::Automatic) &&
-       mode != static_cast<int>(TableHorizontalAlignment::Center)) ||
+  if (!validTableName(name) || !knownAlignment(mode) ||
       minimum <= 0 || maximum > 10000 || width < minimum || width > maximum)
     return std::nullopt;
   std::optional<TableColumnWidths> columns;
   if (map.contains("columns")) {
-    if (mode != static_cast<int>(TableHorizontalAlignment::Center))
+    if (mode == static_cast<int>(TableHorizontalAlignment::Automatic))
       return std::nullopt;
     const auto columnData = map.value("columns");
     const auto data = columnData.toMap();
@@ -183,8 +187,11 @@ TableLayoutSnapshot::fromPayload(const QVariantMap &map) {
       return std::nullopt;
     columns = values;
   }
-  return TableLayoutSnapshot{name, static_cast<TableHorizontalAlignment>(mode),
-                             width, minimum, maximum, columns};
+  const auto alignment = static_cast<TableHorizontalAlignment>(mode);
+  if (!columns && (alignment == TableHorizontalAlignment::Left ||
+                   alignment == TableHorizontalAlignment::Right))
+    return std::nullopt;
+  return TableLayoutSnapshot{name, alignment, width, minimum, maximum, columns};
 }
 
 std::optional<TableLayoutSnapshot>
@@ -202,17 +209,24 @@ tableLayoutSnapshot(const QJsonObject &dialog) {
   const auto page = tableControl(dialog, "FormatTablePage");
   const auto name = tableControl(page, "name");
   const auto tableName = name.value("text").toString();
-  const auto automatic = tableControl(page, "full");
-  const auto center = tableControl(page, "center");
+  std::optional<TableHorizontalAlignment> alignment;
+  for (int mode = 0; mode < int(alignmentControls.size()); ++mode) {
+    const auto radio = tableControl(page, QString::fromLatin1(alignmentControls.at(mode)));
+    if (!supportedRadio(radio))
+      return std::nullopt;
+    if (radio.value("checked") == true) {
+      if (alignment)
+        return std::nullopt;
+      alignment = static_cast<TableHorizontalAlignment>(mode);
+    }
+  }
   const auto relative = tableControl(page, "relwidth");
   const auto width = tableControl(page, "widthmf");
   if (name.value("type") != "edit" || name.value("enabled") != true ||
-      !validTableName(tableName) ||
-      !supportedRadio(automatic) || !supportedRadio(center) ||
-      automatic.value("checked") == center.value("checked") ||
+      !validTableName(tableName) || !alignment ||
       relative.value("type") != "checkbox" || relative.value("checked") != false ||
       width.value("type") != "formattedfield" ||
-      width.value("enabled") != center.value("checked") ||
+      width.value("enabled") != (*alignment != TableHorizontalAlignment::Automatic) ||
       !width.value("min").isDouble() || !width.value("max").isDouble() ||
       !width.value("value").isDouble())
     return std::nullopt;
@@ -225,44 +239,62 @@ tableLayoutSnapshot(const QJsonObject &dialog) {
   const int hundredths = qRound(value * 100);
   if (width.value("text") != formattedWidth(hundredths))
     return std::nullopt;
+  const auto columns = *alignment == TableHorizontalAlignment::Automatic
+      ? std::nullopt : nativeTableColumns(dialog, hundredths);
+  if (!columns && (*alignment == TableHorizontalAlignment::Left ||
+                   *alignment == TableHorizontalAlignment::Right))
+    return std::nullopt;
   return TableLayoutSnapshot{
-      tableName,
-      center.value("checked").toBool() ? TableHorizontalAlignment::Center
-                                       : TableHorizontalAlignment::Automatic,
-      hundredths, qRound(low * 100), qRound(high * 100),
-      center.value("checked").toBool()
-          ? nativeTableColumns(dialog, hundredths) : std::nullopt};
+      tableName, *alignment, hundredths, qRound(low * 100), qRound(high * 100), columns};
 }
 
 QList<QByteArray> tableLayoutActions(const TableLayoutSnapshot &current,
                                      TableHorizontalAlignment alignment,
                                      int widthHundredths, int column) {
   if (column != -1) {
-    if (alignment != current.alignment || !current.columns ||
+    if (alignment != TableHorizontalAlignment::Center ||
+        alignment != current.alignment || !current.columns ||
         !current.columns->resized(column, widthHundredths))
       return {};
     return {action("tabcontrol", "tabcontrol", "selecttab", "2"),
             action(QStringLiteral("width%1").arg(column + 1), "spinfield",
                    "change", formattedWidth(widthHundredths))};
   }
+  const int mode = static_cast<int>(alignment);
+  if (!knownAlignment(mode))
+    return {};
   const auto selectTable = action("tabcontrol", "tabcontrol", "selecttab", "0");
+  const auto selectAlignment = action(QString::fromLatin1(alignmentControls.at(mode)),
+                                      "radiobutton", "change", "true");
   if (alignment == TableHorizontalAlignment::Automatic) {
     if (widthHundredths != 0 ||
         current.alignment == TableHorizontalAlignment::Automatic)
       return {};
-    return {selectTable, action("full", "radiobutton", "change", "true")};
+    return {selectTable, selectAlignment};
   }
-  if (alignment != TableHorizontalAlignment::Center ||
-      widthHundredths < current.minimumWidth ||
+  // Fixed-width alignments preserve the exact native width. Avoid writing its
+  // display-rounded value back while merely moving the table.
+  const bool supportsResize = alignment == TableHorizontalAlignment::Center &&
+      (current.alignment == TableHorizontalAlignment::Automatic ||
+       current.alignment == TableHorizontalAlignment::Center);
+  if (!supportsResize) {
+    if (!current.columns || current.alignment == alignment ||
+        widthHundredths != current.widthHundredths)
+      return {};
+    return {selectTable, selectAlignment};
+  }
+  if (widthHundredths < current.minimumWidth ||
       widthHundredths > current.maximumWidth ||
       (current.alignment == TableHorizontalAlignment::Center &&
        widthHundredths == current.widthHundredths))
     return {};
   QList<QByteArray> actions{selectTable};
   if (current.alignment != TableHorizontalAlignment::Center)
-    actions.append(action("center", "radiobutton", "change", "true"));
-  actions.append(action("widthmf", "spinfield", "change",
-                        formattedWidth(widthHundredths)));
+    actions.append(selectAlignment);
+  if (current.alignment == TableHorizontalAlignment::Automatic ||
+      widthHundredths != current.widthHundredths)
+    actions.append(action("widthmf", "spinfield", "change",
+                          formattedWidth(widthHundredths)));
   return actions;
 }
 
@@ -271,7 +303,8 @@ bool confirmsTableLayout(const TableLayoutSnapshot &before,
                          TableHorizontalAlignment alignment,
                          int widthHundredths, int column) {
   if (column != -1) {
-    if (before.alignment != alignment || !before.columns || !actual.columns)
+    if (alignment != TableHorizontalAlignment::Center ||
+        before.alignment != alignment || !before.columns || !actual.columns)
       return false;
     const auto requested = before.columns->resized(column, widthHundredths);
     return requested && *requested == actual.columns->values &&
@@ -280,9 +313,18 @@ bool confirmsTableLayout(const TableLayoutSnapshot &before,
         before.widthHundredths == actual.widthHundredths &&
         before.columns->remainingWidth == actual.columns->remainingWidth;
   }
-  return actual.tableName == before.tableName && actual.alignment == alignment &&
-      (alignment == TableHorizontalAlignment::Automatic
-           ? widthHundredths == 0 : actual.widthHundredths == widthHundredths);
+  if (actual.tableName != before.tableName || actual.alignment != alignment)
+    return false;
+  if (alignment == TableHorizontalAlignment::Automatic)
+    return widthHundredths == 0;
+  if (actual.widthHundredths != widthHundredths)
+    return false;
+  if (alignment == TableHorizontalAlignment::Center &&
+      (before.alignment == TableHorizontalAlignment::Center ||
+       before.alignment == TableHorizontalAlignment::Automatic))
+    return true;
+  return before.columns && actual.columns == before.columns &&
+      actual.widthHundredths == before.widthHundredths;
 }
 
 bool tableLayoutReplyValid(const QVariantMap &payload, bool update) {

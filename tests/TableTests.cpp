@@ -597,6 +597,8 @@ private slots:
     QVERIFY(!document.updateTableLayout(1, 0, epoch, generation, ticket));
     QVERIFY(!document.updateTableLayout(0, 0, epoch, generation, ticket));
     QVERIFY(!document.resizeTableColumn(0, 175, epoch, generation, ticket));
+    QVERIFY(!document.updateTableLayout(2, 450, epoch, generation, ticket));
+    QVERIFY(!document.updateTableLayout(3, 450, epoch, generation, ticket));
     QVERIFY(!document.dirty());
 
     QVERIFY(document.updateTableLayout(1, 450, epoch, generation, ticket));
@@ -666,6 +668,50 @@ private slots:
     QCOMPARE(layout.value("columns").toMap().value("widths").toList(),
              (QVariantList{175, 275}));
     QVERIFY(!document.dirty());
+    const auto left = prefix + " left.odt";
+    const auto right = prefix + " right.odt";
+    const auto alignmentUndo = prefix + " alignment undo.odt";
+    const auto alignmentRedo = prefix + " alignment redo.odt";
+    const auto changeAlignment = [&](int mode) {
+      const auto from = updated.size();
+      QVERIFY(document.updateTableLayout(mode, 450, document.documentEpoch(),
+                                         document.tableContextGeneration(), ticket));
+      QTRY_COMPARE_WITH_TIMEOUT(updated.size(), from + 1, 20000);
+      QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+      const auto result = updated.last()[3].toMap();
+      QCOMPARE(result.value("alignment").toInt(), mode);
+      QCOMPARE(result.value("widthHundredths").toInt(), 450);
+      QCOMPARE(result.value("columns").toMap().value("widths").toList(),
+               (QVariantList{175, 275}));
+      QVERIFY(document.dirty() && !document.dirtyStateUnknown());
+    };
+    QVERIFY(!document.updateTableLayout(2, 425, document.documentEpoch(),
+                                       document.tableContextGeneration(), ticket));
+    changeAlignment(2);
+    save(left);
+    read("left-aligned table with asymmetric widths");
+    QCOMPARE(layout.value("alignment").toInt(), 2);
+    changeAlignment(3);
+    save(right);
+    command(".uno:Undo");
+    save(alignmentUndo);
+    command(".uno:Redo");
+    save(alignmentRedo);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_layout.py"),
+                  "--alignments", redoColumns, left, right, alignmentUndo, alignmentRedo});
+    QVERIFY2(oracle.waitForFinished(10000) && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    document.open(QUrl::fromLocalFile(alignmentRedo), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready(), 20000);
+    command(".uno:JumpToNextTable");
+    read("reopened right-aligned table");
+    QCOMPARE(layout.value("alignment").toInt(), 3);
+    QVERIFY(!document.dirty());
+    document.open(QUrl::fromLocalFile(redoColumns), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready(), 20000);
+    command(".uno:JumpToNextTable");
+    read("centered table before the existing helper-recovery test");
 
 #ifdef Q_OS_UNIX
     const auto restart = prefix + " restart.odt";
