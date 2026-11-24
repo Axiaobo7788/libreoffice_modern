@@ -766,6 +766,9 @@ public:
                                     int observedPageCount) const;
   Q_INVOKABLE void exportPdfPages(const QUrl &url, const QString &range,
                                   int observedPageCount, quint64 expectedEpoch);
+  Q_INVOKABLE void exportPdfWithOptions(
+      const QUrl &url, const QString &range, int observedPageCount,
+      bool losslessImages, quint64 expectedEpoch);
   Q_INVOKABLE void exportEpub(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportHtml(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.
@@ -1761,7 +1764,7 @@ private:
   enum class PortableExportKind { None, Pdf, Epub, Html };
   void exportPortable(const QUrl &url, quint64 expectedEpoch,
                       PortableExportKind kind,
-                      std::optional<PdfPageSelection> pages = std::nullopt);
+                      PdfExportOptions options = {});
   bool paragraphIndentPreparationCurrent(quint64 epoch, quint64 generation,
                                          quint64 ticket) const;
   bool beginParagraphIndentUpdate(const QVariantMap &target,

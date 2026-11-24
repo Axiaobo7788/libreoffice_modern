@@ -965,7 +965,8 @@ LmApplicationWindow {
             saveCopyMode: copy === true, epubExportMode: epub === true,
             genericExportMode: genericExport === true, pdfOptionsMode: !!pdfOptions,
             pdfPageRange: pdfOptions ? pdfOptions.range : "",
-            pdfPageCount: pdfOptions ? pdfOptions.count : 0
+            pdfPageCount: pdfOptions ? pdfOptions.count : 0,
+            pdfLosslessImages: pdfOptions ? pdfOptions.losslessImages : false
         })
         if (!picker) return
         if (pdf) root.pdfExportDialog = picker
@@ -2506,7 +2507,7 @@ LmApplicationWindow {
     LmPdfExportOptionsDialog {
         id: pdfOptionsPopup
         session: documentSession
-        onTargetRequested: (range, count, epoch) => Qt.callLater(function() {
+        onTargetRequested: (range, count, losslessImages, epoch) => Qt.callLater(function() {
             if (!documentSession.ready || documentSession.documentEpoch !== epoch) {
                 root.restoreSaveAsFocus()
                 return
@@ -2514,7 +2515,7 @@ LmApplicationWindow {
             const target = documentSession.documentUrl.toString()
                 .replace(/\.(odt|docx)$/i, ".pdf")
             root.openFilePicker(target, "pdf", epoch, true, false, false,
-                                false, {range: range, count: count})
+                                false, {range: range, count: count, losslessImages: losslessImages})
         })
         onRestoreFocusRequested: root.restoreSaveAsFocus()
     }
@@ -4732,6 +4733,7 @@ LmApplicationWindow {
         property bool pdfOptionsMode: false
         property string pdfPageRange: ""
         property int pdfPageCount: 0
+        property bool pdfLosslessImages: false
         property bool epubExportMode: false
         property bool genericExportMode: false
         property bool saveCopyMode: false
@@ -4762,9 +4764,10 @@ LmApplicationWindow {
                 else root.protectionError = qsTr("The selected export format is not available.")
             }
             else if (pdfExportMode) {
-                if (pdfOptionsMode && pdfPageCount !== 0)
-                    documentSession.exportPdfPages(selectedFile, pdfPageRange,
-                                                   pdfPageCount, requestEpoch)
+                if (pdfOptionsMode)
+                    documentSession.exportPdfWithOptions(selectedFile, pdfPageRange,
+                                                         pdfPageCount, pdfLosslessImages,
+                                                         requestEpoch)
                 else
                     documentSession.exportPdf(selectedFile, requestEpoch)
             }

@@ -854,6 +854,21 @@
         <source>Cancel</source>
         <translation>取消</translation>
     </message>
+    <message>
+        <source>Images</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|label2, without mnemonic marker.</translatorcomment>
+        <translation>图像</translation>
+    </message>
+    <message>
+        <source>Lossless compression</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|losslesscompress, without mnemonic marker.</translatorcomment>
+        <translation>无损压缩</translation>
+    </message>
+    <message>
+        <source>JPEG compression</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|jpegcompress, without mnemonic marker.</translatorcomment>
+        <translation>JPEG 压缩</translation>
+    </message>
 </context>
 <context>
     <name>LmPasteSpecialDialog</name>

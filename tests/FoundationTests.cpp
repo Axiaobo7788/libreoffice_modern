@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1055,6 +1056,75 @@ private slots:
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
+  void pdfExportImageCompression() {
+    const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto source = work.filePath("PDF image export source.odt");
+    const auto readonly = work.filePath("PDF image export readonly.odt");
+    QVERIFY(QFile::copy(fixtures.filePath("PDF images.odt"), source));
+    QVERIFY(QFile::copy(fixtures.filePath("readonly PDF images.odt"), readonly));
+    const auto fileBytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = fileBytes(source);
+    const auto originalReadonly = fileBytes(readonly);
+    QVERIFY(!original.isEmpty() && !originalReadonly.isEmpty());
+    QImage expected(192, 128, QImage::Format_RGB32);
+    for (int y = 0; y < expected.height(); ++y)
+      for (int x = 0; x < expected.width(); ++x)
+        expected.setPixel(x, y, qRgb((x * 11 + y * 3) % 256,
+                                    (x * 5 + y * 17) % 256,
+                                    ((x / 4) ^ (y * 13)) % 256));
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.filePath("pdf-compression-profile");
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QTRY_COMPARE(owned.physicalPageCount(), 3);
+    owned.paste("Additional unsaved body text");
+    QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QTRY_VERIFY(commands.get("edit.undo")->enabled);
+    const bool redo = commands.get("edit.redo")->enabled;
+    QSignalSpy exported(&owned, &lm::DocumentSession::exportedPdf);
+    const auto epoch = owned.documentEpoch();
+    const auto exportImage = [&](const QString &name, bool lossless,
+                                 const QString &range, int observedCount) {
+      const auto target = work.filePath(name + ".pdf");
+      const auto requestCount = exported.size();
+      owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
+                                 observedCount, lossless, owned.documentEpoch());
+      QTRY_COMPARE_WITH_TIMEOUT(exported.size(), requestCount + 1, 12000);
+      QVERIFY(exported.last()[0].toBool());
+      QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
+      const auto prefix = work.filePath(name + "-decoded");
+      QProcess images;
+      images.start("pdfimages", {target, prefix});
+      QVERIFY(images.waitForFinished(10000));
+      QVERIFY2(images.exitStatus() == QProcess::NormalExit && images.exitCode() == 0,
+               images.readAllStandardError().constData());
+      const QImage decoded(prefix + "-000.ppm");
+      QCOMPARE(decoded.size(), expected.size());
+      QCOMPARE(decoded.convertToFormat(QImage::Format_RGB32) == expected, lossless);
+      QVERIFY(!QFileInfo::exists(prefix + "-001.ppm"));
+    };
+    exportImage("JPEG all pages", false, {}, 0);
+    exportImage("Lossless first page", true, "1", 3);
+    QCOMPARE(owned.documentEpoch(), epoch);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QVERIFY(commands.get("edit.undo")->enabled);
+    QCOMPARE(commands.get("edit.redo")->enabled, redo);
+    QCOMPARE(fileBytes(source), original);
+
+    owned.open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    exportImage("Lossless readonly", true, {}, 0);
+    QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(readonly));
+    QVERIFY(owned.readOnly() && !owned.dirty());
+    QCOMPARE(fileBytes(readonly), originalReadonly);
+  }
   void pdfExportPhysicalPages() {
     const auto directory = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto source = QUrl::fromLocalFile(directory.filePath("readonly pdf page range.odt"));
@@ -1613,7 +1683,7 @@ private slots:
     QVERIFY(exportedPdf.last()[2].toBool());
     QVERIFY(bytes(validPdf).startsWith("%PDF-"));
     const auto confirmedBytes = bytes(validPdf);
-    native.exportPdf(validPdf, epoch, 8, lm::PdfPageSelection{"1", 0});
+    native.exportPdf(validPdf, epoch, 8, {lm::PdfPageSelection{"1", 0}, std::nullopt});
     QTRY_COMPARE_WITH_TIMEOUT(exportedPdf.size(), pdfReceiptCount + 2, 10000);
     QVERIFY(!exportedPdf.last()[2].toBool());
     QCOMPARE(bytes(validPdf), confirmedBytes);

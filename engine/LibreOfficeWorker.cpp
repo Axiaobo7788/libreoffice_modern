@@ -12802,7 +12802,7 @@ void LibreOfficeWorker::save(const QString &path, quint64 request) {
 }
 void LibreOfficeWorker::exportPdf(
     const QString &path, quint64 epoch, quint64 request,
-    const std::optional<PdfPageSelection> &pages) {
+    const PdfExportOptions &options) {
   auto *document = m_document.get();
   if (!request || epoch != m_epoch || !document ||
       !safePortableExportTarget(path, m_documentPath, QStringLiteral("pdf"))) {
@@ -12810,8 +12810,8 @@ void LibreOfficeWorker::exportPdf(
     return;
   }
 
-  QByteArray options;
-  if (pages) {
+  QJsonObject filterOptions;
+  if (const auto &pages = options.pages; pages) {
     const int pageCount = document->pClass->getParts(document);
     const auto range = canonicalPdfPageRange(pages->range, pageCount);
     if (pageCount != pages->observedPageCount || range.isEmpty()) {
@@ -12821,16 +12821,18 @@ void LibreOfficeWorker::exportPdf(
     // In the pinned Writer filter, default PDF pagination omits automatically
     // inserted blank pages. Retain them so explicit ranges address the same
     // physical page numbers that Writer shows.
-    options = QJsonDocument(QJsonObject{
-        {"PageRange", QJsonObject{{"type", "string"}, {"value", range}}},
-        {"IsSkipEmptyPages", QJsonObject{{"type", "boolean"}, {"value", false}}}
-    }).toJson(QJsonDocument::Compact);
+    filterOptions.insert("PageRange", QJsonObject{{"type", "string"}, {"value", range}});
+    filterOptions.insert("IsSkipEmptyPages", QJsonObject{{"type", "boolean"}, {"value", false}});
   }
+  if (options.losslessImages.has_value())
+    filterOptions.insert("UseLosslessCompression",
+                         QJsonObject{{"type", "boolean"}, {"value", *options.losslessImages}});
+  const auto arguments = QJsonDocument(filterOptions).toJson(QJsonDocument::Compact);
   // Store a copy. TakeOwnership would move the editable document to a PDF
   // location and incorrectly reset Core's native modified state.
   const bool ok = document->pClass->saveAs(
       document, QUrl::fromLocalFile(path).toEncoded().constData(), "pdf",
-      pages ? options.constData() : nullptr);
+      filterOptions.isEmpty() ? nullptr : arguments.constData());
   emit exportedPdf(epoch, request, ok);
 }
 void LibreOfficeWorker::exportEpub(const QString &path, quint64 epoch,

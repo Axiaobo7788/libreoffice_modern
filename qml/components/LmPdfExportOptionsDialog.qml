@@ -18,7 +18,7 @@ LmDialog {
         session.physicalPageCount === observedPageCount
         && session.pdfPageRangeValid(pageRange.text, observedPageCount)
 
-    signal targetRequested(string pageRange, int pageCount, double epoch)
+    signal targetRequested(string pageRange, int pageCount, bool losslessImages, double epoch)
     signal restoreFocusRequested()
 
     title: qsTr("PDF Options")
@@ -31,6 +31,7 @@ LmDialog {
         observedPageCount = pageCount
         proceeding = false
         allPages.checked = true
+        jpegImages.checked = true
         pageRange.clear()
         open()
     }
@@ -47,7 +48,7 @@ LmDialog {
         if (proceeding && current)
             targetRequested(allPages.checked ? "" : pageRange.text,
                             allPages.checked ? 0 : observedPageCount,
-                            requestEpoch)
+                            losslessImages.checked, requestEpoch)
         else
             restoreFocusRequested()
         proceeding = false
@@ -120,6 +121,28 @@ LmDialog {
                 ? qsTr("The page count changed. Reopen PDF Options to choose pages.")
                 : qsTr("Use physical pages 1–%1. Separate pages with commas and ranges with hyphens.")
                   .arg(dialog.observedPageCount)
+        }
+        Label { text: qsTr("Images"); color: LmTheme.text }
+        ButtonGroup { id: compressionGroup }
+        RadioButton {
+            id: losslessImages
+            objectName: "pdfExportLosslessImages"
+            text: qsTr("Lossless compression")
+            Accessible.name: text
+            palette.windowText: LmTheme.text
+            ButtonGroup.group: compressionGroup
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+        }
+        RadioButton {
+            id: jpegImages
+            objectName: "pdfExportJpegImages"
+            text: qsTr("JPEG compression")
+            Accessible.name: text
+            palette.windowText: LmTheme.text
+            ButtonGroup.group: compressionGroup
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight

@@ -2180,16 +2180,18 @@ void LibreOfficeEngine::save(const QString &path, quint64 request) {
 }
 void LibreOfficeEngine::exportPdf(
     const QString &path, quint64 epoch, quint64 request,
-    const std::optional<PdfPageSelection> &pages) {
+    const PdfExportOptions &options) {
   if (epoch != m_epoch) {
     emit exportedPdf(epoch, request, false);
     return;
   }
   QVariantMap message{{"path", path}, {"request", QVariant::fromValue(request)}};
-  if (pages) {
+  if (const auto &pages = options.pages; pages) {
     message.insert("pageRange", pages->range);
     message.insert("observedPageCount", pages->observedPageCount);
   }
+  if (options.losslessImages.has_value())
+    message.insert("losslessImages", *options.losslessImages);
   send(Message::ExportPdf, message);
 }
 void LibreOfficeEngine::exportEpub(const QString &path, quint64 epoch,

@@ -1657,12 +1657,21 @@ int main(int argc, char **argv) {
                     e, data.value("intent").toULongLong());
                 break;
               case Message::ExportPdf: {
-                std::optional<lm::PdfPageSelection> pages;
+                lm::PdfExportOptions options;
+                const auto request = data.value("request").toULongLong();
+                if (data.contains("losslessImages")) {
+                  const auto lossless = data.value("losslessImages");
+                  if (lossless.typeId() != QMetaType::Bool) {
+                    send(Message::ExportedPdf, e, {{"request", request}, {"ok", false}});
+                    break;
+                  }
+                  options.losslessImages = lossless.toBool();
+                }
                 if (data.contains("pageRange") || data.contains("observedPageCount"))
-                  pages = lm::PdfPageSelection{data.value("pageRange").toString(),
+                  options.pages = lm::PdfPageSelection{data.value("pageRange").toString(),
                                                data.value("observedPageCount").toInt()};
                 worker->exportPdf(data.value("path").toString(), e,
-                                  data.value("request").toULongLong(), pages);
+                                  request, options);
                 break;
               }
               case Message::ExportEpub:

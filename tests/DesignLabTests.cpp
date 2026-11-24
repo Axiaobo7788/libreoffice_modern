@@ -17269,12 +17269,22 @@ private slots:
     auto *all = findItem("pdfExportAllPages");
     auto *pages = findItem("pdfExportSelectedPages");
     auto *range = findItem("pdfExportPageRange");
+    auto *lossless = findItem("pdfExportLosslessImages");
+    auto *jpeg = findItem("pdfExportJpegImages");
     auto *next = findItem("pdfExportOptionsAccept");
     auto *cancel = findItem("pdfExportOptionsCancel");
-    QVERIFY(all && pages && range && next && cancel);
+    QVERIFY(all && pages && range && lossless && jpeg && next && cancel);
     QTRY_VERIFY(all->hasActiveFocus() && all->property("checked").toBool());
     QVERIFY(!range->isEnabled() && next->isEnabled() && !picker());
     capture("classic-pdf-page-options-all");
+    QVERIFY(jpeg->property("checked").toBool() &&
+            !lossless->property("checked").toBool());
+    auto *losslessAccessible = QAccessible::queryAccessibleInterface(lossless);
+    QVERIFY(losslessAccessible);
+    QCOMPARE(losslessAccessible->text(QAccessible::Name), QString("Lossless compression"));
+    pressRenderedButton(lossless);
+    QTRY_VERIFY(lossless->property("checked").toBool());
+    capture("classic-pdf-options-lossless");
     pressRenderedButton(pages);
     QTRY_VERIFY(range->hasActiveFocus() && !next->isEnabled());
     const auto *accessible = QAccessible::queryAccessibleInterface(range);
@@ -17293,8 +17303,13 @@ private slots:
 
     QVERIFY(commands->trigger("file.exportPdfOptions"));
     QTRY_VERIFY(options->property("visible").toBool());
+    QVERIFY(jpeg->property("checked").toBool());
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(options->property("title").toString(), QString::fromUtf8("PDF 选项"));
+    QTRY_COMPARE(losslessAccessible->text(QAccessible::Name), QString::fromUtf8("无损压缩"));
+    lossless->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(lossless->property("checked").toBool());
     pressRenderedButton(pages);
     QTRY_VERIFY(range->hasActiveFocus());
     QCOMPARE(accessible->text(QAccessible::Name), QString::fromUtf8("页码范围"));
@@ -17304,6 +17319,7 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(picker() && picker()->property("visible").toBool());
     QCOMPARE(picker()->property("pdfPageRange").toString(), QString("3"));
+    QVERIFY(picker()->property("pdfLosslessImages").toBool());
     QQuickItem *filename = nullptr;
     QTRY_VERIFY((filename = visibleFileNameField()));
     const QString name = "Selected Writer page.pdf";

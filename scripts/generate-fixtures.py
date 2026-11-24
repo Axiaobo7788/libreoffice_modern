@@ -552,3 +552,29 @@ with ZipFile(args.output/'layout validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('content.xml', header + '<office:body><office:text>' + body + '</office:text></office:body></office:document-content>')
     z.writestr('Pictures/evidence.png', image)
     z.writestr('META-INF/manifest.xml', manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="Pictures/evidence.png" manifest:media-type="image/png"/></manifest:manifest>'))
+
+# Nonuniform RGB fixture for the PDF image-compression oracle.
+width, height = 192, 128
+pixels = b''.join(
+    b'\0' + bytes(component for x in range(width) for component in
+                   ((x * 11 + y * 3) % 256, (x * 5 + y * 17) % 256,
+                    ((x // 4) ^ (y * 13)) % 256))
+    for y in range(height)
+)
+pdf_image = (b'\x89PNG\r\n\x1a\n'
+             + png_chunk(b'IHDR', struct.pack('!IIBBBBB', width, height, 8, 2, 0, 0, 0))
+             + png_chunk(b'IDAT', zlib.compress(pixels)) + png_chunk(b'IEND', b''))
+for readonly in (False, True):
+    target = args.output / ('readonly PDF images.odt' if readonly else 'PDF images.odt')
+    with ZipFile(args.output/'layout validation.odt') as source, ZipFile(target, 'w', ZIP_DEFLATED) as out:
+        for item in source.infolist():
+            contents = source.read(item)
+            if item.filename == 'Pictures/evidence.png':
+                contents = pdf_image
+            elif item.filename == 'META-INF/manifest.xml' and readonly:
+                contents = contents.replace(b'</manifest:manifest>',
+                    b'<manifest:file-entry manifest:full-path="settings.xml" '
+                    b'manifest:media-type="text/xml"/></manifest:manifest>')
+            out.writestr(item, contents)
+        if readonly:
+            out.writestr('settings.xml', settings)

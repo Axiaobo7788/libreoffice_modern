@@ -4,11 +4,18 @@
 #include <QStringList>
 #include <QStringView>
 
+#include <optional>
+
 namespace lm {
 
 struct PdfPageSelection {
   QString range;
   int observedPageCount;
+};
+
+struct PdfExportOptions {
+  std::optional<PdfPageSelection> pages;
+  std::optional<bool> losslessImages;
 };
 
 inline QString canonicalPdfPageRange(QStringView input, int pageCount) {
