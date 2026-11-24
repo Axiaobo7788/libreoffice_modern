@@ -855,6 +855,16 @@
         <translation>取消</translation>
     </message>
     <message>
+        <source>Quality:</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|label6, without mnemonic marker.</translatorcomment>
+        <translation>质量:</translation>
+    </message>
+    <message>
+        <source>Enter the quality level for JPEG compression.</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|extended_tip|quality.</translatorcomment>
+        <translation>输入 JPEG 压缩的质量等级。</translation>
+    </message>
+    <message>
         <source>Images</source>
         <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|label2, without mnemonic marker.</translatorcomment>
         <translation>图像</translation>
@@ -5265,6 +5275,10 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>The page count changed; choose PDF pages again</source>
         <translation>页数已变化，请重新选择要导出的 PDF 页面</translation>
+    </message>
+    <message>
+        <source>JPEG quality must be from 1 to 100 and applies only to JPEG compression.</source>
+        <translation>JPEG 质量须在 1 至 100 之间，并且只适用于 JPEG 压缩。</translation>
     </message>
     <message>
         <source>Choose a valid PDF page range</source>

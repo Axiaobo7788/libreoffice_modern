@@ -16,6 +16,12 @@ struct PdfPageSelection {
 struct PdfExportOptions {
   std::optional<PdfPageSelection> pages;
   std::optional<bool> losslessImages;
+  std::optional<int> jpegQuality;
+
+  bool validImageCompression() const {
+    return !jpegQuality || (losslessImages == false && *jpegQuality >= 1 &&
+                            *jpegQuality <= 100);
+  }
 };
 
 inline QString canonicalPdfPageRange(QStringView input, int pageCount) {

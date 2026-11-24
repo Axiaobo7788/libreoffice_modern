@@ -2193,6 +2193,8 @@ void LibreOfficeEngine::exportPdf(
   }
   if (options.losslessImages.has_value())
     message.insert("losslessImages", *options.losslessImages);
+  if (options.jpegQuality)
+    message.insert("jpegQuality", *options.jpegQuality);
   send(Message::ExportPdf, message);
 }
 void LibreOfficeEngine::exportEpub(const QString &path, quint64 epoch,

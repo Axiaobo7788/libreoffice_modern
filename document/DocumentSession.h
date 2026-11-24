@@ -771,6 +771,9 @@ public:
   Q_INVOKABLE void exportPdfWithOptions(
       const QUrl &url, const QString &range, int observedPageCount,
       bool losslessImages, quint64 expectedEpoch);
+  Q_INVOKABLE void exportPdfWithOptions(
+      const QUrl &url, const QString &range, int observedPageCount,
+      bool losslessImages, int jpegQuality, quint64 expectedEpoch);
   Q_INVOKABLE void exportEpub(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE void exportHtml(const QUrl &url, quint64 expectedEpoch);
   // true means queued edit intent; actual mutation is observed in native callbacks.

@@ -1667,6 +1667,14 @@ int main(int argc, char **argv) {
                   }
                   options.losslessImages = lossless.toBool();
                 }
+                if (data.contains("jpegQuality")) {
+                  const auto quality = data.value("jpegQuality");
+                  if (quality.typeId() != QMetaType::Int) {
+                    send(Message::ExportedPdf, e, {{"request", request}, {"ok", false}});
+                    break;
+                  }
+                  options.jpegQuality = quality.toInt();
+                }
                 if (data.contains("pageRange") || data.contains("observedPageCount"))
                   options.pages = lm::PdfPageSelection{data.value("pageRange").toString(),
                                                data.value("observedPageCount").toInt()};

@@ -17271,19 +17271,54 @@ private slots:
     auto *range = findItem("pdfExportPageRange");
     auto *lossless = findItem("pdfExportLosslessImages");
     auto *jpeg = findItem("pdfExportJpegImages");
+    auto *quality = findItem("pdfExportJpegQuality");
     auto *next = findItem("pdfExportOptionsAccept");
     auto *cancel = findItem("pdfExportOptionsCancel");
-    QVERIFY(all && pages && range && lossless && jpeg && next && cancel);
+    QVERIFY(all && pages && range && lossless && jpeg && quality && next && cancel);
     QTRY_VERIFY(all->hasActiveFocus() && all->property("checked").toBool());
     QVERIFY(!range->isEnabled() && next->isEnabled() && !picker());
     capture("classic-pdf-page-options-all");
     QVERIFY(jpeg->property("checked").toBool() &&
             !lossless->property("checked").toBool());
+    QVERIFY(quality->isEnabled());
+    QCOMPARE(quality->property("value").toInt(), 90);
+    auto *qualityAccessible = QAccessible::queryAccessibleInterface(quality);
+    QVERIFY(qualityAccessible);
+    QCOMPARE(qualityAccessible->text(QAccessible::Name), QString("Quality:"));
+    auto *qualityEditor = quality->property("contentItem").value<QQuickItem *>();
+    QVERIFY(qualityEditor);
+    QVERIFY(quality->setProperty("value", 100));
+    QTRY_VERIFY(qualityEditor->property("contentWidth").toReal() <=
+                qualityEditor->width() -
+                    qualityEditor->property("leftPadding").toReal() -
+                    qualityEditor->property("rightPadding").toReal());
+    qualityEditor->forceActiveFocus(Qt::TabFocusReason);
+    QTRY_VERIFY(qualityEditor->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Backspace);
+    QTRY_VERIFY(!next->isEnabled());
+    QTest::keyClick(window, Qt::Key_4);
+    QTest::keyClick(window, Qt::Key_2);
+    QTRY_COMPARE(quality->property("value").toInt(), 42);
+    QVERIFY(next->isEnabled());
+    capture("classic-pdf-jpeg-quality");
+    pressRenderedButton(next);
+    QTRY_VERIFY(picker() && picker()->property("visible").toBool());
+    QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 42);
+    QVERIFY(!picker()->property("pdfLosslessImages").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!picker() || !picker()->property("visible").toBool());
+    QVERIFY(exported.isEmpty());
+
+    QVERIFY(commands->trigger("file.exportPdfOptions"));
+    QTRY_VERIFY(options->property("visible").toBool());
+    QCOMPARE(quality->property("value").toInt(), 90);
     auto *losslessAccessible = QAccessible::queryAccessibleInterface(lossless);
     QVERIFY(losslessAccessible);
     QCOMPARE(losslessAccessible->text(QAccessible::Name), QString("Lossless compression"));
     pressRenderedButton(lossless);
     QTRY_VERIFY(lossless->property("checked").toBool());
+    QVERIFY(!quality->isEnabled());
     capture("classic-pdf-options-lossless");
     pressRenderedButton(pages);
     QTRY_VERIFY(range->hasActiveFocus() && !next->isEnabled());
@@ -17307,6 +17342,7 @@ private slots:
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(options->property("title").toString(), QString::fromUtf8("PDF 选项"));
     QTRY_COMPARE(losslessAccessible->text(QAccessible::Name), QString::fromUtf8("无损压缩"));
+    QTRY_COMPARE(qualityAccessible->text(QAccessible::Name), QString::fromUtf8("质量:"));
     lossless->forceActiveFocus(Qt::TabFocusReason);
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(lossless->property("checked").toBool());
@@ -17320,6 +17356,7 @@ private slots:
     QTRY_VERIFY(picker() && picker()->property("visible").toBool());
     QCOMPARE(picker()->property("pdfPageRange").toString(), QString("3"));
     QVERIFY(picker()->property("pdfLosslessImages").toBool());
+    QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 0);
     QQuickItem *filename = nullptr;
     QTRY_VERIFY((filename = visibleFileNameField()));
     const QString name = "Selected Writer page.pdf";

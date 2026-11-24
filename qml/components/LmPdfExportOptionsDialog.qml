@@ -18,7 +18,8 @@ LmDialog {
         session.physicalPageCount === observedPageCount
         && session.pdfPageRangeValid(pageRange.text, observedPageCount)
 
-    signal targetRequested(string pageRange, int pageCount, bool losslessImages, double epoch)
+    signal targetRequested(string pageRange, int pageCount, bool losslessImages,
+                           int jpegQuality, double epoch)
     signal restoreFocusRequested()
 
     title: qsTr("PDF Options")
@@ -32,6 +33,7 @@ LmDialog {
         proceeding = false
         allPages.checked = true
         jpegImages.checked = true
+        quality.value = 90
         pageRange.clear()
         open()
     }
@@ -48,7 +50,8 @@ LmDialog {
         if (proceeding && current)
             targetRequested(allPages.checked ? "" : pageRange.text,
                             allPages.checked ? 0 : observedPageCount,
-                            losslessImages.checked, requestEpoch)
+                            losslessImages.checked, jpegImages.checked ? quality.value : 0,
+                            requestEpoch)
         else
             restoreFocusRequested()
         proceeding = false
@@ -134,15 +137,41 @@ LmDialog {
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
         }
-        RadioButton {
-            id: jpegImages
-            objectName: "pdfExportJpegImages"
-            text: qsTr("JPEG compression")
-            Accessible.name: text
-            palette.windowText: LmTheme.text
-            ButtonGroup.group: compressionGroup
-            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
-            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+        Flow {
+            Layout.fillWidth: true
+            spacing: LmTheme.spacing
+            RadioButton {
+                id: jpegImages
+                objectName: "pdfExportJpegImages"
+                text: qsTr("JPEG compression")
+                Accessible.name: text
+                palette.windowText: LmTheme.text
+                ButtonGroup.group: compressionGroup
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+            }
+            RowLayout {
+                spacing: LmTheme.spacing
+                enabled: jpegImages.checked
+                Label {
+                    id: qualityLabel
+                    text: qsTr("Quality:")
+                    color: LmTheme.text
+                }
+                SpinBox {
+                    id: quality
+                    objectName: "pdfExportJpegQuality"
+                    Layout.preferredWidth: 128
+                    Layout.preferredHeight: LmTheme.controlHeight
+                    editable: true
+                    live: true
+                    from: 1
+                    to: 100
+                    Accessible.name: qualityLabel.text
+                    Accessible.description: qsTr("Enter the quality level for JPEG compression.")
+                }
+                Label { text: "%"; color: LmTheme.text }
+            }
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight
@@ -153,6 +182,8 @@ LmDialog {
                 text: qsTr("Export")
                 enabled: dialog.current && (allPages.checked
                     || (dialog.rangeValid && !pageRange.inputMethodComposing))
+                    && (!jpegImages.checked || (!quality.inputMethodComposing
+                        && quality.contentItem?.acceptableInput === true))
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
                 onClicked: dialog.proceed()

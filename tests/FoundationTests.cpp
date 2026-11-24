@@ -1150,12 +1150,28 @@ private slots:
     const bool redo = commands.get("edit.redo")->enabled;
     QSignalSpy exported(&owned, &lm::DocumentSession::exportedPdf);
     const auto epoch = owned.documentEpoch();
+    const auto invalidTarget = QUrl::fromLocalFile(work.filePath("invalid quality.pdf"));
+    for (const auto &[lossless, quality] :
+         {qMakePair(false, -1), qMakePair(false, 101), qMakePair(true, 50)}) {
+      const auto before = exported.size();
+      owned.exportPdfWithOptions(invalidTarget, {}, 0, lossless, quality, epoch);
+      QCOMPARE(exported.size(), before + 1);
+      QVERIFY(!exported.last()[0].toBool() && !owned.exportPending());
+      QVERIFY(!QFileInfo::exists(invalidTarget.toLocalFile()));
+    }
+    QMap<int, quint64> errorByQuality;
     const auto exportImage = [&](const QString &name, bool lossless,
-                                 const QString &range, int observedCount) {
+                                 const QString &range, int observedCount,
+                                 int quality = 0) {
       const auto target = work.filePath(name + ".pdf");
       const auto requestCount = exported.size();
-      owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
-                                 observedCount, lossless, owned.documentEpoch());
+      if (quality)
+        owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
+                                   observedCount, lossless, quality,
+                                   owned.documentEpoch());
+      else
+        owned.exportPdfWithOptions(QUrl::fromLocalFile(target), range,
+                                   observedCount, lossless, owned.documentEpoch());
       QTRY_COMPARE_WITH_TIMEOUT(exported.size(), requestCount + 1, 12000);
       QVERIFY(exported.last()[0].toBool());
       QCOMPARE(exported.last()[1].toUrl(), QUrl::fromLocalFile(target));
@@ -1169,8 +1185,27 @@ private slots:
       QCOMPARE(decoded.size(), expected.size());
       QCOMPARE(decoded.convertToFormat(QImage::Format_RGB32) == expected, lossless);
       QVERIFY(!QFileInfo::exists(prefix + "-001.ppm"));
+      if (quality) {
+        quint64 error = 0;
+        for (int y = 0; y < expected.height(); ++y) {
+          for (int x = 0; x < expected.width(); ++x) {
+            const auto actual = decoded.pixel(x, y);
+            const auto original = expected.pixel(x, y);
+            error += qAbs(qRed(actual) - qRed(original)) +
+                     qAbs(qGreen(actual) - qGreen(original)) +
+                     qAbs(qBlue(actual) - qBlue(original));
+          }
+        }
+        errorByQuality.insert(quality, error);
+      }
     };
     exportImage("JPEG all pages", false, {}, 0);
+    exportImage("JPEG 1", false, "1", 3, 1);
+    exportImage("JPEG 100", false, "1", 3, 100);
+    QVERIFY(errorByQuality.contains(1) && errorByQuality.contains(100));
+    QVERIFY(errorByQuality[1] > errorByQuality[100]);
+    QVERIFY(QFileInfo(work.filePath("JPEG 1.pdf")).size() <
+            QFileInfo(work.filePath("JPEG 100.pdf")).size());
     exportImage("Lossless first page", true, "1", 3);
     QCOMPARE(owned.documentEpoch(), epoch);
     QCOMPARE(owned.documentUrl(), QUrl::fromLocalFile(source));

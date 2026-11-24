@@ -13176,12 +13176,21 @@ bool DocumentSession::pdfPageRangeValid(const QString &range,
 void DocumentSession::exportPdfPages(const QUrl &url, const QString &range,
                                      int observedPageCount, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Pdf,
-                 {PdfPageSelection{range, observedPageCount}, std::nullopt});
+                 {PdfPageSelection{range, observedPageCount}, {}, {}});
 }
 void DocumentSession::exportPdfWithOptions(
     const QUrl &url, const QString &range, int observedPageCount,
     bool losslessImages, quint64 expectedEpoch) {
-  PdfExportOptions options{std::nullopt, losslessImages};
+  exportPdfWithOptions(url, range, observedPageCount, losslessImages, 0,
+                       expectedEpoch);
+}
+void DocumentSession::exportPdfWithOptions(
+    const QUrl &url, const QString &range, int observedPageCount,
+    bool losslessImages, int jpegQuality, quint64 expectedEpoch) {
+  PdfExportOptions options{std::nullopt, losslessImages, std::nullopt};
+  // No explicit quality is sent for lossless or for the legacy overload.
+  if (jpegQuality)
+    options.jpegQuality = jpegQuality;
   if (!range.isEmpty() || observedPageCount != 0)
     options.pages = PdfPageSelection{range, observedPageCount};
   exportPortable(url, expectedEpoch, PortableExportKind::Pdf, options);
@@ -13317,6 +13326,10 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
     reject(tr("The document changed or is unavailable; choose %1 export again")
                .arg(label));
+    return;
+  }
+  if (!options.validImageCompression()) {
+    reject(tr("JPEG quality must be from 1 to 100 and applies only to JPEG compression."));
     return;
   }
   if (auto &pages = options.pages; pages) {
