@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `2b696bb86dee10dbce3e8b8e9386926daf8938d6`
-REMAINDER_AUDIT_SOURCE: `2b696bb86dee10dbce3e8b8e9386926daf8938d6`
+CURRENT_CHECKPOINT_SOURCE: `5018c747b06d71baa9e03a59711eeabe66956acb`
+REMAINDER_AUDIT_SOURCE: `5018c747b06d71baa9e03a59711eeabe66956acb`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 段落格式与表格几何属性`
-NEXT_READY: `Format > Paragraph > Tabs 删除选中的制表位。固定版已有单项及两项 ODT 与撤销/重做，删除后在确认前会返回确切的剩余列表。扩展现有选择和事务，下一步先以同一窗口的读回保护 OK。`
-VALIDATION_STATUS: `2b696bb 接通「至少」和「固定」绝对行距。生产窗口实际保存 0.28 / 0.42 in，原生读回及独立 ODT 确认仅目标段落修改。两档专项 5/5、5/5，Writer 格式 171/171，Shared Core 5/5，授权注册 37/38，Save As 预选仍为既有失败；完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `6be4cda6cb1b349311559d5b262c7c549fa07fa3`
+NEXT_READY: `Table > Table Properties > Columns。原页可见但禁用，使用固定版已验证的双列居中表格接入单列英寸宽度、补偿另一列、原生确认与精确撤销。自动宽度预检出现一个 twip 的撤销差异，保留边界。`
+VALIDATION_STATUS: `5018c74 新增删除选中制表位。生产窗 Esc 文件不变，删除后保存重开读回并可一步撤销。DPR1/2 专项各 5/5，Writer 格式 171/171，Shared Core 5/5，授权注册 37/38；Save As 预选仍为同一既有失败。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `d05c7fa7a5dceaefee509619545331f4be4ccdf0`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`2b696bb86dee10dbce3e8b8e9386926daf8938d6`
+最新验证应用 source：`5018c747b06d71baa9e03a59711eeabe66956acb`
 
-最新验证记录：`.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
+最新验证记录：`.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。
+前一绝对行距验证：`.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
 前一表格几何验证：`.local/table-layout-visible-preflight/exact-fixed-focus/verification.json`。
 前一比例行距与 Character 键盘验证：`.local/paragraph-proportional-preflight/character-focus/exact/verification.json`。
 前一制表位验证：`.local/paragraph-tabs-refresh/exact-product/verification.json`。
@@ -162,7 +163,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - `13de6f3` 接通 Format > Paragraph 的比例行距。私有生产实测 137%，保存后只改当前段落。typed 回归另覆盖 143% 与 115% 预设。保留窄窗、菜单和 Character 首次 Tab 焦点负证据。Character 初始焦点在打开时设置，避免抢回字形焦点。同一生产窗口连续四次打开，现有制表位与 137% 同时保存。固定 Reviewer 连接超时，未发送资料，REVIEW_PENDING。
 - 8227d86 接通原 Table 菜单与底栏入口的居中及英寸绝对宽度。生产私有窗口保存后读回；独立 ODT、真实撤销/重做、只读与 helper 恢复通过。底栏进 Borders 后的 Tab 回归已修复，首轮 IPC、焦点与 AT-SPI 测试负证据保留。完整 Table Properties 仍 PARTIAL，表格名称撤销仍 PARKED。
 - 2b696bb 从原 Format > Paragraph 完成「至少／固定」绝对行距。键盘小数输入、同模式再编辑、撤销/重做、只读与文件重开均有证据。先前 DPR2 的过早测量、两次走查驱动失败已保留。Leading 保持不可编辑。
-- 下一项是可见 Tabs 页已有位置的删除。固定版留有确认前回调、单项及多项 ODT 各自的一步撤销及重做；只推进可验证的单项响应。见 `.local/paragraph-tab-delete-preflight/verification.json`。
+- 5018c74 接通制表位列表的单项删除。真实鼠标选择、键盘确认/取消、可访问命名及返回正文焦点已验。点击删除暂存草稿，原生窗口返回确切剩余列表后才确认。独立 ODT 和同窗重开覆盖删除第二项、删除最后一项和撤销重做；保留初始选中误判及按钮助记标记的两项负证据。
+- 当前可见产品面优先处理 Table Properties 的 Columns。固定版中心对齐下两种编辑均保持 4.50 in 总宽，精确撤销重做；自动宽度在 Undo 后两列各偏移一个 twip。保持此例独立，先闭合已观察到的双列居中路径。见 `.local/table-columns-visible-preflight/verification.json`。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 跨工作流缺口仍是 Save As 预选及 Print/Preview、直接段落状态和高级表格历史。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。

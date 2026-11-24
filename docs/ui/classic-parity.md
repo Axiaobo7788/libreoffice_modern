@@ -5690,3 +5690,12 @@ Format > Paragraph 的两种英寸绝对行距，通过同一原生字段验证�
 DPR 1/2 专项为 5/5 及 5/5，Shared Core 5/5。证据见 `.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
 保留展开期间的 DPR 2 测量负例及测试驱动的无障碍代理失效记录。Leading、其它度量单位、
 复杂段落及 Sidebar Custom Value 仍 PARTIAL。完整 DPR 2 和 native Fcitx NOT RUN。
+
+## Paragraph Tabs 的单项删除
+
+[固定 Writer 源码](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/cui/source/tabpages/tabstpge.cxx#L443-L489)
+表明删除只更新当前对话框草稿。Qt source `5018c747b06d71baa9e03a59711eeabe66956acb` 让原 Tabs 列表支持鼠标和键盘选中，
+在同一原生窗口返回确切的剩余位置（包括空列表）后才确认应用。私有生产窗真实选中 2.00 in、删除、
+Esc 取消，再删除、确认、保存和重新打开该页，1.00 in 保留，一次撤销恢复两项。Writer 独立 ODT 回归另覆盖
+删除最后一项、过期票据、只读、撤销/重做和未改动其它段落。两档专项各 5/5 和 Shared Core 5/5。
+证据和初次测试负例见 `.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。Delete All、改变已有位置、类型和前导符继续 PARTIAL。
