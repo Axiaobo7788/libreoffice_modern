@@ -22328,7 +22328,7 @@ private slots:
             orphan && widow &&
             alignLeft && alignRight && alignCenter && alignJustified &&
             alignmentOptions && apply && cancel);
-    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(dialog->property("opened").toBool());
     QCOMPARE(indentsTab->property("text").toString(),
              QString("Indents && Spacing"));
     QVERIFY(indentsTab->isEnabled());
@@ -22362,11 +22362,15 @@ private slots:
       lastTab = tab;
     }
     QVERIFY(lastTab);
-    const auto lastTabRight = lastTab->mapToItem(
-        tabsViewport, QPointF(lastTab->width(), 0)).x();
-    QVERIFY2(lastTabRight <= tabsViewport->width() + 0.5,
-             qPrintable(QString("Paragraph tabs overflow by %1 px")
-                            .arg(lastTabRight - tabsViewport->width())));
+    // The native tab labels are bound during opening. Check their rendered
+    // geometry after the layout has had time to apply those widths.
+    const auto lastTabOverflow = [&] {
+      return lastTab->mapToItem(tabsViewport, QPointF(lastTab->width(), 0)).x() -
+          tabsViewport->width();
+    };
+    QTRY_VERIFY2(lastTabOverflow() <= 0.5,
+                 qPrintable(QString("Paragraph tabs overflow by %1 px")
+                                .arg(lastTabOverflow())));
     QTRY_VERIFY(before->hasActiveFocus());
     accessible = QAccessible::queryAccessibleInterface(before);
     QVERIFY(accessible && accessible->state().focused &&
