@@ -11754,8 +11754,10 @@ private slots:
       preparedData = prepared.last()[3].toMap();
     };
     prepare();
-    const auto initial = preparedData;
+    QVERIFY(preparedData.contains("title") && preparedData.contains("subject"));
     const auto epoch = session->documentEpoch();
+    const auto windowTitle = session->title();
+    const auto documentUrl = session->documentUrl();
     const auto generation = session->textContextGeneration();
     const auto ticket = prepared.last()[2].toULongLong();
     QVERIFY(ticket);
@@ -11770,15 +11772,22 @@ private slots:
     QVERIFY(!session->dirty());
     QVERIFY(session->documentPropertiesError().contains("typed"));
     QVERIFY(!session->updateDocumentProperties(
+        QStringLiteral("Stale title"), QStringLiteral("Stale subject"),
         QStringLiteral("stale"), QStringLiteral("stale"), epoch,
         generation, ticket + 1));
     QVERIFY(!session->dirty());
 
+    const QString title = QStringLiteral("Example Writer Title 中文");
+    const QString subject = QStringLiteral("Example Writer Subject");
     const QString keywords = QStringLiteral("alpha, beta, 文档");
     const QString comments =
         QStringLiteral("Writer metadata description\n第二行");
-    QVERIFY(session->updateDocumentProperties(keywords, comments, epoch,
-                                              generation, ticket));
+    QVERIFY(!session->updateDocumentProperties(
+        QStringLiteral("Unsupported\nTitle"), subject, keywords, comments,
+        epoch, generation, ticket));
+    QVERIFY(!session->dirty());
+    QVERIFY(session->updateDocumentProperties(title, subject, keywords, comments,
+                                              epoch, generation, ticket));
     QVERIFY(session->documentPropertiesPending() && session->dirty());
     QVERIFY(!session->documentPropertiesAvailable());
     QSignalSpy blockedSave(session.get(), &lm::DocumentSession::saved);
@@ -11789,9 +11798,11 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 10000);
     QVERIFY2(updated.last()[4].toBool(),
              qPrintable(updated.last()[5].toString()));
+    QCOMPARE(session->documentUrl(), documentUrl);
+    QCOMPARE(session->title(), windowTitle);
     const auto confirmed = updated.last()[3].toMap();
-    QCOMPARE(confirmed.value("title"), initial.value("title"));
-    QCOMPARE(confirmed.value("subject"), initial.value("subject"));
+    QCOMPARE(confirmed.value("title").toString(), title);
+    QCOMPARE(confirmed.value("subject").toString(), subject);
     QCOMPARE(confirmed.value("keywords").toString(), keywords);
     QCOMPARE(confirmed.value("comments").toString(), comments);
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
@@ -11808,7 +11819,8 @@ private slots:
                  {QStringLiteral(LM_TEST_SCRIPTS
                                  "/verify_document_properties.py"),
                   owned, comments,
-                  QStringLiteral("[\"alpha\", \"beta\", \"文档\"]")});
+                  QStringLiteral("[\"alpha\", \"beta\", \"文档\"]"),
+                  "--title", title, "--subject", subject});
     QVERIFY(oracle.waitForFinished(10000));
     QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
                  oracle.exitCode() == 0,
@@ -11819,6 +11831,8 @@ private slots:
     barrier();
     prepare();
     const auto reopened = preparedData;
+    QCOMPARE(reopened.value("title").toString(), title);
+    QCOMPARE(reopened.value("subject").toString(), subject);
     QCOMPARE(reopened.value("keywords").toString(), keywords);
     QCOMPARE(reopened.value("comments").toString(), comments);
     QVERIFY(!session->dirty() && !session->recoveryRequired());
@@ -11836,10 +11850,13 @@ private slots:
     QTRY_VERIFY(session->documentPropertiesAvailable() && action->enabled);
     prepare();
     const auto readOnlyData = preparedData;
+    QCOMPARE(readOnlyData.value("title").toString(), title);
+    QCOMPARE(readOnlyData.value("subject").toString(), subject);
     QCOMPARE(readOnlyData.value("keywords").toString(), keywords);
     QCOMPARE(readOnlyData.value("comments").toString(), comments);
     QVERIFY(!session->updateDocumentProperties(
-        QStringLiteral("readonly"), comments, session->documentEpoch(),
+        QStringLiteral("Read-only title"), subject, QStringLiteral("readonly"),
+        comments, session->documentEpoch(),
         session->textContextGeneration(),
         prepared.last()[2].toULongLong()));
     QVERIFY(!session->dirty());
@@ -11855,7 +11872,7 @@ private slots:
     auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
     const auto updateCount = updated.size();
     QVERIFY(session->updateDocumentProperties(
-        QStringLiteral("crash-boundary"), comments,
+        QStringLiteral("Interrupted title"), subject, keywords, comments,
         session->documentEpoch(), session->textContextGeneration(),
         updateTicket));
     QVERIFY(::kill(pid, SIGKILL) == 0);

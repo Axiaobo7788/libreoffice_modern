@@ -22190,12 +22190,27 @@ private slots:
 
     auto *dialog =
         window->findChild<QObject *>("documentPropertiesDialog");
+    auto *title = findItem("documentPropertiesTitle");
+    auto *subject = findItem("documentPropertiesSubject");
     auto *keywords = findItem("documentPropertiesKeywords");
     auto *comments = findItem("documentPropertiesComments");
     auto *save = findItem("documentPropertiesSave");
     auto *close = findItem("documentPropertiesClose");
-    QVERIFY(dialog && keywords && comments && save && close);
+    QVERIFY(dialog && title && subject && keywords && comments && save && close);
     QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(title->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(title);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Title"));
+    title->setProperty("text", QStringLiteral("Example title 中文"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(subject->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(subject);
+    QVERIFY(accessible && accessible->state().focused);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Subject"));
+    subject->setProperty("text", QStringLiteral("Example subject"));
+    QTest::keyClick(window, Qt::Key_Tab);
     QTRY_VERIFY(keywords->hasActiveFocus());
     accessible = QAccessible::queryAccessibleInterface(keywords);
     QVERIFY(accessible && accessible->state().focused &&
@@ -22221,6 +22236,12 @@ private slots:
     QVERIFY(accessible);
     QTRY_COMPARE(accessible->text(QAccessible::Name),
                  QString::fromUtf8("文档关键字"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(title)->text(QAccessible::Name),
+                 QString::fromUtf8("标题"));
+    QTRY_COMPARE(QAccessible::queryAccessibleInterface(subject)->text(QAccessible::Name),
+                 QString::fromUtf8("主题"));
+    QCOMPARE(title->property("text").toString(), QStringLiteral("Example title 中文"));
+    QCOMPARE(subject->property("text").toString(), QStringLiteral("Example subject"));
     QCOMPARE(keywords->property("text").toString(),
              QString::fromUtf8("ui, metadata, 文档"));
     QCOMPARE(comments->property("text").toString(),
@@ -22233,6 +22254,9 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 10000);
     QVERIFY2(updated.last()[4].toBool(),
              qPrintable(updated.last()[5].toString()));
+    const auto metadata = updated.last()[3].toMap();
+    QCOMPARE(metadata.value("title").toString(), QStringLiteral("Example title 中文"));
+    QCOMPARE(metadata.value("subject").toString(), QStringLiteral("Example subject"));
     QTRY_VERIFY(!dialog->property("visible").toBool());
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
@@ -22259,7 +22283,8 @@ private slots:
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
     QTRY_VERIFY(close->hasActiveFocus());
-    QVERIFY(!keywords->isEnabled() && !comments->isEnabled() &&
+    QVERIFY(!title->isEnabled() && !subject->isEnabled() &&
+            !keywords->isEnabled() && !comments->isEnabled() &&
             !save->isEnabled());
     accessible = QAccessible::queryAccessibleInterface(keywords);
     QVERIFY(accessible && accessible->state().disabled);

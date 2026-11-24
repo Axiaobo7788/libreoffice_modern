@@ -1,5 +1,6 @@
 #include "engine/writer/formatting/TableLayoutCellContext.h"
 #include "DocumentSession.h"
+#include "engine/writer/DocumentProperties.h"
 #include "engine/BookmarkActions.h"
 #include "engine/SectionActions.h"
 #include "engine/HyperlinkActions.h"
@@ -9813,16 +9814,18 @@ bool DocumentSession::requestDocumentProperties(
   return true;
 }
 bool DocumentSession::updateDocumentProperties(
-    const QString &keywords, const QString &comments, quint64 expectedEpoch,
-    quint64 expectedContextGeneration,
-    quint64 expectedPreparationTicket) {
+    const QString &title, const QString &subject, const QString &keywords,
+    const QString &comments, quint64 expectedEpoch,
+    quint64 expectedContextGeneration, quint64 expectedPreparationTicket) {
   const auto reject = [&](const QString &reason) {
     m_documentPropertiesError = m_error = reason;
     emit changed();
     return false;
   };
-  if (keywords.size() > 8192 || comments.size() > 65536 ||
-      keywords.contains(QChar::Null) || comments.contains(QChar::Null))
+  const QVariantMap values{
+      {"title", title}, {"subject", subject}, {"keywords", keywords},
+      {"comments", comments}};
+  if (!validDocumentProperties(values))
     return reject(tr(
         "Document Properties values are too large or contain unsupported characters"));
   if (expectedEpoch != m_epoch || m_readOnly ||
@@ -9837,9 +9840,11 @@ bool DocumentSession::updateDocumentProperties(
     return reject(tr(
         "Document Properties requires the current prepared writable document"));
   const auto expected = m_preparedDocumentPropertiesData;
-  if (keywords == expected.value("keywords").toString() &&
-      comments == expected.value("comments").toString())
+  if (values == expected)
     return reject(tr("Document Properties values are unchanged"));
+  if (!validDocumentPropertiesUpdate(expected, values))
+    return reject(tr(
+        "Document Properties values are too large or contain unsupported characters"));
 
   const auto epoch = m_epoch;
   const auto generation = m_textContextGeneration;
@@ -9848,9 +9853,7 @@ bool DocumentSession::updateDocumentProperties(
   m_pendingDocumentPropertiesPreparationTicket =
       expectedPreparationTicket;
   m_pendingDocumentPropertiesContextGeneration = generation;
-  m_pendingDocumentPropertiesData = expected;
-  m_pendingDocumentPropertiesData.insert("keywords", keywords);
-  m_pendingDocumentPropertiesData.insert("comments", comments);
+  m_pendingDocumentPropertiesData = values;
   m_pendingDocumentPropertiesWasDirty = m_dirty;
   m_pendingDocumentPropertiesWasConfirmedDirty = m_confirmedDirty;
   m_pendingDocumentPropertiesValidatedHistoryBoundary =
@@ -9897,13 +9900,9 @@ bool DocumentSession::updateDocumentProperties(
   m_documentPropertiesDeadline->start(25000);
   QMetaObject::invokeMethod(
       m_engine,
-      [this, expected, keywords, comments, generation, epoch, intent] {
-        m_engine->updateDocumentProperties(
-            expected.value("title").toString(),
-            expected.value("subject").toString(),
-            expected.value("keywords").toString(),
-            expected.value("comments").toString(), keywords, comments,
-            generation, epoch, intent);
+      [this, expected, values, generation, epoch, intent] {
+        m_engine->updateDocumentProperties(expected, values, generation,
+                                           epoch, intent);
       });
   return true;
 }

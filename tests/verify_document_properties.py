@@ -11,6 +11,8 @@ def main() -> int:
     parser.add_argument("document")
     parser.add_argument("description")
     parser.add_argument("keywords_json")
+    parser.add_argument("--title")
+    parser.add_argument("--subject")
     args = parser.parse_args()
 
     expected_keywords = json.loads(args.keywords_json)
@@ -43,6 +45,12 @@ def main() -> int:
         raise AssertionError(
             f"keywords mismatch: {keywords!r} != {expected_keywords!r}"
         )
+    for name, expected in (("title", args.title), ("subject", args.subject)):
+        if expected is None:
+            continue
+        actual = document_meta.findtext(f"dc:{name}", default="", namespaces=namespaces)
+        if actual != expected:
+            raise AssertionError(f"{name} mismatch: {actual!r} != {expected!r}")
     print(json.dumps({"description": description, "keywords": keywords},
                      ensure_ascii=False, sort_keys=True))
     return 0

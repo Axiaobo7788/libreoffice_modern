@@ -1,5 +1,6 @@
 #include "LibreOfficeEngine.h"
 #include "writer/formatting/TableLayoutCellContext.h"
+#include "engine/writer/DocumentProperties.h"
 #include "writer/formatting/TableLayoutState.h"
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/proofreading/ThesaurusWorkerState.h"
@@ -315,19 +316,6 @@ bool thesaurusAlternativeResultPayloadValid(const QVariantMap &payload) {
     return !changed && !mutationStarted && data.isEmpty() && !error.isEmpty();
   return mutationStarted && !error.isEmpty() && data.isEmpty();
 }
-static bool documentPropertiesDataValid(const QVariantMap &data) {
-  if (data.size() != 4)
-    return false;
-  for (const auto &key : {"title", "subject", "keywords", "comments"}) {
-    if (data.value(key).metaType() != QMetaType::fromType<QString>())
-      return false;
-    const int maximum = QString::fromLatin1(key) == QStringLiteral("comments")
-        ? 65536 : 8192;
-    if (data.value(key).toString().size() > maximum)
-      return false;
-  }
-  return true;
-}
 bool documentPropertiesResultPayloadValid(const QVariantMap &payload) {
   const bool types =
       payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
@@ -348,7 +336,7 @@ bool documentPropertiesResultPayloadValid(const QVariantMap &payload) {
   const auto error = payload.value("error").toString();
   return success
       ? !mutationObserved && error.isEmpty() &&
-            documentPropertiesDataValid(data)
+            validDocumentProperties(data)
       : data.isEmpty() && !error.isEmpty();
 }
 bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload) {
@@ -373,10 +361,10 @@ bool documentPropertiesUpdateResultPayloadValid(const QVariantMap &payload) {
   const auto error = payload.value("error").toString();
   if (updated)
     return !unchanged && mutationStarted && error.isEmpty() &&
-        documentPropertiesDataValid(data);
+        validDocumentProperties(data);
   if (unchanged)
     return !mutationStarted && !error.isEmpty() &&
-        (data.isEmpty() || documentPropertiesDataValid(data));
+        (data.isEmpty() || validDocumentProperties(data));
   return data.isEmpty() && mutationStarted && !error.isEmpty();
 }
 bool paragraphIndentsResultPayloadValid(const QVariantMap &payload) {
@@ -1079,15 +1067,10 @@ void LibreOfficeEngine::requestDocumentProperties(
         {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::updateDocumentProperties(
-    const QString &expectedTitle, const QString &expectedSubject,
-    const QString &expectedKeywords, const QString &expectedComments,
-    const QString &keywords, const QString &comments,
+    const QVariantMap &expected, const QVariantMap &values,
     quint64 contextGeneration, quint64 epoch, quint64 intent) {
   if (epoch != m_epoch || !contextGeneration || !intent ||
-      expectedTitle.size() > 8192 || expectedSubject.size() > 8192 ||
-      expectedKeywords.size() > 8192 || keywords.size() > 8192 ||
-      expectedComments.size() > 65536 || comments.size() > 65536 ||
-      (expectedKeywords == keywords && expectedComments == comments)) {
+      !validDocumentPropertiesUpdate(expected, values)) {
     emit editUnchanged(epoch, intent,
                        "Document Properties rejected before mutation");
     emit documentPropertiesUpdateResult(
@@ -1096,11 +1079,7 @@ void LibreOfficeEngine::updateDocumentProperties(
     return;
   }
   send(Message::UpdateDocumentProperties,
-       {{"expectedTitle", expectedTitle},
-        {"expectedSubject", expectedSubject},
-        {"expectedKeywords", expectedKeywords},
-        {"expectedComments", expectedComments},
-        {"keywords", keywords}, {"comments", comments},
+       {{"expected", expected}, {"values", values},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }

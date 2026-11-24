@@ -4498,9 +4498,14 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>文档属性</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="3747"/>
-        <source>Description and keywords are stored in the Writer document. Title and subject remain available through LibreOffice until their public write contract is verified.</source>
-        <translation>说明和关键字会存储在 Writer 文档中。在公开写入契约得到验证前，标题和主题仍可通过 LibreOffice 使用。</translation>
+        <source>Title</source>
+        <translatorcomment>LibreOffice 25.8.3.2 sfx2 descriptioninfopage|label27; displayed without the mnemonic and colon.</translatorcomment>
+        <translation>标题</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translatorcomment>LibreOffice 25.8.3.2 sfx2 descriptioninfopage|label28; displayed without the mnemonic and colon.</translatorcomment>
+        <translation>主题</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3753"/>
@@ -4764,8 +4769,8 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="3818"/>
-        <source>Store the description and keywords in this Writer document</source>
-        <translation>将说明和关键字存储到此 Writer 文档中</translation>
+        <source>Store these properties in this Writer document</source>
+        <translation>将这些属性存储到此 Writer 文档中</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="4212"/>

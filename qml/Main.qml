@@ -1430,6 +1430,8 @@ LmApplicationWindow {
             documentPropertiesPopup.data = success ? data : ({})
             documentPropertiesPopup.problem = error
             if (success) {
+                documentPropertiesTitle.text = data.title || ""
+                documentPropertiesSubject.text = data.subject || ""
                 documentPropertiesKeywords.text = data.keywords || ""
                 documentPropertiesComments.text = data.comments || ""
             }
@@ -4424,27 +4426,32 @@ LmApplicationWindow {
         property double requestContextGeneration: -1
         property double preparationTicket: 0
         property bool waiting: false
+        readonly property bool writable: preparationTicket > 0 && !waiting
+                                         && !documentSession.readOnly
         property var data: ({})
         property string problem: ""
         title: qsTr("Document Properties")
         width: Math.min(600, root.width - 32)
         standardButtons: Dialog.NoButton
         closePolicy: waiting ? Popup.NoAutoClose : Popup.CloseOnEscape
-        onOpened: documentSession.readOnly
-                  ? documentPropertiesClose.forceActiveFocus()
-                  : documentPropertiesKeywords.forceActiveFocus()
+        onOpened: writable ? documentPropertiesTitle.forceActiveFocus()
+                           : documentPropertiesClose.forceActiveFocus()
         onClosed: {
             waiting = false
             preparationTicket = 0
             data = ({})
             problem = ""
+            documentPropertiesTitle.text = ""
+            documentPropertiesSubject.text = ""
             documentPropertiesKeywords.text = ""
             documentPropertiesComments.text = ""
             root.restoreSaveAsFocus()
         }
         function submit() {
             if (!documentPropertiesSave.enabled) return
-            if (documentPropertiesKeywords.text === (data.keywords || "")
+            if (documentPropertiesTitle.text === (data.title || "")
+                    && documentPropertiesSubject.text === (data.subject || "")
+                    && documentPropertiesKeywords.text === (data.keywords || "")
                     && documentPropertiesComments.text ===
                        (data.comments || "")) {
                 close()
@@ -4452,6 +4459,8 @@ LmApplicationWindow {
             }
             problem = ""
             waiting = documentSession.updateDocumentProperties(
+                documentPropertiesTitle.text,
+                documentPropertiesSubject.text,
                 documentPropertiesKeywords.text,
                 documentPropertiesComments.text,
                 requestEpoch, requestContextGeneration,
@@ -4469,11 +4478,36 @@ LmApplicationWindow {
             width: parent.width
             spacing: LmTheme.spacing
             Text {
+                id: documentPropertiesTitleLabel
+                text: qsTr("Title")
+                color: LmTheme.text
+                font.bold: true
+            }
+            TextField {
+                id: documentPropertiesTitle
+                objectName: "documentPropertiesTitle"
                 Layout.fillWidth: true
-                text: qsTr("Description and keywords are stored in the Writer document. Title and subject remain available through LibreOffice until their public write contract is verified.")
-                wrapMode: Text.WordWrap
-                color: LmTheme.muted
-                Accessible.name: text
+                enabled: documentPropertiesPopup.writable
+                maximumLength: 8192
+                Accessible.name: documentPropertiesTitleLabel.text
+                KeyNavigation.tab: documentPropertiesSubject
+                KeyNavigation.backtab: documentPropertiesClose
+            }
+            Text {
+                id: documentPropertiesSubjectLabel
+                text: qsTr("Subject")
+                color: LmTheme.text
+                font.bold: true
+            }
+            TextField {
+                id: documentPropertiesSubject
+                objectName: "documentPropertiesSubject"
+                Layout.fillWidth: true
+                enabled: documentPropertiesPopup.writable
+                maximumLength: 8192
+                Accessible.name: documentPropertiesSubjectLabel.text
+                KeyNavigation.tab: documentPropertiesKeywords
+                KeyNavigation.backtab: documentPropertiesTitle
             }
             Text {
                 text: qsTr("Keywords")
@@ -4484,14 +4518,13 @@ LmApplicationWindow {
                 id: documentPropertiesKeywords
                 objectName: "documentPropertiesKeywords"
                 Layout.fillWidth: true
-                enabled: !documentPropertiesPopup.waiting
-                         && !documentSession.readOnly
+                enabled: documentPropertiesPopup.writable
                 maximumLength: 8192
                 placeholderText: qsTr("Separate keywords with commas")
                 Accessible.name: qsTr("Document keywords")
                 Accessible.description: qsTr("Keywords stored in the Writer document metadata")
                 KeyNavigation.tab: documentPropertiesComments
-                KeyNavigation.backtab: documentPropertiesClose
+                KeyNavigation.backtab: documentPropertiesSubject
             }
             Text {
                 text: qsTr("Description")
@@ -4504,8 +4537,7 @@ LmApplicationWindow {
                 TextArea {
                     id: documentPropertiesComments
                     objectName: "documentPropertiesComments"
-                    enabled: !documentPropertiesPopup.waiting
-                             && !documentSession.readOnly
+                    enabled: documentPropertiesPopup.writable
                     wrapMode: TextEdit.Wrap
                     placeholderText: qsTr("Document description")
                     Accessible.name: qsTr("Document description")
@@ -4530,9 +4562,7 @@ LmApplicationWindow {
                     id: documentPropertiesSave
                     objectName: "documentPropertiesSave"
                     text: qsTr("OK")
-                    enabled: !documentPropertiesPopup.waiting
-                             && !documentSession.readOnly
-                             && documentPropertiesPopup.preparationTicket > 0
+                    enabled: documentPropertiesPopup.writable
                              && documentPropertiesPopup.requestEpoch ===
                                 documentSession.documentEpoch
                              && documentPropertiesPopup.requestContextGeneration ===
@@ -4541,7 +4571,7 @@ LmApplicationWindow {
                     KeyNavigation.tab: documentPropertiesClose
                     KeyNavigation.backtab: documentPropertiesComments
                     Accessible.name: qsTr("Apply document properties")
-                    Accessible.description: qsTr("Store the description and keywords in this Writer document")
+                    Accessible.description: qsTr("Store these properties in this Writer document")
                     onClicked: documentPropertiesPopup.submit()
                 }
                 LmButton {
@@ -4550,12 +4580,12 @@ LmApplicationWindow {
                     text: documentSession.readOnly ? qsTr("Close")
                                                    : qsTr("Cancel")
                     enabled: !documentPropertiesPopup.waiting
-                    KeyNavigation.tab: documentSession.readOnly
-                                       ? documentPropertiesClose
-                                       : documentPropertiesKeywords
-                    KeyNavigation.backtab: documentSession.readOnly
-                                           ? documentPropertiesClose
-                                           : documentPropertiesSave
+                    KeyNavigation.tab: documentPropertiesPopup.writable
+                                       ? documentPropertiesTitle
+                                       : documentPropertiesClose
+                    KeyNavigation.backtab: documentPropertiesPopup.writable
+                                           ? documentPropertiesSave
+                                           : documentPropertiesClose
                     Accessible.name: text
                     onClicked: documentPropertiesPopup.close()
                 }

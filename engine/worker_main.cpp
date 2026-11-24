@@ -1328,12 +1328,7 @@ int main(int argc, char **argv) {
                 break;
               case Message::UpdateDocumentProperties:
                 worker->updateDocumentProperties(
-                    data.value("expectedTitle").toString(),
-                    data.value("expectedSubject").toString(),
-                    data.value("expectedKeywords").toString(),
-                    data.value("expectedComments").toString(),
-                    data.value("keywords").toString(),
-                    data.value("comments").toString(),
+                    data.value("expected").toMap(), data.value("values").toMap(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
                 break;

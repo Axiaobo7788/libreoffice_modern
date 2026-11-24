@@ -241,12 +241,8 @@ public:
                                  quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
-  void updateDocumentProperties(const QString &expectedTitle,
-                                const QString &expectedSubject,
-                                const QString &expectedKeywords,
-                                const QString &expectedComments,
-                                const QString &keywords,
-                                const QString &comments,
+  void updateDocumentProperties(const QVariantMap &expected,
+                                const QVariantMap &values,
                                 quint64 contextGeneration, quint64 epoch,
                                 quint64 intent);
   void requestParagraphIndents(const QString &expectedText, int cursor,
@@ -789,7 +785,7 @@ private:
   void finishThesaurusDialog(const QString &error = {});
   ThesaurusWorkerState *m_thesaurusState = nullptr;
   void beginDocumentPropertiesReadback();
-  void postNextDocumentPropertiesUpdate();
+  void sendDocumentPropertiesResponse(const QList<QByteArray> &edits);
   void cancelDocumentPropertiesDialog();
   void finishDocumentProperties(const QString &error = {});
   quint64 m_documentPropertiesTicket = 0;
@@ -799,14 +795,9 @@ private:
   int m_documentPropertiesRedoBefore = -1;
   quint64 m_documentPropertiesWindowId = 0;
   QVariantMap m_documentPropertiesData;
-  QString m_documentPropertiesExpectedTitle;
-  QString m_documentPropertiesExpectedSubject;
-  QString m_documentPropertiesExpectedKeywords;
-  QString m_documentPropertiesExpectedComments;
-  QString m_documentPropertiesKeywords;
-  QString m_documentPropertiesComments;
-  QStringList m_documentPropertiesCommands;
-  int m_documentPropertiesCommandIndex = 0;
+  QVariantMap m_documentPropertiesExpected;
+  QVariantMap m_documentPropertiesValues;
+  bool m_documentPropertiesReadingBack = false;
   bool m_documentPropertiesMutationStarted = false;
   bool m_documentPropertiesResponseSent = false;
   bool m_documentPropertiesDialogClosed = false;

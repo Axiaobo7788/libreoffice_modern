@@ -246,12 +246,8 @@ public:
                                  quint64 intent);
   void requestDocumentProperties(quint64 contextGeneration, quint64 epoch,
                                  quint64 ticket);
-  void updateDocumentProperties(const QString &expectedTitle,
-                                const QString &expectedSubject,
-                                const QString &expectedKeywords,
-                                const QString &expectedComments,
-                                const QString &keywords,
-                                const QString &comments,
+  void updateDocumentProperties(const QVariantMap &expected,
+                                const QVariantMap &values,
                                 quint64 contextGeneration, quint64 epoch,
                                 quint64 intent);
   void requestParagraphIndents(const QString &expectedText, int cursor,

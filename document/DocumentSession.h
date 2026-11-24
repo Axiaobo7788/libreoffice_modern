@@ -1362,9 +1362,9 @@ public:
   Q_INVOKABLE bool requestDocumentProperties(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateDocumentProperties(
-      const QString &keywords, const QString &comments,
-      quint64 expectedEpoch, quint64 expectedContextGeneration,
-      quint64 expectedPreparationTicket);
+      const QString &title, const QString &subject, const QString &keywords,
+      const QString &comments, quint64 expectedEpoch,
+      quint64 expectedContextGeneration, quint64 expectedPreparationTicket);
   bool documentPropertiesAvailable() const;
   bool documentPropertiesPending() const {
     return m_documentPropertiesTicket != 0 ||
