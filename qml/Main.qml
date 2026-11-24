@@ -922,10 +922,11 @@ LmApplicationWindow {
         const command = commandRegistry.get("file.saveCopy")
         if (!command || !command.enabled || root.saveAsOpen || root.portableExportOpen || root.documentInsertionOpen || root.imageInsertionOpen || root.tableInsertionOpen || root.splitTableCellOpen || root.tablePropertiesOpen || root.tableConversionOpen || root.bookmarkInsertionOpen || root.sectionInsertionOpen || root.hyperlinkInsertionOpen || root.referenceInsertionOpen || root.commentInsertionOpen || root.goToPageOpen || root.literalReplaceOpen || root.specialCharacterOpen || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible || unsaved.visible) return
         const current = documentSession.documentUrl.toString()
-        const target = current === "" ? "" : current.replace(/\.(odt|docx)$/i, "-copy.odt")
+        const format = /\.docx$/i.test(current) ? "docx" : "odt"
+        const target = current.replace(/\.(odt|docx)$/i, "-copy." + format)
         root.exportNoticeState = 0
         root.copyNoticeState = 0
-        openFilePicker(target, "odt", documentSession.documentEpoch, false, true)
+        openFilePicker(target, format, documentSession.documentEpoch, false, true)
     }
     function openSaveAsPicker(target, format, epoch) { openFilePicker(target, format, epoch, false) }
     function nameStandardDialogButtons(item, acceptLabel) {
@@ -4746,8 +4747,19 @@ LmApplicationWindow {
         property string initialFormat: "odt"
         title: pdfOptionsMode ? qsTr("Export as PDF") : pdfExportMode ? qsTr("Export Directly as PDF") : epubExportMode ? qsTr("Export Directly as EPUB") : genericExportMode ? qsTr("Export") : saveCopyMode ? qsTr("Save a Copy") : qsTr("Save As")
         fileMode: FileDialog.SaveFile
-        nameFilters: pdfExportMode ? [qsTr("PDF Document (*.pdf)")] : epubExportMode ? [qsTr("EPUB Document (*.epub)")] : genericExportMode ? [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")] : saveCopyMode ? [qsTr("OpenDocument Text (*.odt)")] : initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
-                                              : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
+        nameFilters: {
+            if (pdfExportMode) return [qsTr("PDF Document (*.pdf)")]
+            if (epubExportMode) return [qsTr("EPUB Document (*.epub)")]
+            if (genericExportMode)
+                return [qsTr("PDF - Portable Document Format (*.pdf)"), qsTr("EPUB Document (*.epub)")]
+            if (saveCopyMode) {
+                const odt = qsTr("OpenDocument Text (*.odt)")
+                const word = qsTr("Word 2010–365 (*.docx)")
+                return initialFormat === "docx" ? [word, odt] : [odt, word]
+            }
+            return initialFormat === "docx" ? ["Word Document (*.docx)", "OpenDocument Text (*.odt)"]
+                                            : ["OpenDocument Text (*.odt)", "Word Document (*.docx)"]
+        }
         defaultSuffix: selectedNameFilter.extensions.length ? selectedNameFilter.extensions[0] : ""
         acceptLabel: pdfExportMode || epubExportMode || genericExportMode ? qsTr("Export") : ""
         rejectLabel: pdfExportMode || epubExportMode || genericExportMode ? qsTr("Cancel") : ""
@@ -4772,7 +4784,8 @@ LmApplicationWindow {
                     documentSession.exportPdf(selectedFile, requestEpoch)
             }
             else if (epubExportMode) documentSession.exportEpub(selectedFile, requestEpoch)
-            else if (saveCopyMode) documentSession.saveCopy(selectedFile, requestEpoch)
+            else if (saveCopyMode)
+                documentSession.saveCopyWithFormat(selectedFile, format, requestEpoch)
             else if (format === "docx") {
                 foreignFormat.target = selectedFile
                 foreignFormat.requestEpoch = requestEpoch

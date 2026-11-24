@@ -1,4 +1,5 @@
 #include "LibreOfficeWorker.h"
+#include "writer/SaveCopyFormat.h"
 
 #include "engine/writer/DocumentProperties.h"
 #include "DocumentImportSafety.h"
@@ -4961,7 +4962,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   }
   if (uno == ".uno:SaveACopy") {
     emit editUnchanged(m_epoch, intent,
-                       "Save a Copy requires the typed ODT copy API");
+                       "Save a Copy requires the typed Save a Copy API");
     return;
   }
   if (uno == ".uno:Reload") {
@@ -12858,7 +12859,7 @@ void LibreOfficeWorker::exportHtml(const QString &path, quint64 epoch,
   emit exportedHtml(epoch, request, ok);
 }
 void LibreOfficeWorker::saveCopy(const QString &path, quint64 epoch,
-                                 quint64 request) {
+                                 quint64 request, const QString &format) {
   // Store a Writer copy without moving the editable document or resetting
   // Core's native modified state. TakeOwnership is reserved for Save As.
   const QFileInfo target(path);
@@ -12897,10 +12898,10 @@ void LibreOfficeWorker::saveCopy(const QString &path, quint64 epoch,
       targetKindSafe && sourceIdentityAvailable &&
       identityVerified &&
       !sameLexicalPath && !aliasesEditableDocument &&
-      target.suffix().compare("odt", Qt::CaseInsensitive) == 0 &&
+      saveCopyFormatMatches(format, target.suffix()) &&
       m_document->pClass->saveAs(
           m_document.get(), QUrl::fromLocalFile(path).toEncoded().constData(),
-          "odt", nullptr);
+          qPrintable(format), nullptr);
   emit savedCopy(epoch, request, ok);
 }
 void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {

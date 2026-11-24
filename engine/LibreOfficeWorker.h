@@ -298,7 +298,8 @@ public:
                  const PdfExportOptions &options = {});
   void exportEpub(const QString &path, quint64 epoch, quint64 request);
   void exportHtml(const QString &path, quint64 epoch, quint64 request);
-  void saveCopy(const QString &path, quint64 epoch, quint64 request);
+  void saveCopy(const QString &path, quint64 epoch, quint64 request,
+                const QString &format = QStringLiteral("odt"));
   void viewport(QRect twips, QSize pixels, QSize tileTwips);
   void refreshTextContext();
   void replaceTextContext(const QString &expected, int cursor, int from,

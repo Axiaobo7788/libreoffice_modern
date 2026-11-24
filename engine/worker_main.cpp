@@ -1684,7 +1684,8 @@ int main(int argc, char **argv) {
                 break;
               case Message::SaveCopy:
                 worker->saveCopy(data.value("path").toString(), e,
-                                 data.value("request").toULongLong());
+                                 data.value("request").toULongLong(),
+                                 data.value("format").toString());
                 break;
               case Message::Viewport:
                 worker->viewport(data.value("twips").toRect(),

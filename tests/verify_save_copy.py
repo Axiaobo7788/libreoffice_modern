@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent bounded ODT oracle for the Save a Copy workflow."""
+"""Independent bounded ODF and OOXML oracle for Save a Copy."""
 
 import json
 import sys
@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 
-COPY, SOURCE, READONLY, READONLY_COPY = map(Path, sys.argv[1:])
+COPY, SOURCE, READONLY, READONLY_COPY, WORD_COPY, READONLY_WORD = map(Path, sys.argv[1:])
 NS = {
     "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
     "text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0",
@@ -23,6 +23,26 @@ def content(path: Path) -> bytes:
     with ZipFile(path) as archive:
         assert archive.testzip() is None, f"{path.name}: corrupt ODT member"
         return archive.read("content.xml")
+
+
+def word_paragraphs(path: Path):
+    word = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with ZipFile(path) as archive:
+        assert archive.testzip() is None, f"{path.name}: corrupt OOXML member"
+        content_types = ET.fromstring(archive.read("[Content_Types].xml"))
+        assert any(
+            item.get("PartName") == "/word/document.xml"
+            and item.get("ContentType")
+            == "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+            for item in content_types
+        ), f"{path.name}: missing OOXML Word document content type"
+        root = ET.fromstring(archive.read("word/document.xml"))
+    body = root.find("w:body", word)
+    assert body is not None, f"{path.name}: Word body unavailable"
+    return [
+        "".join(run.text or "" for run in paragraph.findall(".//w:t", word))
+        for paragraph in body.findall("w:p", word)
+    ]
 
 
 def normalized_font_family(value):
@@ -79,6 +99,8 @@ _, readonly_copy_paragraphs, readonly_copy_formatting = body_and_paragraphs(
 
 assert copy_paragraphs == ["LM_SAVE_COPY_MARKER_7D31 中文"], copy_paragraphs
 assert source_paragraphs == ["LM_SAVE_COPY_MARKER_7D31 中文 Later edit"], source_paragraphs
+assert word_paragraphs(WORD_COPY) == copy_paragraphs
+assert word_paragraphs(READONLY_WORD) == readonly_paragraphs
 assert copy_body != source_body, "later ordinary Save unexpectedly rewrote the stored copy"
 assert readonly_copy_paragraphs == readonly_paragraphs, (
     "readonly copy changed Writer paragraph content",
@@ -92,14 +114,14 @@ assert readonly_copy_formatting == readonly_formatting, (
 )
 
 result = {
-    "status": "VERIFIED bounded saved ODF oracle",
+    "status": "VERIFIED bounded saved ODF and OOXML oracle",
     "scope": (
         "dirty Save a Copy snapshot, later ordinary source save, and readonly "
         "Writer body preservation"
     ),
     "sha256": {
         path.name: sha256(path.read_bytes()).hexdigest()
-        for path in (COPY, SOURCE, READONLY, READONLY_COPY)
+        for path in (COPY, SOURCE, READONLY, READONLY_COPY, WORD_COPY, READONLY_WORD)
     },
 }
 print(json.dumps(result, ensure_ascii=False, sort_keys=True))

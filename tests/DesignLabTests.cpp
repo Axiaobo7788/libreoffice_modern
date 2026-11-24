@@ -17948,7 +17948,7 @@ private slots:
              QString("Save a Copy..."));
     capture("classic-save-copy-menu");
 
-    // Mouse activation opens a dedicated ODT-only SaveFile dialog. Escape is
+    // Mouse activation opens a dedicated SaveFile dialog. Escape is
     // a real cancellation path and must restore document focus without a
     // receipt or file write.
     pressRenderedButton(entry);
@@ -17959,8 +17959,9 @@ private slots:
     QCOMPARE(picker->objectName(), QString("saveCopyDialog"));
     QCOMPARE(picker->property("title").toString(), QString("Save a Copy"));
     QCOMPARE(picker->property("fileMode").toInt(), 2);
-    QCOMPARE(picker->property("nameFilters").toStringList(),
-             QStringList{"OpenDocument Text (*.odt)"});
+    const QStringList filters{"OpenDocument Text (*.odt)",
+                              QStringLiteral("Word 2010–365 (*.docx)")};
+    QCOMPARE(picker->property("nameFilters").toStringList(), filters);
     QCOMPARE(picker->property("defaultSuffix").toString(), QString("odt"));
     QQuickItem *filename = nullptr;
     QTRY_VERIFY((filename = visibleFileNameField()));
@@ -18112,6 +18113,54 @@ private slots:
     QCOMPARE(bytes(readonly), readonlyBytes);
     QVERIFY(saved.isEmpty());
     QTRY_VERIFY(document->hasActiveFocus());
+
+    // The fixed Writer copy workflow writes the selected filter directly.
+    // Ordinary Save As keeps its own DOCX warning and identity transition.
+    QVERIFY(commands->trigger("file.saveCopy"));
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    QTRY_VERIFY((filename = visibleFileNameField()));
+    QQuickItem *filter = nullptr;
+    for (auto *item : filename->parentItem()->childItems())
+      if (QByteArray(item->metaObject()->className()).contains("ComboBox"))
+        filter = item;
+    QVERIFY(filter);
+    filter->forceActiveFocus();
+    QTRY_VERIFY(filter->hasActiveFocus());
+    QTest::keyClick(filter->window(), Qt::Key_End);
+    QTRY_COMPARE(picker->property("defaultSuffix").toString(), QString("docx"));
+    waitForFilePickerModel(filename);
+    const auto wordTarget = temporary.path() + "/Word copy 中文.docx";
+    typeFileName(filename, QFileInfo(wordTarget).fileName());
+    QTRY_VERIFY((saveButton =
+                     standardRoleButton(filename->window()->contentItem(), 0)));
+    capture("classic-save-copy-docx", true, filename->window());
+    pressRenderedButton(saveButton);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 3, 10000);
+    QVERIFY(copied.last()[0].toBool());
+    QCOMPARE(copied.last()[1].toUrl(), QUrl::fromLocalFile(wordTarget));
+    QVERIFY(bytes(wordTarget).startsWith("PK"));
+    auto *formatWarning = window->findChild<QObject *>("saveAsFormatWarning");
+    QVERIFY(formatWarning && !formatWarning->property("visible").toBool());
+    QCOMPARE(session->documentUrl(), readonlyUrl);
+    QVERIFY(session->readOnly() && !session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QVERIFY(saved.isEmpty());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // The current supported document format is the default on a new picker.
+    session->open(QUrl::fromLocalFile(wordTarget), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->documentUrl(), QUrl::fromLocalFile(wordTarget));
+    QVERIFY(commands->trigger("file.saveCopy"));
+    QTRY_VERIFY((picker = currentPicker()) &&
+                picker->property("visible").toBool());
+    const QStringList wordFirst{filters[1], filters[0]};
+    QCOMPARE(picker->property("nameFilters").toStringList(), wordFirst);
+    QCOMPARE(picker->property("defaultSuffix").toString(), QString("docx"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!picker || !picker->property("visible").toBool());
+    QCOMPARE(copied.size(), 3);
 
     session->close();
     QTRY_VERIFY(!session->ready());

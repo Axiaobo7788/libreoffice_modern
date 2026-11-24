@@ -1,4 +1,5 @@
 #include "LibreOfficeEngine.h"
+#include "writer/SaveCopyFormat.h"
 #include "writer/formatting/TableLayoutCellContext.h"
 #include "engine/writer/DocumentProperties.h"
 #include "writer/formatting/TableLayoutState.h"
@@ -2213,17 +2214,18 @@ void LibreOfficeEngine::exportHtml(const QString &path, quint64 epoch,
        {{"path", path}, {"request", QVariant::fromValue(request)}});
 }
 void LibreOfficeEngine::saveCopy(const QString &path, quint64 epoch,
-                                 quint64 request) {
+                                 quint64 request, const QString &format) {
   const QFileInfo target(path);
   const QFileInfo parent(target.absolutePath());
   if (epoch != m_epoch || !request || !target.isAbsolute() || target.isDir() ||
       !parent.exists() || !parent.isDir() ||
-      target.suffix().compare("odt", Qt::CaseInsensitive) != 0) {
+      !saveCopyFormatMatches(format, target.suffix())) {
     emit savedCopy(epoch, request, false);
     return;
   }
   send(Message::SaveCopy,
-       {{"path", path}, {"request", QVariant::fromValue(request)}});
+       {{"path", path}, {"format", format},
+        {"request", QVariant::fromValue(request)}});
 }
 void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
   send(Message::Viewport,

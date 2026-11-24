@@ -1,5 +1,6 @@
 #include "engine/writer/formatting/TableLayoutCellContext.h"
 #include "DocumentSession.h"
+#include "engine/writer/SaveCopyFormat.h"
 #include "engine/writer/DocumentProperties.h"
 #include "engine/BookmarkActions.h"
 #include "engine/SectionActions.h"
@@ -13076,6 +13077,11 @@ bool DocumentSession::insertDocument(const QUrl &url,
   return true;
 }
 void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
+  saveCopyWithFormat(url, QStringLiteral("odt"), expectedEpoch);
+}
+void DocumentSession::saveCopyWithFormat(const QUrl &url,
+                                         const QString &format,
+                                         quint64 expectedEpoch) {
   const auto reject = [this, target = url](const QString &error) {
     m_error = error;
     emit changed();
@@ -13098,9 +13104,8 @@ void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
   const QFileInfo targetInfo(path);
   if (url.isEmpty() || !url.isLocalFile() || path.isEmpty() ||
       !targetInfo.isAbsolute() || targetInfo.isDir() ||
-      targetInfo.suffix().compare(QStringLiteral("odt"),
-                                  Qt::CaseInsensitive)) {
-    reject(tr("Choose an absolute local ODT filename for Save a Copy"));
+      !saveCopyFormatMatches(format, targetInfo.suffix())) {
+    reject(tr("Choose a local filename that matches the selected Save a Copy format."));
     return;
   }
   bool sameFile = false;
@@ -13139,8 +13144,8 @@ void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
   const auto epoch = m_epoch;
   emit changed();
   QMetaObject::invokeMethod(
-      m_engine, [this, path = m_copyPath, epoch, request] {
-        m_engine->saveCopy(path, epoch, request);
+      m_engine, [this, path = m_copyPath, epoch, request, format] {
+        m_engine->saveCopy(path, epoch, request, format);
       });
   QTimer::singleShot(
       30000, this,

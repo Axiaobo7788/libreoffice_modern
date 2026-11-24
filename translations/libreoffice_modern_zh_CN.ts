@@ -4808,6 +4808,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>OpenDocument 文本 (*.odt)</translation>
     </message>
     <message>
+        <source>Word 2010–365 (*.docx)</source>
+        <extracomment>LibreOffice 25.8.3.2 Office Open XML Text filter UIName, fcfg_langpack_zh-CN.xcd; abbreviated English to fit the Qt picker.</extracomment>
+        <translation>Word 2010–365 文档 (*.docx)</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="4256"/>
         <source>Export Directly as EPUB</source>
         <translation>直接导出为 EPUB</translation>
@@ -7162,8 +7167,8 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="12061"/>
-        <source>Choose an absolute local ODT filename for Save a Copy</source>
-        <translation>请选择绝对本地 ODT 文件名以保存副本</translation>
+        <source>Choose a local filename that matches the selected Save a Copy format.</source>
+        <translation>请选择与保存副本所选格式匹配的本地文件名。</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="12089"/>

@@ -520,6 +520,18 @@ private slots:
       QCOMPARE(bytes(source), original);
     }
     QVERIFY(!QFile::exists(staleTarget));
+    const auto wrongCopy = work.path() + "/wrong-format copy.docx";
+    const auto matchingButUnsupported = work.path() + "/wrong-format copy.rtf";
+    for (const auto &[path, format] :
+         {qMakePair(wrongCopy, QStringLiteral("odt")),
+          qMakePair(matchingButUnsupported, QStringLiteral("rtf"))}) {
+      const auto before = copied.size();
+      owned.saveCopyWithFormat(QUrl::fromLocalFile(path), format, epoch);
+      QCOMPARE(copied.size(), before + 1);
+      QVERIFY(!copied.last()[0].toBool() && !owned.copyPending());
+      QVERIFY(!QFile::exists(path));
+      QCOMPARE(bytes(source), original);
+    }
 
     QVERIFY(QDir().mkpath(work.path() + "/save-copy-alias"));
     QStringList aliases{
@@ -619,6 +631,24 @@ private slots:
     QVERIFY(undoAction->enabled && !redoAction->enabled);
     QTRY_VERIFY(copyAction->enabled);
 
+    const auto wordCopy = work.path() + "/Word copy 中文.DOCX";
+    n = copied.size();
+    owned.saveCopyWithFormat(QUrl::fromLocalFile(wordCopy), "docx", epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(copied.last()[0].toBool() && !owned.copyPending());
+    QCOMPARE(copied.last()[1].toUrl(), QUrl::fromLocalFile(wordCopy));
+    const auto wordSnapshot = bytes(wordCopy);
+    QVERIFY(wordSnapshot.startsWith("PK"));
+    QCOMPARE(owned.documentUrl(), url);
+    QCOMPARE(owned.title(), title);
+    QCOMPARE(owned.documentEpoch(), epoch);
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QCOMPARE(undoAction->value, undoState);
+    QCOMPARE(redoAction->value, redoState);
+    QVERIFY(undoAction->enabled && !redoAction->enabled);
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(saved.size(), 0);
+
     // A second session proves the produced package is independently openable
     // and contains the current unsaved snapshot.
     auto readerConfig = lm::RuntimeConfig::discover();
@@ -672,6 +702,7 @@ private slots:
     QCOMPARE(owned.title(), title);
     QVERIFY(bytes(source) != original);
     QCOMPARE(bytes(copy), copiedSnapshot);
+    QCOMPARE(bytes(wordCopy), wordSnapshot);
 
     // The official command is available for a readonly Writer document too;
     // storing a copy must not unlock, dirty, or retarget that document.
@@ -695,10 +726,22 @@ private slots:
     QCOMPARE(owned.title(), readonlyTitle);
     QCOMPARE(bytes(readonly), readonlyBytes);
 
+    const auto readonlyWord = work.path() + "/readonly Word copy.docx";
+    n = copied.size();
+    owned.saveCopyWithFormat(QUrl::fromLocalFile(readonlyWord), "docx",
+                             readonlyEpoch);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), n + 1, 10000);
+    QVERIFY(copied.last()[0].toBool() && QFile::exists(readonlyWord));
+    QVERIFY(owned.readOnly() && !owned.dirty() && !owned.copyPending());
+    QCOMPARE(owned.documentUrl(), readonlyUrl);
+    QCOMPARE(owned.title(), readonlyTitle);
+    QCOMPARE(owned.documentEpoch(), readonlyEpoch);
+    QCOMPARE(bytes(readonly), readonlyBytes);
+
     QProcess oracle;
     oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
                  {QStringLiteral(LM_TEST_SCRIPTS "/verify_save_copy.py"),
-                  copy, source, readonly, readonlyCopy});
+                  copy, source, readonly, readonlyCopy, wordCopy, readonlyWord});
     QVERIFY(oracle.waitForFinished(10000));
     QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
                  oracle.exitCode() == 0,
@@ -924,19 +967,26 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
     QCOMPARE(unchanged.last()[0].toULongLong(), epoch);
     QCOMPARE(unchanged.last()[1].toULongLong(), quint64(301));
-    QVERIFY(unchanged.last()[2].toString().contains("typed ODT copy API"));
+    QVERIFY(unchanged.last()[2].toString().contains("typed Save a Copy API"));
     QVERIFY(copied.isEmpty());
     QCOMPARE(bytes(source), original);
+
+    const auto unsupported = work.path() + "/native save-copy wrong.rtf";
+    native.saveCopy(unsupported, epoch, 304, "rtf");
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 1, 10000);
+    QVERIFY(!copied.last()[2].toBool());
+    QVERIFY(!QFile::exists(unsupported));
 
 #ifdef Q_OS_UNIX
     const auto fifo = work.path() + "/native save-copy fifo.odt";
     QCOMPARE(::mkfifo(QFile::encodeName(fifo).constData(), 0600), 0);
     native.saveCopy(fifo, epoch, 302);
-    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 2, 10000);
     QVERIFY(!copied.last()[2].toBool());
 
     const auto survivingAlias =
         work.path() + "/native vanished hardlink.odt";
+    const auto wordAlias = work.path() + "/native save-copy same file.docx";
     std::error_code linkError;
     std::filesystem::create_hard_link(
         std::filesystem::path(QFile::encodeName(source).constData()),
@@ -945,9 +995,20 @@ private slots:
     QVERIFY2(!linkError,
              qPrintable(QString::fromStdString(linkError.message())));
     const auto survivingBytes = bytes(survivingAlias);
+    std::filesystem::create_hard_link(
+        std::filesystem::path(QFile::encodeName(source).constData()),
+        std::filesystem::path(QFile::encodeName(wordAlias).constData()),
+        linkError);
+    QVERIFY2(!linkError,
+             qPrintable(QString::fromStdString(linkError.message())));
+    native.saveCopy(wordAlias, epoch, 305, "docx");
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 3, 10000);
+    QVERIFY(!copied.last()[2].toBool());
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(bytes(wordAlias), original);
     QVERIFY(QFile::remove(source));
     native.saveCopy(survivingAlias, epoch, 303);
-    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 2, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(copied.size(), 4, 10000);
     QVERIFY(!copied.last()[2].toBool());
     QCOMPARE(bytes(survivingAlias), survivingBytes);
 #else

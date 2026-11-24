@@ -761,6 +761,8 @@ public:
   Q_INVOKABLE void save(const QUrl &url = {});
   Q_INVOKABLE void saveAs(const QUrl &url, const QString &format, quint64 expectedEpoch);
   Q_INVOKABLE void saveCopy(const QUrl &url, quint64 expectedEpoch);
+  Q_INVOKABLE void saveCopyWithFormat(const QUrl &url, const QString &format,
+                                      quint64 expectedEpoch);
   Q_INVOKABLE void exportPdf(const QUrl &url, quint64 expectedEpoch);
   Q_INVOKABLE bool pdfPageRangeValid(const QString &range,
                                     int observedPageCount) const;
