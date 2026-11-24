@@ -252,6 +252,8 @@ Quick Find deck 又因缺逐结果 identity/snippet/page grouping/navigation con
 inventory 转向 Properties Character 中已有 native-backed direct controls，不扫描相邻 UNO 能力，也不把
 两次失败后已回退的 Sidebar Line Spacing popup 当作完成。
 
+Classic Table Properties 当前新增 `1cd61bd` 的 Columns。双列居中绝对宽度在真实生产中可编辑任一列并保持总宽，两档专项与 ODT 撤销重做通过。自动宽度列编辑及从自动宽度改左／右的精确记录待原生契约，更复杂表格和视觉验收仍 PARTIAL。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。

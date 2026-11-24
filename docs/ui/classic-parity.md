@@ -5699,3 +5699,14 @@ DPR 1/2 专项为 5/5 及 5/5，Shared Core 5/5。证据见 `.local/paragraph-ab
 Esc 取消，再删除、确认、保存和重新打开该页，1.00 in 保留，一次撤销恢复两项。Writer 独立 ODT 回归另覆盖
 删除最后一项、过期票据、只读、撤销/重做和未改动其它段落。两档专项各 5/5 和 Shared Core 5/5。
 证据和初次测试负例见 `.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。Delete All、改变已有位置、类型和前导符继续 PARTIAL。
+
+## Table Properties 的双列居中固定宽度
+
+[固定 Writer 的 Columns 页](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/uiconfig/swriter/ui/tablecolumnpage.ui)
+和 [列宽补偿实现](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sw/source/ui/table/tabledlg.cxx#L910-L947)
+给出关闭两个自动调整选项时的总宽保持行为。Qt source `1cd61bd05d01763d5d48cc1569a93581f6b2872f` 依据此行为接通两列编辑、保持总宽，
+并用同一原生窗口两项回报确认草稿，最后重开核对真实值。实际生产分别录入第一列 1.75 和第二列 3.00 in，
+另一列得到 2.75 和 1.50 in。Esc 保持文件字节，确认保存后的两份 ODT 均保持原文字、结构和 4.50 in 总宽，
+一步撤销回到两列各 2.25 in。两档专项各 3/3，通过原入口、键盘、可访问名称及返回正文焦点。
+证据见 `.local/table-columns-visible-preflight/exact-columns/verification.json`。自动宽度微小几何漂移、早期原生重开页签及尾随零误判均保留。
+适应表格宽度、按比例调整、复杂结构、其他对齐的列宽设置及完整视觉验收仍 PARTIAL。

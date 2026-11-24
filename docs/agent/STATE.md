@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `5018c747b06d71baa9e03a59711eeabe66956acb`
-REMAINDER_AUDIT_SOURCE: `5018c747b06d71baa9e03a59711eeabe66956acb`
+CURRENT_CHECKPOINT_SOURCE: `1cd61bd05d01763d5d48cc1569a93581f6b2872f`
+REMAINDER_AUDIT_SOURCE: `1cd61bd05d01763d5d48cc1569a93581f6b2872f`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
-CURRENT_PRODUCT_BATCH: `Classic 段落格式与表格几何属性`
-NEXT_READY: `Table > Table Properties > Columns。原页可见但禁用，使用固定版已验证的双列居中表格接入单列英寸宽度、补偿另一列、原生确认与精确撤销。自动宽度预检出现一个 twip 的撤销差异，保留边界。`
-VALIDATION_STATUS: `5018c74 新增删除选中制表位。生产窗 Esc 文件不变，删除后保存重开读回并可一步撤销。DPR1/2 专项各 5/5，Writer 格式 171/171，Shared Core 5/5，授权注册 37/38；Save As 预选仍为同一既有失败。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `d05c7fa7a5dceaefee509619545331f4be4ccdf0`
+CURRENT_PRODUCT_BATCH: `Classic 表格几何属性与列宽`
+NEXT_READY: `Table > Table Properties > Table 的固定宽度左／右对齐。当前 Qt 不读取这两种原生对齐，固定版已验证十二种包括非等宽表格的转换及精确撤销重做。仅接通可验证的两列固定宽度；从自动宽度转换仍保留边界。`
+VALIDATION_STATUS: `1cd61bd 在居中双列表格接通列宽。生产窗实测两列分别录入、Esc 字节不变、保存读回与一步撤销；DPR1/2 各 3/3、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38；Save As 预选仍为既有失败。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `531852c17635d81af804f3af300c4973135c1ca4`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`5018c747b06d71baa9e03a59711eeabe66956acb`
+最新验证应用 source：`1cd61bd05d01763d5d48cc1569a93581f6b2872f`
 
-最新验证记录：`.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。
+最新验证记录：`.local/table-columns-visible-preflight/exact-columns/verification.json`。
+前一制表位删除验证：`.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。
 前一绝对行距验证：`.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
 前一表格几何验证：`.local/table-layout-visible-preflight/exact-fixed-focus/verification.json`。
 前一比例行距与 Character 键盘验证：`.local/paragraph-proportional-preflight/character-focus/exact/verification.json`。
@@ -164,7 +165,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 8227d86 接通原 Table 菜单与底栏入口的居中及英寸绝对宽度。生产私有窗口保存后读回；独立 ODT、真实撤销/重做、只读与 helper 恢复通过。底栏进 Borders 后的 Tab 回归已修复，首轮 IPC、焦点与 AT-SPI 测试负证据保留。完整 Table Properties 仍 PARTIAL，表格名称撤销仍 PARKED。
 - 2b696bb 从原 Format > Paragraph 完成「至少／固定」绝对行距。键盘小数输入、同模式再编辑、撤销/重做、只读与文件重开均有证据。先前 DPR2 的过早测量、两次走查驱动失败已保留。Leading 保持不可编辑。
 - 5018c74 接通制表位列表的单项删除。真实鼠标选择、键盘确认/取消、可访问命名及返回正文焦点已验。点击删除暂存草稿，原生窗口返回确切剩余列表后才确认。独立 ODT 和同窗重开覆盖删除第二项、删除最后一项和撤销重做；保留初始选中误判及按钮助记标记的两项负证据。
-- 当前可见产品面优先处理 Table Properties 的 Columns。固定版中心对齐下两种编辑均保持 4.50 in 总宽，精确撤销重做；自动宽度在 Undo 后两列各偏移一个 twip。保持此例独立，先闭合已观察到的双列居中路径。见 `.local/table-columns-visible-preflight/verification.json`。
+- 1cd61bd 接通原 Columns 页的双列居中固定宽度。真实生产分别确认 1.75 + 2.75 和 1.50 + 3.00 in，总宽 4.50 in、文字和表外段落不变，一次撤销恢复两列。自动宽度与合并当前格仍受 native 支持边界约束。
+- 下一项是当前 Qt 不能读取的表格 Left/Right 和固定宽度移位。固定版实测十二种路径的一步撤销重做，包括非等宽表格。四个 Automatic 起点案例均有列宽漂移。 见 `.local/table-horizontal-alignment-visible-preflight/verification.json`。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 跨工作流缺口仍是 Save As 预选及 Print/Preview、直接段落状态和高级表格历史。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
@@ -599,6 +601,8 @@ checkpoint 覆盖或重跑。
 | PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
 | PARTIAL / P3 repository health | Wayland clipboard roundtrip | 历史 Ctrl+C 负证据保留。当前私有 KWin 已有独立进程读回双路纯文本及反向 HTML 保存；其它 compositor、格式与宿主环境仍未验收 |
 | DEFERRED / P2 | 文本与行内图片选区的跨文档粘贴 | 固定版和 Qt 均保存相同像素及行内锚定。Qt 保存多一个尾随空格和一个空段落。在普通使用中复现更实质影响，或取得有界原生格式契约后恢复 |
+| PARKED / P1 native dirty | PDF Options > Selection | 固定版可选 Selection，显式私有目标确实只导出 Alpha。 clean 文档的原生 modified 却变为 true，撤销条目未增加。无目标路径也未收到文件选择器。保留 dirty/历史/身份且可独立验证选区隔离后恢复。见 `.local/pdf-selection-visible-preflight/verification.json` |
+| PARKED | Table Properties > Columns 自动宽度 | 原版过渡允许操作，Undo 后 ODT 两列各漂移一个 twip。可靠原生撤销重新精确恢复列宽后恢复。 |
 | PARKED / P1 native history | Table Properties > Name | 固定版开放名称及单次历史，独立 ODT 证明保存前后撤销均未恢复原名。单次 Undo 可恢复原名并通过 ODT 及当前表格身份验证后恢复。见 `.local/table-name-visible-preflight/verification.json` |
 | PARKED | Table Merge Undo 丢失格式 | native Core 负例；上游契约或独立高价值修复窗口出现时恢复 |
 | PARKED / P1 native history | Current-cell Table Formula | 一次 Undo 移除 formula 后保留计算结果为文字；Core 修复或 public API 提供正确 history 后恢复 |
