@@ -596,6 +596,7 @@ private slots:
     QVERIFY(!document.updateTableLayout(1, 450, epoch, generation, ticket + 1));
     QVERIFY(!document.updateTableLayout(1, 0, epoch, generation, ticket));
     QVERIFY(!document.updateTableLayout(0, 0, epoch, generation, ticket));
+    QVERIFY(!document.resizeTableColumn(0, 175, epoch, generation, ticket));
     QVERIFY(!document.dirty());
 
     QVERIFY(document.updateTableLayout(1, 450, epoch, generation, ticket));
@@ -624,6 +625,46 @@ private slots:
     QVERIFY(ticket);
     QCOMPARE(layout.value("alignment").toInt(), 1);
     QCOMPARE(layout.value("widthHundredths").toInt(), 450);
+    QVERIFY(!document.dirty());
+    QCOMPARE(layout.value("columns").toMap().value("widths").toList(),
+             (QVariantList{225, 225}));
+    const auto columnEpoch = document.documentEpoch();
+    const auto columnGeneration = document.tableContextGeneration();
+    QVERIFY(!document.resizeTableColumn(0, 175, columnEpoch - 1, columnGeneration, ticket));
+    QVERIFY(!document.resizeTableColumn(0, 175, columnEpoch, columnGeneration + 1, ticket));
+    QVERIFY(!document.resizeTableColumn(0, 175, columnEpoch, columnGeneration, ticket + 1));
+    QVERIFY(!document.resizeTableColumn(-1, 175, columnEpoch, columnGeneration, ticket));
+    QVERIFY(!document.resizeTableColumn(2, 175, columnEpoch, columnGeneration, ticket));
+    QVERIFY(!document.resizeTableColumn(0, 450, columnEpoch, columnGeneration, ticket));
+    QVERIFY(!document.resizeTableColumn(0, 225, columnEpoch, columnGeneration, ticket));
+    QVERIFY(!document.dirty());
+    QVERIFY(document.resizeTableColumn(0, 175, columnEpoch, columnGeneration, ticket));
+    QVERIFY(!document.resizeTableColumn(1, 255, columnEpoch, columnGeneration, ticket));
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 2, 20000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("columns").toMap().value("widths").toList(),
+             (QVariantList{175, 275}));
+    QVERIFY(document.dirty() && !document.dirtyStateUnknown());
+    const auto newColumns = prefix + " columns.odt";
+    const auto undoColumns = prefix + " columns undo.odt";
+    const auto redoColumns = prefix + " columns redo.odt";
+    save(newColumns);
+    command(".uno:Undo");
+    save(undoColumns);
+    command(".uno:Redo");
+    save(redoColumns);
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_layout.py"),
+                  "--columns", redone, newColumns, undoColumns, redoColumns});
+    QVERIFY2(oracle.waitForFinished(10000) && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    document.open(QUrl::fromLocalFile(redoColumns), true);
+    QTRY_VERIFY_WITH_TIMEOUT(document.ready(), 20000);
+    command(".uno:JumpToNextTable");
+    read("reopened column widths");
+    QCOMPARE(layout.value("columns").toMap().value("widths").toList(),
+             (QVariantList{175, 275}));
     QVERIFY(!document.dirty());
 
 #ifdef Q_OS_UNIX
@@ -656,6 +697,7 @@ private slots:
     command(".uno:GoToStartOfDoc");
     command(".uno:JumpToNextTable");
     QVERIFY(!document.updateTableLayout(1, 525, crashedEpoch, crashedGeneration, crashedTicket));
+    QVERIFY(!document.resizeTableColumn(1, 300, crashedEpoch, crashedGeneration, crashedTicket));
     read("first table after helper restart");
     QVERIFY(ticket);
     QCOMPARE(layout.value("widthHundredths").toInt(), 450);

@@ -7401,6 +7401,26 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeClassicTableProperties</name>
     <message>
+        <source>Adapt table width</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tablecolumnpage|adaptwidth.</extracomment>
+        <translation>调整表格宽度</translation>
+    </message>
+    <message>
+        <source>Adjust columns proportionally</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tablecolumnpage|adaptcolumns.</extracomment>
+        <translation>按比例调整列宽</translation>
+    </message>
+    <message>
+        <source>Remaining space:</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tablecolumnpage|spaceft.</extracomment>
+        <translation>剩余空间:</translation>
+    </message>
+    <message>
+        <source>Column Width</source>
+        <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tablecolumnpage|label26.</extracomment>
+        <translation>列宽</translation>
+    </message>
+    <message>
         <source>Table</source>
         <extracomment>LibreOffice 25.8.3.2 zh-CN sw/messages.po tableproperties|table.</extracomment>
         <translation>表格</translation>
@@ -7490,6 +7510,10 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmTablePropertiesDialog</name>
     <message>
+        <source>Apply column widths</source>
+        <translation>应用列宽</translation>
+    </message>
+    <message>
         <source>Table geometry is unavailable for the current cell.</source>
         <translation>当前单元格无法使用表格布局设置。</translation>
     </message>
@@ -7500,6 +7524,17 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>Apply table layout</source>
         <translation>应用表格布局</translation>
+    </message>
+</context>
+<context>
+    <name>LmTableColumnsPage</name>
+    <message>
+        <source>Column width editing is available for centered tables with two columns.</source>
+        <translation>由两列组成的居中表格支持编辑列宽。</translation>
+    </message>
+    <message>
+        <source>Column %1 width in inches</source>
+        <translation>第 %1 列宽度，单位为英寸</translation>
     </message>
 </context>
 </TS>

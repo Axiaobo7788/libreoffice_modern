@@ -36,11 +36,13 @@ public:
 
   std::optional<TableLayoutSnapshot> take(quint64 epoch, quint64 cellGeneration,
                                           quint64 ticket,
-                                          TableHorizontalAlignment alignment,
-                                          int widthHundredths) {
+                                          std::optional<TableHorizontalAlignment> alignment,
+                                          int widthHundredths, int column) {
     const Context current{epoch, cellGeneration, ticket};
     if (!m_prepared || current != m_prepared->context ||
-        tableLayoutActions(m_prepared->native, alignment, widthHundredths).isEmpty())
+        tableLayoutActions(m_prepared->native,
+            alignment.value_or(m_prepared->native.alignment), widthHundredths,
+            column).isEmpty())
       return std::nullopt;
     auto native = std::move(m_prepared->native);
     m_prepared.reset();
@@ -89,6 +91,7 @@ public:
     generation = intent = preparationTicket = 0;
     alignment = TableHorizontalAlignment::Automatic;
     width = 0;
+    column = -1;
     dirtyReason.clear();
     error.clear();
     blocked = wasDirty = wasConfirmedDirty = hadValidatedHistory = false;
@@ -98,6 +101,7 @@ public:
   std::optional<TableLayoutSnapshot> original;
   TableHorizontalAlignment alignment = TableHorizontalAlignment::Automatic;
   int width = 0;
+  int column = -1;
   quint64 generation = 0;
   quint64 intent = 0;
   quint64 preparationTicket = 0;

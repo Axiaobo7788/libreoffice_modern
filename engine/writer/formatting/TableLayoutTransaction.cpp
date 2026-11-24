@@ -1,6 +1,7 @@
 #include "TableLayoutTransaction.h"
 
 #include <QJsonArray>
+#include <QRegularExpression>
 
 namespace lm {
 namespace {
@@ -36,15 +37,17 @@ bool TableLayoutTransaction::prepare(quint64 epoch, quint64 cellGeneration,
 bool TableLayoutTransaction::change(
     quint64 epoch, quint64 cellGeneration, quint64 intent,
     const TableLayoutSnapshot &prepared, TableHorizontalAlignment alignment,
-    int widthHundredths) {
+    int widthHundredths, int column) {
   if (m_phase != Phase::Idle || !epoch || !cellGeneration || !intent)
     return false;
-  auto actions = tableLayoutActions(prepared, alignment, widthHundredths);
+  auto actions = tableLayoutActions(prepared, alignment, widthHundredths, column);
   if (actions.isEmpty())
     return false;
   start(Phase::Applying, epoch, cellGeneration);
   m_intent = intent;
   m_expected = prepared;
+  if (column != -1)
+    m_expectedWidths = prepared.columns->resized(column, widthHundredths);
   m_actions = std::move(actions);
   return true;
 }
@@ -77,12 +80,38 @@ std::optional<QByteArray> TableLayoutTransaction::nextAction(
   return m_actions.at(m_actionIndex++);
 }
 
+void TableLayoutTransaction::observeDraft(quint64 epoch, const QJsonObject &event) {
+  if (!m_expectedWidths || m_phase != Phase::Applying || !m_acceptReady ||
+      m_responseSent || m_epoch != epoch || !m_window ||
+      event.value("id").toVariant().toULongLong() != m_window ||
+      event.value("jsontype") != "dialog" || event.value("action") != "action" ||
+      m_actionIndex != m_actions.size())
+    return;
+  const auto data = event.value("data").toObject();
+  if (data.value("action_type") != "setText")
+    return;
+  const auto field = data.value("control_id");
+  const int column = field == "width1" ? 0 : (field == "width2" ? 1 : -1);
+  if (column == -1)
+    return;
+  static const QRegularExpression inches(
+      QStringLiteral(R"(\A([0-9]{1,3})(?:\.([0-9]{1,2}))?\z)"));
+  const auto text = data.value("text").toString();
+  const auto parsed = inches.match(text);
+  const int width = parsed.captured(1).toInt() * 100 +
+      parsed.captured(2).leftJustified(2, QLatin1Char('0')).toInt();
+  m_confirmedWidths.at(column) = parsed.hasMatch() &&
+      width == m_expectedWidths->at(column);
+}
+
 bool TableLayoutTransaction::markResponseSent(
     quint64 epoch, quint64 window, quint64 currentCellGeneration, bool accept) {
   if (m_epoch != epoch || !window || m_window != window || m_responseSent ||
       !m_cancelReady ||
       (accept && (!m_acceptReady || currentCellGeneration != m_cellGeneration ||
-                  m_actionIndex != m_actions.size())))
+                  m_actionIndex != m_actions.size() ||
+                  (m_expectedWidths &&
+                   (!m_confirmedWidths[0] || !m_confirmedWidths[1])))))
     return false;
   m_responseSent = true;
   m_mutationStarted |= accept;

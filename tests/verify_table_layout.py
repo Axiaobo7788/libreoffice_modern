@@ -37,7 +37,32 @@ def table_layout(path):
     return name, attr(properties, "table", "align"), attr(properties, "style", "width"), text
 
 
+def table_columns(path):
+    name, align, width, text = table_layout(path)
+    with zipfile.ZipFile(path) as odf:
+        content = ET.fromstring(odf.read("content.xml"))
+    table, = content.findall(".//office:text/table:table", NS)
+    styles = {
+        attr(style, "style", "name"): style
+        for style in content.findall("./office:automatic-styles/style:style", NS)
+    }
+    columns = []
+    for column in table.findall("table:table-column", NS):
+        props = styles[attr(column, "table", "style-name")].find("style:table-column-properties", NS)
+        count = int(attr(column, "table", "number-columns-repeated") or "1")
+        columns.extend([attr(props, "style", "column-width")] * count)
+    return name, align, width, text, columns
+
+
 def main():
+    if len(sys.argv) == 6 and sys.argv[1] == "--columns":
+        before, after, undone, redone = map(table_columns, sys.argv[2:])
+        assert before[1:3] == ("center", "4.5in"), before
+        assert before[4] == ["2.25in", "2.25in"], before
+        assert after[:4] == before[:4], (after, before)
+        assert after[4] == ["1.75in", "2.75in"], after
+        assert undone == before and redone == after, (before, after, undone, redone)
+        return
     if len(sys.argv) != 5:
         raise SystemExit("usage: verify_table_layout.py BEFORE CENTERED UNDONE REDONE")
     before, after, undone, redone = map(table_layout, sys.argv[1:])

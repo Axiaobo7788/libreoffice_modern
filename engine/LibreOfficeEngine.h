@@ -60,7 +60,7 @@ public:
   void updateTableLayout(const TableLayoutCellContext &cell,
                          const TableLayoutSnapshot &expected,
                          TableHorizontalAlignment alignment, int widthHundredths,
-                         quint64 epoch, quint64 intent);
+                         int column, quint64 epoch, quint64 intent);
   void requestPageColumns(const QString &expectedText, int cursor, int anchor,
                           quint64 contextGeneration, quint64 epoch,
                           quint64 ticket);

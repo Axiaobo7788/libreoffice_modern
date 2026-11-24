@@ -1368,12 +1368,14 @@ int main(int argc, char **argv) {
                 const auto intent = data.value("intent");
                 const auto alignment = data.value("alignment");
                 const auto width = data.value("widthHundredths");
+                const auto column = data.value("column");
                 if (cell && snapshot && intent.metaType().id() == QMetaType::ULongLong &&
                     alignment.metaType().id() == QMetaType::Int &&
-                    width.metaType().id() == QMetaType::Int)
+                    width.metaType().id() == QMetaType::Int &&
+                    column.metaType().id() == QMetaType::Int)
                   worker->updateTableLayout(*cell, *snapshot,
                       static_cast<lm::TableHorizontalAlignment>(alignment.toInt()),
-                      width.toInt(), e, intent.toULongLong());
+                      width.toInt(), column.toInt(), e, intent.toULongLong());
                 break;
               }
               case Message::RequestPageColumns:

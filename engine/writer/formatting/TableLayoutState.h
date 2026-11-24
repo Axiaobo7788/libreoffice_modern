@@ -6,11 +6,21 @@
 #include <QString>
 #include <QVariantMap>
 
+#include <array>
 #include <optional>
 
 namespace lm {
 
 enum class TableHorizontalAlignment { Automatic, Center };
+
+struct TableColumnWidths {
+  std::array<int, 2> values;
+  std::array<int, 2> minima;
+  int remainingWidth;
+
+  bool operator==(const TableColumnWidths &other) const = default;
+  std::optional<std::array<int, 2>> resized(int column, int width) const;
+};
 
 struct TableLayoutSnapshot {
   QString tableName;
@@ -18,6 +28,7 @@ struct TableLayoutSnapshot {
   int widthHundredths;
   int minimumWidth;
   int maximumWidth;
+  std::optional<TableColumnWidths> columns;
 
   bool operator==(const TableLayoutSnapshot &other) const = default;
   QVariantMap payload() const;
@@ -29,11 +40,11 @@ tableLayoutSnapshot(const QJsonObject &dialog);
 
 QList<QByteArray> tableLayoutActions(const TableLayoutSnapshot &current,
                                      TableHorizontalAlignment alignment,
-                                     int widthHundredths);
+                                     int widthHundredths, int column = -1);
 bool confirmsTableLayout(const TableLayoutSnapshot &before,
                          const TableLayoutSnapshot &actual,
                          TableHorizontalAlignment alignment,
-                         int widthHundredths);
+                         int widthHundredths, int column = -1);
 
 bool tableLayoutReplyValid(const QVariantMap &payload, bool update);
 
@@ -43,6 +54,6 @@ TableLayoutUpdateOutcome classifyTableLayoutUpdate(
     const TableLayoutSnapshot &before, const TableLayoutSnapshot &actual,
     TableHorizontalAlignment alignment, int widthHundredths,
     int undoBefore, int redoBefore, int undoAfter, int redoAfter,
-    bool sameCellContext, bool confirmedDialogClose);
+    bool sameCellContext, bool confirmedDialogClose, int column = -1);
 
 } // namespace lm

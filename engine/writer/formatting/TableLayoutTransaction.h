@@ -12,10 +12,12 @@ public:
   bool prepare(quint64 epoch, quint64 cellGeneration, quint64 ticket);
   bool change(quint64 epoch, quint64 cellGeneration, quint64 intent,
               const TableLayoutSnapshot &prepared,
-              TableHorizontalAlignment alignment, int widthHundredths);
+              TableHorizontalAlignment alignment, int widthHundredths,
+              int column = -1);
   OpenResult open(quint64 epoch, const QJsonObject &dialog);
   std::optional<QByteArray> nextAction(quint64 epoch, quint64 window,
                                       quint64 currentCellGeneration);
+  void observeDraft(quint64 epoch, const QJsonObject &event);
   bool markResponseSent(quint64 epoch, quint64 window,
                         quint64 currentCellGeneration, bool accept);
   bool close(quint64 epoch, quint64 window);
@@ -45,6 +47,8 @@ private:
   bool m_responseSent = false;
   bool m_dialogClosed = false;
   bool m_mutationStarted = false;
+  std::optional<std::array<int, 2>> m_expectedWidths;
+  std::array<bool, 2> m_confirmedWidths{};
   std::optional<TableLayoutSnapshot> m_expected;
   std::optional<TableLayoutSnapshot> m_observed;
   QList<QByteArray> m_actions;

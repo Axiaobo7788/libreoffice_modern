@@ -9434,6 +9434,44 @@ private slots:
     QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
     capture("classic-table-geometry-applied");
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableLayoutAvailable(), 10000);
+    QTRY_VERIFY((entry = findItem("tool-writer.tableProperties")) &&
+                entry->isVisible() && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_VERIFY_WITH_TIMEOUT(dialog->property("opened").toBool(), 15000);
+    auto *columns = findItem("tablePropertiesTab-columns");
+    QVERIFY(columns && columns->isEnabled());
+    pressRenderedButton(columns);
+    QTRY_VERIFY(columns->property("checked").toBool());
+    auto *first = findItem("tableColumnWidth1");
+    auto *second = findItem("tableColumnWidth2");
+    QVERIFY(first && second && first->isEnabled() && second->isEnabled());
+    QCOMPARE(first->property("text").toString(), QString("2.25"));
+    QCOMPARE(second->property("text").toString(), QString("2.25"));
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(first->hasActiveFocus());
+    auto *firstAccessible = QAccessible::queryAccessibleInterface(first);
+    QVERIFY(firstAccessible);
+    QCOMPARE(firstAccessible->text(QAccessible::Name), QString("Column 1 width in inches"));
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (const auto key : {Qt::Key_1, Qt::Key_Period, Qt::Key_7, Qt::Key_5})
+      QTest::keyClick(window, key);
+    QTRY_COMPARE(first->property("text").toString(), QString("1.75"));
+    QTRY_COMPARE(second->property("text").toString(), QString("2.75"));
+    QVERIFY(apply->isEnabled());
+    capture("classic-table-column-width-draft");
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(second->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(apply->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 2, 20000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("columns").toMap().value("widths").toList(),
+             (QVariantList{175, 275}));
+    QTRY_VERIFY(!dialog->property("visible").toBool() && document->hasActiveFocus());
+    capture("classic-table-column-width-applied");
   }
 
   void classicTableBordersWorkflow_data() {

@@ -1402,6 +1402,9 @@ public:
     return m_paragraphIndentState->error;
   }
   Q_INVOKABLE bool requestTableLayout(quint64 epoch, quint64 cellGeneration);
+  Q_INVOKABLE bool resizeTableColumn(int column, int widthHundredths,
+                                    quint64 epoch, quint64 generation,
+                                    quint64 preparationTicket);
   Q_INVOKABLE bool updateTableLayout(int alignment, int widthHundredths,
                                        quint64 epoch, quint64 cellGeneration,
                                        quint64 preparationTicket);
@@ -1751,6 +1754,9 @@ signals:
 
 private:
   void restoreUnsentTableLayout();
+  bool applyTableLayoutChange(std::optional<TableHorizontalAlignment> alignment,
+                              int widthHundredths, int column, quint64 epoch,
+                              quint64 generation, quint64 preparationTicket);
   void failTableLayout(const QString &error);
   enum class PortableExportKind { None, Pdf, Epub, Html };
   void exportPortable(const QUrl &url, quint64 expectedEpoch,

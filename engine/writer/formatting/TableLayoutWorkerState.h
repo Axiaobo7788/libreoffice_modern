@@ -25,7 +25,7 @@ public:
     original.reset();
     transaction.reset();
     alignment = TableHorizontalAlignment::Automatic;
-    width = undoBefore = redoBefore = -1;
+    width = column = undoBefore = redoBefore = -1;
     phaseStepPending = false;
     failure.clear();
   }
@@ -35,6 +35,7 @@ public:
   std::optional<TableLayoutSnapshot> original;
   TableHorizontalAlignment alignment = TableHorizontalAlignment::Automatic;
   int width = -1;
+  int column = -1;
   int undoBefore = -1;
   int redoBefore = -1;
   bool phaseStepPending = false;

@@ -30,15 +30,20 @@ LmDialog {
     }
 
     function submitLayout() {
-        if (!geometryPage.edited || waiting ||
+        const editingColumns = pages.currentIndex === 2
+        if (!(editingColumns ? columnsPage.edited : geometryPage.edited) || waiting ||
                 requestEpoch !== dialog.session.documentEpoch ||
                 requestContextGeneration !== dialog.session.tableContextGeneration)
             return
         operation = "geometry"
         problem = ""
-        waiting = dialog.session.updateTableLayout(geometryPage.alignment,
-                    geometryPage.widthHundredths, requestEpoch,
-                    requestContextGeneration, preparationTicket)
+        waiting = editingColumns
+            ? dialog.session.resizeTableColumn(columnsPage.editedColumn,
+                  columnsPage.requestedWidth, requestEpoch,
+                  requestContextGeneration, preparationTicket)
+            : dialog.session.updateTableLayout(geometryPage.alignment,
+                  geometryPage.widthHundredths, requestEpoch,
+                  requestContextGeneration, preparationTicket)
         if (!waiting)
             problem = dialog.session.tableLayoutError
     }
@@ -130,9 +135,10 @@ LmDialog {
             dialog.waiting = false
             dialog.geometrySnapshot = ok ? values : null
             dialog.preparationTicket = ok ? ticket : 0
-            if (ok)
+            if (ok) {
                 geometryPage.showPreparedValues()
-            else
+                columnsPage.showPreparedValues()
+            } else
                 dialog.problem = error
             dialog.open()
         }
@@ -227,12 +233,19 @@ LmDialog {
                         objectName: "tablePropertiesTab-" + modelData.name
                         width: implicitWidth
                         text: modelData.label
-                        enabled: !dialog.waiting && modelData.name !== "columns"
+                        enabled: !dialog.waiting
                         focusPolicy: Qt.StrongFocus
                         onClicked: forceActiveFocus(Qt.OtherFocusReason)
                         Keys.onTabPressed: event => {
                             event.accepted = false
-                            if (modelData.name !== "borders" || pages.currentItem !== pageButton)
+                            if (pages.currentItem !== pageButton)
+                                return
+                            if (modelData.name === "columns") {
+                                event.accepted = true
+                                columnsPage.focusInitialControl()
+                                return
+                            }
+                            if (modelData.name !== "borders")
                                 return
                             // Resolve the delegate on keypress, after the selected page
                             // has been created, rather than binding to Repeater.itemAt().
@@ -306,7 +319,14 @@ LmDialog {
                     }
                 }
             }
-            Item {} // Columns requires a separate verified native contract.
+            LmTableColumnsPage {
+                id: columnsPage
+                snapshot: dialog.geometrySnapshot
+                pending: dialog.waiting || !dialog.preparationTicket
+                applyButton: layoutApply
+                cancelButton: layoutCancel
+                currentTab: pages.currentItem
+            }
             ColumnLayout {
                 Text {
                     text: qsTranslate("Main", "Borders")
@@ -467,18 +487,22 @@ LmDialog {
         RowLayout {
             Layout.alignment: Qt.AlignRight
             LmButton {
+                id: layoutApply
                 objectName: "tablePropertiesLayoutApply"
                 text: qsTr("OK")
-                visible: pages.currentIndex === 0
-                enabled: geometryPage.edited && !dialog.waiting &&
+                visible: pages.currentIndex === 0 || pages.currentIndex === 2
+                enabled: (pages.currentIndex === 2 ? columnsPage.edited : geometryPage.edited) &&
+                         !dialog.waiting &&
                          dialog.preparationTicket > 0 &&
                          dialog.session.tableLayoutAvailable
-                Accessible.name: qsTr("Apply table layout")
+                Accessible.name: pages.currentIndex === 2
+                    ? qsTr("Apply column widths") : qsTr("Apply table layout")
                 onClicked: dialog.submitLayout()
                 Keys.onReturnPressed: event => { if (!event.isAutoRepeat) click() }
                 Keys.onEnterPressed: event => { if (!event.isAutoRepeat) click() }
             }
             LmButton {
+                id: layoutCancel
                 objectName: "tablePropertiesCancel"
                 text: qsTranslate("Main", "Cancel")
                 enabled: !dialog.waiting
@@ -489,8 +513,7 @@ LmDialog {
 
     Shortcut {
         sequence: "Ctrl+Return"
-        enabled: dialog.visible && pages.currentIndex === 0 &&
-                 geometryPage.edited && !dialog.waiting && dialog.preparationTicket > 0
+        enabled: dialog.visible && layoutApply.visible && layoutApply.enabled
         onActivated: dialog.submitLayout()
     }
 }

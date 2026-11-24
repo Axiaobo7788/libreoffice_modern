@@ -1156,9 +1156,9 @@ void LibreOfficeEngine::requestTableLayout(
 void LibreOfficeEngine::updateTableLayout(
     const TableLayoutCellContext &cell, const TableLayoutSnapshot &expected,
     TableHorizontalAlignment alignment, int widthHundredths,
-    quint64 epoch, quint64 intent) {
-  if (epoch != m_epoch || !intent ||
-      tableLayoutActions(expected, alignment, widthHundredths).isEmpty()) {
+    int column, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !intent || (column != -1 && cell.columns != 2) ||
+      tableLayoutActions(expected, alignment, widthHundredths, column).isEmpty()) {
     emit tableLayoutUpdateResult(
         epoch, intent, cell.generation, {}, false, true, false,
         tr("Table layout needs current writable table values"));
@@ -1167,7 +1167,7 @@ void LibreOfficeEngine::updateTableLayout(
   send(Message::UpdateTableLayout,
        {{"cell", cell.payload()}, {"expected", expected.payload()},
         {"alignment", static_cast<int>(alignment)},
-        {"widthHundredths", widthHundredths},
+        {"widthHundredths", widthHundredths}, {"column", column},
         {"intent", QVariant::fromValue(intent)}});
 }
 void LibreOfficeEngine::requestPageColumns(

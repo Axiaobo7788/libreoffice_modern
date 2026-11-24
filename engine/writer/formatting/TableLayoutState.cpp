@@ -49,19 +49,90 @@ bool supportedRadio(const QJsonObject &radio) {
       radio.value("checked").isBool();
 }
 
+std::optional<TableColumnWidths>
+nativeTableColumns(const QJsonObject &dialog, int tableWidth) {
+  const auto page = tableControl(dialog, "TableColumnPage");
+  const auto tab = tableControl(dialog, "tabcontrol").value("tabs").toArray().at(2).toObject();
+  if (tab.value("id") != 3 || tab.value("name") != "columns" || page.isEmpty())
+    return std::nullopt;
+  for (const auto id : {"adaptwidth", "adaptcolumns"}) {
+    const auto checkbox = tableControl(page, QString::fromLatin1(id));
+    if (checkbox.value("type") != "checkbox" ||
+        checkbox.value("checked") != false)
+      return std::nullopt;
+  }
+  for (const auto id : {"back", "next"})
+    if (tableControl(page, QString::fromLatin1(id)).value("enabled") != false)
+      return std::nullopt;
+  for (int i = 3; i <= 6; ++i)
+    if (tableControl(page, QStringLiteral("width%1").arg(i)).value("enabled") != false)
+      return std::nullopt;
+  const auto space = tableControl(page, "space");
+  const auto text = space.value("text").toString();
+  bool spaceOk = false;
+  const double remaining = text.chopped(1).toDouble(&spaceOk);
+  if (space.value("type") != "fixedtext" || space.value("enabled") != true ||
+      !spaceOk || !qIsFinite(remaining) || remaining < 0.0 || remaining > 100.0 ||
+      text != formattedWidth(qRound(remaining * 100)))
+    return std::nullopt;
+  TableColumnWidths columns{{}, {}, qRound(remaining * 100)};
+  for (int i = 0; i < 2; ++i) {
+    const auto id = QString::number(i + 1);
+    const auto fieldId = QStringLiteral("width") + id;
+    const auto field = tableControl(page, fieldId);
+    const auto label = tableControl(page, id);
+    const double minimum = field.value("min").toDouble(-1);
+    const double maximum = field.value("max").toDouble(-1);
+    const double width = field.value("value").toDouble(-1);
+    if (field.value("type") != "formattedfield" || field.value("enabled") != true ||
+        field.value("labelledBy") != id || field.value("visible") == false ||
+        label.value("type") != "fixedtext" || label.value("labelFor") != fieldId ||
+        label.value("enabled") != true || minimum < 0.01 ||
+        maximum != tableWidth / 100.0 || width < minimum || width > maximum)
+      return std::nullopt;
+    columns.values.at(i) = qRound(width * 100);
+    columns.minima.at(i) = qRound(minimum * 100);
+    if (field.value("text") != formattedWidth(columns.values.at(i)))
+      return std::nullopt;
+  }
+  return columns.values[0] + columns.values[1] == tableWidth
+      ? std::optional(columns) : std::nullopt;
+}
+
 } // namespace
 
+std::optional<std::array<int, 2>>
+TableColumnWidths::resized(int column, int width) const {
+  if (column < 0 || column >= int(values.size()))
+    return std::nullopt;
+  const int other = 1 - column;
+  const int total = values[0] + values[1];
+  if (width == values.at(column) || width < minima.at(column) ||
+      width > total - minima.at(other))
+    return std::nullopt;
+  auto result = values;
+  result.at(column) = width;
+  result.at(other) = total - width;
+  return result;
+}
+
 QVariantMap TableLayoutSnapshot::payload() const {
-  return {{"tableName", tableName},
-          {"alignment", static_cast<int>(alignment)},
-          {"widthHundredths", widthHundredths},
-          {"minimumWidth", minimumWidth},
-          {"maximumWidth", maximumWidth}};
+  QVariantMap result{{"tableName", tableName},
+                     {"alignment", static_cast<int>(alignment)},
+                     {"widthHundredths", widthHundredths},
+                     {"minimumWidth", minimumWidth},
+                     {"maximumWidth", maximumWidth}};
+  if (columns)
+    result.insert("columns", QVariantMap{
+        {"widths", QVariantList{columns->values[0], columns->values[1]}},
+        {"minimums", QVariantList{columns->minima[0], columns->minima[1]}},
+        {"remainingWidth", columns->remainingWidth}});
+  return result;
 }
 
 std::optional<TableLayoutSnapshot>
 TableLayoutSnapshot::fromPayload(const QVariantMap &map) {
-  if (map.size() != 5 ||
+  if (map.size() != 5 + int(map.contains("columns")) ||
       map.value("tableName").metaType().id() != QMetaType::QString)
     return std::nullopt;
   for (const auto key : {"alignment", "widthHundredths", "minimumWidth",
@@ -78,8 +149,42 @@ TableLayoutSnapshot::fromPayload(const QVariantMap &map) {
        mode != static_cast<int>(TableHorizontalAlignment::Center)) ||
       minimum <= 0 || maximum > 10000 || width < minimum || width > maximum)
     return std::nullopt;
+  std::optional<TableColumnWidths> columns;
+  if (map.contains("columns")) {
+    if (mode != static_cast<int>(TableHorizontalAlignment::Center))
+      return std::nullopt;
+    const auto columnData = map.value("columns");
+    const auto data = columnData.toMap();
+    const auto widths = data.value("widths");
+    const auto minima = data.value("minimums");
+    const auto remaining = data.value("remainingWidth");
+    if (columnData.metaType().id() != QMetaType::QVariantMap || data.size() != 3 ||
+        widths.metaType().id() != QMetaType::QVariantList ||
+        minima.metaType().id() != QMetaType::QVariantList ||
+        remaining.metaType().id() != QMetaType::Int || remaining.toInt() < 0 ||
+        remaining.toInt() > 10000)
+      return std::nullopt;
+    const auto widthList = widths.toList();
+    const auto minList = minima.toList();
+    if (widthList.size() != 2 || minList.size() != 2)
+      return std::nullopt;
+    TableColumnWidths values{{}, {}, remaining.toInt()};
+    for (int i = 0; i < 2; ++i) {
+      const auto &current = widthList.at(i);
+      const auto &limit = minList.at(i);
+      if (current.metaType().id() != QMetaType::Int ||
+          limit.metaType().id() != QMetaType::Int || limit.toInt() <= 0 ||
+          current.toInt() < limit.toInt() || current.toInt() > width)
+        return std::nullopt;
+      values.values.at(i) = current.toInt();
+      values.minima.at(i) = limit.toInt();
+    }
+    if (values.values[0] + values.values[1] != width)
+      return std::nullopt;
+    columns = values;
+  }
   return TableLayoutSnapshot{name, static_cast<TableHorizontalAlignment>(mode),
-                            width, minimum, maximum};
+                             width, minimum, maximum, columns};
 }
 
 std::optional<TableLayoutSnapshot>
@@ -124,12 +229,22 @@ tableLayoutSnapshot(const QJsonObject &dialog) {
       tableName,
       center.value("checked").toBool() ? TableHorizontalAlignment::Center
                                        : TableHorizontalAlignment::Automatic,
-      hundredths, qRound(low * 100), qRound(high * 100)};
+      hundredths, qRound(low * 100), qRound(high * 100),
+      center.value("checked").toBool()
+          ? nativeTableColumns(dialog, hundredths) : std::nullopt};
 }
 
 QList<QByteArray> tableLayoutActions(const TableLayoutSnapshot &current,
                                      TableHorizontalAlignment alignment,
-                                     int widthHundredths) {
+                                     int widthHundredths, int column) {
+  if (column != -1) {
+    if (alignment != current.alignment || !current.columns ||
+        !current.columns->resized(column, widthHundredths))
+      return {};
+    return {action("tabcontrol", "tabcontrol", "selecttab", "2"),
+            action(QStringLiteral("width%1").arg(column + 1), "spinfield",
+                   "change", formattedWidth(widthHundredths))};
+  }
   const auto selectTable = action("tabcontrol", "tabcontrol", "selecttab", "0");
   if (alignment == TableHorizontalAlignment::Automatic) {
     if (widthHundredths != 0 ||
@@ -154,7 +269,17 @@ QList<QByteArray> tableLayoutActions(const TableLayoutSnapshot &current,
 bool confirmsTableLayout(const TableLayoutSnapshot &before,
                          const TableLayoutSnapshot &actual,
                          TableHorizontalAlignment alignment,
-                         int widthHundredths) {
+                         int widthHundredths, int column) {
+  if (column != -1) {
+    if (before.alignment != alignment || !before.columns || !actual.columns)
+      return false;
+    const auto requested = before.columns->resized(column, widthHundredths);
+    return requested && *requested == actual.columns->values &&
+        before.tableName == actual.tableName &&
+        before.alignment == actual.alignment &&
+        before.widthHundredths == actual.widthHundredths &&
+        before.columns->remainingWidth == actual.columns->remainingWidth;
+  }
   return actual.tableName == before.tableName && actual.alignment == alignment &&
       (alignment == TableHorizontalAlignment::Automatic
            ? widthHundredths == 0 : actual.widthHundredths == widthHundredths);
@@ -198,12 +323,12 @@ TableLayoutUpdateOutcome classifyTableLayoutUpdate(
     const TableLayoutSnapshot &before, const TableLayoutSnapshot &actual,
     TableHorizontalAlignment alignment, int widthHundredths,
     int undoBefore, int redoBefore, int undoAfter, int redoAfter,
-    bool sameCellContext, bool confirmedDialogClose) {
+    bool sameCellContext, bool confirmedDialogClose, int column) {
   if (!sameCellContext || !confirmedDialogClose || undoBefore < 0 ||
       redoBefore < 0 || undoAfter < 0 || redoAfter < 0)
     return TableLayoutUpdateOutcome::Unconfirmed;
   if (undoAfter > undoBefore && undoAfter - undoBefore == 1 && redoAfter == 0 &&
-      confirmsTableLayout(before, actual, alignment, widthHundredths))
+      confirmsTableLayout(before, actual, alignment, widthHundredths, column))
     return TableLayoutUpdateOutcome::Applied;
   if (undoAfter == undoBefore && redoAfter == redoBefore && before == actual)
     return TableLayoutUpdateOutcome::Unchanged;

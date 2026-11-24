@@ -11239,7 +11239,7 @@ void LibreOfficeWorker::requestTableLayout(
 void LibreOfficeWorker::updateTableLayout(
     const TableLayoutCellContext &cell, const TableLayoutSnapshot &expected,
     TableHorizontalAlignment alignment, int widthHundredths,
-    quint64 epoch, quint64 intent) {
+    int column, quint64 epoch, quint64 intent) {
   const auto reject = [&](const QString &error) {
     emit editUnchanged(epoch, intent, tr("Table Properties rejected before editing"));
     emit tableLayoutUpdateResult(epoch, intent, cell.generation, {}, false, true,
@@ -11257,9 +11257,9 @@ void LibreOfficeWorker::updateTableLayout(
   }
   const int undo = historyCount(false);
   const int redo = historyCount(true);
-  if (undo < 0 || redo < 0 ||
+  if (undo < 0 || redo < 0 || (column != -1 && cell.columns != 2) ||
       !state->transaction.change(epoch, cell.generation, intent, expected,
-                                 alignment, widthHundredths)) {
+                                 alignment, widthHundredths, column)) {
     reject(tr("Table Properties requires current prepared geometry and observable history"));
     return;
   }
@@ -11267,6 +11267,7 @@ void LibreOfficeWorker::updateTableLayout(
   state->original = expected;
   state->alignment = alignment;
   state->width = widthHundredths;
+  state->column = column;
   state->undoBefore = undo;
   state->redoBefore = redo;
   state->deadline->start(30000);
@@ -11295,6 +11296,7 @@ void LibreOfficeWorker::handleTableLayoutDialog(const QJsonObject &event,
     }
     return;
   }
+  transaction.observeDraft(epoch, event);
   using OpenResult = TableLayoutTransaction::OpenResult;
   const auto opened = transaction.open(epoch, event);
   if (opened == OpenResult::Invalid)
@@ -11397,7 +11399,7 @@ void LibreOfficeWorker::finishTableLayout(const QString &failure) {
   const auto outcome = intent && failure.isEmpty() && actual && state->original
       ? classifyTableLayoutUpdate(*state->original, *actual, state->alignment,
             state->width, state->undoBefore, state->redoBefore, undo, redo,
-            same, transaction.dialogClosed())
+            same, transaction.dialogClosed(), state->column)
       : Outcome::Unconfirmed;
   const bool applied = outcome == Outcome::Applied;
   const bool unknown = outcome == Outcome::Unconfirmed &&

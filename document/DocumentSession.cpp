@@ -4478,7 +4478,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     const auto native = TableLayoutSnapshot::fromPayload(data);
     const bool exact = updated && mutationStarted && error.isEmpty() && native &&
         state->original && confirmsTableLayout(*state->original, *native,
-                                               state->alignment, state->width);
+                                               state->alignment, state->width,
+                                               state->column);
     if (exact) {
       m_unconfirmedEdits.remove(intent);
       m_confirmedDirty = m_dirty = true;
@@ -8666,6 +8667,21 @@ bool DocumentSession::requestTableLayout(quint64 epoch, quint64 generation) {
 bool DocumentSession::updateTableLayout(
     int alignment, int widthHundredths, quint64 epoch, quint64 generation,
     quint64 preparationTicket) {
+  return applyTableLayoutChange(static_cast<TableHorizontalAlignment>(alignment),
+                                widthHundredths, -1, epoch, generation,
+                                preparationTicket);
+}
+
+bool DocumentSession::resizeTableColumn(
+    int column, int widthHundredths, quint64 epoch, quint64 generation,
+    quint64 preparationTicket) {
+  return applyTableLayoutChange(std::nullopt, widthHundredths, column, epoch,
+                                generation, preparationTicket);
+}
+
+bool DocumentSession::applyTableLayoutChange(
+    std::optional<TableHorizontalAlignment> alignment, int widthHundredths,
+    int column, quint64 epoch, quint64 generation, quint64 preparationTicket) {
   auto *state = m_tableLayoutState;
   const auto reject = [&](const QString &error) {
     state->error = m_error = error;
@@ -8675,14 +8691,17 @@ bool DocumentSession::updateTableLayout(
   if (epoch != m_epoch || generation != tableContextGeneration() ||
       !tableLayoutAvailable())
     return reject(tr("Table Properties needs the current writable table cell"));
-  const auto target = static_cast<TableHorizontalAlignment>(alignment);
+  if (!alignment && (column < 0 || column >= 2 || m_tableColumns != 2))
+    return reject(tr("Table Properties needs the current writable table cell"));
   const auto original = state->preparation.take(epoch, generation,
-      preparationTicket, target, widthHundredths);
+      preparationTicket, alignment, widthHundredths, column);
   if (!original)
     return reject(tr("The table layout is unchanged or its prepared values expired"));
+  const auto target = alignment.value_or(original->alignment);
   state->original = original;
   state->alignment = target;
   state->width = widthHundredths;
+  state->column = column;
   state->generation = generation;
   state->preparationTicket = preparationTicket;
   state->wasDirty = m_dirty;
@@ -8711,9 +8730,9 @@ bool DocumentSession::updateTableLayout(
                                     m_contextCursor};
   state->deadline->start(35000);
   QMetaObject::invokeMethod(m_engine,
-      [this, cell, original = *original, target, widthHundredths, epoch, intent] {
+      [this, cell, original = *original, target, widthHundredths, column, epoch, intent] {
     m_engine->updateTableLayout(cell, original, target, widthHundredths,
-                                epoch, intent);
+                                column, epoch, intent);
   });
   return true;
 }
