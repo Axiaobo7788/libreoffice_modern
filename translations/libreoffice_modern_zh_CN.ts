@@ -814,6 +814,16 @@
 <context>
     <name>LmPdfExportOptionsDialog</name>
     <message>
+        <source>View PDF after export</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|viewpdf, without mnemonic marker.</translatorcomment>
+        <translation>导出后查看 PDF</translation>
+    </message>
+    <message>
+        <source>Open the exported document in the system default PDF viewer.</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfgeneralpage|extended_tip|viewpdf.</translatorcomment>
+        <translation>用系统默认的 PDF 阅读器打开所导出的文档。</translation>
+    </message>
+    <message>
         <source>PDF Options</source>
         <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN filter/messages.po, pdfoptionsdialog|PdfOptionsDialog.</translatorcomment>
         <translation>PDF 选项</translation>
@@ -5307,6 +5317,10 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>PDF image resolution must be from 75 to 1200 DPI.</source>
         <translation>PDF 图像分辨率须在 75 至 1200 DPI 之间。</translation>
+    </message>
+    <message>
+        <source>The PDF was exported, but it could not be opened in the default viewer.</source>
+        <translation>PDF 已导出，但无法在默认阅读器中打开。</translation>
     </message>
     <message>
         <source>Choose a valid PDF page range</source>

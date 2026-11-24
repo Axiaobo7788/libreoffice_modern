@@ -2205,6 +2205,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto exportKind = m_exportKind;
             m_saveRequest = m_copyRequest = m_exportRequest = 0;
             m_exportKind = PortableExportKind::None;
+            m_exportViewPdf = false;
             m_copyOutputStateUnknown = copyOutputUnknown;
             if (copyOutputUnknown)
               m_error = tr("%1; Save a Copy output file state is unknown")
@@ -5904,12 +5905,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_exportKind != PortableExportKind::Pdf || !m_ready)
               return;
             const auto target = QUrl::fromLocalFile(m_exportPath);
+            const bool viewPdf = m_exportViewPdf;
             m_exportRequest = 0;
             m_exportKind = PortableExportKind::None;
-            if (ok) m_error.clear();
-            else
+            m_exportViewPdf = false;
+            if (ok) {
+              m_error.clear();
+              if (viewPdf) {
+                const QFileInfo file(target.toLocalFile());
+                // This belongs to the host UI and to the confirmed export.
+                // Consume the opt-in before notifying reentrant observers.
+                if (!target.authority().isEmpty() || !file.isAbsolute() ||
+                    !file.isFile() || file.isSymLink() ||
+                    !QDesktopServices::openUrl(target))
+                  m_error = tr("The PDF was exported, but it could not be opened in the default viewer.");
+              }
+            } else {
               m_error = tr(
                   "PDF export failed; output file state may be incomplete");
+            }
             // Do not change editable URL/title, dirty/edit generation or save ack.
             emit changed();
             emit exportedPdf(ok, target);
@@ -6583,6 +6597,7 @@ void DocumentSession::resetDocument() {
       m_bookmarkState->deletionName;
   m_exportRequest = 0;
   m_exportKind = PortableExportKind::None;
+  m_exportViewPdf = false;
   m_copyRequest = 0;
   m_copyOutputStateUnknown = false;
   ++m_epoch;
@@ -13187,7 +13202,7 @@ void DocumentSession::exportPdfWithOptions(
 void DocumentSession::exportPdfWithOptions(
     const QUrl &url, const QString &range, int observedPageCount,
     bool losslessImages, int jpegQuality, quint64 expectedEpoch,
-    int imageResolutionDpi) {
+    int imageResolutionDpi, bool viewAfterExport) {
   PdfExportOptions options{std::nullopt, losslessImages, {}, {}};
   if (imageResolutionDpi != -1)
     options.imageResolutionDpi = imageResolutionDpi;
@@ -13196,7 +13211,7 @@ void DocumentSession::exportPdfWithOptions(
     options.jpegQuality = jpegQuality;
   if (!range.isEmpty() || observedPageCount != 0)
     options.pages = PdfPageSelection{range, observedPageCount};
-  exportPortable(url, expectedEpoch, PortableExportKind::Pdf, options);
+  exportPortable(url, expectedEpoch, PortableExportKind::Pdf, options, viewAfterExport);
 }
 void DocumentSession::exportEpub(const QUrl &url, quint64 expectedEpoch) {
   exportPortable(url, expectedEpoch, PortableExportKind::Epub);
@@ -13206,7 +13221,8 @@ void DocumentSession::exportHtml(const QUrl &url, quint64 expectedEpoch) {
 }
 void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
                                      PortableExportKind kind,
-                                     PdfExportOptions options) {
+                                     PdfExportOptions options,
+                                     bool viewAfterExport) {
   const auto label = [kind] {
     if (kind == PortableExportKind::Epub)
       return QStringLiteral("EPUB");
@@ -13370,6 +13386,7 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
   m_exportRequest = ++m_nextExportRequest;
   m_exportPath = path;
   m_exportKind = kind;
+  m_exportViewPdf = kind == PortableExportKind::Pdf && viewAfterExport;
   m_error.clear();
   const auto request = m_exportRequest, epoch = m_epoch;
   emit changed();
@@ -13388,6 +13405,7 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
       return;
     m_exportRequest = 0;
     m_exportKind = PortableExportKind::None;
+    m_exportViewPdf = false;
     m_ready = false;
     m_recoveryRequired = m_dirty;
     m_lifecycle = TimedOut;

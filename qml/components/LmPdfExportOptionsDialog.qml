@@ -26,7 +26,8 @@ LmDialog {
             && imageResolutionDpi >= 75 && imageResolutionDpi <= 1200)
 
     signal targetRequested(string pageRange, int pageCount, bool losslessImages,
-                           int jpegQuality, int imageResolutionDpi, double epoch)
+                           int jpegQuality, int imageResolutionDpi,
+                           bool viewAfterExport, double epoch)
     signal restoreFocusRequested()
 
     title: qsTr("PDF Options")
@@ -41,6 +42,7 @@ LmDialog {
         allPages.checked = true
         jpegImages.checked = true
         quality.value = 90
+        viewPdf.checked = false
         reduceResolution.checked = true
         resolution.currentIndex = 2
         resolution.editText = resolution.currentText
@@ -61,7 +63,7 @@ LmDialog {
             targetRequested(allPages.checked ? "" : pageRange.text,
                             allPages.checked ? 0 : observedPageCount,
                             losslessImages.checked, jpegImages.checked ? quality.value : 0,
-                            imageResolutionDpi, requestEpoch)
+                            imageResolutionDpi, viewPdf.checked, requestEpoch)
         else
             restoreFocusRequested()
         proceeding = false
@@ -134,6 +136,16 @@ LmDialog {
                 ? qsTr("The page count changed. Reopen PDF Options to choose pages.")
                 : qsTr("Use physical pages 1–%1. Separate pages with commas and ranges with hyphens.")
                   .arg(dialog.observedPageCount)
+        }
+        CheckBox {
+            id: viewPdf
+            objectName: "pdfExportViewAfterExport"
+            text: qsTr("View PDF after export")
+            palette.windowText: LmTheme.text
+            Accessible.name: text
+            Accessible.description: qsTr("Open the exported document in the system default PDF viewer.")
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) dialog.proceed() }
         }
         Label { text: qsTr("Images"); color: LmTheme.text }
         ButtonGroup { id: compressionGroup }

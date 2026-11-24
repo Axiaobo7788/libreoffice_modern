@@ -17228,6 +17228,11 @@ private slots:
     QVERIFY(session->readOnly());
     const auto epoch = session->documentEpoch();
     QSignalSpy exported(session.get(), &lm::DocumentSession::exportedPdf);
+    DesignExternalUrlCapture pdfViewer;
+    QDesktopServices::setUrlHandler("file", &pdfViewer, "capture");
+    const auto restorePdfViewer = qScopeGuard([] {
+      QDesktopServices::unsetUrlHandler("file");
+    });
     auto *options = window->findChild<QObject *>("pdfExportOptionsDialog");
     auto *document = findItem("documentView");
     QVERIFY(options && document);
@@ -17274,10 +17279,15 @@ private slots:
     auto *quality = findItem("pdfExportJpegQuality");
     auto *reduceImages = findItem("pdfExportReduceImageResolution");
     auto *resolution = findItem("pdfExportImageResolution");
+    auto *viewPdf = findItem("pdfExportViewAfterExport");
     auto *next = findItem("pdfExportOptionsAccept");
     auto *cancel = findItem("pdfExportOptionsCancel");
     QVERIFY(all && pages && range && lossless && jpeg && quality && next &&
-            cancel && reduceImages && resolution);
+            cancel && reduceImages && resolution && viewPdf);
+    QVERIFY(!viewPdf->property("checked").toBool());
+    auto *viewerAccessible = QAccessible::queryAccessibleInterface(viewPdf);
+    QVERIFY(viewerAccessible);
+    QCOMPARE(viewerAccessible->text(QAccessible::Name), QString("View PDF after export"));
     QVERIFY(resolution->isEnabled() && reduceImages->property("checked").toBool());
     QCOMPARE(resolution->property("editText").toString(), QString("300"));
     auto *resolutionAccessible = QAccessible::queryAccessibleInterface(resolution);
@@ -17324,17 +17334,22 @@ private slots:
     QTRY_COMPARE(resolution->property("editText").toString(), QString("240"));
     QVERIFY(next->isEnabled());
     capture("classic-pdf-image-resolution");
+    pressRenderedButton(viewPdf);
+    QTRY_VERIFY(viewPdf->property("checked").toBool());
     pressRenderedButton(next);
     QTRY_VERIFY(picker() && picker()->property("visible").toBool());
     QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 42);
     QCOMPARE(picker()->property("pdfImageResolution").toInt(), 240);
+    QVERIFY(picker()->property("pdfViewAfterExport").toBool());
     QVERIFY(!picker()->property("pdfLosslessImages").toBool());
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!picker() || !picker()->property("visible").toBool());
     QVERIFY(exported.isEmpty());
+    QVERIFY(pdfViewer.urls.isEmpty());
 
     QVERIFY(commands->trigger("file.exportPdfOptions"));
     QTRY_VERIFY(options->property("visible").toBool());
+    QVERIFY(!viewPdf->property("checked").toBool());
     QCOMPARE(quality->property("value").toInt(), 90);
     auto *losslessAccessible = QAccessible::queryAccessibleInterface(lossless);
     QVERIFY(losslessAccessible);
@@ -17370,6 +17385,11 @@ private slots:
     QTRY_COMPARE(qualityAccessible->text(QAccessible::Name), QString::fromUtf8("质量:"));
     QTRY_COMPARE(resolutionAccessible->text(QAccessible::Name),
                  QString::fromUtf8("将图像分辨率更改为:"));
+    QTRY_COMPARE(viewerAccessible->text(QAccessible::Name),
+                 QString::fromUtf8("导出后查看 PDF"));
+    viewPdf->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(viewPdf->property("checked").toBool());
     lossless->forceActiveFocus(Qt::TabFocusReason);
     QTest::keyClick(window, Qt::Key_Space);
     QTRY_VERIFY(lossless->property("checked").toBool());
@@ -17387,6 +17407,7 @@ private slots:
     QVERIFY(picker()->property("pdfLosslessImages").toBool());
     QCOMPARE(picker()->property("pdfJpegQuality").toInt(), 0);
     QCOMPARE(picker()->property("pdfImageResolution").toInt(), 0);
+    QVERIFY(picker()->property("pdfViewAfterExport").toBool());
     QQuickItem *filename = nullptr;
     QTRY_VERIFY((filename = visibleFileNameField()));
     const QString name = "Selected Writer page.pdf";
@@ -17402,6 +17423,7 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 10000);
     QVERIFY(exported.last()[0].toBool());
     QCOMPARE(exported.last()[1].toUrl(), target);
+    QCOMPARE(pdfViewer.urls, QList<QUrl>{target});
     QProcess oracle;
     oracle.start("pdftotext", {target.toLocalFile(), "-"});
     QVERIFY(oracle.waitForFinished(10000));

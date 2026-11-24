@@ -5,6 +5,7 @@
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -26,6 +27,13 @@
 #include <signal.h>
 #include <sys/stat.h>
 #endif
+class PdfViewerCapture : public QObject {
+  Q_OBJECT
+public:
+  QList<QUrl> urls;
+  Q_INVOKABLE void capture(const QUrl &url) { urls.append(url); }
+};
+
 class FoundationTests : public QObject {
   Q_OBJECT
   QTemporaryDir work;
@@ -1028,6 +1036,12 @@ private slots:
     auto config=lm::RuntimeConfig::discover();config.profile=work.path()+"/pdf-profile";
     lm::DocumentSession owned(config);lm::CommandRegistry commands(&owned);
     QSignalSpy exported(&owned,&lm::DocumentSession::exportedPdf), saved(&owned,&lm::DocumentSession::saved);
+    PdfViewerCapture viewer;
+    QDesktopServices::setUrlHandler("file", &viewer, "capture");
+    const auto restoreViewer = qScopeGuard([] { QDesktopServices::unsetUrlHandler("file"); });
+    const auto exportAndView = [&](const QUrl &target, quint64 epoch) {
+      owned.exportPdfWithOptions(target, {}, 0, false, 0, epoch, -1, true);
+    };
     auto *exportAction=commands.get("file.exportPdf");QVERIFY(exportAction && !exportAction->enabled);
     QSignalSpy chooserRequests(&commands,&lm::CommandRegistry::exportPdfRequested);
     owned.exportPdf({},owned.documentEpoch());QCOMPARE(exported.size(),1);QVERIFY(!exported.last()[0].toBool());
@@ -1038,8 +1052,9 @@ private slots:
     QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:ExportDirectToPDF")),Q_ARG(QString,QString("disabled")));
     QVERIFY(exportAction->enabled); // Local API availability is independent of a Core shell dialog.
     for(const auto &target:{QUrl(),QUrl("https://example.invalid/export.pdf"),QUrl::fromLocalFile(work.path()+"/wrong.odt")}) {
-      const auto n=exported.size();owned.exportPdf(target,epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QVERIFY(!owned.dirty());
+      const auto n=exported.size();exportAndView(target,epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool());QVERIFY(!owned.dirty());
     }
+    QVERIFY(viewer.urls.isEmpty());
     // A PDF-suffixed alias must never overwrite the editable ODT, even when writable.
     const auto hard=work.path()+"/export-alias.pdf";
     std::error_code error;
@@ -1056,11 +1071,12 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);QVERIFY(!exported.last()[0].toBool() && owned.dirty());
     // Existing directory passes file-identity checking but Core cannot write a PDF over it.
     const auto blocked=work.path()+"/blocked.pdf";QVERIFY(QDir().mkpath(blocked));
-    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(blocked),epoch);
+    n=exported.size();exportAndView(QUrl::fromLocalFile(blocked),epoch);
     QVERIFY(owned.exportPending() && !owned.savePending());QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
     QVERIFY(!exported.last()[0].toBool() && owned.dirty() && !owned.exportPending());QCOMPARE(saved.size(),0);QCOMPARE(bytes(source),original);
+    QVERIFY(viewer.urls.isEmpty());
     const auto target=work.path()+"/exported 中文.PDF";
-    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(target),epoch);
+    n=exported.size();exportAndView(QUrl::fromLocalFile(target),epoch);
     QVERIFY(owned.exportPending() && !commands.get("file.saveAs")->enabled && !exportAction->enabled && !commands.get("file.save")->enabled);
     QMetaObject::invokeMethod(&owned,"commandState",Qt::DirectConnection,Q_ARG(QString,QString(".uno:Save")),Q_ARG(QString,QString("enabled")));
     QVERIFY(!commands.get("file.save")->enabled && !commands.trigger("file.save") && !commands.trigger("file.exportPdf"));
@@ -1070,6 +1086,7 @@ private slots:
     owned.paste(" Later edit");
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);QVERIFY(exported.last()[0].toBool());
     QCOMPARE(exported.last()[1].toUrl(),QUrl::fromLocalFile(target));
+    QCOMPARE(viewer.urls, QList<QUrl>{QUrl::fromLocalFile(target)});
     QVERIFY(!owned.exportPending() && owned.dirty() && !owned.savePending());QCOMPARE(saved.size(),0);
     QCOMPARE(owned.documentUrl(),url);QCOMPARE(owned.title(),title);QCOMPARE(bytes(source),original);QVERIFY(bytes(target).startsWith("%PDF-"));
     owned.save();QTRY_COMPARE_WITH_TIMEOUT(saved.size(),1,10000);QVERIFY(saved.last()[0].toBool() && !owned.dirty());QCOMPARE(owned.documentUrl(),url);QVERIFY(bytes(source)!=original);
@@ -1084,6 +1101,7 @@ private slots:
     // A clean export also must not manufacture dirty or a save acknowledgement.
     n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/clean.pdf"),epoch);QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
     QVERIFY(exported.last()[0].toBool() && !owned.dirty());QCOMPARE(saved.size(),1);QCOMPARE(owned.documentUrl(),url);
+    QCOMPARE(viewer.urls.size(), 1);
     // A completion observer can enqueue another export during changed().
     // Each receipt must identify its own target, not the new request's path.
     const auto firstReceipt=QUrl::fromLocalFile(work.path()+"/first-receipt.pdf");
@@ -1094,16 +1112,18 @@ private slots:
         receiptStage=2;owned.exportPdf(secondReceipt,epoch);
       }
     });
-    n=exported.size();owned.exportPdf(firstReceipt,epoch);
+    n=exported.size();exportAndView(firstReceipt,epoch);
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+2,10000);disconnect(chained);
     QCOMPARE(receiptStage,2);
     QCOMPARE(exported[n][1].toUrl(),firstReceipt);
     QCOMPARE(exported[n+1][1].toUrl(),secondReceipt);
+    QCOMPARE(viewer.urls.size(), 2);
+    QCOMPARE(viewer.urls.last(), firstReceipt);
     QVERIFY(exported[n][0].toBool() && exported[n+1][0].toBool());
     QVERIFY(!owned.exportPending() && !owned.dirty());QCOMPARE(saved.size(),1);QCOMPARE(owned.documentUrl(),url);
     // Controlled readonly export is a copy, and cannot unlock or modify its source.
     const auto readonly=dir.filePath("readonly formatting.odt");const auto readonlyBytes=bytes(readonly);
-    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/interrupted.pdf"),epoch);QVERIFY(owned.exportPending());
+    n=exported.size();exportAndView(QUrl::fromLocalFile(work.path()+"/interrupted.pdf"),epoch);QVERIFY(owned.exportPending());
     bool resetObserved=false;
     const auto observeReset=connect(&owned,&lm::DocumentSession::exportedPdf,this,[&](bool ok,const QUrl &) {
       if (!ok) resetObserved=!owned.ready() && owned.documentEpoch()!=epoch && !owned.exportPending();
@@ -1111,10 +1131,15 @@ private slots:
     owned.open(QUrl::fromLocalFile(readonly),true);QCOMPARE(exported.size(),n+1);QVERIFY(resetObserved);disconnect(observeReset);
     QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);QVERIFY(owned.readOnly() && exportAction->enabled && !commands.get("file.save")->enabled);
     QCOMPARE(exported.size(),n+1); // A late old-document ack cannot succeed in the replacement.
+    QCOMPARE(viewer.urls.size(), 2);
 
-    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/readonly.pdf"),epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool()); // Old epoch.
-    n=exported.size();owned.exportPdf(QUrl::fromLocalFile(work.path()+"/readonly.pdf"),owned.documentEpoch());QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
+    const auto readonlyTarget=QUrl::fromLocalFile(work.path()+"/readonly.pdf");
+    n=exported.size();exportAndView(readonlyTarget,epoch);QCOMPARE(exported.size(),n+1);QVERIFY(!exported.last()[0].toBool()); // Old epoch.
+    QCOMPARE(viewer.urls.size(), 2);
+    n=exported.size();exportAndView(readonlyTarget,owned.documentEpoch());QTRY_COMPARE_WITH_TIMEOUT(exported.size(),n+1,10000);
     QVERIFY(exported.last()[0].toBool() && owned.readOnly() && !owned.dirty());QCOMPARE(bytes(readonly),readonlyBytes);QCOMPARE(owned.documentUrl(),QUrl::fromLocalFile(readonly));
+    QCOMPARE(viewer.urls.size(), 3);
+    QCOMPARE(viewer.urls.last(), readonlyTarget);
     owned.close();QTRY_VERIFY(!owned.ready() && !owned.exportPending());
   }
   void pdfExportImageCompression() {
@@ -2471,12 +2496,18 @@ private slots:
     owned.open(QUrl::fromLocalFile(timeoutSource));QTRY_VERIFY_WITH_TIMEOUT(owned.ready(),20000);
     owned.paste("Export timeout unsaved 中文");QTRY_VERIFY(owned.dirty() && !owned.dirtyStateUnknown());
     const auto url=owned.documentUrl();QSignalSpy exported(&owned,&lm::DocumentSession::exportedPdf),saved(&owned,&lm::DocumentSession::saved);
+    PdfViewerCapture viewer;
+    QDesktopServices::setUrlHandler("file", &viewer, "capture");
+    const auto restoreViewer = qScopeGuard([] { QDesktopServices::unsetUrlHandler("file"); });
     const auto pid=pid_t(owned.engineProcessId());QVERIFY(pid>0);QVERIFY(::kill(pid,SIGSTOP)==0);
     const auto cleanup=qScopeGuard([&owned,pid]{if(owned.engineProcessId()==pid)::kill(pid,SIGKILL);});
-    owned.exportPdf(QUrl::fromLocalFile(work.path()+"/timeout.pdf"),owned.documentEpoch());QVERIFY(owned.exportPending());
+    owned.exportPdfWithOptions(QUrl::fromLocalFile(work.path()+"/timeout.pdf"),
+                              {}, 0, false, 0, owned.documentEpoch(), -1, true);
+    QVERIFY(owned.exportPending());
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),1,33000);
     QVERIFY(!exported.last()[0].toBool() && !owned.exportPending() && owned.dirty() && owned.recoveryRequired() && !owned.ready());
     QCOMPARE(owned.lifecycle(),lm::DocumentSession::TimedOut);QCOMPARE(owned.documentUrl(),url);QCOMPARE(saved.size(),0);QVERIFY(owned.error().contains("unknown"));
+    QVERIFY(viewer.urls.isEmpty());
     const auto newest=QUrl::fromLocalFile(work.path()+"/newest recovery 中文.odt");
     QVERIFY(QFile::copy(document,newest.toLocalFile()));
     bool reentered=false;
@@ -2496,10 +2527,13 @@ private slots:
       if (!ok && target.fileName()=="crash.pdf")
         completedFailureState=owned.lifecycle()==lm::DocumentSession::Crashed && !owned.ready() && !owned.exportPending() && owned.recoveryRequired();
     });
-    owned.exportPdf(QUrl::fromLocalFile(work.path()+"/crash.pdf"),owned.documentEpoch());QVERIFY(owned.exportPending());QVERIFY(::kill(crashPid,SIGKILL)==0);
+    owned.exportPdfWithOptions(QUrl::fromLocalFile(work.path()+"/crash.pdf"),
+                              {}, 0, false, 0, owned.documentEpoch(), -1, true);
+    QVERIFY(owned.exportPending());QVERIFY(::kill(crashPid,SIGKILL)==0);
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(),2,10000);disconnect(failureReceipt);
     QVERIFY(!exported.last()[0].toBool() && completedFailureState);
     QVERIFY(!owned.exportPending() && !owned.ready() && owned.dirty() && owned.recoveryRequired());QCOMPARE(saved.size(),0);QCOMPARE(owned.documentUrl(),newest);
+    QVERIFY(viewer.urls.isEmpty());
 #else
     QSKIP("Actual helper signals require Unix; other platforms remain NOT RUN");
 #endif
