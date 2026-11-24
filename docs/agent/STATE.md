@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `64789df29f66ea6b27c9737dfce869c6a2ef057d`
-REMAINDER_AUDIT_SOURCE: `64789df29f66ea6b27c9737dfce869c6a2ef057d`
+CURRENT_CHECKPOINT_SOURCE: `766b3fa41144080f18afcf5ef17d9a2473aaf142`
+REMAINDER_AUDIT_SOURCE: `766b3fa41144080f18afcf5ef17d9a2473aaf142`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 文档属性与文件工作流`
-NEXT_READY: `File > Properties... 的现有标题与主题字段。固定版 Description 对话框已验证四字段真实修改、取消、只读和重开原生弹窗读回；优先保持文档身份与历史，沿用 typed 保护。`
-VALIDATION_STATUS: `64789df 接通双列固定宽度左／右对齐。隔离生产鼠标、键盘确认、Esc 文件字节不变、保存读回和一步撤销；DPR1/2 各 3/3、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38；唯一已知失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `157683a2a2cccb3d17da698e06b8daa5515cec49`
+NEXT_READY: `File > Export As > Export as PDF 的 Images 组选项。固定版经公共 filter 验证 JPEG 和无损复制，同一张 192×128 受控图在无损整稿及单页导出逐像素一致；先接入有界 JPEG／无损切换。`
+VALIDATION_STATUS: `766b3fa 开放标题、主题，原生确认同一草稿并重开读回。隔离生产鼠标键盘、Esc 字节不变、保存和 ODT 正文验证通过；DPR1/2 各 1/1、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38；唯一既有失败为 Save As 预选。完整 DPR2、native Fcitx NOT RUN。`
+CI_SOURCE: `404de4cf741c2975bc0dbc9a40a1f7df924397d0`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`64789df29f66ea6b27c9737dfce869c6a2ef057d`
+最新验证应用 source：`766b3fa41144080f18afcf5ef17d9a2473aaf142`
 
-最新验证记录：`.local/table-horizontal-alignment-visible-preflight/exact-alignment/verification.json`。
+最新验证记录：`.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
+前一表格对齐验证：`.local/table-horizontal-alignment-visible-preflight/exact-alignment/verification.json`。
 前一列宽验证：`.local/table-columns-visible-preflight/exact-columns/verification.json`。
 前一制表位删除验证：`.local/paragraph-tab-delete-preflight/exact-delete/verification.json`。
 前一绝对行距验证：`.local/paragraph-absolute-spacing-preflight/exact-layout/verification.json`。
@@ -168,7 +169,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 5018c74 接通制表位列表的单项删除。真实鼠标选择、键盘确认/取消、可访问命名及返回正文焦点已验。点击删除暂存草稿，原生窗口返回确切剩余列表后才确认。独立 ODT 和同窗重开覆盖删除第二项、删除最后一项和撤销重做；保留初始选中误判及按钮助记标记的两项负证据。
 - 1cd61bd 接通原 Columns 页的双列居中固定宽度。真实生产分别确认 1.75 + 2.75 和 1.50 + 3.00 in，总宽 4.50 in、文字和表外段落不变，一次撤销恢复两列。自动宽度与合并当前格仍受 native 支持边界约束。
 - 64789df 接通原 Table 页双列固定宽度左／右对齐。生产按 Tab 确认、取消和保存读回均使用真实界面，单次撤销还原左对齐，双列仍是 1.75 + 2.75 in。四个原生 Automatic 起点案例均有列宽漂移，此路径保持不可用。
-- 下一项是「文件 → 属性」的 Title/Subject。固定版五组试验已核验取消、只读、四字段提交、重开读回，正文和原生历史保持；Qt 尚未接通。见 `.local/document-metadata-title-visible-preflight/verification.json`。
+- 766b3fa 接通「文件 → 属性」标题与主题。独立 ODT 验证文件身份和正文不变，确认后重开读回两个新值；同时保留说明、关键字编辑。只读、过期请求与 helper 恢复专项通过。
+- 下一项为 PDF Images；固定版以原图像素哈希验证无损压缩的整稿、单页及 JPEG 对照。详见 `.local/pdf-lossless-visible-preflight/verification.json`。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 本批验证了页内几何、列宽和表格对齐。跨工作流优先缺口仍是 Save As 预选、Print/Preview、滚动后显示可见页；分别保持原恢复条件。下一批处理已存在且已有原生写入证据的文件属性。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。

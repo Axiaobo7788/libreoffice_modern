@@ -254,6 +254,8 @@ inventory 转向 Properties Character 中已有 native-backed direct controls，
 
 Classic Table Properties 已接通 `1cd61bd` 的居中双列列宽和 `64789df` 的固定宽度左／右对齐。隔离生产及独立 ODT 验证两列、总宽和一步撤销。自动宽度列编辑及 Automatic 转 Left/Right 仍等待精确原生历史。其他尺寸、复杂表格和整体视觉继续 PARTIAL。
 
+Classic File > Properties 在 `766b3fa` 接通标题与主题。四字段通过固定版 Description 对话框的一次确认、重新读取和保存到 ODT。生产走查覆盖取消、键盘流程与焦点，readonly 保持查看。完整源对话框与其他页签仍 PARTIAL。
+
 ParagraphLayout 当前增量：source `02fe8c9` 已把官方 Text Flow `LabelHyphenation` / `checkAuto`
 接入既有 guarded native Paragraph transaction，并用 Undo/Redo、dirty、save/reopen、readonly、helper、
 ODF `style:text-properties/fo:hyphenate` 与 DPR1/DPR2 实图闭合 Automatic Hyphenation bounded v1。

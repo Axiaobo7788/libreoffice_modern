@@ -4208,6 +4208,17 @@ exact-source 完整 DPR2 Design Lab 又完成 **150/151**、696 captures，唯�
 report 零 QML warning。完整原生 tabs/custom properties、
 Title/Subject 写入与 pixel parity 为 **PARTIAL / PARKED / NOT RUN**，本 v1 不代表完整 Properties。
 
+#### Document Properties Title / Subject 增量
+
+[固定 Writer 的 Description 页](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/uiconfig/ui/descriptioninfopage.ui)
+和 [原生字段存储](https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/sfx2/source/dialog/dinfdlg.cxx)
+确定了 Title/Subject 和既有 Keywords/Description 的顺序与写入职责。Qt source `766b3fa41144080f18afcf5ef17d9a2473aaf142` 在同一原生弹窗
+核对四项现值及控件身份，编辑后一次确认，再重开读回。隔离生产的实际鼠标、Tab／Ctrl+Enter 及 Esc 均已验证。
+独立 ODT 确认只改标题和主题，说明、关键字及正文保留。文件名与 editable URL 由原会话管理。
+原生只读弹窗仍可报告 enabled，应用继续在会话及 helper 查询两道边界拒绝写入。保留无草稿回声与只读启动选项
+不足两项负证据。完整原生页签和主观视觉继续 PARTIAL，例行复核延期。
+证据 `.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
+
 ### Direct EPUB export — bounded v1（2026-10-19）
 
 产品 source `6adbeb24800f4927706184bff41960978f142c17` 将官方 File > Export As > EPUB
