@@ -10801,6 +10801,89 @@ private slots:
     QVERIFY(session->dirty());
     capture("classic-replace-all-in-selection-applied");
   }
+  void classicRegularExpressionFindWorkflow_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("desktop") << false;
+    QTest::newRow("readonly-phone-zh") << true;
+  }
+  void classicRegularExpressionFindWorkflow() {
+    QFETCH(bool, readonly);
+    configure(0, 1, false, readonly, readonly ? "zh" : "en");
+    window->resize(readonly ? 390 : 1280, readonly ? 760 : 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir()
+        .filePath(readonly ? "readonly regular expression search.odt"
+                           : "regular expression search.odt");
+    const auto path = temporary.filePath("Regular expression search " +
+                                        QString::fromLatin1(QTest::currentDataTag()) + ".odt");
+    QVERIFY(QFile::copy(fixture, path));
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-regular-expression-failure");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(path));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->readOnly(), readonly);
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *findText = findItem("replaceFindText");
+    auto *caseSensitive = findItem("replaceMatchCase");
+    auto *other = findItem("replaceOtherOptions");
+    auto *regexp = findItem("replaceRegularExpression");
+    auto *next = findItem("replaceFindNext");
+    auto *previous = findItem("replaceFindPrevious");
+    auto *all = findItem("replaceFindAll");
+    auto *replace = findItem("replaceCurrent");
+    auto *replaceAll = findItem("replaceAllReference");
+    QVERIFY(findText && caseSensitive && other && regexp && next && previous &&
+            all && replace && replaceAll);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("Alpha[0-9]+");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(findText->property("text").toString(), QString("Alpha[0-9]+"));
+    pressRenderedButton(caseSensitive);
+    pressRenderedButton(other);
+    QTRY_VERIFY(regexp->isVisible() && regexp->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(regexp);
+    QVERIFY(accessible);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             readonly ? QString::fromUtf8("正则表达式") : QString("Regular expressions"));
+    QVERIFY(!regexp->property("checked").toBool());
+    if (readonly) {
+      regexp->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Space);
+    } else {
+      pressRenderedButton(regexp);
+    }
+    QTRY_VERIFY(regexp->property("checked").toBool() && next->isEnabled());
+    QVERIFY(!all->isEnabled() && !replace->isEnabled() && !replaceAll->isEnabled());
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    pressRenderedButton(next);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QString("Alpha12"));
+    QTRY_VERIFY(next->isEnabled());
+    pressRenderedButton(next);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 2, 10000);
+    QCOMPARE(found.last()[3].toString(), QString("Alpha34"));
+    QTRY_VERIFY(previous->isEnabled());
+    pressRenderedButton(previous);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 3, 10000);
+    QCOMPARE(found.last()[3].toString(), QString("Alpha12"));
+    QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled() && !session->dirty());
+    capture(readonly ? "classic-regexp-find-readonly-zh" : "classic-regexp-find");
+    auto *close = findItem("replaceClose");
+    QVERIFY(close);
+    close->forceActiveFocus(Qt::TabFocusReason);
+    QTest::keyClick(window, Qt::Key_Return);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+  }
   void classicWholeWordReplaceWorkflow_data() {
     QTest::addColumn<bool>("readonly");
     QTest::newRow("writable-desktop") << false;

@@ -1012,6 +1012,7 @@ int main(int argc, char **argv) {
                 break;
               case Message::LiteralSearch: {
                 const auto diacritics = data.value("matchDiacritics");
+                const auto regularExpression = data.value("regularExpression");
                 if (data.contains("matchDiacritics") &&
                     diacritics.typeId() != QMetaType::Bool) {
                   send(Message::LiteralSearchResult, e,
@@ -1019,9 +1020,17 @@ int main(int argc, char **argv) {
                         {"error", "Find rejected an invalid diacritic option"}});
                   break;
                 }
+                if (data.contains("regularExpression") &&
+                    regularExpression.typeId() != QMetaType::Bool) {
+                  send(Message::LiteralSearchResult, e,
+                       {{"ticket", data.value("ticket")}, {"found", false},
+                        {"error", "Find rejected an invalid regular expression option"}});
+                  break;
+                }
                 worker->findLiteral(data.value("text").toString(), data.value("backward").toBool(),
                                     data.value("matchCase").toBool(), e, data.value("ticket").toULongLong(),
-                                    data.value("wholeWords").toBool(), diacritics.toBool());
+                                    data.value("wholeWords").toBool(), diacritics.toBool(),
+                                    regularExpression.toBool());
                 break;
               }
               case Message::LiteralFindAll: {

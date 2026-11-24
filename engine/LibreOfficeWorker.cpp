@@ -8919,8 +8919,12 @@ void LibreOfficeWorker::finishPageNavigation(const QString &error) {
   emit pageNavigationResult(m_epoch, ticket, page, m_physicalPages,
                             error.isEmpty() ? caret : QRectF(), error.isEmpty() ? extent : QRectF(), error);
 }
-void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords, bool matchDiacritics) {
+void LibreOfficeWorker::findLiteral(const QString &text, bool backward,
+                                     bool matchCase, quint64 epoch,
+                                     quint64 ticket, bool wholeWords,
+                                     bool matchDiacritics, bool regularExpression) {
   if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
+      (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked || m_literalReplaceIntent ||
       m_pageTicket || m_composing || m_nonTextContext ||
       (m_contextNeedsParagraph && currentSearchCaretPosition() < 0)) {
@@ -8936,7 +8940,9 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward, bool mat
   // A miss may return without any caret callback. Retain the native text
   // caret for another query while withholding paragraph-based operations.
   invalidateTableTextContext(currentSearchCaretPosition());
-  const auto arguments = literalSearchArguments(text, backward, matchCase, wholeWords, matchDiacritics);
+  const auto arguments = literalSearchArguments(text, backward, matchCase,
+                                               wholeWords, matchDiacritics,
+                                               regularExpression);
   m_document->pClass->postUnoCommand(m_document.get(), ".uno:ExecuteSearch", arguments.constData(), true);
 }
 void LibreOfficeWorker::findAllLiteral(

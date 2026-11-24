@@ -905,6 +905,67 @@ private slots:
     QVERIFY(f.open(QIODevice::ReadOnly));QCOMPARE(f.readAll(),original);
     QVERIFY(QFile::exists(source));
   }
+  void regularExpressionFindNavigation_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable") << false;
+    QTest::newRow("readonly") << true;
+  }
+  void regularExpressionFindNavigation() {
+    QFETCH(bool, readonly);
+    open(readonly ? "readonly regular expression search.odt"
+                  : "regular expression search.odt");
+    QCOMPARE(session->readOnly(), readonly);
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto original = source.readAll();
+    source.close();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->findAvailable());
+    const auto epoch = session->documentEpoch();
+    const QString pattern = "Alpha[0-9]+";
+    QVERIFY(!session->findRegularExpression(pattern, false, true, epoch + 1));
+    QSignalSpy finished(session.get(), &lm::DocumentSession::findFinished);
+    struct Search {
+      QString pattern;
+      QString selection;
+      bool backward = false;
+      bool regularExpression = true;
+    };
+    const QList<Search> searches{
+        {pattern, "Alpha12"}, {pattern, "Alpha34"}, {pattern, "Alpha12", true},
+        {"Missing[0-9]+", {}}, {"[", {}}, {"^", {}}, {pattern, {}, false, false}};
+    QList<QRectF> geometry;
+    quint64 lastTicket = 0;
+    for (const auto &search : searches) {
+      QTRY_VERIFY(session->findAvailable());
+      const auto before = finished.size();
+      const bool started = search.regularExpression
+          ? session->findRegularExpression(search.pattern, search.backward, true, epoch)
+          : session->findLiteral(search.pattern, search.backward, true, epoch);
+      QVERIFY(started);
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), before + 1, 10000);
+      const auto result = finished.last();
+      QCOMPARE(result[0].toULongLong(), epoch);
+      const auto ticket = result[1].toULongLong();
+      QVERIFY(ticket > lastTicket);
+      lastTicket = ticket;
+      QVERIFY2(result[5].toString().isEmpty(), qPrintable(result[5].toString()));
+      QCOMPARE(result[2].toBool(), !search.selection.isEmpty());
+      QCOMPARE(result[3].toString(), search.selection);
+      geometry.append(result[4].toRectF());
+      QCOMPARE(geometry.last().isEmpty(), search.selection.isEmpty());
+      // An otherwise valid native regex selection must not authorize the
+      // literal replacement transaction after changing search modes.
+      QCOMPARE(session->findMatchTicket(), quint64(0));
+      QVERIFY(!session->literalReplaceAvailable() && !session->dirty());
+      QVERIFY(!session->dirtyStateUnknown());
+    }
+    QVERIFY(geometry[0] != geometry[1]);
+    QCOMPARE(geometry[0], geometry[2]);
+    QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), original);
+  }
   void literalFindAllWorkflow() {
     open("search validation.odt");
     key(1028 | 0x2000); // Ctrl+Home.

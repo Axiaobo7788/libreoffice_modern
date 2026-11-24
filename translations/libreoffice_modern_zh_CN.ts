@@ -3076,6 +3076,15 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmReplaceDialog</name>
     <message>
+        <source>Regular expressions</source>
+        <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN svx/messages.po, findreplacedialog|regexp, without mnemonic marker.</translatorcomment>
+        <translation>正则表达式</translation>
+    </message>
+    <message>
+        <source>Regular expressions are available for Find Next and Find Previous.</source>
+        <translation>可使用正则表达式查找下一个或上一个匹配。</translation>
+    </message>
+    <message>
         <source>Diacritic-sensitive</source>
         <translation>区分是否添加变音标记</translation>
     </message>
@@ -5321,6 +5330,10 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>The PDF was exported, but it could not be opened in the default viewer.</source>
         <translation>PDF 已导出，但无法在默认阅读器中打开。</translation>
+    </message>
+    <message>
+        <source>Find requires a current text document and a nonempty regular expression of up to 1024 characters.</source>
+        <translation>请在当前文本文档中输入非空的正则表达式，长度最多为 1024 个字符。</translation>
     </message>
     <message>
         <source>Choose a valid PDF page range</source>

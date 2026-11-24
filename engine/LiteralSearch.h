@@ -72,9 +72,11 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    int command,
                                                    bool wholeWords,
                                                    bool selectionOnly,
-                                                   bool matchDiacritics = false) {
+                                                   bool matchDiacritics = false,
+                                                   bool regularExpression = false) {
   if (!validLiteralSearch(text) || (command != 0 && command != 1) ||
-      (selectionOnly && command != 1)) return {};
+      (selectionOnly && command != 1) ||
+      (regularExpression && (command != 0 || wholeWords))) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
     args[name] = QJsonObject{{"type", type}, {"value", value}};
@@ -89,8 +91,9 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
   property("SearchItem.TransliterateFlags", "long",
            literalTransliterationFlags(matchCase, matchDiacritics));
   property("SearchItem.Command", "short", command);
-  property("SearchItem.AlgorithmType", "short", 0);
-  property("SearchItem.AlgorithmType2", "short", 1);
+  // Writer 25.8.3.2 SearchAlgorithms and SearchAlgorithms2 IDLs.
+  property("SearchItem.AlgorithmType", "short", regularExpression ? 1 : 0);
+  property("SearchItem.AlgorithmType2", "short", regularExpression ? 2 : 1);
   property("SearchItem.SearchFormatted", "boolean", false);
   property("UseAttrItemList", "boolean", false);
   return QJsonDocument(args).toJson(QJsonDocument::Compact);
@@ -98,9 +101,11 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
 inline QByteArray literalSearchArguments(const QString &text, bool backward,
                                          bool matchCase,
                                          bool wholeWords = false,
-                                         bool matchDiacritics = false) {
+                                         bool matchDiacritics = false,
+                                         bool regularExpression = false) {
   return literalSearchArgumentsForCommand(text, backward, matchCase, 0,
-                                          wholeWords, false, matchDiacritics);
+                                          wholeWords, false, matchDiacritics,
+                                          regularExpression);
 }
 inline QByteArray literalFindAllArguments(const QString &text,
                                           bool matchCase,

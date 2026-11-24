@@ -878,6 +878,9 @@ public:
   Q_INVOKABLE bool findLiteral(const QString &text, bool backward, bool matchCase,
                                quint64 expectedEpoch, bool wholeWords = false,
                                bool matchDiacritics = false);
+  Q_INVOKABLE bool findRegularExpression(const QString &pattern, bool backward,
+                                         bool matchCase, quint64 expectedEpoch,
+                                         bool matchDiacritics = false);
   Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
                                   quint64 expectedEpoch, bool wholeWords = false,
                                   bool selectionOnly = false,
@@ -1792,7 +1795,11 @@ private:
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
   bool m_pendingFindWholeWords = false;
   bool m_pendingFindMatchDiacritics = false;
+  bool m_pendingFindRegularExpression = false;
   bool m_pendingFindAll = false;
+  bool startTextFind(const QString &text, bool backward, bool matchCase,
+                     quint64 expectedEpoch, bool wholeWords,
+                     bool matchDiacritics, bool regularExpression);
   quint64 m_findMatchTicket = 0;
   quint64 m_findMatchContextGeneration = 0;
   QString m_findMatchText, m_findMatchSelected;

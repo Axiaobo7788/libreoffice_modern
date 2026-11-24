@@ -225,6 +225,8 @@ for name, readonly in [('font color validation.odt', False),
 search_content = format_content[:format_content.index('<office:body>')] + '<office:body><office:text><text:p text:style-name="Uniform">Alpha alpha 中文查找 Alpha omega 中文查找.</text:p></office:text></office:body></office:document-content>'
 word_search_content = search_content.replace(
     'Alpha alpha 中文查找 Alpha omega 中文查找.', 'cater cat scatter CAT catfish.')
+regexp_search_content = search_content.replace(
+    'Alpha alpha 中文查找 Alpha omega 中文查找.', 'Alpha12 plain alpha50 Alpha34.')
 diacritic_search_content = search_content.replace(
     'Alpha alpha 中文查找 Alpha omega 中文查找.', 'cafe café Cafe Café')
 scoped_search_content = search_content.replace(
@@ -236,6 +238,8 @@ for name, readonly, search_document in [
     ('readonly search.odt', True, search_content),
     ('whole word search.odt', False, word_search_content),
     ('readonly whole word search.odt', True, word_search_content),
+    ('regular expression search.odt', False, regexp_search_content),
+    ('readonly regular expression search.odt', True, regexp_search_content),
     ('diacritic search.odt', False, diacritic_search_content),
     ('readonly diacritic search.odt', True, diacritic_search_content),
     ('scoped search.odt', False, scoped_search_content),

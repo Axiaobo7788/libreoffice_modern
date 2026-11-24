@@ -89,12 +89,13 @@ LmDialog {
                                       && documentSession.findAvailable
                                       && findText.text.length > 0
     readonly property bool findReady: findRequestReady && !selectionOnly.checked
-    readonly property bool findAllReady: findRequestReady && (!selectionOnly.checked ||
+    readonly property bool findAllReady: findRequestReady && !regularExpression.checked && (!selectionOnly.checked ||
         (scopeCurrent && documentSession.literalScopedFindAllAvailable))
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
                                          && !selectionOnly.checked
+                                         && !regularExpression.checked
                                          && documentSession.literalReplaceAvailable
                                          && lastFindQuery === findText.text
                                          && lastFindMatchCase === matchCase.checked
@@ -105,6 +106,7 @@ LmDialog {
     readonly property bool replaceAllReady: contextCurrent && !pendingFindTicket
                                             && !pendingReplaceMatchTicket
                                             && !pendingReplaceAll
+                                            && !regularExpression.checked
                                             && documentSession.literalReplaceAllAvailable
                                             && (!selectionOnly.checked || (scopeCurrent
                                                 && documentSession.literalScopedReplaceAvailable))
@@ -124,6 +126,7 @@ LmDialog {
         pendingReplaceDiacritics = false
         selectionScopeGeneration = -1
         selectionScopeCaret = Qt.rect(0, 0, 0, 0)
+        regularExpression.checked = false
         otherOptions.checked = accentsSensitive
         selectionOnly.checked = false
         findText.text = query
@@ -159,7 +162,9 @@ LmDialog {
         const wordsOnly = wholeWords.checked
         const accentsSensitive = diacritics.checked
         clearCompletedMatch()
-        const accepted = all
+        const accepted = regularExpression.checked
+            ? documentSession.findRegularExpression(query, backward, sensitive, requestEpoch, accentsSensitive)
+            : all
             ? documentSession.findAllLiteral(query, sensitive, requestEpoch, wordsOnly,
                 selectionOnly.checked, selectionScopeGeneration, selectionScopeCaret, accentsSensitive)
             : documentSession.findLiteral(query, backward, sensitive, requestEpoch, wordsOnly, accentsSensitive)
@@ -169,7 +174,7 @@ LmDialog {
             lastFindMatchCase = sensitive
             lastFindWholeWords = wordsOnly
             lastFindDiacritics = accentsSensitive
-        } else if (all && selectionOnly.checked) {
+        } else if (regularExpression.checked || (all && selectionOnly.checked)) {
             resultText = documentSession.findError
         }
     }
@@ -370,7 +375,8 @@ LmDialog {
             id: wholeWords
             objectName: "replaceWholeWords"
             text: qsTr("Whole words only")
-            enabled: root.contextCurrent && documentSession.wholeWordSearchSupported
+            enabled: root.contextCurrent && !regularExpression.checked
+                && documentSession.wholeWordSearchSupported
             Accessible.name: text
             onToggled: root.clearCompletedMatch()
         }
@@ -382,7 +388,9 @@ LmDialog {
                   (selectionOnly.checked && !root.pendingReplaceAll
                    ? (root.scopeCurrent ? qsTr("Actions are limited to the selected text.")
                                         : qsTr("Select text again and turn Current selection only off and on."))
-                   : "")
+                   : regularExpression.checked
+                     ? qsTr("Regular expressions are available for Find Next and Find Previous.")
+                     : "")
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
             Accessible.name: text
         }
@@ -468,6 +476,7 @@ LmDialog {
             text: qsTr("Current selection only")
             enabled: root.contextCurrent && !root.pendingFindTicket &&
                      !root.pendingReplaceMatchTicket && !root.pendingReplaceAll &&
+                     !regularExpression.checked &&
                      (checked || root.scopeAvailable)
             Accessible.name: text
             Accessible.description: qsTr("Limits supported actions to the selected text.")
@@ -475,6 +484,20 @@ LmDialog {
                 root.selectionScopeGeneration = checked
                     ? documentSession.textContextGeneration : -1
                 root.selectionScopeCaret = checked ? documentSession.caret : Qt.rect(0, 0, 0, 0)
+                root.clearCompletedMatch()
+            }
+        }
+        CheckBox {
+            id: regularExpression
+            objectName: "replaceRegularExpression"
+            visible: otherOptions.checked || checked
+            text: qsTr("Regular expressions")
+            enabled: root.contextCurrent && !selectionOnly.checked &&
+                     !root.pendingFindTicket && !root.pendingReplaceMatchTicket &&
+                     !root.pendingReplaceAll
+            Accessible.name: text
+            onToggled: {
+                if (checked) wholeWords.checked = false
                 root.clearCompletedMatch()
             }
         }

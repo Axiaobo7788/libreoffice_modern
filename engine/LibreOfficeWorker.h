@@ -164,7 +164,7 @@ public:
   void goToPage(int page, const QString &text, int cursor, QRectF caret, quint64 epoch, quint64 ticket, int anchor = -1);
   void findLiteral(const QString &text, bool backward, bool matchCase,
                    quint64 epoch, quint64 ticket, bool wholeWords = false,
-                   bool matchDiacritics = false);
+                   bool matchDiacritics = false, bool regularExpression = false);
   void findAllLiteral(const QString &text, bool matchCase, quint64 epoch,
                       quint64 ticket, bool wholeWords = false,
                       std::optional<LiteralSearchRange> range = std::nullopt,

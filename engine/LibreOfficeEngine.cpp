@@ -1211,7 +1211,10 @@ void LibreOfficeEngine::goToPage(int page, const QString &text, int cursor, QRec
   send(Message::GoToPage, {{"page", page}, {"text", text}, {"cursor", cursor}, {"caret", caret}, {"anchor", anchor},
                           {"ticket", QVariant::fromValue(ticket)}});
 }
-void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool matchCase, quint64 epoch, quint64 ticket, bool wholeWords, bool matchDiacritics) {
+void LibreOfficeEngine::findLiteral(const QString &text, bool backward,
+                                     bool matchCase, quint64 epoch,
+                                     quint64 ticket, bool wholeWords,
+                                     bool matchDiacritics, bool regularExpression) {
   if (epoch != m_epoch) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "The document changed before Find"); return;
   }
@@ -1226,6 +1229,7 @@ void LibreOfficeEngine::findLiteral(const QString &text, bool backward, bool mat
     return;
   }
   send(Message::LiteralSearch, {{"text", text}, {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics},
+                               {"regularExpression", regularExpression},
                                {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::findAllLiteral(

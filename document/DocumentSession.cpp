@@ -518,6 +518,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     const QString error = "Find timed out; reopen the document before retrying";
     m_findTicket = 0; m_pendingFindText.clear();
     m_pendingFindAll = false;
+    m_pendingFindRegularExpression = false;
     m_findBlocked = true; m_findError = error;
     emit changed();
     if (epoch == m_epoch) {
@@ -1596,6 +1597,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool findAll = m_pendingFindAll;
             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
             m_pendingFindAll = false;
+            m_pendingFindRegularExpression = false;
             m_findBlocked = true; m_findError = error;
             const auto literalReplaceMatchTicket =
                 m_literalReplaceSourceMatchTicket;
@@ -2574,9 +2576,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 std::isfinite(rectangle.width()) && std::isfinite(rectangle.height()) &&
                 rectangle.x() >= 0 && rectangle.y() >= 0 && rectangle.width() > 0 && rectangle.height() > 0 &&
                 rectangle.right() <= m_size.width() && rectangle.bottom() <= m_size.height();
-            const bool selectionMatchesQuery = literalSelectionMatches(
-                selected, m_pendingFindText, m_pendingFindCase,
-                m_pendingFindMatchDiacritics);
+            const bool regularExpression = m_pendingFindRegularExpression;
+            // The worker binds the native regex selection and geometry to
+            // the requested pattern. A literal comparison is only valid
+            // for literal Find.
+            const bool selectionMatchesQuery = regularExpression ||
+                literalSelectionMatches(selected, m_pendingFindText,
+                                        m_pendingFindCase, m_pendingFindMatchDiacritics);
             const bool resultValid = found ? geometryValid && !selected.isEmpty() &&
                                                   selected.size() <= 8192 &&
                                                   selectionMatchesQuery
@@ -2589,8 +2595,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool matchDiacritics = m_pendingFindMatchDiacritics;
             m_findTicket = 0; m_pendingFindText.clear();
             m_pendingFindAll = false;
+            m_pendingFindRegularExpression = false;
             m_findError = problem; m_findBlocked = !problem.isEmpty();
-            m_findMatchTicket = problem.isEmpty() && found ? ticket : 0;
+            // Only a literal result can authorize the literal Replace API.
+            m_findMatchTicket = problem.isEmpty() && found && !regularExpression ? ticket : 0;
             m_findMatchText = m_findMatchTicket ? query : QString();
             m_findMatchSelected = m_findMatchTicket ? selected : QString();
             m_findMatchBackward = backward;
@@ -2640,6 +2648,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findTicket = 0;
             m_pendingFindText.clear();
             m_pendingFindAll = false;
+            m_pendingFindRegularExpression = false;
             m_findError = problem;
             // Without an actual LOK dispatch, no uncorrelated native callbacks
             // can arrive later. Only a well-formed pre-dispatch rejection can
@@ -6738,6 +6747,7 @@ void DocumentSession::resetDocument() {
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
   m_pendingFindAll = false;
+  m_pendingFindRegularExpression = false;
   m_findBlocked = false; m_findError.clear();
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
@@ -10815,11 +10825,28 @@ bool DocumentSession::literalScopedFindAllAvailable() const {
   return m_scopedFindAllEpoch && m_scopedFindAllEpoch == m_epoch &&
       findAvailable() && literalSelectionReady();
 }
-bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase, quint64 expectedEpoch, bool wholeWords, bool matchDiacritics) {
+bool DocumentSession::findLiteral(const QString &text, bool backward, bool matchCase,
+                                  quint64 expectedEpoch, bool wholeWords,
+                                  bool matchDiacritics) {
+  return startTextFind(text, backward, matchCase, expectedEpoch, wholeWords,
+                       matchDiacritics, false);
+}
+bool DocumentSession::findRegularExpression(const QString &pattern, bool backward,
+                                            bool matchCase, quint64 expectedEpoch,
+                                            bool matchDiacritics) {
+  return startTextFind(pattern, backward, matchCase, expectedEpoch, false,
+                       matchDiacritics, true);
+}
+bool DocumentSession::startTextFind(const QString &text, bool backward,
+                                    bool matchCase, quint64 expectedEpoch,
+                                    bool wholeWords, bool matchDiacritics,
+                                    bool regularExpression) {
   if (expectedEpoch != m_epoch || !findAvailable() || !validLiteralSearch(text) ||
       (wholeWords && !wholeWordSearchSupported()) ||
       (matchDiacritics && !diacriticSearchSupported())) {
-    m_findError = "Find requires a current text document and a bounded nonempty literal query";
+    m_findError = regularExpression
+        ? tr("Find requires a current text document and a nonempty regular expression of up to 1024 characters.")
+        : QStringLiteral("Find requires a current text document and a bounded nonempty literal query");
     emit changed(); return false;
   }
   // Find moves the native selection without creating an edit intent.
@@ -10830,6 +10857,7 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
   m_pendingFindWholeWords = wholeWords;
   m_pendingFindMatchDiacritics = matchDiacritics;
   m_pendingFindAll = false;
+  m_pendingFindRegularExpression = regularExpression;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
   m_findMatchAwaitingContext = false;
@@ -10838,8 +10866,11 @@ bool DocumentSession::findLiteral(const QString &text, bool backward, bool match
   emit changed();
   if (epoch != m_epoch || m_findTicket != ticket || !m_ready) return false;
   m_findDeadline->start(15000);
-  QMetaObject::invokeMethod(m_engine, [this, text, backward, matchCase, epoch, ticket, wholeWords, matchDiacritics] {
-    m_engine->findLiteral(text, backward, matchCase, epoch, ticket, wholeWords, matchDiacritics);
+  QMetaObject::invokeMethod(m_engine, [this, text, backward, matchCase, epoch,
+                                      ticket, wholeWords, matchDiacritics,
+                                      regularExpression] {
+    m_engine->findLiteral(text, backward, matchCase, epoch, ticket, wholeWords,
+                          matchDiacritics, regularExpression);
   });
   return true;
 }
@@ -10876,6 +10907,7 @@ bool DocumentSession::findAllLiteral(
   m_pendingFindWholeWords = wholeWords;
   m_pendingFindMatchDiacritics = matchDiacritics;
   m_pendingFindAll = true;
+  m_pendingFindRegularExpression = false;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear();
   m_findMatchSelected.clear();
@@ -10888,6 +10920,7 @@ bool DocumentSession::findAllLiteral(
     m_findTicket = 0;
     m_pendingFindText.clear();
     m_pendingFindAll = false;
+    m_pendingFindRegularExpression = false;
     m_findError = tr("The selected range changed or cannot be verified");
     emit changed();
     return false;
