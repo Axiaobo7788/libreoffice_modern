@@ -43,6 +43,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool wholeWordSearchSupported READ wholeWordSearchSupported NOTIFY changed)
   Q_PROPERTY(bool diacriticSearchSupported READ diacriticSearchSupported NOTIFY changed)
   Q_PROPERTY(bool regularExpressionSearchSupported READ regularExpressionSearchSupported NOTIFY changed)
+  Q_PROPERTY(bool regularExpressionReplaceSupported READ regularExpressionReplaceSupported NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
@@ -355,6 +356,9 @@ public:
   }
   bool regularExpressionSearchSupported() const {
     return m_ready && m_regularExpressionSearchEpoch && m_regularExpressionSearchEpoch == m_epoch;
+  }
+  bool regularExpressionReplaceSupported() const {
+    return m_ready && m_regularExpressionReplaceEpoch && m_regularExpressionReplaceEpoch == m_epoch;
   }
   bool wholeWordSearchSupported() const {
     return m_ready && m_wholeWordSearchEpoch && m_wholeWordSearchEpoch == m_epoch;
@@ -899,10 +903,18 @@ public:
       quint64 expectedEpoch, quint64 expectedFindMatchTicket,
       quint64 expectedContextGeneration, bool wholeWords = false,
       bool matchDiacritics = false);
+  Q_INVOKABLE bool replaceCurrentRegularExpression(
+      const QString &pattern, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+      quint64 expectedContextGeneration, bool matchDiacritics = false);
   Q_INVOKABLE bool replaceAllLiteral(
       const QString &text, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
       bool wholeWords = false, bool selectionOnly = false, QRectF scopeCaret = {},
+      bool matchDiacritics = false);
+  Q_INVOKABLE bool replaceAllRegularExpression(
+      const QString &pattern, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedContextGeneration,
       bool matchDiacritics = false);
   Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
                                   quint64 expectedContextGeneration);
@@ -1797,6 +1809,7 @@ private:
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_diacriticSearchEpoch = 0;
   quint64 m_regularExpressionSearchEpoch = 0;
+  quint64 m_regularExpressionReplaceEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
   QString m_pendingFindText;
@@ -1812,12 +1825,23 @@ private:
                         bool wholeWords, bool selectionOnly,
                         quint64 expectedSelectionGeneration, QRectF scopeCaret,
                         bool matchDiacritics, bool regularExpression);
+  bool startTextReplaceCurrent(
+      const QString &text, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+      quint64 expectedContextGeneration, bool wholeWords,
+      bool matchDiacritics, bool regularExpression);
+  bool startTextReplaceAll(
+      const QString &text, const QString &replacement, bool matchCase,
+      quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords,
+      bool selectionOnly, QRectF scopeCaret, bool matchDiacritics,
+      bool regularExpression);
   quint64 m_findMatchTicket = 0;
   quint64 m_findMatchContextGeneration = 0;
   QString m_findMatchText, m_findMatchSelected;
   bool m_findMatchBackward = false, m_findMatchCase = false;
   bool m_findMatchWholeWords = false;
   bool m_findMatchDiacritics = false;
+  bool m_findMatchRegularExpression = false;
   bool m_findMatchAwaitingContext = false;
   bool m_findBlocked = false;
   QString m_findError;
@@ -1827,6 +1851,7 @@ private:
   bool m_literalReplaceBackward = false, m_literalReplaceMatchCase = false;
   bool m_literalReplaceWholeWords = false;
   bool m_literalReplaceMatchDiacritics = false;
+  bool m_literalReplaceRegularExpression = false;
   bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
   QTimer *m_literalReplaceDeadline = nullptr;
   quint64 m_pendingTextCaseIntent = 0;

@@ -70,6 +70,7 @@ int main(int argc, char **argv) {
                              {"wholeWordSearchSupported", true},
                              {"diacriticSearchSupported", true},
                              {"regularExpressionSearchSupported", true},
+                             {"regularExpressionReplaceSupported", true},
                              {"scopedReplaceSupported", true},
                              {"scopedFindAllSupported", true}});
                      });
@@ -1082,13 +1083,18 @@ int main(int argc, char **argv) {
                 const auto wholeWords = data.value("wholeWords");
                 const auto diacritics = data.value("matchDiacritics");
                 const auto selectionOnly = data.value("selectionOnly");
+                const auto regularExpression = data.value("regularExpression");
                 const bool replaceAll = data.value("all").toBool();
                 if ((wholeWords.isValid() && wholeWords.typeId() != QMetaType::Bool) ||
                     (data.contains("matchDiacritics") &&
                      diacritics.typeId() != QMetaType::Bool) ||
+                    (data.contains("regularExpression") &&
+                     regularExpression.typeId() != QMetaType::Bool) ||
                     (selectionOnly.isValid() &&
                      (selectionOnly.typeId() != QMetaType::Bool ||
-                      (selectionOnly.toBool() && !replaceAll)))) {
+                      (selectionOnly.toBool() && !replaceAll))) ||
+                    (regularExpression.toBool() &&
+                     (wholeWords.toBool() || selectionOnly.toBool()))) {
                   const auto intent = data.value("intent").toULongLong();
                   const auto matchTicket = data.value("matchTicket").toULongLong();
                   const auto error = QStringLiteral("Literal replacement rejected before mutation");
@@ -1109,7 +1115,7 @@ int main(int argc, char **argv) {
                       data.value("generation").toULongLong(), e,
                       data.value("intent").toULongLong(), wholeWords.toBool(),
                       selectionOnly.toBool(), data.value("scopeCaret").toRectF(),
-                      diacritics.toBool());
+                      diacritics.toBool(), regularExpression.toBool());
                 else
                   worker->replaceCurrentLiteral(
                       data.value("text").toString(),
@@ -1121,7 +1127,8 @@ int main(int argc, char **argv) {
                       data.value("expectedSelection").toString(), e,
                       data.value("intent").toULongLong(),
                       data.value("matchTicket").toULongLong(),
-                      wholeWords.toBool(), diacritics.toBool());
+                      wholeWords.toBool(), diacritics.toBool(),
+                      regularExpression.toBool());
                 break;
               }
               case Message::Key:

@@ -536,13 +536,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
     m_literalReplaceSearch.clear(); m_literalReplacement.clear();
     m_literalReplaceBackward = m_literalReplaceMatchCase =
-        m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics = false;
+        m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics =
+        m_literalReplaceRegularExpression = false;
     m_literalReplaceAll = false;
     m_literalReplaceBlocked = true;
     m_literalReplaceError =
         "Literal replacement timed out; unsaved state remains protected";
     m_findMatchTicket = m_findMatchContextGeneration = 0;
     m_findMatchText.clear(); m_findMatchSelected.clear();
+    m_findMatchRegularExpression = false;
     m_findMatchAwaitingContext = false;
     emit changed();
     if (epoch == m_epoch) {
@@ -1530,12 +1532,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   });
   connect(m_engine, &LibreOfficeEngine::literalSearchCapabilities, this,
           [this](quint64 epoch, bool wholeWords, bool scopedReplace,
-                 bool scopedFindAll, bool matchDiacritics, bool regularExpression) {
+                 bool scopedFindAll, bool matchDiacritics,
+                 bool regularExpression, bool regularExpressionReplace) {
             if (epoch != m_epoch)
               return;
             m_wholeWordSearchEpoch = wholeWords ? epoch : 0;
             m_diacriticSearchEpoch = matchDiacritics ? epoch : 0;
             m_regularExpressionSearchEpoch = regularExpression ? epoch : 0;
+            m_regularExpressionReplaceEpoch =
+                regularExpressionReplace ? epoch : 0;
             m_scopedReplaceEpoch = scopedReplace ? epoch : 0;
             m_scopedFindAllEpoch = scopedFindAll ? epoch : 0;
             emit changed();
@@ -1607,11 +1612,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
             m_literalReplaceSearch.clear(); m_literalReplacement.clear();
             m_literalReplaceBackward = m_literalReplaceMatchCase =
-                m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics = false;
+                m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics =
+                m_literalReplaceRegularExpression = false;
             m_literalReplaceAll = false;
             m_literalReplaceBlocked = true; m_literalReplaceError = error;
             m_findMatchTicket = m_findMatchContextGeneration = 0;
             m_findMatchText.clear(); m_findMatchSelected.clear();
+            m_findMatchRegularExpression = false;
             m_findMatchAwaitingContext = false;
             const auto tableSelectionTicket = m_tableSelectionTicket;
             m_tableSelectionDeadline->stop(); m_tableSelectionTicket = 0;
@@ -2598,14 +2605,16 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingFindAll = false;
             m_pendingFindRegularExpression = false;
             m_findError = problem; m_findBlocked = !problem.isEmpty();
-            // Only a literal result can authorize the literal Replace API.
-            m_findMatchTicket = problem.isEmpty() && found && !regularExpression ? ticket : 0;
+            m_findMatchTicket = problem.isEmpty() && found &&
+                !selected.contains('\n') && !selected.contains('\r')
+                ? ticket : 0;
             m_findMatchText = m_findMatchTicket ? query : QString();
             m_findMatchSelected = m_findMatchTicket ? selected : QString();
             m_findMatchBackward = backward;
             m_findMatchCase = matchCase;
             m_findMatchWholeWords = wholeWords;
             m_findMatchDiacritics = matchDiacritics;
+            m_findMatchRegularExpression = m_findMatchTicket && regularExpression;
             m_findMatchContextGeneration =
                 m_findMatchTicket && currentTextSelection() == selected
                     ? m_textContextGeneration
@@ -2658,6 +2667,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findMatchTicket = m_findMatchContextGeneration = 0;
             m_findMatchText.clear();
             m_findMatchSelected.clear();
+            m_findMatchRegularExpression = false;
             m_findMatchAwaitingContext = false;
             emit changed();
             if (epoch == m_epoch)
@@ -2686,9 +2696,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 rectangle.y() >= 0 && rectangle.width() > 0 &&
                 rectangle.height() > 0 && rectangle.right() <= m_size.width() &&
                 rectangle.bottom() <= m_size.height();
-            const bool selectionMatchesQuery = literalSelectionMatches(
-                selected, m_literalReplaceSearch, m_literalReplaceMatchCase,
-                m_literalReplaceMatchDiacritics);
+            const bool selectionMatchesQuery = m_literalReplaceRegularExpression ||
+                literalSelectionMatches(
+                    selected, m_literalReplaceSearch, m_literalReplaceMatchCase,
+                    m_literalReplaceMatchDiacritics);
             const bool continuationValid = foundNext
                 ? geometryValid && !selected.isEmpty() &&
                       selected.size() <= 8192 && selectionMatchesQuery
@@ -2710,11 +2721,13 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool matchCase = m_literalReplaceMatchCase;
             const bool wholeWords = m_literalReplaceWholeWords;
             const bool matchDiacritics = m_literalReplaceMatchDiacritics;
+            const bool regularExpression = m_literalReplaceRegularExpression;
             m_literalReplaceDeadline->stop();
             m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
             m_literalReplaceSearch.clear(); m_literalReplacement.clear();
             m_literalReplaceBackward = m_literalReplaceMatchCase =
-                m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics = false;
+                m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics =
+                m_literalReplaceRegularExpression = false;
             m_literalReplaceAll = false;
             m_literalReplaceError = problem;
             m_literalReplaceBlocked = problem.startsWith("Malformed") ||
@@ -2725,7 +2738,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (replaced) m_validatedHistoryBoundary = true;
             }
             m_findMatchTicket = !replaceAll && replaced &&
-                problem.isEmpty() && foundNext
+                problem.isEmpty() && foundNext &&
+                !selected.contains('\n') && !selected.contains('\r')
                 ? ++m_nextFindTicket : 0;
             m_findMatchText = m_findMatchTicket ? query : QString();
             m_findMatchSelected = m_findMatchTicket ? selected : QString();
@@ -2733,6 +2747,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findMatchCase = matchCase;
             m_findMatchWholeWords = wholeWords;
             m_findMatchDiacritics = matchDiacritics;
+            m_findMatchRegularExpression = m_findMatchTicket && regularExpression;
             m_findMatchContextGeneration =
                 m_findMatchTicket && currentTextSelection() == selected
                     ? m_textContextGeneration
@@ -6116,6 +6131,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              m_textContextGeneration) {
                 m_findMatchTicket = m_findMatchContextGeneration = 0;
                 m_findMatchText.clear(); m_findMatchSelected.clear();
+                m_findMatchRegularExpression = false;
               }
             }
             emit textContextChanged();
@@ -6752,12 +6768,14 @@ void DocumentSession::resetDocument() {
   m_findBlocked = false; m_findError.clear();
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchRegularExpression = false;
   m_findMatchAwaitingContext = false;
   m_literalReplaceDeadline->stop();
   m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
   m_literalReplaceSearch.clear(); m_literalReplacement.clear();
   m_literalReplaceBackward = m_literalReplaceMatchCase =
-      m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics = false;
+      m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics =
+      m_literalReplaceRegularExpression = false;
   m_literalReplaceError.clear();
   m_literalReplaceBlocked = m_literalReplaceAll = false;
   m_textCaseDeadline->stop();
@@ -10786,10 +10804,12 @@ QString DocumentSession::currentTextSelection() const {
 }
 void DocumentSession::invalidateFindMatch() {
   if (!m_findMatchTicket && !m_findMatchContextGeneration &&
-      m_findMatchText.isEmpty() && m_findMatchSelected.isEmpty())
+      m_findMatchText.isEmpty() && m_findMatchSelected.isEmpty() &&
+      !m_findMatchRegularExpression)
     return;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchRegularExpression = false;
   m_findMatchAwaitingContext = false;
   emit changed();
 }
@@ -10862,6 +10882,7 @@ bool DocumentSession::startTextFind(const QString &text, bool backward,
   m_pendingFindRegularExpression = regularExpression;
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
+  m_findMatchRegularExpression = false;
   m_findMatchAwaitingContext = false;
   if (!m_literalReplaceBlocked) m_literalReplaceError.clear();
   m_findError.clear();
@@ -10927,6 +10948,7 @@ bool DocumentSession::startTextFindAll(
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear();
   m_findMatchSelected.clear();
+  m_findMatchRegularExpression = false;
   m_findMatchAwaitingContext = false;
   if (!m_literalReplaceBlocked) m_literalReplaceError.clear();
   m_findError.clear();
@@ -10954,18 +10976,40 @@ bool DocumentSession::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     quint64 expectedEpoch, quint64 expectedFindMatchTicket,
     quint64 expectedContextGeneration, bool wholeWords, bool matchDiacritics) {
+  return startTextReplaceCurrent(
+      text, replacement, matchCase, expectedEpoch, expectedFindMatchTicket,
+      expectedContextGeneration, wholeWords, matchDiacritics, false);
+}
+bool DocumentSession::replaceCurrentRegularExpression(
+    const QString &pattern, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+    quint64 expectedContextGeneration, bool matchDiacritics) {
+  return startTextReplaceCurrent(
+      pattern, replacement, matchCase, expectedEpoch, expectedFindMatchTicket,
+      expectedContextGeneration, false, matchDiacritics, true);
+}
+bool DocumentSession::startTextReplaceCurrent(
+    const QString &text, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedFindMatchTicket,
+    quint64 expectedContextGeneration, bool wholeWords, bool matchDiacritics,
+    bool regularExpression) {
   if (expectedEpoch != m_epoch ||
       expectedFindMatchTicket != m_findMatchTicket ||
       expectedContextGeneration != m_textContextGeneration ||
       text != m_findMatchText || matchCase != m_findMatchCase ||
       wholeWords != m_findMatchWholeWords ||
       matchDiacritics != m_findMatchDiacritics ||
+      regularExpression != m_findMatchRegularExpression ||
+      (regularExpression &&
+       (!regularExpressionReplaceSupported() || wholeWords)) ||
       (matchDiacritics && !diacriticSearchSupported()) ||
       (wholeWords && !wholeWordSearchSupported()) ||
       !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
-      replacement == m_findMatchSelected || !literalReplaceAvailable()) {
-    m_literalReplaceError =
-        "Replace requires the current completed Find selection and a bounded replacement";
+      (!regularExpression && replacement == m_findMatchSelected) ||
+      !literalReplaceAvailable()) {
+    m_literalReplaceError = regularExpression
+        ? tr("Replace requires a current matched regular expression and a bounded replacement.")
+        : QStringLiteral("Replace requires the current completed Find selection and a bounded replacement");
     emit changed();
     return false;
   }
@@ -10983,6 +11027,7 @@ bool DocumentSession::replaceCurrentLiteral(
   m_literalReplaceMatchCase = matchCase;
   m_literalReplaceWholeWords = wholeWords;
   m_literalReplaceMatchDiacritics = matchDiacritics;
+  m_literalReplaceRegularExpression = regularExpression;
   m_literalReplaceAll = false;
   m_literalReplaceError.clear();
   const auto reservation = std::numeric_limits<quint64>::max();
@@ -11000,7 +11045,8 @@ bool DocumentSession::replaceCurrentLiteral(
       m_literalReplaceIntent = m_literalReplaceSourceMatchTicket = 0;
       m_literalReplaceSearch.clear(); m_literalReplacement.clear();
       m_literalReplaceBackward = m_literalReplaceMatchCase =
-          m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics = false;
+          m_literalReplaceWholeWords = m_literalReplaceMatchDiacritics =
+          m_literalReplaceRegularExpression = false;
       m_literalReplaceError =
           "The document context changed before replacement was sent";
       m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -11012,10 +11058,12 @@ bool DocumentSession::replaceCurrentLiteral(
   QMetaObject::invokeMethod(
       m_engine,
       [this, text, replacement, backward, matchCase, context, cursor, anchor,
-       selected, epoch, intent, matchTicket, wholeWords, matchDiacritics] {
+       selected, epoch, intent, matchTicket, wholeWords, matchDiacritics,
+       regularExpression] {
         m_engine->replaceCurrentLiteral(
             text, replacement, backward, matchCase, context, cursor, anchor,
-            selected, epoch, intent, matchTicket, wholeWords, matchDiacritics);
+            selected, epoch, intent, matchTicket, wholeWords, matchDiacritics,
+            regularExpression);
       });
   return true;
 }
@@ -11023,16 +11071,36 @@ bool DocumentSession::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords,
     bool selectionOnly, QRectF scopeCaret, bool matchDiacritics) {
+  return startTextReplaceAll(text, replacement, matchCase, expectedEpoch,
+                             expectedContextGeneration, wholeWords,
+                             selectionOnly, scopeCaret, matchDiacritics, false);
+}
+bool DocumentSession::replaceAllRegularExpression(
+    const QString &pattern, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedContextGeneration,
+    bool matchDiacritics) {
+  return startTextReplaceAll(pattern, replacement, matchCase, expectedEpoch,
+                             expectedContextGeneration, false, false, {},
+                             matchDiacritics, true);
+}
+bool DocumentSession::startTextReplaceAll(
+    const QString &text, const QString &replacement, bool matchCase,
+    quint64 expectedEpoch, quint64 expectedContextGeneration, bool wholeWords,
+    bool selectionOnly, QRectF scopeCaret, bool matchDiacritics,
+    bool regularExpression) {
   if (expectedEpoch != m_epoch ||
       expectedContextGeneration != m_textContextGeneration ||
+      (regularExpression &&
+       (!regularExpressionReplaceSupported() || wholeWords || selectionOnly)) ||
       (wholeWords && !wholeWordSearchSupported()) ||
       (matchDiacritics && !diacriticSearchSupported()) ||
       (selectionOnly && (!literalScopedReplaceAvailable() || scopeCaret != m_caret)) ||
       !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
-      (matchCase && replacement == text) ||
+      (!regularExpression && matchCase && replacement == text) ||
       !literalReplaceAllAvailable()) {
-    m_literalReplaceError =
-        "Replace All requires the current writable text context and bounded literal values";
+    m_literalReplaceError = regularExpression
+        ? tr("Replace All requires a writable text document and a nonempty regular expression of up to 1024 characters.")
+        : QStringLiteral("Replace All requires the current writable text context and bounded literal values");
     emit changed();
     return false;
   }
@@ -11047,6 +11115,7 @@ bool DocumentSession::replaceAllLiteral(
   m_literalReplaceMatchCase = matchCase;
   m_literalReplaceWholeWords = wholeWords;
   m_literalReplaceMatchDiacritics = matchDiacritics;
+  m_literalReplaceRegularExpression = regularExpression;
   m_literalReplaceAll = true;
   m_literalReplaceError.clear();
   const auto reservation = std::numeric_limits<quint64>::max();
@@ -11065,7 +11134,8 @@ bool DocumentSession::replaceAllLiteral(
       m_literalReplaceSearch.clear();
       m_literalReplacement.clear();
       m_literalReplaceMatchCase = m_literalReplaceWholeWords = false;
-      m_literalReplaceMatchDiacritics = m_literalReplaceAll = false;
+      m_literalReplaceMatchDiacritics = m_literalReplaceRegularExpression =
+          m_literalReplaceAll = false;
       m_literalReplaceError =
           "The document context changed before Replace All was sent";
       m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -11077,10 +11147,12 @@ bool DocumentSession::replaceAllLiteral(
   QMetaObject::invokeMethod(
       m_engine,
       [this, text, replacement, matchCase, context, cursor, anchor,
-       generation, epoch, intent, wholeWords, selectionOnly, scopeCaret, matchDiacritics] {
+       generation, epoch, intent, wholeWords, selectionOnly, scopeCaret,
+       matchDiacritics, regularExpression] {
         m_engine->replaceAllLiteral(text, replacement, matchCase, context,
                                     cursor, anchor, generation, epoch, intent,
-                                    wholeWords, selectionOnly, scopeCaret, matchDiacritics);
+                                    wholeWords, selectionOnly, scopeCaret,
+                                    matchDiacritics, regularExpression);
       });
   return true;
 }

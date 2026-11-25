@@ -3050,6 +3050,18 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>当前辅助进程不支持正则表达式</translation>
     </message>
     <message>
+        <source>The active helper does not support regular expression replacement</source>
+        <translation>当前辅助进程不支持正则表达式替换</translation>
+    </message>
+    <message>
+        <source>Regular expression replacement cannot be combined with whole-word search</source>
+        <translation>正则表达式替换不能与全字匹配同时使用</translation>
+    </message>
+    <message>
+        <source>Regular expression Replace All cannot be combined with whole-word or selection-only search</source>
+        <translation>正则表达式全部替换不能与全字匹配或仅在当前选中范围内同时使用</translation>
+    </message>
+    <message>
         <source>The active helper does not support matching diacritics</source>
         <translation>当前辅助进程不支持匹配变音符号</translation>
     </message>
@@ -3083,10 +3095,6 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Regular expressions</source>
         <translatorcomment>LibreOffice translations libreoffice-25.8.3.2, zh-CN svx/messages.po, findreplacedialog|regexp, without mnemonic marker.</translatorcomment>
         <translation>正则表达式</translation>
-    </message>
-    <message>
-        <source>Replacement with regular expressions is unavailable.</source>
-        <translation>暂不支持使用正则表达式替换。</translation>
     </message>
     <message>
         <source>Diacritic-sensitive</source>
@@ -5338,6 +5346,14 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>Find requires a current text document and a nonempty regular expression of up to 1024 characters.</source>
         <translation>请在当前文本文档中输入非空的正则表达式，长度最多为 1024 个字符。</translation>
+    </message>
+    <message>
+        <source>Replace requires a current matched regular expression and a bounded replacement.</source>
+        <translation>替换需要当前已匹配的正则表达式以及有效长度的替换内容。</translation>
+    </message>
+    <message>
+        <source>Replace All requires a writable text document and a nonempty regular expression of up to 1024 characters.</source>
+        <translation>全部替换需要可写文本文档以及长度最多为 1024 个字符的非空正则表达式。</translation>
     </message>
     <message>
         <source>Choose a valid PDF page range</source>

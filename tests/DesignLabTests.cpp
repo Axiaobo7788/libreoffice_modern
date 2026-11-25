@@ -10871,7 +10871,8 @@ private slots:
       pressRenderedButton(regexp);
     }
     QTRY_VERIFY(regexp->property("checked").toBool() && next->isEnabled());
-    QVERIFY(all->isEnabled() && !replace->isEnabled() && !replaceAll->isEnabled());
+    QVERIFY(all->isEnabled() && !replace->isEnabled());
+    QTRY_COMPARE(replaceAll->isEnabled(), !readonly);
     QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
     pressRenderedButton(next);
     QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
@@ -10884,7 +10885,9 @@ private slots:
     pressRenderedButton(previous);
     QTRY_COMPARE_WITH_TIMEOUT(found.size(), 3, 10000);
     QCOMPARE(found.last()[3].toString(), QString("Alpha12"));
-    QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled() && !session->dirty());
+    QTRY_COMPARE(replace->isEnabled(), !readonly);
+    QTRY_COMPARE(replaceAll->isEnabled(), !readonly);
+    QVERIFY(!session->dirty());
     capture(readonly ? "classic-regexp-find-readonly-zh" : "classic-regexp-find");
     auto *result = findItem("replaceResultLabel");
     QVERIFY(result);
@@ -10904,7 +10907,8 @@ private slots:
     auto *accessibleResult = QAccessible::queryAccessibleInterface(result);
     QVERIFY(accessibleResult);
     QCOMPARE(accessibleResult->text(QAccessible::Name), result->property("text").toString());
-    QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled() && !session->dirty());
+    QVERIFY(!replace->isEnabled() && !session->dirty());
+    QCOMPARE(replaceAll->isEnabled(), !readonly);
     capture(readonly ? "classic-regexp-all-readonly-zh" : "classic-regexp-all");
     auto *close = findItem("replaceClose");
     QVERIFY(close);
@@ -10914,6 +10918,157 @@ private slots:
     QVERIFY(document);
     QTRY_VERIFY(document->hasActiveFocus());
     QVERIFY(!session->dirty());
+  }
+  void classicRegularExpressionReplaceWorkflow_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable-desktop") << false;
+    QTest::newRow("readonly-phone-zh") << true;
+  }
+  void classicRegularExpressionReplaceWorkflow() {
+    QFETCH(bool, readonly);
+    const QString original = "Alpha12 plain alpha50 Alpha34.";
+    const QString afterOne = "12-Alpha plain alpha50 Alpha34.";
+    const QString afterAll = "12-Alpha plain alpha50 34-Alpha.";
+    configure(0, 1, false, readonly, readonly ? "zh" : "en");
+    window->resize(readonly ? 390 : 1280, readonly ? 760 : 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+        .dir().filePath(readonly ? "readonly regular expression search.odt"
+                                 : "regular expression search.odt");
+    const auto source = temporary.filePath(
+        "Regular expression replace " +
+        QString::fromLatin1(QTest::currentDataTag()) + ".odt");
+    QVERIFY(QFile::copy(fixture, source));
+    QFile sourceFile(source);
+    QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+    const auto originalBytes = sourceFile.readAll();
+    sourceFile.close();
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-regular-expression-replace-failure");
+      if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+        dialog->setProperty("desktopPosition", QPointF(-1, -1));
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+      dialog->setProperty("desktopPosition", QPointF(-1, -1));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->readOnly(), readonly);
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *findText = findItem("replaceFindText");
+    auto *replacement = findItem("replaceWithText");
+    auto *matchCase = findItem("replaceMatchCase");
+    auto *wholeWords = findItem("replaceWholeWords");
+    auto *other = findItem("replaceOtherOptions");
+    auto *selectionOnly = findItem("replaceSelectionOnly");
+    auto *regexp = findItem("replaceRegularExpression");
+    auto *next = findItem("replaceFindNext");
+    auto *replace = findItem("replaceCurrent");
+    auto *replaceAll = findItem("replaceAllReference");
+    auto *result = findItem("replaceResultLabel");
+    QVERIFY(findText && replacement && matchCase && wholeWords && other &&
+            selectionOnly && regexp && next && replace && replaceAll && result);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("(Alpha)([0-9]+)");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    replacement->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("$2-$1");
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    pressRenderedButton(matchCase);
+    pressRenderedButton(other);
+    QTRY_VERIFY(regexp->isVisible() && regexp->isEnabled());
+    if (readonly) {
+      regexp->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Space);
+    } else {
+      pressRenderedButton(regexp);
+    }
+    QTRY_VERIFY(regexp->property("checked").toBool());
+    QVERIFY(!wholeWords->isEnabled() && !wholeWords->property("checked").toBool());
+    QVERIFY(!selectionOnly->isEnabled() &&
+            !selectionOnly->property("checked").toBool());
+    QVERIFY(!replace->isEnabled());
+    QTRY_COMPARE(replaceAll->isEnabled(), !readonly);
+    QVERIFY(result->property("text").toString().isEmpty());
+
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    pressRenderedButton(next);
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QString("Alpha12"));
+    if (readonly) {
+      QVERIFY(!replace->isEnabled() && !replaceAll->isEnabled());
+      replace->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Space);
+      replaceAll->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Space);
+      QTest::qWait(50);
+      QCOMPARE(session->surroundingText(), original);
+      QVERIFY(!session->dirty());
+      capture("classic-regexp-replace-readonly-zh");
+      QTest::keyClick(window, Qt::Key_Escape);
+      auto *document = findItem("documentView");
+      QVERIFY(document);
+      QTRY_VERIFY(document->hasActiveFocus());
+      QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+      QCOMPARE(sourceFile.readAll(), originalBytes);
+      return;
+    }
+
+    QTRY_VERIFY(replace->isEnabled() && replaceAll->isEnabled());
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceFinished);
+    pressRenderedButton(replace);
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QTRY_COMPARE(session->surroundingText(), afterOne);
+    QTRY_COMPARE(result->property("text").toString(),
+                 QString("Match replaced; next match selected"));
+    QTRY_VERIFY(replace->isEnabled() && replaceAll->isEnabled());
+    capture("classic-regexp-replace-current");
+
+    pressRenderedButton(regexp);
+    QTRY_VERIFY(!regexp->property("checked").toBool() && !replace->isEnabled());
+    pressRenderedButton(regexp);
+    QTRY_VERIFY(regexp->property("checked").toBool() && replaceAll->isEnabled());
+
+    QSignalSpy replacedAll(session.get(),
+                           &lm::DocumentSession::literalReplaceAllFinished);
+    pressRenderedButton(replaceAll);
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 1, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), afterAll);
+    QTRY_COMPARE(result->property("text").toString(),
+                 QString("All matches replaced"));
+    capture("classic-regexp-replace-all");
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->surroundingText(), afterOne);
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_COMPARE(session->surroundingText(), original);
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE(session->surroundingText(), afterAll);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->surroundingText(), afterAll);
   }
   void classicWholeWordReplaceWorkflow_data() {
     QTest::addColumn<bool>("readonly");

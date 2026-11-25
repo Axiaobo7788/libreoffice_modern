@@ -176,13 +176,15 @@ public:
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
                              quint64 matchTicket, bool wholeWords = false,
-                             bool matchDiacritics = false);
+                             bool matchDiacritics = false,
+                             bool regularExpression = false);
   void replaceAllLiteral(const QString &text, const QString &replacement,
                          bool matchCase, const QString &expectedText,
                          int cursor, int anchor, quint64 contextGeneration,
                          quint64 epoch, quint64 intent, bool wholeWords = false,
                          bool selectionOnly = false, QRectF scopeCaret = {},
-                         bool matchDiacritics = false);
+                         bool matchDiacritics = false,
+                         bool regularExpression = false);
   void tableStructure(const QString &uno, const QString &expectedText, int cursor,
                       quint64 epoch, quint64 intent);
   void splitTableCell(int amount, bool horizontal, bool proportional,
@@ -611,6 +613,7 @@ private:
   bool m_literalReplaceReceipt = false, m_literalReplaceReceiptSuccess = false;
   bool m_literalReplaceNotFound = false, m_literalReplaceMatchCase = false;
   bool m_literalReplaceMatchDiacritics = false;
+  bool m_literalReplaceRegularExpression = false;
   bool m_literalReplaceBlocked = false, m_literalReplaceAll = false;
   bool m_literalReplaceFinishQueued = false;
   QTimer *m_literalReplaceDeadline = nullptr;

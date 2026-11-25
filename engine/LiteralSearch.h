@@ -123,12 +123,14 @@ inline QByteArray literalReplacementArguments(const QString &text,
                                               bool backward, bool matchCase,
                                               int command, bool wholeWords,
                                               bool selectionOnly,
-                                              bool matchDiacritics = false) {
+                                              bool matchDiacritics = false,
+                                              bool regularExpression = false) {
   if (!validLiteralSearch(text) || !validLiteralReplacement(replacement))
     return {};
   // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
   // boundary closed to every other search mode.
-  if ((command != 2 && command != 3) || (selectionOnly && command != 3))
+  if ((command != 2 && command != 3) || (selectionOnly && command != 3) ||
+      (regularExpression && (wholeWords || selectionOnly)))
     return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type,
@@ -145,8 +147,9 @@ inline QByteArray literalReplacementArguments(const QString &text,
   property("SearchItem.TransliterateFlags", "long",
            literalTransliterationFlags(matchCase, matchDiacritics));
   property("SearchItem.Command", "short", command);
-  property("SearchItem.AlgorithmType", "short", 0);
-  property("SearchItem.AlgorithmType2", "short", 1);
+  // Writer 25.8.3.2 SearchAlgorithms and SearchAlgorithms2 IDLs.
+  property("SearchItem.AlgorithmType", "short", regularExpression ? 1 : 0);
+  property("SearchItem.AlgorithmType2", "short", regularExpression ? 2 : 1);
   property("SearchItem.SearchFormatted", "boolean", false);
   property("UseAttrItemList", "boolean", false);
   return QJsonDocument(args).toJson(QJsonDocument::Compact);
@@ -155,27 +158,29 @@ inline QByteArray literalReplaceArguments(const QString &text,
                                           const QString &replacement,
                                           bool backward, bool matchCase,
                                           bool wholeWords = false,
-                                          bool matchDiacritics = false) {
+                                          bool matchDiacritics = false,
+                                          bool regularExpression = false) {
   return literalReplacementArguments(text, replacement, backward, matchCase, 2,
-                                     wholeWords, false, matchDiacritics);
+                                     wholeWords, false, matchDiacritics,
+                                     regularExpression);
 }
 inline QByteArray literalReplaceAllArguments(const QString &text,
                                              const QString &replacement,
                                              bool matchCase,
                                              bool wholeWords = false,
                                              bool selectionOnly = false,
-                                             bool matchDiacritics = false) {
+                                             bool matchDiacritics = false,
+                                             bool regularExpression = false) {
   return literalReplacementArguments(text, replacement, false, matchCase, 3,
-                                     wholeWords, selectionOnly, matchDiacritics);
+                                     wholeWords, selectionOnly, matchDiacritics,
+                                     regularExpression);
 }
-inline QRectF literalSelectionEntryBounds(const QJsonObject &entry,
-                                          int &totalRectangles,
-                                          int maxTotalRectangles) {
-  if (entry.value("part") != QJsonValue("0") ||
-      !entry.value("rectangles").isString())
+inline QRectF literalRectangleListBounds(const QString &rectangleList,
+                                         int &totalRectangles,
+                                         int maxTotalRectangles) {
+  if (rectangleList.isEmpty())
     return {};
-  const auto rectangles =
-      entry.value("rectangles").toString().split(';', Qt::KeepEmptyParts);
+  const auto rectangles = rectangleList.split(';', Qt::KeepEmptyParts);
   if (rectangles.isEmpty() ||
       totalRectangles + rectangles.size() > maxTotalRectangles)
     return {};
@@ -203,6 +208,22 @@ inline QRectF literalSelectionEntryBounds(const QJsonObject &entry,
     entryBounds = entryBounds.isEmpty() ? item : entryBounds.united(item);
   }
   return entryBounds;
+}
+inline QRectF literalTextSelectionBounds(const QByteArray &payload) {
+  if (payload.isEmpty() || payload.size() > 65536)
+    return {};
+  int totalRectangles = 0;
+  return literalRectangleListBounds(QString::fromUtf8(payload),
+                                    totalRectangles, 256);
+}
+inline QRectF literalSelectionEntryBounds(const QJsonObject &entry,
+                                          int &totalRectangles,
+                                          int maxTotalRectangles) {
+  if (entry.value("part") != QJsonValue("0") ||
+      !entry.value("rectangles").isString())
+    return {};
+  return literalRectangleListBounds(entry.value("rectangles").toString(),
+                                    totalRectangles, maxTotalRectangles);
 }
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};

@@ -635,6 +635,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
   m_regularExpressionSearchEpoch = 0;
+  m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
@@ -658,6 +659,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
   m_regularExpressionSearchEpoch = 0;
+  m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
@@ -681,6 +683,7 @@ void LibreOfficeEngine::close(quint64 epoch) {
   m_wholeWordSearchEpoch = 0;
   m_diacriticSearchEpoch = 0;
   m_regularExpressionSearchEpoch = 0;
+  m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
   m_openPending = false;
@@ -1283,12 +1286,25 @@ void LibreOfficeEngine::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
     const QString &expectedSelection, quint64 epoch, quint64 intent,
-    quint64 matchTicket, bool wholeWords, bool matchDiacritics) {
+    quint64 matchTicket, bool wholeWords, bool matchDiacritics,
+    bool regularExpression) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Literal replacement rejected before mutation: stale document");
     emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {},
                               "The document changed before literal replacement");
+    return;
+  }
+  if (regularExpression && (!m_regularExpressionReplaceEpoch || m_regularExpressionReplaceEpoch != epoch)) {
+    const QString error = tr("The active helper does not support regular expression replacement");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {}, error);
+    return;
+  }
+  if (regularExpression && wholeWords) {
+    const QString error = tr("Regular expression replacement cannot be combined with whole-word search");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {}, error);
     return;
   }
   if (matchDiacritics && (!m_diacriticSearchEpoch || m_diacriticSearchEpoch != epoch)) {
@@ -1305,7 +1321,8 @@ void LibreOfficeEngine::replaceCurrentLiteral(
   }
   send(Message::LiteralReplace,
        {{"text", text}, {"replacement", replacement},
-        {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics},
+        {"backward", backward}, {"matchCase", matchCase}, {"wholeWords", wholeWords},
+        {"matchDiacritics", matchDiacritics}, {"regularExpression", regularExpression},
         {"expectedText", expectedText}, {"cursor", cursor},
         {"anchor", anchor}, {"expectedSelection", expectedSelection},
         {"intent", QVariant::fromValue(intent)},
@@ -1315,12 +1332,25 @@ void LibreOfficeEngine::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
     quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords,
-    bool selectionOnly, QRectF scopeCaret, bool matchDiacritics) {
+    bool selectionOnly, QRectF scopeCaret, bool matchDiacritics,
+    bool regularExpression) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation: stale document");
     emit literalReplaceResult(epoch, intent, 0, false, false, {}, {},
                               "The document changed before Replace All");
+    return;
+  }
+  if (regularExpression && (!m_regularExpressionReplaceEpoch || m_regularExpressionReplaceEpoch != epoch)) {
+    const QString error = tr("The active helper does not support regular expression replacement");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
+    return;
+  }
+  if (regularExpression && (wholeWords || selectionOnly)) {
+    const QString error = tr("Regular expression Replace All cannot be combined with whole-word or selection-only search");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
     return;
   }
   if (matchDiacritics && (!m_diacriticSearchEpoch || m_diacriticSearchEpoch != epoch)) {
@@ -1344,7 +1374,8 @@ void LibreOfficeEngine::replaceAllLiteral(
   }
   send(Message::LiteralReplace,
        {{"all", true}, {"text", text}, {"replacement", replacement},
-        {"matchCase", matchCase}, {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics},
+        {"matchCase", matchCase}, {"wholeWords", wholeWords},
+        {"matchDiacritics", matchDiacritics}, {"regularExpression", regularExpression},
         {"selectionOnly", selectionOnly}, {"scopeCaret", scopeCaret},
         {"expectedText", expectedText},
         {"cursor", cursor}, {"anchor", anchor},
@@ -2281,6 +2312,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     const auto regularExpressionCapability = p.value("regularExpressionSearchSupported");
     const bool regularExpressionSearchSupported = regularExpressionCapability.typeId() == QMetaType::Bool &&
                                                   regularExpressionCapability.toBool();
+    const auto regularExpressionReplaceCapability = p.value("regularExpressionReplaceSupported");
+    const bool regularExpressionReplaceSupported =
+        regularExpressionReplaceCapability.typeId() == QMetaType::Bool &&
+        regularExpressionReplaceCapability.toBool();
     const bool scopedReplaceSupported =
         p.value("scopedReplaceSupported").typeId() == QMetaType::Bool &&
         p.value("scopedReplaceSupported").toBool();
@@ -2292,12 +2327,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
       m_diacriticSearchEpoch = diacriticSearchSupported ? epoch : 0;
       m_regularExpressionSearchEpoch = regularExpressionSearchSupported ? epoch : 0;
+      m_regularExpressionReplaceEpoch = regularExpressionReplaceSupported ? epoch : 0;
       m_scopedReplaceEpoch = scopedReplaceSupported ? epoch : 0;
       m_scopedFindAllEpoch = scopedFindAllSupported ? epoch : 0;
     }
     emit literalSearchCapabilities(epoch, wholeWordSearchSupported,
                                    scopedReplaceSupported, scopedFindAllSupported,
-                                   diacriticSearchSupported, regularExpressionSearchSupported);
+                                   diacriticSearchSupported, regularExpressionSearchSupported,
+                                   regularExpressionReplaceSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),

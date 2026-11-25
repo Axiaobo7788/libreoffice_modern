@@ -62,11 +62,13 @@ LmDialog {
     property bool pendingReplaceMatchCase: false
     property bool pendingReplaceWholeWords: false
     property bool pendingReplaceDiacritics: false
+    property bool pendingReplaceRegularExpression: false
     property string lastFindQuery: ""
     property string matchedText: ""
     property bool lastFindMatchCase: false
     property bool lastFindWholeWords: false
     property bool lastFindDiacritics: false
+    property bool lastFindRegularExpression: false
     property string resultText: ""
     property double selectionScopeGeneration: -1
     property rect selectionScopeCaret: Qt.rect(0, 0, 0, 0)
@@ -96,23 +98,25 @@ LmDialog {
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
                                          && !selectionOnly.checked
-                                         && !regularExpression.checked
+                                         && (!regularExpression.checked || documentSession.regularExpressionReplaceSupported)
                                          && documentSession.literalReplaceAvailable
                                          && lastFindQuery === findText.text
                                          && lastFindMatchCase === matchCase.checked
                                          && lastFindWholeWords === wholeWords.checked
                                          && lastFindDiacritics === diacritics.checked
+                                         && lastFindRegularExpression === regularExpression.checked
                                          && matchedText.length > 0
-                                         && replacementText.text !== matchedText
+                                         && (regularExpression.checked || replacementText.text !== matchedText)
     readonly property bool replaceAllReady: contextCurrent && !pendingFindTicket
                                             && !pendingReplaceMatchTicket
                                             && !pendingReplaceAll
-                                            && !regularExpression.checked
+                                            && (!regularExpression.checked || documentSession.regularExpressionReplaceSupported)
                                             && documentSession.literalReplaceAllAvailable
                                             && (!selectionOnly.checked || (scopeCurrent
                                                 && documentSession.literalScopedReplaceAvailable))
                                             && findText.text.length > 0
-                                            && (!matchCase.checked
+                                            && (regularExpression.checked
+                                                || !matchCase.checked
                                                 || replacementText.text !== findText.text)
 
     function prepare(query, caseSensitive, selected, epoch, accentsSensitive) {
@@ -125,6 +129,7 @@ LmDialog {
         pendingReplaceMatchCase = false
         pendingReplaceWholeWords = false
         pendingReplaceDiacritics = false
+        pendingReplaceRegularExpression = false
         selectionScopeGeneration = -1
         selectionScopeCaret = Qt.rect(0, 0, 0, 0)
         regularExpression.checked = false
@@ -139,6 +144,7 @@ LmDialog {
         lastFindMatchCase = caseSensitive
         lastFindWholeWords = false
         lastFindDiacritics = diacritics.checked
+        lastFindRegularExpression = false
         matchedText = selected
         resultText = ""
         open()
@@ -180,6 +186,7 @@ LmDialog {
             lastFindMatchCase = sensitive
             lastFindWholeWords = wordsOnly
             lastFindDiacritics = accentsSensitive
+            lastFindRegularExpression = regularExpression.checked
         } else if (regularExpression.checked || (all && selectionOnly.checked)) {
             resultText = documentSession.findError
         }
@@ -188,15 +195,24 @@ LmDialog {
     function replaceCurrent() {
         if (!replaceReady) return
         const ticket = documentSession.findMatchTicket
-        if (documentSession.replaceCurrentLiteral(
-                findText.text, replacementText.text, matchCase.checked,
-                requestEpoch, ticket, documentSession.textContextGeneration, wholeWords.checked, diacritics.checked)) {
+        const isRegex = regularExpression.checked
+        const accepted = isRegex
+            ? documentSession.replaceCurrentRegularExpression(
+                  findText.text, replacementText.text, matchCase.checked,
+                  requestEpoch, ticket, documentSession.textContextGeneration,
+                  diacritics.checked)
+            : documentSession.replaceCurrentLiteral(
+                  findText.text, replacementText.text, matchCase.checked,
+                  requestEpoch, ticket, documentSession.textContextGeneration,
+                  wholeWords.checked, diacritics.checked)
+        if (accepted) {
             pendingReplaceMatchTicket = ticket
             pendingReplaceQuery = findText.text
             pendingReplacementText = replacementText.text
             pendingReplaceMatchCase = matchCase.checked
             pendingReplaceWholeWords = wholeWords.checked
             pendingReplaceDiacritics = diacritics.checked
+            pendingReplaceRegularExpression = isRegex
             resultText = ""
         } else {
             resultText = documentSession.literalReplaceError
@@ -205,17 +221,26 @@ LmDialog {
 
     function replaceAll() {
         if (!replaceAllReady) return
-        if (documentSession.replaceAllLiteral(
-                findText.text, replacementText.text, matchCase.checked,
-                requestEpoch, selectionOnly.checked ? selectionScopeGeneration
-                                                    : documentSession.textContextGeneration,
-                wholeWords.checked, selectionOnly.checked, selectionScopeCaret, diacritics.checked)) {
+        const isRegex = regularExpression.checked
+        const accepted = isRegex
+            ? documentSession.replaceAllRegularExpression(
+                  findText.text, replacementText.text, matchCase.checked,
+                  requestEpoch, documentSession.textContextGeneration,
+                  diacritics.checked)
+            : documentSession.replaceAllLiteral(
+                  findText.text, replacementText.text, matchCase.checked,
+                  requestEpoch, selectionOnly.checked ? selectionScopeGeneration
+                                                      : documentSession.textContextGeneration,
+                  wholeWords.checked, selectionOnly.checked, selectionScopeCaret,
+                  diacritics.checked)
+        if (accepted) {
             pendingReplaceAll = true
             pendingReplaceQuery = findText.text
             pendingReplacementText = replacementText.text
             pendingReplaceMatchCase = matchCase.checked
             pendingReplaceWholeWords = wholeWords.checked
             pendingReplaceDiacritics = diacritics.checked
+            pendingReplaceRegularExpression = isRegex
             resultText = ""
         } else {
             resultText = documentSession.literalReplaceError
@@ -231,6 +256,7 @@ LmDialog {
         pendingReplaceMatchCase = false
         pendingReplaceWholeWords = false
         pendingReplaceDiacritics = false
+        pendingReplaceRegularExpression = false
         clearCompletedMatch()
     }
 
@@ -243,7 +269,8 @@ LmDialog {
             if (findText.text !== root.lastFindQuery
                     || matchCase.checked !== root.lastFindMatchCase
                     || wholeWords.checked !== root.lastFindWholeWords
-                    || diacritics.checked !== root.lastFindDiacritics) {
+                    || diacritics.checked !== root.lastFindDiacritics
+                    || regularExpression.checked !== root.lastFindRegularExpression) {
                 root.clearCompletedMatch()
                 return
             }
@@ -259,7 +286,8 @@ LmDialog {
             if (findText.text !== root.lastFindQuery
                     || matchCase.checked !== root.lastFindMatchCase
                     || wholeWords.checked !== root.lastFindWholeWords
-                    || diacritics.checked !== root.lastFindDiacritics) {
+                    || diacritics.checked !== root.lastFindDiacritics
+                    || regularExpression.checked !== root.lastFindRegularExpression) {
                 root.clearCompletedMatch()
                 return
             }
@@ -277,12 +305,14 @@ LmDialog {
                     || replacementText.text !== root.pendingReplacementText
                     || matchCase.checked !== root.pendingReplaceMatchCase
                     || wholeWords.checked !== root.pendingReplaceWholeWords
-                    || diacritics.checked !== root.pendingReplaceDiacritics) {
+                    || diacritics.checked !== root.pendingReplaceDiacritics
+                    || regularExpression.checked !== root.pendingReplaceRegularExpression) {
                 root.pendingReplaceQuery = ""
                 root.pendingReplacementText = ""
                 root.pendingReplaceMatchCase = false
                 root.pendingReplaceWholeWords = false
                 root.pendingReplaceDiacritics = false
+                root.pendingReplaceRegularExpression = false
                 root.clearCompletedMatch()
                 return
             }
@@ -291,11 +321,13 @@ LmDialog {
             root.pendingReplaceMatchCase = false
             root.pendingReplaceWholeWords = false
             root.pendingReplaceDiacritics = false
+            root.pendingReplaceRegularExpression = false
             root.matchedText = replaced && foundNext ? selected : ""
             root.lastFindQuery = replaced && foundNext ? findText.text : ""
             root.lastFindMatchCase = matchCase.checked
             root.lastFindWholeWords = wholeWords.checked
             root.lastFindDiacritics = diacritics.checked
+            root.lastFindRegularExpression = regularExpression.checked
             root.resultText = error || (foundNext
                 ? qsTr("Match replaced; next match selected")
                 : qsTr("Match replaced; no further match"))
@@ -308,12 +340,14 @@ LmDialog {
                     || replacementText.text !== root.pendingReplacementText
                     || matchCase.checked !== root.pendingReplaceMatchCase
                     || wholeWords.checked !== root.pendingReplaceWholeWords
-                    || diacritics.checked !== root.pendingReplaceDiacritics) {
+                    || diacritics.checked !== root.pendingReplaceDiacritics
+                    || regularExpression.checked !== root.pendingReplaceRegularExpression) {
                 root.pendingReplaceQuery = ""
                 root.pendingReplacementText = ""
                 root.pendingReplaceMatchCase = false
                 root.pendingReplaceWholeWords = false
                 root.pendingReplaceDiacritics = false
+                root.pendingReplaceRegularExpression = false
                 root.clearCompletedMatch()
                 return
             }
@@ -322,6 +356,7 @@ LmDialog {
             root.pendingReplaceMatchCase = false
             root.pendingReplaceWholeWords = false
             root.pendingReplaceDiacritics = false
+            root.pendingReplaceRegularExpression = false
             root.clearCompletedMatch()
             root.resultText = error || (replaced
                 ? qsTr("All matches replaced")
@@ -394,9 +429,7 @@ LmDialog {
                   (selectionOnly.checked && !root.pendingReplaceAll
                    ? (root.scopeCurrent ? qsTr("Actions are limited to the selected text.")
                                         : qsTr("Select text again and turn Current selection only off and on."))
-                   : regularExpression.checked
-                     ? qsTr("Replacement with regular expressions is unavailable.")
-                     : "")
+                   : "")
             color: documentSession.literalReplaceError ? LmTheme.error : LmTheme.text
             Accessible.name: text
         }

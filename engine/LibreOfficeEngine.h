@@ -178,13 +178,15 @@ public:
                              int anchor, const QString &expectedSelection,
                              quint64 epoch, quint64 intent,
                              quint64 matchTicket, bool wholeWords = false,
-                             bool matchDiacritics = false);
+                             bool matchDiacritics = false,
+                             bool regularExpression = false);
   void replaceAllLiteral(const QString &text, const QString &replacement,
                          bool matchCase, const QString &expectedText,
                          int cursor, int anchor, quint64 contextGeneration,
                          quint64 epoch, quint64 intent, bool wholeWords = false,
                          bool selectionOnly = false, QRectF scopeCaret = {},
-                         bool matchDiacritics = false);
+                         bool matchDiacritics = false,
+                         bool regularExpression = false);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
                    quint64 epoch, quint64 intent, bool heading = false,
                    bool dontSplit = false);
@@ -323,7 +325,8 @@ signals:
               bool dictionaryAvailable);
   void literalSearchCapabilities(quint64 epoch, bool wholeWords,
                                  bool scopedReplace, bool scopedFindAll,
-                                 bool matchDiacritics, bool regularExpression);
+                                 bool matchDiacritics, bool regularExpression,
+                                 bool regularExpressionReplace);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -597,6 +600,7 @@ private:
   quint64 m_wholeWordSearchEpoch = 0;
   quint64 m_diacriticSearchEpoch = 0;
   quint64 m_regularExpressionSearchEpoch = 0;
+  quint64 m_regularExpressionReplaceEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;

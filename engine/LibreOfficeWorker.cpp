@@ -1167,7 +1167,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       // match through its ordinary text-selection callback, not through
       // SEARCH_RESULT_SELECTION. Bind the page geometry to the bounded native
       // selection while this is the only outstanding replacement operation.
-      const auto rectangle = pageRectangle(bytes);
+      const auto rectangle = literalTextSelectionBounds(bytes);
       if (!rectangle.isEmpty()) {
         char *mime = nullptr;
         char *selected = search->m_document->pClass->getTextSelection(
@@ -1180,9 +1180,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             : QString();
         free(selected);
         free(mime);
-        const bool matches = literalSelectionMatches(
-            value, search->m_literalReplaceText, search->m_literalReplaceMatchCase,
-            search->m_literalReplaceMatchDiacritics);
+        const bool matches = search->m_literalReplaceRegularExpression
+            ? (!value.isEmpty() && value.size() <= 8192)
+            : literalSelectionMatches(
+                value, search->m_literalReplaceText,
+                search->m_literalReplaceMatchCase,
+                search->m_literalReplaceMatchDiacritics);
         if (!matches)
           search->finishLiteralReplace(
               "Unexpected replacement continuation selection");
@@ -4485,6 +4488,7 @@ void LibreOfficeWorker::close() {
       m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = false;
   m_literalReplaceMatchDiacritics = false;
+  m_literalReplaceRegularExpression = false;
   m_literalReplaceBlocked = m_literalReplaceAll =
       m_literalReplaceFinishQueued = false;
   m_tableSelectionDeadline->stop();
@@ -9139,18 +9143,23 @@ void LibreOfficeWorker::replaceCurrentLiteral(
     const QString &text, const QString &replacement, bool backward,
     bool matchCase, const QString &expectedText, int cursor, int anchor,
     const QString &expectedSelection, quint64 epoch, quint64 intent,
-    quint64 matchTicket, bool wholeWords, bool matchDiacritics) {
+    quint64 matchTicket, bool wholeWords, bool matchDiacritics,
+    bool regularExpression) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent,
                        "Literal replacement rejected before mutation");
     emit literalReplaceResult(epoch, intent, matchTicket, false, false, {}, {},
                               reason);
   };
+  const bool selectionValid = regularExpression
+      ? (!expectedSelection.isEmpty() && expectedSelection.size() <= 8192)
+      : literalSelectionMatches(expectedSelection, text, matchCase, matchDiacritics);
   if (!intent || !matchTicket || !validLiteralSearch(text) ||
       !validLiteralReplacement(replacement) ||
-      !literalSelectionMatches(expectedSelection, text, matchCase, matchDiacritics) ||
-      replacement == expectedSelection || m_literalReplaceIntent ||
-      m_literalReplaceBlocked || m_searchTicket || m_pageTicket) {
+      (regularExpression && wholeWords) || !selectionValid ||
+      (!regularExpression && replacement == expectedSelection) ||
+      m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
+      m_pageTicket) {
     reject("Literal replacement is unavailable for this request");
     return;
   }
@@ -9164,7 +9173,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
   const int redoBefore = historyCount(true);
   const auto arguments =
       literalReplaceArguments(text, replacement, backward, matchCase, wholeWords,
-                              matchDiacritics);
+                              matchDiacritics, regularExpression);
   if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
     reject("Literal replacement could not establish native history state");
     return;
@@ -9182,6 +9191,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
   m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = matchCase;
   m_literalReplaceMatchDiacritics = matchDiacritics;
+  m_literalReplaceRegularExpression = regularExpression;
   m_literalReplaceAll = m_literalReplaceFinishQueued = false;
   m_literalReplaceDeadline->start(10000);
   invalidateGraphicContext();
@@ -9193,7 +9203,8 @@ void LibreOfficeWorker::replaceAllLiteral(
     const QString &text, const QString &replacement, bool matchCase,
     const QString &expectedText, int cursor, int anchor,
     quint64 contextGeneration, quint64 epoch, quint64 intent, bool wholeWords,
-    bool selectionOnly, QRectF scopeCaret, bool matchDiacritics) {
+    bool selectionOnly, QRectF scopeCaret, bool matchDiacritics,
+    bool regularExpression) {
   const auto reject = [&](const QString &reason) {
     emit editUnchanged(epoch, intent,
                        "Literal Replace All rejected before mutation");
@@ -9201,8 +9212,10 @@ void LibreOfficeWorker::replaceAllLiteral(
   };
   if (!intent || !contextGeneration || !validLiteralSearch(text) ||
       !validLiteralReplacement(replacement) ||
-      (matchCase && replacement == text) || m_literalReplaceIntent ||
-      m_literalReplaceBlocked || m_searchTicket || m_pageTicket) {
+      (regularExpression && (wholeWords || selectionOnly)) ||
+      (!regularExpression && matchCase && replacement == text) ||
+      m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
+      m_pageTicket) {
     reject("Replace All is unavailable for this request");
     return;
   }
@@ -9228,7 +9241,8 @@ void LibreOfficeWorker::replaceAllLiteral(
   const int redoBefore = historyCount(true);
   const auto arguments =
       literalReplaceAllArguments(text, replacement, matchCase, wholeWords,
-                                 selectionOnly, matchDiacritics);
+                                 selectionOnly, matchDiacritics,
+                                 regularExpression);
   if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
     reject("Replace All could not establish native history state");
     return;
@@ -9246,6 +9260,7 @@ void LibreOfficeWorker::replaceAllLiteral(
   m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = matchCase;
   m_literalReplaceMatchDiacritics = matchDiacritics;
+  m_literalReplaceRegularExpression = regularExpression;
   m_literalReplaceAll = true;
   m_literalReplaceFinishQueued = false;
   m_literalReplaceDeadline->start(30000);
@@ -9287,10 +9302,13 @@ void LibreOfficeWorker::finishLiteralReplace(const QString &failure) {
         m_literalReplaceNotFound = false;
     m_literalReplaceMatchCase = false;
     m_literalReplaceMatchDiacritics = false;
+    m_literalReplaceRegularExpression = false;
     m_literalReplaceAll = m_literalReplaceFinishQueued = false;
     if (!error.isEmpty() &&
         (error.contains("timed out") || error.contains("did not confirm")))
       m_literalReplaceBlocked = true;
+    if (error.isEmpty() && !m_contextNeedsParagraph)
+      refreshTextContext();
     emit literalReplaceResult(epoch, intent, 0, replaced, false, {}, {},
                               error);
     return;
@@ -9344,9 +9362,12 @@ void LibreOfficeWorker::finishLiteralReplace(const QString &failure) {
       m_literalReplaceNotFound = false;
   m_literalReplaceMatchCase = false;
   m_literalReplaceMatchDiacritics = false;
+  m_literalReplaceRegularExpression = false;
   m_literalReplaceAll = m_literalReplaceFinishQueued = false;
   if (!error.isEmpty() && error.contains("timed out"))
     m_literalReplaceBlocked = true;
+  if (error.isEmpty() && !m_contextNeedsParagraph)
+    refreshTextContext();
   emit literalReplaceResult(epoch, intent, matchTicket, replaced,
                             replaced && foundNext,
                             replaced && foundNext ? selected : QString(),
