@@ -10563,6 +10563,10 @@ private slots:
                              .dir().filePath("search validation.odt");
     QVERIFY(QFile::copy(fixture, source));
     auto cleanup = qScopeGuard([&] {
+      if (!desktop) {
+        if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+          dialog->setProperty("desktopPosition", QPointF(-1, -1));
+      }
       session->close(true);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
@@ -10821,10 +10825,14 @@ private slots:
     const auto cleanup = qScopeGuard([&] {
       if (QTest::currentTestFailed())
         capture("classic-regular-expression-failure");
+      if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+        dialog->setProperty("desktopPosition", QPointF(-1, -1));
       session->close(true);
       configure(0, 0, false, false, "en");
       window->resize(1440, 900);
     });
+    if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+      dialog->setProperty("desktopPosition", QPointF(-1, -1));
     session->open(QUrl::fromLocalFile(path));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QCOMPARE(session->readOnly(), readonly);
@@ -10847,7 +10855,10 @@ private slots:
     QTRY_COMPARE(findText->property("text").toString(), QString("Alpha[0-9]+"));
     pressRenderedButton(caseSensitive);
     pressRenderedButton(other);
-    QTRY_VERIFY(regexp->isVisible() && regexp->isEnabled());
+    QTRY_VERIFY(regexp->isVisible() && regexp->isEnabled() &&
+                regexp->mapToScene(QPointF(regexp->width() / 2,
+                                           regexp->height() / 2)).y() <
+                    window->height());
     auto *accessible = QAccessible::queryAccessibleInterface(regexp);
     QVERIFY(accessible);
     QCOMPARE(accessible->text(QAccessible::Name),

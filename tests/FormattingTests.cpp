@@ -932,7 +932,11 @@ private slots:
       bool regularExpression = true;
     };
     const QList<Search> searches{
-        {pattern, "Alpha12"}, {pattern, "Alpha34"}, {pattern, "Alpha12", true},
+        {pattern, "Alpha12"},
+        {pattern, "Alpha34"},
+        {pattern, "Alpha12"},
+        {pattern, "Alpha34", true},
+        {pattern, "Alpha12", true},
         {"Missing[0-9]+", {}}, {"[", {}}, {"^", {}}, {pattern, {}, false, false}};
     QList<QRectF> geometry;
     quint64 lastTicket = 0;
@@ -961,7 +965,9 @@ private slots:
       QVERIFY(!session->dirtyStateUnknown());
     }
     QVERIFY(geometry[0] != geometry[1]);
-    QCOMPARE(geometry[0], geometry[2]);
+    QCOMPARE(geometry[2], geometry[0]);
+    QCOMPARE(geometry[3], geometry[1]);
+    QCOMPARE(geometry[4], geometry[0]);
     QVERIFY(!session->findAllRegularExpression(pattern, true, epoch + 1));
     QSignalSpy allFound(session.get(), &lm::DocumentSession::findAllFinished);
     struct SearchAll {
@@ -992,6 +998,139 @@ private slots:
       QVERIFY(!session->dirtyStateUnknown());
     }
     QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), original);
+    source.close();
+
+    // Verify ^$ empty-paragraph regex Find, Find All, wrap, and subsequent
+    // search recovery without modifying the shared fixture.
+    const QString emptyPath =
+        work.path() + "/regular-expression-empty-para-" +
+        (readonly ? QStringLiteral("readonly") : QStringLiteral("writable")) +
+        ".odt";
+    QFile::remove(emptyPath);
+    QProcess emptyFixture;
+    emptyFixture.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral("-c"),
+         QStringLiteral(
+             "import sys, zipfile\n"
+             "src, dst = sys.argv[1], sys.argv[2]\n"
+             "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+             "new = ('<text:p text:style-name=\"Uniform\">First Alpha12 line</text:p>'"
+             "'<text:p text:style-name=\"Uniform\"/>'"
+             "'<text:p text:style-name=\"Uniform\">Middle line</text:p>'"
+             "'<text:p text:style-name=\"Uniform\"/>'"
+             "'<text:p text:style-name=\"Uniform\">Second Alpha34 line</text:p>')\n"
+             "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+             "  for item in zin.infolist():\n"
+             "    data = zin.read(item.filename)\n"
+             "    if item.filename == 'content.xml':\n"
+             "      text = data.decode('utf-8')\n"
+             "      assert old in text\n"
+             "      data = text.replace(old, new, 1).encode('utf-8')\n"
+             "    zout.writestr(item, data)\n"),
+         owned, emptyPath});
+    QVERIFY(emptyFixture.waitForFinished(10000));
+    QVERIFY2(emptyFixture.exitStatus() == QProcess::NormalExit &&
+                 emptyFixture.exitCode() == 0,
+             emptyFixture.readAllStandardError().constData());
+    QFile emptySource(emptyPath);
+    QVERIFY(emptySource.open(QIODevice::ReadOnly));
+    const auto emptyOriginal = emptySource.readAll();
+    emptySource.close();
+    QVERIFY(!emptyOriginal.isEmpty());
+    session->open(QUrl::fromLocalFile(emptyPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->ready() && session->documentEpoch() > epoch, 20000);
+    barrier();
+    QCOMPARE(session->readOnly(), readonly);
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->findAvailable());
+    const auto emptyEpoch = session->documentEpoch();
+    const auto findEmptyStep = [&](const QString &query, bool backward,
+                                   QList<QVariant> &result) {
+      QTRY_VERIFY(session->findAvailable());
+      const auto before = finished.size();
+      QVERIFY(session->findRegularExpression(query, backward, true, emptyEpoch));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), before + 1, 10000);
+      result = finished.last();
+      QCOMPARE(result[0].toULongLong(), emptyEpoch);
+      const auto ticket = result[1].toULongLong();
+      QVERIFY(ticket > lastTicket);
+      lastTicket = ticket;
+      QVERIFY2(result[5].toString().isEmpty(), qPrintable(result[5].toString()));
+      QVERIFY(result[2].toBool());
+      QCOMPARE(session->findMatchTicket(), quint64(0));
+      QVERIFY(!session->literalReplaceAvailable() && !session->dirty());
+      QVERIFY(!session->dirtyStateUnknown());
+      QVERIFY(!commands->get("edit.undo")->enabled &&
+              !commands->get("edit.redo")->enabled);
+    };
+    QList<QVariant> emptyStep1;
+    findEmptyStep("^$", false, emptyStep1);
+    if (QTest::currentTestFailed()) return;
+    const auto rect1 = emptyStep1[4].toRectF();
+    QVERIFY(!rect1.isEmpty());
+    QCOMPARE(emptyStep1[3].toString(), QString("\n"));
+    QList<QVariant> emptyStep2;
+    findEmptyStep("^$", false, emptyStep2);
+    if (QTest::currentTestFailed()) return;
+    const auto rect2 = emptyStep2[4].toRectF();
+    QVERIFY(!rect2.isEmpty() && rect2 != rect1);
+    QCOMPARE(emptyStep2[3].toString(), QString("\n"));
+    QList<QVariant> emptyStep3;
+    findEmptyStep("^$", true, emptyStep3);
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(emptyStep3[4].toRectF(), rect1);
+    QCOMPARE(emptyStep3[3].toString(), QString("\n"));
+    QList<QVariant> emptyStep4;
+    findEmptyStep("^$", true, emptyStep4);
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(emptyStep4[4].toRectF(), rect2);
+    QCOMPARE(emptyStep4[3].toString(), QString("\n"));
+
+    QTRY_VERIFY(session->findAvailable());
+    QList<QVariant> postFindStep;
+    findEmptyStep(pattern, false, postFindStep);
+    if (QTest::currentTestFailed()) return;
+    QVERIFY(!postFindStep[4].toRectF().isEmpty());
+    QVERIFY(postFindStep[3].toString() == QString("Alpha12") ||
+            postFindStep[3].toString() == QString("Alpha34"));
+
+    const auto findAllEmptyStep = [&](const QString &query, int expectedCount,
+                                      QRectF &allBounds) {
+      QTRY_VERIFY(session->findAvailable());
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(query, true, emptyEpoch));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      const auto result = allFound.last();
+      QCOMPARE(result[0].toULongLong(), emptyEpoch);
+      const auto ticket = result[1].toULongLong();
+      QVERIFY(ticket > lastTicket);
+      lastTicket = ticket;
+      QCOMPARE(result[2].toInt(), expectedCount);
+      QVERIFY2(result[4].toString().isEmpty(), qPrintable(result[4].toString()));
+      allBounds = result[3].toRectF();
+      QVERIFY(!allBounds.isEmpty());
+      QCOMPARE(session->findMatchTicket(), quint64(0));
+      QVERIFY(!session->literalReplaceAvailable() && !session->dirty());
+      QVERIFY(!session->dirtyStateUnknown());
+      QVERIFY(!commands->get("edit.undo")->enabled &&
+              !commands->get("edit.redo")->enabled);
+    };
+    QRectF emptyAllBounds;
+    findAllEmptyStep("^$", 2, emptyAllBounds);
+    if (QTest::currentTestFailed()) return;
+    QVERIFY(emptyAllBounds.contains(rect1) && emptyAllBounds.contains(rect2));
+    QRectF postAllBounds;
+    findAllEmptyStep(pattern, 2, postAllBounds);
+    if (QTest::currentTestFailed()) return;
+
+    session->close(true);
+    QVERIFY(emptySource.open(QIODevice::ReadOnly));
+    QCOMPARE(emptySource.readAll(), emptyOriginal);
+    emptySource.close();
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), original);
   }

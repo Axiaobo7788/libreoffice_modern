@@ -168,32 +168,57 @@ inline QByteArray literalReplaceAllArguments(const QString &text,
   return literalReplacementArguments(text, replacement, false, matchCase, 3,
                                      wholeWords, selectionOnly, matchDiacritics);
 }
+inline QRectF literalSelectionEntryBounds(const QJsonObject &entry,
+                                          int &totalRectangles,
+                                          int maxTotalRectangles) {
+  if (entry.value("part") != QJsonValue("0") ||
+      !entry.value("rectangles").isString())
+    return {};
+  const auto rectangles =
+      entry.value("rectangles").toString().split(';', Qt::KeepEmptyParts);
+  if (rectangles.isEmpty() ||
+      totalRectangles + rectangles.size() > maxTotalRectangles)
+    return {};
+  totalRectangles += rectangles.size();
+  QRectF entryBounds;
+  for (const auto &rectangle : rectangles) {
+    const auto fields = rectangle.split(',', Qt::KeepEmptyParts);
+    if (fields.size() != 4) return {};
+    qint64 values[4];
+    for (int i = 0; i < 4; ++i) {
+      bool ok = false;
+      values[i] = fields[i].trimmed().toLongLong(&ok);
+      if (!ok || values[i] < 0 ||
+          values[i] > std::numeric_limits<int>::max())
+        return {};
+    }
+    if (values[0] + values[2] > std::numeric_limits<int>::max() ||
+        values[1] + values[3] > std::numeric_limits<int>::max())
+      return {};
+    // Writer 25.8.3.2 emits a zero-height sub-rectangle alongside positive-area
+    // rectangles for empty-paragraph regex matches such as ^$ and $.
+    if (values[2] == 0 || values[3] == 0)
+      continue;
+    const QRectF item(values[0], values[1], values[2], values[3]);
+    entryBounds = entryBounds.isEmpty() ? item : entryBounds.united(item);
+  }
+  return entryBounds;
+}
 inline QRectF literalSearchRectangle(const QByteArray &payload, const QString &text) {
   if (payload.size() > 65536) return {};
-  const auto result = QJsonDocument::fromJson(payload).object();
+  QJsonParseError parseError;
+  const auto document = QJsonDocument::fromJson(payload, &parseError);
+  if (parseError.error != QJsonParseError::NoError || !document.isObject())
+    return {};
+  const auto result = document.object();
   // Actual 25.8 Writer callbacks use string "false" and string part "0".
   const auto all = result.value("highlightAll");
   if (result.value("searchString") != text ||
       !(all == QJsonValue("false") || all == QJsonValue(false))) return {};
   const auto entries = result.value("searchResultSelection").toArray();
-  if (entries.size() != 1) return {};
-  const auto entry = entries[0].toObject();
-  if (entry.value("part") != QJsonValue("0")) return {};
-  const auto rectangles = entry.value("rectangles").toString().split(';');
-  if (rectangles.isEmpty() || rectangles.size() > 256) return {};
-  QRectF bounds;
-  for (const auto &rectangle : rectangles) {
-    const auto fields = rectangle.split(',');
-    if (fields.size() != 4) return {};
-    int values[4];
-    for (int i = 0; i < 4; ++i) {
-      bool ok = false; values[i] = fields[i].trimmed().toInt(&ok);
-      if (!ok || values[i] < 0 || (i >= 2 && values[i] == 0)) return {};
-    }
-    const QRectF item(values[0], values[1], values[2], values[3]);
-    bounds = bounds.isEmpty() ? item : bounds.united(item);
-  }
-  return bounds;
+  if (entries.size() != 1 || !entries[0].isObject()) return {};
+  int totalRectangles = 0;
+  return literalSelectionEntryBounds(entries[0].toObject(), totalRectangles, 256);
 }
 inline LiteralFindAllSelection literalFindAllSelection(
     const QByteArray &payload, const QString &text) {
@@ -214,32 +239,10 @@ inline LiteralFindAllSelection literalFindAllSelection(
   int totalRectangles = 0;
   for (const auto &entryValue : entries) {
     if (!entryValue.isObject()) return {};
-    const auto entry = entryValue.toObject();
-    if (entry.value("part") != QJsonValue("0") ||
-        !entry.value("rectangles").isString())
-      return {};
-    const auto rectangles =
-        entry.value("rectangles").toString().split(';', Qt::KeepEmptyParts);
-    if (rectangles.isEmpty() || totalRectangles + rectangles.size() > 1024)
-      return {};
-    totalRectangles += rectangles.size();
-    for (const auto &rectangle : rectangles) {
-      const auto fields = rectangle.split(',', Qt::KeepEmptyParts);
-      if (fields.size() != 4) return {};
-      qint64 values[4];
-      for (int i = 0; i < 4; ++i) {
-        bool ok = false;
-        values[i] = fields[i].trimmed().toLongLong(&ok);
-        if (!ok || values[i] < 0 || (i >= 2 && values[i] == 0) ||
-            values[i] > std::numeric_limits<int>::max())
-          return {};
-      }
-      if (values[0] + values[2] > std::numeric_limits<int>::max() ||
-          values[1] + values[3] > std::numeric_limits<int>::max())
-        return {};
-      const QRectF item(values[0], values[1], values[2], values[3]);
-      bounds = bounds.isEmpty() ? item : bounds.united(item);
-    }
+    const auto entryBounds = literalSelectionEntryBounds(
+        entryValue.toObject(), totalRectangles, 1024);
+    if (entryBounds.isEmpty()) return {};
+    bounds = bounds.isEmpty() ? entryBounds : bounds.united(entryBounds);
   }
   parsed.count = entries.size();
   parsed.bounds = bounds;

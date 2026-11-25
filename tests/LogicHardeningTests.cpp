@@ -1407,20 +1407,54 @@ private slots:
                 .isEmpty());
     const QByteArray payload = R"({"searchString":"alpha","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"1418, 1418, 586, 280;1418,1698,200,280"}]})";
     QCOMPARE(lm::literalSearchRectangle(payload,"alpha"),QRectF(1418,1418,586,560));
+    QCOMPARE(lm::literalSearchRectangle(
+                 R"({"searchString":"^$","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"1417, 1971, 1, 274; 1418, 1694, 9972, 275; 1417, 1970, 9973, 0"}]})",
+                 "^$"),
+             QRectF(1417, 1694, 9973, 551));
+    QCOMPARE(lm::literalSearchRectangle(
+                 R"({"searchString":"^$","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"90000,90000,50,0; 1417,1694,0,275; 1418,1694,9972,275"}]})",
+                 "^$"),
+             QRectF(1418, 1694, 9972, 275));
+    QCOMPARE(lm::literalSearchRectangle(
+                 R"({"searchString":"^$","highlightAll":"false","searchResultSelection":[{"part":"0","rectangles":"1418, 1418, 586, 280; 1418, 1698, 0, 280"}]})",
+                 "^$"),
+             QRectF(1418, 1418, 586, 280));
     for (const auto &bad : QList<QByteArray>{"{}",QByteArray(payload).replace("alpha","different"),
         QByteArray(payload).replace("\"false\"","\"true\""),QByteArray(payload).replace("\"0\"","\"1\""),
-        QByteArray(payload).replace("586","-1"),QByteArray(payload).replace("586","9999999999999"),QByteArray(65537,'x')})
+        QByteArray(payload).replace("586","-1"),QByteArray(payload).replace("586","9999999999999"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1417, 1970, 9973, 0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1417, 1970, 0, 275"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1417, 1970, 9973, 0; 1418, 1694, 0, 275; 0, 0, 0, 0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;-1,1970,50,0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;1417,-1,50,0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;1417,1970,-1,0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;1417,1970,0,-1"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;2147483647,1970,1,0"),
+        QByteArray(payload).replace("1418, 1418, 586, 280;1418,1698,200,280", "1418,1694,100,275;9999999999999,1970,0,0"),
+        QByteArray(65537,'x')})
       QVERIFY(lm::literalSearchRectangle(bad,"alpha").isEmpty());
     const QByteArray allPayload = R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280"},{"part":"0","rectangles":"2064,1418,520,280;2064,1698,100,200"},{"part":"0","rectangles":"3680,1418,586,280"}]})";
     const auto all = lm::literalFindAllSelection(allPayload, "alpha");
     QVERIFY(all.valid); QCOMPARE(all.count, 3);
     QCOMPARE(all.bounds, QRectF(1418, 1418, 2848, 480));
+    const auto mixedAll = lm::literalFindAllSelection(
+        R"({"searchString":"^$","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1417, 1971, 1, 274; 1418, 1694, 9972, 275; 1417, 1970, 9973, 0"},{"part":"0","rectangles":"90000, 90000, 50, 0; 1417, 2800, 0, 275; 1418, 2800, 9972, 275"}]})",
+        "^$");
+    QVERIFY(mixedAll.valid); QCOMPARE(mixedAll.count, 2);
+    QCOMPARE(mixedAll.bounds, QRectF(1417, 1694, 9973, 1381));
     for (const auto &bad : QList<QByteArray>{
              "{}", QByteArray(allPayload).replace("alpha", "different"),
              QByteArray(allPayload).replace("\"true\"", "\"false\""),
              QByteArray(allPayload).replace("\"0\"", "\"1\""),
              QByteArray(allPayload).replace("586", "-1"),
              QByteArray(allPayload).replace("586", "2147483647"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1417,1970,9973,0"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1417,1970,0,275"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280"},{"part":"0","rectangles":"1417,1970,9973,0"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280;1417,1970,-1,0"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280;1417,1970,0,-1"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280;-1,1970,50,0"}]})"),
+             QByteArray(R"({"searchString":"alpha","highlightAll":"true","searchResultSelection":[{"part":"0","rectangles":"1418,1418,586,280;2147483647,1970,1,0"}]})"),
              QByteArray(65537, 'x')}) {
       const auto parsed = lm::literalFindAllSelection(bad, "alpha");
       QVERIFY(!parsed.valid); QCOMPARE(parsed.count, 0);
