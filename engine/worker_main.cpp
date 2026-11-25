@@ -81,7 +81,8 @@ int main(int argc, char **argv) {
                              {"regularExpressionSearchSupported", true},
                              {"regularExpressionReplaceSupported", true},
                              {"scopedReplaceSupported", true},
-                             {"scopedFindAllSupported", true}});
+                             {"scopedFindAllSupported", true},
+                             {"scopedRegularExpressionSupported", true}});
                      });
     QObject::connect(worker, &lm::LibreOfficeWorker::failed, &app,
                      [&](quint64 e, QString error) {
@@ -1101,8 +1102,7 @@ int main(int argc, char **argv) {
                     (selectionOnly.isValid() &&
                      (selectionOnly.typeId() != QMetaType::Bool ||
                       (selectionOnly.toBool() && !replaceAll))) ||
-                    (regularExpression.toBool() &&
-                     (wholeWords.toBool() || selectionOnly.toBool()))) {
+                    (regularExpression.toBool() && wholeWords.toBool())) {
                   const auto intent = data.value("intent").toULongLong();
                   const auto matchTicket = data.value("matchTicket").toULongLong();
                   const auto error = QStringLiteral("Literal replacement rejected before mutation");

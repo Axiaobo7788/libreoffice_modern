@@ -1352,8 +1352,19 @@ private slots:
     QCOMPARE(searchItem("AlgorithmType2"), (QJsonObject{{"type", "short"}, {"value", 2}}));
     QVERIFY(lm::literalFindAllArguments("Alpha[0-9]+", true, true,
                                         false, false, true).isEmpty());
-    QVERIFY(lm::literalFindAllArguments("Alpha[0-9]+", true, false,
-                                        true, false, true).isEmpty());
+    QVERIFY(lm::literalSearchArgumentsForCommand("Alpha[0-9]+", false, true, 0,
+                                                 false, true, false, true).isEmpty());
+    const auto scopedRegexFindAll = QJsonDocument::fromJson(
+        lm::literalFindAllArguments("Alpha[0-9]+", true, false, true, false, true)).object();
+    QVERIFY(!scopedRegexFindAll.isEmpty());
+    QCOMPARE(scopedRegexFindAll.value("SearchItem.Command").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(scopedRegexFindAll.value("SearchItem.AlgorithmType").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(scopedRegexFindAll.value("SearchItem.AlgorithmType2").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 2}}));
+    QCOMPARE(scopedRegexFindAll.value("SearchItem.SearchFlags").toObject(),
+             (QJsonObject{{"type", "long"}, {"value", 0x1800}}));
     for (const auto &arguments : {
              lm::literalSearchArguments("cat", false, false, true),
              lm::literalFindAllArguments("cat", false, true),
@@ -1427,10 +1438,32 @@ private slots:
              (QJsonObject{{"type", "string"}, {"value", ""}}));
     QVERIFY(lm::literalReplaceArguments("Alpha[0-9]+", "$0", false, true, true,
                                         false, true).isEmpty());
+    QVERIFY(lm::literalReplacementArguments("Alpha[0-9]+", "$0", false, true, 2,
+                                            false, true, false, true).isEmpty());
     QVERIFY(lm::literalReplaceAllArguments("Alpha[0-9]+", "$0", true, true,
                                            false, false, true).isEmpty());
-    QVERIFY(lm::literalReplaceAllArguments("Alpha[0-9]+", "$0", true, false,
+    QVERIFY(lm::literalReplaceAllArguments("Alpha[0-9]+", "$0", true, true,
                                            true, false, true).isEmpty());
+    const auto scopedRegexReplaceAll = QJsonDocument::fromJson(
+        lm::literalReplaceAllArguments("(Alpha)([0-9]+)", "$2-$1", true, false,
+                                       true, false, true)).object();
+    QCOMPARE(scopedRegexReplaceAll.value("SearchItem.Command").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 3}}));
+    QCOMPARE(scopedRegexReplaceAll.value("SearchItem.AlgorithmType").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 1}}));
+    QCOMPARE(scopedRegexReplaceAll.value("SearchItem.AlgorithmType2").toObject(),
+             (QJsonObject{{"type", "short"}, {"value", 2}}));
+    QCOMPARE(scopedRegexReplaceAll.value("SearchItem.SearchFlags").toObject(),
+             (QJsonObject{{"type", "long"}, {"value", 0x1800}}));
+    QCOMPARE(scopedRegexReplaceAll.value("SearchItem.ReplaceString").toObject(),
+             (QJsonObject{{"type", "string"}, {"value", "$2-$1"}}));
+    const auto scopedRegexEmptyAll = QJsonDocument::fromJson(
+        lm::literalReplaceAllArguments("(Alpha)([0-9]+)", "", true, false,
+                                       true, false, true)).object();
+    QCOMPARE(scopedRegexEmptyAll.value("SearchItem.SearchFlags").toObject(),
+             (QJsonObject{{"type", "long"}, {"value", 0x1800}}));
+    QCOMPARE(scopedRegexEmptyAll.value("SearchItem.ReplaceString").toObject(),
+             (QJsonObject{{"type", "string"}, {"value", ""}}));
     QVERIFY(lm::literalReplaceArguments({}, "replacement", false, false)
                 .isEmpty());
     QVERIFY(lm::literalReplaceArguments("query", QString(1025, 'x'),
@@ -1562,9 +1595,9 @@ private slots:
     barrier();
     const auto epoch = session->documentEpoch();
     QVERIFY(session->diacriticSearchSupported());
-    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, false, true, true);
+    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, false, true, true, true);
     QTRY_VERIFY(!session->diacriticSearchSupported());
-    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true, true);
+    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true, true, true);
     QVERIFY(!session->findLiteral("alpha", false, false, epoch, false, true));
     QVERIFY(!session->findAllLiteral("alpha", false, epoch, false, false, 0, {}, true));
     QVERIFY(!session->replaceAllLiteral("alpha", "tea", false, epoch,
@@ -1583,12 +1616,14 @@ private slots:
     const auto epoch = session->documentEpoch();
     QVERIFY(session->regularExpressionSearchSupported());
     QVERIFY(session->regularExpressionReplaceSupported());
+    QVERIFY(session->scopedRegularExpressionSupported());
     // A mixed installation's older helper sends no regex capability. Its
     // literal search path must remain usable and never misinterpret a pattern.
-    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, true, false, false);
+    emit session->m_engine->literalSearchCapabilities(epoch, true, true, true, true, false, false, false);
     QTRY_VERIFY(!session->regularExpressionSearchSupported() &&
-                !session->regularExpressionReplaceSupported());
-    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true, true);
+                !session->regularExpressionReplaceSupported() &&
+                !session->scopedRegularExpressionSupported());
+    emit session->m_engine->literalSearchCapabilities(epoch - 1, true, true, true, true, true, true, true);
     QVERIFY(!session->findRegularExpression("alpha", false, false, epoch));
     QVERIFY(!session->findAllRegularExpression("alpha", false, epoch));
     QVERIFY(!session->replaceCurrentRegularExpression(
@@ -1606,9 +1641,10 @@ private slots:
     // A mixed helper from the earlier Find-only milestone reports regex Find
     // without regex Replace. Keep regex Find working while rejecting Replace.
     emit session->m_engine->literalSearchCapabilities(
-        epoch, true, true, true, true, true, false);
+        epoch, true, true, true, true, true, false, false);
     QTRY_VERIFY(session->regularExpressionSearchSupported() &&
-                !session->regularExpressionReplaceSupported());
+                !session->regularExpressionReplaceSupported() &&
+                !session->scopedRegularExpressionSupported());
     QVERIFY(session->findRegularExpression("alpha", false, false, epoch));
     QTRY_COMPARE_WITH_TIMEOUT(result.size(), 2, 10000);
     QCOMPARE(result.last()[3].toString(), QString("alpha"));
@@ -1622,6 +1658,53 @@ private slots:
         "alpha", "BETA", false, epoch, session->findMatchTicket(),
         session->textContextGeneration()));
     QVERIFY(!session->literalReplacePending() && !session->dirty());
+
+    // A mixed helper from the unscoped regex Replace milestone reports all
+    // existing regex/scoped flags except scopedRegularExpressionSupported.
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, true);
+    QTRY_VERIFY(session->scopedRegularExpressionSupported());
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x1000);
+    barrier();
+    QTRY_VERIFY(session->literalScopedFindAllAvailable() &&
+                session->literalScopedReplaceAvailable());
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, false);
+    QTRY_VERIFY(!session->scopedRegularExpressionSupported());
+    QVERIFY(session->regularExpressionSearchSupported() &&
+            session->regularExpressionReplaceSupported() &&
+            session->literalScopedFindAllAvailable() &&
+            session->literalScopedReplaceAvailable());
+    emit session->m_engine->literalSearchCapabilities(
+        epoch - 1, true, true, true, true, true, true, true);
+    QVERIFY(!session->scopedRegularExpressionSupported());
+    const auto scopeGen = session->textContextGeneration();
+    const auto scopeCaret = session->caret();
+    QVERIFY(!session->findAllRegularExpression(
+        "alpha", false, epoch, false, true, scopeGen, scopeCaret));
+    QVERIFY(!session->replaceAllRegularExpression(
+        "alpha", "BETA", false, epoch, scopeGen, false, true, scopeCaret));
+    QVERIFY(!session->findPending() && !session->literalReplacePending() &&
+            !session->dirty());
+    QSignalSpy findAllSpy(session.get(), &lm::DocumentSession::findAllFinished);
+    QVERIFY(session->findAllRegularExpression("alpha", false, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(findAllSpy.size(), 1, 10000);
+    QVERIFY(findAllSpy.last()[2].toInt() >= 1 && !session->dirty());
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x1000);
+    barrier();
+    QTRY_VERIFY(session->literalScopedFindAllAvailable());
+    QVERIFY(session->findAllLiteral("alpha", false, epoch, false, true,
+                                    session->textContextGeneration(),
+                                    session->caret()));
+    QTRY_COMPARE_WITH_TIMEOUT(findAllSpy.size(), 2, 10000);
+    QVERIFY(findAllSpy.last()[2].toInt() >= 1 && !session->dirty());
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, true);
+    QTRY_VERIFY(session->scopedRegularExpressionSupported());
   }
   void literalReplaceMalformedReceipt() {
     open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
@@ -1879,6 +1962,8 @@ private slots:
     QVERIFY(!replaceSpy.last()[7].toString().isEmpty());
     barrier();
 
+    // Worker-side scope rejection when selectionOnly+regularExpression arrives
+    // with no active native selection / empty scopeCaret.
     sendRaw(lm::Message::LiteralReplace,
             {{"all", true},
              {"text", QStringLiteral("Alpha")},
@@ -1898,6 +1983,48 @@ private slots:
     QVERIFY(!replaceSpy.last()[3].toBool());
     barrier();
 
+    // worker_main.cpp rejections for selectionOnly && !all and wholeWords && regularExpression.
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", false},
+             {"text", QStringLiteral("Alpha")},
+             {"replacement", QStringLiteral("Beta")},
+             {"matchCase", true},
+             {"wholeWords", false},
+             {"selectionOnly", true},
+             {"regularExpression", true},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"matchTicket", quint64(1)},
+             {"intent", quint64(9118)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 4, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 4, 5000);
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9118));
+    QVERIFY(!replaceSpy.last()[3].toBool() && !replaceSpy.last()[4].toBool());
+    QVERIFY(replaceSpy.last()[7].toString().contains("rejected before mutation"));
+    barrier();
+
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", true},
+             {"text", QStringLiteral("Alpha")},
+             {"replacement", QStringLiteral("Beta")},
+             {"matchCase", true},
+             {"wholeWords", true},
+             {"selectionOnly", true},
+             {"regularExpression", true},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"intent", quint64(9119)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 5, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 5, 5000);
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9119));
+    QVERIFY(!replaceSpy.last()[3].toBool() && !replaceSpy.last()[4].toBool());
+    QVERIFY(replaceSpy.last()[7].toString().contains("rejected before mutation"));
+    barrier();
+
     sendRaw(lm::Message::LiteralReplace,
             {{"all", true},
              {"text", QStringLiteral("Alpha")},
@@ -1909,8 +2036,8 @@ private slots:
              {"anchor", anchor},
              {"generation", gen},
              {"intent", quint64(9109)}});
-    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 4, 5000);
-    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 4, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 6, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 6, 5000);
     QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9109));
     QVERIFY(!replaceSpy.last()[3].toBool());
     barrier();

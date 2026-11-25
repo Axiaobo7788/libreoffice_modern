@@ -638,6 +638,7 @@ void LibreOfficeEngine::open(const QString &path, quint64 epoch) {
   m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
+  m_scopedRegularExpressionEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -662,6 +663,7 @@ void LibreOfficeEngine::createWriter(quint64 epoch) {
   m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
+  m_scopedRegularExpressionEpoch = 0;
   if (const auto error = m_config.validate(); !error.isEmpty()) {
     emit failed(epoch, error);
     return;
@@ -686,6 +688,7 @@ void LibreOfficeEngine::close(quint64 epoch) {
   m_regularExpressionReplaceEpoch = 0;
   m_scopedReplaceEpoch = 0;
   m_scopedFindAllEpoch = 0;
+  m_scopedRegularExpressionEpoch = 0;
   m_openPending = false;
   if (m_process && m_process->state() != QProcess::NotRunning)
     send(Message::Close);
@@ -1272,6 +1275,13 @@ void LibreOfficeEngine::findAllLiteral(
                               tr("The active helper does not support finding all matches in a selection"));
     return;
   }
+  if (regularExpression && range &&
+      (!m_scopedRegularExpressionEpoch || m_scopedRegularExpressionEpoch != epoch)) {
+    emit literalFindAllResult(
+        epoch, ticket, 0, {},
+        tr("The active helper does not support regular expressions in a selection"));
+    return;
+  }
   QVariantMap payload{{"text", text}, {"matchCase", matchCase},
                       {"wholeWords", wholeWords}, {"matchDiacritics", matchDiacritics},
                       {"regularExpression", regularExpression}, {"ticket", QVariant::fromValue(ticket)}};
@@ -1347,8 +1357,8 @@ void LibreOfficeEngine::replaceAllLiteral(
     emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
     return;
   }
-  if (regularExpression && (wholeWords || selectionOnly)) {
-    const QString error = tr("Regular expression Replace All cannot be combined with whole-word or selection-only search");
+  if (regularExpression && wholeWords) {
+    const QString error = tr("Regular expression replacement cannot be combined with whole-word search");
     emit editUnchanged(epoch, intent, error);
     emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
     return;
@@ -1368,6 +1378,14 @@ void LibreOfficeEngine::replaceAllLiteral(
   // A legacy helper would ignore the scope field and replace across the file.
   if (selectionOnly && (!m_scopedReplaceEpoch || m_scopedReplaceEpoch != epoch)) {
     const QString error = tr("The active helper does not support replacement in a selection");
+    emit editUnchanged(epoch, intent, error);
+    emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
+    return;
+  }
+  if (regularExpression && selectionOnly &&
+      (!m_scopedRegularExpressionEpoch || m_scopedRegularExpressionEpoch != epoch)) {
+    const QString error =
+        tr("The active helper does not support regular expressions in a selection");
     emit editUnchanged(epoch, intent, error);
     emit literalReplaceResult(epoch, intent, 0, false, false, {}, {}, error);
     return;
@@ -2322,6 +2340,10 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     const auto findAllCapability = p.value("scopedFindAllSupported");
     const bool scopedFindAllSupported =
         findAllCapability.typeId() == QMetaType::Bool && findAllCapability.toBool();
+    const auto scopedRegexCapability = p.value("scopedRegularExpressionSupported");
+    const bool scopedRegularExpressionSupported =
+        scopedRegexCapability.typeId() == QMetaType::Bool &&
+        scopedRegexCapability.toBool();
     if (epoch == m_epoch) {
       m_openPending = false;
       m_wholeWordSearchEpoch = wholeWordSearchSupported ? epoch : 0;
@@ -2330,11 +2352,14 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
       m_regularExpressionReplaceEpoch = regularExpressionReplaceSupported ? epoch : 0;
       m_scopedReplaceEpoch = scopedReplaceSupported ? epoch : 0;
       m_scopedFindAllEpoch = scopedFindAllSupported ? epoch : 0;
+      m_scopedRegularExpressionEpoch =
+          scopedRegularExpressionSupported ? epoch : 0;
     }
     emit literalSearchCapabilities(epoch, wholeWordSearchSupported,
                                    scopedReplaceSupported, scopedFindAllSupported,
                                    diacriticSearchSupported, regularExpressionSearchSupported,
-                                   regularExpressionReplaceSupported);
+                                   regularExpressionReplaceSupported,
+                                   scopedRegularExpressionSupported);
     emit opened(epoch, p.value("size").toSize(), p.value("parts").toInt(),
                 p.value("ms").toDouble(), p.value("version").toString(),
                 p.value("readOnly").toBool(),

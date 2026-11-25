@@ -2513,15 +2513,69 @@ private slots:
   }
   void regularExpressionReplaceCrashRecovery_data() {
     QTest::addColumn<bool>("replaceAll");
-    QTest::newRow("current") << false;
-    QTest::newRow("all") << true;
+    QTest::addColumn<bool>("selectionOnly");
+    QTest::newRow("current") << false << false;
+    QTest::newRow("all") << true << false;
+    QTest::newRow("scoped-all") << true << true;
   }
   void regularExpressionReplaceCrashRecovery() {
 #ifdef Q_OS_UNIX
     QFETCH(bool, replaceAll);
+    QFETCH(bool, selectionOnly);
+    const auto buildThreePara = [&](bool readonly, const QString &name,
+                                    QString &dst) {
+      dst = work.path() + "/" + name + ".odt";
+      QFile::remove(dst);
+      QProcess proc;
+      proc.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral("-c"),
+           QStringLiteral(
+               "import sys, zipfile\n"
+               "src, dst = sys.argv[1], sys.argv[2]\n"
+               "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+               "new = ("
+               "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>'"
+               "'<text:p text:style-name=\"Uniform\">Outside Alpha56 mid Alpha78.</text:p>'"
+               "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>')\n"
+               "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+               "  for item in zin.infolist():\n"
+               "    data = zin.read(item.filename)\n"
+               "    if item.filename == 'content.xml':\n"
+               "      text = data.decode('utf-8')\n"
+               "      assert old in text\n"
+               "      data = text.replace(old, new, 1).encode('utf-8')\n"
+               "    zout.writestr(item, data)\n"),
+           QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+               .dir()
+               .filePath(readonly ? "readonly regular expression search.odt"
+                                  : "regular expression search.odt"),
+           dst});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    };
+    const auto selectMidP1 = [&] {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+      for (int i = 0; i < 8; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+      for (int i = 0; i < 24; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      barrier();
+      QTRY_COMPARE(session->selectedText(),
+                   QString("mid Alpha12 Alpha34 tail"));
+    };
     open("regular expression search.odt",
          QString::fromLatin1(QTest::currentDataTag()));
-    QFile source(owned);
+    QString targetPath = owned;
+    if (selectionOnly) {
+      buildThreePara(false, "scoped-regex-crash-source", targetPath);
+      session->open(QUrl::fromLocalFile(targetPath), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      owned = targetPath;
+    }
+    QFile source(targetPath);
     QVERIFY(source.open(QIODevice::ReadOnly));
     const auto sourceBytes = source.readAll();
     source.close();
@@ -2535,6 +2589,10 @@ private slots:
           "(Alpha)([0-9]+)", false, true, session->documentEpoch()));
       QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
       QTRY_VERIFY(session->literalReplaceAvailable());
+    } else if (selectionOnly) {
+      selectMidP1();
+      QTRY_VERIFY(session->literalScopedReplaceAvailable() &&
+                  session->scopedRegularExpressionSupported());
     } else {
       QTRY_VERIFY(session->literalReplaceAllAvailable());
     }
@@ -2544,7 +2602,8 @@ private slots:
     if (replaceAll) {
       QVERIFY(session->replaceAllRegularExpression(
           "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
-          session->textContextGeneration()));
+          session->textContextGeneration(), false, selectionOnly,
+          selectionOnly ? session->caret() : QRectF{}));
     } else {
       QVERIFY(session->replaceCurrentRegularExpression(
           "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
@@ -2566,31 +2625,510 @@ private slots:
     }
     QVERIFY(!session->literalReplacePending() &&
             !session->literalReplaceAvailable() &&
-            !session->literalReplaceAllAvailable() && session->dirty());
+            !session->literalReplaceAllAvailable() &&
+            !session->literalScopedReplaceAvailable() && session->dirty());
     QVERIFY(source.open(QIODevice::ReadOnly));
     QCOMPARE(source.readAll(), sourceBytes);
     source.close();
 
     const auto recovered = work.path() + "/fresh-regex-recovery-" +
         QString::fromLatin1(QTest::currentDataTag()) + ".odt";
-    QVERIFY(QFile::copy(owned, recovered));
+    QVERIFY(QFile::copy(targetPath, recovered));
     session->open(QUrl::fromLocalFile(recovered), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     barrier();
     QVERIFY(!session->dirty() && !session->recoveryRequired());
     QVERIFY(session->engineProcessId() > 0 && session->engineProcessId() != pid);
-    QTRY_VERIFY(session->literalReplaceAllAvailable());
+    if (selectionOnly) {
+      selectMidP1();
+      QTRY_VERIFY(session->literalScopedReplaceAvailable() &&
+                  session->scopedRegularExpressionSupported());
+    } else {
+      QTRY_VERIFY(session->literalReplaceAllAvailable());
+    }
     const auto allBefore = replacedAll.size();
     QVERIFY(session->replaceAllRegularExpression(
         "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
-        session->textContextGeneration()));
+        session->textContextGeneration(), false, selectionOnly,
+        selectionOnly ? session->caret() : QRectF{}));
     QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), allBefore + 1, 35000);
     QVERIFY2(replacedAll.last()[1].toBool(),
              qPrintable(replacedAll.last()[2].toString()));
     QCOMPARE(session->surroundingText(),
-             QString("12-Alpha plain alpha50 34-Alpha."));
+             selectionOnly
+                 ? QString("Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.")
+                 : QString("12-Alpha plain alpha50 34-Alpha."));
+    if (selectionOnly) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      QProcess oracle;
+      oracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+           "--phase", recovered,
+           R"(["Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])"});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    }
     session->close(true);
 #endif
+  }
+  void regularExpressionScopedFindAllWorkflow_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable") << false;
+    QTest::newRow("readonly") << true;
+  }
+  void regularExpressionScopedFindAllWorkflow() {
+    QFETCH(bool, readonly);
+    open(readonly ? "readonly regular expression search.odt"
+                  : "regular expression search.odt",
+         QString::fromLatin1(QTest::currentDataTag()));
+    const auto target = work.path() + "/scoped-regex-find-all-" +
+                        QString::fromLatin1(QTest::currentDataTag()) + ".odt";
+    QFile::remove(target);
+    QProcess builder;
+    builder.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral("-c"),
+         QStringLiteral(
+             "import sys, zipfile\n"
+             "src, dst = sys.argv[1], sys.argv[2]\n"
+             "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+             "new = ("
+             "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>'"
+             "'<text:p text:style-name=\"Uniform\">Outside Alpha56 mid Alpha78.</text:p>'"
+             "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>')\n"
+             "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+             "  for item in zin.infolist():\n"
+             "    data = zin.read(item.filename)\n"
+             "    if item.filename == 'content.xml':\n"
+             "      text = data.decode('utf-8')\n"
+             "      assert old in text\n"
+             "      data = text.replace(old, new, 1).encode('utf-8')\n"
+             "    zout.writestr(item, data)\n"),
+         owned, target});
+    QVERIFY(builder.waitForFinished(10000));
+    QVERIFY2(builder.exitStatus() == QProcess::NormalExit &&
+                 builder.exitCode() == 0,
+             builder.readAllStandardError().constData());
+    QFile file(target);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto originalBytes = file.readAll();
+    file.close();
+    session->open(QUrl::fromLocalFile(target), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QCOMPARE(session->readOnly(), readonly);
+    QVERIFY(session->scopedRegularExpressionSupported());
+
+    const auto selectSpan = [&](int offset, int len) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+      for (int i = 0; i < offset; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+      for (int i = 0; i < len; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      barrier();
+    };
+
+    // Multi-paragraph selection (Ctrl+A) must be rejected by worker scope verification.
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(!session->selectedText().isEmpty());
+    QSignalSpy multiParaFind(session.get(),
+                             &lm::DocumentSession::findAllFinished);
+    if (session->findAllRegularExpression(
+            "Alpha[0-9]+", true, session->documentEpoch(), false, true,
+            session->textContextGeneration(), session->caret())) {
+      QTRY_COMPARE_WITH_TIMEOUT(multiParaFind.size(), 1, 10000);
+      QCOMPARE(multiParaFind.last()[2].toInt(), 0);
+      QCOMPARE(multiParaFind.last()[4].toString(),
+               tr("The selected range changed or cannot be verified"));
+    } else {
+      QVERIFY(!session->literalScopedFindAllAvailable());
+    }
+    // Collapsed cursor must remain excluded at DocumentSession.
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    QVERIFY(!session->literalScopedFindAllAvailable());
+    QVERIFY(!session->findAllRegularExpression(
+        "Alpha[0-9]+", true, session->documentEpoch(), false, true,
+        session->textContextGeneration(), session->caret()));
+
+    // Partial single-paragraph selection.
+    // LoadReadonly Writer scrolls on unmodified Right; use col 0..19 via Shift+Right
+    // on readonly while still excluding Alpha34, Alpha99, P2, and P3.
+    const QString scopedSpan = readonly
+        ? QStringLiteral("Alpha00 mid Alpha12")
+        : QStringLiteral("mid Alpha12 Alpha34 tail");
+    const auto selectScopedSpan = [&] {
+      selectSpan(readonly ? 0 : 8, readonly ? 19 : 24);
+      QTRY_COMPARE(session->selectedText(), scopedSpan);
+    };
+    selectScopedSpan();
+    QTRY_VERIFY(session->literalScopedFindAllAvailable());
+    QVERIFY(!session->dirty());
+    const auto epoch = session->documentEpoch();
+    const auto gen = session->textContextGeneration();
+    const auto caret = session->caret();
+
+    // Stale epoch / generation / caret fail closed without dirtying state.
+    QVERIFY(!session->findAllRegularExpression(
+        "Alpha[0-9]+", true, epoch - 1, false, true, gen, caret));
+    QVERIFY(!session->findAllRegularExpression(
+        "Alpha[0-9]+", true, epoch, false, true, gen + 1, caret));
+    QCOMPARE(session->findError(),
+             tr("The selected range changed or cannot be verified"));
+    QVERIFY(!session->findAllRegularExpression(
+        "Alpha[0-9]+", true, epoch, false, true, gen, caret.translated(0, 1)));
+    QCOMPARE(session->findError(),
+             tr("The selected range changed or cannot be verified"));
+    QVERIFY(!session->findPending() && !session->dirty());
+
+    QSignalSpy allFound(session.get(), &lm::DocumentSession::findAllFinished);
+    QVERIFY(session->findAllRegularExpression(
+        "Alpha[0-9]+", true, epoch, false, true, gen, caret));
+    QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), 1, 10000);
+    QCOMPARE(allFound.last()[0].toULongLong(), epoch);
+    QCOMPARE(allFound.last()[2].toInt(), 2);
+    QVERIFY(!allFound.last()[3].toRectF().isEmpty());
+    QVERIFY2(allFound.last()[4].toString().isEmpty(),
+             qPrintable(allFound.last()[4].toString()));
+    barrier();
+    QCOMPARE(session->findMatchTicket(), quint64(0));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                !commands->get("edit.redo")->enabled);
+
+    // Anchors remain paragraph-anchored: mid-paragraph boundaries do not match ^/$.
+    selectScopedSpan();
+    for (const auto &anchorPattern :
+         readonly ? QStringList{"Alpha12$"} : QStringList{"^mid", "tail$"}) {
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(
+          anchorPattern, true, session->documentEpoch(), false, true,
+          session->textContextGeneration(), session->caret()));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      QCOMPARE(allFound.last()[2].toInt(), 0);
+      QVERIFY(allFound.last()[4].toString().isEmpty());
+      QCOMPARE(session->selectedText(), scopedSpan);
+      QVERIFY(!session->dirty());
+    }
+
+    // Col-0 selection ("Alpha00 mid") matches ^Alpha[0-9]+ once.
+    selectSpan(0, 11);
+    QTRY_COMPARE(session->selectedText(), QString("Alpha00 mid"));
+    {
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(
+          "^Alpha[0-9]+", true, session->documentEpoch(), false, true,
+          session->textContextGeneration(), session->caret()));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      QCOMPARE(allFound.last()[2].toInt(), 1);
+      QVERIFY(allFound.last()[4].toString().isEmpty());
+    }
+
+    // No-match inside partial selection preserves selection/gen/caret for follow-up Find All.
+    selectScopedSpan();
+    const auto preservedGen = session->textContextGeneration();
+    const auto preservedCaret = session->caret();
+    {
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(
+          "Outside|Alpha56|Alpha99", true, session->documentEpoch(), false, true,
+          preservedGen, preservedCaret));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      QCOMPARE(allFound.last()[2].toInt(), 0);
+      QVERIFY(allFound.last()[4].toString().isEmpty());
+      QCOMPARE(session->selectedText(), scopedSpan);
+      QCOMPARE(session->textContextGeneration(), preservedGen);
+      QCOMPARE(session->caret(), preservedCaret);
+      QVERIFY(!session->dirty());
+    }
+    {
+      const auto before = allFound.size();
+      QVERIFY(session->findAllRegularExpression(
+          "Alpha[0-9]+", true, session->documentEpoch(), false, true,
+          preservedGen, preservedCaret));
+      QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), before + 1, 10000);
+      QCOMPARE(allFound.last()[2].toInt(), 2);
+      QVERIFY(allFound.last()[4].toString().isEmpty());
+      QVERIFY(!session->dirty());
+    }
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), originalBytes);
+  }
+  void regularExpressionScopedReplaceAllWorkflow() {
+    open("regular expression search.odt");
+    const auto buildThreePara = [&](bool readonly, const QString &name,
+                                    QString &dst) {
+      dst = work.path() + "/" + name + ".odt";
+      QFile::remove(dst);
+      QProcess proc;
+      proc.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral("-c"),
+           QStringLiteral(
+               "import sys, zipfile\n"
+               "src, dst = sys.argv[1], sys.argv[2]\n"
+               "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+               "new = ("
+               "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>'"
+               "'<text:p text:style-name=\"Uniform\">Outside Alpha56 mid Alpha78.</text:p>'"
+               "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>')\n"
+               "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+               "  for item in zin.infolist():\n"
+               "    data = zin.read(item.filename)\n"
+               "    if item.filename == 'content.xml':\n"
+               "      text = data.decode('utf-8')\n"
+               "      assert old in text\n"
+               "      data = text.replace(old, new, 1).encode('utf-8')\n"
+               "    zout.writestr(item, data)\n"),
+           QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+               .dir()
+               .filePath(readonly ? "readonly regular expression search.odt"
+                                  : "regular expression search.odt"),
+           dst});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    };
+    QString source;
+    buildThreePara(false, "scoped-regex-replace-all", source);
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->scopedRegularExpressionSupported());
+
+    const auto selectSpan = [&](bool fromDocEnd, int offset, int len) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, (fromDocEnd ? 1029 : 1028) | 0x2000);
+      if (fromDocEnd)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028);
+      for (int i = 0; i < offset; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027);
+      for (int i = 0; i < len; ++i)
+        session->key(LOK_KEYEVENT_KEYINPUT, 0, 1027 | 0x1000);
+      barrier();
+    };
+
+    // Multi-paragraph selection (Ctrl+A) must be rejected by worker scope verification.
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY(!session->selectedText().isEmpty());
+    QSignalSpy multiParaReplace(session.get(),
+                                &lm::DocumentSession::literalReplaceAllFinished);
+    if (session->replaceAllRegularExpression(
+            "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
+            session->textContextGeneration(), false, true, session->caret())) {
+      QTRY_COMPARE_WITH_TIMEOUT(multiParaReplace.size(), 1, 15000);
+      QVERIFY(!multiParaReplace.last()[1].toBool());
+      QCOMPARE(multiParaReplace.last()[2].toString(),
+               tr("The selected range changed or cannot be verified"));
+    } else {
+      QVERIFY(!session->literalScopedReplaceAvailable());
+    }
+    QVERIFY(!session->dirty());
+    // Collapsed cursor must remain excluded at DocumentSession.
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000);
+    barrier();
+    QVERIFY(!session->literalScopedReplaceAvailable());
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
+        session->textContextGeneration(), false, true, session->caret()));
+
+    // Identical P1 vs P3 caret guard.
+    selectSpan(false, 8, 24);
+    QTRY_COMPARE(session->selectedText(),
+                 QString("mid Alpha12 Alpha34 tail"));
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    const auto p1Gen = session->textContextGeneration();
+    const auto p1Caret = session->caret();
+    const auto p1Text = session->surroundingText();
+
+    selectSpan(true, 8, 24);
+    QTRY_COMPARE(session->selectedText(),
+                 QString("mid Alpha12 Alpha34 tail"));
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    QTRY_VERIFY(session->caret() != p1Caret);
+    QCOMPARE(session->surroundingText(), p1Text);
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
+        session->textContextGeneration(), false, true, p1Caret));
+    QCOMPARE(session->literalReplaceError(),
+             tr("The selected range changed or cannot be verified"));
+
+    // Re-select P1 and reject stale epoch / generation / caret.
+    selectSpan(false, 8, 24);
+    QTRY_COMPARE(session->selectedText(),
+                 QString("mid Alpha12 Alpha34 tail"));
+    const auto epoch = session->documentEpoch();
+    const auto gen = session->textContextGeneration();
+    const auto caret = session->caret();
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, epoch, p1Gen, false, true, caret));
+    QCOMPARE(session->literalReplaceError(),
+             tr("The selected range changed or cannot be verified"));
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, epoch - 1, gen, false, true, caret));
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, epoch, gen + 1, false, true, caret));
+    QCOMPARE(session->literalReplaceError(),
+             tr("The selected range changed or cannot be verified"));
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, epoch, gen, false, true,
+        caret.translated(0, 1)));
+    QCOMPARE(session->literalReplaceError(),
+             tr("The selected range changed or cannot be verified"));
+    QVERIFY(!session->dirty());
+
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceAllFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+
+    // Anchor and outside-selection patterns leave !dirty() and selection preserved.
+    for (const auto &[pattern, replacement] :
+         QList<QPair<QString, QString>>{{"^mid", ""}, {"Outside|Alpha99", "BAD"}}) {
+      const auto before = replaced.size();
+      QVERIFY(session->replaceAllRegularExpression(
+          pattern, replacement, true, epoch, gen, false, true, caret));
+      QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), before + 1, 35000);
+      QVERIFY(!replaced.last()[1].toBool() &&
+              replaced.last()[2].toString().isEmpty());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QCOMPARE(session->selectedText(),
+               QString("mid Alpha12 Alpha34 tail"));
+      QCOMPARE(session->caret(), caret);
+    }
+
+    QStringList snapshots;
+    const auto snapshot = [&](const QString &phase) {
+      const auto path =
+          work.path() + "/scoped-regex-replace-all-" + phase + ".odt";
+      QVERIFY(QFile::copy(source, path));
+      snapshots.append(path);
+    };
+    const QString originalP1 =
+        QStringLiteral("Alpha00 mid Alpha12 Alpha34 tail Alpha99.");
+    const QString replacedP1 =
+        QStringLiteral("Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.");
+    snapshot("baseline");
+
+    const auto replaceBefore = replaced.size();
+    QVERIFY(session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, epoch, gen, false, true, caret));
+    QVERIFY(session->literalReplacePending() && session->dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), replaceBefore + 1, 35000);
+    QVERIFY2(replaced.last()[1].toBool(),
+             qPrintable(replaced.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(), replacedP1);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("applied");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), originalP1);
+    QTRY_VERIFY(session->dirty() && commands->get("edit.redo")->enabled);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("undo");
+
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), replacedP1);
+    QTRY_VERIFY(session->dirty());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    snapshot("redo");
+
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QCOMPARE(session->surroundingText(), replacedP1);
+    QVERIFY(!session->dirty());
+    snapshot("reopened");
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+         "--phase", snapshots[0],
+         R"(["Alpha00 mid Alpha12 Alpha34 tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])",
+         "--phase", snapshots[1],
+         R"(["Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])",
+         "--phase", snapshots[2],
+         R"(["Alpha00 mid Alpha12 Alpha34 tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])",
+         "--phase", snapshots[3],
+         R"(["Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])",
+         "--phase", snapshots[4],
+         R"(["Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // Scoped empty replacement "".
+    selectSpan(false, 8, 26);
+    QTRY_COMPARE(session->selectedText(),
+                 QString("mid 12-Alpha 34-Alpha tail"));
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    const auto emptyBefore = replaced.size();
+    QVERIFY(session->replaceAllRegularExpression(
+        "[0-9]+-Alpha ", "", true, session->documentEpoch(),
+        session->textContextGeneration(), false, true, session->caret()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), emptyBefore + 1, 35000);
+    QVERIFY2(replaced.last()[1].toBool(),
+             qPrintable(replaced.last()[2].toString()));
+    QCOMPARE(session->surroundingText(),
+             QString("Alpha00 mid tail Alpha99."));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess emptyOracle;
+    emptyOracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+         "--phase", source,
+         R"(["Alpha00 mid tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])"});
+    QVERIFY(emptyOracle.waitForFinished(10000));
+    QVERIFY2(emptyOracle.exitStatus() == QProcess::NormalExit &&
+                 emptyOracle.exitCode() == 0,
+             emptyOracle.readAllStandardError().constData());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QCOMPARE(session->surroundingText(), replacedP1);
+
+    // LoadReadonly + raw .uno:ExecuteSearch Command=3 SearchFlags=0x1800 rejection.
+    QString readOnly;
+    buildThreePara(true, "readonly-scoped-regex-replace", readOnly);
+    QFile readOnlyFile(readOnly);
+    QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    const auto readOnlyBytes = readOnlyFile.readAll();
+    readOnlyFile.close();
+    session->open(QUrl::fromLocalFile(readOnly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(session->readOnly());
+    selectSpan(false, 0, 19);
+    QTRY_COMPARE(session->selectedText(),
+                 QString("Alpha00 mid Alpha12"));
+    QVERIFY(!session->literalScopedReplaceAvailable());
+    QVERIFY(!session->replaceAllRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, session->documentEpoch(),
+        session->textContextGeneration(), false, true, session->caret()));
+    session->command(
+        ".uno:ExecuteSearch",
+        R"json({"SearchItem.Command":{"type":"short","value":3},"SearchItem.SearchFlags":{"type":"long","value":6144},"SearchItem.AlgorithmType":{"type":"short","value":1},"SearchItem.AlgorithmType2":{"type":"short","value":2},"SearchItem.SearchString":{"type":"string","value":"(Alpha)([0-9]+)"},"SearchItem.ReplaceString":{"type":"string","value":"$2-$1"}})json");
+    QVERIFY(!session->dirty() && !session->literalReplacePending());
+    QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
   }
   void literalDiacriticWorkflow_data() {
     QTest::addColumn<bool>("readOnly");

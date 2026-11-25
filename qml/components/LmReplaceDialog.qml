@@ -93,7 +93,8 @@ LmDialog {
                                       && findText.text.length > 0
     readonly property bool findReady: findRequestReady && !selectionOnly.checked
     readonly property bool findAllReady: findRequestReady && (!selectionOnly.checked ||
-        (!regularExpression.checked && scopeCurrent && documentSession.literalScopedFindAllAvailable))
+        (scopeCurrent && documentSession.literalScopedFindAllAvailable &&
+         (!regularExpression.checked || documentSession.scopedRegularExpressionSupported)))
     readonly property bool replaceReady: contextCurrent && !pendingFindTicket
                                          && !pendingReplaceMatchTicket
                                          && !pendingReplaceAll
@@ -113,7 +114,9 @@ LmDialog {
                                             && (!regularExpression.checked || documentSession.regularExpressionReplaceSupported)
                                             && documentSession.literalReplaceAllAvailable
                                             && (!selectionOnly.checked || (scopeCurrent
-                                                && documentSession.literalScopedReplaceAvailable))
+                                                && documentSession.literalScopedReplaceAvailable
+                                                && (!regularExpression.checked
+                                                    || documentSession.scopedRegularExpressionSupported)))
                                             && findText.text.length > 0
                                             && (regularExpression.checked
                                                 || !matchCase.checked
@@ -172,7 +175,8 @@ LmDialog {
         let accepted
         if (regularExpression.checked) {
             accepted = all
-                ? documentSession.findAllRegularExpression(query, sensitive, requestEpoch, accentsSensitive)
+                ? documentSession.findAllRegularExpression(query, sensitive, requestEpoch, accentsSensitive,
+                    selectionOnly.checked, selectionScopeGeneration, selectionScopeCaret)
                 : documentSession.findRegularExpression(query, backward, sensitive, requestEpoch, accentsSensitive)
         } else {
             accepted = all
@@ -225,8 +229,9 @@ LmDialog {
         const accepted = isRegex
             ? documentSession.replaceAllRegularExpression(
                   findText.text, replacementText.text, matchCase.checked,
-                  requestEpoch, documentSession.textContextGeneration,
-                  diacritics.checked)
+                  requestEpoch, selectionOnly.checked ? selectionScopeGeneration
+                                                      : documentSession.textContextGeneration,
+                  diacritics.checked, selectionOnly.checked, selectionScopeCaret)
             : documentSession.replaceAllLiteral(
                   findText.text, replacementText.text, matchCase.checked,
                   requestEpoch, selectionOnly.checked ? selectionScopeGeneration
@@ -515,7 +520,7 @@ LmDialog {
             text: qsTr("Current selection only")
             enabled: root.contextCurrent && !root.pendingFindTicket &&
                      !root.pendingReplaceMatchTicket && !root.pendingReplaceAll &&
-                     !regularExpression.checked &&
+                     (!regularExpression.checked || documentSession.scopedRegularExpressionSupported) &&
                      (checked || root.scopeAvailable)
             Accessible.name: text
             Accessible.description: qsTr("Limits supported actions to the selected text.")
@@ -532,7 +537,7 @@ LmDialog {
             visible: otherOptions.checked || checked
             text: qsTr("Regular expressions")
             enabled: root.contextCurrent && documentSession.regularExpressionSearchSupported &&
-                     !selectionOnly.checked &&
+                     (!selectionOnly.checked || documentSession.scopedRegularExpressionSupported) &&
                      !root.pendingFindTicket && !root.pendingReplaceMatchTicket &&
                      !root.pendingReplaceAll
             Accessible.name: text

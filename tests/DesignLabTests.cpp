@@ -11070,6 +11070,362 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QTRY_COMPARE(session->surroundingText(), afterAll);
   }
+  void classicRegularExpressionScopedWorkflow_data() {
+    QTest::addColumn<bool>("readonly");
+    QTest::newRow("writable-desktop") << false;
+    QTest::newRow("readonly-phone-zh") << true;
+  }
+  void classicRegularExpressionScopedWorkflow() {
+    QFETCH(bool, readonly);
+    configure(0, 1, false, readonly, readonly ? "zh" : "en");
+    window->resize(readonly ? 390 : 1280, readonly ? 760 : 800);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+        .dir().filePath(readonly ? "readonly regular expression search.odt"
+                                 : "regular expression search.odt");
+    const auto source = temporary.filePath(
+        "Regular expression scoped " +
+        QString::fromLatin1(QTest::currentDataTag()) + ".odt");
+    QFile::remove(source);
+    QProcess builder;
+    builder.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral("-c"),
+         QStringLiteral(
+             "import sys, zipfile\n"
+             "src, dst = sys.argv[1], sys.argv[2]\n"
+             "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+             "new = ("
+             "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>'"
+             "'<text:p text:style-name=\"Uniform\">Outside Alpha56 mid Alpha78.</text:p>'"
+             "'<text:p text:style-name=\"Uniform\">Alpha00 mid Alpha12 Alpha34 tail Alpha99.</text:p>')\n"
+             "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+             "  for item in zin.infolist():\n"
+             "    data = zin.read(item.filename)\n"
+             "    if item.filename == 'content.xml':\n"
+             "      text = data.decode('utf-8')\n"
+             "      assert old in text\n"
+             "      data = text.replace(old, new, 1).encode('utf-8')\n"
+             "    zout.writestr(item, data)\n"),
+         fixture, source});
+    QVERIFY(builder.waitForFinished(10000));
+    QVERIFY2(builder.exitStatus() == QProcess::NormalExit &&
+                 builder.exitCode() == 0,
+             builder.readAllStandardError().constData());
+    QFile sourceFile(source);
+    QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+    const auto originalBytes = sourceFile.readAll();
+    sourceFile.close();
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-regular-expression-scoped-failure");
+      if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+        dialog->setProperty("desktopPosition", QPointF(-1, -1));
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    if (auto *dialog = window->findChild<QObject *>("literalReplaceDialog"))
+      dialog->setProperty("desktopPosition", QPointF(-1, -1));
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QCOMPARE(session->readOnly(), readonly);
+    QVERIFY(session->scopedRegularExpressionSupported());
+
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    const QString scopedSpan = readonly
+        ? QStringLiteral("Alpha00 mid Alpha12")
+        : QStringLiteral("mid Alpha12 Alpha34 tail");
+    const auto selectPartialP1 = [&](int offset = -1, int len = -1,
+                                     const QString &expected = QString()) {
+      const int useOffset = offset >= 0 ? offset : (readonly ? 0 : 8);
+      const int useLen = len >= 0 ? len : (readonly ? 19 : 24);
+      const QString useExpected = expected.isEmpty() ? scopedSpan : expected;
+      document->forceActiveFocus();
+      QTRY_VERIFY(document->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+      QTRY_VERIFY(session->currentTextSelection().isEmpty());
+      for (int i = 0; i < useOffset; ++i)
+        QTest::keyClick(window, Qt::Key_Right);
+      for (int i = 0; i < useLen; ++i)
+        QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+      QTRY_COMPARE(session->currentTextSelection(), useExpected);
+    };
+
+    // Collapsed cursor leaves Current selection only disabled; multi-paragraph
+    // selection (Ctrl+A) is rejected fail-closed by worker scope verification.
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY(!session->literalScopedFindAllAvailable() &&
+                !session->literalScopedReplaceAvailable());
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    auto *dialog = window->findChild<QObject *>("literalReplaceDialog");
+    auto *findText = findItem("replaceFindText");
+    auto *replacement = findItem("replaceWithText");
+    auto *matchCase = findItem("replaceMatchCase");
+    auto *wholeWords = findItem("replaceWholeWords");
+    auto *other = findItem("replaceOtherOptions");
+    auto *selectionOnly = findItem("replaceSelectionOnly");
+    auto *regexp = findItem("replaceRegularExpression");
+    auto *findAll = findItem("replaceFindAll");
+    auto *previous = findItem("replaceFindPrevious");
+    auto *next = findItem("replaceFindNext");
+    auto *replace = findItem("replaceCurrent");
+    auto *replaceAll = findItem("replaceAllReference");
+    auto *result = findItem("replaceResultLabel");
+    auto *close = findItem("replaceClose");
+    QVERIFY(dialog && findText && replacement && matchCase && wholeWords &&
+            other && selectionOnly && regexp && findAll && previous && next &&
+            replace && replaceAll && result && close);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    pressRenderedButton(other);
+    QTRY_VERIFY(selectionOnly->isVisible());
+    QVERIFY(!selectionOnly->isEnabled());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(!session->currentTextSelection().isEmpty());
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("(Alpha)([0-9]+)");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    if (!other->property("checked").toBool())
+      pressRenderedButton(other);
+    QTRY_VERIFY(selectionOnly->isVisible() && regexp->isVisible());
+    if (selectionOnly->isEnabled()) {
+      if (readonly) {
+        regexp->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
+        selectionOnly->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
+      } else {
+        pressRenderedButton(regexp);
+        pressRenderedButton(selectionOnly);
+      }
+      QTRY_VERIFY(regexp->property("checked").toBool() &&
+                  selectionOnly->property("checked").toBool() &&
+                  findAll->isEnabled());
+      QSignalSpy multiFind(session.get(), &lm::DocumentSession::findAllFinished);
+      if (readonly) {
+        findAll->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Return);
+      } else {
+        pressRenderedButton(findAll);
+      }
+      QTRY_COMPARE_WITH_TIMEOUT(multiFind.size(), 1, 10000);
+      QCOMPARE(multiFind.last()[2].toInt(), 0);
+      QTRY_COMPARE(result->property("text").toString(),
+                   readonly ? QString::fromUtf8("所选范围已经改变或无法核实")
+                            : QString("The selected range changed or cannot be verified"));
+      QVERIFY(!session->dirty());
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+
+    // Select partial single-paragraph span in P1.
+    selectPartialP1();
+    QTRY_VERIFY(session->literalScopedFindAllAvailable());
+    QTRY_COMPARE(session->literalScopedReplaceAvailable(), !readonly);
+
+    QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+    QTRY_VERIFY(findText->hasActiveFocus());
+    QGuiApplication::clipboard()->setText("(Alpha)([0-9]+)");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    if (!readonly) {
+      replacement->forceActiveFocus();
+      QGuiApplication::clipboard()->setText("$2-$1");
+      QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    }
+    pressRenderedButton(matchCase);
+    if (!other->property("checked").toBool())
+      pressRenderedButton(other);
+    QTRY_VERIFY(selectionOnly->isVisible() && selectionOnly->isEnabled() &&
+                regexp->isVisible() && regexp->isEnabled());
+
+    const auto toggleOption = [&](QQuickItem *option) {
+      if (readonly) {
+        option->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
+      } else {
+        pressRenderedButton(option);
+      }
+    };
+
+    // Order 1: Regular expressions -> Current selection only.
+    toggleOption(regexp);
+    QTRY_VERIFY(regexp->property("checked").toBool());
+    QVERIFY(!wholeWords->isEnabled() && !wholeWords->property("checked").toBool());
+    QVERIFY(selectionOnly->isEnabled());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(selectionOnly->property("checked").toBool());
+
+    // Uncheck both, then Order 2: Current selection only -> Regular expressions.
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(!selectionOnly->property("checked").toBool());
+    toggleOption(regexp);
+    QTRY_VERIFY(!regexp->property("checked").toBool());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(selectionOnly->property("checked").toBool() &&
+                regexp->isEnabled());
+    toggleOption(regexp);
+    QTRY_VERIFY(regexp->property("checked").toBool());
+    QVERIFY(!wholeWords->isEnabled() && !wholeWords->property("checked").toBool());
+
+    QVERIFY(!next->isEnabled() && !previous->isEnabled() && !replace->isEnabled());
+    QTRY_VERIFY(findAll->isEnabled());
+    QCOMPARE(replaceAll->isEnabled(), !readonly);
+    QTRY_COMPARE(result->property("text").toString(),
+                 readonly ? QString::fromUtf8("操作仅作用于选中的文本。")
+                          : QString("Actions are limited to the selected text."));
+
+    if (readonly) {
+      for (auto *item : {selectionOnly, regexp, findAll, replaceAll, close}) {
+        QVERIFY(item->isVisible());
+        const auto tl = item->mapToScene(QPointF(0, 0));
+        const auto br = item->mapToScene(QPointF(item->width(), item->height()));
+        QVERIFY(tl.x() >= 0 && tl.y() >= 0 &&
+                br.x() <= window->width() && br.y() <= window->height());
+      }
+    }
+
+    // No-match inside partial selection preserves scopeCurrent == true.
+    findText->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("Outside|Alpha56|Alpha99");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(findText->property("text").toString(),
+                 QString("Outside|Alpha56|Alpha99"));
+    QTRY_VERIFY(findAll->isEnabled());
+    QSignalSpy allFound(session.get(), &lm::DocumentSession::findAllFinished);
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), 1, 10000);
+    QCOMPARE(allFound.last()[2].toInt(), 0);
+    QTRY_COMPARE(result->property("text").toString(),
+                 readonly ? QString::fromUtf8("未找到查找内容")
+                          : QString("Search key not found"));
+    QVERIFY(dialog->property("scopeCurrent").toBool());
+    QVERIFY(findAll->isEnabled());
+    QCOMPARE(replaceAll->isEnabled(), !readonly);
+    QCOMPARE(session->currentTextSelection(), scopedSpan);
+
+    // Scoped Find All selects the 2 scoped matches and invalidates scopeCurrent.
+    findText->forceActiveFocus();
+    QGuiApplication::clipboard()->setText("(Alpha)([0-9]+)");
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_COMPARE(findText->property("text").toString(),
+                 QString("(Alpha)([0-9]+)"));
+    QTRY_VERIFY(findAll->isEnabled());
+    pressRenderedButton(findAll);
+    QTRY_COMPARE_WITH_TIMEOUT(allFound.size(), 2, 10000);
+    QCOMPARE(allFound.last()[2].toInt(), 2);
+    QTRY_COMPARE(result->property("text").toString(),
+                 readonly ? QString::fromUtf8("已选中 2 个匹配项")
+                          : QString("2 matches selected"));
+    QTRY_VERIFY(!dialog->property("scopeCurrent").toBool() &&
+                !findAll->isEnabled() && !replaceAll->isEnabled());
+    QVERIFY(!session->dirty());
+    capture(readonly ? "classic-regexp-scoped-find-all-readonly-zh"
+                     : "classic-regexp-scoped-find-all");
+
+    if (readonly) {
+      QVERIFY(!replaceAll->isEnabled());
+      replaceAll->forceActiveFocus(Qt::TabFocusReason);
+      QTest::keyClick(window, Qt::Key_Space);
+      QTest::qWait(50);
+      QVERIFY(!session->dirty());
+      QTest::keyClick(window, Qt::Key_Escape);
+      QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                  document->hasActiveFocus());
+      QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+      QCOMPARE(sourceFile.readAll(), originalBytes);
+      return;
+    }
+
+    // Writable: re-select partial P1, re-toggle Current selection only, Replace All.
+    selectPartialP1();
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(!selectionOnly->property("checked").toBool());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(selectionOnly->property("checked").toBool() &&
+                dialog->property("scopeCurrent").toBool() &&
+                replaceAll->isEnabled());
+    QSignalSpy replacedAll(session.get(),
+                           &lm::DocumentSession::literalReplaceAllFinished);
+    pressRenderedButton(replaceAll);
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 1, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    QTRY_COMPARE(session->surroundingText(),
+                 QString("Alpha00 mid 12-Alpha 34-Alpha tail Alpha99."));
+    QTRY_COMPARE(result->property("text").toString(),
+                 QString("All matches replaced"));
+    QVERIFY(session->dirty());
+    QTRY_VERIFY(!dialog->property("scopeCurrent").toBool() &&
+                !findAll->isEnabled() && !replaceAll->isEnabled());
+    capture("classic-regexp-scoped-replace-all");
+
+    // Legacy fallback check: scopedRegularExpressionSupported == false restores
+    // mutual exclusion in QML in both toggle orders.
+    selectPartialP1(8, 26, QStringLiteral("mid 12-Alpha 34-Alpha tail"));
+    QTRY_VERIFY(session->literalScopedReplaceAvailable());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(!selectionOnly->property("checked").toBool());
+    const auto epoch = session->documentEpoch();
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, false);
+    QTRY_VERIFY(!session->scopedRegularExpressionSupported());
+    QVERIFY(regexp->property("checked").toBool() && !selectionOnly->isEnabled());
+
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, true);
+    QTRY_VERIFY(session->scopedRegularExpressionSupported() &&
+                selectionOnly->isEnabled());
+    toggleOption(regexp);
+    QTRY_VERIFY(!regexp->property("checked").toBool());
+    toggleOption(selectionOnly);
+    QTRY_VERIFY(selectionOnly->property("checked").toBool());
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, false);
+    QTRY_VERIFY(!session->scopedRegularExpressionSupported());
+    QVERIFY(selectionOnly->property("checked").toBool() && !regexp->isEnabled());
+    emit session->m_engine->literalSearchCapabilities(
+        epoch, true, true, true, true, true, true, true);
+    QTRY_VERIFY(session->scopedRegularExpressionSupported() &&
+                regexp->isEnabled());
+
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("file.save"));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE(session->surroundingText(),
+                 QString("Alpha00 mid 12-Alpha 34-Alpha tail Alpha99."));
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+         "--phase", source,
+         R"(["Alpha00 mid 12-Alpha 34-Alpha tail Alpha99.", "Outside Alpha56 mid Alpha78.", "Alpha00 mid Alpha12 Alpha34 tail Alpha99."])"});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+  }
   void classicWholeWordReplaceWorkflow_data() {
     QTest::addColumn<bool>("readonly");
     QTest::newRow("writable-desktop") << false;

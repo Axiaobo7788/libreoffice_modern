@@ -3058,10 +3058,6 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>正则表达式替换不能与全字匹配同时使用</translation>
     </message>
     <message>
-        <source>Regular expression Replace All cannot be combined with whole-word or selection-only search</source>
-        <translation>正则表达式全部替换不能与全字匹配或仅在当前选中范围内同时使用</translation>
-    </message>
-    <message>
         <source>The active helper does not support matching diacritics</source>
         <translation>当前辅助进程不支持匹配变音符号</translation>
     </message>
@@ -3080,6 +3076,10 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>The active helper does not support whole-word replacement</source>
         <translation>当前文档辅助进程不支持全字替换</translation>
+    </message>
+    <message>
+        <source>The active helper does not support regular expressions in a selection</source>
+        <translation>当前辅助进程不支持在选区内使用正则表达式</translation>
     </message>
 </context>
 <context>

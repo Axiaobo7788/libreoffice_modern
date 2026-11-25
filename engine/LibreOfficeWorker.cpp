@@ -8954,7 +8954,7 @@ void LibreOfficeWorker::findAllLiteral(
     bool wholeWords, std::optional<LiteralSearchRange> range, bool matchDiacritics,
     bool regularExpression) {
   if (!m_document || epoch != m_epoch || !ticket ||
-      !validLiteralSearch(text) || (regularExpression && (wholeWords || range)) ||
+      !validLiteralSearch(text) || (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
       m_nonTextContext ||
@@ -9212,7 +9212,7 @@ void LibreOfficeWorker::replaceAllLiteral(
   };
   if (!intent || !contextGeneration || !validLiteralSearch(text) ||
       !validLiteralReplacement(replacement) ||
-      (regularExpression && (wholeWords || selectionOnly)) ||
+      (regularExpression && wholeWords) ||
       (!regularExpression && matchCase && replacement == text) ||
       m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
       m_pageTicket) {

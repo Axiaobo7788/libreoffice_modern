@@ -327,7 +327,8 @@ signals:
   void literalSearchCapabilities(quint64 epoch, bool wholeWords,
                                  bool scopedReplace, bool scopedFindAll,
                                  bool matchDiacritics, bool regularExpression,
-                                 bool regularExpressionReplace);
+                                 bool regularExpressionReplace,
+                                 bool scopedRegularExpression);
   void failed(quint64 epoch, QString message);
   void callback(quint64 epoch, int type, QByteArray payload);
   void tiles(quint64 epoch, quint64 ticket, quint64 revision,
@@ -605,6 +606,7 @@ private:
   quint64 m_regularExpressionReplaceEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
+  quint64 m_scopedRegularExpressionEpoch = 0;
   bool m_stopping = false, m_stopped = false, m_openPending = false;
   bool m_shutdownInProgress = false;
   std::unique_ptr<QTemporaryDir> m_profile;

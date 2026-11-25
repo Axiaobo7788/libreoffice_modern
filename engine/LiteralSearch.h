@@ -76,7 +76,7 @@ inline QByteArray literalSearchArgumentsForCommand(const QString &text,
                                                    bool regularExpression = false) {
   if (!validLiteralSearch(text) || (command != 0 && command != 1) ||
       (selectionOnly && command != 1) ||
-      (regularExpression && (wholeWords || selectionOnly))) return {};
+      (regularExpression && wholeWords)) return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type, QJsonValue value) {
     args[name] = QJsonObject{{"type", type}, {"value", value}};
@@ -130,7 +130,7 @@ inline QByteArray literalReplacementArguments(const QString &text,
   // Writer 25.8 SvxSearchCmd: REPLACE=2, REPLACE_ALL=3. Keep this typed
   // boundary closed to every other search mode.
   if ((command != 2 && command != 3) || (selectionOnly && command != 3) ||
-      (regularExpression && (wholeWords || selectionOnly)))
+      (regularExpression && wholeWords))
     return {};
   QJsonObject args;
   const auto property = [&](const char *name, const char *type,

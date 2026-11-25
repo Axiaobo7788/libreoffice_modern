@@ -1533,7 +1533,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::literalSearchCapabilities, this,
           [this](quint64 epoch, bool wholeWords, bool scopedReplace,
                  bool scopedFindAll, bool matchDiacritics,
-                 bool regularExpression, bool regularExpressionReplace) {
+                 bool regularExpression, bool regularExpressionReplace,
+                 bool scopedRegularExpression) {
             if (epoch != m_epoch)
               return;
             m_wholeWordSearchEpoch = wholeWords ? epoch : 0;
@@ -1543,6 +1544,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 regularExpressionReplace ? epoch : 0;
             m_scopedReplaceEpoch = scopedReplace ? epoch : 0;
             m_scopedFindAllEpoch = scopedFindAll ? epoch : 0;
+            m_scopedRegularExpressionEpoch =
+                scopedRegularExpression ? epoch : 0;
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::opened, this,
@@ -1604,6 +1607,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
             m_pendingFindAll = false;
             m_pendingFindRegularExpression = false;
+            m_scopedRegularExpressionEpoch = 0;
             m_findBlocked = true; m_findError = error;
             const auto literalReplaceMatchTicket =
                 m_literalReplaceSourceMatchTicket;
@@ -6765,6 +6769,7 @@ void DocumentSession::resetDocument() {
   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
   m_pendingFindAll = false;
   m_pendingFindRegularExpression = false;
+  m_scopedRegularExpressionEpoch = 0;
   m_findBlocked = false; m_findError.clear();
   m_findMatchTicket = m_findMatchContextGeneration = 0;
   m_findMatchText.clear(); m_findMatchSelected.clear();
@@ -10904,10 +10909,13 @@ bool DocumentSession::findAllLiteral(
   return startTextFindAll(text, matchCase, expectedEpoch, wholeWords, selectionOnly,
                           expectedSelectionGeneration, scopeCaret, matchDiacritics, false);
 }
-bool DocumentSession::findAllRegularExpression(const QString &pattern, bool matchCase,
-                                               quint64 expectedEpoch, bool matchDiacritics) {
-  return startTextFindAll(pattern, matchCase, expectedEpoch, false, false, 0, {},
-                          matchDiacritics, true);
+bool DocumentSession::findAllRegularExpression(
+    const QString &pattern, bool matchCase, quint64 expectedEpoch,
+    bool matchDiacritics, bool selectionOnly,
+    quint64 expectedSelectionGeneration, QRectF scopeCaret) {
+  return startTextFindAll(pattern, matchCase, expectedEpoch, false,
+                          selectionOnly, expectedSelectionGeneration,
+                          scopeCaret, matchDiacritics, true);
 }
 bool DocumentSession::startTextFindAll(
     const QString &text, bool matchCase, quint64 expectedEpoch, bool wholeWords,
@@ -10918,12 +10926,18 @@ bool DocumentSession::startTextFindAll(
   };
   if (expectedEpoch != m_epoch || !findAvailable() ||
       !validLiteralSearch(text) || (wholeWords && !wholeWordSearchSupported()) ||
+      (regularExpression && wholeWords) ||
       (regularExpression && !regularExpressionSearchSupported()) ||
-      (matchDiacritics && !diacriticSearchSupported()) ||
-      (selectionOnly && (!literalScopedFindAllAvailable() || !rangeCurrent()))) {
+      (regularExpression && selectionOnly && !scopedRegularExpressionSupported()) ||
+      (matchDiacritics && !diacriticSearchSupported())) {
     m_findError = regularExpression
         ? tr("Find requires a current text document and a nonempty regular expression of up to 1024 characters.")
         : QStringLiteral("Find All requires a current text document and a bounded nonempty literal query");
+    emit changed();
+    return false;
+  }
+  if (selectionOnly && (!literalScopedFindAllAvailable() || !rangeCurrent())) {
+    m_findError = tr("The selected range changed or cannot be verified");
     emit changed();
     return false;
   }
@@ -11078,10 +11092,10 @@ bool DocumentSession::replaceAllLiteral(
 bool DocumentSession::replaceAllRegularExpression(
     const QString &pattern, const QString &replacement, bool matchCase,
     quint64 expectedEpoch, quint64 expectedContextGeneration,
-    bool matchDiacritics) {
+    bool matchDiacritics, bool selectionOnly, QRectF scopeCaret) {
   return startTextReplaceAll(pattern, replacement, matchCase, expectedEpoch,
-                             expectedContextGeneration, false, false, {},
-                             matchDiacritics, true);
+                             expectedContextGeneration, false, selectionOnly,
+                             scopeCaret, matchDiacritics, true);
 }
 bool DocumentSession::startTextReplaceAll(
     const QString &text, const QString &replacement, bool matchCase,
@@ -11089,18 +11103,26 @@ bool DocumentSession::startTextReplaceAll(
     bool selectionOnly, QRectF scopeCaret, bool matchDiacritics,
     bool regularExpression) {
   if (expectedEpoch != m_epoch ||
-      expectedContextGeneration != m_textContextGeneration ||
+      (!selectionOnly && expectedContextGeneration != m_textContextGeneration) ||
       (regularExpression &&
-       (!regularExpressionReplaceSupported() || wholeWords || selectionOnly)) ||
+       (!regularExpressionReplaceSupported() || wholeWords ||
+        (selectionOnly && !scopedRegularExpressionSupported()))) ||
       (wholeWords && !wholeWordSearchSupported()) ||
       (matchDiacritics && !diacriticSearchSupported()) ||
-      (selectionOnly && (!literalScopedReplaceAvailable() || scopeCaret != m_caret)) ||
       !validLiteralSearch(text) || !validLiteralReplacement(replacement) ||
       (!regularExpression && matchCase && replacement == text) ||
       !literalReplaceAllAvailable()) {
     m_literalReplaceError = regularExpression
         ? tr("Replace All requires a writable text document and a nonempty regular expression of up to 1024 characters.")
         : QStringLiteral("Replace All requires the current writable text context and bounded literal values");
+    emit changed();
+    return false;
+  }
+  if (selectionOnly &&
+      (!literalScopedReplaceAvailable() ||
+       expectedContextGeneration != m_textContextGeneration ||
+       scopeCaret != m_caret)) {
+    m_literalReplaceError = tr("The selected range changed or cannot be verified");
     emit changed();
     return false;
   }

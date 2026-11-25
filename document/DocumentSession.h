@@ -23,6 +23,7 @@
 #include <QThread>
 #include <QUrl>
 #include <memory>
+class DesignLabTests;
 class LogicHardeningTests;
 class QTimer;
 namespace lm {
@@ -44,6 +45,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool diacriticSearchSupported READ diacriticSearchSupported NOTIFY changed)
   Q_PROPERTY(bool regularExpressionSearchSupported READ regularExpressionSearchSupported NOTIFY changed)
   Q_PROPERTY(bool regularExpressionReplaceSupported READ regularExpressionReplaceSupported NOTIFY changed)
+  Q_PROPERTY(bool scopedRegularExpressionSupported READ scopedRegularExpressionSupported NOTIFY changed)
   Q_PROPERTY(quint64 findTicket READ findTicket NOTIFY changed)
   Q_PROPERTY(quint64 findMatchTicket READ findMatchTicket NOTIFY changed)
   Q_PROPERTY(QString findError READ findError NOTIFY changed)
@@ -359,6 +361,9 @@ public:
   }
   bool regularExpressionReplaceSupported() const {
     return m_ready && m_regularExpressionReplaceEpoch && m_regularExpressionReplaceEpoch == m_epoch;
+  }
+  bool scopedRegularExpressionSupported() const {
+    return m_ready && m_scopedRegularExpressionEpoch && m_scopedRegularExpressionEpoch == m_epoch;
   }
   bool wholeWordSearchSupported() const {
     return m_ready && m_wholeWordSearchEpoch && m_wholeWordSearchEpoch == m_epoch;
@@ -889,9 +894,10 @@ public:
   Q_INVOKABLE bool findRegularExpression(const QString &pattern, bool backward,
                                          bool matchCase, quint64 expectedEpoch,
                                          bool matchDiacritics = false);
-  Q_INVOKABLE bool findAllRegularExpression(const QString &pattern, bool matchCase,
-                                            quint64 expectedEpoch,
-                                            bool matchDiacritics = false);
+  Q_INVOKABLE bool findAllRegularExpression(
+      const QString &pattern, bool matchCase, quint64 expectedEpoch,
+      bool matchDiacritics = false, bool selectionOnly = false,
+      quint64 expectedSelectionGeneration = 0, QRectF scopeCaret = {});
   Q_INVOKABLE bool findAllLiteral(const QString &text, bool matchCase,
                                   quint64 expectedEpoch, bool wholeWords = false,
                                   bool selectionOnly = false,
@@ -915,7 +921,8 @@ public:
   Q_INVOKABLE bool replaceAllRegularExpression(
       const QString &pattern, const QString &replacement, bool matchCase,
       quint64 expectedEpoch, quint64 expectedContextGeneration,
-      bool matchDiacritics = false);
+      bool matchDiacritics = false, bool selectionOnly = false,
+      QRectF scopeCaret = {});
   Q_INVOKABLE bool changeTextCase(const QString &uno, quint64 expectedEpoch,
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
@@ -1798,6 +1805,7 @@ private:
                                          quint64 ticket) const;
   bool beginParagraphIndentUpdate(const QVariantMap &target,
                                   quint64 preparationTicket);
+  friend class ::DesignLabTests;
   friend class ::LogicHardeningTests;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
@@ -1812,6 +1820,7 @@ private:
   quint64 m_regularExpressionReplaceEpoch = 0;
   quint64 m_scopedReplaceEpoch = 0;
   quint64 m_scopedFindAllEpoch = 0;
+  quint64 m_scopedRegularExpressionEpoch = 0;
   QString m_pendingFindText;
   bool m_pendingFindBackward = false, m_pendingFindCase = false;
   bool m_pendingFindWholeWords = false;
