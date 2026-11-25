@@ -1258,9 +1258,27 @@ private slots:
             .arg(caret.x()).arg(caret.y()).arg(caret.width()).arg(caret.height())
             .arg(session->imageInsertionAvailable());
       };
+      const auto beforeClickText = session->surroundingText();
+      const auto beforeClickCaret = session->caret();
       QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, bodyPoint());
       if (!QTest::qWaitFor([&] { return document->hasActiveFocus(); }, 5000))
         return failure(QStringLiteral("focus after clicking the document"));
+      QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+      session->requestSelection();
+      if (!QTest::qWaitFor([&] { return !selection.isEmpty(); }, 5000))
+        return failure(QStringLiteral("worker barrier after clicking the document"));
+      if (!QTest::qWaitFor([&] {
+            const auto text = session->surroundingText();
+            const auto caret = session->caret();
+            return text.startsWith("Beta") &&
+                   session->cursorPosition() == text.size() &&
+                   caret.height() > 0 &&
+                   (!beforeClickText.startsWith("Alpha") ||
+                    beforeClickCaret.height() == 0 ||
+                    caret.top() > beforeClickCaret.top());
+          }, 5000))
+        return failure(QStringLiteral("body click paragraph before Ctrl+Home"));
+      previousLastCaret = session->caret();
       QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
       if (!QTest::qWaitFor([&] {
             // The paragraph receipt can arrive before the geometry receipt.
@@ -1268,8 +1286,7 @@ private slots:
             const auto caret = session->caret();
             return session->surroundingText().startsWith("Alpha") &&
                    session->cursorPosition() == 0 && caret.height() > 0 &&
-                   (previousLastCaret.height() == 0 ||
-                    caret.top() < previousLastCaret.top());
+                   caret.top() < previousLastCaret.top();
           }, 5000))
         return failure(QStringLiteral("first paragraph after Ctrl+Home"));
       const auto firstCaret = session->caret();
