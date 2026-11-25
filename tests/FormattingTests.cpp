@@ -800,10 +800,18 @@ private slots:
       context(&native,&lm::LibreOfficeEngine::textContext),callbacks(&native,&lm::LibreOfficeEngine::callback),shutdown(&native,&lm::LibreOfficeEngine::shutdownComplete);
     native.open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath("多页 validation.odt"),77);
     QTRY_COMPARE_WITH_TIMEOUT(opened.size(),1,20000);QTRY_VERIFY(!context.isEmpty());
-    const auto text=QJsonDocument::fromJson(context.last()[1].toByteArray()).object().value("content").toString();
-    const auto cursor=context.last()[2].toInt();QRectF caret;
-    for (const auto &row:callbacks) if(row[1].toInt()==LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR)caret=lm::pageRectangle(row[2].toByteArray(),true);
+    QRectF caret;
+    const auto latestCaret=[&]{
+      QRectF candidate;
+      for (const auto &row:callbacks)
+        if(row[1].toInt()==LOK_CALLBACK_INVALIDATE_VISIBLE_CURSOR)
+          candidate=lm::pageRectangle(row[2].toByteArray(),true);
+      return candidate;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT((caret=latestCaret(),caret.height()>0),20000);
     QVERIFY(caret.height()>0);
+    const auto text=QJsonDocument::fromJson(context.last()[1].toByteArray()).object().value("content").toString();
+    const auto cursor=context.last()[2].toInt();
     int n=0;
     for (const auto &request:QList<QPair<int,QString>>{{0,text},{9,text},{8,text+"stale"}}) {
       native.goToPage(request.first,request.second,cursor,caret,77,++n);
