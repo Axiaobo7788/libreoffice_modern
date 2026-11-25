@@ -9322,10 +9322,14 @@ void LibreOfficeWorker::finishLiteralReplace(const QString &failure) {
   // Core25.8 reports success=false when Command=2 replaced the current match
   // but found no next match. SEARCH_NOT_FOUND plus one exact Undo entry and a
   // changed paragraph is the replacement receipt for that terminal case.
+  // When Command=2 reports success=true and selects a next match, it can advance
+  // into a consecutive identical paragraph whose getA11yFocusedParagraph() JSON
+  // equals the pre-replace paragraph; one exact Undo entry (Redo=0) plus the
+  // verified continuation selection confirms that single replacement.
   const bool continuationConfirmed =
       (m_literalReplaceNotFound && rectangle.isEmpty() && paragraphChanged) ||
       (m_literalReplaceReceiptSuccess && foundNext &&
-       !m_literalReplaceSelected.isEmpty() && paragraphChanged);
+       !m_literalReplaceSelected.isEmpty());
   const bool replaced = failure.isEmpty() && m_literalReplaceReceipt &&
       m_literalReplaceUndoBefore >= 0 &&
       undoAfter == m_literalReplaceUndoBefore + 1 && redoAfter == 0 &&

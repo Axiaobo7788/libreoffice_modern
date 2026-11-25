@@ -1,5 +1,6 @@
 #define LOK_USE_UNSTABLE_API
 #include "document/DocumentSession.h"
+#include "engine/LibreOfficeEngine.h"
 #include "engine/TileInvalidation.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
@@ -1753,6 +1754,204 @@ private slots:
     QVERIFY(finished.last()[6].toString().contains("Malformed"));
     QVERIFY(!session->literalReplacePending() && !session->literalReplaceAvailable());
     QVERIFY(session->dirty() && session->dirtyStateUnknown());
+    session->close(true);
+  }
+  void workerMalformedSearchReplaceDoesNotStallIpc() {
+    open(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+             .dir()
+             .filePath("regular expression search.odt"));
+    barrier();
+    const auto pidBefore = session->engineProcessId();
+    const auto epoch = session->documentEpoch();
+    const auto text = session->surroundingText();
+    const int cursor = session->cursorPosition();
+    const int anchor = session->anchorPosition();
+    const auto gen = session->textContextGeneration();
+    auto *engine = session->m_engine;
+    QVERIFY(pidBefore > 0 && engine);
+    QVERIFY(session->findAvailable() && session->regularExpressionSearchSupported());
+
+    QSignalSpy searchSpy(engine, &lm::LibreOfficeEngine::literalSearchResult);
+    QSignalSpy findAllSpy(engine, &lm::LibreOfficeEngine::literalFindAllResult);
+    QSignalSpy unchangedSpy(engine, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy replaceSpy(engine, &lm::LibreOfficeEngine::literalReplaceResult);
+    QSignalSpy exportSpy(engine, &lm::LibreOfficeEngine::exportedPdf);
+    const auto sendRaw = [engine](lm::Message type, const QVariantMap &payload) {
+      QMetaObject::invokeMethod(
+          engine, [engine, type, payload] { engine->send(type, payload); },
+          Qt::BlockingQueuedConnection);
+    };
+
+    // Message::LiteralSearch invalid option rejections on worker thread.
+    sendRaw(lm::Message::LiteralSearch,
+            {{"text", QStringLiteral("Alpha")},
+             {"ticket", quint64(9101)},
+             {"matchDiacritics", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(searchSpy.size(), 1, 5000);
+    QCOMPARE(searchSpy.last()[0].toULongLong(), epoch);
+    QCOMPARE(searchSpy.last()[1].toULongLong(), quint64(9101));
+    QVERIFY(!searchSpy.last()[2].toBool());
+    QVERIFY(searchSpy.last()[5].toString().contains("diacritic"));
+    barrier();
+
+    sendRaw(lm::Message::LiteralSearch,
+            {{"text", QStringLiteral("Alpha")},
+             {"ticket", quint64(9102)},
+             {"regularExpression", 1}});
+    QTRY_COMPARE_WITH_TIMEOUT(searchSpy.size(), 2, 5000);
+    QCOMPARE(searchSpy.last()[1].toULongLong(), quint64(9102));
+    QVERIFY(!searchSpy.last()[2].toBool());
+    QVERIFY(searchSpy.last()[5].toString().contains("regular expression"));
+    barrier();
+
+    // Message::LiteralFindAll invalid option/scope rejections on worker thread.
+    sendRaw(lm::Message::LiteralFindAll,
+            {{"text", QStringLiteral("Alpha")},
+             {"ticket", quint64(9103)},
+             {"matchDiacritics", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(findAllSpy.size(), 1, 5000);
+    QCOMPARE(findAllSpy.last()[1].toULongLong(), quint64(9103));
+    QCOMPARE(findAllSpy.last()[2].toInt(), 0);
+    QVERIFY(findAllSpy.last()[4].toString().contains("diacritic"));
+    barrier();
+
+    sendRaw(lm::Message::LiteralFindAll,
+            {{"text", QStringLiteral("Alpha")},
+             {"ticket", quint64(9104)},
+             {"regularExpression", 1}});
+    QTRY_COMPARE_WITH_TIMEOUT(findAllSpy.size(), 2, 5000);
+    QCOMPARE(findAllSpy.last()[1].toULongLong(), quint64(9104));
+    QCOMPARE(findAllSpy.last()[2].toInt(), 0);
+    QVERIFY(findAllSpy.last()[4].toString().contains("regular expression"));
+    barrier();
+
+    sendRaw(lm::Message::LiteralFindAll,
+            {{"text", QStringLiteral("Alpha")},
+             {"ticket", quint64(9105)},
+             {"selectionScope", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(findAllSpy.size(), 3, 5000);
+    QCOMPARE(findAllSpy.last()[1].toULongLong(), quint64(9105));
+    QCOMPARE(findAllSpy.last()[2].toInt(), 0);
+    QVERIFY(findAllSpy.last()[4].toString().contains("selection scope"));
+    barrier();
+
+    // Message::LiteralReplace invalid/mutually-exclusive option rejections.
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", true},
+             {"text", QStringLiteral("(Alpha)([0-9]+)")},
+             {"replacement", QStringLiteral("X")},
+             {"matchCase", true},
+             {"wholeWords", true},
+             {"selectionOnly", false},
+             {"regularExpression", true},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"intent", quint64(9106)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 1, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 1, 5000);
+    QCOMPARE(unchangedSpy.last()[1].toULongLong(), quint64(9106));
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9106));
+    QVERIFY(!replaceSpy.last()[3].toBool() && !replaceSpy.last()[4].toBool());
+    QVERIFY(!replaceSpy.last()[7].toString().isEmpty());
+    barrier();
+
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", false},
+             {"text", QStringLiteral("Alpha")},
+             {"replacement", QStringLiteral("Beta")},
+             {"matchCase", true},
+             {"wholeWords", false},
+             {"selectionOnly", true},
+             {"regularExpression", false},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"matchTicket", quint64(1)},
+             {"intent", quint64(9107)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 2, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 2, 5000);
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9107));
+    QCOMPARE(replaceSpy.last()[2].toULongLong(), quint64(1));
+    QVERIFY(!replaceSpy.last()[3].toBool() && !replaceSpy.last()[4].toBool());
+    QVERIFY(!replaceSpy.last()[7].toString().isEmpty());
+    barrier();
+
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", true},
+             {"text", QStringLiteral("Alpha")},
+             {"replacement", QStringLiteral("Beta")},
+             {"matchCase", true},
+             {"wholeWords", false},
+             {"selectionOnly", true},
+             {"regularExpression", true},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"intent", quint64(9108)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 3, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 3, 5000);
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9108));
+    QVERIFY(!replaceSpy.last()[3].toBool());
+    barrier();
+
+    sendRaw(lm::Message::LiteralReplace,
+            {{"all", true},
+             {"text", QStringLiteral("Alpha")},
+             {"replacement", QStringLiteral("Beta")},
+             {"matchCase", true},
+             {"matchDiacritics", QStringLiteral("bad")},
+             {"expectedText", text},
+             {"cursor", cursor},
+             {"anchor", anchor},
+             {"generation", gen},
+             {"intent", quint64(9109)}});
+    QTRY_COMPARE_WITH_TIMEOUT(unchangedSpy.size(), 4, 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(replaceSpy.size(), 4, 5000);
+    QCOMPARE(replaceSpy.last()[1].toULongLong(), quint64(9109));
+    QVERIFY(!replaceSpy.last()[3].toBool());
+    barrier();
+
+    // Message::ExportPdf invalid option type rejections on worker thread.
+    sendRaw(lm::Message::ExportPdf,
+            {{"request", quint64(9110)},
+             {"path", work.path() + "/rejected-lossless.pdf"},
+             {"losslessImages", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(exportSpy.size(), 1, 5000);
+    QCOMPARE(exportSpy.last()[1].toULongLong(), quint64(9110));
+    QVERIFY(!exportSpy.last()[2].toBool());
+    barrier();
+
+    sendRaw(lm::Message::ExportPdf,
+            {{"request", quint64(9111)},
+             {"path", work.path() + "/rejected-quality.pdf"},
+             {"jpegQuality", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(exportSpy.size(), 2, 5000);
+    QCOMPARE(exportSpy.last()[1].toULongLong(), quint64(9111));
+    QVERIFY(!exportSpy.last()[2].toBool());
+    barrier();
+
+    sendRaw(lm::Message::ExportPdf,
+            {{"request", quint64(9112)},
+             {"path", work.path() + "/rejected-dpi.pdf"},
+             {"imageResolutionDpi", QStringLiteral("bad")}});
+    QTRY_COMPARE_WITH_TIMEOUT(exportSpy.size(), 3, 5000);
+    QCOMPARE(exportSpy.last()[1].toULongLong(), quint64(9112));
+    QVERIFY(!exportSpy.last()[2].toBool());
+    barrier();
+
+    QCOMPARE(session->engineProcessId(), pidBefore);
+    QVERIFY(session->ready() && !session->dirty());
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findRegularExpression(QStringLiteral("(Alpha)([0-9]+)"),
+                                           false, true, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    QCOMPARE(found.last()[3].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(!session->dirty());
     session->close(true);
   }
   void literalSearchAvailabilityBinding() {

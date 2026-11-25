@@ -39,7 +39,16 @@ int main(int argc, char **argv) {
     lm::EngineChannel channel(&socket);
     auto send = [&](lm::Message type, quint64 epoch, QVariantMap data) {
       data["epoch"] = QVariant::fromValue(epoch);
-      channel.send(type, data);
+      if (QThread::currentThread() == app.thread()) {
+        channel.send(type, data);
+      } else {
+        QMetaObject::invokeMethod(
+            &app,
+            [&channel, type, data = std::move(data)]() mutable {
+              channel.send(type, data);
+            },
+            Qt::QueuedConnection);
+      }
     };
     QObject::connect(worker, &lm::LibreOfficeWorker::stopped, &app, [&] {
       channel.send(lm::Message::Stopped);
@@ -977,9 +986,8 @@ int main(int argc, char **argv) {
                              data.value("createWriter").toBool());
                 break;
               case Message::Close:
-                worker->closeAfterEmbeddedEditor([&, e] {
-                  QMetaObject::invokeMethod(
-                      &app, [&, e] { send(Message::Closed, e, {}); });
+                worker->closeAfterEmbeddedEditor([&send, e] {
+                  send(Message::Closed, e, {});
                 });
                 break;
               case Message::Paint: {

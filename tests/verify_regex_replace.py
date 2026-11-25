@@ -20,6 +20,22 @@ def fail(message: str) -> None:
     raise SystemExit(f"FAIL: {message}")
 
 
+def paragraph_text(node: ElementTree.Element) -> str:
+    text_s = f"{{{NS['text']}}}s"
+    text_c = f"{{{NS['text']}}}c"
+    text_tab = f"{{{NS['text']}}}tab"
+    if node.tag == text_s:
+        return " " * int(node.attrib.get(text_c, "1"))
+    if node.tag == text_tab:
+        return "\t"
+    parts = [node.text] if node.text else []
+    for child in node:
+        parts.append(paragraph_text(child))
+        if child.tail:
+            parts.append(child.tail)
+    return "".join(parts)
+
+
 def read_paragraphs(path: Path) -> list[str]:
     if not path.is_file():
         fail(f"missing ODT: {path}")
@@ -38,7 +54,7 @@ def read_paragraphs(path: Path) -> list[str]:
     body = root.find("office:body/office:text", NS)
     if body is None:
         fail(f"missing office:body/office:text in {path}")
-    return ["".join(node.itertext()) for node in body.findall(".//text:p", NS)]
+    return [paragraph_text(node) for node in body.findall(".//text:p", NS)]
 
 
 def main() -> None:

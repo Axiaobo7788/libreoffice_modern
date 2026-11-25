@@ -1885,6 +1885,487 @@ private slots:
     QVERIFY(readOnlyFile.open(QIODevice::ReadOnly));
     QCOMPARE(readOnlyFile.readAll(), readOnlyBytes);
   }
+  void identicalParagraphsSingleReplace_data() {
+    QTest::addColumn<bool>("regularExpression");
+    QTest::newRow("regex") << true;
+    QTest::newRow("literal") << false;
+  }
+  void identicalParagraphsSingleReplace() {
+    QFETCH(bool, regularExpression);
+    const auto row = QString::fromLatin1(QTest::currentDataTag());
+    open("regular expression search.odt", row);
+    const auto buildOdt = [&](const QString &name, const QString &bodyXml,
+                              QString &dst) {
+      dst = work.path() + "/" + name + "-" + row + ".odt";
+      QFile::remove(dst);
+      QProcess proc;
+      proc.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral("-c"),
+           QStringLiteral(
+               "import sys, zipfile\n"
+               "src, dst, new = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+               "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+               "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+               "  for item in zin.infolist():\n"
+               "    data = zin.read(item.filename)\n"
+               "    if item.filename == 'content.xml':\n"
+               "      text = data.decode('utf-8')\n"
+               "      assert old in text\n"
+               "      data = text.replace(old, new, 1).encode('utf-8')\n"
+               "    zout.writestr(item, data)\n"),
+           QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+               .dir().filePath("regular expression search.odt"),
+           dst, bodyXml});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    };
+    const auto verifyXml = [&](const QString &path, const QString &expectedJson) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+                    QStringLiteral("--phase"), path, expectedJson});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const QString twoIdentical = QStringLiteral(
+        "<text:p text:style-name=\"Uniform\">Alpha12</text:p>"
+        "<text:p text:style-name=\"Uniform\">Alpha12</text:p>");
+    const QString pattern =
+        regularExpression ? QStringLiteral("Alpha[0-9]+")
+                          : QStringLiteral("Alpha12");
+    const auto findQuery = [&](bool backward, quint64 epoch) {
+      return regularExpression
+          ? session->findRegularExpression(pattern, backward, true, epoch)
+          : session->findLiteral(pattern, backward, true, epoch);
+    };
+    const auto replaceCurrent = [&](const QString &replacement, quint64 epoch,
+                                    quint64 ticket, quint64 gen) {
+      return regularExpression
+          ? session->replaceCurrentRegularExpression(
+                pattern, replacement, true, epoch, ticket, gen)
+          : session->replaceCurrentLiteral(
+                pattern, replacement, true, epoch, ticket, gen);
+    };
+
+    // 1. Forward single Replace across consecutive identical paragraphs.
+    QString fwdPath;
+    buildOdt("ident-fwd", twoIdentical, fwdPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(fwdPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto epoch = session->documentEpoch();
+    QVERIFY(findQuery(false, epoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    QCOMPARE(found.last()[3].toString(), QStringLiteral("Alpha12"));
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto firstTicket = session->findMatchTicket();
+    QVERIFY(firstTicket > 0);
+
+    QVERIFY(replaceCurrent("Beta", epoch, firstTicket,
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QVERIFY(replaced.last()[3].toBool());
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(replaced.last()[6].toString().isEmpty());
+    QVERIFY(session->literalReplaceError().isEmpty() &&
+            session->literalReplaceAllAvailable());
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto secondTicket = session->findMatchTicket();
+    QVERIFY(secondTicket > firstTicket);
+
+    // Immediate Step 2 without re-finding replaces Paragraph 2 cleanly.
+    QVERIFY(replaceCurrent("Beta", epoch, secondTicket,
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 2, 15000);
+    QVERIFY2(replaced.last()[2].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QVERIFY(!replaced.last()[3].toBool());
+    QVERIFY(session->literalReplaceError().isEmpty() &&
+            session->literalReplaceAllAvailable());
+    QVERIFY(!session->literalReplaceAvailable());
+    QCOMPARE(session->surroundingText(), QStringLiteral("Beta"));
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+    QCOMPARE(session->surroundingText(), QStringLiteral("Alpha12"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    session->open(QUrl::fromLocalFile(fwdPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() > epoch,
+                             20000);
+    barrier();
+    QCOMPARE(session->surroundingText(), QStringLiteral("Beta"));
+    verifyXml(fwdPath, QStringLiteral(R"(["Beta", "Beta"])"));
+
+    // 2. Backward single Replace across consecutive identical paragraphs.
+    QString bwdPath;
+    buildOdt("ident-bwd", twoIdentical, bwdPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(bwdPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    const auto bwdEpoch = session->documentEpoch();
+    const auto bwdFoundBefore = found.size();
+    QVERIFY(findQuery(true, bwdEpoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), bwdFoundBefore + 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QStringLiteral("Alpha12"));
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto bwdReplaceBefore = replaced.size();
+    QVERIFY(replaceCurrent("Gamma", bwdEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), bwdReplaceBefore + 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(session->literalReplaceError().isEmpty() &&
+            session->literalReplaceAllAvailable());
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    QVERIFY(replaceCurrent("Gamma", bwdEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), bwdReplaceBefore + 2, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && !replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    const auto savedBeforeBwd = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), savedBeforeBwd + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(bwdPath, QStringLiteral(R"(["Gamma", "Gamma"])"));
+
+    if (!regularExpression)
+      return;
+
+    // 3. Regex $0 self-referential & empty "" on consecutive identical paragraphs.
+    QString refPath;
+    buildOdt("ident-ref", twoIdentical, refPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(refPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    const auto refEpoch = session->documentEpoch();
+    const auto refFoundBefore = found.size();
+    QVERIFY(findQuery(false, refEpoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), refFoundBefore + 1, 10000);
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto refReplaceBefore = replaced.size();
+    QVERIFY(replaceCurrent("$0", refEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), refReplaceBefore + 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(session->literalReplaceError().isEmpty() &&
+            session->literalReplaceAllAvailable());
+    QVERIFY(replaceCurrent("$0", refEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), refReplaceBefore + 2, 15000);
+    // $0 keeps "Alpha12" in Paragraph 1, so Writer wraps back to it.
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(!session->dirty());
+
+    QString emptyPath;
+    buildOdt("ident-empty", twoIdentical, emptyPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(emptyPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    const auto emptyEpoch = session->documentEpoch();
+    const auto emptyFoundBefore = found.size();
+    QVERIFY(findQuery(false, emptyEpoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), emptyFoundBefore + 1, 10000);
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto emptyReplaceBefore = replaced.size();
+    QVERIFY(replaceCurrent("", emptyEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), emptyReplaceBefore + 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(session->literalReplaceError().isEmpty() &&
+            session->literalReplaceAllAvailable());
+    QVERIFY(replaceCurrent("", emptyEpoch, session->findMatchTicket(),
+                           session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), emptyReplaceBefore + 2, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && !replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    const auto savedBeforeEmpty = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), savedBeforeEmpty + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(emptyPath, QStringLiteral(R"(["", ""])"));
+  }
+  void regularExpressionReplaceEdgeCases() {
+    open("regular expression search.odt");
+    const auto buildOdt = [&](const QString &name, const QString &bodyXml,
+                              QString &dst) {
+      dst = work.path() + "/" + name + ".odt";
+      QFile::remove(dst);
+      QProcess proc;
+      proc.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral("-c"),
+           QStringLiteral(
+               "import sys, zipfile\n"
+               "src, dst, new = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+               "old = '<text:p text:style-name=\"Uniform\">Alpha12 plain alpha50 Alpha34.</text:p>'\n"
+               "with zipfile.ZipFile(src, 'r') as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:\n"
+               "  for item in zin.infolist():\n"
+               "    data = zin.read(item.filename)\n"
+               "    if item.filename == 'content.xml':\n"
+               "      text = data.decode('utf-8')\n"
+               "      assert old in text\n"
+               "      data = text.replace(old, new, 1).encode('utf-8')\n"
+               "    zout.writestr(item, data)\n"),
+           QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+               .dir().filePath("regular expression search.odt"),
+           dst, bodyXml});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    };
+    const auto verifyXml = [&](const QString &path, const QString &expectedJson) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_regex_replace.py"),
+                    QStringLiteral("--phase"), path, expectedJson});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QSignalSpy replaced(session.get(),
+                        &lm::DocumentSession::literalReplaceFinished);
+    QSignalSpy replacedAll(session.get(),
+                           &lm::DocumentSession::literalReplaceAllFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+
+    // 1. Backward regex Replace after Find Previous (leading <text:s/> space).
+    QString bwdPath;
+    buildOdt("edge-bwd-regex",
+             "<text:p text:style-name=\"Uniform\">Alpha12 mid Alpha34 tail Alpha56.</text:p>",
+             bwdPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(bwdPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    const auto bwdEpoch = session->documentEpoch();
+    QVERIFY(session->findRegularExpression("(Alpha)([0-9]+)", true, true, bwdEpoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QStringLiteral("Alpha56"));
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    QVERIFY(session->replaceCurrentRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, bwdEpoch,
+        session->findMatchTicket(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha34"));
+    QVERIFY(session->replaceCurrentRegularExpression(
+        "(Alpha)([0-9]+)", "$2-$1", true, bwdEpoch,
+        session->findMatchTicket(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 2, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha12"));
+    QVERIFY(session->replaceCurrentRegularExpression(
+        "(Alpha)([0-9]+)", "", true, bwdEpoch,
+        session->findMatchTicket(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), 3, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && !replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral(" mid 34-Alpha tail 56-Alpha."));
+    for (int i = 0; i < 3; ++i) {
+      QTRY_VERIFY(commands->get("edit.undo")->enabled);
+      QVERIFY(commands->trigger("edit.undo"));
+      barrier();
+    }
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Alpha12 mid Alpha34 tail Alpha56."));
+    QTRY_VERIFY(!session->dirty());
+    for (int i = 0; i < 3; ++i) {
+      QTRY_VERIFY(commands->get("edit.redo")->enabled);
+      QVERIFY(commands->trigger("edit.redo"));
+      barrier();
+    }
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral(" mid 34-Alpha tail 56-Alpha."));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(bwdPath, QStringLiteral(R"([" mid 34-Alpha tail 56-Alpha."])"));
+
+    // 2. ^$ under Replace All: non-empty cursor, empty cursor, non-empty replacement, no-match.
+    QString emptyMultiPath;
+    buildOdt("edge-empty-multi",
+             "<text:p text:style-name=\"Uniform\">First</text:p>"
+             "<text:p text:style-name=\"Uniform\"/>"
+             "<text:p text:style-name=\"Uniform\">Second</text:p>"
+             "<text:p text:style-name=\"Uniform\"/>"
+             "<text:p text:style-name=\"Uniform\"/>"
+             "<text:p text:style-name=\"Uniform\">Third</text:p>",
+             emptyMultiPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(emptyMultiPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QCOMPARE(session->surroundingText(), QStringLiteral("First"));
+    QTRY_VERIFY(session->literalReplaceAllAvailable() &&
+                session->regularExpressionReplaceSupported());
+    QVERIFY(session->replaceAllRegularExpression(
+        "^$", "", true, session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 1, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(emptyMultiPath, QStringLiteral(R"(["First", "Second", "Third"])"));
+
+    QString emptyCurPath;
+    buildOdt("edge-empty-cursor",
+             "<text:p text:style-name=\"Uniform\">First</text:p>"
+             "<text:p text:style-name=\"Uniform\"/>"
+             "<text:p text:style-name=\"Uniform\">Third</text:p>",
+             emptyCurPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(emptyCurPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    key(1024);
+    QTRY_COMPARE(session->surroundingText(), QString());
+    QTRY_VERIFY(session->literalReplaceAllAvailable() &&
+                session->regularExpressionReplaceSupported());
+    QVERIFY(session->replaceAllRegularExpression(
+        "^$", "", true, session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 2, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY(session->literalReplaceAllAvailable() &&
+                session->regularExpressionReplaceSupported());
+    QVERIFY(session->replaceAllRegularExpression(
+        "^$", "FILL", true, session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 3, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(emptyCurPath, QStringLiteral(R"(["First", "FILLThird"])"));
+
+    QString noEmptyPath;
+    buildOdt("edge-no-empty",
+             "<text:p text:style-name=\"Uniform\">First</text:p>"
+             "<text:p text:style-name=\"Uniform\">Second</text:p>",
+             noEmptyPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(noEmptyPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    QTRY_VERIFY(session->literalReplaceAllAvailable() &&
+                session->regularExpressionReplaceSupported());
+    QVERIFY(session->replaceAllRegularExpression(
+        "^$", "FILL", true, session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 4, 35000);
+    QVERIFY(!replacedAll.last()[1].toBool() &&
+            replacedAll.last()[2].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    // 3. replacement == pattern on matching text (single Replace & Replace All).
+    QString samePatPath;
+    buildOdt("edge-same-pattern",
+             "<text:p text:style-name=\"Uniform\">Alpha12 plain Alpha34.</text:p>",
+             samePatPath);
+    if (QTest::currentTestFailed()) return;
+    session->open(QUrl::fromLocalFile(samePatPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1028 | 0x2000);
+    const auto patEpoch = session->documentEpoch();
+    const auto foundBeforePat = found.size();
+    QVERIFY(session->findRegularExpression("Alpha[0-9]+", false, true, patEpoch));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), foundBeforePat + 1, 10000);
+    QCOMPARE(found.last()[3].toString(), QStringLiteral("Alpha12"));
+    QTRY_VERIFY(session->literalReplaceAvailable());
+    const auto replaceBeforePat = replaced.size();
+    QVERIFY(session->replaceCurrentRegularExpression(
+        "Alpha[0-9]+", "Alpha[0-9]+", true, patEpoch,
+        session->findMatchTicket(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replaced.size(), replaceBeforePat + 1, 15000);
+    QVERIFY2(replaced.last()[2].toBool() && replaced.last()[3].toBool(),
+             qPrintable(replaced.last()[6].toString()));
+    QCOMPARE(replaced.last()[4].toString(), QStringLiteral("Alpha34"));
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Alpha[0-9]+ plain Alpha34."));
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Alpha12 plain Alpha34."));
+    QTRY_VERIFY(!session->dirty());
+    QTRY_VERIFY(session->literalReplaceAllAvailable() &&
+                session->regularExpressionReplaceSupported());
+    QVERIFY(session->replaceAllRegularExpression(
+        "Alpha[0-9]+", "Alpha[0-9]+", true, patEpoch,
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(replacedAll.size(), 5, 35000);
+    QVERIFY2(replacedAll.last()[1].toBool(),
+             qPrintable(replacedAll.last()[2].toString()));
+    QCOMPARE(session->surroundingText(),
+             QStringLiteral("Alpha[0-9]+ plain Alpha[0-9]+."));
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyXml(samePatPath,
+              QStringLiteral(R"(["Alpha[0-9]+ plain Alpha[0-9]+."])"));
+  }
   void regularExpressionReplaceAllWorkflow() {
     open("regular expression search.odt");
     const auto source = owned;

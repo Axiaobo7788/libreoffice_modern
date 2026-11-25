@@ -18,6 +18,7 @@ class QLocalSocket;
 class QProcess;
 class QTemporaryDir;
 class QTemporaryFile;
+class LogicHardeningTests;
 namespace lm {
 struct TableLayoutCellContext;
 struct TableLayoutSnapshot;
@@ -586,6 +587,7 @@ signals:
                             QString selected, QRectF rectangle, QString error);
 
 private:
+  friend class ::LogicHardeningTests;
   void start();
   void send(Message type, QVariantMap payload = {});
   void receive(Message type, const QVariantMap &payload);
