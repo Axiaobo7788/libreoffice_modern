@@ -2365,6 +2365,12 @@ Fcitx 本源码未运行。验证和负证据见
 多选结果会令原范围失效，保留勾选并要求用户重新确认。旧 helper 仍可不带限定查找，缺少 scoped Find All 能力时不下发该操作。
 完整 Writer 164/164、注册 36/37（已知 Save As）、两档 DPR 和实际生产核验见 `.local/classic-search-dialog-h1jvfdnu/selection-scope-preflight/scoped-find-all-draft/exact-83c0182/verification.json`。正则、跨段、多范围及完整对话框仍为 PARTIAL。
 
+### Regular expressions Find navigation and Find All（2026-11-25）
+
+源码 `7c94b4b`、`1bb2c49` 与 `d5ab313` 在 Classic Find and Replace 的 `Other options > Regular expressions` 接通只读式 `Find Next`、`Find Previous` 与 `Find All`，复用既有 `LmReplaceDialog` + `DocumentSession` + `LiteralSearch` typed 架构（`SearchItem.AlgorithmType=1`、`AlgorithmType2=2`），未建立第二套搜索 backend；其中 `d5ab313` 修复 Writer 25.8.3.2 对空段落 `^$` / `$` 并发出零宽副矩形与正面积矩形时误判无效几何的问题。应用与 worker 按 `regularExpressionSearchSupported` 能力及 document epoch 门禁，旧能力或未声明能力时禁用正则项；正则勾选后与 `Whole words only`、`Current selection only` 互斥，且 `m_findMatchTicket` 恒为 `0`，UI 与会话双层继续禁用 `Replace` 与 `Replace All`（提示 `Replacement with regular expressions is unavailable.`）。
+
+`exact-regexp-fix`（`d5ab313c6a8971f3f1eb7af88dc4e1338296c919`）验证 Formatting **7/7**（可写/只读正反导航、无匹配、非法语法、零宽与 `^$` 空段落模式及逐字节不变）、Logic **7/7**（参数边界与旧 helper 能力防线）、DPR1/DPR2 各 **6/6**（中英桌面/窄屏只读、Accessible、`qmlWarnings=[]`）、Shared Core **5/5**、私有生产 `gui-only` PASS（`Alpha12 → Alpha34 → Alpha12`、`Find All` 可见计数 `[2, 3]`、替换禁用、焦点归还且原稿不变）及授权注册 CTest **37/38** + 串行 `design-lab` **269/270**（`LANG=zh_CN.UTF-8 LANGUAGE=zh_CN LC_CTYPE=en_US.UTF-8`；`design-safety` 17/17、`writer-formatting` 175/175、`foundation-safety` 33/33、`logic-hardening` 82/82、`captures=1090`、`qmlWarnings=[]`、`0` 条 out-of-window 警告、保留 `6` 条既有 `DelegateModel::cancel`，唯一失败仍为既有 `classicSaveAsPickerWorkflow()`）。精确证据见 `.local/classic-regexp-find-preflight/exact-regexp-fix/verification.json`；同时保留 `1bb2c49` `^$` 负证据、`zh_CN`/`en_US` 区域与字体负证据及 `-j4` 下 `classicTableOfContentsUpdateWorkflow(update-menu-mouse)` 间歇失败负证据（`diag-toc.txt` 4/4 与串行 `design-lab` 均通过）。正则表达式 `Replace` / `Replace All`、`Current selection only` 正则与复杂选区仍独立为 `PARTIAL / DEFERRED`。
+
 ## Bounded literal Find All v1 — 2026-10-20
 
 固定 LibreOffice 25.8.3.2 `SearchItem` enum、Writer search handler 与 manifest-bound runtime 共同证明

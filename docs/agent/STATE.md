@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-11-24**。
+状态日期：**2026-11-25**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -20,18 +20,19 @@ Collabora 仅作工程证据，不替代 Writer 25.8.3.2 产品基线，不切�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
-REMAINDER_AUDIT_SOURCE: `9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
+CURRENT_CHECKPOINT_SOURCE: `d5ab313c6a8971f3f1eb7af88dc4e1338296c919`
+REMAINDER_AUDIT_SOURCE: `d5ab313c6a8971f3f1eb7af88dc4e1338296c919`
 ACTIVE_MILESTONE: `Classic UI structure and visual fidelity (PARTIAL / REVIEW_DEFERRED)`
 CURRENT_PRODUCT_BATCH: `Classic 查找与编辑导航`
-NEXT_READY: `查找与替换 > 其他选项 > 正则表达式。固定版已用普通和只读样本核验前后查找、无结果、选区回执及原件不变，以相同语义接入只读式查找导航。替换继续独立验收。`
-VALIDATION_STATUS: `9b8753c 在原 PDF Options 接通按次显式勾选导出后查看。取消和默认关无阅读器调用，勾选后关联的私有阅读器只收到成功文件一次且 SHA256 相同，原 ODT 不变。Foundation 4/4、两档 DPR 各 2/2、Writer 格式 171/171、Shared Core 5/5、授权注册 37/38。唯一失败为既有 Save As 预选，完整 DPR2、native Fcitx NOT RUN。`
-CI_SOURCE: `2a84ae2b884ea75ada5e8c4ecb9f002b81be5358`
+NEXT_READY: `查找与替换 > 其他选项 > 正则表达式替换（Replace / Replace All）。固定版已预检确认正向替换（含 $2-$1 反向引用）、全部替换及撤销/重做与重开有效，但原始 REPLACE_ALL 会绕过 LoadReadonly，须复用既有 Literal Search/Replace typed 架构与 worker 只读/上下文/连续替换防线接入。`
+VALIDATION_STATUS: `7c94b4b、1bb2c49 与 d5ab313 在原 Find and Replace 对话框「其他选项 > 正则表达式」接通只读式 Find Next/Previous 与 Find All（复用既有 Literal Search typed 架构、capability epoch 门禁、空段落 ^$/$ 零宽副矩形兼容、禁用 Replace/Replace All 与 Whole words/Current selection only 互斥）。exact-regexp-fix 实测 Formatting 7/7、Logic 7/7、DPR1 6/6（6 PNG, qmlWarnings=[]）、DPR2 6/6（6 PNG, qmlWarnings=[]）、Shared Core 5/5、私有生产 gui-only PASS（Alpha12→Alpha34→Alpha12、Find All 2/3 匹配、替换禁用、焦点归还、原稿不变）、授权注册 CTest 37/38 + 串行 design-lab 269/270（design-safety 17/17、writer-formatting 175/175、foundation-safety 33/33、logic-hardening 82/82、qmlWarnings=[]、0 out-of-window 警告、6 条既有 DelegateModel::cancel，仅既有 Save As picker 失败），verification.json 已索引核验并保留 1bb2c49 ^$、zh_CN/en_US 与 -j4 TOC 负证据；d5ab313 远端 CI 待推送后运行；完整 DPR2 与 native Fcitx NOT RUN。`
+CI_SOURCE: `4eff474edab20c1b11f8280e0a13fc46bd565d03`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`9b8753cd10cd2982af29b294d8a5cc8f2da0b1ff`
+最新验证应用 source：`d5ab313c6a8971f3f1eb7af88dc4e1338296c919`
 
-最新验证记录：`.local/pdf-view-after-export-visible-preflight/exact-viewer/verification.json`。
+最新验证记录：`.local/classic-regexp-find-preflight/exact-regexp-fix/verification.json`。
+前一导出后查看验证：`.local/pdf-view-after-export-visible-preflight/exact-viewer/verification.json`。
 前一图像分辨率验证：`.local/pdf-image-resolution-visible-preflight/exact-resolution/verification.json`。
 前一 JPEG 质量验证：`.local/pdf-jpeg-quality-visible-preflight/exact-quality/verification.json`。
 前一 Word 副本验证：`.local/save-copy-docx-visible-preflight/exact-docx/verification.json`。
@@ -183,6 +184,8 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 - 9b8753c 接通原 PDF Options 内「导出后查看」逐次勾选。生产同窗实际取消、默认关和开启导出均保留原稿，唯一的私有关联阅读器收到已确认的本地 PDF。
 - 文件批次完成文档属性、普通 DOCX 副本、PDF 图像与成品查看。文件主缺口仍为打印／预览、选择器预选及 PDF 选区，恢复条件见本表。下一批回到界面中可见的查找导航，先精确验证正则表达式的普通路径。
 - 查找与替换固定版「其他选项」的正则输入证据及受控预检保留在 `.local/classic-regexp-find-preflight/`。查找、替换的安全契约分别验收。
+- `7c94b4b`、`1bb2c49` 与 `d5ab313` 已在原 Find and Replace「其他选项 > 正则表达式」接通只读式 Find Next/Previous 与 Find All。三者严格复用既有 Literal Search typed 架构（`AlgorithmType=1`、`AlgorithmType2=2`），通过 `regularExpressionSearchSupported` 与 epoch 门禁拦截旧能力 helper，并在 `d5ab313` 兼容空段落 `^$` / `$` 并发零宽副矩形与正面积矩形；选项与 `Whole words only`、`Current selection only` 互斥，正则查找永不签发 `m_findMatchTicket`，UI 与会话双层继续禁用 Replace / Replace All。
+- `exact-regexp-fix`（`d5ab313c6a8971f3f1eb7af88dc4e1338296c919`）已完成 `binaries.sha256` 校验与 Formatting 7/7、Logic 7/7、DPR1/2 各 6/6（各 6 PNG, `qmlWarnings=[]`）、Shared Core 5/5、私有生产 `gui-only` PASS（`Alpha12→Alpha34→Alpha12`、Find All `[2, 3]`、替换禁用、焦点归还、原稿不变）及授权注册 CTest 37/38 + 串行 `design-lab` 269/270（`LANG=zh_CN.UTF-8 LANGUAGE=zh_CN LC_CTYPE=en_US.UTF-8`；`design-safety` 17/17、`writer-formatting` 175/175、`foundation-safety` 33/33、`logic-hardening` 82/82、`captures=1090`、`qmlWarnings=[]`、`0` 条 out-of-window 警告、保留 `6` 条既有 `DelegateModel::cancel`，仅既有 `classicSaveAsPickerWorkflow` 失败），并已由 `index-evidence.py` 写出 `.local/classic-regexp-find-preflight/exact-regexp-fix/verification.json`（`VERIFIED_WITH_KNOWN_QUALIFICATION`）。已保留 `1bb2c49` 空段落 `^$` 负证据、`zh_CN`/`en_US` 区域与字体负证据、`-j4` 下 `classicTableOfContentsUpdateWorkflow(update-menu-mouse)` 间歇失败负证据（`diag-toc.txt` 4/4 与串行 `design-lab` 均通过）、`4eff474` 标号生产负证据及早期 `exact-regexp` 候选作废记录。`.local/classic-regexp-find-preflight/replace-preflight/` 已确认固定版 regex Replace / Replace All（含 `$2-$1` 反向引用）、Undo/Redo 与重开有效，但原始 `REPLACE_ALL` 会绕过 `LoadReadonly`（`readonly-all.log`：`unexpected paragraph 3 True`），须在接入前复用 worker 只读、上下文与连续替换防线。
 - 旧取消回归遗留的私有 KWin 和停住的 helper 均已按所属清单退出。`b5aa999` 验证私有 KWin 不取得文件能力，强制终止 launcher 后四个直接拥有的进程退出。任意后代强制退出仍是独立 lifecycle 边界。
 - 前一批验证了页内几何、列宽和表格对齐。滚动后显示可见页仍保持原恢复条件。
 - Reset to Default Language 保持 PARKED，因为已继承的选区仍会变脏并出现撤销项。Save As/PDF 选择器预填、Print/Preview 与部分 Writer 撤销边界各有独立恢复条件。完整 Classic/Writer PARTIAL，例行 Reviewer REVIEW_DEFERRED。
@@ -649,7 +652,7 @@ checkpoint 覆盖或重跑。
 | PARKED / P0 native crash | Page Style / orientation | pinned LOK `.uno:ToggleOrientation` 第一次 writable 调用便 SIGSEGV；Core 不再崩溃且有可验证 history/save 或 bounded dialog transport 后恢复 |
 | DEFERRED P2 | Continue Numbering availability | Core 不发布 previous-list state；v1 只在 observed current-list context 启用，获得 authority 后再提高精度 |
 | DEFERRED P2 | New Writer Undo-all dirty 精度 | Core clean 后仍有 application unconfirmed edits；只有能区分当前 epoch 编辑且不漏报时恢复 |
-| DEFERRED | Advanced Search | literal Find/current Replace/Replace All/Find All 与重音匹配 v1 已闭合；regex/保护/复杂选区在收益超过新 0→70 能力时单独预检 |
+| DEFERRED | Advanced Search | literal Find/current Replace/Replace All/Find All、重音匹配及只读式 regex Find/Find All v1 已闭合；regex Replace/Replace All、regex Current selection only、保护与复杂选区按独立安全边界预检与调度 |
 | DEFERRED | Comment / Bookmark / Reference / Hyperlink advanced management | 相应 bounded v1 已闭合；author/thread/rename/protection/internal target 等按用户价值拆分后再调度 |
 | DEFERRED P2 | Bookmark Delete same-content refresh | generation 理论上可使 safe no-op 进入 quarantine；未复现数据丢失或错删，有常见路径实证后恢复 |
 | PARKED | Hyperlink removal target identity | public LOK 无 stable current-hyperlink identity；能独立证明 exact target 后恢复，不从文字/URL 猜测 |
