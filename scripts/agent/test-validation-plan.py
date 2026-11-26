@@ -208,7 +208,7 @@ class PlannerTests(unittest.TestCase):
             'gui-isolation-launcher-safety', 'offscreen-isolation-safety',
             'architecture-runtime', 'architecture-native-fcitx-isolated',
             'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
-            'table-select', 'table-split', 'table-borders',
+            'table-select', 'table-split', 'table-split-table', 'table-borders',
             'table-cell-background', 'table-cell-vertical-alignment', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
             'table-text-to-table', 'render-hardening', 'logic-hardening',
@@ -237,6 +237,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-delete'], 'table-tests')
         self.assertEqual(registered['table-select'], 'table-tests')
         self.assertEqual(registered['table-split'], 'table-tests')
+        self.assertEqual(registered['table-split-table'], 'table-tests')
         self.assertEqual(registered['table-borders'], 'table-tests')
         self.assertEqual(registered['table-cell-background'], 'table-tests')
         self.assertEqual(registered['table-cell-vertical-alignment'], 'table-tests')
@@ -248,6 +249,7 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('selectCellRowColumnWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectTableWorkflow', targets['table-tests']['functions'])
         self.assertIn('splitTableCellWorkflow', targets['table-tests']['functions'])
+        self.assertIn('splitTableWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableBorderArguments', targets['table-tests']['functions'])
         self.assertIn('tableBorderWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableCellBackgroundArguments', targets['table-tests']['functions'])
