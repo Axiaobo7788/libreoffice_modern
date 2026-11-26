@@ -282,11 +282,11 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,14,menuitem,.uno:Shrink,Decrease,True,
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,15,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,16,menuitem,.uno:ChangeCaseToUpper,UPPERCASE,True,writer.changeCaseUpper,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToUpper""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,17,menuitem,.uno:ChangeCaseToLower,lowercase,True,writer.changeCaseLower,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToLower""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,18,menuitem,.uno:ChangeCaseRotateCase,Cycle Case,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseRotateCase""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,18,menuitem,.uno:ChangeCaseRotateCase,Cycle Case,True,writer.changeCaseCycle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseRotateCase""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,19,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,20,menuitem,.uno:ChangeCaseToSentenceCase,Sentence case,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToSentenceCase""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,21,menuitem,.uno:ChangeCaseToTitleCase,Capitalize Every Word,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToTitleCase""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,22,menuitem,.uno:ChangeCaseToToggleCase,tOGGLE cASE,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToToggleCase""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,20,menuitem,.uno:ChangeCaseToSentenceCase,Sentence case,True,writer.changeCaseSentence,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToSentenceCase""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,21,menuitem,.uno:ChangeCaseToTitleCase,Capitalize Every Word,True,writer.changeCaseTitle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToTitleCase""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,22,menuitem,.uno:ChangeCaseToToggleCase,tOGGLE cASE,True,writer.changeCaseToggle,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ChangeCaseToToggleCase""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,23,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,24,menuitem,.uno:SmallCaps,Small capitals,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SmallCaps""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,25,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

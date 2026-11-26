@@ -99,14 +99,38 @@
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="38"/>
         <source>UPPERCASE</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>大写字母</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="39"/>
         <source>lowercase</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>小写字母</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="40"/>
+        <source>Cycle Case</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>循环切换大小写</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="41"/>
+        <source>Sentence case</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>首字母大写</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="42"/>
+        <source>Capitalize Every Word</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>词首字母大写</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="43"/>
+        <source>tOGGLE cASE</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>切换大小写</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="40"/>

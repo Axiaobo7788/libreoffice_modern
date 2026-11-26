@@ -219,6 +219,14 @@ bool safePortableExportTarget(const QString &path,
       !sameLexicalPath && !aliasesEditableDocument &&
       target.suffix().compare(suffix, Qt::CaseInsensitive) == 0;
 }
+bool isTextCaseCommand(const QString &uno) {
+  return uno == ".uno:ChangeCaseToUpper" ||
+      uno == ".uno:ChangeCaseToLower" ||
+      uno == ".uno:ChangeCaseRotateCase" ||
+      uno == ".uno:ChangeCaseToSentenceCase" ||
+      uno == ".uno:ChangeCaseToTitleCase" ||
+      uno == ".uno:ChangeCaseToToggleCase";
+}
 } // namespace
 
 static bool findEnabledDialogControl(const QJsonValue &value,
@@ -5000,8 +5008,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Thesaurus requires the typed dialog API");
     return;
   }
-  if (uno == ".uno:ChangeCaseToUpper" ||
-      uno == ".uno:ChangeCaseToLower") {
+  if (isTextCaseCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "Text-case conversion requires the typed API");
     return;
@@ -6195,8 +6202,7 @@ void LibreOfficeWorker::changeTextCase(
                        "Text-case conversion rejected before mutation");
     emit textCaseResult(epoch, intent, contextGeneration, uno, false, reason);
   };
-  if (uno != ".uno:ChangeCaseToUpper" &&
-      uno != ".uno:ChangeCaseToLower") {
+  if (!isTextCaseCommand(uno)) {
     reject("Unsupported text-case command");
     return;
   }

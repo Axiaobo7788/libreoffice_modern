@@ -4318,6 +4318,131 @@ private slots:
     QCOMPARE(session->paintRequests(), requests);
     QCOMPARE(session->pendingTileCount(), 0);
   }
+  void textCaseGuardsAndRecovery() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/textcase-guards-profile";
+    session = std::make_unique<lm::DocumentSession>(config);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("text case validation.odt");
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY(session->textCaseAvailable());
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->changeTextCase(QString(), epoch, generation));
+    QVERIFY(!session->changeTextCase(QStringLiteral(".uno:ChangeCaseToNotReal"),
+                                     epoch, generation));
+    QVERIFY(!session->changeTextCase(QStringLiteral(".uno:ChangeCaseToSentenceCase"),
+                                     epoch - 1, generation));
+    QVERIFY(!session->changeTextCase(QStringLiteral(".uno:ChangeCaseToTitleCase"),
+                                     epoch, generation - 1));
+    QVERIFY(!session->changeTextCase(QStringLiteral(".uno:ChangeCaseToToggleCase"),
+                                     epoch, 0));
+    QVERIFY(!session->dirty() && !session->textCasePending());
+
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] {
+      if (pid > 0) ::kill(pid, SIGCONT);
+    });
+    QSignalSpy finished(session.get(), &lm::DocumentSession::textCaseFinished);
+    QVERIFY(session->changeTextCase(QStringLiteral(".uno:ChangeCaseToSentenceCase"),
+                                    epoch, generation));
+    QVERIFY(session->textCasePending() && session->dirty());
+    const auto pendingIntent = session->m_pendingTextCaseIntent;
+    QVERIFY(pendingIntent > 0);
+    // Duplicate pending dispatch must fail without clearing the active intent.
+    QVERIFY(!session->changeTextCase(QStringLiteral(".uno:ChangeCaseToTitleCase"),
+                                     epoch, generation));
+    QCOMPARE(session->m_pendingTextCaseIntent, pendingIntent);
+    QVERIFY(!session->textCaseAvailable() && !session->specialCharacterAvailable() &&
+            !session->listActionAvailable());
+
+    // Stale or mismatched receipts are ignored while the real intent is pending.
+    emit session->m_engine->textCaseResult(
+        epoch - 1, pendingIntent, generation,
+        QStringLiteral(".uno:ChangeCaseToSentenceCase"), true, QString());
+    emit session->m_engine->textCaseResult(
+        epoch, pendingIntent + 1, generation,
+        QStringLiteral(".uno:ChangeCaseToSentenceCase"), true, QString());
+    emit session->m_engine->textCaseResult(
+        epoch, pendingIntent, generation - 1,
+        QStringLiteral(".uno:ChangeCaseToSentenceCase"), true, QString());
+    emit session->m_engine->textCaseResult(
+        epoch, pendingIntent, generation,
+        QStringLiteral(".uno:ChangeCaseToUpper"), true, QString());
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->textCasePending());
+
+    // Deadline expiry quarantines textCase without dropping unconfirmed dirty state.
+    session->m_textCaseDeadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("timed out"));
+    QVERIFY(!session->textCasePending() && session->m_textCaseBlocked);
+    QVERIFY(!session->textCaseAvailable());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(pendingIntent));
+
+    // Late worker completion after timeout must stay ignored.
+    emit session->m_engine->textCaseResult(
+        epoch, pendingIntent, generation,
+        QStringLiteral(".uno:ChangeCaseToSentenceCase"), true, QString());
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->m_textCaseBlocked && session->dirty());
+
+    ::kill(pid, SIGCONT);
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY(!session->m_textCaseBlocked && session->textCaseAvailable());
+    QVERIFY(!session->dirty());
+
+    // Malformed result (applied=true with non-empty error) quarantines safely.
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0) ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->textContextGeneration();
+    QVERIFY(session->changeTextCase(QStringLiteral(".uno:ChangeCaseToToggleCase"),
+                                    epoch2, gen2));
+    const auto intent2 = session->m_pendingTextCaseIntent;
+    emit session->m_engine->textCaseResult(
+        epoch2, intent2, gen2, QStringLiteral(".uno:ChangeCaseToToggleCase"),
+        true, QStringLiteral("contradictory error"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("Malformed"));
+    QVERIFY(session->m_textCaseBlocked && !session->textCaseAvailable());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Rapid close/reopen while a conversion is pending clears state cleanly.
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    session->key(LOK_KEYEVENT_KEYUP, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY(session->textCaseAvailable());
+    const auto epoch3 = session->documentEpoch();
+    QVERIFY(session->changeTextCase(QStringLiteral(".uno:ChangeCaseRotateCase"),
+                                    epoch3, session->textContextGeneration()));
+    QVERIFY(session->textCasePending());
+    open(fixture);
+    barrier();
+    QVERIFY(!session->textCasePending() && !session->m_textCaseBlocked);
+    QTRY_VERIFY(session->textCaseAvailable());
+    QVERIFY(!session->dirty());
+    QVERIFY(session->documentEpoch() > epoch3);
+#endif
+  }
   void cleanupTestCase() { session.reset(); }
 };
 QTEST_MAIN(LogicHardeningTests)

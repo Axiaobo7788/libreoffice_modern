@@ -55,6 +55,14 @@ bool validUserFacingSingleLineText(const QString &text) {
   }
   return true;
 }
+bool isTextCaseCommand(const QString &uno) {
+  return uno == ".uno:ChangeCaseToUpper" ||
+      uno == ".uno:ChangeCaseToLower" ||
+      uno == ".uno:ChangeCaseRotateCase" ||
+      uno == ".uno:ChangeCaseToSentenceCase" ||
+      uno == ".uno:ChangeCaseToTitleCase" ||
+      uno == ".uno:ChangeCaseToToggleCase";
+}
 } // namespace
 QString DocumentSession::localizedFormatPaintbrushError(
     const QString &message) const {
@@ -7025,8 +7033,7 @@ DocumentSession::commandSemantics(const QString &uno) {
       uno == ".uno:RightPara" || uno == ".uno:ParaLeftToRight" ||
       uno == ".uno:ParaRightToLeft" || uno == ".uno:StyleApply" ||
       uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
-      uno == ".uno:Color" || uno == ".uno:ChangeCaseToUpper" ||
-      uno == ".uno:ChangeCaseToLower" ||
+      uno == ".uno:Color" || isTextCaseCommand(uno) ||
       uno == ".uno:StyleUpdateByExample" ||
       uno == ".uno:StyleNewByExample")
     return Mutating;
@@ -7695,8 +7702,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
   }
-  if (uno == ".uno:ChangeCaseToUpper" ||
-      uno == ".uno:ChangeCaseToLower") {
+  if (isTextCaseCommand(uno)) {
     m_textCaseError = m_error =
         "Use the typed text-case API; raw mutation commands are unavailable";
     emit changed();
@@ -11185,8 +11191,7 @@ bool DocumentSession::changeTextCase(const QString &uno, quint64 expectedEpoch,
     emit changed();
     return false;
   };
-  if (uno != ".uno:ChangeCaseToUpper" &&
-      uno != ".uno:ChangeCaseToLower")
+  if (!isTextCaseCommand(uno))
     return reject("Unsupported text-case command");
   if (expectedEpoch != m_epoch ||
       expectedContextGeneration != m_textContextGeneration ||

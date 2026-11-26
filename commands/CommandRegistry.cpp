@@ -37,6 +37,10 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.fontColor", QT_TRANSLATE_NOOP("CommandLabels", "Font Color"), "color", ".uno:Color", "", "Character"},
       {"writer.changeCaseUpper", QT_TRANSLATE_NOOP("CommandLabels", "UPPERCASE"), "", ".uno:ChangeCaseToUpper", "", "Character"},
       {"writer.changeCaseLower", QT_TRANSLATE_NOOP("CommandLabels", "lowercase"), "", ".uno:ChangeCaseToLower", "", "Character"},
+      {"writer.changeCaseCycle", QT_TRANSLATE_NOOP("CommandLabels", "Cycle Case"), "", ".uno:ChangeCaseRotateCase", "Shift+F3", "Character"},
+      {"writer.changeCaseSentence", QT_TRANSLATE_NOOP("CommandLabels", "Sentence case"), "", ".uno:ChangeCaseToSentenceCase", "", "Character"},
+      {"writer.changeCaseTitle", QT_TRANSLATE_NOOP("CommandLabels", "Capitalize Every Word"), "", ".uno:ChangeCaseToTitleCase", "", "Character"},
+      {"writer.changeCaseToggle", QT_TRANSLATE_NOOP("CommandLabels", "tOGGLE cASE"), "", ".uno:ChangeCaseToToggleCase", "", "Character"},
       {"writer.paragraphStyle", QT_TRANSLATE_NOOP("CommandLabels", "Paragraph style"), "style", ".uno:StyleApply", "", "Styles"},
       {"writer.characterStyle", QT_TRANSLATE_NOOP("CommandLabels", "Character style"), "style", ".uno:StyleApply", "", "Styles"},
       {"writer.updateParagraphStyle", QT_TRANSLATE_NOOP("CommandLabels", "Update Style"), "styleupdatebyexample",
@@ -695,7 +699,9 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
-  for (const auto &id : {"writer.changeCaseUpper", "writer.changeCaseLower"}) {
+  for (const auto &id : {"writer.changeCaseUpper", "writer.changeCaseLower",
+                          "writer.changeCaseCycle", "writer.changeCaseSentence",
+                          "writer.changeCaseTitle", "writer.changeCaseToggle"}) {
     if (auto *action = get(id)) {
       const bool enabled = m_session->textCaseAvailable();
       if (action->enabled != enabled || action->stateObserved ||
@@ -1086,7 +1092,7 @@ void CommandRegistry::execute(Command *c) {
     emit insertSectionRequested();
   else if (id == "writer.insertHyperlink")
     emit insertHyperlinkRequested();
-  else if (id == "writer.changeCaseUpper" || id == "writer.changeCaseLower")
+  else if (id.startsWith("writer.changeCase"))
     m_session->changeTextCase(c->uno, m_session->documentEpoch(),
                               m_session->textContextGeneration());
   else if (id == "writer.removeList" || id == "writer.restartNumbering" ||
@@ -1364,7 +1370,8 @@ bool CommandRegistry::dispatchKey(QKeyEvent *event) {
   // Reset has an authoritative EnabledPayload contract. Consume an unavailable
   // shortcut without falling through to raw LOK input or inventing availability.
   if ((id == "writer.clearDirectFormatting" || id == "file.save" ||
-       id == "file.saveAs" || id.startsWith("writer.direction")) &&
+       id == "file.saveAs" || id.startsWith("writer.direction") ||
+       id.startsWith("writer.changeCase")) &&
       !c->enabled)
     return true;
   // A state callback can lag a preceding Ctrl+A or edit in the same key burst.
