@@ -5019,6 +5019,17 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Open Hyperlink does not accept arguments");
     return;
   }
+  if ((uno == ".uno:Shadowed" || uno == ".uno:OutlineFont") &&
+      (!args.isEmpty() || m_documentReadOnly ||
+       (m_imageViewWritableKnown && !m_imageViewWritable))) {
+    if (intent)
+      emit editUnchanged(
+          m_epoch, intent,
+          !args.isEmpty()
+              ? "Character shadow and outline toggles do not accept arguments"
+              : "Character shadow and outline toggles require a writable document");
+    return;
+  }
   if (uno == ".uno:SaveACopy") {
     emit editUnchanged(m_epoch, intent,
                        "Save a Copy requires the typed Save a Copy API");

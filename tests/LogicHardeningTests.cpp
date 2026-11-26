@@ -1,4 +1,5 @@
 #define LOK_USE_UNSTABLE_API
+#include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
 #include "engine/LibreOfficeEngine.h"
@@ -4599,6 +4600,74 @@ private slots:
     QVERIFY(!session->splitTablePending() && !session->m_tableSplitState->blocked);
     QVERIFY(!session->dirty());
 #endif
+  }
+  void shadowAndOutlineStateAndArgumentGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/shadow-outline-state-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    auto *shadow = commands.get("writer.shadow");
+    auto *outline = commands.get("writer.outlineFont");
+    QVERIFY(shadow && outline);
+    QVERIFY(shadow->checkable && !shadow->requiresValue);
+    QVERIFY(outline->checkable && !outline->requiresValue);
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked);
+    QVERIFY(!outline->stateObserved && !outline->enabled && !outline->checked);
+
+    owned.m_ready = true;
+    owned.m_epoch = 42;
+    owned.m_contextValid = true;
+    emit owned.changed();
+    emit owned.textContextChanged();
+    // Never optimistically enable before native LOK_CALLBACK_STATE_CHANGED.
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !commands.trigger(shadow->id));
+    QVERIFY(!outline->stateObserved && !outline->enabled && !commands.trigger(outline->id));
+
+    QSignalSpy states(&owned, &lm::DocumentSession::commandState);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:Shadowed=true");
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:OutlineFont=false");
+    QCOMPARE(states.size(), 2);
+    QVERIFY(shadow->stateObserved && shadow->enabled && shadow->checked);
+    QVERIFY(outline->stateObserved && outline->enabled && !outline->checked);
+
+    // Invalid / malformed / disabled / unparsed JSON payloads fail closed.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:Shadowed=invalid");
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:OutlineFont=disabled");
+    QVERIFY(!outline->stateObserved && !outline->enabled && !outline->checked);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:Shadowed=");
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, QByteArrayLiteral("{"));
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:Shadowed","disabled":false,"state":"true"})");
+    QCOMPARE(states.size(), 5);
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked);
+
+    // Restore valid state then check non-empty args rejection and readonly guard.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:Shadowed=true");
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:OutlineFont=true");
+    QVERIFY(shadow->enabled && shadow->checked);
+    QVERIFY(outline->enabled && outline->checked);
+
+    owned.command(".uno:Shadowed", R"({"Shadowed":{"type":"boolean","value":false}})");
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty());
+    owned.m_error.clear();
+    owned.command(".uno:OutlineFont", R"({"OutlineFont":{"type":"boolean","value":false}})");
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty());
+
+    owned.m_readOnly = true;
+    emit owned.changed();
+    QVERIFY(!shadow->enabled && !commands.trigger(shadow->id));
+    QVERIFY(!outline->enabled && !commands.trigger(outline->id));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, ".uno:Shadowed=true");
+    QVERIFY(!shadow->enabled && !commands.trigger(shadow->id));
+    QVERIFY(!owned.dirty());
+
+    owned.m_readOnly = false;
+    owned.close(true);
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked && shadow->value.isEmpty());
+    QVERIFY(!outline->stateObserved && !outline->enabled && !outline->checked && outline->value.isEmpty());
   }
   void cleanupTestCase() { session.reset(); }
 };

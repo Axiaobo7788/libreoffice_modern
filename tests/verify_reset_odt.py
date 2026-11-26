@@ -87,6 +87,7 @@ collapsed = phase.startswith("collapsed-")
 no_op = phase == "no-op"
 strike = phase.startswith("strike-")
 escapement = phase.startswith("escapement-")
+shadow_or_outline = phase.startswith("shadow-") or phase.startswith("outline-")
 summary = []
 for index, paragraph in enumerate(paragraphs):
     props = properties(defaults["paragraph"]) if "paragraph" in defaults else {}
@@ -140,6 +141,15 @@ for index, paragraph in enumerate(paragraphs):
             assert current.get(q("style:text-line-through-style"), "none") == ("solid" if struck else "none"), "wrong saved strikethrough state"
             if struck:
                 assert current.get(q("style:text-line-through-type"), "single") == "single", "wrong line-through type"
+        if shadow_or_outline:
+            shadow_active = phase in ("shadow-on", "shadow-redo", "shadow-outline-both", "shadow-outline-mixed-on") or (
+                phase in ("shadow-outline-collapsed", "shadow-outline-mixed-undo") and text.startswith("Alpha")
+            )
+            outline_active = phase in ("outline-on", "outline-redo", "shadow-outline-both", "shadow-outline-mixed-on") or (
+                phase in ("shadow-outline-collapsed", "shadow-outline-mixed-undo") and text.startswith("Alpha")
+            )
+            assert current.get(q("fo:text-shadow"), "none") == ("1pt 1pt" if shadow_active else "none"), "wrong saved character shadow state"
+            assert current.get(q("style:text-outline"), "false") == ("true" if outline_active else "false"), "wrong saved character outline state"
         if combined:
             assert current.get(q("fo:font-style"), "normal") == ("italic" if direct else "normal"), "wrong saved italic reset/undo state"
             # Clearing direct underline keeps the ordinary Internet Link style.

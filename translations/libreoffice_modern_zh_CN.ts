@@ -56,6 +56,18 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="30"/>
+        <source>Shadow</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label, zh-CN registry_zh-CN.xcd for .uno:Shadowed.</translatorcomment>
+        <translation>阴影</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="31"/>
+        <source>Outline Font Effect</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu Label, zh-CN registry_zh-CN.xcd for .uno:OutlineFont.</translatorcomment>
+        <translation>轮廓字</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="30"/>
         <source>Clear Direct Formatting</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>清除直接格式</translation>
@@ -6453,6 +6465,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="7013"/>
         <source>Paragraph direction does not accept unverified arguments</source>
         <translation>段落方向不接受未经验证的参数</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="7676"/>
+        <source>Character shadow and outline toggles do not accept unverified arguments</source>
+        <translation>字符阴影和轮廓字开关不接受未经验证的参数</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="7018"/>

@@ -76,6 +76,8 @@ CONNECTED.update({
  '.uno:CommonAlignJustified':'writer.alignJustify',
 })
 CONNECTED['.uno:FontDialog']='writer.characterDialog'
+CONNECTED['.uno:Shadowed']='writer.shadow'
+CONNECTED['.uno:OutlineFont']='writer.outlineFont'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:SplitTable']='writer.tableSplitTable'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'

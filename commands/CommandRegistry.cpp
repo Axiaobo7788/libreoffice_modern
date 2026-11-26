@@ -27,6 +27,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.strikeout", QT_TRANSLATE_NOOP("CommandLabels", "Strikethrough"), "strikeout", ".uno:Strikeout", "", "Character", true},
       {"writer.superscript", QT_TRANSLATE_NOOP("CommandLabels", "Superscript"), "superscript", ".uno:SuperScript", "", "Character", true},
       {"writer.subscript", QT_TRANSLATE_NOOP("CommandLabels", "Subscript"), "subscript", ".uno:SubScript", "", "Character", true},
+      {"writer.shadow", QT_TRANSLATE_NOOP("CommandLabels", "Shadow"), "", ".uno:Shadowed", "", "Character", true},
+      {"writer.outlineFont", QT_TRANSLATE_NOOP("CommandLabels", "Outline Font Effect"), "", ".uno:OutlineFont", "", "Character", true},
       {"writer.clearDirectFormatting", QT_TRANSLATE_NOOP("CommandLabels", "Clear Direct Formatting"), "clear-format", ".uno:ResetAttributes", "Ctrl+M", "Character"},
       {"writer.formatPaintbrush", QT_TRANSLATE_NOOP("CommandLabels", "Clone Formatting"), "formatpaintbrush",
        ".uno:FormatPaintbrush", "", "Character", true},
@@ -251,7 +253,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
@@ -1004,7 +1006,7 @@ void CommandRegistry::refreshValueAvailability() {
       }
       continue;
     }
-    const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+    const bool nativeToggle = c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
                               c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align");
     const bool nativeAvailability = c->id.startsWith("writer.paragraphSpacing") ||
                                     c->id.startsWith("writer.indent") || c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl";
@@ -1300,7 +1302,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         }
         continue;
       }
-      if (c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align")) {
         // Official IsActivePayload is a native boolean; do not infer state
         // from a fixture or optimistically invert it after dispatch.

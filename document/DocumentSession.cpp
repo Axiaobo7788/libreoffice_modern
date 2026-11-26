@@ -7127,7 +7127,7 @@ DocumentSession::commandSemantics(const QString &uno) {
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
-  if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" ||
+  if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" || uno == ".uno:Shadowed" || uno == ".uno:OutlineFont" ||
       uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
       uno == ".uno:RightPara" || uno == ".uno:ParaLeftToRight" ||
       uno == ".uno:ParaRightToLeft" || uno == ".uno:StyleApply" ||
@@ -7668,6 +7668,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if ((uno == ".uno:ParaLeftToRight" ||
        uno == ".uno:ParaRightToLeft") && !args.isEmpty()) {
     m_error = tr("Paragraph direction does not accept unverified arguments");
+    emit changed();
+    return;
+  }
+  if ((uno == ".uno:Shadowed" || uno == ".uno:OutlineFont") &&
+      !args.isEmpty()) {
+    m_error = tr("Character shadow and outline toggles do not accept unverified arguments");
     emit changed();
     return;
   }

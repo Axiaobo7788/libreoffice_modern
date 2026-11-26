@@ -22490,6 +22490,255 @@ private slots:
     count=dispatched.size(); click(button->objectName()); actions->doAction(QAccessibleActionInterface::pressAction());
     QCOMPARE(dispatched.size(),count); QVERIFY(!session->dirty()); capture("classic-strikeout-readonly");
   }
+  void classicShadowAndOutlineFontWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() + "/shadow outline 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("reset validation.odt"), owned));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-text-shadow-outline-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *shadow = commands->get("writer.shadow");
+    auto *outline = commands->get("writer.outlineFont");
+    QVERIFY(document && chrome && popup && shadow && outline);
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QSignalSpy selection(session.get(), &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
+    QCOMPARE(selection.last()[0].toString().trimmed(),
+             QString("Alpha formatting sample.\nBeta formatting sample."));
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 &&
+                                 document->visibleTileCount() > 0 &&
+                                 session->pendingTileCount() == 0,
+                             20000);
+    const auto paper = (document->mapToScene(
+                            document->documentToItem(QPointF(0, 0)) + QPointF(40, 40)) *
+                        window->devicePixelRatio()).toPoint();
+    QTRY_COMPARE_WITH_TIMEOUT(window->grabWindow().pixelColor(paper),
+                              QColor(Qt::white), 20000);
+    QTRY_VERIFY(shadow->stateObserved && shadow->enabled && !shadow->checked);
+    QTRY_VERIFY(outline->stateObserved && outline->enabled && !outline->checked);
+
+    const auto openTextMenu = [&] {
+      pressRenderedButton(findItem("classic-menu-4"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   uiLanguage->locale() == QStringLiteral("zh_CN")
+                       ? QStringLiteral("格式")
+                       : QStringLiteral("Format"));
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto formatItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int textIndex = -1;
+      for (int i = 0; i < formatItems.size(); ++i)
+        if (formatItems[i].toMap().value("uno").toString() == ".uno:FormatTextMenu")
+          textIndex = i;
+      QVERIFY(textIndex >= 0);
+      list->setProperty("currentIndex", textIndex);
+      QQuickItem *textEntry = nullptr;
+      QTRY_VERIFY((textEntry = list->property("currentItem").value<QQuickItem *>()) &&
+                  textEntry->objectName() == "classic-menu-entry-.uno:FormatTextMenu");
+      pressRenderedButton(textEntry);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(), QString("Text"));
+    };
+    const auto menuEntry = [&](int index, const QString &id, QQuickItem *&entry) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->setProperty("currentIndex", index);
+      QTRY_VERIFY((entry = list->property("currentItem").value<QQuickItem *>()) &&
+                  entry->objectName() == "classic-menu-entry-" + id);
+    };
+    const auto checkEntry = [&](int index, lm::Command *cmd,
+                                const QString &expectedName, bool expectedChecked,
+                                QQuickItem *&entry) {
+      menuEntry(index, cmd->id, entry);
+      QCOMPARE(entry->property("menuCheckable").toBool(), true);
+      QCOMPARE(entry->property("checked").toBool(), expectedChecked);
+      auto *indicator = findItem("classic-menu-indicator-" + cmd->id, entry);
+      QVERIFY(indicator && indicator->isVisible());
+      bool foundMark = false;
+      for (auto *child : indicator->childItems()) {
+        if (child->property("text").toString() == QStringLiteral("✓")) {
+          foundMark = true;
+          QCOMPARE(child->isVisible(), expectedChecked);
+        }
+      }
+      QVERIFY(foundMark);
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), expectedName);
+      QVERIFY(accessible->state().checkable && !accessible->state().disabled);
+      QCOMPARE(accessible->state().checked, expectedChecked);
+    };
+
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+
+    openTextMenu();
+    const auto textItems = scriptVariant(chrome->property("currentItems")).toList();
+    QVERIFY(textItems.size() > 11);
+    QCOMPARE(textItems[10].toMap().value("uno").toString(), QString(".uno:Shadowed"));
+    QCOMPARE(textItems[10].toMap().value("registryId").toString(), QString("writer.shadow"));
+    QCOMPARE(textItems[11].toMap().value("uno").toString(), QString(".uno:OutlineFont"));
+    QCOMPARE(textItems[11].toMap().value("registryId").toString(), QString("writer.outlineFont"));
+    QQuickItem *shadowEntry = nullptr;
+    QQuickItem *outlineEntry = nullptr;
+    checkEntry(10, shadow, "Shadow", false, shadowEntry);
+    checkEntry(11, outline, "Outline Font Effect", false, outlineEntry);
+
+    const auto dispatchBefore = dispatched.size();
+    pressRenderedButton(shadowEntry);
+    QTRY_COMPARE(dispatched.size(), dispatchBefore + 1);
+    QCOMPARE(dispatched.last()[0].toString(), shadow->id);
+    QTRY_VERIFY(shadow->checked && !outline->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+
+    openTextMenu();
+    checkEntry(10, shadow, "Shadow", true, shadowEntry);
+    checkEntry(11, outline, "Outline Font Effect", false, outlineEntry);
+    capture("classic-text-shadow-checked");
+
+    auto *list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(dispatched.size(), dispatchBefore + 2);
+    QCOMPARE(dispatched.last()[0].toString(), outline->id);
+    QTRY_VERIFY(shadow->checked && outline->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 20000);
+
+    openTextMenu();
+    checkEntry(10, shadow, "Shadow", true, shadowEntry);
+    checkEntry(11, outline, "Outline Font Effect", true, outlineEntry);
+    capture("classic-text-shadow-outline-both");
+    QMetaObject::invokeMethod(popup, "close");
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(shadow->checked && !outline->checked);
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(shadow->checked && outline->checked);
+
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(!saved.isEmpty(), 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_reset_odt.py"),
+                  owned, QString("shadow-outline-both")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!shadow->enabled && !shadow->stateObserved);
+    QVERIFY(!outline->enabled && !outline->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    QTRY_VERIFY(shadow->checked && outline->checked);
+    openTextMenu();
+    checkEntry(10, shadow, "Shadow", true, shadowEntry);
+    checkEntry(11, outline, "Outline Font Effect", true, outlineEntry);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->setProperty("currentIndex", 10);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_VERIFY(!shadow->checked && outline->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(shadow->checked && outline->checked);
+
+    QTest::keyClick(window, Qt::Key_M, Qt::ControlModifier);
+    QTRY_VERIFY(!shadow->checked && !outline->checked);
+
+    // zh_CN translation check & narrow layout check
+    configure(0, 0, false, false, "zh");
+    openTextMenu();
+    checkEntry(10, shadow, QStringLiteral("阴影"), false, shadowEntry);
+    checkEntry(11, outline, QStringLiteral("轮廓字"), false, outlineEntry);
+    checkLabels(window->contentItem());
+    capture("classic-text-shadow-outline-zh");
+    QMetaObject::invokeMethod(popup, "close");
+
+    window->resize(800, 760);
+    QTest::qWait(20);
+    openTextMenu();
+    checkEntry(10, shadow, QStringLiteral("阴影"), false, shadowEntry);
+    checkEntry(11, outline, QStringLiteral("轮廓字"), false, outlineEntry);
+    checkLabels(window->contentItem());
+    QMetaObject::invokeMethod(popup, "close");
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+
+    // LoadReadonly disabled & no-op & byte invariance
+    const auto readonly = temporary.path() + "/UI shadow outline readonly 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("readonly reset.odt"), readonly));
+    const auto readonlyBytes = bytes(readonly);
+    session->close(true);
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QVERIFY(!shadow->enabled && !outline->enabled);
+    openTextMenu();
+    const auto roDispatched = dispatched.size();
+    menuEntry(10, shadow->id, shadowEntry);
+    QVERIFY(!shadowEntry->isEnabled());
+    auto *shadowAcc = QAccessible::queryAccessibleInterface(shadowEntry);
+    QVERIFY(shadowAcc && shadowAcc->state().disabled);
+    menuEntry(11, outline->id, outlineEntry);
+    QVERIFY(!outlineEntry->isEnabled());
+    auto *outlineAcc = QAccessible::queryAccessibleInterface(outlineEntry);
+    QVERIFY(outlineAcc && outlineAcc->state().disabled);
+    list = findItem("classicMenuEntries");
+    QVERIFY(list);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    list->setProperty("currentIndex", 10);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(dispatched.size(), roDispatched);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    capture("classic-text-shadow-outline-readonly");
+    QVERIFY(warnings.isEmpty());
+  }
   void classicClearDirectFormattingWorkflow() {
     configure(0,0,false,false,"en"); window->resize(1440,900); window->setProperty("designMode",false);
     const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();

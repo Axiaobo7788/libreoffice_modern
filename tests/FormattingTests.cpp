@@ -77,6 +77,7 @@ class FormattingTests : public QObject {
                   uno == ".uno:Color" || uno == ".uno:ModifiedStatus" ||
                   uno == ".uno:ResetAttributes" || uno == ".uno:Strikeout" ||
                   uno == ".uno:SuperScript" || uno == ".uno:SubScript" ||
+                  uno == ".uno:Shadowed" || uno == ".uno:OutlineFont" ||
                   uno == ".uno:DefaultBullet" || uno == ".uno:DefaultNumbering" ||
                   uno == ".uno:ParaLeftToRight" ||
                   uno == ".uno:ParaRightToLeft" ||
@@ -9242,6 +9243,152 @@ private slots:
     emit session->commandState(".uno:Strikeout","true");
     QVERIFY(!strike->enabled && !commands->trigger(strike->id)); QVERIFY(!session->dirty());
   }
+  void shadowAndOutlineFontWorkflow() {
+    open("reset validation.odt");
+    auto *shadow = commands->get("writer.shadow");
+    auto *outline = commands->get("writer.outlineFont");
+    QVERIFY(shadow && shadow->checkable && !shadow->requiresValue);
+    QVERIFY(outline && outline->checkable && !outline->requiresValue);
+    QCOMPARE(shadow->uno, QString(".uno:Shadowed"));
+    QCOMPARE(outline->uno, QString(".uno:OutlineFont"));
+    QCOMPARE(shadow->label, QString("Shadow"));
+    QCOMPARE(outline->label, QString("Outline Font Effect"));
+    QVERIFY(shadow->shortcut.isEmpty() && outline->shortcut.isEmpty());
+    QTRY_VERIFY(shadow->stateObserved && shadow->enabled && !shadow->checked);
+    QTRY_VERIFY(outline->stateObserved && outline->enabled && !outline->checked);
+
+    for (const auto &uno : {QString(".uno:Shadowed"), QString(".uno:OutlineFont")}) {
+      session->command(uno, R"({"Value":{"type":"boolean","value":true}})");
+      QVERIFY(!session->error().isEmpty());
+      QVERIFY(!session->dirty());
+    }
+
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto savePhase = [&](const QString &phase) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyResetSave(phase);
+      const auto evidence = qEnvironmentVariable("LM_FORMATTING_EVIDENCE");
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        QFile::remove(evidence + "/native-" + phase + ".odt");
+        QVERIFY(QFile::copy(owned, evidence + "/native-" + phase + ".odt"));
+      }
+    };
+
+    for (const auto &phase : {QString("on"), QString("undo"), QString("redo"), QString("off")}) {
+      const auto id = phase == "undo" ? QString("edit.undo")
+                    : phase == "redo" ? QString("edit.redo") : shadow->id;
+      QTRY_VERIFY(commands->get(id)->enabled);
+      QVERIFY(commands->trigger(id)); barrier();
+      QTRY_COMPARE(shadow->checked, phase == "on" || phase == "redo");
+      QVERIFY(!outline->checked);
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      savePhase("shadow-" + phase);
+    }
+
+    for (const auto &phase : {QString("on"), QString("undo"), QString("redo"), QString("off")}) {
+      const auto id = phase == "undo" ? QString("edit.undo")
+                    : phase == "redo" ? QString("edit.redo") : outline->id;
+      QTRY_VERIFY(commands->get(id)->enabled);
+      QVERIFY(commands->trigger(id)); barrier();
+      QTRY_COMPARE(outline->checked, phase == "on" || phase == "redo");
+      QVERIFY(!shadow->checked);
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      savePhase("outline-" + phase);
+    }
+
+    QVERIFY(commands->trigger(shadow->id)); barrier();
+    QTRY_VERIFY(shadow->checked && !outline->checked);
+    QVERIFY(commands->trigger(outline->id)); barrier();
+    QTRY_VERIFY(shadow->checked && outline->checked);
+
+    QSignalSpy prepared(session.get(), &lm::DocumentSession::characterFormatPrepared);
+    QTRY_VERIFY(session->characterFormatAvailable());
+    QVERIFY(session->requestCharacterFormat(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
+    QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+    const auto dialogValues = prepared.last()[3].toMap();
+    QVERIFY(dialogValues.value("shadow").toBool());
+    QVERIFY(dialogValues.value("outline").toBool());
+
+    savePhase("shadow-outline-both");
+    session->open(QUrl::fromLocalFile(owned));
+    QVERIFY(!shadow->enabled && !shadow->stateObserved);
+    QVERIFY(!outline->enabled && !outline->stateObserved);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000); barrier();
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(shadow->enabled && shadow->checked);
+    QTRY_VERIFY(outline->enabled && outline->checked);
+    QVERIFY(!session->dirty());
+
+    QVERIFY(commands->trigger("writer.clearDirectFormatting")); barrier();
+    QTRY_VERIFY(!shadow->checked && !outline->checked);
+    savePhase("shadow-outline-clear");
+
+    key(1028 | 0x2000); key(1027); // collapsed caret inside Alpha
+    QVERIFY(commands->trigger(shadow->id)); barrier();
+    QVERIFY(commands->trigger(outline->id)); barrier();
+    QTRY_VERIFY(shadow->checked && outline->checked);
+    savePhase("shadow-outline-collapsed");
+
+    key(1029 | 0x2000); // unformatted Beta
+    QTRY_VERIFY(!shadow->checked && !outline->checked);
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    // Official IsActivePayload reports false for mixed ranges.
+    QTRY_VERIFY(shadow->stateObserved && shadow->enabled && !shadow->checked);
+    QTRY_VERIFY(outline->stateObserved && outline->enabled && !outline->checked);
+    QVERIFY(commands->trigger(shadow->id)); barrier();
+    QVERIFY(commands->trigger(outline->id)); barrier();
+    QTRY_VERIFY(shadow->checked && outline->checked);
+    savePhase("shadow-outline-mixed-on");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo")); barrier();
+    QVERIFY(commands->trigger("edit.selectAll")); barrier();
+    QTRY_VERIFY(!shadow->checked && !outline->checked);
+    savePhase("shadow-outline-mixed-undo");
+
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo")); barrier();
+    QTRY_VERIFY(shadow->checked && outline->checked);
+    QVERIFY(commands->trigger("writer.clearDirectFormatting")); barrier();
+    QTRY_VERIFY(!shadow->checked && !outline->checked);
+    savePhase("shadow-outline-clear");
+
+    emit session->commandState(".uno:Shadowed", "invalid");
+    emit session->commandState(".uno:OutlineFont", "disabled");
+    QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked && !commands->trigger(shadow->id));
+    QVERIFY(!outline->stateObserved && !outline->enabled && !outline->checked && !commands->trigger(outline->id));
+    session->close(true);
+    QVERIFY(!shadow->enabled && !shadow->stateObserved && shadow->value.isEmpty());
+    QVERIFY(!outline->enabled && !outline->stateObserved && outline->value.isEmpty());
+
+    open("readonly reset.odt");
+    QFile roFile(owned);
+    QVERIFY(roFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = roFile.readAll();
+    roFile.close();
+    shadow = commands->get("writer.shadow");
+    outline = commands->get("writer.outlineFont");
+    QVERIFY(session->readOnly());
+    for (auto *cmd : {shadow, outline}) {
+      QVERIFY(!cmd->enabled && !commands->trigger(cmd->id));
+      emit session->commandState(cmd->uno, "true");
+      QVERIFY(!cmd->enabled && !commands->trigger(cmd->id));
+    }
+    QVERIFY(!session->dirty());
+    QVERIFY(roFile.open(QIODevice::ReadOnly));
+    QCOMPARE(roFile.readAll(), readonlyBytes);
+  }
   void clearDirectFormattingWorkflow() {
     open("reset validation.odt");
     auto *reset = commands->get("writer.clearDirectFormatting");
@@ -10498,7 +10645,7 @@ private slots:
     for (const auto &id : {"writer.alignLeft", "writer.alignCenter", "writer.alignRight", "writer.alignJustify"})
       QTRY_VERIFY(commands->get(id)->stateObserved && commands->get(id)->enabled);
     QTRY_VERIFY(commands->get("writer.strikeout")->enabled && commands->get("writer.strikeout")->stateObserved);
-    for(const auto &id:{"writer.superscript","writer.subscript"}) QTRY_VERIFY(commands->get(id)->enabled && commands->get(id)->stateObserved);
+    for(const auto &id:{"writer.superscript","writer.subscript","writer.shadow","writer.outlineFont"}) QTRY_VERIFY(commands->get(id)->enabled && commands->get(id)->stateObserved);
     const auto pid = session->engineProcessId();
     QSignalSpy fontStepFinished(
         session.get(), &lm::DocumentSession::fontSizeStepFinished);
@@ -10521,7 +10668,7 @@ private slots:
             !color->stateObserved);
     QVERIFY(!commands->get("writer.clearDirectFormatting")->enabled && !commands->get("writer.clearDirectFormatting")->stateObserved);
     QVERIFY(!commands->get("writer.strikeout")->enabled && !commands->get("writer.strikeout")->stateObserved && !commands->get("writer.strikeout")->checked);
-    for(const auto &id:{"writer.superscript","writer.subscript"}) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
+    for(const auto &id:{"writer.superscript","writer.subscript","writer.shadow","writer.outlineFont"}) QVERIFY(!commands->get(id)->enabled && !commands->get(id)->stateObserved && !commands->get(id)->checked);
     QVERIFY(!commands->get("writer.bullets")->enabled && !commands->get("writer.bullets")->stateObserved);
     QVERIFY(!commands->get("writer.numbering")->enabled && !commands->get("writer.numbering")->stateObserved);
     for (const auto &id : {"writer.lineSpacing1", "writer.lineSpacing15", "writer.lineSpacing2"})

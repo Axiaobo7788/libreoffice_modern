@@ -274,8 +274,8 @@ menu,/.uno:FormatMenu/.uno:FormatTextMenu,6,menuseparator,,,True,,structural-ref
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,7,menuitem,.uno:SuperScript,Superscript,True,writer.superscript,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SuperScript""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,8,menuitem,.uno:SubScript,Subscript,True,writer.subscript,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SubScript""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,10,menuitem,.uno:Shadowed,Shadow,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shadowed""}"
-menu,/.uno:FormatMenu/.uno:FormatTextMenu,11,menuitem,.uno:OutlineFont,Outline Font Effect,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OutlineFont""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,10,menuitem,.uno:Shadowed,Shadow,True,writer.shadow,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shadowed""}"
+menu,/.uno:FormatMenu/.uno:FormatTextMenu,11,menuitem,.uno:OutlineFont,Outline Font Effect,True,writer.outlineFont,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OutlineFont""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,13,menuitem,.uno:Grow,Increase,True,writer.increaseFontSize,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Grow""}"
 menu,/.uno:FormatMenu/.uno:FormatTextMenu,14,menuitem,.uno:Shrink,Decrease,True,writer.decreaseFontSize,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Shrink""}"
@@ -878,8 +878,8 @@ format,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/too
 format,,20,toolbaritem,.uno:SuperScript,Superscript,True,writer.superscript,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SuperScript""}"
 format,,21,toolbaritem,.uno:SubScript,Subscript,True,writer.subscript,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:SubScript""}"
 format,,22,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
-format,,23,toolbaritem,.uno:Shadowed,Shadow,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Shadowed"", ""visible"": ""false""}"
-format,,24,toolbaritem,.uno:OutlineFont,Outline Font Effect,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:OutlineFont"", ""visible"": ""false""}"
+format,,23,toolbaritem,.uno:Shadowed,Shadow,False,writer.shadow,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:Shadowed"", ""visible"": ""false""}"
+format,,24,toolbaritem,.uno:OutlineFont,Outline Font Effect,False,writer.outlineFont,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:OutlineFont"", ""visible"": ""false""}"
 format,,25,toolbaritem,.uno:ResetAttributes,Clear,True,writer.clearDirectFormatting,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ResetAttributes""}"
 format,,26,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,27,toolbaritem,.uno:ChangeCaseToLower,lowercase,False,writer.changeCaseLower,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:ChangeCaseToLower"", ""visible"": ""false""}"
