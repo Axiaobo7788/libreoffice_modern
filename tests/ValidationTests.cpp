@@ -2427,6 +2427,14 @@ private slots:
     QVERIFY(dialog);
     auto *palette = window->findChild<QObject *>("commandPalette");
     QVERIFY(palette);
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    auto restoreUi = qScopeGuard([&] {
+      QMetaObject::invokeMethod(palette, "close");
+      if (drawer)
+        QMetaObject::invokeMethod(drawer, "close");
+      window->resize(1280, 820);
+      QCoreApplication::processEvents();
+    });
     QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
     QTRY_VERIFY(palette->property("visible").toBool());
     screenshot("palette");
@@ -2449,12 +2457,33 @@ private slots:
     // component in the same engine.
     QQmlComponent theme(engine.get());
     theme.setData(
-        "import QtQuick; import 'components'; QtObject { function configure(s: "
-        "int, d: int, n: bool) { LmTheme.skin=s; LmTheme.density=d; "
-        "LmTheme.dark=n } }",
+        "import QtQuick; import 'components'; QtObject { "
+        "readonly property int skin: LmTheme.skin; "
+        "readonly property int density: LmTheme.density; "
+        "readonly property int colorMode: LmTheme.colorMode; "
+        "readonly property bool dark: LmTheme.dark; "
+        "readonly property bool highContrast: LmTheme.highContrast; "
+        "function configure(s: int, d: int, n: bool) { "
+        "LmTheme.skin=s; LmTheme.density=d; LmTheme.dark=n } "
+        "function restore(s: int, d: int, m: int, n: bool, h: bool) { "
+        "LmTheme.skin=s; LmTheme.density=d; LmTheme.colorMode=m; "
+        "LmTheme.dark=n; LmTheme.highContrast=h } }",
         QUrl::fromLocalFile(QStringLiteral(LM_QML_DIR "/ThemeHarness.qml")));
     std::unique_ptr<QObject> controller(theme.create());
     QVERIFY2(controller != nullptr, qPrintable(theme.errorString()));
+    const int initialSkin = controller->property("skin").toInt();
+    const int initialDensity = controller->property("density").toInt();
+    const int initialColorMode = controller->property("colorMode").toInt();
+    const bool initialDark = controller->property("dark").toBool();
+    const bool initialHighContrast =
+        controller->property("highContrast").toBool();
+    auto restoreTheme = qScopeGuard([&] {
+      QMetaObject::invokeMethod(
+          controller.get(), "restore", Q_ARG(int, initialSkin),
+          Q_ARG(int, initialDensity), Q_ARG(int, initialColorMode),
+          Q_ARG(bool, initialDark), Q_ARG(bool, initialHighContrast));
+      QCoreApplication::processEvents();
+    });
     for (int skin = 0; skin < 2; ++skin)
       for (int density = 0; density < 3; ++density)
         for (bool dark : {false, true}) {
@@ -2468,7 +2497,6 @@ private slots:
         }
     window->resize(800, 760);
     QTest::qWait(100);
-    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
     QVERIFY(drawer);
     QMetaObject::invokeMethod(drawer, "open");
     QTRY_VERIFY(drawer->property("visible").toBool());
