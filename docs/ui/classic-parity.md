@@ -1224,6 +1224,12 @@ Smoke **11/11**。生产 private-KWin black-box 已真实启动 app 并捕获 Cl
 driver 未能可靠把焦点从 popup Close 移入虚拟列表的 Navigator 行，因此该独立入口走查保留
 **PARTIAL**，不冒充全黑盒 PASS。live heading outline 与完整 Navigator 继续 **PARKED/PARTIAL**。
 
+### Format > Text extended case commands bounded v1（2026-11-26）
+
+source `78651206a15346cf3445fc9a256fe53068fd6fbd` 在官方 Writer 25.8.3.2 `Format > Text` 子菜单与快捷键系统扩展启用其余 4 项拉丁大小写转换命令：`writer.changeCaseCycle`（`.uno:ChangeCaseRotateCase`，`Cycle Case`，快捷键 `Shift+F3`）、`writer.changeCaseSentence`（`.uno:ChangeCaseToSentenceCase`，`Sentence case`）、`writer.changeCaseTitle`（`.uno:ChangeCaseToTitleCase`，`Capitalize Every Word`）与 `writer.changeCaseToggle`（`.uno:ChangeCaseToToggleCase`，`tOGGLE cASE`），与已有 `UPPERCASE` / `lowercase` 共用 `CHAR-018` typed `textCase` 管线（`isTextCaseCommand(uno)` 扩展至 6 条 `ChangeCase*` 命令，不新增成员变量、计时器或 IPC 消息，双层继续拒绝 raw `.uno:ChangeCase*`，`CommandRegistry::dispatchKey()` 对禁用态 `Shift+F3` 提前消费不透传给 LOK，`LmFindBar` 仅在 `find-query` 聚焦时局部处理 `F3`/`Shift+F3`）。`LmClassicChrome.qml` 的 `afterMenuClose` epoch 守卫对齐 `!id.startsWith("writer.changeCase")`，并同步生成 `ClassicReference.js` / `official-command-inventory.csv` 与 `translations/libreoffice_modern_zh_CN.ts`（采用固定 25.8.3.2 `registry_zh-CN.xcd` 标签：`大写字母`、`小写字母`、`循环切换大小写`、`首字母大写`、`词首字母大写`、`切换大小写`）。
+
+`.local/classic-text-case-extended-preflight/exact/verification.json`（`sha256: d8dc465363fd3dac747ef2d2c4618dd922e55ae83b0aebca87b1f9f9331b257c`，`VERIFIED_WITH_KNOWN_QUALIFICATION`）记录 clean `7865120` 的 `STRONG` 证据：Formatting **5/5**（3 条用例+init/cleanup，含 `textCaseExtendedModesWorkflow`）、Logic **3/3**（1 条用例+init/cleanup，`textCaseGuardsAndRecovery`，`0` 条 `QSocketNotifier` 警告）、`validation-gui` **5/5**（`--gui-only`，含 `classicTextCaseMenuAndShortcutWorkflow`）、DPR1/DPR2 `design-lab-tests` 各 **7/7**（各 5 条用例+init/cleanup、20 PNG、`qmlWarnings=[]`、`0` out-of-window）、Shared Core Smoke **5/5**（`workingPatchSha256` 为空补丁）、`validation-fixtures` **1/1**、`check-source-privacy.py` PASS（299 文件）；私有生产 `--gui-only`（`20261126-154045-0a9fb84d8d`，`audit.json` `VERIFIED`，6 PNGs + `tests/verify_text_case.py` + `LoadReadonly` 全 6 项禁用与 `Shift+F3` 无操作/原件字节不变）；授权注册 CTest `-j4`（`LC_CTYPE=en_US.UTF-8`）**37/37 PASS**（`2394.07s`，含 `writer-formatting` 189/189、`logic-hardening` 86/86、`design-safety` 17/17、`foundation-safety` 33/33、`design-lab-fullscreen` 3/3、`table-layout` 3/3、`writer-domain-state` 20/20）+ 串行 `-j1` `design-lab` **274/275**（`1026542ms`，`captures=1103`，`qmlWarnings=[]`，`0` out-of-window，7 条已知 Qt 控制台警告，唯一失败为历史 `classicSaveAsPickerWorkflow()` at `DesignLabTests.cpp(19328)`，唯一跳过为 `classicFullScreenShellWorkflow()`）。显式保留负证据：`exact/zhcn-negative/`（隔离 `--offscreen` 下 `LC_CTYPE=zh_CN.UTF-8` Fontconfig 将 `sans-serif` 解析为 `DroidSansFallback.ttf` 而非 `NotoSans-Regular.ttf` 致工具栏选择器宽度扩增溢出）及初始 AT-SPI `20261126-153832-d1f93c72e6`（PyGObject `Atspi.Accessible.get_text` 遮蔽）。`Small capitals`（`.uno:SmallCaps`）与东亚全半角/假名（`Half-width` / `Full-width` / `Hiragana` / `Katakana`）保持可见禁用，`Cycle Case` 光标处非词尾空白安全拒绝且维持 `textCaseAvailable() == true`，Core no-op `.uno:ModifiedStatus=true` 维持保守 dirty，`.ts` 后续条目 `<location>` -4 行偏移不影响 `.qm` 编译/查找；`REVIEW_DEFERRED`、`LM_NATIVE_FCITX_CASE=0` 与完整 DPR2 `NOT RUN` 边界不变。
+
 ### Navigator Comments bounded v1（2026-11-26）
 
 source `d16bc4a2586626674de10689e34d3d742798086b` 在官方 Writer 25.8.3.2 Navigator 内容树（`F5` 浮动 `classicFloatingNavigator` 与停靠 Sidebar `NavigatorDeck`，`qml/components/LmNavigator.qml`）启用复用 `.uno:ViewAnnotations` / `DocumentSession::comments()` / `goToComment()` 的 `Comments` 目录与页码/坐标跳转。`Headings`（`NAV-001`）与其余 13 类保持禁用且 0 子行（`tree.count == 18` 不变）；当文档无批注或 `commentCatalogueError` 非空时，`Comments` 禁用且无子行。每条批注保留 `✓ ` 已解决前缀、单行 `ElideRight` 换行折叠与截断悬停 `ToolTip`；`DocumentSession::commentNavigationAvailable()` 与 `LibreOfficeWorker::goToComment()` 对称围栏 `*Pending()` 并发操作、旧 epoch/catalogue generation 及 `goToComment()` 清除书签选中态。双击、`Return` 或 `Space` 跳转后保持浮动 Navigator 非模态打开并将焦点还回正文，`Escape` 关闭浮窗或折叠桌面侧栏并回焦，`390×760` 窄窗抽屉在跳转后自动收起；实时插入、删除与 `Ctrl+Z` 撤销会同步更新目录且 `LoadReadonly` 原件字节不变。
@@ -1466,7 +1472,10 @@ warnings. The earlier shared-desktop focus/Fcitx failure and a wrong-primary-fix
 run remain negative evidence. Core can mark an already-target-case word modified
 without adding Undo; the application deliberately preserves that native dirty signal. Cycle Case,
 Sentence case, Capitalize Every Word, tOGGLE cASE and Asian-width/kana commands
-remain disabled and require independent contracts. Complete Formatting and
+remained disabled at `13c6b28` and required independent contracts (subsequently, `7865120`
+enabled `Cycle Case (Shift+F3)`, `Sentence case`, `Capitalize Every Word`, and `tOGGLE cASE`
+as documented in *Format > Text extended case commands bounded v1（2026-11-26）* and `CHAR-018`;
+`Small capitals` and Asian-width/kana commands remain disabled). Complete Formatting and
 Classic parity remain **PARTIAL**.
 
 ## Task-pool v2 — 2026-10-11
