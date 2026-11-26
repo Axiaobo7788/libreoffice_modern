@@ -1,11 +1,13 @@
 #define LOK_USE_UNSTABLE_API
 #include "document/DocumentSession.h"
+#include "document/writer/formatting/TableSplitSessionState.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/TileInvalidation.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
 #include "engine/PageNavigation.h"
 #include "engine/SectionActions.h"
+#include "engine/TableActions.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
 #include <QJsonDocument>
@@ -4441,6 +4443,161 @@ private slots:
     QTRY_VERIFY(session->textCaseAvailable());
     QVERIFY(!session->dirty());
     QVERIFY(session->documentEpoch() > epoch3);
+#endif
+  }
+  void splitTableGuardsAndRecovery() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/splittable-guards-profile";
+    session = std::make_unique<lm::DocumentSession>(config);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("table split validation.odt");
+    const auto key = [&](int code) {
+      session->key(LOK_KEYEVENT_KEYINPUT, 0, code);
+      session->key(LOK_KEYEVENT_KEYUP, 0, code);
+    };
+    const auto enterRow2 = [&]() {
+      QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+      session->command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(!results.isEmpty(), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(session->tableContextGeneration() > 0, 10000);
+      QVERIFY(!session->splitTableAvailable());
+      key(1024);
+      key(1024);
+      QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                                QStringLiteral("R2C1 中文"), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(session->splitTableAvailable(), 10000);
+    };
+
+    open(fixture);
+    enterRow2();
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->tableContextGeneration();
+    QVERIFY(!session->splitTable(0, epoch, generation));
+    QVERIFY(!session->splitTable(5, epoch, generation));
+    QVERIFY(!session->splitTable(-1, epoch, generation));
+    QVERIFY(!session->splitTable(2, epoch - 1, generation));
+    QVERIFY(!session->splitTable(2, epoch, generation - 1));
+    QVERIFY(!session->splitTable(2, epoch, 0));
+    session->command(".uno:SplitTable");
+    QVERIFY(!session->dirty() && !session->splitTablePending());
+
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] {
+      if (pid > 0)
+        ::kill(pid, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::splitTableFinished);
+    QVERIFY(session->splitTable(2, epoch, generation));
+    QVERIFY(session->splitTablePending() && session->dirty());
+    const auto pendingIntent = session->m_tableSplitState->intent;
+    QVERIFY(pendingIntent > 0);
+    QVERIFY(session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->splitTableAvailable() &&
+            !session->splitTableCellAvailable() &&
+            !session->tableToTextAvailable());
+    // Duplicate dispatch fails without overwriting active intent.
+    QVERIFY(!session->splitTable(1, epoch, generation));
+    QCOMPARE(session->m_tableSplitState->intent, pendingIntent);
+
+    // Stale or mismatched receipts are ignored.
+    emit session->m_engine->splitTableResult(epoch - 1, pendingIntent,
+                                             generation, 2, true, true, {});
+    emit session->m_engine->splitTableResult(epoch, pendingIntent + 1,
+                                             generation, 2, true, true, {});
+    emit session->m_engine->splitTableResult(epoch, pendingIntent,
+                                             generation - 1, 2, true, true, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->splitTablePending());
+
+    // Deadline expiry quarantines safely.
+    session->m_tableSplitState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("timed out"));
+    QVERIFY(!session->splitTablePending() &&
+            session->m_tableSplitState->blocked);
+    QVERIFY(!session->splitTableAvailable());
+    QVERIFY(session->dirty() &&
+            session->m_unconfirmedEdits.contains(pendingIntent));
+
+    // Late receipt after timeout is ignored.
+    emit session->m_engine->splitTableResult(epoch, pendingIntent, generation,
+                                             2, true, true, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(session->m_tableSplitState->blocked && session->dirty());
+
+    ::kill(pid, SIGCONT);
+    open(fixture);
+    enterRow2();
+    QVERIFY(!session->m_tableSplitState->blocked && !session->dirty());
+
+    // Malformed receipt (applied=true with non-empty error) quarantines safely.
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->tableContextGeneration();
+    QVERIFY(session->splitTable(3, epoch2, gen2));
+    const auto intent2 = session->m_tableSplitState->intent;
+    emit session->m_engine->splitTableResult(
+        epoch2, intent2, gen2, 3, true, true,
+        QStringLiteral("contradictory error"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("Malformed"));
+    QVERIFY(session->m_tableSplitState->blocked &&
+            !session->splitTableAvailable());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Verified unchanged restores clean state without quarantine.
+    open(fixture);
+    enterRow2();
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const auto epoch3 = session->documentEpoch();
+    const auto gen3 = session->tableContextGeneration();
+    QVERIFY(session->splitTable(1, epoch3, gen3));
+    const auto intent3 = session->m_tableSplitState->intent;
+    emit session->m_engine->editUnchanged(epoch3, intent3,
+                                          QStringLiteral("unchanged"));
+    emit session->m_engine->splitTableResult(
+        epoch3, intent3, gen3, 1, false, false,
+        QStringLiteral("LibreOffice left the table unchanged"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->m_tableSplitState->blocked);
+    QVERIFY(!session->dirty() && !session->m_unconfirmedEdits.contains(intent3));
+    ::kill(pid3, SIGCONT);
+
+    // Rapid close/reopen while pending clears cleanly.
+    const auto pid4 = session->engineProcessId();
+    QVERIFY(pid4 > 0 && ::kill(pid4, SIGSTOP) == 0);
+    auto resume4 = qScopeGuard([pid4] {
+      if (pid4 > 0)
+        ::kill(pid4, SIGCONT);
+    });
+    QVERIFY(session->splitTable(4, epoch3, gen3));
+    QVERIFY(session->splitTablePending());
+    ::kill(pid4, SIGCONT);
+    open(fixture);
+    enterRow2();
+    QVERIFY(!session->splitTablePending() && !session->m_tableSplitState->blocked);
+    QVERIFY(!session->dirty());
 #endif
   }
   void cleanupTestCase() { session.reset(); }

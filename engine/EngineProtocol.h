@@ -205,6 +205,8 @@ enum class Message : quint16 {
   TableLayoutResult,
   UpdateTableLayout,
   TableLayoutUpdateResult,
+  SplitTable,
+  SplitTableResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

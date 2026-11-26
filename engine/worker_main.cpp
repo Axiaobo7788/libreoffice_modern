@@ -299,6 +299,16 @@ int main(int argc, char **argv) {
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::splitTableResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, int mode,
+            bool applied, bool mutationStarted, const QString &error) {
+          send(lm::Message::SplitTableResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"mode", mode}, {"applied", applied},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::textSelectionIdentityResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QByteArray &sha256, int utf8Bytes, const QString &error) {
@@ -1269,6 +1279,18 @@ int main(int argc, char **argv) {
               case Message::ConvertTableToText:
                 worker->convertTableToText(
                     data.value("delimiter").toString(),
+                    data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("row").toInt(),
+                    data.value("column").toInt(), data.value("rows").toInt(),
+                    data.value("columns").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::SplitTable:
+                worker->splitTable(
+                    data.value("mode").metaType() == QMetaType::fromType<int>()
+                        ? data.value("mode").toInt()
+                        : 0,
                     data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("row").toInt(),
                     data.value("column").toInt(), data.value("rows").toInt(),

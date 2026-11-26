@@ -30,6 +30,7 @@ class HyperlinkWorkerState;
 class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
 class TableLayoutWorkerState;
+class TableSplitWorkerState;
 class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
 class SpellingWorkerState;
@@ -192,6 +193,9 @@ public:
                       int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
                       quint64 intent);
+  void splitTable(int mode, const QString &expectedText, int cursor, int row,
+                  int column, int rows, int columns, quint64 contextGeneration,
+                  quint64 epoch, quint64 intent);
   void setTableBorder(const QString &preset, const QString &expectedText,
                       int cursor, int row, int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
@@ -348,6 +352,9 @@ signals:
                             quint64 contextGeneration, int amount,
                             bool horizontal, bool proportional, bool applied,
                             QString error);
+  void splitTableResult(quint64 epoch, quint64 intent,
+                        quint64 contextGeneration, int mode, bool applied,
+                        bool mutationStarted, QString error);
   void tableBorderResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString preset,
                          bool applied, QString error);
@@ -702,6 +709,8 @@ private:
   int m_splitCellSelectionBefore = -1;
   QByteArray m_splitCellParagraphBefore;
   QTimer *m_splitCellDeadline = nullptr;
+  void finishSplitTable(const QString &error = {});
+  TableSplitWorkerState *m_tableSplitState = nullptr;
   void finishTableBorder(const QString &error = {});
   QString m_tableBorderPreset;
   quint64 m_tableBorderIntent = 0, m_tableBorderContextGeneration = 0;

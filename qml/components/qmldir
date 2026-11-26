@@ -46,3 +46,4 @@ LmHyperlinkOpenDialog 1.0 LmHyperlinkOpenDialog.qml
 LmTablePropertiesDialog 1.0 LmTablePropertiesDialog.qml
 LmTableLayoutPage 1.0 LmTableLayoutPage.qml
 LmTableColumnsPage 1.0 LmTableColumnsPage.qml
+LmSplitTableDialog 1.0 LmSplitTableDialog.qml

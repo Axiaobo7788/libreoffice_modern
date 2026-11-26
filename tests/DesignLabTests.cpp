@@ -9747,6 +9747,326 @@ private slots:
     accessible=QAccessible::queryAccessibleInterface(entry);QVERIFY(accessible && accessible->state().disabled);checkLabels(window->contentItem());
     capture("classic-split-cell-readonly");QVERIFY(!session->dirty());QCOMPARE(bytes(readonly),readonlyBytes);
   }
+  void classicSplitTableWorkflow_data() {
+    QTest::addColumn<QString>("route");
+    QTest::newRow("menu") << "menu";
+    QTest::newRow("dock") << "dock";
+    QTest::newRow("narrow-dock") << "narrow-dock";
+  }
+  void classicSplitTableWorkflow() {
+    QFETCH(QString, route);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture = fixtureDir.filePath("table split validation.odt");
+    const auto readonlyFixture =
+        fixtureDir.filePath("readonly table split.odt");
+    const auto prefix = temporary.path() + "/UI-split-table-" + route;
+    const auto source = prefix + " source 中文.odt";
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undone.odt";
+    const auto redone = prefix + " redone.odt";
+    const auto reopened = prefix + " reopened.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, baseline));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult),
+        saved(session.get(), &lm::DocumentSession::saved),
+        split(session.get(), &lm::DocumentSession::splitTableFinished);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()["commandName"] == uno)
+          return true;
+      return false;
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-split-table-failure-" + route);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    const auto openTableMenu = [&]() {
+      if (auto *top = findItem("classic-menu-6"); top && top->isVisible()) {
+        pressRenderedButton(top);
+      } else {
+        QQuickItem *collapsed = nullptr;
+        QTRY_VERIFY((collapsed = findItem("classicCollapsedMenu")) &&
+                    collapsed->isVisible());
+        pressRenderedButton(collapsed);
+        QQuickItem *table = nullptr;
+        QTRY_VERIFY((table = findItem("classic-menu-entry-.uno:TableMenu")) &&
+                    table->isVisible());
+        pressRenderedButton(table);
+      }
+    };
+
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *action = commands->get("writer.tableSplitTable");
+    QVERIFY(action && action->uno == ".uno:SplitTable" &&
+            action->arguments.isEmpty() && !action->checkable);
+    QVERIFY(!action->enabled && !commands->trigger(action->id) &&
+            !session->dirty());
+
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // Enter Table row 0: Split Table remains disabled on menu and dock.
+    auto n = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY(receipt(".uno:JumpToNextTable", n));
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(), QStringLiteral("H1"),
+                              10000);
+    QVERIFY(!action->enabled && !session->splitTableAvailable());
+    openTableMenu();
+    QQuickItem *menuEntry = nullptr;
+    QTRY_VERIFY((menuEntry = findItem("classic-menu-entry-writer.tableSplitTable")) &&
+                menuEntry->isVisible());
+    QVERIFY(!menuEntry->isEnabled());
+    pressRenderedButton(menuEntry);
+    QTest::qWait(30);
+    auto *dialog = window->findChild<QObject *>("splitTableDialog");
+    QVERIFY(dialog && !dialog->property("visible").toBool());
+    if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+      QMetaObject::invokeMethod(menu, "close");
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // Move to row 2 (R2C1 中文): Split Table becomes enabled on menu and dock.
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(), QStringLiteral("R1C1"),
+                              10000);
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                              QStringLiteral("R2C1 中文"), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(action->enabled && session->splitTableAvailable(),
+                             10000);
+
+    if (route == "narrow-dock") {
+      configure(1, 2, true, true, "zh");
+      window->resize(390, 760);
+      QTest::qWait(30);
+    }
+
+    QQuickItem *entry = nullptr;
+    if (route == "dock") {
+      QTRY_VERIFY((entry = findItem("tool-writer.tableSplitTable")) &&
+                  entry->isVisible() && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Split Table"));
+      const auto iconUrl =
+          QQmlProperty::read(entry, QStringLiteral("icon.source")).toUrl();
+      QVERIFY2(iconUrl.toString().endsWith(
+                   QStringLiteral("/assets/classic/colibre/light/splittable.svg")),
+               qPrintable(iconUrl.toString()));
+      if (iconUrl.isLocalFile())
+        QVERIFY(QFileInfo::exists(iconUrl.toLocalFile()));
+      capture("classic-table-dock-split-table");
+      auto *first = findItem("tool-writer.tableRowsBefore");
+      QVERIFY(first);
+      for (int i = 0; i < 5 && !first->hasActiveFocus(); ++i)
+        QTest::keyClick(window, Qt::Key_F6);
+      QTRY_VERIFY(first->hasActiveFocus());
+      for (int i = 0; i < 12 && !entry->hasActiveFocus(); ++i)
+        QTest::keyClick(window, Qt::Key_Right);
+      QTRY_VERIFY(entry->hasActiveFocus());
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      openTableMenu();
+      QTRY_VERIFY((entry = findItem("classic-menu-entry-writer.tableSplitTable")) &&
+                  entry->isVisible() && entry->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && !accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name),
+               route == "narrow-dock" ? QString("拆分表格...") : action->label);
+      if (route == "menu")
+        capture("classic-table-menu-split-table");
+      pressRenderedButton(entry);
+    }
+
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *copyRadio = findItem("splitTableCopyHeading");
+    auto *customApplyRadio = findItem("splitTableCustomHeadingApplyStyle");
+    auto *customRadio = findItem("splitTableCustomHeading");
+    auto *noHeadingRadio = findItem("splitTableNoHeading");
+    auto *accept = findItem("splitTableAccept");
+    auto *cancel = findItem("splitTableCancel");
+    QVERIFY(copyRadio && customApplyRadio && customRadio && noHeadingRadio &&
+            accept && cancel);
+    QTRY_VERIFY(copyRadio->hasActiveFocus());
+    QVERIFY(copyRadio->property("checked").toBool());
+    QCOMPARE(dialog->property("selectedMode").toInt(), 2);
+    for (auto *control :
+         {copyRadio, customApplyRadio, customRadio, noHeadingRadio, accept, cancel}) {
+      auto *accessible = QAccessible::queryAccessibleInterface(control);
+      QVERIFY(accessible && !accessible->text(QAccessible::Name).isEmpty());
+    }
+    if (route == "narrow-dock") {
+      QCOMPARE(dialog->property("title").toString(), QString("拆分表格"));
+      QCOMPARE(copyRadio->property("text").toString(), QString("复制标题"));
+      QCOMPARE(customApplyRadio->property("text").toString(),
+               QString("自定义标题 (应用样式)"));
+      QCOMPARE(customRadio->property("text").toString(), QString("自定义标题"));
+      QCOMPARE(noHeadingRadio->property("text").toString(), QString("无标题"));
+      QCOMPARE(accept->property("text").toString(), QString("确定"));
+      QCOMPARE(cancel->property("text").toString(), QString("取消"));
+    }
+    checkLabels(window->contentItem());
+    capture("classic-split-table-dialog-" + route);
+
+    // Keyboard Up/Down, Tab/Backtab, and Escape cancel restore document focus.
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(customApplyRadio->hasActiveFocus() &&
+                customApplyRadio->property("checked").toBool());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(customRadio->hasActiveFocus() &&
+                customRadio->property("checked").toBool());
+    QTest::keyClick(window, Qt::Key_Down);
+    QTRY_VERIFY(noHeadingRadio->hasActiveFocus() &&
+                noHeadingRadio->property("checked").toBool());
+    QTest::keyClick(window, Qt::Key_Up);
+    QTRY_VERIFY(customRadio->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(accept->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(cancel->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    // Reopen, choose mode (1 in dock, 2 in menu/narrow-dock), and apply.
+    const int expectedMode = route == "dock" ? 1 : 2;
+    if (route == "dock") {
+      pressRenderedButton(findItem("tool-writer.tableSplitTable"));
+    } else {
+      openTableMenu();
+      QTRY_VERIFY((entry = findItem("classic-menu-entry-writer.tableSplitTable")) &&
+                  entry->isVisible() && entry->isEnabled());
+      pressRenderedButton(entry);
+    }
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(copyRadio->hasActiveFocus());
+    if (expectedMode == 1) {
+      QTest::keyClick(window, Qt::Key_Up);
+      QTRY_VERIFY(noHeadingRadio->hasActiveFocus() &&
+                  noHeadingRadio->property("checked").toBool());
+    }
+    n = split.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(split.size(), n + 1, 15000);
+    QCOMPARE(split.last()[2].toInt(), expectedMode);
+    QVERIFY2(split.last()[3].toBool(),
+             qPrintable(split.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool() &&
+                document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_COMPARE_WITH_TIMEOUT(session->pendingTileCount(), 0, 10000);
+    capture("classic-split-table-applied-" + route);
+    QCOMPARE(bytes(source), original);
+
+    // Ctrl+Z Undo (returns clean before save) -> Ctrl+Shift+Z Redo -> Save -> Undo -> Redo -> Reopen.
+    n = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    QTRY_VERIFY(!session->dirty());
+    n = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    QTRY_VERIFY(session->dirty());
+
+    auto s = saved.size();
+    session->save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), s + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    n = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    QTRY_VERIFY(session->dirty());
+    s = saved.size();
+    session->save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), s + 1, 10000);
+
+    n = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    s = saved.size();
+    session->save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), s + 1, 10000);
+
+    session->open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    s = saved.size();
+    session->save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), s + 1, 10000);
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_split_table.py"),
+         QStringLiteral("--mode"), QString::number(expectedMode), fixture,
+         baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // LoadReadonly disables both menu and dock entries at row 2.
+    const auto readonlyCopy = prefix + " readonly.odt";
+    QVERIFY(QFile::copy(readonlyFixture, readonlyCopy));
+    const auto readonlyBytes = bytes(readonlyCopy);
+    session->open(QUrl::fromLocalFile(readonlyCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral(QStringLiteral("R2C1 中文"), false, true,
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    const QRectF cellRect = found.last()[4].toRectF();
+    const QPoint cellPt(qRound(cellRect.center().x()),
+                        qRound(cellRect.center().y()));
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, cellPt, 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, cellPt, 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableContextGeneration() > 0 &&
+                                 session->surroundingText() ==
+                                     QStringLiteral("R2C1 中文"),
+                             10000);
+    QVERIFY(!action->enabled && !commands->trigger(action->id));
+    if (route == "dock") {
+      auto *dockBtn = findItem("tool-writer.tableSplitTable");
+      QTRY_VERIFY(dockBtn && dockBtn->isVisible() && !dockBtn->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(dockBtn);
+      QVERIFY(accessible && accessible->state().disabled);
+      QCOMPARE(accessible->text(QAccessible::Name), QString("Split Table"));
+    }
+    openTableMenu();
+    QTRY_VERIFY((entry = findItem("classic-menu-entry-writer.tableSplitTable")) &&
+                entry->isVisible() && !entry->isEnabled());
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    checkLabels(window->contentItem());
+    capture("classic-split-table-readonly-" + route);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonlyCopy), readonlyBytes);
+  }
   void classicTableGeometryWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

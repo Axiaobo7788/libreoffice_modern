@@ -3,14 +3,17 @@
 #include "document/writer/formatting/ParagraphIndentSessionState.h"
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
+#include "document/writer/formatting/TableSplitSessionState.h"
 #include "document/writer/images/ImageClipboardState.h"
 #include "engine/BookmarkActions.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
+#include "engine/TableActions.h"
 #include "engine/writer/bookmarks/BookmarkWorkerState.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/TableLayoutState.h"
+#include "engine/writer/formatting/TableSplitWorkerState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/statistics/WordCountState.h"
@@ -1796,6 +1799,127 @@ private slots:
     QVERIFY(workerState.phase == CharacterFormatWorkerState::Phase::None);
     QVERIFY(!workerState.mutationStarted &&
             !workerState.deadline->isActive());
+  }
+
+  void tableSplitStateContract() {
+    using namespace lm;
+    for (int invalid : {-1, 0, 5, 99}) {
+      QVERIFY(!isValidSplitTableMode(invalid));
+      QVERIFY(splitTableArguments(invalid).isEmpty());
+    }
+    for (int mode : {1, 2, 3, 4}) {
+      QVERIFY(isValidSplitTableMode(mode));
+      const auto parsed = QJsonDocument::fromJson(splitTableArguments(mode)).object();
+      const auto typeObj = parsed.value("Type").toObject();
+      QCOMPARE(typeObj.value("type").toString(), QStringLiteral("unsigned short"));
+      QCOMPARE(typeObj.value("value").toInt(), mode);
+    }
+    QVERIFY(isSplitTableCommand(QStringLiteral(".uno:SplitTable")));
+    QVERIFY(!isSplitTableCommand(QStringLiteral(".uno:SplitCell")));
+    QVERIFY(isTableMutationStateCommand(QStringLiteral(".uno:SplitTable")));
+
+    const QVariantMap validReply{
+        {"intent", QVariant::fromValue(quint64(11))},
+        {"generation", QVariant::fromValue(quint64(7))},
+        {"mode", 2},
+        {"applied", true},
+        {"mutationStarted", true},
+        {"error", QString()}};
+    QVERIFY(splitTableResultPayloadValid(validReply));
+    auto badReply = validReply;
+    badReply.insert("mode", 0);
+    QVERIFY(!splitTableResultPayloadValid(badReply));
+    badReply = validReply;
+    badReply.insert("intent", 11);
+    QVERIFY(!splitTableResultPayloadValid(badReply));
+    badReply = validReply;
+    badReply.insert("error", QString(4097, QLatin1Char('x')));
+    QVERIFY(!splitTableResultPayloadValid(badReply));
+
+    TableSplitSessionState sessionState(this);
+    sessionState.reserve(7, 2, false, false, false, QString());
+    QVERIFY(sessionState.pending());
+    sessionState.intent = 42;
+    QVERIFY(sessionState.matches(42, 7));
+    QVERIFY(!sessionState.matches(43, 7));
+    QVERIFY(!sessionState.matches(42, 8));
+    sessionState.quarantine(42, QStringLiteral("timed out"));
+    QVERIFY(!sessionState.pending());
+    QVERIFY(sessionState.blocked);
+    QVERIFY(sessionState.isQuarantined(42));
+    QVERIFY(!sessionState.isQuarantined(41));
+    sessionState.resetAll();
+    QVERIFY(!sessionState.blocked && !sessionState.isQuarantined(42));
+    QVERIFY(sessionState.error.isEmpty());
+
+    TableSplitWorkerState worker(this);
+    worker.intent = 10;
+    worker.contextGeneration = 5;
+    worker.mode = 2;
+    worker.undoBefore = 3;
+    worker.redoBefore = 1;
+    worker.cursorBefore = 4;
+    worker.selectionBefore = 0;
+    worker.paragraphBefore = QByteArray("{\"content\":\"R2C1\"}");
+    worker.receiptObserved = true;
+    worker.receiptWasModified = true; // Writer 25.8.3.2 emits wasModified=true, success=false.
+    const auto applied = worker.resolve(
+        true, 4, 0, QByteArray("{\"content\":\"R2C1\"}"), 4, 0, 1, 6, QString());
+    QVERIFY(applied.applied && !applied.unchanged && applied.mutationStarted);
+    QVERIFY(applied.error.isEmpty() && !worker.pending());
+
+    worker.intent = 14;
+    worker.contextGeneration = 6;
+    worker.mode = 1;
+    worker.undoBefore = 0;
+    worker.redoBefore = 1;
+    worker.cursorBefore = 2;
+    worker.selectionBefore = 0;
+    worker.paragraphBefore = QByteArray("{\"content\":\"R2C1\"}");
+    worker.receiptObserved = true;
+    worker.receiptWasModified = true;
+    const auto appliedAsyncGen = worker.resolve(
+        true, 1, 0, QByteArray("{\"content\":\"R2C1\"}"), 2, 0, 1, 6, QString());
+    QVERIFY(appliedAsyncGen.applied && !appliedAsyncGen.unchanged &&
+            appliedAsyncGen.mutationStarted);
+    QVERIFY(appliedAsyncGen.error.isEmpty() && !worker.pending());
+
+    worker.intent = 11;
+    worker.contextGeneration = 6;
+    worker.mode = 1;
+    worker.undoBefore = 4;
+    worker.redoBefore = 0;
+    worker.cursorBefore = 2;
+    worker.selectionBefore = 0;
+    worker.paragraphBefore = QByteArray("{\"content\":\"R2C1\"}");
+    worker.receiptObserved = true;
+    worker.receiptWasModified = false;
+    const auto unchanged = worker.resolve(
+        true, 4, 0, QByteArray("{\"content\":\"R2C1\"}"), 2, 0, 1, 6, QString());
+    QVERIFY(!unchanged.applied && unchanged.unchanged && !unchanged.mutationStarted);
+    QVERIFY(!unchanged.error.isEmpty());
+
+    worker.intent = 12;
+    worker.contextGeneration = 6;
+    worker.mode = 3;
+    worker.undoBefore = 4;
+    worker.redoBefore = 0;
+    worker.cursorBefore = 2;
+    worker.selectionBefore = 0;
+    worker.paragraphBefore = QByteArray("{\"content\":\"R2C1\"}");
+    worker.receiptObserved = true;
+    worker.receiptWasModified = true;
+    const auto diverged = worker.resolve(
+        true, 4, 0, QByteArray("{\"content\":\"R2C1\"}"), 2, 0, 1, 6, QString());
+    QVERIFY(!diverged.applied && !diverged.unchanged && diverged.mutationStarted);
+
+    worker.intent = 13;
+    worker.contextGeneration = 6;
+    worker.mode = 4;
+    worker.undoBefore = 4;
+    worker.redoBefore = 0;
+    const auto missingDoc = worker.resolve(false, -1, -1, {}, -1, -1, 0, 6, QString());
+    QVERIFY(!missingDoc.applied && !missingDoc.unchanged && missingDoc.mutationStarted);
   }
 
 };

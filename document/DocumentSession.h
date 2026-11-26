@@ -6,6 +6,7 @@
 #include "writer/formatting/ParagraphIndentSessionState.h"
 #include "writer/formatting/CharacterFormatSessionState.h"
 #include "writer/formatting/TableLayoutSessionState.h"
+#include "writer/formatting/TableSplitSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/images/ImageClipboardState.h"
@@ -70,6 +71,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool splitTableCellAvailable READ splitTableCellAvailable NOTIFY changed)
   Q_PROPERTY(bool splitTableCellPending READ splitTableCellPending NOTIFY changed)
   Q_PROPERTY(QString splitTableCellError READ splitTableCellError NOTIFY changed)
+  Q_PROPERTY(bool splitTableAvailable READ splitTableAvailable NOTIFY changed)
+  Q_PROPERTY(bool splitTablePending READ splitTablePending NOTIFY changed)
+  Q_PROPERTY(QString splitTableError READ splitTableError NOTIFY changed)
   Q_PROPERTY(quint64 tableContextGeneration READ tableContextGeneration NOTIFY changed)
   Q_PROPERTY(bool tableBorderAvailable READ tableBorderAvailable NOTIFY changed)
   Q_PROPERTY(bool tableBorderPending READ tableBorderPending NOTIFY changed)
@@ -1286,6 +1290,7 @@ public:
         paragraphStyleDeletionPending() ||
         languageSelectionPending() ||
         splitTableCellPending() ||
+        splitTablePending() ||
         tableLayoutPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
@@ -1324,6 +1329,11 @@ public:
   bool splitTableCellAvailable() const;
   bool splitTableCellPending() const { return m_pendingSplitCellIntent != 0; }
   QString splitTableCellError() const { return m_splitTableCellError; }
+  Q_INVOKABLE bool splitTable(int mode, quint64 expectedEpoch,
+                              quint64 expectedTableGeneration);
+  bool splitTableAvailable() const;
+  bool splitTablePending() const { return m_tableSplitState->pending(); }
+  QString splitTableError() const { return m_tableSplitState->error; }
   quint64 tableContextGeneration() const {
     return m_tableContextValid ? m_tableContextGeneration : 0;
   }
@@ -1603,6 +1613,8 @@ signals:
   void splitTableCellFinished(quint64 epoch, quint64 contextGeneration,
                               int amount, bool horizontal, bool proportional,
                               bool applied, QString error);
+  void splitTableFinished(quint64 epoch, quint64 tableContextGeneration,
+                          int mode, bool applied, QString error);
   void tableBorderFinished(quint64 epoch, quint64 contextGeneration,
                            QString preset, bool applied, QString error);
   void tableCellBackgroundFinished(quint64 epoch,
@@ -2273,6 +2285,7 @@ private:
   QTimer *m_documentPropertiesDeadline = nullptr;
   ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
   TableLayoutSessionState *m_tableLayoutState = nullptr;
+  TableSplitSessionState *m_tableSplitState = nullptr;
   PageColumnsSessionState *m_pageColumnsState = nullptr;
   CharacterFormatSessionState *m_characterFormatState = nullptr;
   ThesaurusSessionState *m_thesaurusState = nullptr;

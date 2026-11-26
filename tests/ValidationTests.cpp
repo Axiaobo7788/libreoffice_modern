@@ -1,9 +1,11 @@
+#define LOK_USE_UNSTABLE_API
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
 #include "models/RecentDocuments.h"
 #include "models/StressModels.h"
 #include "tests/GuiTestIsolation.h"
 #include "ui/UiLanguageController.h"
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QAccessible>
 #include <QClipboard>
 #include <QDBusInterface>
@@ -2818,6 +2820,205 @@ private slots:
     QVERIFY(!session->dirty());
     QCOMPARE(bytes(readonly), readonlyBytes);
     metrics["classicTextCaseGuiOnlyVerified"] = true;
+  }
+  void classicSplitTableMenuAndDockWorkflow() {
+    window->resize(1280, 820);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/Gui split table owned.odt";
+    const auto baseline = work.path() + "/Gui split table baseline.odt";
+    const auto applied = work.path() + "/Gui split table applied.odt";
+    const auto undone = work.path() + "/Gui split table undone.odt";
+    const auto redone = work.path() + "/Gui split table redone.odt";
+    const auto reopened = work.path() + "/Gui split table reopened.odt";
+    const auto readonly = work.path() + "/Gui split table readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("table split validation.odt"),
+                        owned));
+    QVERIFY(QFile::copy(owned, baseline));
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly table split.odt"),
+                        readonly));
+    auto restore = qScopeGuard([&] {
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->open(QUrl::fromLocalFile(document), true);
+      QTRY_VERIFY2_WITH_TIMEOUT(
+          session->ready(),
+          qPrintable(QString("lifecycle=%1 recovery=%2 error=%3")
+                         .arg(int(session->lifecycle()))
+                         .arg(session->recoveryRequired())
+                         .arg(session->error())),
+          25000);
+    });
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto barrier = [&] {
+      QSignalSpy selected(session.get(), &lm::DocumentSession::selectionReady);
+      session->requestSelection();
+      QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
+    };
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_VERIFY(QGuiApplication::focusWindow() == window &&
+                view->hasActiveFocus());
+
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy split(session.get(), &lm::DocumentSession::splitTableFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()["commandName"] == uno)
+          return true;
+      return false;
+    };
+
+    // Row 0 keeps Split Table disabled.
+    auto from = results.size();
+    session->command(".uno:JumpToNextTable");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+    barrier();
+    QTRY_COMPARE(session->surroundingText(), QStringLiteral("H1"));
+    QVERIFY(!session->splitTableAvailable() &&
+            !commands->get("writer.tableSplitTable")->enabled);
+
+    // Move to Row 2 (R2C1 中文): Split Table enables.
+    QTest::keyClick(window, Qt::Key_Down);
+    barrier();
+    QTest::keyClick(window, Qt::Key_Down);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                              QStringLiteral("R2C1 中文"), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->splitTableAvailable() &&
+                                 commands->get("writer.tableSplitTable")->enabled,
+                             10000);
+
+    // Open via Table > Split Table... menu, accept Copy heading (2), Undo.
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(popup);
+    clickItem(renderedItem("classic-menu-6"));
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QQuickItem *menuEntry = nullptr;
+    QTRY_VERIFY((menuEntry = renderedItem("classic-menu-entry-writer.tableSplitTable")) &&
+                menuEntry->isVisible() && menuEntry->isEnabled());
+    clickItem(menuEntry);
+    auto *dialog = window->findChild<QObject *>("splitTableDialog");
+    QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *copyRadio = renderedItem("splitTableCopyHeading");
+    QVERIFY(copyRadio);
+    QTRY_VERIFY(copyRadio->hasActiveFocus());
+    auto s = split.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(split.size(), s + 1, 15000);
+    QCOMPARE(split.last()[2].toInt(), 2);
+    QVERIFY2(split.last()[3].toBool(), qPrintable(split.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool() && view->hasActiveFocus());
+    QVERIFY(session->dirty());
+
+    from = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_VERIFY(!session->dirty());
+    {
+      QSignalSpy foundCell(session.get(), &lm::DocumentSession::findFinished);
+      QVERIFY(session->findLiteral(QStringLiteral("R2C1 中文"), false, true,
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(foundCell.size(), 1, 10000);
+      QVERIFY(foundCell.last()[2].toBool());
+      const QRectF r = foundCell.last()[4].toRectF();
+      const QPoint pt(qRound(r.center().x()), qRound(r.center().y()));
+      session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, pt, 1, 1, 0);
+      session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, pt, 1, 1, 0);
+      QTRY_COMPARE_WITH_TIMEOUT(session->surroundingText(),
+                                QStringLiteral("R2C1 中文"), 10000);
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(session->splitTableAvailable() &&
+                                 commands->get("writer.tableSplitTable")->enabled,
+                             10000);
+
+    // Open via contextual dock button, select No heading (1), accept, Undo/Redo/Save/Reopen.
+    QQuickItem *dockBtn = nullptr;
+    QTRY_VERIFY((dockBtn = renderedItem("tool-writer.tableSplitTable")) &&
+                dockBtn->isVisible() && dockBtn->isEnabled());
+    clickItem(dockBtn);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    auto *noHeadingRadio = renderedItem("splitTableNoHeading");
+    auto *acceptBtn = renderedItem("splitTableAccept");
+    QVERIFY(noHeadingRadio && acceptBtn);
+    clickItem(noHeadingRadio);
+    QTRY_VERIFY(noHeadingRadio->property("checked").toBool());
+    s = split.size();
+    clickItem(acceptBtn);
+    QTRY_COMPARE_WITH_TIMEOUT(split.size(), s + 1, 15000);
+    QCOMPARE(split.last()[2].toInt(), 1);
+    QVERIFY2(split.last()[3].toBool(), qPrintable(split.last()[4].toString()));
+    QTRY_VERIFY(!dialog->property("visible").toBool() && view->hasActiveFocus());
+    screenshot("classic-split-table-gui-only");
+
+    auto sv = saved.size();
+    session->save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), sv + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    from = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    sv = saved.size();
+    session->save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), sv + 1, 10000);
+
+    from = results.size();
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    sv = saved.size();
+    session->save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), sv + 1, 10000);
+
+    session->open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    sv = saved.size();
+    session->save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), sv + 1, 10000);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_split_table.py"),
+                  QStringLiteral("--mode"), QStringLiteral("1"),
+                  fixtureDir.filePath("table split validation.odt"),
+                  baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // Readonly keeps Split Table disabled at row 2 and leaves bytes unchanged.
+    const auto readonlyBytes = bytes(readonly);
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+    QVERIFY(session->findLiteral(QStringLiteral("R2C1 中文"), false, true,
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    const QRectF cellRect = found.last()[4].toRectF();
+    const QPoint cellPt(qRound(cellRect.center().x()),
+                        qRound(cellRect.center().y()));
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, cellPt, 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, cellPt, 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableContextGeneration() > 0 &&
+                                 session->surroundingText() ==
+                                     QStringLiteral("R2C1 中文"),
+                             10000);
+    QVERIFY(!session->splitTableAvailable() &&
+            !commands->get("writer.tableSplitTable")->enabled);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    metrics["classicSplitTableGuiOnlyVerified"] = true;
   }
   void cleanupTestCase() {
     QFile f(evidence + "/metrics.json");

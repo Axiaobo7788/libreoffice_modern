@@ -27,7 +27,21 @@
 #include <QTimer>
 #include <QUuid>
 #include <cstring>
+#include "TableActions.h"
 namespace lm {
+bool splitTableResultPayloadValid(const QVariantMap &payload) {
+  return payload.value("intent").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+             QMetaType::fromType<quint64>() &&
+      payload.value("mode").metaType() == QMetaType::fromType<int>() &&
+      isValidSplitTableMode(payload.value("mode").toInt()) &&
+      payload.value("applied").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("mutationStarted").metaType() ==
+             QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>() &&
+      payload.value("error").toString().size() <= 4096;
+}
 bool tableToTextResultPayloadValid(const QVariantMap &payload) {
   return payload.value("intent").metaType() ==
              QMetaType::fromType<quint64>() &&
@@ -868,6 +882,28 @@ void LibreOfficeEngine::convertTableToText(
        {{"delimiter", delimiter}, {"text", expectedText},
         {"cursor", cursor}, {"row", row}, {"column", column},
         {"rows", rows}, {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::splitTable(
+    int mode, const QString &expectedText, int cursor, int row, int column,
+    int rows, int columns, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  if (epoch != m_epoch || !isValidSplitTableMode(mode)) {
+    emit editUnchanged(
+        epoch, intent,
+        "Split Table rejected before mutation: stale or invalid request");
+    emit splitTableResult(
+        epoch, intent, contextGeneration, mode, false, false,
+        epoch != m_epoch
+            ? QStringLiteral("The document changed before Split Table")
+            : QStringLiteral("Split Table requires a valid split mode"));
+    return;
+  }
+  send(Message::SplitTable,
+       {{"mode", mode}, {"text", expectedText}, {"cursor", cursor},
+        {"row", row}, {"column", column}, {"rows", rows},
+        {"columns", columns},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
@@ -2535,6 +2571,23 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(),
         p.value("delimiter").toString(), p.value("converted").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::SplitTableResult:
+    if (!splitTableResultPayloadValid(p)) {
+      const int rawMode = p.value("mode").metaType() == QMetaType::fromType<int>()
+          ? p.value("mode").toInt()
+          : 0;
+      emit splitTableResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), rawMode, false, true,
+          "Malformed Split Table result; unsaved state remains protected");
+      break;
+    }
+    emit splitTableResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("mode").toInt(),
+        p.value("applied").toBool(), p.value("mutationStarted").toBool(),
+        p.value("error").toString());
     break;
   case Message::TextSelectionIdentityResult:
     if (!textSelectionIdentityResultPayloadValid(p)) {

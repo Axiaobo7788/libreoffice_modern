@@ -423,6 +423,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_tableLayoutState->deadline, &QTimer::timeout, this, [this] {
     failTableLayout(tr("Table Properties timed out; reopen before retrying"));
   });
+  m_tableSplitState = new TableSplitSessionState(this);
+  connect(m_tableSplitState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_tableSplitState->intent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_tableSplitState->contextGeneration;
+    const int mode = m_tableSplitState->mode;
+    const auto intent = m_tableSplitState->intent;
+    const auto problem = tr(
+        "Split Table timed out; reopen before retrying. Unsaved state remains protected");
+    m_tableSplitState->quarantine(intent, problem);
+    m_error = problem;
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit splitTableFinished(epoch, generation, mode, false, problem);
+  });
   m_pageColumnsState = new PageColumnsSessionState(this);
   m_characterFormatState = new CharacterFormatSessionState(this);
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
@@ -2031,6 +2050,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingSplitCellProportional = false;
             m_splitTableCellBlocked = true;
             m_splitTableCellError = error;
+            const auto splitTableIntent = m_tableSplitState->intent;
+            const auto splitTableGeneration =
+                m_tableSplitState->contextGeneration;
+            const int splitTableMode = m_tableSplitState->mode;
+            m_tableSplitState->failDisconnected(error);
             const auto tableBorderIntent = m_pendingTableBorderIntent;
             const auto tableBorderGeneration =
                 m_pendingTableBorderContextGeneration;
@@ -2358,6 +2382,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit splitTableCellFinished(
                   epoch, splitCellGeneration, splitCellAmount,
                   splitCellHorizontal, splitCellProportional, false, error);
+            if (splitTableIntent)
+              emit splitTableFinished(epoch, splitTableGeneration,
+                                      splitTableMode, false, error);
             if (tableBorderIntent)
               emit tableBorderFinished(epoch, tableBorderGeneration,
                                        tableBorderPreset, false, error);
@@ -3527,6 +3554,70 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit splitTableCellFinished(
                 epoch, generation, amount, horizontal, proportional,
                 applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::splitTableResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation, int mode,
+                 bool applied, bool mutationStarted, const QString &error) {
+            if (epoch != m_epoch ||
+                !m_tableSplitState->matches(intent, generation))
+              return;
+            const bool shapeValid = isValidSplitTableMode(mode) &&
+                mode == m_tableSplitState->mode && error.size() <= 4096 &&
+                ((applied && mutationStarted && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = shapeValid
+                ? error
+                : tr("Malformed Split Table result; unsaved state remains protected");
+            const bool safeUnchanged = shapeValid && !applied &&
+                !mutationStarted &&
+                m_tableSplitState->noMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = shapeValid && applied &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_tableSplitState->wasDirty;
+            const bool wasConfirmedDirty =
+                m_tableSplitState->wasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_tableSplitState->hadValidatedHistory;
+            const QString previousDirtyReason =
+                m_tableSplitState->dirtyReason;
+
+            if (success) {
+              m_tableSplitState->clearPending();
+              m_tableSplitState->error.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason = tr(
+                  "Native Split Table history confirms unsaved split");
+              if (!savePending())
+                m_lifecycle = Editing;
+              m_tableContextValid = false;
+              m_tableContextGeneration = 0;
+              m_tableRow = m_tableColumn = -1;
+              m_tableRows = m_tableColumns = 0;
+            } else if (safeUnchanged) {
+              m_tableSplitState->clearPending();
+              m_unconfirmedEdits.remove(intent);
+              m_tableSplitState->error = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              m_tableSplitState->quarantine(intent, problem);
+              m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+            emit splitTableFinished(epoch, generation, mode, success, problem);
           });
   connect(m_engine, &LibreOfficeEngine::tableBorderResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -5661,6 +5752,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_bookmarkState->deletionIntent;
             const bool tableToTextIntent =
                 intent && intent == m_pendingTableToTextIntent;
+            const bool splitTableIntent =
+                intent && intent == m_tableSplitState->intent;
             const bool textToTableIntent =
                 intent && intent == m_pendingTextToTableIntent;
             const bool sortIntent =
@@ -5668,6 +5761,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (epoch != m_epoch ||
                 intent == m_bookmarkState->quarantinedDeletionIntent ||
                 intent == m_quarantinedTableToTextIntent ||
+                m_tableSplitState->isQuarantined(intent) ||
                 intent == m_quarantinedTextToTableIntent ||
                 intent == m_quarantinedSortIntent)
               return;
@@ -5678,6 +5772,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_pendingTableToTextNoMutationObserved = true;
+            } else if (splitTableIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_tableSplitState->noMutationObserved = true;
             } else if (textToTableIntent) {
               if (!m_unconfirmedEdits.contains(intent))
                 return;
@@ -6963,6 +7061,7 @@ void DocumentSession::resetDocument() {
   m_documentPropertiesBlocked = false;
   m_documentPropertiesError.clear();
   m_tableLayoutState->reset();
+  m_tableSplitState->resetAll();
   m_paragraphIndentState->reset();
   m_pageColumnsState->reset();
   m_characterFormatState->reset();
@@ -7542,6 +7641,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (splitTablePending()) {
+    m_tableSplitState->error = m_error = tr(
+        "Wait for Split Table to finish before another document action");
+    emit changed();
+    return;
+  }
   if (pageColumnsPending()) {
     m_pageColumnsState->error = m_error = tr(
         "Wait for Page columns to finish before another document action");
@@ -8095,6 +8200,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (isSplitTableCommand(uno)) {
+    m_tableSplitState->error = m_error = tr(
+        "Use the typed Split Table API; raw dialog and mode arguments are unavailable");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
     m_tableBorderError = m_error =
         "Use the typed Table Borders API; raw border arguments are unavailable";
@@ -8614,6 +8725,93 @@ bool DocumentSession::splitTableCellAvailable() const {
       !m_splitTableCellBlocked && !splitTableCellPending() &&
       m_tableContextValid && m_tableContextGeneration && m_contextNoSelection &&
       tableInsertionAvailable();
+}
+bool DocumentSession::splitTableAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      m_tableCommandsEnabled.contains(".uno:SplitTable") &&
+      !m_tableSplitState->blocked && !splitTablePending() &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !pageNavigationPending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_unconfirmedEdits.isEmpty() && m_tableContextValid &&
+      m_tableContextGeneration != 0 && m_tableRows >= 2 &&
+      m_tableColumns >= 1 && m_tableRow >= 1 && m_tableRow < m_tableRows &&
+      m_tableColumn >= 0 && m_tableColumn < m_tableColumns &&
+      m_contextNoSelection && textContextValid() &&
+      m_graphicSelectionKnown && !m_graphicSelectionActive;
+}
+bool DocumentSession::splitTable(
+    int mode, quint64 expectedEpoch, quint64 expectedTableGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableSplitState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (!isValidSplitTableMode(mode))
+    return reject(tr("Split Table requires a valid split mode"));
+  if (expectedEpoch != m_epoch || !expectedTableGeneration ||
+      expectedTableGeneration != m_tableContextGeneration ||
+      !splitTableAvailable() || m_contextText.size() > 65536)
+    return reject(tr(
+        "Split Table requires the current writable single-level table cell at row 2 or below; choose it again"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_tableSplitState->reserve(generation, mode, wasDirty, wasConfirmedDirty,
+                             wasValidatedHistory, previousDirtyReason);
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_tableSplitState->intent != reservation)
+    return false;
+  m_tableSplitState->intent = intent;
+  m_tableSplitState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_tableSplitState->intent || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_tableSplitState->blocked ||
+      context != m_contextText || cursor != m_contextCursor ||
+      row != m_tableRow || column != m_tableColumn || rows != m_tableRows ||
+      columns != m_tableColumns || m_tableRow < 1 || m_tableRows < 2 ||
+      !m_contextNoSelection || !textContextValid() ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      !m_tableCommandsEnabled.contains(".uno:SplitTable")) {
+    if (epoch == m_epoch && intent == m_tableSplitState->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_tableSplitState->clearPending();
+      m_tableSplitState->error = m_error = tr(
+          "The table cell changed before Split Table was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_tableSplitState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, mode, context, cursor, row, column, rows, columns, generation,
+       epoch, intent] {
+        m_engine->splitTable(mode, context, cursor, row, column, rows, columns,
+                             generation, epoch, intent);
+      });
+  return true;
 }
 bool DocumentSession::splitTableCell(
     int amount, bool horizontal, bool proportional, quint64 expectedEpoch,
@@ -13422,6 +13620,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     reject(problem);
     return;
   }
+  if (splitTablePending()) {
+    const auto problem =
+        tr("Wait for Split Table to finish before %1 export").arg(label);
+    m_tableSplitState->error = problem;
+    reject(problem);
+    return;
+  }
   if (pageColumnsPending()) {
     const auto problem =
         tr("Wait for Page columns to finish before %1 export").arg(label);
@@ -13612,6 +13817,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (splitTablePending()) {
+    m_tableSplitState->error = m_error = tr(
+        "Wait for Split Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (pageColumnsPending()) {
     m_pageColumnsState->error = m_error = tr(
         "Wait for Page columns to finish before saving");
@@ -13756,6 +13968,13 @@ void DocumentSession::save(const QUrl &url) {
   if (tableLayoutPending()) {
     m_tableLayoutState->error = m_error = tr(
         "Wait for Table Properties to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (splitTablePending()) {
+    m_tableSplitState->error = m_error = tr(
+        "Wait for Split Table to finish before saving");
     emit changed();
     emit saved(false);
     return;

@@ -660,6 +660,12 @@
         <translation>拆分单元格...</translation>
     </message>
     <message>
+        <location filename="../commands/CommandRegistry.cpp" line="142"/>
+        <source>Split Table...</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN registry_zh-CN.xcd for .uno:SplitTable.</translatorcomment>
+        <translation>拆分表格...</translation>
+    </message>
+    <message>
         <location filename="../commands/CommandRegistry.cpp" line="137"/>
         <source>Text to Table...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
@@ -7693,6 +7699,67 @@ Context commands change; the Inspector stays collapsed.</source>
     <message>
         <source>Column %1 width in inches</source>
         <translation>第 %1 列宽度，单位为英寸</translation>
+    </message>
+</context>
+<context>
+    <name>LmSplitTableDialog</name>
+    <message>
+        <source>Split Table</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui title.</extracomment>
+        <translation>拆分表格</translation>
+    </message>
+    <message>
+        <source>Splits the current table into two separate tables at the cursor position.</source>
+        <translation>从光标所在的位置将当前表格拆分为两个单独的表格。</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui label1.</extracomment>
+        <translation>模式</translation>
+    </message>
+    <message>
+        <source>Copy heading</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui copyheading.</extracomment>
+        <translation>复制标题</translation>
+    </message>
+    <message>
+        <source>Includes the first row of the original table as the first row of the second table.</source>
+        <translation>将原表格的第一行作为第一行包含在第二个表格中。</translation>
+    </message>
+    <message>
+        <source>Custom heading (apply Style)</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui customheadingapplystyle.</extracomment>
+        <translation>自定义标题 (应用样式)</translation>
+    </message>
+    <message>
+        <source>Inserts a blank header row in the second table that is formatted with the style of the first row in the original table.</source>
+        <translation>在第二张表格中插入空白首行，其格式与原表格第一行的样式相同。</translation>
+    </message>
+    <message>
+        <source>Custom heading</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui customheading.</extracomment>
+        <translation>自定义标题</translation>
+    </message>
+    <message>
+        <source>Inserts an additional header row in the second table.</source>
+        <translation>在第二张表格中插入额外的表头行。</translation>
+    </message>
+    <message>
+        <source>No heading</source>
+        <extracomment>LibreOffice Writer 25.8.3.2 splittable.ui noheading.</extracomment>
+        <translation>无标题</translation>
+    </message>
+    <message>
+        <source>Splits the table without copying the header row.</source>
+        <translation>切割表格，而不复制标题行。</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
 </context>
 </TS>

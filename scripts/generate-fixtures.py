@@ -646,3 +646,69 @@ for readonly in (False, True):
             out.writestr(item, contents)
         if readonly:
             out.writestr('settings.xml', settings)
+
+# Controlled 4x2 bordered/styled table fixture for Table > Split Table...
+# Row 0 uses named paragraph style Table_20_Heading (display "Table Heading")
+# and #dbe5f1 fill without <table:table-header-rows> so tests prove both
+# IsInHeadline() row-0 blocking and Type=1..4 split/style/header behavior.
+split_table_styles = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+<office:styles>
+<style:style style:name="Standard" style:family="paragraph" style:class="text"/>
+<style:style style:name="Table_20_Contents" style:display-name="Table Contents" style:family="paragraph" style:parent-style-name="Standard" style:class="extra"/>
+<style:style style:name="Table_20_Heading" style:display-name="Table Heading" style:family="paragraph" style:parent-style-name="Table_20_Contents" style:class="extra"><style:text-properties fo:font-weight="bold"/></style:style>
+</office:styles>
+<office:automatic-styles>
+<style:page-layout style:name="Normal"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="2cm"/></style:page-layout>
+</office:automatic-styles>
+<office:master-styles>
+<style:master-page style:name="Standard" style:page-layout-name="Normal"/>
+</office:master-styles>
+</office:document-styles>'''
+
+split_table_content = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="Table1" style:family="table"><style:table-properties style:width="17cm" table:align="margins"/></style:style>
+<style:style style:name="Table1.A" style:family="table-column"><style:table-column-properties style:column-width="8.5cm"/></style:style>
+<style:style style:name="Table1.H" style:family="table-cell"><style:table-cell-properties fo:background-color="#dbe5f1" fo:padding="0.097cm" fo:border="0.5pt solid #000000"/></style:style>
+<style:style style:name="Table1.B" style:family="table-cell"><style:table-cell-properties fo:background-color="transparent" fo:padding="0.097cm" fo:border="0.5pt solid #000000"/></style:style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:p>Table split outside paragraph.</text:p>
+<table:table table:name="Table1" table:style-name="Table1">
+<table:table-column table:style-name="Table1.A" table:number-columns-repeated="2"/>
+<table:table-row>
+<table:table-cell table:style-name="Table1.H" office:value-type="string"><text:p text:style-name="Table_20_Heading">H1</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.H" office:value-type="string"><text:p text:style-name="Table_20_Heading">H2</text:p></table:table-cell>
+</table:table-row>
+<table:table-row>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R1C1</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R1C2</text:p></table:table-cell>
+</table:table-row>
+<table:table-row>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R2C1 中文</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R2C2</text:p></table:table-cell>
+</table:table-row>
+<table:table-row>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R3C1</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.B" office:value-type="string"><text:p text:style-name="Table_20_Contents">R3C2</text:p></table:table-cell>
+</table:table-row>
+</table:table>
+<text:p>Trailing body paragraph.</text:p>
+</office:text></office:body></office:document-content>'''
+
+for name, readonly in [('table split validation.odt', False),
+                       ('readonly table split.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', split_table_content)
+        z.writestr('styles.xml', split_table_styles)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly:
+            extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))

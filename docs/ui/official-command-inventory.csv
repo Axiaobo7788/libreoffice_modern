@@ -496,7 +496,7 @@ menu,/.uno:TableMenu,5,menuseparator,,,True,,structural-reference,sw/uiconfig/sw
 menu,/.uno:TableMenu,6,menuitem,.uno:MergeCells,Merge Cells,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MergeCells""}"
 menu,/.uno:TableMenu,7,menuitem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitCell""}"
 menu,/.uno:TableMenu,8,menuitem,.uno:MergeTable,Merge Table,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MergeTable"", ""style"": ""text""}"
-menu,/.uno:TableMenu,9,menuitem,.uno:SplitTable,Split Table...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitTable"", ""style"": ""text""}"
+menu,/.uno:TableMenu,9,menuitem,.uno:SplitTable,Split Table...,True,writer.tableSplitTable,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SplitTable"", ""style"": ""text""}"
 menu,/.uno:TableMenu,10,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:TableMenu,11,menuitem,.uno:Protect,Protect Cells,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Protect""}"
 menu,/.uno:TableMenu,12,menuitem,.uno:UnsetCellsReadOnly,Unprotect Cells,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:UnsetCellsReadOnly""}"
@@ -972,7 +972,7 @@ table,,12,toolbaritem,.uno:SelectTable,Select Table,True,writer.tableSelectTable
 table,,13,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,14,toolbaritem,.uno:MergeCells,Merge Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:MergeCells""}"
 table,,15,toolbaritem,.uno:SplitCell,Split Cells...,True,writer.tableSplitCell,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitCell""}"
-table,,16,toolbaritem,.uno:SplitTable,Split Table...,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitTable""}"
+table,,16,toolbaritem,.uno:SplitTable,Split Table...,True,writer.tableSplitTable,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:SplitTable""}"
 table,,17,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,18,toolbaritem,.uno:OptimizeTable,Optimize Size,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:OptimizeTable""}"
 table,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}

@@ -64,6 +64,7 @@ signals:
   void insertDocumentRequested();
   void insertTableRequested();
   void splitTableCellRequested();
+  void splitTableRequested();
   void tablePropertiesRequested();
   void convertTextToTableRequested();
   void convertTableToTextRequested();

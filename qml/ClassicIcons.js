@@ -102,6 +102,7 @@ var table = {
   ".uno:EntireCell": "entirecell",
   ".uno:SelectTable": "selecttable",
   ".uno:SplitCell": "splitcell",
+  ".uno:SplitTable": "splittable",
   ".uno:TableDialog": "tabledialog"
 };
 var shell = {

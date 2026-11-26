@@ -15,6 +15,7 @@
 #include "writer/references/ReferenceWorkerState.h"
 #include "writer/formatting/ParagraphIndentState.h"
 #include "writer/formatting/TableLayoutWorkerState.h"
+#include "writer/formatting/TableSplitWorkerState.h"
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/formatting/CharacterFormatState.h"
 #include "writer/history/UndoRedoHistory.h"
@@ -812,6 +813,11 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_splitCellDeadline, &QTimer::timeout, this, [this] {
     finishSplitTableCell(
         "Split Cells timed out; unsaved state remains protected");
+  });
+  m_tableSplitState = new TableSplitWorkerState(this);
+  connect(m_tableSplitState->deadline, &QTimer::timeout, this, [this] {
+    finishSplitTable(
+        "Split Table timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_tableBorderDeadline = new QTimer(this);
   m_tableBorderDeadline->setSingleShot(true);
@@ -2517,6 +2523,45 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 if (worker->m_epoch == epoch &&
                     worker->m_splitCellIntent == intent)
                   worker->finishSplitTableCell();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableSplitState->intent &&
+      !c->engine->m_tableSplitState->receiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:SplitTable") {
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableSplitState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableSplitState->intent == intent)
+                  worker->finishSplitTable(
+                      "LibreOffice returned a malformed Split Table receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        // Writer 25.8 reports success=false/wasModified=true for a verified
+        // split. Use this receipt as the sequencing boundary and judge the
+        // mutation by native history and table context generation.
+        c->engine->m_tableSplitState->receiptObserved = true;
+        c->engine->m_tableSplitState->receiptWasModified =
+            result.value("wasModified").toBool();
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableSplitState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableSplitState->intent == intent)
+                  worker->finishSplitTable();
               });
             });
       }
@@ -4580,6 +4625,7 @@ void LibreOfficeWorker::close() {
   m_paragraphIndentState->reset();
   cancelPageColumnsDialog();
   m_tableLayoutState->reset();
+  m_tableSplitState->reset();
   m_pageColumnsState->reset();
   cancelCharacterFormatDialog();
   m_characterFormatState->reset();
@@ -4813,6 +4859,7 @@ void LibreOfficeWorker::close() {
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   m_viewLayoutState->reset();
   m_selectionModeState->resetAll();
+  m_tableSplitState->reset();
   m_spellOnlineDeadline->stop();
   m_spellOnlineTicket = 0;
   m_spellOnlineKnown = false;
@@ -5206,6 +5253,11 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                        "Split Cells requires the typed cell-context API");
     return;
   }
+  if (isSplitTableCommand(uno)) {
+    emit editUnchanged(m_epoch, intent,
+                       "Split Table requires the typed cell-context API");
+    return;
+  }
   if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
     emit editUnchanged(m_epoch, intent,
                        "Table Borders requires the typed cell-context API");
@@ -5568,6 +5620,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_documentPropertiesTicket || m_documentPropertiesIntent ||
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
       m_tableLayoutState->pending() ||
+      m_tableSplitState->pending() ||
       m_pageColumnsState->ticket || m_pageColumnsState->intent ||
       m_characterFormatState->ticket || m_characterFormatState->intent ||
       m_thesaurusState->ticket || m_thesaurusState->intent;
@@ -9540,6 +9593,101 @@ void LibreOfficeWorker::finishSplitTableCell(const QString &failure) {
   m_splitCellParagraphBefore.clear();
   emit splitTableCellResult(epoch, intent, generation, amount, horizontal,
                             proportional, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::splitTable(
+    int mode, const QString &expected, int cursor, int row, int column,
+    int rows, int columns, quint64 contextGeneration, quint64 epoch,
+    quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Split Table rejected before mutation");
+    emit splitTableResult(epoch, intent, contextGeneration, mode, false,
+                          false, reason);
+  };
+  auto *d = m_document.get();
+  if (!isValidSplitTableMode(mode)) {
+    reject("Split Table requires a valid split mode");
+    return;
+  }
+  if (!d || !intent || !contextGeneration ||
+      m_tableSplitState->pending() || bookmarkNavigationConflictPending() ||
+      m_tableToTextIntent || m_searchTicket || m_splitCellIntent ||
+      m_tableBorderIntent || m_tableCellBackgroundIntent ||
+      m_tableCellVerticalAlignmentIntent || m_tableSelectionTicket ||
+      m_documentReadOnly || !m_imageViewWritable ||
+      contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn ||
+      rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 1 || column < 0 ||
+      rows < 2 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitTable")) {
+    reject(
+        "Split Table requires the current writable ordinary single-level table cell at row 2 or below");
+    return;
+  }
+  if (const auto error = insertionContextError(expected, cursor, epoch);
+      !error.isEmpty()) {
+    reject(error);
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Split Table could not establish native history state");
+    return;
+  }
+  m_tableSplitState->intent = intent;
+  m_tableSplitState->contextGeneration = contextGeneration;
+  m_tableSplitState->mode = mode;
+  m_tableSplitState->undoBefore = undoBefore;
+  m_tableSplitState->redoBefore = redoBefore;
+  m_tableSplitState->contextNeedsParagraphBefore = m_contextNeedsParagraph;
+  m_tableSplitState->paragraphBefore = paragraphSnapshot();
+  m_tableSplitState->cursorBefore = d->pClass->getA11yCaretPosition(d);
+  m_tableSplitState->selectionBefore =
+      LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  m_tableSplitState->receiptObserved = false;
+  m_tableSplitState->receiptWasModified = false;
+  m_tableSplitState->deadline->start(15000);
+  const auto arguments = splitTableArguments(mode);
+  invalidateTableTextContext();
+  d->pClass->postUnoCommand(d, ".uno:SplitTable",
+                            arguments.constData(), true);
+}
+void LibreOfficeWorker::finishSplitTable(const QString &failure) {
+  if (!m_tableSplitState->pending())
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableSplitState->intent;
+  const auto generation = m_tableSplitState->contextGeneration;
+  const int mode = m_tableSplitState->mode;
+  const bool contextNeedsParagraphBefore =
+      m_tableSplitState->contextNeedsParagraphBefore;
+  auto *d = m_document.get();
+  const int undoAfter = d ? historyCount(false) : -1;
+  const int redoAfter = d ? historyCount(true) : -1;
+  const QByteArray paragraphAfter = d ? paragraphSnapshot() : QByteArray();
+  const int cursorAfter = d ? d->pClass->getA11yCaretPosition(d) : -1;
+  const int selectionAfter =
+      (d && LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType))
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  const auto decision = m_tableSplitState->resolve(
+      d != nullptr, undoAfter, redoAfter, paragraphAfter, cursorAfter,
+      selectionAfter, m_tableStack.size(), m_tableContextGeneration, failure);
+  if (decision.applied) {
+    scheduleUndoRedoHistoryRefresh();
+  } else if (decision.unchanged) {
+    m_contextNeedsParagraph = contextNeedsParagraphBefore;
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left the table unchanged");
+  }
+  emit splitTableResult(epoch, intent, generation, mode, decision.applied,
+                        decision.mutationStarted, decision.error);
   refreshTextContext();
 }
 void LibreOfficeWorker::setTableBorder(

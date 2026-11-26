@@ -22,6 +22,26 @@ inline bool isTableSelectionCommand(const QString &uno) {
 inline bool isSplitTableCellCommand(const QString &uno) {
   return uno == ".uno:SplitCell";
 }
+enum class SplitTableMode : int {
+  BorderCopy = 1,
+  ContentCopy = 2,
+  BoxAttrCopy = 3,
+  BoxAttrAllCopy = 4,
+};
+inline bool isValidSplitTableMode(int mode) {
+  return mode >= static_cast<int>(SplitTableMode::BorderCopy) &&
+         mode <= static_cast<int>(SplitTableMode::BoxAttrAllCopy);
+}
+inline bool isSplitTableCommand(const QString &uno) {
+  return uno == ".uno:SplitTable";
+}
+inline QByteArray splitTableArguments(int mode) {
+  if (!isValidSplitTableMode(mode))
+    return {};
+  return QJsonDocument(QJsonObject{
+      {"Type", QJsonObject{{"type", "unsigned short"}, {"value", mode}}}})
+      .toJson(QJsonDocument::Compact);
+}
 // Writer 25.8.3.2's single-cell border popup exposes these eight arrangements.
 // The command uses SvxBoxItem/SvxBoxInfoItem's QueryValue representation:
 // []any containing BorderLine2 structs and scalar flag/distance members.
@@ -133,6 +153,7 @@ inline bool isTableCellVerticalAlignmentCommand(const QString &uno) {
          uno == ".uno:CellVertBottom";
 }
 inline bool isTableMutationStateCommand(const QString &uno) {
-  return isTableStructureCommand(uno) || isSplitTableCellCommand(uno);
+  return isTableStructureCommand(uno) || isSplitTableCellCommand(uno) ||
+         isSplitTableCommand(uno);
 }
 }

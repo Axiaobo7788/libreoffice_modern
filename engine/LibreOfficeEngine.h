@@ -23,6 +23,7 @@ namespace lm {
 struct TableLayoutCellContext;
 struct TableLayoutSnapshot;
 enum class TableHorizontalAlignment;
+bool splitTableResultPayloadValid(const QVariantMap &payload);
 bool tableToTextResultPayloadValid(const QVariantMap &payload);
 bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool textToTableResultPayloadValid(const QVariantMap &payload);
@@ -198,6 +199,9 @@ public:
                       int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
                       quint64 intent);
+  void splitTable(int mode, const QString &expectedText, int cursor, int row,
+                  int column, int rows, int columns, quint64 contextGeneration,
+                  quint64 epoch, quint64 intent);
   void setTableBorder(const QString &preset, const QString &expectedText,
                       int cursor, int row, int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
@@ -361,6 +365,9 @@ signals:
                             quint64 contextGeneration, int amount,
                             bool horizontal, bool proportional, bool applied,
                             QString error);
+  void splitTableResult(quint64 epoch, quint64 intent,
+                        quint64 contextGeneration, int mode, bool applied,
+                        bool mutationStarted, QString error);
   void tableBorderResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString preset,
                          bool applied, QString error);

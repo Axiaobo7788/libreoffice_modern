@@ -117,6 +117,16 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_splitcell.svg"
     },
     {
+      "uno": ".uno:SplitTable",
+      "mode": "light",
+      "requested": "cmd/sc_splittable.svg",
+      "resolved": "cmd/sc_splittable.svg",
+      "aliases": [],
+      "sha256": "b7a13a7b8ef4b954d5232442da711f700d8e7c06d8eb30dba228af5659fd91a6",
+      "asset": "qml/assets/classic/colibre/light/splittable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_splittable.svg"
+    },
+    {
       "uno": ".uno:TableDialog",
       "mode": "light",
       "requested": "cmd/sc_tabledialog.svg",
@@ -225,6 +235,16 @@
       "sha256": "a616e735b73d23129dd75b963a6012cabface74d4d94837a7fec3648ef4c0790",
       "asset": "qml/assets/classic/colibre/dark/splitcell.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_splitcell.svg"
+    },
+    {
+      "uno": ".uno:SplitTable",
+      "mode": "dark",
+      "requested": "cmd/sc_splittable.svg",
+      "resolved": "cmd/sc_splittable.svg",
+      "aliases": [],
+      "sha256": "4785c76f34cda9bd2c80a3924cefea27c274f3b9e4342186d728c968838afd18",
+      "asset": "qml/assets/classic/colibre/dark/splittable.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_splittable.svg"
     },
     {
       "uno": ".uno:TableDialog",

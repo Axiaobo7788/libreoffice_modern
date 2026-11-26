@@ -77,6 +77,7 @@ CONNECTED.update({
 })
 CONNECTED['.uno:FontDialog']='writer.characterDialog'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
+CONNECTED['.uno:SplitTable']='writer.tableSplitTable'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
 CONNECTED['.uno:SaveACopy']='file.saveCopy'
 CONNECTED['.uno:ExportDirectToEPUB']='file.exportEpub'
@@ -266,7 +267,7 @@ def main():
    # structure and dialog actions. Keep all other entries in the source inventory.
    first_optional_group = next(item['order'] for item in data[region]
                                if item['uno'] == '.uno:MergeCells')
-   ready_dialogs = {'.uno:SplitCell', '.uno:TableDialog'}
+   ready_dialogs = {'.uno:SplitCell', '.uno:SplitTable', '.uno:TableDialog'}
    dock = [item['uno'] for item in data[region]
            if item['visible'] and item['registryId']
            and (item['order'] < first_optional_group or item['uno'] in ready_dialogs)]

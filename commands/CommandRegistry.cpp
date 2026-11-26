@@ -139,6 +139,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.tableSelectColumn", QT_TRANSLATE_NOOP("CommandLabels", "Select Column"), "table", ".uno:EntireColumn", "", "Table"},
       {"writer.tableSelectTable", QT_TRANSLATE_NOOP("CommandLabels", "Select Table"), "table", ".uno:SelectTable", "", "Table"},
       {"writer.tableSplitCell", QT_TRANSLATE_NOOP("CommandLabels", "Split Cells..."), "table", ".uno:SplitCell", "", "Table"},
+      {"writer.tableSplitTable", QT_TRANSLATE_NOOP("CommandLabels", "Split Table..."), "table", ".uno:SplitTable", "", "Table"},
       {"writer.textToTable", QT_TRANSLATE_NOOP("CommandLabels", "Text to Table..."), "table", ".uno:ConvertTextToTable", "", "Table"},
       {"writer.tableToText", QT_TRANSLATE_NOOP("CommandLabels", "Table to Text..."), "table", ".uno:ConvertTableToText", "", "Table"},
       {"writer.tableSort", QT_TRANSLATE_NOOP("CommandLabels", "Sort..."), "sort", ".uno:TableSort", "", "Table"},
@@ -582,6 +583,14 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  if (auto *action = get("writer.tableSplitTable")) {
+    const bool enabled = action->stateObserved && action->value == "enabled" &&
+        m_session->splitTableAvailable();
+    if (action->enabled != enabled) {
+      action->enabled = enabled;
+      emit action->stateChanged();
+    }
+  }
   if (auto *action = get("writer.tableProperties")) {
     const bool enabled = m_session->tableBorderAvailable() ||
         m_session->tableCellBackgroundAvailable() ||
@@ -939,6 +948,7 @@ void CommandRegistry::refreshValueAvailability() {
       continue;
     if (c->id.startsWith("writer.tableSelect") ||
         c->id == "writer.tableSplitCell" ||
+        c->id == "writer.tableSplitTable" ||
         c->id == "writer.tableProperties" ||
         c->id == "writer.textToTable" ||
         c->id == "writer.tableToText" ||
@@ -1166,6 +1176,8 @@ void CommandRegistry::execute(Command *c) {
     emit insertTableRequested();
   else if (id == "writer.tableSplitCell")
     emit splitTableCellRequested();
+  else if (id == "writer.tableSplitTable")
+    emit splitTableRequested();
   else if (id == "writer.tableProperties")
     emit tablePropertiesRequested();
   else if (id == "writer.textToTable")

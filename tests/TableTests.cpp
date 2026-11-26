@@ -2521,6 +2521,368 @@ private slots:
     }
 #endif
   }
+  void splitTableWorkflow_data() {
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<int>("mode");
+    QTest::newRow("border-copy") << "border-copy" << 1;
+    QTest::newRow("content-copy") << "content-copy" << 2;
+    QTest::newRow("box-attr-copy") << "box-attr-copy" << 3;
+    QTest::newRow("box-attr-all-copy") << "box-attr-all-copy" << 4;
+  }
+  void splitTableWorkflow() {
+    QFETCH(QString, name);
+    QFETCH(int, mode);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture = fixtureDir.filePath("table split validation.odt");
+    const auto readonlyFixture =
+        fixtureDir.filePath("readonly table split.odt");
+    const auto prefix = work.path() + "/split-table-" + name;
+    const auto source = prefix + " source 中文.odt";
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undone.odt";
+    const auto redone = prefix + " redone.odt";
+    const auto reopened = prefix + " reopened.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QVERIFY(QFile::copy(fixture, baseline));
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + " profile";
+    lm::DocumentSession owned(config);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult),
+        saved(&owned, &lm::DocumentSession::saved),
+        split(&owned, &lm::DocumentSession::splitTableFinished),
+        states(&owned, &lm::DocumentSession::commandState);
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()["commandName"] == uno)
+          return true;
+      return false;
+    };
+    const auto key = [&](int code) {
+      owned.key(LOK_KEYEVENT_KEYINPUT, 0, code);
+      owned.key(LOK_KEYEVENT_KEYUP, 0, code);
+    };
+    const auto moveToRow2 = [&]() {
+      const auto from = results.size();
+      owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() > 0, 10000);
+      QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(), QStringLiteral("H1"),
+                                10000);
+      QVERIFY(!owned.splitTableAvailable());
+      const int cmdFrom = results.size();
+      owned.command(".uno:SplitTable");
+      QTest::qWait(40);
+      QCOMPARE(results.size(), cmdFrom);
+      QVERIFY(!owned.dirty());
+      key(1024);
+      QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(), QStringLiteral("R1C1"),
+                                10000);
+      key(1024);
+      QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(),
+                                QStringLiteral("R2C1 中文"), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.splitTableAvailable(), 10000);
+    };
+
+    // Closed session rejects cleanly without dirtying.
+    QVERIFY(!owned.splitTable(mode, owned.documentEpoch(),
+                              owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY2_WITH_TIMEOUT(owned.ready(), qPrintable(owned.error()), 20000);
+    // Outside table: disabled and rejected.
+    QVERIFY(!owned.splitTableAvailable());
+    QVERIFY(!owned.splitTable(mode, owned.documentEpoch(),
+                              owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    moveToRow2();
+    const auto epoch = owned.documentEpoch();
+    const auto generation = owned.tableContextGeneration();
+    for (int invalid : {-1, 0, 5})
+      QVERIFY(!owned.splitTable(invalid, epoch, generation));
+    QVERIFY(!owned.splitTable(mode, epoch - 1, generation));
+    QVERIFY(!owned.splitTable(mode, epoch, generation + 1));
+    QVERIFY(!owned.splitTable(mode, epoch, 0));
+    const int rawFrom = results.size();
+    owned.command(".uno:SplitTable",
+                  R"({"Type":{"type":"unsigned short","value":1}})");
+    QCOMPARE(results.size(), rawFrom);
+    QVERIFY(!owned.dirty());
+
+    // Execute typed Split Table, Undo, Redo, Save, and Reopen.
+    const auto splitFrom = split.size();
+    QVERIFY(owned.splitTable(mode, epoch, generation));
+    QVERIFY(owned.splitTablePending() && !owned.splitTableAvailable() &&
+            owned.dirty());
+    QTRY_COMPARE_WITH_TIMEOUT(split.size(), splitFrom + 1, 15000);
+    QCOMPARE(split.last()[0].toULongLong(), epoch);
+    QCOMPARE(split.last()[1].toULongLong(), generation);
+    QCOMPARE(split.last()[2].toInt(), mode);
+    QVERIFY2(split.last()[3].toBool(),
+             qPrintable(split.last()[4].toString()));
+    QVERIFY(split.last()[4].toString().isEmpty());
+    QVERIFY(!owned.splitTablePending() && owned.dirty() &&
+            !owned.dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() != 0 &&
+                                 owned.tableContextGeneration() != generation,
+                             10000);
+
+    auto from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_VERIFY(!owned.dirty());
+    from = results.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    QTRY_VERIFY(owned.dirty());
+
+    auto n = saved.size();
+    owned.save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+
+    from = results.size();
+    owned.command(".uno:Undo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+    QTRY_VERIFY(owned.dirty());
+    n = saved.size();
+    owned.save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    from = results.size();
+    owned.command(".uno:Redo");
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+    n = saved.size();
+    owned.save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    owned.open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    n = saved.size();
+    owned.save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_split_table.py"),
+         QStringLiteral("--mode"), QString::number(mode), fixture, baseline,
+         applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    QCOMPARE(bytes(source), original);
+
+    if (mode == 1 || mode == 2) {
+      // Also verify byte-exact content.xml round-trip on a native InsertTable.
+      const auto nativeBlank = prefix + " native-blank.odt";
+      const auto nativeBefore = prefix + " native-before.odt";
+      const auto nativeApplied = prefix + " native-applied.odt";
+      const auto nativeUndone = prefix + " native-undone.odt";
+      const auto nativeRedone = prefix + " native-redone.odt";
+      const auto nativeReopened = prefix + " native-reopened.odt";
+      QVERIFY(QFile::copy(fixtureDir.filePath("mixed script formatting.odt"),
+                          nativeBlank));
+      owned.open(QUrl::fromLocalFile(nativeBlank), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.tableInsertionAvailable(),
+                               20000);
+      from = results.size();
+      owned.command(".uno:GoToEndOfDoc");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:GoToEndOfDoc", from), 10000);
+      QTRY_VERIFY(owned.tableInsertionAvailable());
+      from = results.size();
+      QVERIFY(owned.insertTable(4, 2, owned.documentEpoch()));
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:InsertTable", from), 10000);
+      owned.paste("H1");
+      key(1282);
+      owned.paste("H2");
+      key(1282);
+      owned.paste("R1");
+      key(1282);
+      owned.paste("R1B");
+      key(1282);
+      owned.paste("R2");
+      key(1282);
+      owned.paste("R2B");
+      key(1282);
+      owned.paste("R3");
+      key(1282);
+      owned.paste("R3B");
+      QTRY_COMPARE_WITH_TIMEOUT(owned.surroundingText(), QStringLiteral("R3B"),
+                                10000);
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeBefore));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+
+      owned.open(QUrl::fromLocalFile(nativeBefore), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+      from = results.size();
+      owned.command(".uno:JumpToNextTable");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:JumpToNextTable", from), 10000);
+      key(1024);
+      key(1024);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.splitTableAvailable(), 10000);
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeBefore));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !owned.dirty());
+      const auto nepoch = owned.documentEpoch();
+      const auto ngen = owned.tableContextGeneration();
+      const auto nsplitFrom = split.size();
+      QVERIFY(owned.splitTable(mode, nepoch, ngen));
+      QTRY_COMPARE_WITH_TIMEOUT(split.size(), nsplitFrom + 1, 15000);
+      QVERIFY2(split.last()[3].toBool(),
+               qPrintable(split.last()[4].toString()));
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeApplied));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      from = results.size();
+      owned.command(".uno:Undo");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Undo", from), 10000);
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeUndone));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      from = results.size();
+      owned.command(".uno:Redo");
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(".uno:Redo", from), 10000);
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeRedone));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      owned.open(QUrl::fromLocalFile(nativeRedone), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+      n = saved.size();
+      owned.save(QUrl::fromLocalFile(nativeReopened));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+
+      QProcess nativeOracle;
+      nativeOracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_split_table.py"),
+           QStringLiteral("--native-byte-exact"), QString::number(mode),
+           nativeBefore, nativeApplied, nativeUndone, nativeRedone,
+           nativeReopened});
+      QVERIFY(nativeOracle.waitForFinished(10000));
+      QVERIFY2(nativeOracle.exitCode() == 0,
+               nativeOracle.readAllStandardError().constData());
+    }
+
+#ifdef Q_OS_UNIX
+    if (mode == 2) {
+      // Stale row-0 move queued while worker is SIGSTOPped rejects pre-dispatch.
+      owned.open(QUrl::fromLocalFile(baseline), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+      moveToRow2();
+      auto pid = pid_t(owned.engineProcessId());
+      QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+      auto resume = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+      key(1025);
+      key(1025);
+      const auto staleFrom = split.size();
+      QVERIFY(owned.splitTable(mode, owned.documentEpoch(),
+                               owned.tableContextGeneration()));
+      QVERIFY(owned.splitTablePending() && owned.dirty());
+      QVERIFY(!owned.splitTable(mode, owned.documentEpoch(),
+                                owned.tableContextGeneration()));
+      QVERIFY(::kill(pid, SIGCONT) == 0);
+      resume.dismiss();
+      QTRY_COMPARE_WITH_TIMEOUT(split.size(), staleFrom + 1, 10000);
+      QVERIFY(!split.last()[3].toBool());
+      QTRY_VERIFY(!owned.dirty());
+
+      // SIGKILL crash recovery keeps dirty & protectedAction on close.
+      const auto restart = prefix + " restart.odt";
+      const auto lateRecovery = prefix + " late-recovery.odt";
+      QVERIFY(QFile::copy(baseline, restart));
+      QVERIFY(QFile::copy(baseline, lateRecovery));
+      owned.open(QUrl::fromLocalFile(baseline), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+      moveToRow2();
+      pid = pid_t(owned.engineProcessId());
+      QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+      auto resumeFault = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+      const auto faultFrom = split.size();
+      QVERIFY(owned.splitTable(mode, owned.documentEpoch(),
+                               owned.tableContextGeneration()));
+      QVERIFY(::kill(pid, SIGKILL) == 0);
+      resumeFault.dismiss();
+      QTRY_COMPARE_WITH_TIMEOUT(split.size(), faultFrom + 1, 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired() &&
+                                   !owned.splitTablePending(),
+                               10000);
+      QVERIFY(!split.last()[3].toBool() && owned.dirty());
+      QSignalSpy protection(&owned, &lm::DocumentSession::protectedAction);
+      owned.close();
+      QCOMPARE(protection.size(), 1);
+
+      // SIGSTOP timeout quarantine ignores late worker completion until reopen.
+      owned.open(QUrl::fromLocalFile(restart), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 30000);
+      moveToRow2();
+      pid = pid_t(owned.engineProcessId());
+      QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+      auto resumeLate = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+      const auto lateFrom = split.size();
+      QVERIFY(owned.splitTable(mode, owned.documentEpoch(),
+                               owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(split.size(), lateFrom + 1, 18000);
+      QVERIFY(!split.last()[3].toBool() &&
+              split.last()[4].toString().contains("timed out"));
+      QVERIFY(!owned.splitTablePending() && !owned.splitTableAvailable() &&
+              owned.dirty());
+      QVERIFY(::kill(pid, SIGCONT) == 0);
+      resumeLate.dismiss();
+      QTest::qWait(500);
+      QCOMPARE(split.size(), lateFrom + 1);
+      owned.open(QUrl::fromLocalFile(lateRecovery), true);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
+      moveToRow2();
+    }
+#endif
+
+    // LoadReadonly rejects even with stale commandState("enabled") at row 2.
+    const auto readonlyCopy = prefix + " readonly.odt";
+    QVERIFY(QFile::copy(readonlyFixture, readonlyCopy));
+    const auto readonlyBytes = bytes(readonlyCopy);
+    owned.open(QUrl::fromLocalFile(readonlyCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    QSignalSpy found(&owned, &lm::DocumentSession::findFinished);
+    QVERIFY(owned.findLiteral(QStringLiteral("R2C1 中文"), false, true,
+                              owned.documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+    QVERIFY(found.last()[2].toBool());
+    const QRectF cellRect = found.last()[4].toRectF();
+    const QPoint cellPt(qRound(cellRect.center().x()),
+                        qRound(cellRect.center().y()));
+    owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, cellPt, 1, 1, 0);
+    owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, cellPt, 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() > 0 &&
+                                 owned.surroundingText() ==
+                                     QStringLiteral("R2C1 中文"),
+                             10000);
+    QMetaObject::invokeMethod(&owned, "commandState", Qt::DirectConnection,
+                              Q_ARG(QString, QString(".uno:SplitTable")),
+                              Q_ARG(QString, QString("enabled")));
+    QVERIFY(!owned.splitTableAvailable());
+    QVERIFY(!owned.splitTable(mode, owned.documentEpoch(),
+                              owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonlyCopy), readonlyBytes);
+  }
 };
 QTEST_MAIN(TableTests)
 #include "TableTests.moc"
