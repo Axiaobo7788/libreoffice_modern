@@ -2469,6 +2469,391 @@ private slots:
     QCOMPARE(readonlyUnchanged.readAll(), readonlyOriginal);
     capture("classic-navigator-readonly");
   }
+  void classicNavigatorCommentWorkflow() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("inspectorOpen", false);
+    window->setProperty("developmentToolsVisible", false);
+
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto emptySource =
+        temporary.path() + "/Navigator empty comments 中文.odt";
+    const auto multiSource =
+        temporary.path() + "/Navigator multi comments 中文.odt";
+    const auto readonlySource =
+        temporary.path() + "/Navigator readonly comments 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("多页 validation.odt"), emptySource));
+    QVERIFY(QFile::copy(fixtureDir.filePath("comment navigation.odt"),
+                        multiSource));
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly comment navigation.odt"),
+                        readonlySource));
+    const auto emptyOriginal = bytes(emptySource);
+    const auto multiOriginal = bytes(multiSource);
+    const auto readonlyOriginal = bytes(readonlySource);
+    QVERIFY(!emptyOriginal.isEmpty() && !multiOriginal.isEmpty() &&
+            !readonlyOriginal.isEmpty());
+
+    QSignalSpy commentNavigated(
+        session.get(), &lm::DocumentSession::commentNavigationFinished);
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-navigator-comments-failure");
+      if (auto *floating =
+              window->findChild<QQuickWindow *>("classicFloatingNavigator"))
+        floating->close();
+      if (auto *drawer = window->findChild<QObject *>("inspectorDrawer"))
+        QMetaObject::invokeMethod(drawer, "close");
+      window->setProperty("inspectorOpen", false);
+      window->setProperty("developmentToolsVisible", true);
+      session->close(true);
+      QVERIFY(uiLanguage->setLocale("en"));
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    // 1. Empty document (0 comments): Comments category is disabled with 0 child rows.
+    session->open(QUrl::fromLocalFile(emptySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(session->commentCatalogueGeneration() > 0);
+    QCOMPARE(session->comments().size(), 0);
+    QVERIFY(!session->commentNavigationAvailable());
+    auto *railButton = findItem("classicSidebarRail-NavigatorDeck");
+    QVERIFY(railButton && railButton->isEnabled());
+    pressRenderedButton(railButton);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    auto *sidebar = findItem("classicSidebar");
+    QVERIFY(sidebar && sidebar->property("deck").toInt() == 3);
+    QQuickItem *commentsCategory = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (commentsCategory = findItem("classicNavigatorCategory-comments")),
+        3000);
+    QVERIFY(!commentsCategory->isEnabled());
+    auto *emptyAccessible =
+        QAccessible::queryAccessibleInterface(commentsCategory);
+    QVERIFY(emptyAccessible && emptyAccessible->state().disabled);
+    QVERIFY(!findItem("classicNavigatorComment-0"));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(bytes(emptySource), emptyOriginal);
+
+    // 2. Multi-comment writable: F5 floating Navigator + docked Sidebar + Escape + LoadReadonly.
+    session->close(true);
+    window->setProperty("inspectorOpen", false);
+    session->open(QUrl::fromLocalFile(multiSource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(session->commentNavigationAvailable());
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    auto *floating =
+        window->findChild<QQuickWindow *>("classicFloatingNavigator");
+    QVERIFY(floating);
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible());
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    auto *floatingTree = findItem("classicNavigatorContentTree", floating->contentItem());
+    QQuickItem *floatingHeadings = nullptr;
+    QQuickItem *floatingComments = nullptr;
+    QVERIFY(floatingTree);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (floatingHeadings = findItem("classicNavigatorCategory-headings",
+                                     floating->contentItem())),
+        3000);
+    QVERIFY(QMetaObject::invokeMethod(floatingTree, "positionViewAtIndex",
+                                      Q_ARG(int, 13), Q_ARG(int, 2)));
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (floatingComments = findItem("classicNavigatorCategory-comments",
+                                     floating->contentItem())),
+        3000);
+    QVERIFY(!floatingHeadings->isEnabled() && floatingComments->isEnabled());
+    QVERIFY(floatingComments->property("text").toString().contains("Comments (3)"));
+
+    // Toggle collapse/expand on Comments category and inspect single-line entries.
+    pressRenderedButton(floatingComments);
+    QTRY_VERIFY(!findItem("classicNavigatorComment-0", floating->contentItem()));
+    QVERIFY(QMetaObject::invokeMethod(floatingTree, "positionViewAtIndex",
+                                      Q_ARG(int, 10), Q_ARG(int, 2)));
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (floatingComments = findItem("classicNavigatorCategory-comments",
+                                     floating->contentItem())),
+        3000);
+    pressRenderedButton(floatingComments);
+    QVERIFY(QMetaObject::invokeMethod(floatingTree, "positionViewAtIndex",
+                                      Q_ARG(int, 13), Q_ARG(int, 2)));
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QQuickItem *fComment0 = nullptr, *fComment1 = nullptr, *fComment2 = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (fComment0 = findItem("classicNavigatorComment-0",
+                              floating->contentItem())) &&
+            (fComment1 = findItem("classicNavigatorComment-1",
+                                  floating->contentItem())) &&
+            (fComment2 = findItem("classicNavigatorComment-2",
+                                  floating->contentItem())),
+        3000);
+    QVERIFY(fComment0->isVisible() && fComment1->isVisible() &&
+            fComment2->isVisible());
+    const auto row1Text = fComment1->property("text").toString();
+    QVERIFY(row1Text.startsWith(QString::fromUtf8("✓ LM 中文审阅者: ")));
+    QVERIFY(!row1Text.contains('\n') && !row1Text.contains('\r'));
+    QVERIFY(fComment1->height() <= 40.0);
+    QVERIFY(fComment1->width() <= floating->width());
+    auto *row1Accessible = QAccessible::queryAccessibleInterface(fComment1);
+    QVERIFY(row1Accessible);
+    QVERIFY(row1Accessible->text(QAccessible::Name)
+                .startsWith(QString::fromUtf8("Go to comment by LM 中文审阅者: ")));
+
+    // Double-click navigates to page 8, keeps floating Navigator open, moves focus to document.
+    const auto c2Point = fComment2->mapToScene(
+        QPointF(fComment2->width() / 2., fComment2->height() / 2.)).toPoint();
+    QTest::mouseDClick(floating, Qt::LeftButton, {}, c2Point);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 1, 12000);
+    QVERIFY2(commentNavigated.last()[4].toString().isEmpty(),
+             qPrintable(commentNavigated.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        document->boundingRect().contains(
+            document->caretItemRectangle().center()),
+        3000);
+    QCOMPARE(session->selectedCommentId(),
+             session->comments().at(2).toMap().value("id").toString());
+    QVERIFY(floating->isVisible());
+    QTRY_VERIFY(document->hasActiveFocus());
+    capture("classic-navigator-comments-floating");
+    capture("classic-navigator-comments-floating-window", true, floating);
+
+    // Re-focus floating Navigator and test Escape dismissal restoring focus to document.
+    floating->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    floatingTree->forceActiveFocus();
+    QTRY_VERIFY(floatingTree->hasActiveFocus());
+    QTest::keyClick(floating, Qt::Key_Escape);
+    QTRY_VERIFY(!floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // Docked Sidebar NavigatorDeck: Return and Space navigation + highlight + notice.
+    pressRenderedButton(railButton);
+    QTRY_VERIFY(window->property("inspectorOpen").toBool());
+    QQuickItem *sComment0 = nullptr, *sComment1 = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (sComment0 = findItem("classicNavigatorComment-0")) &&
+            (sComment1 = findItem("classicNavigatorComment-1")),
+        3000);
+    sComment0->forceActiveFocus();
+    QTRY_VERIFY(sComment0->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 2, 12000);
+    QVERIFY2(commentNavigated.last()[4].toString().isEmpty(),
+             qPrintable(commentNavigated.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+    QTRY_VERIFY(sComment0->property("highlighted").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    auto *notice = findItem("classicNavigatorNotice");
+    QVERIFY(notice && notice->isVisible());
+    QVERIFY(notice->property("text").toString().contains("Reached comment"));
+
+    sComment1->forceActiveFocus();
+    QTRY_VERIFY(sComment1->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 3, 12000);
+    QVERIFY2(commentNavigated.last()[4].toString().isEmpty(),
+             qPrintable(commentNavigated.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 4);
+    QTRY_VERIFY(sComment1->property("highlighted").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QCOMPARE(bytes(multiSource), multiOriginal);
+
+    // 3. Live catalogue sync: insert -> delete -> Ctrl+Z Undo -> Redo.
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentInsertionAvailable(), 10000);
+    QSignalSpy inserted(session.get(),
+                        &lm::DocumentSession::commentInsertionFinished);
+    QVERIFY(session->insertComment(
+        QStringLiteral("Live navigator sync comment"),
+        QStringLiteral("LM Live"), session->documentEpoch(),
+        session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(inserted.size(), 1, 12000);
+    QVERIFY2(inserted.last()[4].toBool(),
+             qPrintable(inserted.last()[5].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 4, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        findItem("classicNavigatorCategory-comments")
+            ->property("text").toString().contains("(4)"),
+        3000);
+    QString liveId;
+    int liveIndex = -1;
+    const auto updatedComments = session->comments();
+    for (int i = 0; i < updatedComments.size(); ++i) {
+      const auto row = updatedComments.at(i).toMap();
+      if (row.value("text").toString() ==
+          QStringLiteral("Live navigator sync comment")) {
+        liveId = row.value("id").toString();
+        liveIndex = i;
+        break;
+      }
+    }
+    QVERIFY(!liveId.isEmpty() && liveIndex >= 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        findItem(QStringLiteral("classicNavigatorComment-%1").arg(liveIndex)),
+        3000);
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentDeletionContextAvailable(), 10000);
+    QSignalSpy deleted(session.get(),
+                       &lm::DocumentSession::commentDeletionFinished);
+    QVERIFY(session->deleteComment(liveId, session->commentCatalogueGeneration(),
+                                   session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(deleted.size(), 1, 12000);
+    QVERIFY2(deleted.last()[3].toBool(),
+             qPrintable(deleted.last()[4].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(!findItem("classicNavigatorComment-3"));
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 4, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(findItem("classicNavigatorComment-3"), 3000);
+
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(!findItem("classicNavigatorComment-3"));
+
+    // LoadReadonly multi-comment fixture via F5 keyboard navigation.
+    session->close(true);
+    QCOMPARE(bytes(multiSource), multiOriginal);
+    window->setProperty("inspectorOpen", false);
+    session->open(QUrl::fromLocalFile(readonlySource));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY(session->readOnly());
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(session->commentNavigationAvailable());
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible());
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    if (auto *roTree =
+            findItem("classicNavigatorContentTree", floating->contentItem()))
+      QMetaObject::invokeMethod(roTree, "positionViewAtIndex", Q_ARG(int, 13),
+                                Q_ARG(int, 2));
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QQuickItem *roComment2 = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (roComment2 = findItem("classicNavigatorComment-2",
+                               floating->contentItem())),
+        3000);
+    floating->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    roComment2->forceActiveFocus();
+    QTRY_VERIFY(roComment2->hasActiveFocus());
+    QTest::keyClick(floating, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 4, 12000);
+    QVERIFY2(commentNavigated.last()[4].toString().isEmpty(),
+             qPrintable(commentNavigated.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    capture("classic-navigator-comments-readonly");
+    floating->close();
+    QTRY_VERIFY(!floating->isVisible());
+    QCOMPARE(bytes(readonlySource), readonlyOriginal);
+
+    // 4. zh_CN locale + narrow 390x760 inspectorDrawer.
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(theme->property("languageCode").toString(), QString("zh_CN"));
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible());
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QCOMPARE(floating->title(), QString::fromUtf8("导航器"));
+    if (auto *zhTree =
+            findItem("classicNavigatorContentTree", floating->contentItem()))
+      QMetaObject::invokeMethod(zhTree, "positionViewAtIndex", Q_ARG(int, 13),
+                                Q_ARG(int, 2));
+    QTRY_VERIFY(!floating->grabWindow().isNull());
+    QQuickItem *zhCategory = nullptr;
+    QQuickItem *zhComment1 = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (zhCategory = findItem("classicNavigatorCategory-comments",
+                               floating->contentItem())) &&
+            (zhComment1 = findItem("classicNavigatorComment-1",
+                                   floating->contentItem())),
+        3000);
+    QTRY_VERIFY(zhCategory->property("text").toString().contains(
+        QString::fromUtf8("批注 (3)")));
+    auto *zhAccessible = QAccessible::queryAccessibleInterface(zhComment1);
+    QVERIFY(zhAccessible);
+    QTRY_VERIFY(zhAccessible->text(QAccessible::Name)
+                    .contains(QString::fromUtf8("转到批注，作者：")));
+    floating->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    zhComment1->forceActiveFocus();
+    QTest::keyClick(floating, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 5, 12000);
+    auto *zhNotice =
+        findItem("classicNavigatorNotice", floating->contentItem());
+    QVERIFY(zhNotice && zhNotice->isVisible());
+    QVERIFY(zhNotice->property("text").toString().contains(
+        QString::fromUtf8("已到达批注")));
+    capture("classic-navigator-comments-zh-cn");
+    capture("classic-navigator-comments-zh-cn-window", true, floating);
+
+    // Phone width 390x760: floatingNavigator unavailable; open NavigatorDeck in inspectorDrawer.
+    window->resize(390, 760);
+    QTRY_COMPARE(window->width(), 390);
+    QTRY_COMPARE(window->height(), 760);
+    QTRY_VERIFY(!floating->property("available").toBool());
+    QTRY_VERIFY(!floating->isVisible());
+    auto *drawer = window->findChild<QObject *>("inspectorDrawer");
+    QVERIFY(drawer);
+    QVERIFY(QMetaObject::invokeMethod(window, "openNarrowSidebarDeck",
+                                      Q_ARG(QVariant, 3)));
+    QTRY_VERIFY(drawer->property("opened").toBool());
+    if (auto *narrowTree = findItem("classicNavigatorContentTree"))
+      QMetaObject::invokeMethod(narrowTree, "positionViewAtIndex",
+                                Q_ARG(int, 13), Q_ARG(int, 2));
+    QQuickItem *narrowComment2 = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (narrowComment2 = findItem("classicNavigatorComment-2")) &&
+            narrowComment2->isVisible(),
+        3000);
+    QVERIFY(narrowComment2->height() <= 40.0);
+    const auto narrowScenePos = narrowComment2->mapToScene(QPointF(0, 0));
+    QVERIFY(narrowScenePos.x() >= 0 &&
+            narrowScenePos.x() + narrowComment2->width() <= 390.0);
+    capture("classic-navigator-comments-narrow-390", true);
+    window->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    narrowComment2->forceActiveFocus();
+    QTRY_VERIFY(narrowComment2->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(commentNavigated.size(), 6, 12000);
+    QVERIFY2(commentNavigated.last()[4].toString().isEmpty(),
+             qPrintable(commentNavigated.last()[4].toString()));
+    QTRY_VERIFY(!drawer->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonlySource), readonlyOriginal);
+  }
   void runtimeQtTranslationWorkflow() {
     QVERIFY(uiLanguage->setLocale("en"));
     configure(0, 0, false, false, "en");

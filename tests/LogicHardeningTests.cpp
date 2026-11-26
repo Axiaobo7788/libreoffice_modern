@@ -976,6 +976,109 @@ private slots:
     QSKIP("Helper suspension fault injection is Unix-specific");
 #endif
   }
+  void commentNavigationStaleAndAmbiguousGuards() {
+#ifdef Q_OS_UNIX
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("comment navigation.odt");
+    open(fixture);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(session->commentNavigationAvailable());
+
+    const auto url = session->documentUrl();
+    QFile source(url.toLocalFile());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto diskBytes = source.readAll();
+    source.close();
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->commentCatalogueGeneration();
+    const auto comments = session->comments();
+    const auto targetId = comments.at(2).toMap().value("id").toString();
+    QVERIFY(!targetId.isEmpty());
+
+    // Malformed, missing, and stale generation/epoch requests fail before IPC.
+    QVERIFY(!session->goToComment(QString(), generation, epoch));
+    QVERIFY(!session->goToComment(QStringLiteral("0"), generation, epoch));
+    QVERIFY(!session->goToComment(QStringLiteral("01"), generation, epoch));
+    QVERIFY(!session->goToComment(QStringLiteral("99999"), generation, epoch));
+    QVERIFY(!session->goToComment(targetId, 0, epoch));
+    QVERIFY(!session->goToComment(targetId, generation - 1, epoch));
+    QVERIFY(!session->goToComment(targetId, generation, epoch - 1));
+    QVERIFY(!session->commentNavigationPending() && !session->dirty());
+    QVERIFY(session->commentNavigationAvailable());
+
+    // Simulate superseded catalogue generation + ambiguous/malformed completion.
+    const auto oldPid = pid_t(session->engineProcessId());
+    QVERIFY(oldPid > 0 && ::kill(oldPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([oldPid] { ::kill(oldPid, SIGCONT); });
+    QSignalSpy finished(
+        session.get(), &lm::DocumentSession::commentNavigationFinished),
+        raw(session->m_engine,
+            &lm::LibreOfficeEngine::commentNavigationResult);
+
+    QVERIFY(session->goToComment(targetId, generation, epoch));
+    const auto ticket = session->m_commentNavigationTicket;
+    QVERIFY(ticket);
+    QVERIFY(!session->commentNavigationAvailable());
+    emit session->m_engine->commentCatalogue(
+        epoch, generation + 1, comments, {});
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(finished.last()[4].toString().contains("comment list changed"));
+    QVERIFY(!session->commentNavigationPending() && session->ready());
+    QCOMPARE(session->commentCatalogueGeneration(), generation + 1);
+    QVERIFY(session->commentNavigationAvailable());
+
+    // Re-issue on generation + 1 and deliver a malformed/superseded receipt.
+    QVERIFY(session->goToComment(targetId, generation + 1, epoch));
+    const auto secondTicket = session->m_commentNavigationTicket;
+    QVERIFY(secondTicket);
+    emit session->m_engine->commentNavigationResult(
+        epoch, secondTicket, targetId, generation,
+        QRectF(1418, 114286, 100, 276), {});
+    QTRY_COMPARE(finished.size(), 2);
+    QVERIFY(finished.last()[4].toString().contains("Malformed"));
+    QVERIFY(!session->commentNavigationPending());
+    QVERIFY(!session->commentNavigationAvailable());
+    QVERIFY(session->selectedCommentId().isEmpty());
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    // Late receipts from the suspended worker must be ignored and never unblock.
+    QVERIFY(::kill(oldPid, SIGCONT) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(raw.size() >= 2, 12000);
+    QTest::qWait(50);
+    QCOMPARE(finished.size(), 2);
+    QVERIFY(!session->commentNavigationAvailable());
+    QVERIFY(!session->dirty());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+
+    // Fresh reopen clears the navigation block and restores comment navigation.
+    session->open(url, true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QVERIFY(session->engineProcessId() > 0);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(session->commentNavigationAvailable());
+    const auto reopenedId =
+        session->comments().at(2).toMap().value("id").toString();
+    QVERIFY(session->goToComment(reopenedId,
+                                 session->commentCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 12000);
+    QVERIFY2(finished.last()[4].toString().isEmpty(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(session->selectedCommentId(), reopenedId);
+    QVERIFY(!session->dirty());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), diskBytes);
+    source.close();
+#else
+    QSKIP("Helper suspension fault injection is Unix-specific");
+#endif
+  }
   void bookmarkDeletionAmbiguousResultQuarantinesSession_data() {
     QTest::addColumn<bool>("deleted");
     QTest::addColumn<bool>("mutationStarted");

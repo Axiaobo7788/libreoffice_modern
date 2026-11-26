@@ -19,6 +19,7 @@ Rectangle {
         : LmTheme.panelWidth
     signal widthRequested(real requestedWidth)
     signal collapseRequested()
+    signal navigatorCommentActivated(string commentId)
     signal commentNavigationRequested(string commentId)
     signal commentDeletionRequested(string commentId)
     signal redlineNavigationRequested(string redlineId)
@@ -703,6 +704,8 @@ Rectangle {
             Layout.fillHeight: true
             visible: root.deck === 3
             session: documentSession
+            onCommentActivated: commentId => root.navigatorCommentActivated(commentId)
+            onEscapeRequested: root.collapseRequested()
         }
         ColumnLayout {
             visible: root.deck === 4; Layout.fillWidth: true; Layout.fillHeight: true; spacing: LmTheme.spacing

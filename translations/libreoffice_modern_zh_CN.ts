@@ -2821,6 +2821,26 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Double-click or press Enter to go to this bookmark</source>
         <translation>双击或按 Enter 转到此书签</translation>
     </message>
+    <message>
+        <source>Unknown author</source>
+        <translation>未知作者</translation>
+    </message>
+    <message>
+        <source>%1%2: %3</source>
+        <translation>%1%2：%3</translation>
+    </message>
+    <message>
+        <source>Go to comment by %1: %2</source>
+        <translation>转到批注，作者：%1：%2</translation>
+    </message>
+    <message>
+        <source>Double-click or press Enter to go to this comment</source>
+        <translation>双击或按 Enter 转到此批注</translation>
+    </message>
+    <message>
+        <source>Reached comment &quot;%1&quot;.</source>
+        <translation>已到达批注“%1”。</translation>
+    </message>
 </context>
 <context>
     <name>LmParagraphIndentDialog</name>

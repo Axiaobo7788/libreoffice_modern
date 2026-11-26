@@ -184,6 +184,70 @@ for name, document_settings in [
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
 
+# Controlled multi-page, multi-comment navigation fixtures (writable and
+# native LoadReadonly). Includes collapsed and selected-text annotations across
+# pages 1, 4, and 8, multi-line text, CJK author/body, and one resolved comment.
+def comment_navigation_content():
+    annotated = content.replace(
+        'office:version="1.3">',
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" '
+        'office:version="1.3">',
+        1,
+    )
+    replacements = [
+        (
+            '<text:p text:style-name="PageStart">Architecture validation — page 1</text:p>',
+            '<text:p text:style-name="PageStart">'
+            '<office:annotation office:name="lm_c1">'
+            '<dc:creator>LM Alpha</dc:creator>'
+            '<dc:date>2026-11-26T09:00:00</dc:date>'
+            '<text:p>Page one collapsed comment</text:p>'
+            '</office:annotation>'
+            'Architecture validation — page 1</text:p>',
+        ),
+        (
+            '<text:p text:style-name="PageStart">Architecture validation — page 4</text:p>',
+            '<text:p text:style-name="PageStart">'
+            '<office:annotation office:name="lm_c2" loext:resolved="true">'
+            '<dc:creator>LM 中文审阅者</dc:creator>'
+            '<dc:date>2026-11-26T09:05:00</dc:date>'
+            '<text:p>Page four resolved line 1</text:p>'
+            '<text:p>Line 2 中文说明 with a deliberately long trailing phrase for single-line elision verification</text:p>'
+            '</office:annotation>'
+            'Architecture<office:annotation-end office:name="lm_c2"/> validation — page 4</text:p>',
+        ),
+        (
+            '<text:p text:style-name="PageStart">Architecture validation — page 8</text:p>',
+            '<text:p text:style-name="PageStart">'
+            '<office:annotation office:name="lm_c3">'
+            '<dc:creator>LM Omega</dc:creator>'
+            '<dc:date>2026-11-26T09:10:00</dc:date>'
+            '<text:p>Page eight trailing comment</text:p>'
+            '</office:annotation>'
+            'Architecture validation — page 8</text:p>',
+        ),
+    ]
+    for needle, replacement in replacements:
+        if annotated.count(needle) != 1:
+            raise RuntimeError(f'expected exactly one occurrence of {needle}')
+        annotated = annotated.replace(needle, replacement, 1)
+    return annotated
+
+for name, readonly in [
+        ('comment navigation.odt', False),
+        ('readonly comment navigation.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', comment_navigation_content())
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = ('<manifest:file-entry manifest:full-path="settings.xml" '
+                 'manifest:media-type="text/xml"/>') if readonly else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
 # Latin-script formatting with explicit uniform paragraphs and a mixed selection.
 # Values are document content, not a font catalogue or a simulated native state.
 format_content = '''<?xml version="1.0" encoding="UTF-8"?>

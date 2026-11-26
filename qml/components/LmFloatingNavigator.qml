@@ -9,6 +9,8 @@ LmApplicationWindow {
     property bool contentsFocusPending: false
     readonly property double documentEpoch: session.documentEpoch
 
+    signal commentNavigationActivated()
+
     title: qsTranslate("LibreOfficeNavigator", "Navigator")
     flags: Qt.Tool
     modality: Qt.NonModal
@@ -16,6 +18,14 @@ LmApplicationWindow {
     height: 416
     minimumWidth: 220
     minimumHeight: 260
+
+    Shortcut {
+        sequences: ["Escape"]
+        context: Qt.WindowShortcut
+        autoRepeat: false
+        enabled: root.visible
+        onActivated: root.close()
+    }
 
     function toggle(previousFocus) {
         if (!available)
@@ -52,8 +62,11 @@ LmApplicationWindow {
         contentsFocusPending = false
         if (active && previous)
             Qt.callLater(function() {
-                if (previous && previous.visible && previous.enabled)
+                if (previous && previous.visible && previous.enabled) {
+                    if (root.transientParent)
+                        root.transientParent.requestActivate()
                     previous.forceActiveFocus(Qt.ShortcutFocusReason)
+                }
             })
     }
 
@@ -62,5 +75,7 @@ LmApplicationWindow {
         anchors.fill: parent
         session: root.session
         headerVisible: false
+        onEscapeRequested: root.close()
+        onCommentActivated: root.commentNavigationActivated()
     }
 }

@@ -1775,6 +1775,12 @@ LmApplicationWindow {
         session: documentSession
         available: root.visible && classicChrome.visible && root.classicDesktopSurface
             && !root.classicFullScreen && !root.designMode && !root.scaleMode && documentSession.ready
+        onCommentNavigationActivated: {
+            Qt.callLater(function() {
+                root.requestActivate()
+                document.forceActiveFocus()
+            })
+        }
     }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
@@ -2217,6 +2223,9 @@ LmApplicationWindow {
                     Qt.callLater(sidebarRail.focusCurrentDeckButton)
                 }
                 onFormattingCompleted: document.forceActiveFocus()
+                onNavigatorCommentActivated: function(commentId) {
+                    Qt.callLater(function() { document.forceActiveFocus() })
+                }
                 onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }
                 onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }
                 onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }
@@ -2433,6 +2442,10 @@ LmApplicationWindow {
             anchors.fill: parent
             onCollapseRequested: inspectorDrawer.close()
             onFormattingCompleted: document.forceActiveFocus()
+            onNavigatorCommentActivated: function(commentId) {
+                Qt.callLater(function() { document.forceActiveFocus() })
+                if (inspectorDrawer.visible) inspectorDrawer.close()
+            }
             onCommentNavigationRequested: function(commentId) { root.navigateToComment(commentId) }
             onCommentDeletionRequested: function(commentId) { root.deleteComment(commentId) }
             onRedlineNavigationRequested: function(redlineId) { root.navigateToRedline(redlineId) }

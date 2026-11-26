@@ -5322,6 +5322,79 @@ private slots:
     QCOMPARE(restarted.readAll(), beforeRestart);
 #endif
   }
+  void commentNavigationMultiPageWorkflow_data() {
+    QTest::addColumn<QString>("fixtureName");
+    QTest::addColumn<bool>("expectReadOnly");
+    QTest::newRow("writable") << QStringLiteral("comment navigation.odt") << false;
+    QTest::newRow("readonly") << QStringLiteral("readonly comment navigation.odt") << true;
+  }
+  void commentNavigationMultiPageWorkflow() {
+    QFETCH(QString, fixtureName);
+    QFETCH(bool, expectReadOnly);
+    open(fixtureName, expectReadOnly ? QStringLiteral("readonly") : QStringLiteral("writable"));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(owned);
+    QVERIFY(!original.isEmpty());
+    QCOMPARE(session->readOnly(), expectReadOnly);
+    QTRY_VERIFY_WITH_TIMEOUT(session->commentCatalogueGeneration() > 0, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QVERIFY(session->commentCatalogueError().isEmpty());
+    QTRY_VERIFY(session->commentNavigationAvailable());
+
+    const auto comments = session->comments();
+    QCOMPARE(comments.at(0).toMap().value("author").toString(),
+             QStringLiteral("LM Alpha"));
+    QCOMPARE(comments.at(0).toMap().value("resolved").toBool(), false);
+    QCOMPARE(comments.at(1).toMap().value("author").toString(),
+             QStringLiteral("LM 中文审阅者"));
+    QCOMPARE(comments.at(1).toMap().value("resolved").toBool(), true);
+    QVERIFY(comments.at(1).toMap().value("text").toString().contains('\n'));
+    QCOMPARE(comments.at(2).toMap().value("author").toString(),
+             QStringLiteral("LM Omega"));
+
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::commentNavigationFinished);
+    const auto navigateAndVerify = [&](int index, int expectedPage) {
+      const auto entry = comments.at(index).toMap();
+      const auto id = entry.value("id").toString();
+      const auto expectedCount = navigated.size() + 1;
+      QVERIFY(session->goToComment(id, session->commentCatalogueGeneration(),
+                                   session->documentEpoch()));
+      QVERIFY(session->commentNavigationPending());
+      QVERIFY(!session->commentNavigationAvailable());
+      QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), expectedCount, 12000);
+      QCOMPARE(navigated.last()[2].toString(), id);
+      const auto target = navigated.last()[3].toRectF();
+      QVERIFY2(navigated.last()[4].toString().isEmpty(),
+               qPrintable(navigated.last()[4].toString()));
+      QVERIFY(target.height() > 0);
+      QCOMPARE(session->selectedCommentId(), id);
+      QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), expectedPage,
+                                10000);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          session->caret().height() > 0 &&
+              target.adjusted(-120, -120, 120, 120)
+                  .contains(session->caret().center()),
+          10000);
+      barrier();
+      QTRY_VERIFY(session->commentNavigationAvailable());
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
+                  !commands->get("edit.redo")->enabled);
+    };
+
+    // Exercise forward, backward, resolved selected-text, and idempotent targets.
+    navigateAndVerify(2, 8);
+    navigateAndVerify(0, 1);
+    navigateAndVerify(1, 4);
+    navigateAndVerify(1, 4);
+
+    session->close(true);
+    QCOMPARE(bytes(owned), original);
+  }
   void hyperlinkWorkflow_data() {
     QTest::addColumn<bool>("selected");
     QTest::newRow("collapsed-cursor") << false;

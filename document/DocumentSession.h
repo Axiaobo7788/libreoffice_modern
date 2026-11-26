@@ -204,6 +204,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QVariantList comments READ comments NOTIFY changed)
   Q_PROPERTY(quint64 commentCatalogueGeneration READ commentCatalogueGeneration NOTIFY changed)
   Q_PROPERTY(QString commentCatalogueError READ commentCatalogueError NOTIFY changed)
+  Q_PROPERTY(bool commentNavigationAvailable READ commentNavigationAvailable NOTIFY changed)
   Q_PROPERTY(bool commentNavigationPending READ commentNavigationPending NOTIFY changed)
   Q_PROPERTY(QString commentNavigationError READ commentNavigationError NOTIFY changed)
   Q_PROPERTY(QString selectedCommentId READ selectedCommentId NOTIFY changed)
@@ -1107,6 +1108,16 @@ public:
   }
   QString commentCatalogueError() const {
     return m_ready ? m_commentCatalogueError : QString();
+  }
+  bool commentNavigationAvailable() const {
+    return m_ready && !m_recoveryRequired && !savePending() &&
+        !exportPending() && !pageNavigationPending() && !findPending() &&
+        !literalReplacePending() && !tableSelectionPending() &&
+        !commentNavigationPending() && !redlineNavigationPending() &&
+        !exclusiveDocumentOperationPending() &&
+        !bookmarkNavigationConflictPending() &&
+        !m_commentNavigationBlocked && m_commentCatalogueError.isEmpty() &&
+        m_commentCatalogueGeneration && !m_comments.isEmpty();
   }
   bool commentNavigationPending() const { return m_commentNavigationTicket != 0; }
   QString commentNavigationError() const { return m_commentNavigationError; }

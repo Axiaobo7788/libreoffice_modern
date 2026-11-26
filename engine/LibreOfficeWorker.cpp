@@ -7895,8 +7895,10 @@ void LibreOfficeWorker::goToComment(const QString &id,
   if (!document || epoch != m_epoch || !ticket ||
       !commentIdentityError(id).isEmpty() || !catalogueGeneration ||
       catalogueGeneration != m_commentCatalogueGeneration ||
-      m_commentNavigationTicket || m_commentDeletionIntent || m_pageTicket || m_searchTicket ||
-      m_tableSelectionTicket) {
+      m_commentNavigationTicket || m_commentDeletionIntent ||
+      m_commentIntent || m_redlineNavigationTicket ||
+      m_bookmarkState->navigationTicket || m_literalReplaceIntent ||
+      m_pageTicket || m_searchTicket || m_tableSelectionTicket) {
     reject("Comment navigation requires the current comment list");
     return;
   }

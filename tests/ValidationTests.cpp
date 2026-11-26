@@ -724,6 +724,98 @@ private slots:
     session->open(QUrl::fromLocalFile(document), true);
     QTRY_VERIFY(session->ready() && session->documentUrl() == QUrl::fromLocalFile(document));
   }
+  void classicFloatingNavigatorCommentWorkflow() {
+    auto *floating = window->findChild<QQuickWindow *>("classicFloatingNavigator");
+    QVERIFY(floating);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("comment navigation.odt");
+    const auto source = work.path() + "/Navigator wayland comment 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    QFile file(source);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto original = file.readAll();
+    file.close();
+    QVERIFY(!original.isEmpty());
+
+    const auto expansion = window->property("inspectorOpen");
+    const auto railVisible = window->property("classicSidebarVisible");
+    auto restore = qScopeGuard([&] {
+      floating->close();
+      window->setProperty("classicSidebarVisible", railVisible);
+      window->setProperty("inspectorOpen", expansion);
+      session->open(QUrl::fromLocalFile(document), true);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          session->ready() &&
+              session->documentUrl() == QUrl::fromLocalFile(document),
+          20000);
+      view->forceActiveFocus();
+    });
+
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_COMPARE_WITH_TIMEOUT(session->comments().size(), 3, 10000);
+    QTRY_VERIFY(session->commentNavigationAvailable());
+    window->setProperty("classicSidebarVisible", true);
+    window->setProperty("inspectorOpen", false);
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+
+    QSignalSpy dispatched(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::commentNavigationFinished);
+
+    QTest::keyClick(window, Qt::Key_F5);
+    QTRY_VERIFY(floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    auto *tree = floating->findChild<QQuickItem *>("classicNavigatorContentTree");
+    QVERIFY(tree);
+    QTRY_COMPARE(floating->activeFocusItem(), tree);
+
+    // Arrow down through the live Navigator tree to classicNavigatorComment-2 and press Return.
+    const int maxRows = tree->property("count").toInt();
+    bool foundComment2 = false;
+    for (int step = 0; step < maxRows; ++step) {
+      auto *current = tree->property("currentItem").value<QQuickItem *>();
+      if (current && current->objectName() == "classicNavigatorComment-2") {
+        foundComment2 = true;
+        break;
+      }
+      QTest::keyClick(floating, Qt::Key_Down);
+      QCoreApplication::processEvents();
+    }
+    QVERIFY(foundComment2);
+    QTest::keyClick(floating, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QVERIFY2(navigated.last()[4].toString().isEmpty(),
+             qPrintable(navigated.last()[4].toString()));
+    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        view->boundingRect().contains(view->caretItemRectangle().center()),
+        3000);
+    QCOMPARE(session->selectedCommentId(),
+             session->comments().at(2).toMap().value("id").toString());
+    QVERIFY(floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    // Re-open/focus floating Navigator and dismiss cleanly with Escape.
+    tree->forceActiveFocus();
+    floating->requestActivate();
+    QTRY_COMPARE(QGuiApplication::focusWindow(), floating);
+    QTest::keyClick(floating, Qt::Key_Escape);
+    QTRY_VERIFY(!floating->isVisible());
+    QTRY_COMPARE(QGuiApplication::focusWindow(), window);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    QCOMPARE(dispatched.size(), 0);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QFile after(source);
+    QVERIFY(after.open(QIODevice::ReadOnly));
+    QCOMPARE(after.readAll(), original);
+  }
   void classicDesktopPaneFocusCycle() {
     auto *chrome = visualItem("classicChrome");
     auto *standard = visualItem("classicStandardToolbar");

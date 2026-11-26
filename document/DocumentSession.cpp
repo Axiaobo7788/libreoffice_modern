@@ -12553,14 +12553,9 @@ bool DocumentSession::goToComment(const QString &id,
     emit changed();
     return false;
   };
-  if (expectedEpoch != m_epoch || !m_ready || m_recoveryRequired ||
-      savePending() || exportPending() || pageNavigationPending() ||
-      findPending() || literalReplacePending() || tableSelectionPending() ||
-      commentNavigationPending() ||
-      exclusiveDocumentOperationPending() ||
-      m_commentNavigationBlocked || !m_commentCatalogueError.isEmpty() ||
-      !expectedCatalogueGeneration ||
-      expectedCatalogueGeneration != m_commentCatalogueGeneration)
+  if (expectedEpoch != m_epoch || !expectedCatalogueGeneration ||
+      expectedCatalogueGeneration != m_commentCatalogueGeneration ||
+      !commentNavigationAvailable())
     return reject("Comment navigation requires the current comment list");
   const auto found = std::find_if(
       m_comments.cbegin(), m_comments.cend(), [&](const QVariant &value) {
