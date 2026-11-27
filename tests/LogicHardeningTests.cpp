@@ -2,6 +2,7 @@
 #include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/review/RedlineDecisionSessionState.h"
 #include "document/writer/view/OnlineAutoFormatSessionState.h"
 #include "engine/LibreOfficeEngine.h"
@@ -5194,6 +5195,270 @@ private slots:
     QVERIFY(!session->onlineAutoFormatPending() &&
             !session->m_onlineAutoFormatState->blocked);
     QVERIFY(!session->dirty());
+    session->close(true);
+    session.reset();
+#endif
+  }
+  void imageArrangeStateAndGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/image-arrange-state-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    const QStringList ids{
+        QStringLiteral("writer.imageArrangeBringToFront"),
+        QStringLiteral("writer.imageArrangeForwardOne"),
+        QStringLiteral("writer.imageArrangeBackOne"),
+        QStringLiteral("writer.imageArrangeSendToBack"),
+    };
+    const QStringList unos{
+        QStringLiteral(".uno:BringToFront"),
+        QStringLiteral(".uno:ObjectForwardOne"),
+        QStringLiteral(".uno:ObjectBackOne"),
+        QStringLiteral(".uno:SendToBack"),
+    };
+    for (int i = 0; i < ids.size(); ++i) {
+      auto *action = commands.get(ids.at(i));
+      QVERIFY(action);
+      QCOMPARE(action->category, QStringLiteral("Image"));
+      QCOMPARE(action->uno, unos.at(i));
+      QVERIFY(!action->enabled && !action->checkable && !action->stateObserved);
+    }
+
+    // Never optimistically enable without STATE_CHANGED + writable graphic selection.
+    owned.m_ready = true;
+    owned.m_epoch = 17;
+    owned.m_nativeEditStateKnown = true;
+    owned.m_graphicSelectionKnown = true;
+    owned.m_graphicSelectionActive = true;
+    owned.m_writerGraphicId = QStringLiteral("12");
+    owned.m_graphicGeneration = 3;
+    emit owned.changed();
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+
+    for (const auto &uno : unos) {
+      owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                           uno.toUtf8() + "=enabled");
+      QVERIFY(owned.imageArrangeAvailable(uno));
+    }
+    for (const auto &id : ids)
+      QVERIFY(commands.get(id)->enabled);
+
+    // Non-EnabledPayload values must disable, never leak enabled.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:BringToFront=disabled"));
+    QVERIFY(!owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageArrangeBringToFront"))->enabled);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:BringToFront=enabled"));
+    QVERIFY(owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+
+    // Read-only, view-read-only, recoveryRequired, and graphic-deselect gates.
+    owned.m_readOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageArrangeBringToFront"))->enabled);
+    owned.m_readOnly = false;
+    owned.m_viewReadOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    owned.m_viewReadOnly = false;
+    owned.m_recoveryRequired = true;
+    emit owned.changed();
+    QVERIFY(!owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    owned.m_recoveryRequired = false;
+    owned.m_graphicSelectionActive = false;
+    emit owned.changed();
+    QVERIFY(!owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    owned.m_graphicSelectionActive = true;
+    emit owned.changed();
+    QVERIFY(owned.imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+
+    // Stale epoch / generation and raw UNO rejection on clean session.
+    QVERIFY(!owned.imageArrange(QStringLiteral(".uno:BringToFront"), 16, 3));
+    QVERIFY(!owned.imageArrange(QStringLiteral(".uno:BringToFront"), 17, 2));
+    QVERIFY(!owned.imageArrange(QStringLiteral(".uno:SetObjectToForeground"), 17, 3));
+    for (const auto &uno : unos) {
+      owned.command(uno);
+      QVERIFY(owned.imageArrangeError().contains(QStringLiteral("validated")));
+    }
+    QVERIFY(!owned.dirty() && !owned.imageArrangePending());
+
+    // Live worker + session guards, timeout/malformed quarantine, and
+    // spurious ModifiedStatus=true clean no-op restoration.
+    auto liveConfig = lm::RuntimeConfig::discover();
+    liveConfig.profile = work.path() + "/image-arrange-live-profile";
+    session = std::make_unique<lm::DocumentSession>(liveConfig);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath(QStringLiteral("image arrange.odt"));
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(2200, 3100), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(2200, 3100), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")),
+        10000);
+
+    // Raw UNO rejection in LibreOfficeWorker::command() over IPC.
+    QSignalSpy workerUnchanged(session->m_engine,
+                               &lm::LibreOfficeEngine::editUnchanged);
+    QMetaObject::invokeMethod(session->m_engine, [engine = session->m_engine] {
+      engine->command(QStringLiteral(".uno:BringToFront"), {}, 802);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 1, 10000);
+    QVERIFY(workerUnchanged.at(0).at(2).toString().contains(QStringLiteral("arrange")));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    const auto epoch1 = session->documentEpoch();
+    const auto gen1 = session->graphicSelectionGeneration();
+    const auto id1 = session->graphicSelectionId();
+    const auto pid1 = session->engineProcessId();
+    QVERIFY(pid1 > 0 && ::kill(pid1, SIGSTOP) == 0);
+    auto resume1 = qScopeGuard([pid1] {
+      if (pid1 > 0)
+        ::kill(pid1, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageArrangeFinished);
+    QVERIFY(session->imageArrange(QStringLiteral(".uno:BringToFront"),
+                                  epoch1, gen1));
+    QVERIFY(session->imageArrangePending() && session->dirty());
+    QVERIFY(session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->imageArrangeAvailable(QStringLiteral(".uno:SendToBack")));
+    const auto intent1 = session->m_imageArrangeState->intent;
+    QVERIFY(intent1 > 0);
+    // Duplicate dispatch fails without overwriting active intent.
+    QVERIFY(!session->imageArrange(QStringLiteral(".uno:SendToBack"),
+                                   epoch1, gen1));
+    QCOMPARE(session->m_imageArrangeState->intent, intent1);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    finished.clear();
+
+    // Stale/mismatched receipts are ignored.
+    emit session->m_engine->imageArrangeResult(
+        epoch1 - 1, intent1, gen1, id1, QStringLiteral(".uno:BringToFront"),
+        true, false, {});
+    emit session->m_engine->imageArrangeResult(
+        epoch1, intent1 + 1, gen1, id1, QStringLiteral(".uno:BringToFront"),
+        true, false, {});
+    emit session->m_engine->imageArrangeResult(
+        epoch1, intent1, gen1 + 1, id1, QStringLiteral(".uno:BringToFront"),
+        true, false, {});
+    emit session->m_engine->imageArrangeResult(
+        epoch1, intent1, gen1, QStringLiteral("wrong-id"),
+        QStringLiteral(".uno:BringToFront"), true, false, {});
+    emit session->m_engine->imageArrangeResult(
+        epoch1, intent1, gen1, id1, QStringLiteral(".uno:SendToBack"),
+        true, false, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->imageArrangePending());
+
+    // Deadline expiry quarantines safely and protects dirty state.
+    session->m_imageArrangeState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().contains(QStringLiteral("timed out")));
+    QVERIFY(!session->imageArrangePending() &&
+            session->m_imageArrangeState->blocked);
+    QVERIFY(!session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    QVERIFY(session->dirty() &&
+            session->m_unconfirmedEdits.contains(intent1));
+    ::kill(pid1, SIGCONT);
+
+    // Reopen clears quarantine; test malformed receipt (applied && unchanged).
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(2200, 3100), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(2200, 3100), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")),
+        10000);
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->graphicSelectionGeneration();
+    const auto id2 = session->graphicSelectionId();
+    QVERIFY(session->imageArrange(QStringLiteral(".uno:BringToFront"),
+                                  epoch2, gen2));
+    const auto intent2 = session->m_imageArrangeState->intent;
+    emit session->m_engine->imageArrangeResult(
+        epoch2, intent2, gen2, id2, QStringLiteral(".uno:BringToFront"),
+        true, true, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().contains(QStringLiteral("Malformed")));
+    QVERIFY(session->m_imageArrangeState->blocked &&
+            !session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Clean no-op restores pre-dispatch dirty/history state even when Core
+    // emits spurious .uno:ModifiedStatus=true before unchanged completion.
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(2200, 3100), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(2200, 3100), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageArrangeAvailable(QStringLiteral(".uno:SendToBack")),
+        10000);
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const auto epoch3 = session->documentEpoch();
+    const auto gen3 = session->graphicSelectionGeneration();
+    const auto id3 = session->graphicSelectionId();
+    QVERIFY(!session->dirty());
+    QVERIFY(session->imageArrange(QStringLiteral(".uno:SendToBack"),
+                                  epoch3, gen3));
+    const auto intent3 = session->m_imageArrangeState->intent;
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            QByteArrayLiteral(".uno:ModifiedStatus=true"));
+    QVERIFY(session->m_confirmedDirty && session->dirty());
+    emit session->m_engine->editUnchanged(epoch3, intent3,
+                                          QStringLiteral("unchanged"));
+    emit session->m_engine->imageArrangeResult(
+        epoch3, intent3, gen3, id3, QStringLiteral(".uno:SendToBack"),
+        false, true, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY(!finished.last()[4].toBool() && finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().isEmpty());
+    QVERIFY(!session->m_imageArrangeState->blocked);
+    QVERIFY(!session->dirty() && !session->m_confirmedDirty &&
+            !session->m_unconfirmedEdits.contains(intent3));
+    ::kill(pid3, SIGCONT);
+
+    // Helper SIGKILL while pending retains dirty/recovery protection and clears
+    // pending state cleanly.
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(2200, 3100), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(2200, 3100), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")),
+        10000);
+    const auto pid4 = session->engineProcessId();
+    QVERIFY(pid4 > 0 && ::kill(pid4, SIGSTOP) == 0);
+    auto resume4 = qScopeGuard([pid4] {
+      if (pid4 > 0)
+        ::kill(pid4, SIGCONT);
+    });
+    QVERIFY(session->imageArrange(QStringLiteral(".uno:BringToFront"),
+                                  session->documentEpoch(),
+                                  session->graphicSelectionGeneration()));
+    QVERIFY(session->imageArrangePending() && session->dirty());
+    QVERIFY(::kill(pid4, SIGKILL) == 0);
+    resume4.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(session->recoveryRequired() && !session->ready(),
+                             10000);
+    QVERIFY(session->dirty() && !session->imageArrangePending() &&
+            !session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
     session->close(true);
     session.reset();
 #endif

@@ -757,3 +757,93 @@ for name, fixture_settings, track_changes in [
                  'manifest:media-type="text/xml"/>') if fixture_settings else ''
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+# Overlapping paragraph-anchored image fixtures for Selected-Image Arrange
+# (.uno:BringToFront, .uno:ObjectForwardOne, .uno:ObjectBackOne, .uno:SendToBack).
+def solid_png(width, height, r, g, b):
+    row = b'\0' + bytes([r, g, b]) * width
+    return (b'\x89PNG\r\n\x1a\n'
+            + png_chunk(b'IHDR', struct.pack('!IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + png_chunk(b'IDAT', zlib.compress(row * height))
+            + png_chunk(b'IEND', b''))
+
+arrange_red = solid_png(48, 48, 220, 40, 40)
+arrange_green = solid_png(48, 48, 40, 180, 70)
+arrange_blue = solid_png(48, 48, 40, 80, 220)
+
+arrange_styles = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+<office:styles>
+<style:style style:name="Graphics" style:family="graphic"/>
+</office:styles>
+</office:document-styles>'''
+
+arrange_header = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="fr1" style:family="graphic" style:parent-style-name="Graphics">
+<style:graphic-properties style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph" style:wrap="run-through"/>
+</style:style>
+</office:automatic-styles><office:body><office:text>'''
+
+arrange_two_content = (
+    arrange_header
+    + '<text:p>Image arrange overlapping paragraph fixture.</text:p>'
+    + '<text:p>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageA" text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm" draw:z-index="0">'
+    + '<draw:image xlink:href="Pictures/red.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageB" text:anchor-type="paragraph" svg:x="3cm" svg:y="1cm" svg:width="4cm" svg:height="4cm" draw:z-index="1">'
+    + '<draw:image xlink:href="Pictures/blue.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '</text:p>'
+    + '<text:p>Trailing arrange paragraph.</text:p>'
+    + '</office:text></office:body></office:document-content>'
+)
+
+for name, readonly in [('image arrange.odt', False),
+                       ('readonly image arrange.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', arrange_two_content)
+        z.writestr('styles.xml', arrange_styles)
+        z.writestr('Pictures/red.png', arrange_red)
+        z.writestr('Pictures/blue.png', arrange_blue)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = ('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+                 '<manifest:file-entry manifest:full-path="Pictures/red.png" manifest:media-type="image/png"/>'
+                 '<manifest:file-entry manifest:full-path="Pictures/blue.png" manifest:media-type="image/png"/>')
+        if readonly:
+            extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+arrange_three_content = (
+    arrange_header
+    + '<text:p>Image arrange three-layer paragraph fixture.</text:p>'
+    + '<text:p>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageA" text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm" draw:z-index="0">'
+    + '<draw:image xlink:href="Pictures/red.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageB" text:anchor-type="paragraph" svg:x="2.5cm" svg:y="2cm" svg:width="4cm" svg:height="4cm" draw:z-index="1">'
+    + '<draw:image xlink:href="Pictures/green.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageC" text:anchor-type="paragraph" svg:x="4cm" svg:y="1cm" svg:width="4cm" svg:height="4cm" draw:z-index="2">'
+    + '<draw:image xlink:href="Pictures/blue.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '</text:p>'
+    + '<text:p>Trailing three-layer paragraph.</text:p>'
+    + '</office:text></office:body></office:document-content>'
+)
+
+with ZipFile(args.output/'image arrange three.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+               compress_type=ZIP_STORED)
+    z.writestr('content.xml', arrange_three_content)
+    z.writestr('styles.xml', arrange_styles)
+    z.writestr('Pictures/red.png', arrange_red)
+    z.writestr('Pictures/green.png', arrange_green)
+    z.writestr('Pictures/blue.png', arrange_blue)
+    extra = ('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+             '<manifest:file-entry manifest:full-path="Pictures/red.png" manifest:media-type="image/png"/>'
+             '<manifest:file-entry manifest:full-path="Pictures/green.png" manifest:media-type="image/png"/>'
+             '<manifest:file-entry manifest:full-path="Pictures/blue.png" manifest:media-type="image/png"/>')
+    z.writestr('META-INF/manifest.xml', manifest.replace(
+        '</manifest:manifest>', extra + '</manifest:manifest>'))

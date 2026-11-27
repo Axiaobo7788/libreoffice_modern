@@ -481,6 +481,44 @@ QString DocumentSession::localizedRedlineDecisionError(
     return tr("LibreOffice did not confirm Reject but Track; unsaved state remains protected");
   return message;
 }
+QString DocumentSession::localizedImageArrangeError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "Image arrangement timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr("Image arrangement timed out; reopen before retrying. Unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed image-arrange receipt; unsaved state remains protected"))
+    return tr("LibreOffice returned a malformed image-arrange receipt; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "The selected image changed or image arrangement is unavailable"))
+    return tr("The selected image changed or image arrangement is unavailable");
+  if (message == QStringLiteral(
+                     "Image arrangement requires a verified writable document"))
+    return tr("Image arrangement requires a verified writable document");
+  if (message == QStringLiteral(
+                     "The native image arrange action is unavailable"))
+    return tr("The native image arrange action is unavailable");
+  if (message == QStringLiteral(
+                     "Image arrangement could not establish native history state"))
+    return tr("Image arrangement could not establish native history state");
+  if (message == QStringLiteral(
+                     "Image-arrange document context disappeared; unsaved state remains protected"))
+    return tr("Image-arrange document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm image arrangement; unsaved state remains protected"))
+    return tr("LibreOffice did not confirm image arrangement; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice left the image stacking order unchanged"))
+    return tr("LibreOffice left the image stacking order unchanged");
+  if (message == QStringLiteral(
+                     "The document changed before image arrangement"))
+    return tr("The document changed before image arrangement");
+  if (message == QStringLiteral("Use the validated image arrange API"))
+    return tr("Use the validated image arrange API");
+  if (message == QStringLiteral("Malformed image-arrange result"))
+    return tr("Malformed image-arrange result");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
@@ -1027,6 +1065,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit imageAnchorFinished(epoch, generation, id, uno, false,
                              m_imageAnchorError);
+  });
+  m_imageArrangeState = new ImageArrangeSessionState(this);
+  connect(m_imageArrangeState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_imageArrangeState->pending())
+      return;
+    const auto epoch = m_epoch;
+    const auto intent = m_imageArrangeState->intent;
+    const auto generation = m_imageArrangeState->generation;
+    const auto id = m_imageArrangeState->id;
+    const auto uno = m_imageArrangeState->uno;
+    const auto problem = tr(
+        "Image arrangement timed out; reopen before retrying. Unsaved state remains protected");
+    m_imageArrangeState->quarantine(intent, problem);
+    m_error = problem;
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit imageArrangeFinished(epoch, generation, id, uno, false, false,
+                              problem);
   });
   m_imageReplacementDeadline = new QTimer(this);
   m_imageReplacementDeadline->setSingleShot(true);
@@ -1866,6 +1925,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingImageAnchorCommand.clear();
             m_imageAnchorBlocked = true;
             m_imageAnchorError = error;
+            const auto imageArrangeIntent = m_imageArrangeState->intent;
+            const auto imageArrangeGeneration =
+                m_imageArrangeState->generation;
+            const auto imageArrangeId = m_imageArrangeState->id;
+            const auto imageArrangeCommand = m_imageArrangeState->uno;
+            m_imageArrangeState->failDisconnected(error);
             const auto imageReplacementIntent =
                 m_pendingImageReplacementIntent;
             const auto imageReplacementGeneration =
@@ -2482,6 +2547,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit imageAnchorFinished(
                   epoch, imageAnchorGeneration, imageAnchorId,
                   imageAnchorCommand, false, error);
+            if (imageArrangeIntent)
+              emit imageArrangeFinished(
+                  epoch, imageArrangeGeneration, imageArrangeId,
+                  imageArrangeCommand, false, false, error);
             if (imageReplacementIntent)
               emit imageReplacementFinished(
                   epoch, imageReplacementGeneration, imageReplacementId,
@@ -5915,6 +5984,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_pendingTableToTextIntent;
             const bool splitTableIntent =
                 intent && intent == m_tableSplitState->intent;
+            const bool imageArrangeIntent =
+                intent && intent == m_imageArrangeState->intent;
             const bool textToTableIntent =
                 intent && intent == m_pendingTextToTableIntent;
             const bool sortIntent =
@@ -5923,6 +5994,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent == m_bookmarkState->quarantinedDeletionIntent ||
                 intent == m_quarantinedTableToTextIntent ||
                 m_tableSplitState->isQuarantined(intent) ||
+                m_imageArrangeState->isQuarantined(intent) ||
                 intent == m_quarantinedTextToTableIntent ||
                 intent == m_quarantinedSortIntent)
               return;
@@ -5937,6 +6009,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_tableSplitState->noMutationObserved = true;
+            } else if (imageArrangeIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_imageArrangeState->noMutationObserved = true;
             } else if (textToTableIntent) {
               if (!m_unconfirmedEdits.contains(intent))
                 return;
@@ -6049,6 +6125,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               // arrives, retain the dirty intent and its recovery protection.
             } else if (sortIntent) {
               // The paired Sort result owns exact snapshot restoration.
+            } else if (imageArrangeIntent) {
+              // The paired ImageArrange result owns exact snapshot restoration.
             } else {
               m_dirtyReason = displayReason;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -6520,6 +6598,85 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                  applied && problem.isEmpty(), problem);
       });
   connect(
+      m_engine, &LibreOfficeEngine::imageArrangeResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &id, const QString &uno, bool applied,
+             bool unchanged, const QString &error) {
+        if (epoch != m_epoch ||
+            !m_imageArrangeState->matches(intent, generation, id, uno))
+          return;
+        const bool valid = isImageArrangeCommand(uno) && !id.isEmpty() &&
+            error.size() <= 4096 && !(applied && unchanged) &&
+            ((error.isEmpty() && (applied || unchanged)) ||
+             (!error.isEmpty() && !applied && !unchanged));
+        const QString rawProblem = valid
+            ? error
+            : QStringLiteral("Malformed image-arrange result");
+        const QString problem = localizedImageArrangeError(rawProblem);
+        const bool wasDirty = m_imageArrangeState->wasDirty;
+        const bool wasConfirmedDirty =
+            m_imageArrangeState->wasConfirmedDirty;
+        const bool hadValidatedHistory =
+            m_imageArrangeState->hadValidatedHistory;
+        const QString previousDirtyReason =
+            m_imageArrangeState->previousDirtyReason;
+        const bool noMutationObserved =
+            m_imageArrangeState->noMutationObserved;
+
+        if (valid && applied && rawProblem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageArrangeState->clearPending();
+          m_imageArrangeState->error.clear();
+          m_error.clear();
+          m_validatedHistoryBoundary = true;
+          m_dirty = m_confirmedDirty = true;
+          m_dirtyReason = tr(
+              "Native image arrangement history confirms unsaved change");
+          if (!savePending())
+            m_lifecycle = Editing;
+          invalidate();
+        } else if (valid && unchanged && rawProblem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageArrangeState->clearPending();
+          m_imageArrangeState->error.clear();
+          m_error.clear();
+          m_confirmedDirty = wasConfirmedDirty;
+          m_validatedHistoryBoundary = hadValidatedHistory;
+          m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+          m_dirtyReason = previousDirtyReason;
+          if (!savePending())
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+        } else if (valid && !applied && !unchanged && noMutationObserved &&
+                   !rawProblem.startsWith("Malformed") &&
+                   !rawProblem.contains("timed out") &&
+                   !rawProblem.contains("did not confirm") &&
+                   !rawProblem.contains("disappeared")) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageArrangeState->clearPending();
+          m_imageArrangeState->error = m_error = problem;
+          m_confirmedDirty = wasConfirmedDirty;
+          m_validatedHistoryBoundary = hadValidatedHistory;
+          m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+          m_dirtyReason = previousDirtyReason;
+          if (!savePending())
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+        } else {
+          m_imageArrangeState->quarantine(intent, problem);
+          m_error = problem;
+          m_dirty = true;
+          m_ready = false;
+          m_recoveryRequired = true;
+          m_lifecycle = TimedOut;
+        }
+        if (m_unconfirmedEdits.isEmpty())
+          m_visualEditPending = false;
+        emit changed();
+        emit imageArrangeFinished(
+            epoch, generation, id, uno,
+            valid && applied && rawProblem.isEmpty(),
+            valid && unchanged && rawProblem.isEmpty(), problem);
+      });
+  connect(
       m_engine, &LibreOfficeEngine::imageResizeResult, this,
       [this](quint64 epoch, quint64 intent, quint64 generation,
              const QString &id, const QRectF &bounds, bool resized,
@@ -6955,6 +7112,7 @@ void DocumentSession::resetDocument() {
   m_pendingImageAnchorCommand.clear();
   m_imageAnchorError.clear();
   m_imageAnchorBlocked = false;
+  m_imageArrangeState->resetAll();
   m_imageReplacementDeadline->stop();
   m_pendingImageReplacementIntent =
       m_pendingImageReplacementGraphicGeneration = 0;
@@ -7822,6 +7980,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (imageArrangePending()) {
+    m_imageArrangeState->error = m_error = tr(
+        "Wait for image arrangement to finish before another document action");
+    emit changed();
+    return;
+  }
   if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
@@ -8343,6 +8507,15 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                              m_imageAnchorError);
     return;
   }
+  if (isImageArrangeCommand(uno)) {
+    m_imageArrangeState->error = m_error = tr(
+        "Image arrangement requires the validated selected-image API");
+    emit changed();
+    emit imageArrangeFinished(m_epoch, m_graphicGeneration,
+                              m_writerGraphicId, uno, false, false,
+                              m_imageArrangeState->error);
+    return;
+  }
   if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
     m_imageReplacementError = m_error =
         uno == ".uno:ChangePicture"
@@ -8798,6 +8971,80 @@ bool DocumentSession::imageAnchor(const QString &uno, quint64 expectedEpoch,
   QMetaObject::invokeMethod(
       m_engine, [this, uno, id, generation, epoch, intent] {
         m_engine->imageAnchor(uno, id, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::imageArrangeAvailable(const QString &uno) const {
+  return isImageArrangeCommand(uno) && !m_imageArrangeState->blocked &&
+      !imageArrangePending() && m_pendingWrapCommand.isEmpty() &&
+      m_imageArrangeState->enabledCommands.contains(uno) &&
+      m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !exclusiveDocumentOperationPending() &&
+      !savePending() && !exportPending() && m_graphicSelectionKnown &&
+      m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+      m_graphicGeneration != 0;
+}
+bool DocumentSession::imageArrange(const QString &uno, quint64 expectedEpoch,
+                                   quint64 expectedGraphicGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_imageArrangeState->error = m_error = reason;
+    emit changed();
+    emit imageArrangeFinished(m_epoch, expectedGraphicGeneration,
+                              m_writerGraphicId, uno, false, false, reason);
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      !imageArrangeAvailable(uno))
+    return reject(tr(
+        "Image arrangement requires the current writable image selection; choose it again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_graphicGeneration;
+  const auto id = m_writerGraphicId;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_imageArrangeState->reserve(generation, id, uno, wasDirty,
+                               wasConfirmedDirty, wasValidatedHistory,
+                               previousDirtyReason);
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_imageArrangeState->intent != reservation)
+    return false;
+  m_imageArrangeState->intent = intent;
+  m_imageArrangeState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_graphicGeneration ||
+      id != m_writerGraphicId || intent != m_imageArrangeState->intent ||
+      !m_ready || !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_imageArrangeState->blocked ||
+      !m_graphicSelectionKnown || !m_graphicSelectionActive ||
+      !m_imageArrangeState->enabledCommands.contains(uno)) {
+    if (epoch == m_epoch && intent == m_imageArrangeState->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_imageArrangeState->clearPending();
+      m_imageArrangeState->error = m_error = tr(
+          "The selected image changed before image arrangement was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+      emit imageArrangeFinished(epoch, generation, id, uno, false, false,
+                                m_imageArrangeState->error);
+    }
+    return false;
+  }
+  m_imageArrangeState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, uno, id, generation, epoch, intent] {
+        m_engine->imageArrange(uno, id, generation, epoch, intent);
       });
   return true;
 }
@@ -14614,6 +14861,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && isImageWrapCommand(uno)) {
       if (statePayload.mid(i + 1) == "enabled") m_imageWrapEnabled.insert(uno);
       else m_imageWrapEnabled.remove(uno);
+      emit changed();
+    }
+    if (i > 0 && isImageArrangeCommand(uno)) {
+      m_imageArrangeState->observeState(
+          uno, QString::fromUtf8(statePayload.mid(i + 1)));
       emit changed();
     }
     if (i > 0 && isTableMutationStateCommand(uno)) {

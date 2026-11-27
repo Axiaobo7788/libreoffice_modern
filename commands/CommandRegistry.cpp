@@ -80,6 +80,10 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.imageAnchorParagraph", QT_TRANSLATE_NOOP("CommandLabels", "To Paragraph"), "image", ".uno:SetAnchorToPara", "", "Image"},
       {"writer.imageAnchorCharacter", QT_TRANSLATE_NOOP("CommandLabels", "To Character"), "image", ".uno:SetAnchorAtChar", "", "Image"},
       {"writer.imageAnchorAsCharacter", QT_TRANSLATE_NOOP("CommandLabels", "As Character"), "image", ".uno:SetAnchorToChar", "", "Image"},
+      {"writer.imageArrangeBringToFront", QT_TRANSLATE_NOOP("CommandLabels", "Bring to Front"), "bringtofront", ".uno:BringToFront", "", "Image"},
+      {"writer.imageArrangeForwardOne", QT_TRANSLATE_NOOP("CommandLabels", "Forward One"), "objectforwardone", ".uno:ObjectForwardOne", "", "Image"},
+      {"writer.imageArrangeBackOne", QT_TRANSLATE_NOOP("CommandLabels", "Back One"), "objectbackone", ".uno:ObjectBackOne", "", "Image"},
+      {"writer.imageArrangeSendToBack", QT_TRANSLATE_NOOP("CommandLabels", "Send to Back"), "sendtoback", ".uno:SendToBack", "", "Image"},
       {"writer.pageBreak", QT_TRANSLATE_NOOP("CommandLabels", "Page Break"), "page-break", ".uno:InsertPagebreak", "Ctrl+Return", "Insert"},
       {"writer.lineBreak", QT_TRANSLATE_NOOP("CommandLabels", "Insert Manual Row Break"), "", ".uno:InsertLinebreak", "Shift+Return", "Insert"},
       {"writer.columnBreak", QT_TRANSLATE_NOOP("CommandLabels", "Insert Column Break"), "", ".uno:InsertColumnBreak", "Ctrl+Shift+Return", "Insert"},
@@ -260,7 +264,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
-          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.pageColumns" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
+          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.pageColumns" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id.startsWith("writer.imageArrange") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -1006,6 +1010,19 @@ void CommandRegistry::refreshValueAvailability() {
       }
       continue;
     }
+    if (c->id.startsWith("writer.imageArrange")) {
+      const bool enabled = m_session->imageArrangeAvailable(c->uno);
+      if (!m_session->ready()) {
+        c->stateObserved = false;
+        c->value.clear();
+      }
+      if (c->enabled != enabled || c->checked) {
+        c->enabled = enabled;
+        c->checked = false;
+        emit c->stateChanged();
+      }
+      continue;
+    }
     if (c->id.startsWith("writer.direction")) {
       const bool reset = !m_session->ready() &&
           (c->stateObserved || c->enabled || c->checked ||
@@ -1239,6 +1256,9 @@ void CommandRegistry::execute(Command *c) {
   else if (id.startsWith("writer.imageAnchor"))
     m_session->imageAnchor(c->uno, m_session->documentEpoch(),
                            m_session->graphicSelectionGeneration());
+  else if (id.startsWith("writer.imageArrange"))
+    m_session->imageArrange(c->uno, m_session->documentEpoch(),
+                            m_session->graphicSelectionGeneration());
   else if (id.startsWith("writer.tableSelect"))
     m_session->selectTableSelection(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.table"))
@@ -1290,7 +1310,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         continue;
       }
       if (c->id.startsWith("writer.paragraphSpacing") || c->id.startsWith("writer.indent") ||
-          c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id == "writer.pageBreak" || c->id == "writer.columnBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") {
+          c->id == "writer.clearDirectFormatting" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageArrange") || c->id == "writer.pageBreak" || c->id == "writer.columnBreak" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") {
         // Core's EnabledPayload owns native availability, including paragraph
         // width and list levels; do not derive it from local margin values.
         // A dispatch result can report false even after changing the document;

@@ -42,6 +42,12 @@ inline bool isImageAnchorCommand(const QString &uno) {
   return uno == ".uno:SetAnchorToPara" || uno == ".uno:SetAnchorAtChar" ||
          uno == ".uno:SetAnchorToChar";
 }
+// Writer 25.8.3.2 selected-image stacking-order SfxVoidItem slots.
+// Excludes SetObjectToForeground / SetObjectToBackground (wrap-layer toggles).
+inline bool isImageArrangeCommand(const QString &uno) {
+  return uno == ".uno:BringToFront" || uno == ".uno:ObjectForwardOne" ||
+         uno == ".uno:ObjectBackOne" || uno == ".uno:SendToBack";
+}
 // GRAPHIC_SELECTION identifies a selected Writer image. IDs are opaque and
 // document-local; clipboard selection type and SVG exports are not substitutes.
 // The eight native points are also the only verified hit targets for

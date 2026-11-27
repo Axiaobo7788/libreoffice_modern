@@ -9,6 +9,7 @@
 #include "writer/formatting/TableSplitSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
+#include "writer/images/ImageArrangeSessionState.h"
 #include "writer/images/ImageClipboardState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
@@ -122,6 +123,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString characterFormatError READ characterFormatError NOTIFY changed)
   Q_PROPERTY(bool imageAnchorPending READ imageAnchorPending NOTIFY changed)
   Q_PROPERTY(QString imageAnchorError READ imageAnchorError NOTIFY changed)
+  Q_PROPERTY(bool imageArrangePending READ imageArrangePending NOTIFY changed)
+  Q_PROPERTY(QString imageArrangeError READ imageArrangeError NOTIFY changed)
   Q_PROPERTY(bool imageReplacementAvailable READ imageReplacementAvailable NOTIFY changed)
   Q_PROPERTY(bool imageReplacementPending READ imageReplacementPending NOTIFY changed)
   Q_PROPERTY(QString imageReplacementError READ imageReplacementError NOTIFY changed)
@@ -1336,7 +1339,8 @@ public:
         paragraphIndentsPending() ||
         pageColumnsPending() ||
         characterFormatPending() ||
-        imageAnchorPending() || imageReplacementPending() ||
+        imageAnchorPending() || imageArrangePending() ||
+        imageReplacementPending() ||
         imageResizePending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending() ||
@@ -1585,6 +1589,11 @@ public:
   bool imageAnchorAvailable(const QString &uno) const;
   bool imageAnchorPending() const { return m_pendingImageAnchorIntent != 0; }
   QString imageAnchorError() const { return m_imageAnchorError; }
+  Q_INVOKABLE bool imageArrangeAvailable(const QString &uno) const;
+  Q_INVOKABLE bool imageArrange(const QString &uno, quint64 expectedEpoch,
+                                quint64 expectedGraphicGeneration);
+  bool imageArrangePending() const { return m_imageArrangeState->pending(); }
+  QString imageArrangeError() const { return m_imageArrangeState->error; }
   bool imageReplacementAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
@@ -1788,6 +1797,9 @@ signals:
   void imageAnchorFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QString uno, bool applied,
                            QString error);
+  void imageArrangeFinished(quint64 epoch, quint64 graphicGeneration,
+                            QString graphicId, QString uno, bool applied,
+                            bool unchanged, QString error);
   void imageResizeFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QRectF bounds, bool resized,
                            QString error);
@@ -2121,6 +2133,7 @@ private:
   QString localizedSectionRenameError(const QString &message) const;
   QString localizedSectionRemovalError(const QString &message) const;
   QString localizedRedlineDecisionError(const QString &message) const;
+  QString localizedImageArrangeError(const QString &message) const;
   void invalidateFindMatch();
   void invalidateBookmarkNavigationSelection();
   void quarantineBookmarkNavigation(const QString &problem);
@@ -2151,6 +2164,7 @@ private:
   QString m_imageAnchorError;
   bool m_imageAnchorBlocked = false;
   QTimer *m_imageAnchorDeadline = nullptr;
+  ImageArrangeSessionState *m_imageArrangeState = nullptr;
   quint64 m_pendingImageResizeIntent = 0;
   quint64 m_pendingImageResizeGraphicGeneration = 0;
   QString m_pendingImageResizeGraphicId;

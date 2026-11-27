@@ -2192,6 +2192,22 @@ void LibreOfficeEngine::imageAnchor(const QString &uno, const QString &id,
         {"generation", QVariant::fromValue(generation)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::imageArrange(const QString &uno, const QString &id,
+                                     quint64 generation, quint64 epoch,
+                                     quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Image arrange rejected before mutation: stale document");
+    emit imageArrangeResult(epoch, intent, generation, id, uno, false, false,
+                            "The document changed before image arrangement");
+    return;
+  }
+  send(Message::ImageArrange,
+       {{"uno", uno}, {"id", id},
+        {"generation", QVariant::fromValue(generation)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::resizeImage(const QString &id,
                                     quint64 graphicGeneration, int handle,
                                     QPoint start, QPoint end, quint64 epoch,
@@ -2526,6 +2542,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("id").toString(),
         p.value("uno").toString(), p.value("applied").toBool(),
         p.value("error").toString());
+    break;
+  case Message::ImageArrangeResult:
+    emit imageArrangeResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("id").toString(),
+        p.value("uno").toString(), p.value("applied").toBool(),
+        p.value("unchanged").toBool(), p.value("error").toString());
     break;
   case Message::ImageReplacementResult:
     emit imageReplacementResult(

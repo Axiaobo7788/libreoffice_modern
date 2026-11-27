@@ -186,6 +186,16 @@ int main(int argc, char **argv) {
                 {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageArrangeResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, QString id,
+            QString uno, bool applied, bool unchanged, QString error) {
+          send(lm::Message::ImageArrangeResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"id", id}, {"uno", uno}, {"applied", applied},
+                {"unchanged", unchanged}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::imageReplacementResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation, QString id,
             bool replaced, QString error) {
@@ -1221,6 +1231,12 @@ int main(int argc, char **argv) {
                 break;
               case Message::ImageAnchor:
                 worker->imageAnchor(
+                    data.value("uno").toString(), data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ImageArrange:
+                worker->imageArrange(
                     data.value("uno").toString(), data.value("id").toString(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());

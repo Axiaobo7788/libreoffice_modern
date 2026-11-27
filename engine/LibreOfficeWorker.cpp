@@ -36,6 +36,7 @@
 #include "FormattingCatalogue.h"
 #include "TableActions.h"
 #include "ImageActions.h"
+#include "writer/images/ImageArrangeState.h"
 #include "LiteralSearch.h"
 #include "ListActions.h"
 #include "LanguageSelection.h"
@@ -605,6 +606,7 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_viewLayoutState = new ViewLayoutWorkerState(this);
   m_selectionModeState = new SelectionModeWorkerState(this);
   m_onlineAutoFormatState = new OnlineAutoFormatWorkerState(this);
+  m_imageArrangeState = new ImageArrangeWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
@@ -802,6 +804,10 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_imageAnchorDeadline, &QTimer::timeout, this, [this] {
     finishImageAnchor(
         "Image anchoring timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  connect(m_imageArrangeState->deadline, &QTimer::timeout, this, [this] {
+    finishImageArrange(
+        "Image arrangement timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_imageReplacementDeadline = new QTimer(this);
   m_imageReplacementDeadline->setSingleShot(true);
@@ -2700,6 +2706,33 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_imageArrangeState->pending()) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_imageArrangeState->uno) {
+      if (!result.value("success").isBool() || !result.contains("result")) {
+        c->engine->finishImageArrange(
+            "LibreOffice returned a malformed image-arrange receipt; unsaved state remains protected");
+      } else {
+        // Writer 25.8.3.2 SfxVoidItem Arrange slots always emit
+        // success=false, result={"type":"void"}; historyCount + graphicId
+        // determine applied vs unchanged.
+        c->engine->m_imageArrangeState->receiptObserved = true;
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->engine->m_imageArrangeState->epoch,
+             intent = c->engine->m_imageArrangeState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_imageArrangeState->epoch == epoch &&
+                    worker->m_imageArrangeState->intent == intent)
+                  worker->finishImageArrange();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       (c->engine->m_insertGraphicSnapshot || c->engine->m_imageReplacementIntent)) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -4093,6 +4126,10 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_imageWrapEnabled.insert(uno);
       else c->engine->m_imageWrapEnabled.remove(uno);
     }
+    if (split > 0 && isImageArrangeCommand(uno)) {
+      c->engine->m_imageArrangeState->observeState(
+          uno, QString::fromUtf8(bytes.mid(split + 1)));
+    }
     if (split > 0 && isTableMutationStateCommand(uno)) {
       if (bytes.mid(split + 1) == "enabled") c->engine->m_tableCommandsEnabled.insert(uno);
       else c->engine->m_tableCommandsEnabled.remove(uno);
@@ -4719,6 +4756,7 @@ void LibreOfficeWorker::close() {
   m_imageResizeUndoBefore = m_imageResizeRedoBefore = -1;
   invalidateGraphicContext();
   m_imageWrapEnabled.clear();
+  m_imageArrangeState->resetAll();
   m_documentReadOnly = false;
   m_imageViewWritable = m_imageViewWritableKnown = m_pageBreakEnabled = false;
   m_noteCommandsEnabled.clear(); m_pendingNoteCommand.clear();
@@ -5416,6 +5454,14 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit imageAnchorResult(m_epoch, intent, m_graphicGeneration,
                            m_writerGraphicId, uno, false,
                            "Use the validated image anchor API");
+    return;
+  }
+  if (isImageArrangeCommand(uno)) {
+    if (intent) emit editUnchanged(m_epoch, intent,
+                                   "Rejected raw image-arrange command");
+    emit imageArrangeResult(m_epoch, intent, m_graphicGeneration,
+                            m_writerGraphicId, uno, false, false,
+                            "Use the validated image arrange API");
     return;
   }
   if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
@@ -12624,6 +12670,92 @@ void LibreOfficeWorker::finishImageAnchor(const QString &failure) {
       m_imageAnchorCaretBefore = m_imageAnchorSelectionBefore = -1;
   m_imageAnchorParagraphBefore.clear();
   emit imageAnchorResult(epoch, intent, generation, id, uno, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::imageArrange(const QString &uno, const QString &id,
+                                     quint64 generation, quint64 epoch,
+                                     quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Image arrange rejected before mutation");
+    emit imageArrangeResult(epoch, intent, generation, id, uno, false, false,
+                            reason);
+  };
+  auto *d = m_document.get();
+  if (!d || !intent || epoch != m_epoch || !isImageArrangeCommand(uno) ||
+      id.isEmpty() || id != m_writerGraphicId || !generation ||
+      generation != m_graphicGeneration || !m_graphicSelectionKnown ||
+      !m_graphicSelectionActive || m_composing ||
+      m_imageArrangeState->pending() || m_imageWrapIntent ||
+      m_imageAnchorIntent || m_imageResizeIntent ||
+      m_imageReplacementIntent) {
+    reject("The selected image changed or image arrangement is unavailable");
+    return;
+  }
+  char *raw = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto state = QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+                         .object()
+                         .value("success");
+  free(raw);
+  if ((state != QJsonValue(false) &&
+       state != QJsonValue(QStringLiteral("false"))) ||
+      m_documentReadOnly || !m_imageViewWritableKnown || !m_imageViewWritable) {
+    reject("Image arrangement requires a verified writable document");
+    return;
+  }
+  if (!m_imageArrangeState->enabledCommands.contains(uno)) {
+    reject("The native image arrange action is unavailable");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Image arrangement could not establish native history state");
+    return;
+  }
+  m_imageArrangeState->begin(intent, epoch, generation, id, uno, undoBefore,
+                             redoBefore);
+  m_imageArrangeState->deadline->start(15000);
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishImageArrange(const QString &failure) {
+  if (!m_imageArrangeState->pending())
+    return;
+  const auto epoch = m_imageArrangeState->epoch;
+  const auto intent = m_imageArrangeState->intent;
+  const auto generation = m_imageArrangeState->generation;
+  const auto id = m_imageArrangeState->id;
+  const auto uno = m_imageArrangeState->uno;
+  const int undoBefore = m_imageArrangeState->undoBefore;
+  const int redoBefore = m_imageArrangeState->redoBefore;
+  const bool receiptObserved = m_imageArrangeState->receiptObserved;
+  QString error = failure;
+  bool applied = false;
+  bool unchanged = false;
+  if (m_document && epoch == m_epoch && error.isEmpty() && receiptObserved &&
+      undoBefore >= 0 && redoBefore >= 0) {
+    const int undoAfter = historyCount(false);
+    const int redoAfter = historyCount(true);
+    applied = undoAfter == undoBefore + 1 && redoAfter == 0;
+    unchanged = !applied && undoAfter == undoBefore &&
+                redoAfter == redoBefore && m_writerGraphicId == id;
+  }
+  if (!m_document && error.isEmpty())
+    error =
+        "Image-arrange document context disappeared; unsaved state remains protected";
+  if (unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left the image stacking order unchanged");
+    error.clear();
+  } else if (!applied && error.isEmpty()) {
+    error =
+        "LibreOffice did not confirm image arrangement; unsaved state remains protected";
+  }
+  if (applied)
+    error.clear();
+  m_imageArrangeState->clearTransaction();
+  emit imageArrangeResult(epoch, intent, generation, id, uno, applied,
+                          unchanged, error);
   refreshTextContext();
 }
 void LibreOfficeWorker::resizeImage(const QString &id, quint64 generation,

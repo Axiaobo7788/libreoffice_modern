@@ -42,6 +42,7 @@ class ViewLayoutWorkerState;
 class SelectionModeWorkerState;
 class OnlineAutoFormatWorkerState;
 class RedlineDecisionWorkerState;
+class ImageArrangeWorkerState;
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
 public:
@@ -296,6 +297,8 @@ public:
                  quint64 epoch, quint64 intent);
   void imageAnchor(const QString &uno, const QString &id, quint64 generation,
                    quint64 epoch, quint64 intent);
+  void imageArrange(const QString &uno, const QString &id, quint64 generation,
+                    quint64 epoch, quint64 intent);
   void resizeImage(const QString &id, quint64 generation, int handle,
                    QPoint start, QPoint end, quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
@@ -579,6 +582,9 @@ signals:
   void imageAnchorResult(quint64 epoch, quint64 intent, quint64 generation,
                          QString id, QString uno, bool applied,
                          QString error);
+  void imageArrangeResult(quint64 epoch, quint64 intent, quint64 generation,
+                          QString id, QString uno, bool applied,
+                          bool unchanged, QString error);
   void imageReplacementResult(quint64 epoch, quint64 intent,
                               quint64 generation, QString id,
                               bool replaced, QString error);
@@ -1081,8 +1087,10 @@ private:
   void invalidateGraphicContext();
   void finishImageWrap(const QString &error = {});
   void finishImageAnchor(const QString &error = {});
+  void finishImageArrange(const QString &error = {});
   void finishImageReplacement(const QString &error = {});
   void finishImageResize(const QString &error = {});
+  ImageArrangeWorkerState *m_imageArrangeState = nullptr;
   QString m_writerGraphicId;
   QRect m_writerGraphicBounds;
   QVariantList m_writerGraphicHandles;

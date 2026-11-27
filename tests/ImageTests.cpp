@@ -845,6 +845,504 @@ private slots:
       report.write(oracle.readAllStandardOutput());
     }
   }
+  void imageArrangeNativeGuard() {
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto sourceFixture = dir.filePath(QStringLiteral("image arrange.odt"));
+    const auto readonlyFixture =
+        dir.filePath(QStringLiteral("readonly image arrange.odt"));
+    const auto source = work.path() + "/arrange source 中文.odt";
+    const auto readonly = work.path() + "/arrange readonly 中文.odt";
+    QVERIFY(QFile::copy(sourceFixture, source));
+    QVERIFY(QFile::copy(readonlyFixture, readonly));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto originalSource = bytes(source);
+    const auto originalReadonly = bytes(readonly);
+    QVERIFY(!originalSource.isEmpty() && !originalReadonly.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/arrange-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy callbacks(&native, &lm::LibreOfficeEngine::callback);
+    QSignalSpy graphics(&native, &lm::LibreOfficeEngine::graphicContext);
+    QSignalSpy arrangeResults(&native,
+                              &lm::LibreOfficeEngine::imageArrangeResult);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy saved(&native, &lm::LibreOfficeEngine::saved);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < callbacks.size(); ++i)
+        if (callbacks[i][1].toInt() == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+            QJsonDocument::fromJson(callbacks[i][2].toByteArray())
+                    .object()
+                    .value("commandName") == name)
+          return true;
+      return false;
+    };
+    const auto state = [&](const QString &uno) {
+      for (int i = callbacks.size() - 1; i >= 0; --i) {
+        const auto c = callbacks[i];
+        if (c[1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+            c[2].toByteArray().startsWith(uno.toUtf8() + "="))
+          return QString::fromUtf8(c[2].toByteArray().mid(uno.size() + 1));
+      }
+      return QString();
+    };
+    const auto click = [&](QPoint point) {
+      native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, point.x(), point.y(), 1, 1,
+                   0);
+      native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, point.x(), point.y(), 1, 1, 0);
+    };
+
+    native.open(source, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QVERIFY(!opened.last()[5].toBool());
+
+    // Rejected before any graphic is selected.
+    native.imageArrange(QStringLiteral(".uno:BringToFront"),
+                        QStringLiteral("999"), 1, 77, 900);
+    QTRY_COMPARE(arrangeResults.size(), 1);
+    QVERIFY(!arrangeResults.last()[5].toBool() &&
+            !arrangeResults.last()[6].toBool());
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(900));
+
+    // Select ImageA (left strip).
+    click(QPoint(2200, 3100));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !graphics.isEmpty() && !graphics.last()[2].toString().isEmpty(), 10000);
+    const auto id = graphics.last()[2].toString();
+    const auto token = graphics.last()[1].toULongLong();
+    QTRY_COMPARE(state(QStringLiteral(".uno:BringToFront")),
+                 QStringLiteral("enabled"));
+
+    auto r = arrangeResults.size();
+    auto n = callbacks.size();
+    native.imageArrange(QStringLiteral(".uno:BringToFront"), id, 0, 77, 920);
+    native.imageArrange(QStringLiteral(".uno:BringToFront"), id, token + 100, 77,
+                        921);
+    native.imageArrange(QStringLiteral(".uno:SetObjectToForeground"), id, token,
+                        77, 922);
+    native.imageArrange(QStringLiteral(".uno:BringToFront"),
+                        QStringLiteral("not-current"), token, 77, 923);
+    native.imageArrange(QStringLiteral(".uno:BringToFront"), id, token, 76, 924);
+    QTRY_COMPARE(arrangeResults.size(), r + 5);
+    QVERIFY(!receipt(QStringLiteral(".uno:BringToFront"), n));
+    QVERIFY(!receipt(QStringLiteral(".uno:SetObjectToForeground"), n));
+
+    // Raw UNO dispatch must not bypass the typed API.
+    r = arrangeResults.size();
+    native.command(QStringLiteral(".uno:BringToFront"), {}, 930);
+    QTRY_COMPARE(arrangeResults.size(), r + 1);
+    QVERIFY(!arrangeResults.last()[5].toBool() &&
+            !arrangeResults.last()[6].toBool());
+    QVERIFY(arrangeResults.last()[7].toString().contains(
+        QStringLiteral("validated")));
+    QVERIFY(!receipt(QStringLiteral(".uno:BringToFront"), n));
+
+    // Exercise all 4 Arrange commands on ImageA (BringToFront -> SendToBack ->
+    // ObjectForwardOne -> ObjectBackOne) so every slot produces a real undoable
+    // mutation despite SfxVoidItem returning success=false.
+    for (const auto &uno : {QStringLiteral(".uno:BringToFront"),
+                            QStringLiteral(".uno:SendToBack"),
+                            QStringLiteral(".uno:ObjectForwardOne"),
+                            QStringLiteral(".uno:ObjectBackOne")}) {
+      QTRY_COMPARE(state(uno), QStringLiteral("enabled"));
+      const auto current = graphics.last();
+      n = callbacks.size();
+      r = arrangeResults.size();
+      native.imageArrange(uno, current[2].toString(),
+                          current[1].toULongLong(), 77, 940);
+      QTRY_VERIFY(receipt(uno, n));
+      QTRY_COMPARE(arrangeResults.size(), r + 1);
+      const auto res = arrangeResults.last();
+      QCOMPARE(res[1].toULongLong(), quint64(940));
+      QCOMPARE(res[4].toString(), uno);
+      QVERIFY(res[5].toBool());
+      QVERIFY(!res[6].toBool());
+      QVERIFY(res[7].toString().isEmpty());
+    }
+
+    // Deselect to text cursor: stale token rejected without UNO_COMMAND_RESULT.
+    const auto stale = graphics.last();
+    click(QPoint(1600, 1450));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !graphics.isEmpty() && graphics.last()[2].toString().isEmpty(), 10000);
+    QTRY_COMPARE(state(QStringLiteral(".uno:BringToFront")),
+                 QStringLiteral("disabled"));
+    r = arrangeResults.size();
+    n = callbacks.size();
+    native.imageArrange(QStringLiteral(".uno:BringToFront"), stale[2].toString(),
+                        stale[1].toULongLong(), 77, 960);
+    QTRY_COMPARE(arrangeResults.size(), r + 1);
+    QVERIFY(!arrangeResults.last()[5].toBool() &&
+            !arrangeResults.last()[6].toBool());
+    QVERIFY(!receipt(QStringLiteral(".uno:BringToFront"), n));
+
+    // LoadReadonly rejects every slot before postUnoCommand and preserves bytes.
+    native.open(readonly, 78);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 2, 20000);
+    QVERIFY(opened.last()[5].toBool());
+    click(QPoint(2200, 3100));
+    QTRY_VERIFY_WITH_TIMEOUT(!graphics.isEmpty() &&
+                                 graphics.last()[0].toULongLong() == 78 &&
+                                 !graphics.last()[2].toString().isEmpty(),
+                             10000);
+    QTRY_COMPARE(state(QStringLiteral(".uno:BringToFront")),
+                 QStringLiteral("disabled"));
+    r = arrangeResults.size();
+    n = callbacks.size();
+    const auto ro = graphics.last();
+    for (const auto &uno : {QStringLiteral(".uno:BringToFront"),
+                            QStringLiteral(".uno:ObjectForwardOne"),
+                            QStringLiteral(".uno:ObjectBackOne"),
+                            QStringLiteral(".uno:SendToBack")}) {
+      native.imageArrange(uno, ro[2].toString(), ro[1].toULongLong(), 78, 970);
+    }
+    QTRY_COMPARE(arrangeResults.size(), r + 4);
+    QVERIFY(arrangeResults.last()[7].toString().contains(
+        QStringLiteral("writable")));
+    for (const auto &uno : {QStringLiteral(".uno:BringToFront"),
+                            QStringLiteral(".uno:ObjectForwardOne"),
+                            QStringLiteral(".uno:ObjectBackOne"),
+                            QStringLiteral(".uno:SendToBack")}) {
+      QVERIFY(!receipt(uno, n));
+    }
+    const auto readonlyAfter = work.path() + "/arrange readonly after.odt";
+    native.save(readonlyAfter, 980);
+    QTRY_COMPARE(saved.size(), 1);
+    QVERIFY(saved.last()[2].toBool());
+    QCOMPARE(bytes(readonly), originalReadonly);
+    QCOMPARE(bytes(source), originalSource);
+
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
+  void imageArrangeWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("uno");
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<bool>("selectBottom");
+    QTest::newRow("bring-to-front")
+        << "bring-to-front" << ".uno:BringToFront"
+        << "writer.imageArrangeBringToFront" << true;
+    QTest::newRow("forward-one")
+        << "forward-one" << ".uno:ObjectForwardOne"
+        << "writer.imageArrangeForwardOne" << true;
+    QTest::newRow("back-one")
+        << "back-one" << ".uno:ObjectBackOne"
+        << "writer.imageArrangeBackOne" << false;
+    QTest::newRow("send-to-back")
+        << "send-to-back" << ".uno:SendToBack"
+        << "writer.imageArrangeSendToBack" << false;
+  }
+  void imageArrangeWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(QString, uno);
+    QFETCH(QString, id);
+    QFETCH(bool, selectBottom);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto twoFixture = dir.filePath(QStringLiteral("image arrange.odt"));
+    const auto prefix = work.path() + "/arrange-" + mode;
+    const auto source = prefix + " source 中文.odt";
+    QVERIFY(QFile::copy(twoFixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto originalSource = bytes(source);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + "-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy arranged(&owned, &lm::DocumentSession::imageArrangeFinished);
+    QSignalSpy invalidated(&owned, &lm::DocumentSession::invalidated);
+
+    auto *action = registry.get(id);
+    QVERIFY(action && !action->enabled && !action->checkable);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      const int expected = saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), expected, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+    const auto click = [&](QPoint pt) {
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, pt, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, pt, 1, 1, 0);
+    };
+    const auto targetPoint = selectBottom ? QPoint(2200, 3100)
+                                          : QPoint(4500, 3100);
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!action->enabled && !owned.imageArrangeAvailable(uno));
+
+    click(targetPoint);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageArrangeAvailable(uno) && action->enabled,
+                             10000);
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    save(baseline);
+    QTRY_VERIFY(action->enabled);
+
+    const auto arrangeFrom = arranged.size();
+    QVERIFY(registry.trigger(id));
+    QVERIFY(owned.imageArrangePending() && owned.dirty());
+    QVERIFY(!action->enabled);
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrangeFrom + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+    QVERIFY(!arranged.last()[5].toBool());
+    QVERIFY(arranged.last()[6].toString().isEmpty());
+    QVERIFY(!owned.imageArrangePending() && owned.dirty());
+
+    // Already-dirty document Z-order change must explicitly invalidate tiles
+    // because LibreOffice does not emit LOK_CALLBACK_INVALIDATE_TILES on
+    // stacking-order changes and does not re-emit ModifiedStatus=true.
+    if (mode == QStringLiteral("bring-to-front")) {
+      const auto reverseId = QStringLiteral("writer.imageArrangeSendToBack");
+      QTRY_VERIFY_WITH_TIMEOUT(registry.get(reverseId)->enabled, 10000);
+      const int invBefore = invalidated.size();
+      const int arrBefore = arranged.size();
+      QVERIFY(registry.trigger(reverseId));
+      QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrBefore + 1, 10000);
+      QVERIFY(arranged.last()[4].toBool());
+      QVERIFY(invalidated.size() > invBefore);
+      // Restore back to BringToFront before saving applied/undo/redo sequence.
+      QTRY_VERIFY_WITH_TIMEOUT(action->enabled, 10000);
+      const int arrRestore = arranged.size();
+      QVERIFY(registry.trigger(id));
+      QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrRestore + 1, 10000);
+      QVERIFY(arranged.last()[4].toBool());
+      // Undo the extra 2 steps so baseline->applied is 1 step for Undo/Redo check.
+      for (int step = 0; step < 2; ++step) {
+        auto uFrom = results.size();
+        QTRY_VERIFY(registry.get("edit.undo")->enabled);
+        QVERIFY(registry.trigger("edit.undo"));
+        QTRY_VERIFY(receipt(".uno:Undo", uFrom));
+      }
+    }
+
+    // Immediate save while clean/dirty settled.
+    save(applied);
+    auto n = results.size();
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    save(undone);
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.redo")->enabled);
+    QVERIFY(registry.trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    save(redone);
+    owned.close();
+    QTRY_VERIFY(!owned.ready() && !action->enabled);
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    save(reopened);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_arrange.py"),
+                  QStringLiteral("--two-images"), mode, baseline, applied,
+                  undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    QCOMPARE(bytes(source), originalSource);
+  }
+  void imageArrangeThreeStepAndBoundaryNoOps() {
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto twoFixture = dir.filePath(QStringLiteral("image arrange.odt"));
+    const auto threeFixture =
+        dir.filePath(QStringLiteral("image arrange three.odt"));
+    const auto layoutFixture =
+        dir.filePath(QStringLiteral("layout validation.odt"));
+    const auto readonlyFixture =
+        dir.filePath(QStringLiteral("readonly image arrange.odt"));
+    const auto prefix = work.path() + "/arrange-three";
+    const auto threeSource = prefix + " three 中文.odt";
+    const auto twoSource = prefix + " two 中文.odt";
+    const auto layoutSource = prefix + " layout 中文.odt";
+    const auto readonlySource = prefix + " readonly 中文.odt";
+    QVERIFY(QFile::copy(threeFixture, threeSource));
+    QVERIFY(QFile::copy(twoFixture, twoSource));
+    QVERIFY(QFile::copy(layoutFixture, layoutSource));
+    QVERIFY(QFile::copy(readonlyFixture, readonlySource));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto readonlyBytes = bytes(readonlySource);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + "-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy arranged(&owned, &lm::DocumentSession::imageArrangeFinished);
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      const int expected = saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), expected, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+    const auto click = [&](QPoint pt) {
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, pt, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, pt, 1, 1, 0);
+    };
+
+    // 1. Three-image 1-step shift (ObjectForwardOne / ObjectBackOne).
+    owned.open(QUrl::fromLocalFile(threeSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    click(QPoint(2300, 3100)); // ImageA (z=0, x:1985..2835)
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeForwardOne"))->enabled,
+        10000);
+    const auto threeBase = prefix + " 3base.odt";
+    const auto threeFwd1 = prefix + " 3fwd1.odt";
+    const auto threeBack1 = prefix + " 3back1.odt";
+    const auto threeBackTop = prefix + " 3backtop.odt";
+    save(threeBase);
+
+    auto from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeForwardOne")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+    save(threeFwd1);
+
+    // ImageA is now at z=1; ObjectBackOne returns it to z=0.
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeBackOne"))->enabled,
+        10000);
+    from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeBackOne")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+    save(threeBack1);
+
+    // Select ImageC (z=2, x:5103..5954) and trigger ObjectBackOne -> z=1 (not z=0).
+    click(QPoint(5500, 3100));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeBackOne"))->enabled,
+        10000);
+    from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeBackOne")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+    save(threeBackTop);
+
+    QProcess oracle3;
+    oracle3.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                  {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_arrange.py"),
+                   QStringLiteral("--three-images"), threeBase, threeFwd1,
+                   threeBack1, threeBackTop});
+    QVERIFY(oracle3.waitForFinished(10000));
+    QVERIFY2(oracle3.exitCode() == 0,
+             oracle3.readAllStandardError().constData());
+
+    // 2. Boundary no-ops on clean 2-image overlap (SendToBack on z=0,
+    // BringToFront on z=1) must report unchanged=true, !dirty(), and 0 Undo!
+    owned.open(QUrl::fromLocalFile(twoSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    click(QPoint(2200, 3100)); // ImageA z=0 (already backmost)
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeSendToBack"))->enabled,
+        10000);
+    const auto twoNoopBase = prefix + " 2noop-base.odt";
+    const auto twoNoopAfter = prefix + " 2noop-after.odt";
+    save(twoNoopBase);
+    const auto undoBeforeNoop = owned.undoHistory();
+    from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeSendToBack")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(!arranged.last()[4].toBool() && arranged.last()[5].toBool());
+    QVERIFY(arranged.last()[6].toString().isEmpty());
+    QVERIFY(!owned.dirty() && !owned.dirtyStateUnknown());
+    QCOMPARE(owned.undoHistory(), undoBeforeNoop);
+    QVERIFY(!registry.get(QStringLiteral("edit.undo"))->enabled);
+
+    click(QPoint(4500, 3100)); // ImageB z=1 (already frontmost)
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeBringToFront"))->enabled,
+        10000);
+    from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeBringToFront")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(!arranged.last()[4].toBool() && arranged.last()[5].toBool());
+    QVERIFY(arranged.last()[6].toString().isEmpty());
+    QVERIFY(!owned.dirty());
+    QCOMPARE(owned.undoHistory(), undoBeforeNoop);
+    save(twoNoopAfter);
+
+    QProcess oracleNoop2;
+    oracleNoop2.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_arrange.py"),
+         QStringLiteral("--unchanged"), twoNoopBase, twoNoopAfter});
+    QVERIFY(oracleNoop2.waitForFinished(10000));
+    QVERIFY2(oracleNoop2.exitCode() == 0,
+             oracleNoop2.readAllStandardError().constData());
+
+    // 3. Single As-Character image (layout validation.odt) -> unchanged=true,
+    // !dirty(), 0 Undo.
+    owned.open(QUrl::fromLocalFile(layoutSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    click(QPoint(1900, 2100));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageArrangeBringToFront"))->enabled,
+        10000);
+    from = arranged.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageArrangeBringToFront")));
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), from + 1, 10000);
+    QVERIFY(!arranged.last()[4].toBool() && arranged.last()[5].toBool());
+    QVERIFY(arranged.last()[6].toString().isEmpty());
+    QVERIFY(!owned.dirty());
+    QVERIFY(!registry.get(QStringLiteral("edit.undo"))->enabled);
+
+    // 4. LoadReadonly blocks all 4 actions & preserves exact file bytes.
+    owned.open(QUrl::fromLocalFile(readonlySource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    click(QPoint(2200, 3100));
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.graphicSelectionId().isEmpty(), 10000);
+    for (const auto &actionId :
+         {QStringLiteral("writer.imageArrangeBringToFront"),
+          QStringLiteral("writer.imageArrangeForwardOne"),
+          QStringLiteral("writer.imageArrangeBackOne"),
+          QStringLiteral("writer.imageArrangeSendToBack")}) {
+      auto *act = registry.get(actionId);
+      QVERIFY(act && !act->enabled);
+      QVERIFY(!owned.imageArrangeAvailable(act->uno));
+      QVERIFY(!owned.imageArrange(act->uno, owned.documentEpoch(),
+                                  owned.graphicSelectionGeneration()));
+    }
+    owned.command(QStringLiteral(".uno:BringToFront"));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonlySource), readonlyBytes);
+  }
 };
 QTEST_MAIN(ImageTests)
 #include "ImageTests.moc"

@@ -4,8 +4,10 @@
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/images/ImageClipboardState.h"
 #include "engine/BookmarkActions.h"
+#include "engine/ImageActions.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/SectionActions.h"
 #include "engine/TableActions.h"
@@ -29,6 +31,7 @@
 #include "document/writer/view/SelectionModeSessionState.h"
 #include "document/writer/view/OnlineAutoFormatSessionState.h"
 #include "engine/writer/view/OnlineAutoFormatState.h"
+#include "engine/writer/images/ImageArrangeState.h"
 
 #include <QDataStream>
 #include <QIODevice>
@@ -1986,6 +1989,89 @@ private slots:
     worker.redoBefore = 0;
     const auto missingDoc = worker.resolve(false, -1, -1, {}, -1, -1, 0, 6, QString());
     QVERIFY(!missingDoc.applied && !missingDoc.unchanged && missingDoc.mutationStarted);
+  }
+
+  void imageArrangeContract() {
+    using namespace lm;
+    for (const auto &uno : {QStringLiteral(".uno:BringToFront"),
+                            QStringLiteral(".uno:ObjectForwardOne"),
+                            QStringLiteral(".uno:ObjectBackOne"),
+                            QStringLiteral(".uno:SendToBack")}) {
+      QVERIFY(isImageArrangeCommand(uno));
+    }
+    for (const auto &other : {QStringLiteral(".uno:SetObjectToForeground"),
+                              QStringLiteral(".uno:SetObjectToBackground"),
+                              QStringLiteral(".uno:WrapOff"),
+                              QStringLiteral(".uno:SetAnchorToPara"),
+                              QString()}) {
+      QVERIFY(!isImageArrangeCommand(other));
+    }
+
+    ImageArrangeWorkerState worker(this);
+    QVERIFY(!worker.pending());
+    QVERIFY(worker.enabledCommands.isEmpty());
+    worker.observeState(QStringLiteral(".uno:BringToFront"), QStringLiteral("enabled"));
+    worker.observeState(QStringLiteral(".uno:SetObjectToForeground"), QStringLiteral("enabled"));
+    QVERIFY(worker.enabledCommands.contains(QStringLiteral(".uno:BringToFront")));
+    QVERIFY(!worker.enabledCommands.contains(QStringLiteral(".uno:SetObjectToForeground")));
+    worker.observeState(QStringLiteral(".uno:BringToFront"), QStringLiteral("disabled"));
+    QVERIFY(!worker.enabledCommands.contains(QStringLiteral(".uno:BringToFront")));
+    worker.observeState(QStringLiteral(".uno:SendToBack"), QStringLiteral("enabled"));
+    worker.begin(11, 7, 3, QStringLiteral("42"), QStringLiteral(".uno:SendToBack"), 2, 1);
+    worker.receiptObserved = true;
+    worker.deadline->start(10000);
+    QVERIFY(worker.pending());
+    QCOMPARE(worker.intent, quint64(11));
+    QCOMPARE(worker.epoch, quint64(7));
+    QCOMPARE(worker.generation, quint64(3));
+    QCOMPARE(worker.id, QStringLiteral("42"));
+    QCOMPARE(worker.uno, QStringLiteral(".uno:SendToBack"));
+    QCOMPARE(worker.undoBefore, 2);
+    QCOMPARE(worker.redoBefore, 1);
+    worker.clearTransaction();
+    QVERIFY(!worker.pending() && !worker.deadline->isActive());
+    QVERIFY(!worker.receiptObserved);
+    QVERIFY(worker.enabledCommands.contains(QStringLiteral(".uno:SendToBack")));
+    worker.resetAll();
+    QVERIFY(worker.enabledCommands.isEmpty());
+
+    ImageArrangeSessionState session(this);
+    QVERIFY(!session.pending() && !session.blocked);
+    session.observeState(QStringLiteral(".uno:ObjectForwardOne"), QStringLiteral("enabled"));
+    session.observeState(QStringLiteral(".uno:SetObjectToBackground"), QStringLiteral("enabled"));
+    QVERIFY(session.enabledCommands.contains(QStringLiteral(".uno:ObjectForwardOne")));
+    QVERIFY(!session.enabledCommands.contains(QStringLiteral(".uno:SetObjectToBackground")));
+
+    session.reserve(9, QStringLiteral("88"), QStringLiteral(".uno:ObjectForwardOne"),
+                    true, false, true, QStringLiteral("Prior edit"));
+    QVERIFY(session.pending());
+    session.intent = 55;
+    QVERIFY(session.wasDirty && !session.wasConfirmedDirty && session.hadValidatedHistory);
+    QCOMPARE(session.previousDirtyReason, QStringLiteral("Prior edit"));
+    QVERIFY(session.matches(55, 9, QStringLiteral("88"), QStringLiteral(".uno:ObjectForwardOne")));
+    QVERIFY(!session.matches(56, 9, QStringLiteral("88"), QStringLiteral(".uno:ObjectForwardOne")));
+    QVERIFY(!session.matches(55, 10, QStringLiteral("88"), QStringLiteral(".uno:ObjectForwardOne")));
+    QVERIFY(!session.matches(55, 9, QStringLiteral("89"), QStringLiteral(".uno:ObjectForwardOne")));
+    QVERIFY(!session.matches(55, 9, QStringLiteral("88"), QStringLiteral(".uno:ObjectBackOne")));
+
+    session.noMutationObserved = true;
+    session.clearPending();
+    QVERIFY(!session.pending() && !session.wasDirty && !session.hadValidatedHistory);
+    QVERIFY(!session.noMutationObserved && session.previousDirtyReason.isEmpty());
+
+    session.begin(66, 12, QStringLiteral("99"), QStringLiteral(".uno:BringToFront"),
+                  false, false, false, QString());
+    session.deadline->start(10000);
+    QVERIFY(session.matches(66, 12, QStringLiteral("99"), QStringLiteral(".uno:BringToFront")));
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.pending() && !session.deadline->isActive());
+    QVERIFY(session.blocked && session.isQuarantined(66));
+    QVERIFY(session.enabledCommands.isEmpty());
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+
+    session.resetAll();
+    QVERIFY(!session.blocked && !session.isQuarantined(66));
+    QVERIFY(session.error.isEmpty() && session.enabledCommands.isEmpty());
   }
 
 };
