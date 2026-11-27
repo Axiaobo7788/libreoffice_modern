@@ -8,6 +8,7 @@
 #include "engine/CommentCatalogue.h"
 #include "engine/RedlineActions.h"
 #include "engine/RedlineCatalogue.h"
+#include "engine/writer/review/RedlineDecisionWorkerState.h"
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
@@ -4302,7 +4303,8 @@ private slots:
       QVERIFY(redlineIdentityError(id).isEmpty());
       for (const auto &name : {QString("AcceptTrackedChange"),
                                QString("AcceptTrackedChangeToNext"),
-                               QString("RejectTrackedChangeToNext")}) {
+                               QString("RejectTrackedChangeToNext"),
+                               QString("ReinstateTrackedChange")}) {
         const auto arguments = QJsonDocument::fromJson(
             redlineArguments(name, id)).object();
         QCOMPARE(arguments.value(name).toObject().value("type"),
@@ -4317,7 +4319,12 @@ private slots:
                            QString("x")}) {
       QVERIFY(!redlineIdentityError(id).isEmpty());
       QVERIFY(redlineArguments("RejectTrackedChange", id).isEmpty());
+      QVERIFY(redlineArguments("ReinstateTrackedChange", id).isEmpty());
     }
+    QVERIFY(RedlineDecisionWorkerState::isReinstateSupportedType("Insert"));
+    QVERIFY(RedlineDecisionWorkerState::isReinstateSupportedType("Delete"));
+    QVERIFY(!RedlineDecisionWorkerState::isReinstateSupportedType("Format"));
+    QVERIFY(!RedlineDecisionWorkerState::isReinstateSupportedType({}));
     const auto valid = QByteArray(R"({"redlines":[
       {"index":1,"author":"Author 中文","type":"Insert","comment":"review note","description":"Insert “Z”","dateTime":"2026-10-15T00:42:02","textRange":"10,20,40,30;50,20,20,30"},
       {"index":2,"author":"Reviewer","type":"Delete","comment":"","description":"Delete “Y”","dateTime":"2026-10-15T00:43:02","textRange":"10,80,0,30"}
@@ -4334,6 +4341,92 @@ private slots:
     QVERIFY(validateRedlineCatalogue(catalogue.redlines,
                                      QSize(1000, 1000), &error));
     QVERIFY(error.isEmpty());
+
+    // Pure domain-owner outcome evaluation: peer "ranges" geometry shifts
+    // must be ignored, Insert stacking preserves ID as Delete, Delete paste
+    // preserves original Delete and adds 1 Insert, and unchanged fails cleanly.
+    RedlineDecisionWorkerState workerState(nullptr);
+    workerState.intent = 11;
+    workerState.id = QStringLiteral("1");
+    workerState.generation = 1;
+    workerState.action = RedlineDecisionAction::Accept;
+    workerState.undoBefore = 0;
+    workerState.redoBefore = 0;
+    workerState.catalogueBefore = catalogue.redlines;
+    workerState.receiptObserved = true;
+    RedlineCatalogue shiftedAfterAccept;
+    shiftedAfterAccept.redlines = {
+        QVariantMap{{"id", "2"}, {"author", "Reviewer"}, {"type", "Delete"},
+                    {"comment", ""}, {"description", "Delete “Y”"},
+                    {"dateTime", "2026-10-15T00:43:02"},
+                    {"ranges", QVariantList{QRectF(10, 60, 0, 30)}}},
+    };
+    const auto acceptOutcome = workerState.evaluateOutcome(
+        true, shiftedAfterAccept, {}, {}, 1, 0, {});
+    QVERIFY2(acceptOutcome.decided, qPrintable(acceptOutcome.error));
+
+    workerState.reset();
+    workerState.intent = 12;
+    workerState.id = QStringLiteral("1");
+    workerState.generation = 2;
+    workerState.action = RedlineDecisionAction::Reinstate;
+    workerState.targetTypeBefore = QStringLiteral("Insert");
+    workerState.undoBefore = 0;
+    workerState.redoBefore = 0;
+    workerState.catalogueBefore = catalogue.redlines;
+    workerState.modifiedCallbackAction = QStringLiteral("Modify");
+    workerState.modifiedCallbackId = QStringLiteral("1");
+    workerState.receiptObserved = true;
+    RedlineCatalogue insertReinstated;
+    insertReinstated.redlines = {
+        QVariantMap{{"id", "1"}, {"author", "Author 中文"}, {"type", "Delete"},
+                    {"comment", "review note"}, {"description", "Delete “Z”"},
+                    {"dateTime", "2026-11-27T09:00:00"},
+                    {"ranges", QVariantList{QRectF(10, 20, 0, 30)}}},
+        QVariantMap{{"id", "2"}, {"author", "Reviewer"}, {"type", "Delete"},
+                    {"comment", ""}, {"description", "Delete “Y”"},
+                    {"dateTime", "2026-10-15T00:43:02"},
+                    {"ranges", QVariantList{QRectF(10, 65, 0, 30)}}},
+    };
+    const auto insertOutcome = workerState.evaluateOutcome(
+        true, insertReinstated, {}, {}, 1, 0, {});
+    QVERIFY2(insertOutcome.decided, qPrintable(insertOutcome.error));
+
+    workerState.reset();
+    workerState.intent = 13;
+    workerState.id = QStringLiteral("2");
+    workerState.generation = 3;
+    workerState.action = RedlineDecisionAction::Reinstate;
+    workerState.targetTypeBefore = QStringLiteral("Delete");
+    workerState.undoBefore = 1;
+    workerState.redoBefore = 0;
+    workerState.catalogueBefore = catalogue.redlines;
+    workerState.sizeCallbackAction = QStringLiteral("Add");
+    workerState.sizeCallbackId = QStringLiteral("3");
+    workerState.receiptObserved = true;
+    RedlineCatalogue deleteReinstated;
+    deleteReinstated.redlines = {
+        QVariantMap{{"id", "1"}, {"author", "Author 中文"}, {"type", "Insert"},
+                    {"comment", "review note"}, {"description", "Insert “Z”"},
+                    {"dateTime", "2026-10-15T00:42:02"},
+                    {"ranges", QVariantList{QRectF(10, 20, 40, 30)}}},
+        QVariantMap{{"id", "2"}, {"author", "Reviewer"}, {"type", "Delete"},
+                    {"comment", ""}, {"description", "Delete “Y”"},
+                    {"dateTime", "2026-10-15T00:43:02"},
+                    {"ranges", QVariantList{QRectF(10, 80, 0, 30)}}},
+        QVariantMap{{"id", "3"}, {"author", "Reviewer"}, {"type", "Insert"},
+                    {"comment", ""}, {"description", "Insert “Y”"},
+                    {"dateTime", "2026-11-27T09:05:00"},
+                    {"ranges", QVariantList{QRectF(10, 80, 20, 30)}}},
+    };
+    const auto deleteOutcome = workerState.evaluateOutcome(
+        true, deleteReinstated, {}, {}, 2, 0, {});
+    QVERIFY2(deleteOutcome.decided, qPrintable(deleteOutcome.error));
+
+    const auto unchangedOutcome = workerState.evaluateOutcome(
+        true, catalogue, {}, {}, 1, 0, {});
+    QVERIFY(!unchangedOutcome.decided && unchangedOutcome.unchanged);
+
     const auto rejected = [&](const QByteArray &json) {
       const auto result = parseRedlineCatalogue(json, QSize(1000, 1000));
       QVERIFY(!result.error.isEmpty());
@@ -4976,6 +5069,361 @@ private slots:
     QCOMPARE(session->selectedRedlineId(), decided.last()[6].toString());
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
     session->close(true); QCOMPARE(bytes(recovered), trackedBytes);
+#endif
+  }
+  void redlineReinstateWorkflow_data() {
+    QTest::addColumn<QString>("targetType");
+    QTest::newRow("insert") << QStringLiteral("Insert");
+    QTest::newRow("delete") << QStringLiteral("Delete");
+  }
+  void redlineReinstateWorkflow() {
+    QFETCH(QString, targetType);
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    open("tracked changes.odt");
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    auto *reinstateAction = commands->get("writer.reinstateTrackedChange");
+    QVERIFY(reinstateAction &&
+            reinstateAction->uno == ".uno:ReinstateTrackedChange" &&
+            !reinstateAction->checkable && !reinstateAction->requiresValue &&
+            reinstateAction->category == "Review" &&
+            reinstateAction->label == "Reject but Track");
+    QVERIFY(!reinstateAction->enabled && !session->redlineReinstateAvailable());
+
+    const auto findByType = [&](const QString &type) {
+      for (const auto &entry : session->redlines()) {
+        if (entry.toMap().value("type").toString() == type)
+          return entry.toMap();
+      }
+      return QVariantMap();
+    };
+    const auto formatEntry = findByType(QStringLiteral("Format"));
+    const auto targetEntry = findByType(targetType);
+    QVERIFY(!formatEntry.isEmpty() && !targetEntry.isEmpty());
+
+    // Format redlines allow Accept/Reject but must keep Reject but Track disabled.
+    const auto formatId = formatEntry.value("id").toString();
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(formatId, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QVERIFY2(navigated.last()[4].toString().isEmpty(),
+             qPrintable(navigated.last()[4].toString()));
+    QTRY_VERIFY(session->redlineDecisionAvailable());
+    QVERIFY(!session->redlineReinstateAvailable() && !reinstateAction->enabled);
+    QVERIFY(!session->reinstateRedline(formatId,
+                                       session->redlineCatalogueGeneration(),
+                                       session->documentEpoch()));
+    QVERIFY(!session->dirty());
+
+    // Navigate to target Insert or Delete redline.
+    const auto targetId = targetEntry.value("id").toString();
+    const auto navCount = navigated.size();
+    QVERIFY(session->goToRedline(targetId, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), navCount + 1, 12000);
+    QVERIFY2(navigated.last()[4].toString().isEmpty(),
+             qPrintable(navigated.last()[4].toString()));
+    QTRY_VERIFY(session->redlineReinstateAvailable() && reinstateAction->enabled);
+
+    const auto baselinePath = work.path() + "/reinstate-baseline-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(owned, baselinePath));
+    const auto baselineBytes = bytes(baselinePath);
+    QVERIFY(!baselineBytes.isEmpty());
+
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->redlineCatalogueGeneration();
+    QVERIFY(!session->reinstateRedline(targetId, generation, epoch - 1));
+    QVERIFY(!session->reinstateRedline(targetId, generation - 1, epoch));
+    QVERIFY(!session->reinstateRedline("0", generation, epoch));
+    session->command(
+        ".uno:ReinstateTrackedChange",
+        lm::redlineArguments(QStringLiteral("ReinstateTrackedChange"),
+                             targetId));
+    QVERIFY(!session->dirty() && !session->redlineDecisionPending());
+
+    // Record clipboard state before Reinstate (Delete uses SwTransferable).
+    auto *clipboard = QGuiApplication::clipboard();
+    if (clipboard)
+      clipboard->setText(QStringLiteral("LM_SENTINEL_CLIP_91F2"));
+
+    const auto baselineRedlines = session->redlines();
+    QSignalSpy reinstated(session.get(),
+                          &lm::DocumentSession::redlineReinstateFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QVERIFY(commands->trigger("writer.reinstateTrackedChange"));
+    QVERIFY(session->redlineDecisionPending() && session->dirty());
+    QVERIFY(!commands->trigger("writer.reinstateTrackedChange"));
+    const auto blockedSaveCount = saved.size();
+    session->save();
+    QCOMPARE(saved.size(), blockedSaveCount + 1);
+    QVERIFY(!saved.last()[0].toBool());
+
+    QTRY_COMPARE_WITH_TIMEOUT(reinstated.size(), 1, 12000);
+    QVERIFY2(reinstated.last()[3].toBool(),
+             qPrintable(reinstated.last()[4].toString()));
+    QCOMPARE(reinstated.last()[0].toULongLong(), epoch);
+    QCOMPARE(reinstated.last()[1].toULongLong(), generation);
+    QCOMPARE(reinstated.last()[2].toString(), targetId);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(session->selectedRedlineId().isEmpty());
+
+    const auto expectedAfterCount =
+        targetType == QStringLiteral("Insert") ? 3 : 4;
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), expectedAfterCount,
+                              10000);
+    const auto appliedRedlines = session->redlines();
+    qInfo() << "REINSTATE P1/P2" << targetType
+            << "trackChangesState=" << states.value(".uno:TrackChanges")
+            << "redlinesAfter=" << appliedRedlines;
+    if (clipboard)
+      QCOMPARE(clipboard->text(), QStringLiteral("LM_SENTINEL_CLIP_91F2"));
+
+    // P3 + P4: Single-step Undo before save must restore exact prior redlines and !dirty.
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    QTRY_VERIFY(!session->dirty());
+    qInfo() << "REINSTATE P3/P4 after immediate Undo" << targetType
+            << "trackChangesState=" << states.value(".uno:TrackChanges")
+            << "dirty=" << session->dirty()
+            << "redlines=" << session->redlines();
+
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), expectedAfterCount,
+                              10000);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    // Save applied snapshot, verify Undo/Redo ODF roundtrip via verify_redline.py.
+    const auto appliedSaveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), appliedSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto appliedPath = work.path() + "/reinstate-applied-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(owned, appliedPath));
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    QVERIFY(session->dirty());
+    const auto undoSaveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), undoSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto undoPath = work.path() + "/reinstate-undo-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(owned, undoPath));
+
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), expectedAfterCount,
+                              10000);
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    const auto redoSaveCount = saved.size();
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), redoSaveCount + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    const auto redoPath = work.path() + "/reinstate-redo-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(owned, redoPath));
+
+    // Reopen and verify ODF persistence via verify_redline.py.
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), expectedAfterCount,
+                              10000);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    const auto reopenedPath = work.path() + "/reinstate-reopened-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(owned, reopenedPath));
+
+    const auto runOracle = [&](const QStringList &args) -> QByteArray {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE), args);
+      if (!oracle.waitForFinished(10000))
+        return QByteArrayLiteral("oracle timed out");
+      if (oracle.exitStatus() != QProcess::NormalExit ||
+          oracle.exitCode() != 0)
+        return oracle.readAllStandardOutput() + "\n" +
+            oracle.readAllStandardError();
+      return {};
+    };
+    const auto singleError = runOracle(
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_redline.py"),
+         targetType == QStringLiteral("Insert")
+             ? QStringLiteral("reinstate-insert")
+             : QStringLiteral("reinstate-delete"),
+         reopenedPath});
+    QVERIFY2(singleError.isEmpty(), singleError.constData());
+    const auto undoError = runOracle(
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_redline.py"),
+         QStringLiteral("reinstate-undo"), baselinePath, appliedPath, undoPath,
+         redoPath, reopenedPath});
+    QVERIFY2(undoError.isEmpty(), undoError.constData());
+
+    // P5: LoadReadonly and change-record-protected invariance.
+    const auto readonlyFixture =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir()
+            .filePath("readonly tracked changes.odt");
+    const auto readonlyCopy = work.path() + "/readonly-reinstate-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(readonlyFixture, readonlyCopy));
+    const auto readonlyBytes = bytes(readonlyCopy);
+    session->open(QUrl::fromLocalFile(readonlyCopy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    const auto roTargetId =
+        findByType(targetType).value("id").toString();
+    QSignalSpy roNav(session.get(),
+                     &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(roTargetId,
+                                 session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(roNav.size(), 1, 12000);
+    QVERIFY(!session->redlineReinstateAvailable() && !reinstateAction->enabled);
+    QVERIFY(!session->reinstateRedline(roTargetId,
+                                       session->redlineCatalogueGeneration(),
+                                       session->documentEpoch()));
+    session->close();
+    QCOMPARE(bytes(readonlyCopy), readonlyBytes);
+
+    const auto protectedFixture =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir()
+            .filePath("protected tracked changes.odt");
+    const auto protectedCopy = work.path() + "/protected-reinstate-" +
+        targetType.toLower() + ".odt";
+    QVERIFY(QFile::copy(protectedFixture, protectedCopy));
+    const auto protectedBytes = bytes(protectedCopy);
+    session->open(QUrl::fromLocalFile(protectedCopy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    const auto protTargetId =
+        findByType(targetType).value("id").toString();
+    QSignalSpy protNav(session.get(),
+                       &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(protTargetId,
+                                 session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(protNav.size(), 1, 12000);
+    QVERIFY2(protNav.last()[4].toString().isEmpty(),
+             qPrintable(protNav.last()[4].toString()));
+    QTRY_VERIFY(session->redlineReinstateAvailable());
+    barrier();
+    qInfo() << "REINSTATE P5 protected states"
+            << "Reinstate=" << states.value(".uno:ReinstateTrackedChange")
+            << "Accept=" << states.value(".uno:AcceptTrackedChange");
+    const auto protCount = reinstated.size();
+    QVERIFY2(session->reinstateRedline(protTargetId,
+                                       session->redlineCatalogueGeneration(),
+                                       session->documentEpoch()),
+             qPrintable(session->error()));
+    QTRY_COMPARE_WITH_TIMEOUT(reinstated.size(), protCount + 1, 12000);
+    qInfo() << "REINSTATE P5 protected outcome"
+            << "reinstated=" << reinstated.last()[3].toBool()
+            << "error=" << reinstated.last()[4].toString()
+            << "dirty=" << session->dirty();
+    QVERIFY(!reinstated.last()[3].toBool());
+    QVERIFY(!session->dirty());
+    session->close();
+    QCOMPARE(bytes(protectedCopy), protectedBytes);
+    QCOMPARE(bytes(baselinePath), baselineBytes);
+  }
+  void redlineReinstateGuardsAndCrashRecovery() {
+#ifdef Q_OS_UNIX
+    open("tracked changes.odt");
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto trackedBytes = bytes(owned);
+    QVERIFY(!trackedBytes.isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    const auto findInsertId = [&]() {
+      for (const auto &entry : session->redlines()) {
+        if (entry.toMap().value("type").toString() == QStringLiteral("Insert"))
+          return entry.toMap().value("id").toString();
+      }
+      return QString();
+    };
+    auto id = findInsertId();
+    QVERIFY(!id.isEmpty());
+    QSignalSpy navigated(session.get(),
+                         &lm::DocumentSession::redlineNavigationFinished);
+    QVERIFY(session->goToRedline(id, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_VERIFY(session->redlineReinstateAvailable());
+
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QSignalSpy reinstated(session.get(),
+                          &lm::DocumentSession::redlineReinstateFinished);
+    QVERIFY(session->reinstateRedline(id, session->redlineCatalogueGeneration(),
+                                      session->documentEpoch()));
+    QVERIFY(session->redlineDecisionPending() && session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QCOMPARE(reinstated.size(), 1);
+    QVERIFY(!reinstated.last()[3].toBool() &&
+            !reinstated.last()[4].toString().isEmpty());
+    QVERIFY(!session->redlineDecisionPending() &&
+            !session->redlineReinstateAvailable() &&
+            session->redlines().isEmpty());
+    QSignalSpy protectedClose(session.get(),
+                              &lm::DocumentSession::protectedAction);
+    session->close();
+    QCOMPARE(protectedClose.size(), 1);
+    QCOMPARE(bytes(owned), trackedBytes);
+
+    const auto recovered = work.path() + "/fresh reinstate recovery 中文.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    id = findInsertId();
+    QVERIFY(!id.isEmpty());
+    const auto navigationCount = navigated.size();
+    QVERIFY(session->goToRedline(id, session->redlineCatalogueGeneration(),
+                                 session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), navigationCount + 1, 12000);
+    QVERIFY(navigated.last()[4].toString().isEmpty());
+    QTRY_VERIFY(session->redlineReinstateAvailable());
+    const auto reinstateCount = reinstated.size();
+    QVERIFY(session->reinstateRedline(id, session->redlineCatalogueGeneration(),
+                                      session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(reinstated.size(), reinstateCount + 1, 12000);
+    QVERIFY2(reinstated.last()[3].toBool(),
+             qPrintable(reinstated.last()[4].toString()));
+    QTRY_COMPARE_WITH_TIMEOUT(session->redlines().size(), 3, 10000);
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    session->close(true);
+    QCOMPARE(bytes(recovered), trackedBytes);
 #endif
   }
   void commentWorkflow_data() {

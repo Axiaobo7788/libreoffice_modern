@@ -98,7 +98,8 @@ CONNECTED.update({
  '.uno:RejectTrackedChange':'writer.rejectTrackedChange',
  '.uno:RejectTrackedChangeToNext':'writer.rejectTrackedChangeToNext',
  '.uno:AcceptAllTrackedChanges':'writer.acceptAllTrackedChanges',
- '.uno:RejectAllTrackedChanges':'writer.rejectAllTrackedChanges'})
+ '.uno:RejectAllTrackedChanges':'writer.rejectAllTrackedChanges',
+ '.uno:ReinstateTrackedChange':'writer.reinstateTrackedChange'})
 # Local UI dispatcher, never forwarded as a LOK/UNO command.
 CONNECTED['vnd.sun.star.findbar:FocusToFindbar']='edit.find'
 CONNECTED['.uno:SearchDialog']='edit.findReplace'

@@ -594,6 +594,12 @@
         <translation type="unfinished">全部拒绝</translation>
     </message>
     <message>
+        <location filename="../commands/CommandRegistry.cpp" line="131"/>
+        <source>Reject but Track</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label, zh-CN registry_zh-CN.xcd for .uno:ReinstateTrackedChange.</translatorcomment>
+        <translation>拒绝但保留记录</translation>
+    </message>
+    <message>
         <location filename="../commands/CommandRegistry.cpp" line="124"/>
         <source>Insert Table...</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
@@ -6470,6 +6476,126 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="7676"/>
         <source>Character shadow and outline toggles do not accept unverified arguments</source>
         <translation>字符阴影和轮廓字开关不接受未经验证的参数</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="417"/>
+        <source>Reject but Track requires a selected tracked insertion or deletion</source>
+        <translation>拒绝但保留记录需要先选择一条插入或删除修订</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="420"/>
+        <source>Reject but Track supports only tracked insertions and deletions</source>
+        <translation>拒绝但保留记录仅支持插入或删除修订</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="423"/>
+        <source>Reject but Track operates on one selected tracked change</source>
+        <translation>拒绝但保留记录一次仅针对一条已选中的修订操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="426"/>
+        <source>Reject but Track timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>拒绝但保留记录超时；请重新打开后再试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="429"/>
+        <source>LibreOffice rejected the tracked-change decision without changing the document</source>
+        <translation>LibreOffice 拒绝了修订处理操作，文档未发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="432"/>
+        <source>Tracked-change decision requires the current writable revision list</source>
+        <translation>处理修订需要当前可写的修订列表</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="435"/>
+        <source>No tracked changes are available for this decision</source>
+        <translation>当前没有可供处理的修订</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="438"/>
+        <source>Tracked-change identity is unavailable or malformed</source>
+        <translation>修订标识不可用或格式错误</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="441"/>
+        <source>The selected tracked change is no longer available</source>
+        <translation>所选修订已不可用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="444"/>
+        <source>Tracked-change decision requires the current document epoch and intent</source>
+        <translation>修订处理需要当前文档状态和有效操作意图</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="447"/>
+        <source>Tracked-change decision requires a writable native document</source>
+        <translation>修订处理需要可写的原生文档</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="450"/>
+        <source>Tracked-change decision conflicts with another native operation</source>
+        <translation>修订处理与其他原生操作冲突</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="453"/>
+        <source>The revision list changed; choose the change again</source>
+        <translation>修订列表已更改；请重新选择修订</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="456"/>
+        <source>Tracked-change decision requires observable native identity and history</source>
+        <translation>修订处理需要可观察的原生标识和历史记录</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="459"/>
+        <source>LibreOffice returned a malformed tracked-change receipt; unsaved state remains protected</source>
+        <translation>LibreOffice 返回了格式错误的修订回执；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="462"/>
+        <source>Malformed tracked-change decision result</source>
+        <translation>修订处理结果格式错误</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="465"/>
+        <source>The document changed before the tracked-change decision</source>
+        <translation>文档在执行修订处理前已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="468"/>
+        <source>Tracked-change decision rejected before mutation: stale document</source>
+        <translation>修订处理在修改前被拒绝：文档已过期</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="471"/>
+        <source>Tracked-change decision rejected before mutation</source>
+        <translation>修订处理在修改前被拒绝</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="474"/>
+        <source>Tracked-change actions require the typed tracked-change API</source>
+        <translation>修订操作需要使用类型化修订 API</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="480"/>
+        <source>LibreOffice did not confirm Reject but Track; unsaved state remains protected</source>
+        <translation>LibreOffice 未确认“拒绝但保留记录”；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="8150"/>
+        <source>Select a tracked insertion or deletion before rejecting it with tracking</source>
+        <translation>在执行“拒绝但保留记录”前请先选择一条插入或删除修订</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="8151"/>
+        <source>Tracked-change decisions do not accept unverified arguments</source>
+        <translation>修订处理操作不接受未经验证的参数</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="8161"/>
+        <source>Use a supported tracked-change action</source>
+        <translation>请使用受支持的修订操作</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="7018"/>

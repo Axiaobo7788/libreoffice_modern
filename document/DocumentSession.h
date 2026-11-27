@@ -17,6 +17,7 @@
 #include "writer/ruler/HorizontalRulerState.h"
 #include "writer/view/ViewLayoutSessionState.h"
 #include "writer/view/SelectionModeSessionState.h"
+#include "writer/review/RedlineDecisionSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
 #include <QHash>
@@ -226,6 +227,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool redlineDecisionAvailable READ redlineDecisionAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineDecisionToNextAvailable READ redlineDecisionToNextAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineBulkDecisionAvailable READ redlineBulkDecisionAvailable NOTIFY changed)
+  Q_PROPERTY(bool redlineReinstateAvailable READ redlineReinstateAvailable NOTIFY changed)
   Q_PROPERTY(bool redlineDecisionPending READ redlineDecisionPending NOTIFY changed)
   Q_PROPERTY(QString redlineDecisionError READ redlineDecisionError NOTIFY changed)
   Q_PROPERTY(bool trackedChangesVisibilityKnown READ trackedChangesVisibilityKnown NOTIFY changed)
@@ -878,6 +880,9 @@ public:
   Q_INVOKABLE bool decideAllRedlines(bool accept,
                                      quint64 expectedCatalogueGeneration,
                                      quint64 expectedEpoch);
+  Q_INVOKABLE bool reinstateRedline(const QString &id,
+                                    quint64 expectedCatalogueGeneration,
+                                    quint64 expectedEpoch);
   Q_INVOKABLE bool setTrackedChangesVisible(bool visible,
                                             quint64 expectedEpoch);
   Q_INVOKABLE bool setFormattingMarksVisible(bool visible,
@@ -1154,8 +1159,9 @@ public:
     return redlineDecisionAvailable();
   }
   bool redlineBulkDecisionAvailable() const;
-  bool redlineDecisionPending() const { return m_pendingRedlineDecisionIntent != 0; }
-  QString redlineDecisionError() const { return m_redlineDecisionError; }
+  bool redlineReinstateAvailable() const;
+  bool redlineDecisionPending() const { return m_redlineDecisionState->pending(); }
+  QString redlineDecisionError() const { return m_redlineDecisionState->error; }
   bool trackedChangesVisibilityKnown() const {
     return m_ready && m_trackedChangesVisibilityKnown;
   }
@@ -1728,6 +1734,8 @@ signals:
                                QString id, bool accept, bool decided,
                                QString error, QString nextId = {},
                                QRectF nextTarget = {});
+  void redlineReinstateFinished(quint64 epoch, quint64 catalogueGeneration,
+                                QString id, bool reinstated, QString error);
   void trackedChangesVisibilityFinished(quint64 epoch, quint64 ticket,
                                         bool visible, QString error);
   void formattingMarksFinished(quint64 epoch, quint64 ticket, bool visible,
@@ -2014,14 +2022,7 @@ private:
   QString m_redlineNavigationError;
   QTimer *m_redlineNavigationDeadline = nullptr;
   QString m_selectedRedlineId;
-  quint64 m_pendingRedlineDecisionIntent = 0;
-  quint64 m_pendingRedlineDecisionGeneration = 0;
-  QString m_pendingRedlineDecisionId;
-  bool m_pendingRedlineDecisionAccept = false;
-  bool m_pendingRedlineDecisionBulk = false;
-  bool m_pendingRedlineDecisionMoveToNext = false;
-  bool m_redlineDecisionBlocked = false;
-  QString m_redlineDecisionError;
+  RedlineDecisionSessionState *m_redlineDecisionState = nullptr;
   quint64 m_nextTrackedChangesVisibilityTicket = 0;
   quint64 m_trackedChangesVisibilityTicket = 0;
   bool m_trackedChangesVisibilityKnown = false;
@@ -2056,8 +2057,8 @@ private:
   bool m_formatPaintbrushBlocked = false;
   QString m_formatPaintbrushError;
   QTimer *m_formatPaintbrushDeadline = nullptr;
-  bool startRedlineDecision(const QString &id, bool accept, bool bulk,
-                            bool moveToNext,
+  bool startRedlineDecision(const QString &id, RedlineDecisionAction action,
+                            bool bulk, bool moveToNext,
                             quint64 expectedCatalogueGeneration,
                             quint64 expectedEpoch);
   bool m_nativeEditStateKnown = false;
@@ -2086,6 +2087,7 @@ private:
   QString localizedBookmarkNavigationError(const QString &message) const;
   QString localizedSectionRenameError(const QString &message) const;
   QString localizedSectionRemovalError(const QString &message) const;
+  QString localizedRedlineDecisionError(const QString &message) const;
   void invalidateFindMatch();
   void invalidateBookmarkNavigationSelection();
   void quarantineBookmarkNavigation(const QString &problem);

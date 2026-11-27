@@ -95,7 +95,7 @@ menu,/.uno:EditMenu/.uno:ChangesMenu,8,menuitem,.uno:AcceptAllTrackedChanges,Acc
 menu,/.uno:EditMenu/.uno:ChangesMenu,9,menuitem,.uno:RejectTrackedChange,Reject,True,writer.rejectTrackedChange,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RejectTrackedChange""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,10,menuitem,.uno:RejectTrackedChangeToNext,Reject and Move to Next,True,writer.rejectTrackedChangeToNext,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RejectTrackedChangeToNext""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,11,menuitem,.uno:RejectAllTrackedChanges,Reject All,True,writer.rejectAllTrackedChanges,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:RejectAllTrackedChanges""}"
-menu,/.uno:EditMenu/.uno:ChangesMenu,12,menuitem,.uno:ReinstateTrackedChange,Reject but Track,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ReinstateTrackedChange""}"
+menu,/.uno:EditMenu/.uno:ChangesMenu,12,menuitem,.uno:ReinstateTrackedChange,Reject but Track,True,writer.reinstateTrackedChange,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ReinstateTrackedChange""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,13,menuitem,.uno:ReinstateTrackedChangeToNext,Reject but Track and Move to Next,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ReinstateTrackedChangeToNext""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,14,menuitem,.uno:ReinstateAllTrackedChanges,Reject but Track All,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ReinstateAllTrackedChanges""}"
 menu,/.uno:EditMenu/.uno:ChangesMenu,15,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
@@ -721,7 +721,7 @@ textContext,,25,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/p
 textContext,,26,menuitem,.uno:InsertAnnotation,Comment,True,writer.insertComment,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:InsertAnnotation""}"
 textContext,,27,menuitem,.uno:AcceptTrackedChange,Accept,True,writer.acceptTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:AcceptTrackedChange""}"
 textContext,,28,menuitem,.uno:RejectTrackedChange,Reject,True,writer.rejectTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RejectTrackedChange""}"
-textContext,,29,menuitem,.uno:ReinstateTrackedChange,Reject but Track,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ReinstateTrackedChange""}"
+textContext,,29,menuitem,.uno:ReinstateTrackedChange,Reject but Track,True,writer.reinstateTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ReinstateTrackedChange""}"
 textContext,,30,menuitem,.uno:NextTrackedChange,Next,True,writer.nextTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NextTrackedChange""}"
 textContext,,31,menuitem,.uno:PreviousTrackedChange,Previous,True,writer.previousTrackedChange,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:PreviousTrackedChange""}"
 textContext,,32,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}

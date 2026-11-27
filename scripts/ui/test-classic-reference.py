@@ -185,6 +185,17 @@ class ClassicReferenceTests(unittest.TestCase):
                          "writer.removeTableOfContents")
         self.assertEqual(registry[".uno:ParagraphDialog"],
                          "writer.paragraphDialog")
+        self.assertEqual(registry[".uno:ReinstateTrackedChange"],
+                         "writer.reinstateTrackedChange")
+        reinstate_menu = next(
+            row for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:EditMenu/.uno:ChangesMenu" and
+            row["uno"] == ".uno:ReinstateTrackedChange"
+        )
+        self.assertEqual(reinstate_menu["registry_id"],
+                         "writer.reinstateTrackedChange")
+        self.assertEqual(reinstate_menu["implementation"], "connected")
         format_columns = next(
             row for row in rows
             if row["region"] == "menu" and

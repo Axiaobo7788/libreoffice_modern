@@ -128,6 +128,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.rejectTrackedChangeToNext", QT_TRANSLATE_NOOP("CommandLabels", "Reject and Move to Next"), "reject", ".uno:RejectTrackedChangeToNext", "", "Review"},
       {"writer.acceptAllTrackedChanges", QT_TRANSLATE_NOOP("CommandLabels", "Accept All"), "accept", ".uno:AcceptAllTrackedChanges", "", "Review"},
       {"writer.rejectAllTrackedChanges", QT_TRANSLATE_NOOP("CommandLabels", "Reject All"), "reject", ".uno:RejectAllTrackedChanges", "", "Review"},
+      {"writer.reinstateTrackedChange", QT_TRANSLATE_NOOP("CommandLabels", "Reject but Track"), "", ".uno:ReinstateTrackedChange", "", "Review"},
       {"writer.insertTable", QT_TRANSLATE_NOOP("CommandLabels", "Insert Table..."), "table", ".uno:InsertTable", "", "Insert"},
       {"writer.tableRowsBefore", QT_TRANSLATE_NOOP("CommandLabels", "Insert Rows Above"), "table", ".uno:InsertRowsBefore", "", "Table"},
       {"writer.tableRowsAfter", QT_TRANSLATE_NOOP("CommandLabels", "Insert Rows Below"), "table", ".uno:InsertRowsAfter", "", "Table"},
@@ -502,6 +503,13 @@ void CommandRegistry::refreshValueAvailability() {
         action->enabled = enabled;
         emit action->stateChanged();
       }
+    }
+  }
+  if (auto *action = get("writer.reinstateTrackedChange")) {
+    const bool enabled = m_session->redlineReinstateAvailable();
+    if (action->enabled != enabled) {
+      action->enabled = enabled;
+      emit action->stateChanged();
     }
   }
   if (auto *action = get("writer.showTrackedChanges")) {
@@ -1172,7 +1180,8 @@ void CommandRegistry::execute(Command *c) {
            id == "writer.acceptTrackedChangeToNext" ||
            id == "writer.rejectTrackedChangeToNext" ||
            id == "writer.acceptAllTrackedChanges" ||
-           id == "writer.rejectAllTrackedChanges")
+           id == "writer.rejectAllTrackedChanges" ||
+           id == "writer.reinstateTrackedChange")
     m_session->command(c->uno);
   else if (id == "writer.insertTable")
     emit insertTableRequested();

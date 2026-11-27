@@ -2,6 +2,7 @@
 #include "EngineProtocol.h"
 #include "LiteralSearch.h"
 #include "PdfPageRange.h"
+#include "RedlineActions.h"
 #include "RuntimeConfig.h"
 #include "TileTypes.h"
 #include <QImage>
@@ -156,8 +157,16 @@ public:
   void goToRedline(const QString &id, quint64 catalogueGeneration,
                    quint64 epoch, quint64 ticket);
   void decideRedline(const QString &id, quint64 catalogueGeneration,
-                     bool accept, bool bulk, bool moveToNext,
+                     RedlineDecisionAction action, bool bulk, bool moveToNext,
                      quint64 epoch, quint64 intent);
+  void decideRedline(const QString &id, quint64 catalogueGeneration,
+                     bool accept, bool bulk, bool moveToNext,
+                     quint64 epoch, quint64 intent) {
+    decideRedline(id, catalogueGeneration,
+                  accept ? RedlineDecisionAction::Accept
+                         : RedlineDecisionAction::Reject,
+                  bulk, moveToNext, epoch, intent);
+  }
   void setTrackedChangesVisible(bool visible, quint64 epoch, quint64 ticket);
   void setFormattingMarks(bool visible, quint64 epoch, quint64 ticket);
   void setViewLayout(const QString &mode, quint64 epoch, quint64 ticket);
@@ -552,8 +561,9 @@ signals:
                                quint64 generation, QRectF target,
                                QString error);
   void redlineDecisionResult(quint64 epoch, quint64 intent, QString id,
-                             quint64 generation, bool accept, bool decided,
-                             QString error, QString nextId, QRectF nextTarget);
+                             quint64 generation, lm::RedlineDecisionAction action,
+                             bool decided, QString error, QString nextId,
+                             QRectF nextTarget);
   void trackedChangesVisibilityResult(quint64 epoch, quint64 ticket,
                                       bool visible, QString error);
   void formattingMarksResult(quint64 epoch, quint64 ticket, bool visible,

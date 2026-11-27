@@ -838,13 +838,15 @@ int main(int argc, char **argv) {
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::redlineDecisionResult,
         &app, [&](quint64 e, quint64 intent, const QString &id,
-                  quint64 generation, bool accept, bool decided,
-                  const QString &error, const QString &nextId,
+                  quint64 generation, lm::RedlineDecisionAction action,
+                  bool decided, const QString &error, const QString &nextId,
                   const QRectF &nextTarget) {
           send(lm::Message::RedlineDecisionResult, e,
                {{"intent", QVariant::fromValue(intent)}, {"id", id},
                 {"generation", QVariant::fromValue(generation)},
-                {"accept", accept}, {"decided", decided}, {"error", error},
+                {"action", int(action)},
+                {"accept", action == lm::RedlineDecisionAction::Accept},
+                {"decided", decided}, {"error", error},
                 {"nextId", nextId}, {"nextTarget", nextTarget}});
         });
     QObject::connect(
@@ -1660,15 +1662,24 @@ int main(int argc, char **argv) {
                     data.value("generation").toULongLong(), e,
                     data.value("ticket").toULongLong());
                 break;
-              case Message::DecideRedline:
+              case Message::DecideRedline: {
+                bool actionOk = false;
+                const int actionInt = data.contains("action")
+                    ? data.value("action").toInt(&actionOk)
+                    : ((actionOk = true),
+                       data.value("accept").toBool()
+                           ? int(lm::RedlineDecisionAction::Accept)
+                           : int(lm::RedlineDecisionAction::Reject));
                 worker->decideRedline(
                     data.value("id").toString(),
                     data.value("generation").toULongLong(),
-                    data.value("accept").toBool(),
+                    static_cast<lm::RedlineDecisionAction>(
+                        actionOk ? actionInt : -1),
                     data.value("bulk").toBool(),
                     data.value("moveToNext").toBool(), e,
                     data.value("intent").toULongLong());
                 break;
+              }
               case Message::SetTrackedChangesVisibility:
                 worker->setTrackedChangesVisible(
                     data.value("visible").toBool(), e,

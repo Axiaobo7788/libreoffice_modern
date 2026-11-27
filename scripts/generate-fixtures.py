@@ -712,3 +712,48 @@ for name, readonly in [('table split validation.odt', False),
             extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
         z.writestr('META-INF/manifest.xml', manifest.replace(
             '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+# Controlled multi-type tracked-changes fixtures for Reject but Track (.uno:ReinstateTrackedChange).
+# Includes Insert (ct1), Delete (ct2), Format (ct3), and clean baseline text, plus LoadReadonly
+# and change-record-protected variants.
+import base64
+import hashlib
+
+tracked_protection_key = base64.b64encode(hashlib.sha1(b'lm-tracked-protect').digest()).decode('ascii')
+
+protected_settings = f'''<?xml version="1.0"?><office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.3"><office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="RedlineProtectionKey" config:type="base64Binary">{tracked_protection_key}</config:config-item></config:config-item-set></office:settings></office:document-settings>'''
+
+def tracked_changes_content(track_changes=False):
+    attrs = f'text:track-changes="{"true" if track_changes else "false"}"'
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold" style:font-weight-asian="bold" style:font-weight-complex="bold"/></style:style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:tracked-changes {attrs}>
+<text:changed-region xml:id="ct1" text:id="ct1"><text:insertion><office:change-info><dc:creator>LM Reviewer</dc:creator><dc:date>2026-11-27T09:00:00</dc:date></office:change-info></text:insertion></text:changed-region>
+<text:changed-region xml:id="ct2" text:id="ct2"><text:deletion><office:change-info><dc:creator>LM Reviewer</dc:creator><dc:date>2026-11-27T09:01:00</dc:date></office:change-info><text:p>LM_REINSTATE_DELETE_4C9E</text:p></text:deletion></text:changed-region>
+<text:changed-region xml:id="ct3" text:id="ct3"><text:format-change><office:change-info><dc:creator>LM Reviewer</dc:creator><dc:date>2026-11-27T09:02:00</dc:date></office:change-info></text:format-change></text:changed-region>
+</text:tracked-changes>
+<text:p>First <text:change-start text:change-id="ct1"/>LM_REINSTATE_INSERT_8A1F 中文<text:change-end text:change-id="ct1"/> paragraph.</text:p>
+<text:p>Before <text:change text:change-id="ct2"/> After.</text:p>
+<text:p><text:change-start text:change-id="ct3"/><text:span text:style-name="T1">LM_REINSTATE_FORMAT_2B7D</text:span><text:change-end text:change-id="ct3"/></text:p>
+<text:p>Plain baseline paragraph.</text:p>
+</office:text></office:body></office:document-content>'''
+
+for name, fixture_settings, track_changes in [
+    ('tracked changes.odt', None, False),
+    ('readonly tracked changes.odt', settings, False),
+    ('protected tracked changes.odt', protected_settings, True),
+]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', tracked_changes_content(track_changes))
+        if fixture_settings:
+            z.writestr('settings.xml', fixture_settings)
+        extra = ('<manifest:file-entry manifest:full-path="settings.xml" '
+                 'manifest:media-type="text/xml"/>') if fixture_settings else ''
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))

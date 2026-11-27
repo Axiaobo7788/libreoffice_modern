@@ -1984,20 +1984,22 @@ void LibreOfficeEngine::goToRedline(const QString &id,
 }
 void LibreOfficeEngine::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, bool bulk, bool moveToNext,
-                                      quint64 epoch, quint64 intent) {
+                                      RedlineDecisionAction action, bool bulk,
+                                      bool moveToNext, quint64 epoch,
+                                      quint64 intent) {
   if (epoch != m_epoch) {
     emit editUnchanged(epoch, intent,
                        "Tracked-change decision rejected before mutation: stale document");
     emit redlineDecisionResult(
-        epoch, intent, id, catalogueGeneration, accept, false,
+        epoch, intent, id, catalogueGeneration, action, false,
         "The document changed before the tracked-change decision", {}, {});
     return;
   }
   send(Message::DecideRedline,
        {{"id", id},
         {"generation", QVariant::fromValue(catalogueGeneration)},
-        {"accept", accept},
+        {"action", int(action)},
+        {"accept", action == RedlineDecisionAction::Accept},
         {"bulk", bulk},
         {"moveToNext", moveToNext},
         {"intent", QVariant::fromValue(intent)}});
@@ -3104,16 +3106,29 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                                  p.value("target").toRectF(),
                                  p.value("error").toString());
     break;
-  case Message::RedlineDecisionResult:
+  case Message::RedlineDecisionResult: {
+    bool actionOk = false;
+    const int actionInt = p.contains("action")
+        ? p.value("action").toInt(&actionOk)
+        : ((actionOk = true),
+           p.value("accept").toBool() ? int(RedlineDecisionAction::Accept)
+                                     : int(RedlineDecisionAction::Reject));
+    const bool validAction =
+        actionOk && isValidRedlineDecisionAction(actionInt);
+    const auto action = validAction ? RedlineDecisionAction(actionInt)
+                                    : RedlineDecisionAction::Reject;
     emit redlineDecisionResult(epoch, p.value("intent").toULongLong(),
                                p.value("id").toString(),
                                p.value("generation").toULongLong(),
-                               p.value("accept").toBool(),
-                               p.value("decided").toBool(),
-                               p.value("error").toString(),
+                               action,
+                               validAction && p.value("decided").toBool(),
+                               validAction
+                                   ? p.value("error").toString()
+                                   : QStringLiteral("Malformed tracked-change decision result"),
                                p.value("nextId").toString(),
                                p.value("nextTarget").toRectF());
     break;
+  }
   case Message::TrackedChangesVisibilityResult:
     emit trackedChangesVisibilityResult(
         epoch, p.value("ticket").toULongLong(),

@@ -29,6 +29,7 @@
 #include "CommentCatalogue.h"
 #include "RedlineActions.h"
 #include "RedlineCatalogue.h"
+#include "writer/review/RedlineDecisionWorkerState.h"
 #include "PageNavigation.h"
 #include "RuntimeManifest.h"
 #include "FormattingCatalogue.h"
@@ -901,11 +902,14 @@ LibreOfficeWorker::LibreOfficeWorker(
     finishRedlineNavigation(
         "Tracked-change navigation timed out; reopen before retrying");
   });
-  m_redlineDecisionDeadline = new QTimer(this);
-  m_redlineDecisionDeadline->setSingleShot(true);
-  connect(m_redlineDecisionDeadline, &QTimer::timeout, this, [this] {
+  m_redlineDecisionState = new RedlineDecisionWorkerState(this);
+  connect(m_redlineDecisionState->deadline, &QTimer::timeout, this, [this] {
     finishRedlineDecision(
-        "Tracked-change decision timed out; unsaved state remains protected");
+        m_redlineDecisionState->action == RedlineDecisionAction::Reinstate
+            ? QStringLiteral(
+                  "Reject but Track timed out; reopen before retrying. Unsaved state remains protected")
+            : QStringLiteral(
+                  "Tracked-change decision timed out; unsaved state remains protected"));
   });
   m_trackedChangesVisibilityDeadline = new QTimer(this);
   m_trackedChangesVisibilityDeadline->setSingleShot(true);
@@ -3691,19 +3695,29 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (type == LOK_CALLBACK_COMMENT)
     c->engine->scheduleCommentCatalogueRefresh();
   if (type == LOK_CALLBACK_REDLINE_TABLE_SIZE_CHANGED) {
-    if (c->engine->m_redlineDecisionIntent) {
+    if (c->engine->m_redlineDecisionState->pending()) {
       const auto root = QJsonDocument::fromJson(
           QByteArray(payload ? payload : "")).object();
       const auto redline = root.value("redline").toObject();
-      c->engine->m_redlineDecisionCallbackAction =
+      c->engine->m_redlineDecisionState->sizeCallbackAction =
           redline.value("action").toString();
-      c->engine->m_redlineDecisionCallbackId =
+      c->engine->m_redlineDecisionState->sizeCallbackId =
           redline.value("index").toVariant().toString();
     }
     c->engine->scheduleRedlineCatalogueRefresh();
   }
-  if (type == LOK_CALLBACK_REDLINE_TABLE_ENTRY_MODIFIED)
+  if (type == LOK_CALLBACK_REDLINE_TABLE_ENTRY_MODIFIED) {
+    if (c->engine->m_redlineDecisionState->pending()) {
+      const auto root = QJsonDocument::fromJson(
+          QByteArray(payload ? payload : "")).object();
+      const auto redline = root.value("redline").toObject();
+      c->engine->m_redlineDecisionState->modifiedCallbackAction =
+          redline.value("action").toString();
+      c->engine->m_redlineDecisionState->modifiedCallbackId =
+          redline.value("index").toVariant().toString();
+    }
     c->engine->scheduleRedlineCatalogueRefresh();
+  }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3776,41 +3790,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             });
           });
     }
-    if (c->engine->m_redlineDecisionIntent &&
-        command == (c->engine->m_redlineDecisionBulk
-                       ? (c->engine->m_redlineDecisionAccept
-                            ? ".uno:AcceptAllTrackedChanges"
-                            : ".uno:RejectAllTrackedChanges")
-                       : c->engine->m_redlineDecisionMoveToNext
-                           ? (c->engine->m_redlineDecisionAccept
-                                ? ".uno:AcceptTrackedChangeToNext"
-                                : ".uno:RejectTrackedChangeToNext")
-                           : (c->engine->m_redlineDecisionAccept
-                                ? ".uno:AcceptTrackedChange"
-                                : ".uno:RejectTrackedChange"))) {
+    if (c->engine->m_redlineDecisionState->pending() &&
+        command == c->engine->m_redlineDecisionState->unoCommand()) {
       if (!result.value("success").isBool()) {
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_redlineDecisionIntent] {
+             intent = c->engine->m_redlineDecisionState->intent] {
               worker->enqueue([worker, epoch, intent] {
                 if (worker->m_epoch == epoch &&
-                    worker->m_redlineDecisionIntent == intent)
+                    worker->m_redlineDecisionState->intent == intent)
                   worker->finishRedlineDecision(
                       "LibreOffice returned a malformed tracked-change receipt; unsaved state remains protected");
               });
             });
       } else {
-        c->engine->m_redlineDecisionReceiptObserved = true;
-        c->engine->m_redlineDecisionReceiptSucceeded =
+        c->engine->m_redlineDecisionState->receiptObserved = true;
+        c->engine->m_redlineDecisionState->receiptSucceeded =
             result.value("success").toBool();
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_redlineDecisionIntent] {
+             intent = c->engine->m_redlineDecisionState->intent] {
               worker->enqueue([worker, epoch, intent] {
                 if (worker->m_epoch == epoch &&
-                    worker->m_redlineDecisionIntent == intent)
+                    worker->m_redlineDecisionState->intent == intent)
                   worker->finishRedlineDecision();
               });
             });
@@ -4012,16 +4016,16 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   worker->finishRedlineNavigation();
               });
             });
-      if (c->engine->m_redlineDecisionIntent &&
-          c->engine->m_redlineDecisionMoveToNext &&
-          c->engine->m_redlineDecisionReceiptObserved)
+      if (c->engine->m_redlineDecisionState->pending() &&
+          c->engine->m_redlineDecisionState->moveToNext &&
+          c->engine->m_redlineDecisionState->receiptObserved)
         QMetaObject::invokeMethod(
             c->engine,
             [worker = c->engine, epoch = c->epoch,
-             intent = c->engine->m_redlineDecisionIntent] {
+             intent = c->engine->m_redlineDecisionState->intent] {
               worker->enqueue([worker, epoch, intent] {
                 if (worker->m_epoch == epoch &&
-                    worker->m_redlineDecisionIntent == intent)
+                    worker->m_redlineDecisionState->intent == intent)
                   worker->finishRedlineDecision();
               });
             });
@@ -4083,16 +4087,16 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->finishRedlineNavigation();
             });
           });
-    if (c->engine->m_redlineDecisionIntent &&
-        c->engine->m_redlineDecisionMoveToNext &&
-        c->engine->m_redlineDecisionReceiptObserved)
+    if (c->engine->m_redlineDecisionState->pending() &&
+        c->engine->m_redlineDecisionState->moveToNext &&
+        c->engine->m_redlineDecisionState->receiptObserved)
       QMetaObject::invokeMethod(
           c->engine,
           [worker = c->engine, epoch = c->epoch,
-           intent = c->engine->m_redlineDecisionIntent] {
+           intent = c->engine->m_redlineDecisionState->intent] {
             worker->enqueue([worker, epoch, intent] {
               if (worker->m_epoch == epoch &&
-                  worker->m_redlineDecisionIntent == intent)
+                  worker->m_redlineDecisionState->intent == intent)
                 worker->finishRedlineDecision();
             });
           });
@@ -4832,19 +4836,7 @@ void LibreOfficeWorker::close() {
   m_nativeTextSelection = {};
   m_currentRedlineId.clear();
   m_redlineNavigationUndoBefore = m_redlineNavigationRedoBefore = -1;
-  m_redlineDecisionDeadline->stop();
-  m_redlineDecisionIntent = m_redlineDecisionGeneration = 0;
-  m_redlineDecisionId.clear();
-  m_redlineDecisionAccept = false;
-  m_redlineDecisionBulk = false;
-  m_redlineDecisionMoveToNext = false;
-  m_redlineDecisionNextId.clear();
-  m_redlineDecisionCallbackAction.clear();
-  m_redlineDecisionCallbackId.clear();
-  m_redlineDecisionReceiptObserved = false;
-  m_redlineDecisionReceiptSucceeded = false;
-  m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
-  m_redlineDecisionCatalogueBefore.clear();
+  m_redlineDecisionState->reset();
   m_trackedChangesVisibilityDeadline->stop();
   m_trackedChangesVisibilityTicket = 0;
   m_trackedChangesVisibilityKnown = false;
@@ -5161,6 +5153,23 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:DeleteBookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark deletion requires the typed bookmark API");
+    return;
+  }
+  if (uno == ".uno:ReinstateTrackedChange" ||
+      uno == ".uno:ReinstateTrackedChangeToNext" ||
+      uno == ".uno:ReinstateAllTrackedChanges" ||
+      uno == ".uno:AcceptTrackedChange" ||
+      uno == ".uno:RejectTrackedChange" ||
+      uno == ".uno:AcceptTrackedChangeToNext" ||
+      uno == ".uno:RejectTrackedChangeToNext" ||
+      uno == ".uno:AcceptAllTrackedChanges" ||
+      uno == ".uno:RejectAllTrackedChanges" ||
+      uno == ".uno:PreviousTrackedChange" ||
+      uno == ".uno:NextTrackedChange") {
+    if (intent)
+      emit editUnchanged(
+          m_epoch, intent,
+          "Tracked-change actions require the typed tracked-change API");
     return;
   }
   if (uno == ".uno:ConvertTableToText") {
@@ -5620,7 +5629,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_tableCaptionIntent ||
       m_formulaObjectIntent || m_referenceState->intent || m_commentIntent ||
-      m_commentDeletionIntent || m_redlineDecisionIntent ||
+      m_commentDeletionIntent || m_redlineDecisionState->pending() ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_viewLayoutState->ticket || m_selectionModeState->ticket ||
       m_spellOnlineTicket ||
@@ -8232,7 +8241,7 @@ void LibreOfficeWorker::goToRedline(const QString &id,
   if (!document || epoch != m_epoch || !ticket ||
       !redlineIdentityError(id).isEmpty() || !catalogueGeneration ||
       catalogueGeneration != m_redlineCatalogueGeneration ||
-      m_redlineNavigationTicket || m_redlineDecisionIntent ||
+      m_redlineNavigationTicket || m_redlineDecisionState->pending() ||
       m_commentIntent || m_commentNavigationTicket || m_commentDeletionIntent ||
       m_pageTicket || m_searchTicket || m_tableSelectionTicket) {
     reject("Tracked-change navigation requires the current revision list");
@@ -8319,24 +8328,33 @@ void LibreOfficeWorker::finishRedlineNavigation(const QString &failure) {
 }
 void LibreOfficeWorker::decideRedline(const QString &id,
                                       quint64 catalogueGeneration,
-                                      bool accept, bool bulk, bool moveToNext,
-                                      quint64 epoch, quint64 intent) {
+                                      RedlineDecisionAction action, bool bulk,
+                                      bool moveToNext, quint64 epoch,
+                                      quint64 intent) {
+  const auto rejectAction = isValidRedlineDecisionAction(int(action))
+      ? action
+      : RedlineDecisionAction::Reject;
   const auto reject = [&](const QString &error) {
     emit editUnchanged(epoch, intent,
                        "Tracked-change decision rejected before mutation");
     emit redlineDecisionResult(epoch, intent, id, catalogueGeneration,
-                               accept, false, error, {}, {});
+                               rejectAction, false, error, {}, {});
   };
   auto *document = m_document.get();
+  if (!isValidRedlineDecisionAction(int(action)))
+    return reject("Tracked-change decision action is unsupported");
   if (!document || epoch != m_epoch || !intent)
     return reject("Tracked-change decision requires the current document epoch and intent");
   if (!m_imageViewWritable)
     return reject("Tracked-change decision requires a writable native document");
+  if (action == RedlineDecisionAction::Reinstate && (bulk || moveToNext))
+    return reject("Reject but Track operates on one selected tracked change");
   if (bulk && moveToNext)
     return reject("Bulk tracked-change decisions cannot move to one next revision");
-  if (m_redlineNavigationTicket || m_redlineDecisionIntent ||
+  if (m_redlineNavigationTicket || m_redlineDecisionState->pending() ||
       m_commentIntent || m_commentNavigationTicket || m_commentDeletionIntent ||
-      m_pageTicket || m_searchTicket || m_tableSelectionTicket)
+      m_pageTicket || m_searchTicket || m_tableSelectionTicket ||
+      m_trackedChangesVisibilityTicket)
     return reject("Tracked-change decision conflicts with another native operation");
   if (!catalogueGeneration ||
       catalogueGeneration != m_redlineCatalogueGeneration)
@@ -8357,6 +8375,7 @@ void LibreOfficeWorker::decideRedline(const QString &id,
   if (current.redlines.isEmpty())
     return reject("No tracked changes are available for this decision");
   auto found = current.redlines.cend();
+  QString targetTypeBefore;
   if (!bulk) {
     found = std::find_if(
         current.redlines.cbegin(), current.redlines.cend(),
@@ -8365,6 +8384,10 @@ void LibreOfficeWorker::decideRedline(const QString &id,
         });
     if (found == current.redlines.cend())
       return reject("The selected tracked change is no longer available");
+    targetTypeBefore = found->toMap().value("type").toString();
+    if (action == RedlineDecisionAction::Reinstate &&
+        !RedlineDecisionWorkerState::isReinstateSupportedType(targetTypeBefore))
+      return reject("Reject but Track supports only tracked insertions and deletions");
     if (moveToNext) {
       const auto target = redlineNavigationTarget(found->toMap());
       const auto near = target.adjusted(-1, -1, 1, 1);
@@ -8375,71 +8398,51 @@ void LibreOfficeWorker::decideRedline(const QString &id,
         return reject("Accept or reject and move requires the current native revision selection");
     }
   }
-  const auto argumentName = accept
-      ? (moveToNext ? QStringLiteral("AcceptTrackedChangeToNext")
-                    : QStringLiteral("AcceptTrackedChange"))
-      : (moveToNext ? QStringLiteral("RejectTrackedChangeToNext")
-                    : QStringLiteral("RejectTrackedChange"));
-  const auto command = bulk
-      ? (accept ? ".uno:AcceptAllTrackedChanges"
-                : ".uno:RejectAllTrackedChanges")
-      : (accept
-            ? (moveToNext ? ".uno:AcceptTrackedChangeToNext"
-                          : ".uno:AcceptTrackedChange")
-            : (moveToNext ? ".uno:RejectTrackedChangeToNext"
-                          : ".uno:RejectTrackedChange"));
-  const auto arguments = bulk ? QByteArray() : redlineArguments(argumentName, id);
   const int undoBefore = historyCount(false);
   const int redoBefore = historyCount(true);
-  if ((!bulk && arguments.isEmpty()) || undoBefore < 0 || redoBefore < 0)
+  if (undoBefore < 0 || redoBefore < 0)
     return reject("Tracked-change decision requires observable native identity and history");
-  m_redlineDecisionIntent = intent;
-  m_redlineDecisionId = id;
-  m_redlineDecisionGeneration = catalogueGeneration;
-  m_redlineDecisionAccept = accept;
-  m_redlineDecisionBulk = bulk;
-  m_redlineDecisionMoveToNext = moveToNext;
-  m_redlineDecisionNextId.clear();
+  m_redlineDecisionState->reset();
+  m_redlineDecisionState->intent = intent;
+  m_redlineDecisionState->id = id;
+  m_redlineDecisionState->generation = catalogueGeneration;
+  m_redlineDecisionState->action = action;
+  m_redlineDecisionState->bulk = bulk;
+  m_redlineDecisionState->moveToNext = moveToNext;
+  m_redlineDecisionState->targetTypeBefore = targetTypeBefore;
   if (moveToNext && current.redlines.size() > 1) {
     const auto index = std::distance(current.redlines.cbegin(), found);
     const auto next = (index + 1) % current.redlines.size();
-    m_redlineDecisionNextId =
+    m_redlineDecisionState->nextId =
         current.redlines.at(next).toMap().value("id").toString();
   }
-  m_redlineDecisionCallbackAction.clear();
-  m_redlineDecisionCallbackId.clear();
-  m_redlineDecisionReceiptObserved = false;
-  m_redlineDecisionReceiptSucceeded = false;
-  m_redlineDecisionUndoBefore = undoBefore;
-  m_redlineDecisionRedoBefore = redoBefore;
-  m_redlineDecisionCatalogueBefore = current.redlines;
+  m_redlineDecisionState->undoBefore = undoBefore;
+  m_redlineDecisionState->redoBefore = redoBefore;
+  m_redlineDecisionState->catalogueBefore = current.redlines;
+  const auto command = m_redlineDecisionState->unoCommand();
+  const auto argumentName = m_redlineDecisionState->unoArgumentName();
+  const auto arguments = bulk ? QByteArray() : redlineArguments(argumentName, id);
+  if (command.isEmpty() || (!bulk && arguments.isEmpty())) {
+    m_redlineDecisionState->reset();
+    return reject("Tracked-change decision requires observable native identity and history");
+  }
   invalidateTableTextContext();
-  m_redlineDecisionDeadline->start(10000);
+  m_redlineDecisionState->deadline->start(10000);
   document->pClass->postUnoCommand(
-      document, command, arguments.isEmpty() ? nullptr : arguments.constData(),
-      true);
+      document, command.toUtf8().constData(),
+      arguments.isEmpty() ? nullptr : arguments.constData(), true);
 }
 void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
-  if (!m_redlineDecisionIntent) return;
+  if (!m_redlineDecisionState->pending())
+    return;
   const auto epoch = m_epoch;
-  const auto intent = m_redlineDecisionIntent;
-  const auto id = m_redlineDecisionId;
-  const auto generation = m_redlineDecisionGeneration;
-  const bool accept = m_redlineDecisionAccept;
-  const bool bulk = m_redlineDecisionBulk;
-  const bool moveToNext = m_redlineDecisionMoveToNext;
-  const auto expectedNextId = m_redlineDecisionNextId;
-  QString error = failure;
-  bool decided = false;
-  QString nextId;
-  QRectF nextTarget;
+  const auto intent = m_redlineDecisionState->intent;
+  const auto id = m_redlineDecisionState->id;
+  const auto generation = m_redlineDecisionState->generation;
+  const auto action = m_redlineDecisionState->action;
+  const bool moveToNext = m_redlineDecisionState->moveToNext;
   int undoAfter = -1, redoAfter = -1;
   RedlineCatalogue current;
-  bool targetGone = false, otherEntriesUnchanged = false;
-  bool mutationConfirmed = false, navigationConfirmed = !moveToNext;
-  const bool callbackObserved =
-      m_redlineDecisionCallbackAction == "Remove" &&
-      m_redlineDecisionCallbackId == id;
   if (m_document) {
     long width = 0, height = 0;
     m_document->pClass->getDocumentSize(m_document.get(), &width, &height);
@@ -8447,116 +8450,26 @@ void LibreOfficeWorker::finishRedlineDecision(const QString &failure) {
         redlineCatalogueJson(m_document.get()), QSize(int(width), int(height)));
     undoAfter = historyCount(false);
     redoAfter = historyCount(true);
-    QVariantList expected;
-    if (!bulk)
-      for (const auto &value : m_redlineDecisionCatalogueBefore)
-        if (value.toMap().value("id").toString() != id) expected.append(value);
-    targetGone = current.error.isEmpty() &&
-        (bulk ? current.redlines.isEmpty()
-              : std::none_of(current.redlines.cbegin(), current.redlines.cend(),
-                             [&](const QVariant &value) {
-                               return value.toMap().value("id").toString() == id;
-                             }));
-    const auto peersMatch = [&] {
-      if (current.error.size() || current.redlines.size() != expected.size())
-        return false;
-      for (qsizetype i = 0; i < expected.size(); ++i) {
-        auto before = expected.at(i).toMap();
-        auto after = current.redlines.at(i).toMap();
-        // The remaining revisions can move after accepting or rejecting an
-        // earlier edit. Identity and metadata must remain exact; geometry is
-        // verified separately against the post-mutation catalogue.
-        before.remove("textRange");
-        after.remove("textRange");
-        if (before != after) return false;
-      }
-      return true;
-    };
-    otherEntriesUnchanged = peersMatch();
-    // The pinned runtime returns success=false for a completed decision. The
-    // result callback is only a trailing boundary; native catalogue removal
-    // and the exact history transition remain authoritative.
-    const bool completionBoundary = bulk || moveToNext
-        ? m_redlineDecisionReceiptObserved &&
-              m_redlineDecisionReceiptSucceeded
-        : callbackObserved || m_redlineDecisionReceiptObserved;
-    mutationConfirmed = completionBoundary &&
-        targetGone && otherEntriesUnchanged &&
-        m_redlineDecisionUndoBefore >= 0 &&
-        undoAfter == m_redlineDecisionUndoBefore + 1 && redoAfter == 0;
-    if (moveToNext && mutationConfirmed) {
-      if (expectedNextId.isEmpty()) {
-        navigationConfirmed = current.redlines.isEmpty();
-      } else {
-        const auto next = std::find_if(
-            current.redlines.cbegin(), current.redlines.cend(),
-            [&](const QVariant &value) {
-              return value.toMap().value("id").toString() == expectedNextId;
-            });
-        if (next != current.redlines.cend()) {
-          nextId = expectedNextId;
-          nextTarget = redlineNavigationTarget(next->toMap());
-          const auto near = nextTarget.adjusted(-1, -1, 1, 1);
-          navigationConfirmed = nextTarget.height() > 0 &&
-              m_currentRedlineId == expectedNextId &&
-              m_nativeTextSelection.height() > 0 &&
-              near.contains(m_nativeTextSelection.topLeft()) &&
-              near.contains(m_nativeTextSelection.bottomRight());
-        }
-      }
-    }
-    decided = mutationConfirmed && navigationConfirmed;
   }
+  const auto outcome = m_redlineDecisionState->evaluateOutcome(
+      bool(m_document), current, m_currentRedlineId, m_nativeTextSelection,
+      undoAfter, redoAfter, failure);
   // The ToNext command posts its navigation asynchronously after the edit
   // receipt. Keep the bounded intent alive until both the changed catalogue
   // and the real next selection geometry have arrived.
-  if (moveToNext && error.isEmpty() &&
-      (!m_redlineDecisionReceiptObserved ||
-       (m_redlineDecisionReceiptSucceeded && !decided)))
+  if (moveToNext && failure.isEmpty() &&
+      (!m_redlineDecisionState->receiptObserved ||
+       (m_redlineDecisionState->receiptSucceeded && !outcome.decided)))
     return;
-  if (!decided) {
-    const bool unchanged = m_document && current.error.isEmpty() &&
-        current.redlines == m_redlineDecisionCatalogueBefore &&
-        undoAfter == m_redlineDecisionUndoBefore &&
-        redoAfter == m_redlineDecisionRedoBefore;
-    if (unchanged) {
-      if (error.isEmpty() || error.contains("timed out"))
-        error = "LibreOffice rejected the tracked-change decision without changing the document";
-      emit editUnchanged(epoch, intent, error);
-    } else if (error.isEmpty() || error.contains("timed out")) {
-      error = QString(
-          "LibreOffice did not confirm the tracked-change decision; unsaved state remains protected "
-          "(bulk=%1 moveToNext=%2 callback=%3 receipt=%4 receiptSuccess=%5 action=%6 callbackId=%7 "
-          "expectedId=%8 nextId=%9 targetGone=%10 peersUnchanged=%11 navigation=%12 "
-          "undo=%13->%14 redo=%15->%16 catalogue=%17)")
-          .arg(bulk).arg(moveToNext)
-          .arg(callbackObserved).arg(m_redlineDecisionReceiptObserved)
-          .arg(m_redlineDecisionReceiptSucceeded)
-          .arg(m_redlineDecisionCallbackAction).arg(m_redlineDecisionCallbackId)
-          .arg(id).arg(expectedNextId).arg(targetGone)
-          .arg(otherEntriesUnchanged).arg(navigationConfirmed)
-          .arg(m_redlineDecisionUndoBefore).arg(undoAfter)
-          .arg(m_redlineDecisionRedoBefore).arg(redoAfter)
-          .arg(current.error.isEmpty() ? QStringLiteral("valid") : current.error);
-    }
-  }
-  m_redlineDecisionDeadline->stop();
-  if (decided) refreshRedlineCatalogue();
-  m_redlineDecisionIntent = m_redlineDecisionGeneration = 0;
-  m_redlineDecisionId.clear();
-  m_redlineDecisionAccept = false;
-  m_redlineDecisionBulk = false;
-  m_redlineDecisionMoveToNext = false;
-  m_redlineDecisionNextId.clear();
-  m_redlineDecisionCallbackAction.clear();
-  m_redlineDecisionCallbackId.clear();
-  m_redlineDecisionReceiptObserved = false;
-  m_redlineDecisionReceiptSucceeded = false;
-  m_redlineDecisionUndoBefore = m_redlineDecisionRedoBefore = -1;
-  m_redlineDecisionCatalogueBefore.clear();
-  emit redlineDecisionResult(epoch, intent, id, generation, accept, decided,
-                             error, decided ? nextId : QString(),
-                             decided ? nextTarget : QRectF());
+  if (!outcome.decided && outcome.unchanged)
+    emit editUnchanged(epoch, intent, outcome.error);
+  m_redlineDecisionState->reset();
+  if (outcome.decided)
+    refreshRedlineCatalogue();
+  emit redlineDecisionResult(epoch, intent, id, generation, action,
+                             outcome.decided, outcome.error,
+                             outcome.decided ? outcome.nextId : QString(),
+                             outcome.decided ? outcome.nextTarget : QRectF());
 }
 void LibreOfficeWorker::setTrackedChangesVisible(bool visible, quint64 epoch,
                                                  quint64 ticket) {
@@ -8566,7 +8479,7 @@ void LibreOfficeWorker::setTrackedChangesVisible(bool visible, quint64 epoch,
   if (!m_document || epoch != m_epoch || !ticket ||
       !m_trackedChangesVisibilityKnown ||
       m_trackedChangesVisibilityTicket || m_redlineNavigationTicket ||
-      m_redlineDecisionIntent) {
+      m_redlineDecisionState->pending()) {
     reject("Tracked-change visibility requires a current native view state");
     return;
   }

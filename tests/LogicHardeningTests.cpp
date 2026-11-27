@@ -2,7 +2,9 @@
 #include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/review/RedlineDecisionSessionState.h"
 #include "engine/LibreOfficeEngine.h"
+#include "engine/RedlineActions.h"
 #include "engine/TileInvalidation.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
@@ -4668,6 +4670,294 @@ private slots:
     owned.close(true);
     QVERIFY(!shadow->stateObserved && !shadow->enabled && !shadow->checked && shadow->value.isEmpty());
     QVERIFY(!outline->stateObserved && !outline->enabled && !outline->checked && outline->value.isEmpty());
+  }
+  void reinstateTrackedChangeStateAndGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/reinstate-guards-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    auto *reinstate = commands.get("writer.reinstateTrackedChange");
+    QVERIFY(reinstate);
+    QCOMPARE(reinstate->uno, QStringLiteral(".uno:ReinstateTrackedChange"));
+    QCOMPARE(reinstate->label, QStringLiteral("Reject but Track"));
+    QCOMPARE(reinstate->category, QStringLiteral("Review"));
+    QVERIFY(!reinstate->checkable && !reinstate->requiresValue);
+    QVERIFY(!reinstate->enabled);
+
+    // Cold suppression before native edit state and catalogue arrive.
+    owned.m_ready = true;
+    owned.m_epoch = 42;
+    owned.m_contextValid = true;
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable());
+    QVERIFY(!reinstate->enabled && !commands.trigger(reinstate->id));
+
+    // Type, selection, catalogue error/generation, and readonly gating.
+    owned.m_nativeEditStateKnown = true;
+    owned.m_redlineCatalogueGeneration = 10;
+    owned.m_redlines = {
+        QVariantMap{{"id", "1"}, {"author", "A"}, {"type", "Insert"},
+                    {"comment", ""}, {"description", "Insert x"},
+                    {"dateTime", "2026-11-27T09:00:00"},
+                    {"ranges", QVariantList{QRectF(10, 20, 30, 12)}}},
+        QVariantMap{{"id", "2"}, {"author", "A"}, {"type", "Delete"},
+                    {"comment", ""}, {"description", "Delete y"},
+                    {"dateTime", "2026-11-27T09:01:00"},
+                    {"ranges", QVariantList{QRectF(10, 40, 30, 12)}}},
+        QVariantMap{{"id", "3"}, {"author", "A"}, {"type", "Format"},
+                    {"comment", ""}, {"description", "Format z"},
+                    {"dateTime", "2026-11-27T09:02:00"},
+                    {"ranges", QVariantList{QRectF(10, 60, 30, 12)}}},
+    };
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+
+    owned.m_selectedRedlineId = QStringLiteral("3");
+    emit owned.changed();
+    QVERIFY(owned.redlineDecisionAvailable());
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+    QVERIFY(!owned.reinstateRedline("3", 10, 42));
+    QVERIFY(!owned.dirty() && !owned.redlineDecisionPending());
+    owned.command(".uno:ReinstateTrackedChange");
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty());
+    owned.m_error.clear();
+
+    owned.m_selectedRedlineId = QStringLiteral("1");
+    emit owned.changed();
+    QVERIFY(owned.redlineReinstateAvailable() && reinstate->enabled);
+    owned.m_selectedRedlineId = QStringLiteral("2");
+    emit owned.changed();
+    QVERIFY(owned.redlineReinstateAvailable() && reinstate->enabled);
+
+    // Malformed / disabled LOK state payloads must fail closed without crash.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         ".uno:ReinstateTrackedChange=disabled");
+    owned.handleCallback(
+        LOK_CALLBACK_STATE_CHANGED,
+        R"({"commandName":".uno:ReinstateTrackedChange","disabled":"false"})");
+    QVERIFY(!owned.dirty());
+
+    owned.m_redlineCatalogueError = QStringLiteral("catalogue unavailable");
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+    owned.m_redlineCatalogueError.clear();
+
+    owned.m_redlineCatalogueGeneration = 0;
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+    owned.m_redlineCatalogueGeneration = 10;
+
+    // Readonly gating.
+    owned.m_readOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+    QVERIFY(!commands.trigger(reinstate->id));
+    QVERIFY(!owned.reinstateRedline("2", 10, 42));
+    QVERIFY(!owned.dirty());
+    owned.m_readOnly = false;
+    owned.m_viewReadOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.redlineReinstateAvailable() && !reinstate->enabled);
+    owned.m_viewReadOnly = false;
+    emit owned.changed();
+    QVERIFY(owned.redlineReinstateAvailable() && reinstate->enabled);
+
+    // Raw UNO argument bypass rejection in DocumentSession::command().
+    owned.command(
+        ".uno:ReinstateTrackedChange",
+        lm::redlineArguments(QStringLiteral("ReinstateTrackedChange"),
+                             QStringLiteral("2")));
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty() &&
+            !owned.redlineDecisionPending());
+    owned.m_error.clear();
+    owned.command(".uno:ReinstateTrackedChangeToNext");
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty());
+    owned.m_error.clear();
+    owned.command(".uno:ReinstateAllTrackedChanges");
+    QVERIFY(!owned.error().isEmpty() && !owned.dirty());
+
+    owned.close(true);
+
+#ifdef Q_OS_UNIX
+    // Live stale epoch/generation, concurrent op, timeout quarantine, malformed
+    // receipt, editUnchanged restoration, and rapid reopen recovery.
+    auto liveConfig = lm::RuntimeConfig::discover();
+    liveConfig.profile = work.path() + "/reinstate-live-guards-profile";
+    session = std::make_unique<lm::DocumentSession>(liveConfig);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("tracked changes.odt");
+    const auto selectFirstInsert = [&](QString *outId = nullptr) {
+      QTRY_VERIFY_WITH_TIMEOUT(session->redlines().size() >= 2, 10000);
+      QString insertId;
+      for (const auto &entry : session->redlines()) {
+        if (entry.toMap().value("type").toString() == QStringLiteral("Insert")) {
+          insertId = entry.toMap().value("id").toString();
+          break;
+        }
+      }
+      QVERIFY(!insertId.isEmpty());
+      QSignalSpy nav(session.get(),
+                     &lm::DocumentSession::redlineNavigationFinished);
+      QVERIFY(session->goToRedline(insertId,
+                                   session->redlineCatalogueGeneration(),
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(nav.size(), 1, 12000);
+      QVERIFY2(nav.last()[4].toString().isEmpty(),
+               qPrintable(nav.last()[4].toString()));
+      QTRY_VERIFY(session->redlineReinstateAvailable());
+      if (outId)
+        *outId = insertId;
+    };
+
+    open(fixture);
+    // Raw UNO tracked-change rejection in LibreOfficeWorker::command() over IPC.
+    QSignalSpy workerUnchanged(session->m_engine,
+                               &lm::LibreOfficeEngine::editUnchanged);
+    QMetaObject::invokeMethod(session->m_engine, [engine = session->m_engine] {
+      engine->command(".uno:ReinstateTrackedChange", {}, 701);
+      engine->command(".uno:ReinstateTrackedChangeToNext", {}, 702);
+      engine->command(".uno:AcceptTrackedChange", {}, 703);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 3, 10000);
+    for (int i = 0; i < 3; ++i)
+      QVERIFY(workerUnchanged.at(i).at(2).toString().contains("typed"));
+    QVERIFY(!session->dirty());
+
+    QString id1;
+    selectFirstInsert(&id1);
+    QVERIFY(!id1.isEmpty());
+    const auto epoch1 = session->documentEpoch();
+    const auto gen1 = session->redlineCatalogueGeneration();
+    QVERIFY(!session->reinstateRedline(id1, gen1, epoch1 - 1));
+    QVERIFY(!session->reinstateRedline(id1, gen1 - 1, epoch1));
+    QVERIFY(!session->reinstateRedline("0", gen1, epoch1));
+    QVERIFY(!session->dirty());
+
+    const auto pid1 = session->engineProcessId();
+    QVERIFY(pid1 > 0 && ::kill(pid1, SIGSTOP) == 0);
+    auto resume1 = qScopeGuard([pid1] {
+      if (pid1 > 0)
+        ::kill(pid1, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::redlineReinstateFinished);
+    QVERIFY(session->reinstateRedline(id1, gen1, epoch1));
+    QVERIFY(session->redlineDecisionPending() && session->dirty());
+    const auto intent1 = session->m_redlineDecisionState->intent;
+    QVERIFY(intent1 > 0);
+    QVERIFY(session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->redlineReinstateAvailable());
+    QVERIFY(!session->reinstateRedline(id1, gen1, epoch1));
+    QCOMPARE(session->m_redlineDecisionState->intent, intent1);
+
+    // Mismatched action/epoch/intent receipts are ignored.
+    emit session->m_engine->redlineDecisionResult(
+        epoch1 - 1, intent1, id1, gen1, lm::RedlineDecisionAction::Reinstate,
+        true, {}, {}, {});
+    emit session->m_engine->redlineDecisionResult(
+        epoch1, intent1 + 1, id1, gen1, lm::RedlineDecisionAction::Reinstate,
+        true, {}, {}, {});
+    emit session->m_engine->redlineDecisionResult(
+        epoch1, intent1, id1, gen1, lm::RedlineDecisionAction::Reject,
+        true, {}, {}, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->redlineDecisionPending());
+
+    // Deadline timeout quarantines safely.
+    session->m_redlineDecisionState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(finished.last()[4].toString().contains("timed out") ||
+            finished.last()[4].toString().contains("超时"));
+    QVERIFY(!session->redlineDecisionPending() &&
+            session->m_redlineDecisionState->blocked);
+    QVERIFY(!session->redlineReinstateAvailable());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent1));
+
+    // Late receipt after timeout is ignored.
+    emit session->m_engine->redlineDecisionResult(
+        epoch1, intent1, id1, gen1, lm::RedlineDecisionAction::Reinstate,
+        true, {}, {}, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+
+    ::kill(pid1, SIGCONT);
+    open(fixture);
+    QString id2;
+    selectFirstInsert(&id2);
+    QVERIFY(!id2.isEmpty());
+    QVERIFY(!session->m_redlineDecisionState->blocked && !session->dirty());
+
+    // Malformed receipt quarantines safely.
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->redlineCatalogueGeneration();
+    QVERIFY(session->reinstateRedline(id2, gen2, epoch2));
+    const auto intent2 = session->m_redlineDecisionState->intent;
+    emit session->m_engine->redlineDecisionResult(
+        epoch2, intent2, id2, gen2, lm::RedlineDecisionAction::Reinstate,
+        true, QStringLiteral("contradictory error"), {}, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(session->m_redlineDecisionState->blocked &&
+            !session->redlineReinstateAvailable());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Verified unchanged restores clean state without quarantine.
+    open(fixture);
+    QString id3;
+    selectFirstInsert(&id3);
+    QVERIFY(!id3.isEmpty());
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const auto epoch3 = session->documentEpoch();
+    const auto gen3 = session->redlineCatalogueGeneration();
+    QVERIFY(session->reinstateRedline(id3, gen3, epoch3));
+    const auto intent3 = session->m_redlineDecisionState->intent;
+    emit session->m_engine->editUnchanged(
+        epoch3, intent3,
+        QStringLiteral("LibreOffice rejected the tracked-change decision without changing the document"));
+    emit session->m_engine->redlineDecisionResult(
+        epoch3, intent3, id3, gen3, lm::RedlineDecisionAction::Reinstate,
+        false,
+        QStringLiteral("LibreOffice rejected the tracked-change decision without changing the document"),
+        {}, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY(!finished.last()[3].toBool());
+    QVERIFY(!session->m_redlineDecisionState->blocked);
+    QVERIFY(!session->dirty() && !session->m_unconfirmedEdits.contains(intent3));
+    ::kill(pid3, SIGCONT);
+
+    // Rapid reopen while pending clears cleanly.
+    const auto pid4 = session->engineProcessId();
+    QVERIFY(pid4 > 0 && ::kill(pid4, SIGSTOP) == 0);
+    auto resume4 = qScopeGuard([pid4] {
+      if (pid4 > 0)
+        ::kill(pid4, SIGCONT);
+    });
+    QVERIFY(session->reinstateRedline(id3, gen3, epoch3));
+    QVERIFY(session->redlineDecisionPending());
+    ::kill(pid4, SIGCONT);
+    open(fixture);
+    selectFirstInsert();
+    QVERIFY(!session->redlineDecisionPending() &&
+            !session->m_redlineDecisionState->blocked);
+    QVERIFY(!session->dirty());
+    session->close(true);
+    session.reset();
+#endif
   }
   void cleanupTestCase() { session.reset(); }
 };
