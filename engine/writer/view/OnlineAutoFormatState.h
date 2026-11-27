@@ -30,7 +30,6 @@ public:
   bool enabled = false;
   bool targetObserved = false;
   bool receiptObserved = false;
-  bool receiptSucceeded = false;
   bool receiptModified = false;
   int undoBefore = -1;
   int redoBefore = -1;

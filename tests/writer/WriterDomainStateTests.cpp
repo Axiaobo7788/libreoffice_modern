@@ -391,14 +391,13 @@ private slots:
     worker.observe(false);
     QVERIFY(worker.targetObserved && !worker.enabled);
     worker.receiptObserved = true;
-    worker.receiptSucceeded = true;
     worker.receiptModified = false;
     worker.deadline->start(10000);
     worker.clearTransaction();
     QVERIFY(worker.known && !worker.enabled);
     QCOMPARE(worker.ticket, quint64(0));
     QVERIFY(!worker.targetObserved && !worker.receiptObserved &&
-            !worker.receiptSucceeded && !worker.receiptModified);
+            !worker.receiptModified);
     QVERIFY(!worker.deadline->isActive());
     worker.clearKnown();
     QVERIFY(!worker.known && !worker.enabled);

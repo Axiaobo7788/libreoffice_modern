@@ -392,7 +392,7 @@
         <location filename="../commands/CommandRegistry.cpp" line="92"/>
         <source>Title</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translation type="unfinished">标题</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="93"/>
@@ -1051,6 +1051,24 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/DesignLab.qml" line="131"/>
         <source>Popover fixture: Escape and outside click dismiss. No Writer command is executed.</source>
         <translation>弹出层样例：按 Escape 或点击外部关闭。不执行 Writer 命令。</translation>
+    </message>
+</context>
+<context>
+    <name>ImageInsertion</name>
+    <message>
+        <location filename="../engine/ImageActions.h" line="24"/>
+        <source>Choose a valid PNG or JPEG within the 16 MiB file and 64 MiB decoded image limits</source>
+        <translation>请选择有效的 PNG 或 JPEG，文件须不超过 16 MiB，解码后须不超过 64 MiB</translation>
+    </message>
+    <message>
+        <location filename="../engine/ImageActions.h" line="27"/>
+        <source>Could not prepare a private copy of the image</source>
+        <translation>无法创建用于插入的图像副本</translation>
+    </message>
+    <message>
+        <location filename="../engine/ImageActions.h" line="29"/>
+        <source>Wait for the previous image operation to finish</source>
+        <translation>请等待上一次图像操作完成</translation>
     </message>
 </context>
 <context>

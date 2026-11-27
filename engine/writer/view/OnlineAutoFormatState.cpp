@@ -38,7 +38,6 @@ void OnlineAutoFormatWorkerState::begin(quint64 requestTicket,
   target = requestedEnabled;
   targetObserved = false;
   receiptObserved = false;
-  receiptSucceeded = false;
   receiptModified = false;
   undoBefore = undoCount;
   redoBefore = redoCount;
@@ -50,7 +49,6 @@ void OnlineAutoFormatWorkerState::clearTransaction() {
   target = false;
   targetObserved = false;
   receiptObserved = false;
-  receiptSucceeded = false;
   receiptModified = false;
   undoBefore = redoBefore = -1;
 }

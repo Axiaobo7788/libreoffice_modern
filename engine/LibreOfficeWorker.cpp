@@ -3793,7 +3793,6 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         // shape, wasModified=false, native STATE_CHANGED and unchanged history
         // form the bounded confirmation.
         c->engine->m_onlineAutoFormatState->receiptObserved = true;
-        c->engine->m_onlineAutoFormatState->receiptSucceeded = success.toBool();
         c->engine->m_onlineAutoFormatState->receiptModified = modified.toBool();
         if (c->engine->m_onlineAutoFormatState->targetObserved) {
           QMetaObject::invokeMethod(

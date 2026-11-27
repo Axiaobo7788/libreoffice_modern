@@ -16217,10 +16217,11 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown(), 10000);
     QVERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
     openWhileTypingMenu(list, entry);
-    QVERIFY(entry->isVisible() && !entry->isEnabled());
+    QVERIFY(entry->isVisible() && !entry->isEnabled() &&
+            !entry->property("checked").toBool());
     auto *roAccessible = QAccessible::queryAccessibleInterface(entry);
     QVERIFY(roAccessible && roAccessible->state().checkable &&
-            roAccessible->state().disabled);
+            !roAccessible->state().checked && roAccessible->state().disabled);
     QCOMPARE(roAccessible->text(QAccessible::Name),
              QStringLiteral("While Typing"));
     capture("classic-online-autoformat-readonly");
