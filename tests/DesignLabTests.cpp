@@ -15905,6 +15905,337 @@ private slots:
     QVERIFY(finished.last()[3].toString().isEmpty() && !session->dirty());
     capture("classic-automatic-spellcheck-readonly");
   }
+  void classicOnlineAutoFormatWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = temporary.path() +
+        "/UI online autoformat source 中文.odt";
+    const auto switchDoc = temporary.path() +
+        "/UI online autoformat switch 中文.odt";
+    const auto readonly = temporary.path() +
+        "/UI online autoformat readonly 中文.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), owned));
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), switchDoc));
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly spelling validation.odt"),
+                        readonly));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto baselineBytes = bytes(owned);
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!baselineBytes.isEmpty() && !readonlyBytes.isEmpty());
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::onlineAutoFormatFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    bool initialOnlineAutoFormat = true;
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-online-autoformat-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (session) {
+        if (!session->ready() || session->readOnly() ||
+            !session->graphicSelectionId().isEmpty()) {
+          session->open(QUrl::fromLocalFile(owned), true);
+          (void)QTest::qWaitFor([&] { return session->ready(); }, 15000);
+        }
+        if (session->ready()) {
+          (void)QTest::qWaitFor(
+              [&] { return session->onlineAutoFormatAvailable(); }, 8000);
+          if (session->onlineAutoFormatAvailable() &&
+              session->onlineAutoFormatEnabled() != initialOnlineAutoFormat) {
+            QSignalSpy restoreSpy(
+                session.get(), &lm::DocumentSession::onlineAutoFormatFinished);
+            if (session->setOnlineAutoFormatEnabled(initialOnlineAutoFormat,
+                                                    session->documentEpoch())) {
+              (void)QTest::qWaitFor([&] { return !restoreSpy.isEmpty(); },
+                                    10000);
+            }
+          }
+        }
+        session->close(true);
+      }
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    auto *document = findItem("documentView");
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *action = commands->get("writer.onlineAutoFormat");
+    QVERIFY(document && chrome && popup && action);
+    QCOMPARE(action->uno, QString(".uno:OnlineAutoFormat"));
+    QCOMPARE(action->label, QString("While Typing"));
+    QCOMPARE(action->category, QString("Tools"));
+    QVERIFY(action->checkable && !action->requiresValue &&
+            action->shortcut.isEmpty());
+
+    const auto openWhileTypingMenu = [&](QQuickItem *&listOut,
+                                         QQuickItem *&entryOut) {
+      pressRenderedButton(findItem("classic-menu-8"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   uiLanguage->simplifiedChinese() ? QStringLiteral("工具")
+                                                   : QStringLiteral("Tools"));
+      auto *toolsList = findItem("classicMenuEntries");
+      QVERIFY(toolsList);
+      const auto toolsItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int autoFormatIndex = -1;
+      for (int i = 0; i < toolsItems.size(); ++i) {
+        if (toolsItems[i].toMap().value("uno").toString() ==
+            QStringLiteral(".uno:AutoFormatMenu")) {
+          autoFormatIndex = i;
+          break;
+        }
+      }
+      QCOMPARE(autoFormatIndex, 10);
+      toolsList->setProperty("currentIndex", autoFormatIndex);
+      QCoreApplication::processEvents();
+      QMetaObject::invokeMethod(toolsList, "positionViewAtIndex",
+                                Q_ARG(int, autoFormatIndex), Q_ARG(int, 0));
+      QCoreApplication::processEvents();
+      QQuickItem *autoCorrectEntry = nullptr;
+      QTRY_VERIFY(
+          (autoCorrectEntry =
+               toolsList->property("currentItem").value<QQuickItem *>()) &&
+          autoCorrectEntry->objectName() ==
+              QStringLiteral("classic-menu-entry-.uno:AutoFormatMenu") &&
+          autoCorrectEntry->isVisible() && autoCorrectEntry->isEnabled());
+      pressRenderedButton(autoCorrectEntry);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QStringLiteral("AutoCorrect"));
+      const auto subItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      QVERIFY(!subItems.isEmpty());
+      QCOMPARE(subItems[0].toMap().value("uno").toString(),
+               QStringLiteral(".uno:OnlineAutoFormat"));
+      QCOMPARE(subItems[0].toMap().value("registryId").toString(),
+               QStringLiteral("writer.onlineAutoFormat"));
+      listOut = findItem("classicMenuEntries");
+      QVERIFY(listOut);
+      listOut->setProperty("currentIndex", 0);
+      QCoreApplication::processEvents();
+      QTRY_VERIFY(
+          (entryOut = listOut->property("currentItem").value<QQuickItem *>()) &&
+          entryOut->objectName() ==
+              QStringLiteral("classic-menu-entry-writer.onlineAutoFormat") &&
+          entryOut->isVisible());
+    };
+    const auto checkEntry = [&](QQuickItem *entry, const QString &expectedName,
+                                bool expectedChecked, bool expectedEnabled) {
+      QVERIFY(entry && entry->isVisible());
+      QCOMPARE(entry->isEnabled(), expectedEnabled);
+      QCOMPARE(entry->property("menuCheckable").toBool(), true);
+      QCOMPARE(entry->property("checked").toBool(), expectedChecked);
+      auto *indicator =
+          findItem(QStringLiteral("classic-menu-indicator-writer.onlineAutoFormat"),
+                   entry);
+      QVERIFY(indicator && indicator->isVisible());
+      bool foundMark = false;
+      for (auto *child : indicator->childItems()) {
+        if (child->property("text").toString() == QStringLiteral("✓")) {
+          foundMark = true;
+          QCOMPARE(child->isVisible(), expectedChecked);
+        }
+      }
+      QVERIFY(foundMark);
+      auto *accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), expectedName);
+      QVERIFY(accessible->state().checkable);
+      QCOMPARE(accessible->state().checked, expectedChecked);
+      QCOMPARE(accessible->state().disabled, !expectedEnabled);
+    };
+    const auto closeMenus = [&] {
+      QMetaObject::invokeMethod(popup, "close");
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QTRY_VERIFY(!cascade->property("visible").toBool());
+    };
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    initialOnlineAutoFormat = session->onlineAutoFormatEnabled();
+    QVERIFY(initialOnlineAutoFormat);
+    QCOMPARE(action->checked, true);
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // 1. Desktop en 1440x900: open Tools > AutoCorrect > While Typing, click -> OFF.
+    QQuickItem *list = nullptr;
+    QQuickItem *entry = nullptr;
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), true, true);
+    capture("classic-online-autoformat-menu-en");
+
+    const auto mouseFinished = finished.size();
+    const auto mouseTriggered = triggered.size();
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinished + 1, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(finished.last()[2].toBool(), false);
+    QTRY_VERIFY(!session->onlineAutoFormatEnabled() && !action->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(triggered.size(), mouseTriggered + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QStringLiteral("writer.onlineAutoFormat"));
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+
+    // 2. Reopen, verify unchecked indicator, toggle ON via Qt::Key_Return, then Space -> OFF, Return -> ON.
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), false, true);
+    capture("classic-online-autoformat-unchecked");
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinished + 2, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(session->onlineAutoFormatEnabled() && action->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), true, true);
+    entry->forceActiveFocus();
+    QTRY_VERIFY(entry->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinished + 3, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(!session->onlineAutoFormatEnabled() && !action->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), false, true);
+    list->setProperty("currentIndex", 0);
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), mouseFinished + 4, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(session->onlineAutoFormatEnabled() && action->checked);
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // 3. afterMenuClose epoch guard: switching document before deferred close drops trigger.
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), true, true);
+    const auto epochBefore = session->documentEpoch();
+    const auto triggersBefore = triggered.size();
+    const auto finishedBefore = finished.size();
+    QVERIFY(QMetaObject::invokeMethod(
+        chrome, "activate", Q_ARG(QVariant, entry->property("modelData"))));
+    session->open(QUrl::fromLocalFile(switchDoc));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->ready() && session->documentEpoch() != epochBefore, 20000);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), triggersBefore);
+    QCOMPARE(finished.size(), finishedBefore);
+    QTRY_VERIFY(session->onlineAutoFormatAvailable() &&
+                session->onlineAutoFormatEnabled() && action->checked);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(owned), baselineBytes);
+
+    // 4. zh_CN translation ("在输入时") at 1440x900 and narrow 800x760 layout geometry.
+    configure(0, 0, false, false, "zh");
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("在输入时"), true, true);
+    checkLabels(window->contentItem());
+    capture("classic-online-autoformat-zh");
+    closeMenus();
+
+    window->resize(800, 760);
+    QTest::qWait(20);
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("在输入时"), true, true);
+    checkLabels(window->contentItem());
+    const auto topLeft = entry->mapToScene(QPointF(0, 0));
+    const auto bottomRight =
+        entry->mapToScene(QPointF(entry->width(), entry->height()));
+    QVERIFY(topLeft.x() >= 0 && topLeft.y() >= 0 &&
+            bottomRight.x() <= window->width() &&
+            bottomRight.y() <= window->height());
+    capture("classic-online-autoformat-narrow-zh");
+    closeMenus();
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+
+    // 5. Graphic selection gating + Escape/.uno:GoToStartOfDoc recovery.
+    const auto png = temporary.path() + "/classic-online-autoformat-img.png";
+    QImage image(24, 24, QImage::Format_ARGB32);
+    image.fill(QColor(66, 133, 244));
+    QVERIFY(image.save(png, "PNG"));
+    const int beforeInsert = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > beforeInsert, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->graphicSelectionId().isEmpty(), 10000);
+    QTRY_VERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), true, false);
+    const auto graphicTriggers = triggered.size();
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    entry->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(40);
+    QCOMPARE(triggered.size(), graphicTriggers);
+    closeMenus();
+
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    session->command(".uno:GoToStartOfDoc");
+    QTRY_VERIFY_WITH_TIMEOUT(session->graphicSelectionId().isEmpty() &&
+                                 session->textContextValid() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->enabled,
+                             10000);
+    openWhileTypingMenu(list, entry);
+    checkEntry(entry, QStringLiteral("While Typing"), true, true);
+    closeMenus();
+
+    // 6. LoadReadonly disabled state & byte invariance.
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown(), 10000);
+    QVERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    openWhileTypingMenu(list, entry);
+    QVERIFY(entry->isVisible() && !entry->isEnabled());
+    auto *roAccessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(roAccessible && roAccessible->state().checkable &&
+            roAccessible->state().disabled);
+    QCOMPARE(roAccessible->text(QAccessible::Name),
+             QStringLiteral("While Typing"));
+    capture("classic-online-autoformat-readonly");
+    const auto roTriggers = triggered.size();
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    entry->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(40);
+    QCOMPARE(triggered.size(), roTriggers);
+    closeMenus();
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QVERIFY(warnings.isEmpty());
+  }
   void classicSpellingDialogWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

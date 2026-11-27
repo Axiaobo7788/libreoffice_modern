@@ -3447,6 +3447,292 @@ private slots:
     QCOMPARE(bytes(readonly), readonlyBytes);
     metrics["classicReinstateTrackedChangeGuiOnlyVerified"] = true;
   }
+  void classicOnlineAutoFormatGuiWorkflow() {
+    window->resize(1280, 820);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto ownedOff = work.path() + "/Gui online autoformat off.odt";
+    const auto ownedOn = work.path() + "/Gui online autoformat on.odt";
+    const auto savedAsOn = work.path() + "/Gui online autoformat saveas.odt";
+    const auto readonly = work.path() + "/Gui online autoformat readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), ownedOff));
+    QVERIFY(QFile::copy(fixtureDir.filePath("spelling validation.odt"), ownedOn));
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly spelling validation.odt"),
+                        readonly));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+
+    bool initialOnlineAutoFormat = true;
+    auto restore = qScopeGuard([&] {
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (session) {
+        if (!session->ready() || session->readOnly() ||
+            !session->graphicSelectionId().isEmpty()) {
+          session->open(QUrl::fromLocalFile(ownedOn), true);
+          (void)QTest::qWaitFor([&] { return session->ready(); }, 15000);
+        }
+        if (session->ready()) {
+          (void)QTest::qWaitFor(
+              [&] { return session->onlineAutoFormatAvailable(); }, 8000);
+          if (session->onlineAutoFormatAvailable() &&
+              session->onlineAutoFormatEnabled() != initialOnlineAutoFormat) {
+            QSignalSpy restoreSpy(
+                session.get(), &lm::DocumentSession::onlineAutoFormatFinished);
+            if (session->setOnlineAutoFormatEnabled(initialOnlineAutoFormat,
+                                                    session->documentEpoch())) {
+              (void)QTest::qWaitFor([&] { return !restoreSpy.isEmpty(); },
+                                    10000);
+            }
+          }
+        }
+        session->close(true);
+      }
+      session->open(QUrl::fromLocalFile(document), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    });
+
+    auto *action = commands->get("writer.onlineAutoFormat");
+    auto *chrome = renderedItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    QVERIFY(action && chrome && popup);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::onlineAutoFormatFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+
+    const auto openWhileTypingMenu = [&](QQuickItem *&entryOut) {
+      clickItem(renderedItem("classic-menu-8"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *list = renderedItem("classicMenuEntries");
+      QVERIFY(list);
+      const auto toolsItems =
+          scriptVariant(chrome->property("currentItems")).toList();
+      int autoFormatIndex = -1;
+      for (int i = 0; i < toolsItems.size(); ++i) {
+        if (scriptVariant(toolsItems[i]).toMap().value("uno").toString() ==
+            QStringLiteral(".uno:AutoFormatMenu")) {
+          autoFormatIndex = i;
+          break;
+        }
+      }
+      QCOMPARE(autoFormatIndex, 10);
+      list->setProperty("currentIndex", autoFormatIndex);
+      QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtIndex",
+                                        Q_ARG(int, autoFormatIndex),
+                                        Q_ARG(int, 0)));
+      QQuickItem *autoCorrectEntry = nullptr;
+      QTRY_VERIFY(
+          (autoCorrectEntry =
+               renderedItem("classic-menu-entry-.uno:AutoFormatMenu")) &&
+          autoCorrectEntry->isVisible() && autoCorrectEntry->isEnabled());
+      clickItem(autoCorrectEntry);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   QStringLiteral("AutoCorrect"));
+      auto *subList = renderedItem("classicMenuEntries");
+      QVERIFY(subList);
+      subList->setProperty("currentIndex", 0);
+      QVERIFY(QMetaObject::invokeMethod(subList, "positionViewAtIndex",
+                                        Q_ARG(int, 0), Q_ARG(int, 0)));
+      QTRY_VERIFY(
+          (entryOut = renderedItem(
+               "classic-menu-entry-writer.onlineAutoFormat")) &&
+          entryOut->isVisible());
+    };
+    const auto closeMenus = [&] {
+      QMetaObject::invokeMethod(popup, "close");
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QTRY_VERIFY(!cascade->property("visible").toBool());
+    };
+    const auto runOracle = [&](const QString &path, const QString &mode,
+                               const QString &expectedP1,
+                               const QString &expectedP2) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_autocorrect.py"),
+                    path, mode, expectedP1, expectedP2});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const QString expectedP1 = QStringLiteral(
+        "qqqspellerror is intentionally misspelled. This sentence contains "
+        "valid English words.");
+    const QString baseP2 =
+        QStringLiteral("A second controlled English paragraph.");
+
+    // 1. Open ownedOff, verify While Typing checked, toggle OFF via GUI menu click, type " hello abotu " -> literal "abotu ".
+    session->open(QUrl::fromLocalFile(ownedOff), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    initialOnlineAutoFormat = session->onlineAutoFormatEnabled();
+    QVERIFY(initialOnlineAutoFormat && action->checked);
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_VERIFY(QGuiApplication::focusWindow() == window &&
+                view->hasActiveFocus());
+
+    QQuickItem *menuEntry = nullptr;
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && menuEntry->property("checked").toBool());
+    clickItem(menuEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(!session->onlineAutoFormatEnabled() && !action->checked);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && !menuEntry->property("checked").toBool());
+    screenshot("classic-online-autoformat-gui-off");
+    closeMenus();
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    const auto typeAscii = [&](const QByteArray &text) {
+      for (const char ch : text) {
+        const Qt::Key key =
+            (ch == ' ') ? Qt::Key_Space : Qt::Key(Qt::Key_A + (ch - 'a'));
+        QTest::keyClick(window, key);
+      }
+    };
+
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    typeAscii(" hello abotu ");
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("abotu "),
+                             10000);
+    QVERIFY(!session->surroundingText().contains("about "));
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    runOracle(ownedOff, QStringLiteral("off"), expectedP1,
+              baseP2 + QStringLiteral(" hello abotu "));
+
+    // 2. Open ownedOn (inherits OFF from profile), toggle ON via GUI menu click, type " hello abotu " -> "Hello about ", Save-As, then toggle OFF -> "abotu ".
+    session->open(QUrl::fromLocalFile(ownedOn), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(!session->onlineAutoFormatEnabled() && !action->checked);
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && !menuEntry->property("checked").toBool());
+    clickItem(menuEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(session->onlineAutoFormatEnabled() && action->checked);
+    QTRY_VERIFY(view->hasActiveFocus());
+    QVERIFY(!session->dirty());
+
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && menuEntry->property("checked").toBool());
+    screenshot("classic-online-autoformat-gui-only");
+    closeMenus();
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    typeAscii(" hello abotu ");
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("about "),
+                             10000);
+    QVERIFY(!session->surroundingText().contains("abotu "));
+    session->saveAs(QUrl::fromLocalFile(savedAsOn), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    runOracle(savedAsOn, QStringLiteral("on"), expectedP1,
+              baseP2 + QStringLiteral(" Hello about "));
+
+    // Toggle OFF via GUI menu click, type "abotu ", save, verify "both" in ODT, reopen, restore ON.
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && menuEntry->property("checked").toBool());
+    clickItem(menuEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(!session->onlineAutoFormatEnabled() && !action->checked);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    typeAscii("abotu ");
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("abotu "),
+                             10000);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    runOracle(savedAsOn, QStringLiteral("both"), expectedP1,
+              baseP2 + QStringLiteral(" Hello about abotu "));
+
+    session->open(QUrl::fromLocalFile(savedAsOn), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(!session->onlineAutoFormatEnabled());
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->surroundingText().contains("Hello about abotu "), 10000);
+
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isEnabled() && !menuEntry->property("checked").toBool());
+    clickItem(menuEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QTRY_VERIFY(session->onlineAutoFormatEnabled() && action->checked);
+    QTRY_VERIFY(view->hasActiveFocus());
+
+    // 3. Graphic selection disabled + Escape / .uno:GoToStartOfDoc recovery.
+    const auto png = work.path() + "/gui-online-autoformat-img.png";
+    QImage image(24, 24, QImage::Format_ARGB32);
+    image.fill(QColor(66, 133, 244));
+    QVERIFY(image.save(png, "PNG"));
+    const int beforeInsert = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > beforeInsert, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->graphicSelectionId().isEmpty(), 10000);
+    QTRY_VERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(!menuEntry->isEnabled());
+    closeMenus();
+
+    view->forceActiveFocus();
+    QTRY_VERIFY(view->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Escape);
+    session->command(".uno:GoToStartOfDoc");
+    QTRY_VERIFY_WITH_TIMEOUT(session->graphicSelectionId().isEmpty() &&
+                                 session->textContextValid() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->enabled,
+                             10000);
+    QVERIFY(session->onlineAutoFormatEnabled());
+
+    // 4. LoadReadonly disabled state + byte invariance.
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown(), 10000);
+    QVERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    openWhileTypingMenu(menuEntry);
+    QVERIFY(menuEntry->isVisible() && !menuEntry->isEnabled());
+    closeMenus();
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    metrics["classicOnlineAutoFormatGuiOnlyVerified"] = true;
+  }
   void cleanupTestCase() {
     QFile f(evidence + "/metrics.json");
     if (f.open(QIODevice::WriteOnly))
