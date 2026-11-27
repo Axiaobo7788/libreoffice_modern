@@ -89,7 +89,11 @@ var frame = {
   ".uno:WrapIdeal": "wrapideal",
   ".uno:WrapLeft": "wrapleft",
   ".uno:WrapRight": "wrapright",
-  ".uno:WrapThrough": "wrapthrough"
+  ".uno:WrapThrough": "wrapthrough",
+  ".uno:BringToFront": "bringtofront",
+  ".uno:ObjectForwardOne": "objectforwardone",
+  ".uno:ObjectBackOne": "objectbackone",
+  ".uno:SendToBack": "sendtoback"
 };
 var table = {
   ".uno:InsertRowsBefore": "insertrowsbefore",

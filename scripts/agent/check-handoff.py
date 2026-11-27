@@ -1203,7 +1203,7 @@ def check_assets(root, errors):
     for filename, expected in (('classic-icon-sources.json', 66),
                                ('classic-format-icon-sources.json', 54),
                                ('classic-changes-icon-sources.json', 32),
-                               ('classic-frame-icon-sources.json', 14),
+                               ('classic-frame-icon-sources.json', 22),
                                ('classic-table-icon-sources.json', 24),
                                ('classic-shell-icon-sources.json', 2)):
         icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']

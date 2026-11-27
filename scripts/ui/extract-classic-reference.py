@@ -29,7 +29,7 @@ NS={'oor':'http://openoffice.org/2001/registry','install':'http://openoffice.org
 # Existing Registry identities: native actions or an explicit local LOK API.
 # SaveAs opens the Qt filename/format picker; it never posts .uno:SaveAs. StyleApply
 # is deliberately excluded: the toolbar selector has no Heading-1 arguments.
-CONNECTED={'.uno:'+uno:cid for uno,cid in [('Bold','writer.bold'),('Italic','writer.italic'),('Underline','writer.underline'),('Strikeout','writer.strikeout'),('SuperScript','writer.superscript'),('SubScript','writer.subscript'),('ResetAttributes','writer.clearDirectFormatting'),('Undo','edit.undo'),('Redo','edit.redo'),('Save','file.save'),('SaveAs','file.saveAs'),('ExportDirectToPDF','file.exportPdf'),('InsertGraphic','writer.insertImage'),('WrapOff','writer.imageWrapNone'),('WrapOn','writer.imageWrapParallel'),('WrapIdeal','writer.imageWrapOptimal'),('WrapLeft','writer.imageWrapBefore'),('WrapRight','writer.imageWrapAfter'),('WrapThrough','writer.imageWrapThrough'),('InsertPagebreak','writer.pageBreak'),('InsertLinebreak','writer.lineBreak'),('InsertColumnBreak','writer.columnBreak'),('HyperlinkDialog','writer.insertHyperlink'),('InsertFootnote','writer.insertFootnote'),('InsertEndnote','writer.insertEndnote'),('InsertPlainTextContentControl','writer.insertPlainTextContentControl'),('InsertBookmark','writer.insertBookmark'),('InsertReferenceField','writer.insertReference'),('InsertAnnotation','writer.insertComment'),('InsertTable','writer.insertTable'),('InsertRowsBefore','writer.tableRowsBefore'),('InsertRowsAfter','writer.tableRowsAfter'),('InsertColumnsBefore','writer.tableColumnsBefore'),('InsertColumnsAfter','writer.tableColumnsAfter'),('DeleteRows','writer.tableDeleteRows'),('DeleteColumns','writer.tableDeleteColumns'),('DeleteTable','writer.tableDeleteTable'),('EntireCell','writer.tableSelectCell'),('EntireRow','writer.tableSelectRow'),('EntireColumn','writer.tableSelectColumn'),('SelectTable','writer.tableSelectTable'),('LeftPara','writer.alignLeft'),('CenterPara','writer.alignCenter'),('RightPara','writer.alignRight'),('JustifyPara','writer.alignJustify'),('DefaultBullet','writer.bullets'),('DefaultNumbering','writer.numbering'),('SpacePara1','writer.lineSpacing1'),('SpacePara15','writer.lineSpacing15'),('SpacePara2','writer.lineSpacing2'),('ParaspaceIncrease','writer.paragraphSpacingIncrease'),('ParaspaceDecrease','writer.paragraphSpacingDecrease'),('IncrementIndent','writer.indentIncrease'),('DecrementIndent','writer.indentDecrease'),('SelectAll','edit.selectAll'),('Copy','edit.copy'),('Cut','edit.cut'),('Paste','edit.paste')]}
+CONNECTED={'.uno:'+uno:cid for uno,cid in [('Bold','writer.bold'),('Italic','writer.italic'),('Underline','writer.underline'),('Strikeout','writer.strikeout'),('SuperScript','writer.superscript'),('SubScript','writer.subscript'),('ResetAttributes','writer.clearDirectFormatting'),('Undo','edit.undo'),('Redo','edit.redo'),('Save','file.save'),('SaveAs','file.saveAs'),('ExportDirectToPDF','file.exportPdf'),('InsertGraphic','writer.insertImage'),('WrapOff','writer.imageWrapNone'),('WrapOn','writer.imageWrapParallel'),('WrapIdeal','writer.imageWrapOptimal'),('WrapLeft','writer.imageWrapBefore'),('WrapRight','writer.imageWrapAfter'),('WrapThrough','writer.imageWrapThrough'),('BringToFront','writer.imageArrangeBringToFront'),('ObjectForwardOne','writer.imageArrangeForwardOne'),('ObjectBackOne','writer.imageArrangeBackOne'),('SendToBack','writer.imageArrangeSendToBack'),('InsertPagebreak','writer.pageBreak'),('InsertLinebreak','writer.lineBreak'),('InsertColumnBreak','writer.columnBreak'),('HyperlinkDialog','writer.insertHyperlink'),('InsertFootnote','writer.insertFootnote'),('InsertEndnote','writer.insertEndnote'),('InsertPlainTextContentControl','writer.insertPlainTextContentControl'),('InsertBookmark','writer.insertBookmark'),('InsertReferenceField','writer.insertReference'),('InsertAnnotation','writer.insertComment'),('InsertTable','writer.insertTable'),('InsertRowsBefore','writer.tableRowsBefore'),('InsertRowsAfter','writer.tableRowsAfter'),('InsertColumnsBefore','writer.tableColumnsBefore'),('InsertColumnsAfter','writer.tableColumnsAfter'),('DeleteRows','writer.tableDeleteRows'),('DeleteColumns','writer.tableDeleteColumns'),('DeleteTable','writer.tableDeleteTable'),('EntireCell','writer.tableSelectCell'),('EntireRow','writer.tableSelectRow'),('EntireColumn','writer.tableSelectColumn'),('SelectTable','writer.tableSelectTable'),('LeftPara','writer.alignLeft'),('CenterPara','writer.alignCenter'),('RightPara','writer.alignRight'),('JustifyPara','writer.alignJustify'),('DefaultBullet','writer.bullets'),('DefaultNumbering','writer.numbering'),('SpacePara1','writer.lineSpacing1'),('SpacePara15','writer.lineSpacing15'),('SpacePara2','writer.lineSpacing2'),('ParaspaceIncrease','writer.paragraphSpacingIncrease'),('ParaspaceDecrease','writer.paragraphSpacingDecrease'),('IncrementIndent','writer.indentIncrease'),('DecrementIndent','writer.indentDecrease'),('SelectAll','edit.selectAll'),('Copy','edit.copy'),('Cut','edit.cut'),('Paste','edit.paste')]}
 CONNECTED['.uno:DeleteComment']='writer.deleteComment'
 CONNECTED['.uno:Color']='writer.fontColor'
 CONNECTED['.uno:Grow']='writer.increaseFontSize'
@@ -135,6 +135,7 @@ IMPLEMENTATION_OVERRIDES = {
  ('frame', '', '.uno:AnchorMenu'): 'connected-action-submenu',
  ('imageContext', '', '.uno:AnchorMenu'): 'connected-action-submenu',
  ('imageContext', '', '.uno:WrapMenu'): 'connected-action-submenu',
+ ('imageContext', '', '.uno:ArrangeFrameMenu'): 'connected-action-submenu',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:SinglePagePerRow'): 'qt-writer-view-layout',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:MultiplePagesPerRow'): 'qt-writer-view-layout',
  ('menu', '/.uno:ViewMenu/.uno:PagesLayout', '.uno:BookView'): 'qt-writer-view-layout',
@@ -142,6 +143,7 @@ IMPLEMENTATION_OVERRIDES = {
  ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:ZoomOptimal'): 'viewport-optimal-text-width',
  ('menu', '/.uno:ViewMenu/.uno:ZoomMenu', '.uno:Zoom'): 'qt-zoom-view-layout-dialog',
  ('menu', '/.uno:FormatMenu', '.uno:AnchorMenu'): 'connected-action-submenu',
+ ('menu', '/.uno:FormatMenu', '.uno:ArrangeMenu'): 'connected-action-submenu',
  ('menu', '/.uno:ViewMenu', '.uno:Sidebar'): 'qt-sidebar-visibility-toggle',
  ('menu', '/.uno:ViewMenu', '.uno:FullScreen'): 'qt-window-fullscreen',
  ('menu', '/.uno:ViewMenu', '.uno:ViewSidebarStyles'): 'qt-styles-sidebar-deck',
@@ -266,6 +268,12 @@ def main():
  data={'version':'Classic Reference v0.1','tag':TAG,'sources':provenance}
  for region in ('menu','textContext','imageContext','standard','format','frame','table','changes','status'):
   data[region]=entries(roots[region],region)
+  if region == 'frame':
+   data['frameDockCommands'] = [
+    item['uno'] for item in data[region]
+    if item['visible'] and not item['separator']
+    and (item['uno'] == '.uno:AnchorMenu' or item['registryId'])
+   ]
   if region == 'table':
    # The dock takes its order from Writer's XML and exposes the verified
    # structure and dialog actions. Keep all other entries in the source inventory.

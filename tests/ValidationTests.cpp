@@ -3733,6 +3733,219 @@ private slots:
     QCOMPARE(bytes(readonly), readonlyBytes);
     metrics["classicOnlineAutoFormatGuiOnlyVerified"] = true;
   }
+  void classicImageArrangeGuiWorkflow() {
+    window->resize(1280, 820);
+    const auto fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto owned = work.path() + "/Gui image arrange source.odt";
+    const auto baseline = work.path() + "/Gui image arrange baseline.odt";
+    const auto savedAs = work.path() + "/Gui image arrange saveas.odt";
+    const auto undone = work.path() + "/Gui image arrange undo.odt";
+    const auto redone = work.path() + "/Gui image arrange redo.odt";
+    const auto reopened = work.path() + "/Gui image arrange reopened.odt";
+    const auto readonly = work.path() + "/Gui image arrange readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("image arrange.odt"), owned));
+    QVERIFY(
+        QFile::copy(fixtureDir.filePath("readonly image arrange.odt"), readonly));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+
+    auto restore = qScopeGuard([&] {
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QMetaObject::invokeMethod(cascade, "close");
+      session->close(true);
+      session->open(QUrl::fromLocalFile(document), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    });
+
+    auto *chrome = renderedItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(chrome && popup && cascade);
+
+    QSignalSpy arranged(session.get(),
+                        &lm::DocumentSession::imageArrangeFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == uno)
+          return true;
+      return false;
+    };
+    const auto clickTwips = [&](QPoint pt) {
+      const QPoint scenePt =
+          view->mapToScene(
+                  view->documentRectToItem(QRectF(pt, QSizeF(1, 1))).topLeft())
+              .toPoint();
+      QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, scenePt);
+    };
+    const auto selectImageA = [&] {
+      const auto prevGen = session->graphicSelectionGeneration();
+      clickTwips(QPoint(2200, 3100));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !session->graphicSelectionId().isEmpty() &&
+              session->graphicSelectionGeneration() != prevGen &&
+              session->imageArrangeAvailable(".uno:BringToFront"),
+          10000);
+    };
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_VERIFY(QGuiApplication::focusWindow() == window &&
+                view->hasActiveFocus());
+
+    // 1. Select ImageA -> save baseline -> Frame toolbar BringToFront -> Save As -> Undo -> Redo -> Reopen -> ODF oracle.
+    selectImageA();
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QQuickItem *frameToolbar = nullptr;
+    QTRY_VERIFY((frameToolbar = renderedItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    QQuickItem *bringBtn = nullptr;
+    QTRY_VERIFY(
+        (bringBtn =
+             renderedItem("tool-writer.imageArrangeBringToFront")) &&
+        bringBtn->isVisible() && bringBtn->isEnabled());
+    screenshot("classic-image-arrange-gui-toolbar");
+
+    auto arrFrom = arranged.size();
+    clickItem(bringBtn);
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrFrom + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool() && !arranged.last()[5].toBool());
+    QVERIFY(arranged.last()[6].toString().isEmpty());
+    QVERIFY(session->dirty());
+    screenshot("classic-image-arrange-gui-applied");
+
+    session->saveAs(QUrl::fromLocalFile(savedAs), "odt",
+                    session->documentEpoch());
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    int n = results.size();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    session->save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    n = results.size();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    session->save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    session->open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 5, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    QProcess oracle;
+    oracle.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_arrange.py"),
+         QStringLiteral("--two-images"), QStringLiteral("bring-to-front"),
+         baseline, savedAs, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                 oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // 2. imageContext > Arrange -> Send to Back; Format > Arrange -> Bring to Front.
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    selectImageA();
+    // Bring ImageA to front via Format > Arrange first.
+    clickItem(renderedItem("classic-menu-4"));
+    QTRY_VERIFY(popup->property("visible").toBool());
+    auto *formatList = renderedItem("classicMenuEntries");
+    QVERIFY(formatList);
+    const auto formatItems =
+        scriptVariant(chrome->property("currentItems")).toList();
+    int arrangeIdx = -1;
+    for (int i = 0; i < formatItems.size(); ++i) {
+      if (scriptVariant(formatItems[i]).toMap().value("uno").toString() ==
+          QStringLiteral(".uno:ArrangeMenu")) {
+        arrangeIdx = i;
+        break;
+      }
+    }
+    QVERIFY(arrangeIdx >= 0);
+    formatList->setProperty("currentIndex", arrangeIdx);
+    QVERIFY(QMetaObject::invokeMethod(formatList, "positionViewAtIndex",
+                                      Q_ARG(int, arrangeIdx), Q_ARG(int, 0)));
+    QQuickItem *arrangeMenu = nullptr;
+    QTRY_VERIFY((arrangeMenu =
+                     renderedItem("classic-menu-entry-.uno:ArrangeMenu")) &&
+                arrangeMenu->isVisible() && arrangeMenu->isEnabled());
+    clickItem(arrangeMenu);
+    QQuickItem *bringMenu = nullptr;
+    QTRY_VERIFY(
+        (bringMenu =
+             renderedItem("classic-menu-entry-writer.imageArrangeBringToFront")) &&
+        bringMenu->isVisible() && bringMenu->isEnabled());
+    arrFrom = arranged.size();
+    clickItem(bringMenu);
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrFrom + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+
+    // Right-click ImageA (now on top) -> imageContext > Arrange -> Send to Back.
+    const auto center =
+        view->mapToScene(
+                view->documentRectToItem(session->graphicSelectionBounds())
+                    .center())
+            .toPoint();
+    QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+    QTRY_VERIFY(popup->property("opened").toBool());
+    QQuickItem *ctxArrange = nullptr;
+    QTRY_VERIFY((ctxArrange =
+                     renderedItem("classic-menu-entry-.uno:ArrangeFrameMenu")) &&
+                ctxArrange->isVisible() && ctxArrange->isEnabled());
+    clickItem(ctxArrange);
+    QQuickItem *sendBackCtx = nullptr;
+    QTRY_VERIFY(
+        (sendBackCtx =
+             renderedItem("classic-menu-entry-writer.imageArrangeSendToBack")) &&
+        sendBackCtx->isVisible() && sendBackCtx->isEnabled());
+    screenshot("classic-image-arrange-gui-context");
+    arrFrom = arranged.size();
+    clickItem(sendBackCtx);
+    QTRY_COMPARE_WITH_TIMEOUT(arranged.size(), arrFrom + 1, 10000);
+    QVERIFY(arranged.last()[4].toBool());
+
+    // 3. LoadReadonly disabled & byte invariance.
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    clickTwips(QPoint(2200, 3100));
+    QTRY_VERIFY_WITH_TIMEOUT(!session->graphicSelectionId().isEmpty(), 10000);
+    for (const auto &id : {QStringLiteral("writer.imageArrangeBringToFront"),
+                           QStringLiteral("writer.imageArrangeForwardOne"),
+                           QStringLiteral("writer.imageArrangeBackOne"),
+                           QStringLiteral("writer.imageArrangeSendToBack")}) {
+      QVERIFY(!commands->get(id)->enabled);
+      auto *btn = renderedItem("tool-" + id);
+      QVERIFY(btn && !btn->isEnabled());
+    }
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    metrics["classicImageArrangeGuiOnlyVerified"] = true;
+  }
   void cleanupTestCase() {
     QFile f(evidence + "/metrics.json");
     if (f.open(QIODevice::WriteOnly))

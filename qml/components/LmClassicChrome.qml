@@ -398,10 +398,8 @@ Rectangle {
         && documentSession.ready && documentSession.graphicSelectionId.length > 0
         && documentSession.graphicSelectionGeneration > 0
     function frameToolbarEntries() {
-        // First two groups of the pinned Frame toolbox have verified actions.
-        const entries = Official.data.frame
-        const alignment = entries.findIndex(item => item.uno === ".uno:ObjectAlign")
-        return alignment > 0 ? entries.slice(0, alignment) : []
+        return Official.data.frame.filter(item =>
+            item.separator || Official.data.frameDockCommands.includes(item.uno))
     }
     implicitHeight: menubarHeight + toolbarBandHeight * (writerToolbarsAvailable
         ? (standardToolbarVisible ? 1 : 0) + ((formattingToolbarDisplayed || frameToolbarActive) ? 1 : 0)
@@ -468,7 +466,16 @@ Rectangle {
              toolbarResource: "private:resource/toolbar/changes"}
         ].filter(entry => entry.toolbarIdentity !== "table" || tableToolbarDock !== null)
     }
+    function translatedReferenceMenuLabel(entry) {
+        if (entry.uno === ".uno:ArrangeMenu" || entry.uno === ".uno:ArrangeFrameMenu")
+            return qsTranslate("LibreOfficeClassicMenus", "Arrange")
+        return entry.label
+    }
     function resolveEntry(entry) {
+        if (entry.uno === ".uno:ArrangeMenu" || entry.uno === ".uno:ArrangeFrameMenu")
+            return Object.assign({}, entry, {
+                label: qsTranslate("LibreOfficeClassicMenus", "Arrange")
+            })
         if (entry.uno === ".uno:OptionsTreeDialog")
             return Object.assign({}, entry, {
                 label: qsTranslate("LibreOfficeClassicMenus", "Options..."),
@@ -1295,12 +1302,15 @@ Rectangle {
         for (const source of entries) {
             const item = resolveEntry(source)
             const wrap = item.registryId.startsWith("writer.imageWrap")
+            const arrange = item.registryId.startsWith("writer.imageArrange")
             if (item.uno === ".uno:Cut" || item.uno === ".uno:Copy"
                     || item.uno === ".uno:AnchorMenu"
                     || item.uno === ".uno:ChangePicture"
                     || item.uno === ".uno:InsertCaptionDialog" || wrap || item.separator)
                 items.push(Object.assign({}, item, { contextLabel: source.label }))
-            else if (item.uno === ".uno:WrapMenu")
+            else if (arrange)
+                items.push(item)
+            else if (item.uno === ".uno:WrapMenu" || item.uno === ".uno:ArrangeFrameMenu")
                 items.push(Object.assign({}, item, { children: imageContextEntries(item.children) }))
             else
                 items.push(Object.assign({}, source, { registryId: "", children: undefined }))
@@ -1708,7 +1718,7 @@ Rectangle {
                 if (imageContext && !currentImageContext(imageContext, entry)) return
                 if (sidebarSpacingEpoch !== null && documentSession.documentEpoch !== sidebarSpacingEpoch)
                     return
-                if ((!id.startsWith("writer.changeCase") && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
+                if ((!id.startsWith("writer.changeCase") && !id.startsWith("writer.imageArrange") && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }
@@ -2558,7 +2568,7 @@ Rectangle {
                         ? (root.imageContext && uiLanguage.locale.length > 0
                            ? root.imageContextEntryLabel(modelData) : modelData.contextLabel)
                         : modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label)
+                        : command ? translatedCommandLabel : root.translatedReferenceMenuLabel(modelData))
                     checked: modelData.uno === ".uno:Sidebar" ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible" ? root.statusBarVisible
                         : modelData.uno === ".uno:Ruler" ? root.rulerVisible
@@ -2882,7 +2892,7 @@ Rectangle {
                         : command ? command.label : ""
                     readonly property string displayLabel: root.expandProductTokens(
                         modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label)
+                        : command ? translatedCommandLabel : root.translatedReferenceMenuLabel(modelData))
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"
@@ -3182,7 +3192,7 @@ Rectangle {
                         : command ? command.label : ""
                     readonly property string displayLabel: root.expandProductTokens(
                         modelData.referenceLabel === true ? modelData.label
-                        : command ? translatedCommandLabel : modelData.label)
+                        : command ? translatedCommandLabel : root.translatedReferenceMenuLabel(modelData))
                     checked: modelData.uno === ".uno:Sidebar"
                         ? root.sidebarVisible
                         : modelData.uno === ".uno:StatusBarVisible"

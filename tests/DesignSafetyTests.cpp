@@ -1006,7 +1006,9 @@ private slots:
     const auto picture = work.path() + "/Frame toolbar picture.png";
     QVERIFY(image.save(picture, "PNG"));
     QVERIFY(session->insertImage(QUrl::fromLocalFile(picture), session->documentEpoch()));
-    QTRY_VERIFY_WITH_TIMEOUT(session->imageWrapAvailable(".uno:WrapThrough"), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->imageWrapAvailable(".uno:WrapThrough")
+                                 && session->imageArrangeAvailable(".uno:SendToBack"),
+                             10000);
     QQuickItem *frame = nullptr;
     QTRY_VERIFY((frame = findItem("classicFrameToolbar")) && frame->isVisible());
     QCOMPARE(frame->height(), bandHeight);
@@ -1014,6 +1016,14 @@ private slots:
     auto *anchor = findItem("classic-reference-.uno:AnchorMenu", frame);
     QVERIFY(anchor && anchor->isVisible() && anchor->isEnabled());
     const auto targets = QStringList{"None", "Parallel", "Optimal", "Before", "After", "Through"};
+    const auto arrangeIds = QStringList{
+        "writer.imageArrangeBringToFront", "writer.imageArrangeForwardOne",
+        "writer.imageArrangeBackOne", "writer.imageArrangeSendToBack"};
+    const auto arrangeLabels = QStringList{
+        "Bring to Front", "Forward One", "Back One", "Send to Back"};
+    const auto arrangeZhLabels = QStringList{
+        QStringLiteral("置于顶层"), QStringLiteral("上移一层"),
+        QStringLiteral("下移一层"), QStringLiteral("置于底层")};
     // The Frame model is installed when the native selection arrives. Its
     // Row gets real positions on the next visual polish, after the delegates
     // already report visible. Require their rendered order before interaction.
@@ -1021,6 +1031,15 @@ private slots:
       qreal precedingX = anchor->mapToItem(frame, QPointF()).x();
       for (const auto &target : targets) {
         auto *button = findItem("tool-writer.imageWrap" + target, frame);
+        if (!button || !button->isVisible() || button->width() <= 0)
+          return false;
+        const auto x = button->mapToItem(frame, QPointF()).x();
+        if (x <= precedingX)
+          return false;
+        precedingX = x;
+      }
+      for (const auto &id : arrangeIds) {
+        auto *button = findItem("tool-" + id, frame);
         if (!button || !button->isVisible() || button->width() <= 0)
           return false;
         const auto x = button->mapToItem(frame, QPointF()).x();
@@ -1039,6 +1058,13 @@ private slots:
       QVERIFY(accessible);
       QCOMPARE(accessible->text(QAccessible::Name), target);
     }
+    for (int i = 0; i < arrangeIds.size(); ++i) {
+      auto *button = findItem("tool-" + arrangeIds[i], frame);
+      QVERIFY(button && button->isVisible() && button->isEnabled());
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QCOMPARE(accessible->text(QAccessible::Name), arrangeLabels[i]);
+    }
     auto *frameAccessible = QAccessible::queryAccessibleInterface(frame);
     auto *anchorAccessible = QAccessible::queryAccessibleInterface(anchor);
     auto *through = findItem("tool-writer.imageWrapThrough", frame);
@@ -1052,6 +1078,19 @@ private slots:
     QTRY_COMPARE(frameAccessible->text(QAccessible::Name), QStringLiteral("框架"));
     QTRY_COMPARE(anchorAccessible->text(QAccessible::Name), QStringLiteral("锚点菜单"));
     QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QStringLiteral("贯穿环绕"));
+    for (int i = 0; i < arrangeIds.size(); ++i) {
+      auto *button = findItem("tool-" + arrangeIds[i], frame);
+      QVERIFY(button);
+      auto *accessible = QAccessible::queryAccessibleInterface(button);
+      QVERIFY(accessible);
+      QTRY_COMPARE(accessible->text(QAccessible::Name), arrangeZhLabels[i]);
+    }
+    window->resize(800, 760);
+    QTRY_VERIFY(frame->parentItem() && !frame->parentItem()->property("overflowed").toBool());
+    auto *sendToBack = findItem("tool-writer.imageArrangeSendToBack", frame);
+    QVERIFY(sendToBack);
+    QTRY_VERIFY(sendToBack->mapToItem(frame, QPointF(sendToBack->width(), 0)).x() <= frame->width());
+    window->resize(1280, 864);
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QString("Through"));
     anchor->forceActiveFocus();
@@ -1088,10 +1127,18 @@ private slots:
     auto *replaceAccessible = QAccessible::queryAccessibleInterface(replace);
     QVERIFY(replaceAccessible);
     QCOMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QQuickItem *arrangeMenu = nullptr;
+    QTRY_VERIFY((arrangeMenu = findItem("classic-menu-entry-.uno:ArrangeFrameMenu"))
+                && arrangeMenu->isVisible() && arrangeMenu->isEnabled());
+    auto *arrangeAccessible = QAccessible::queryAccessibleInterface(arrangeMenu);
+    QVERIFY(arrangeAccessible);
+    QCOMPARE(arrangeAccessible->text(QAccessible::Name), QString("Arrange"));
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QStringLiteral("替换..."));
+    QTRY_COMPARE(arrangeAccessible->text(QAccessible::Name), QStringLiteral("排序"));
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QTRY_COMPARE(arrangeAccessible->text(QAccessible::Name), QString("Arrange"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());
     QCOMPARE(session->graphicSelectionId(), selection);

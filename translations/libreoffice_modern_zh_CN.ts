@@ -846,14 +846,14 @@
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1286"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1293"/>
         <location filename="../commands/CommandRegistry.cpp" line="185"/>
         <source>Copy</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation>复制</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1284"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1291"/>
         <location filename="../commands/CommandRegistry.cpp" line="186"/>
         <source>Cut</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
@@ -1098,13 +1098,13 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeClassicImageContext</name>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1288"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1295"/>
         <source>Replace...</source>
         <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ChangePicture ContextLabel, matching zh-CN UI.po. Menu mnemonic applies to native VCL.</translatorcomment>
         <translation>替换...</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1290"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1297"/>
         <source>Insert Caption...</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:InsertCaptionDialog PopupLabel, matching zh-CN UI.po.</translatorcomment>
         <translation>插入题注...</translation>
@@ -1113,7 +1113,7 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LibreOfficeClassicMenus</name>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="474"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="481"/>
         <source>Options...</source>
         <translation>选项...</translation>
     </message>
@@ -1150,8 +1150,8 @@ Context commands change; the Inspector stays collapsed.</source>
     </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="170"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="461"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2087"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="459"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2097"/>
         <source>Table</source>
         <translation>表格</translation>
     </message>
@@ -1174,6 +1174,13 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../qml/components/LmClassicChrome.qml" line="174"/>
         <source>Help</source>
         <translation>帮助</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicChrome.qml" line="471"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="477"/>
+        <source>Arrange</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ArrangeMenu / .uno:ArrangeFrameMenu Label, matching zh-CN registry_zh-CN.xcd.</translatorcomment>
+        <translation>排序</translation>
     </message>
     <message>
         <location filename="../qml/components/LmStatusBar.qml" line="149"/>
@@ -1201,7 +1208,7 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>选择模式</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="449"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="447"/>
         <source>Find</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu findbar UIName, matching zh-CN UI.po (UDnFL).</translatorcomment>
         <translation>查找</translation>
@@ -1924,148 +1931,148 @@ Context commands change; the Inspector stays collapsed.</source>
 <context>
     <name>LmClassicChrome</name>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1317"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1327"/>
         <source>Image context menu</source>
         <translation>图像上下文菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2088"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2098"/>
         <source>Frame</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterWindowState.xcu frameobjectbar UIName, matching zh-CN UI.po.</translatorcomment>
         <translation>框架</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2174"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2184"/>
         <source>Anchor Menu</source>
         <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu AnchorMenu Label, matching zh-CN UI.po.</translatorcomment>
         <translation>锚点菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1322"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1332"/>
         <source>Text context menu</source>
         <translation>文本上下文菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1853"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1863"/>
         <source>Insert %1 × %2 table</source>
         <translation>插入 %1 × %2 表格</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1856"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1933"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1866"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1943"/>
         <source>Choose table size</source>
         <translation>选择表格大小</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1857"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1867"/>
         <source>10 columns by 15 rows; use arrow keys and Enter</source>
         <translation>10 列 15 行；使用方向键和回车键</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1930"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1940"/>
         <source>%1 × %2 table</source>
         <translation>%1 × %2 表格</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1944"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1954"/>
         <source>More Options...</source>
         <translation>更多选项...</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1947"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1957"/>
         <source>More table options</source>
         <translation>更多表格选项</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1948"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1958"/>
         <source>Open the full Insert Table dialog</source>
         <translation>打开完整的“插入表格”对话框</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1959"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1969"/>
         <source>Menus</source>
         <translation>菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="1964"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="1974"/>
         <source>Writer menus</source>
         <translation>Writer 菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2231"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2241"/>
         <source>Embed a PNG or JPEG at the current text cursor</source>
         <translation>在当前光标位置嵌入 PNG 或 JPEG</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2231"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2241"/>
         <source>Replace the currently selected image with an embedded PNG or JPEG</source>
         <translation>用嵌入的 PNG 或 JPEG 替换当前选中的图像</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2231"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2241"/>
         <source>Basic table at a text cursor; up to 32 rows/columns and 256 cells</source>
         <translation>在文本光标处插入基本表格；最多 32 行/列和 256 格</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2231"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2241"/>
         <source>List levels only; paragraph indent is not implemented</source>
         <translation>仅支持列表层级；段落缩进尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2235"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2645"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2988"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="3279"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2245"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2655"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2998"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="3289"/>
         <source>%1 — not implemented</source>
         <translation>%1 — 尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2238"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2248"/>
         <source>%1 · list levels only; paragraph indent not implemented</source>
         <translation>%1 · 仅列表层级；段落缩进尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2240"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2250"/>
         <source>%1 · reference slot; not implemented</source>
         <translation>%1 · 参考位置；尚未实现</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2277"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2287"/>
         <source>%1 options</source>
         <translation>%1 选项</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2278"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2288"/>
         <source>Show the official toolbar options for %1</source>
         <translation>显示 %1 的官方工具栏选项</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2306"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2309"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2320"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2316"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2319"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2330"/>
         <source>More commands</source>
         <translation>更多命令</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2307"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2317"/>
         <source>Show commands clipped by the toolbar width</source>
         <translation>显示因工具栏宽度不足而收起的命令</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2501"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2797"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="3093"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2511"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2807"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="3103"/>
         <source>Back</source>
         <translation>返回</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2503"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2513"/>
         <source>Close menu</source>
         <translation>关闭菜单</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="2818"/>
-        <location filename="../qml/components/LmClassicChrome.qml" line="3115"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="2828"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="3125"/>
         <source>Close submenu</source>
         <translation>关闭子菜单</translation>
     </message>
@@ -3137,7 +3144,7 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>段落下方间距</translation>
     </message>
     <message>
-        <location filename="../qml/components/LmClassicChrome.qml" line="846"/>
+        <location filename="../qml/components/LmClassicChrome.qml" line="853"/>
         <location filename="../qml/components/LmClassicSidebar.qml" line="396"/>
         <location filename="../qml/components/LmParagraphIndentDialog.qml" line="407"/>
         <source>Line Spacing</source>

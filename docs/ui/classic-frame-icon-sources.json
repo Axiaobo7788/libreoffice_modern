@@ -89,6 +89,46 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_wrapthrough.svg"
     },
     {
+      "uno": ".uno:BringToFront",
+      "mode": "light",
+      "requested": "cmd/sc_bringtofront.svg",
+      "resolved": "cmd/sc_bringtofront.svg",
+      "aliases": [],
+      "sha256": "8d6e1b7344b8f87645231abdefacc293288fb619814273617b59d246f91c113a",
+      "asset": "qml/assets/classic/colibre/light/bringtofront.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_bringtofront.svg"
+    },
+    {
+      "uno": ".uno:ObjectForwardOne",
+      "mode": "light",
+      "requested": "cmd/sc_objectforwardone.svg",
+      "resolved": "cmd/sc_objectforwardone.svg",
+      "aliases": [],
+      "sha256": "7ca46b71207c38965e61c89078d8f55020f92636fba22faa881c621356b4209b",
+      "asset": "qml/assets/classic/colibre/light/objectforwardone.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_objectforwardone.svg"
+    },
+    {
+      "uno": ".uno:ObjectBackOne",
+      "mode": "light",
+      "requested": "cmd/sc_objectbackone.svg",
+      "resolved": "cmd/sc_objectbackone.svg",
+      "aliases": [],
+      "sha256": "4defaca8754be664b1c2a606927211bf6673345f24e165880d6f48b45a6a14a1",
+      "asset": "qml/assets/classic/colibre/light/objectbackone.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_objectbackone.svg"
+    },
+    {
+      "uno": ".uno:SendToBack",
+      "mode": "light",
+      "requested": "cmd/sc_sendtoback.svg",
+      "resolved": "cmd/sc_sendtoback.svg",
+      "aliases": [],
+      "sha256": "2922b941d99d75ce19daa2b67ff6e13d1c0e11ff4adb02fa69651f98480dc61a",
+      "asset": "qml/assets/classic/colibre/light/sendtoback.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_sendtoback.svg"
+    },
+    {
       "uno": ".uno:AnchorMenu",
       "mode": "dark",
       "requested": "cmd/sc_anchormenu.svg",
@@ -159,6 +199,46 @@
       "sha256": "3958d82bce1b70954d02b98c1bdb9e84568386ea8bf58ae5eb1bdb69d95c8ba7",
       "asset": "qml/assets/classic/colibre/dark/wrapthrough.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_wrapthrough.svg"
+    },
+    {
+      "uno": ".uno:BringToFront",
+      "mode": "dark",
+      "requested": "cmd/sc_bringtofront.svg",
+      "resolved": "cmd/sc_bringtofront.svg",
+      "aliases": [],
+      "sha256": "8976f9f996d4dc32dd1bda98421e428e258dd96b5b8e3dd8d185599d464b1d17",
+      "asset": "qml/assets/classic/colibre/dark/bringtofront.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_bringtofront.svg"
+    },
+    {
+      "uno": ".uno:ObjectForwardOne",
+      "mode": "dark",
+      "requested": "cmd/sc_objectforwardone.svg",
+      "resolved": "cmd/sc_objectforwardone.svg",
+      "aliases": [],
+      "sha256": "730287605cc3615136a41becb5f1d6bd318a223e1982278e7f79782dcb1cfa00",
+      "asset": "qml/assets/classic/colibre/dark/objectforwardone.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_objectforwardone.svg"
+    },
+    {
+      "uno": ".uno:ObjectBackOne",
+      "mode": "dark",
+      "requested": "cmd/sc_objectbackone.svg",
+      "resolved": "cmd/sc_objectbackone.svg",
+      "aliases": [],
+      "sha256": "a2742bfc121287a9ae3615ce5395965afbe0c2ddc4b848d5db5a0231c3a2cca7",
+      "asset": "qml/assets/classic/colibre/dark/objectbackone.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_objectbackone.svg"
+    },
+    {
+      "uno": ".uno:SendToBack",
+      "mode": "dark",
+      "requested": "cmd/sc_sendtoback.svg",
+      "resolved": "cmd/sc_sendtoback.svg",
+      "aliases": [],
+      "sha256": "e47eb9773d575228fb0cacfc78d52fabbc92f032e807d068f8ab3c7a9b94eb54",
+      "asset": "qml/assets/classic/colibre/dark/sendtoback.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_sendtoback.svg"
     }
   ]
 }
