@@ -44,6 +44,15 @@ def git(root, *args):
     return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
 
 
+def is_agent_workspace_path(path):
+    return path == '.agents' or path.startswith('.agents/')
+
+
+def markdown_documents(root):
+    names = git(root, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
+    return sorted({name for name in names if not is_agent_workspace_path(name)})
+
+
 def without_fences(text):
     return re.sub(r'^```[^\n]*\n.*?^```\s*$', '', text, flags=re.M | re.S)
 
@@ -1399,8 +1408,8 @@ def main():
     state = (ROOT / 'docs/agent/STATE.md').read_text()
     current_state = check_current_state(ROOT, state, errors)
     if args.static_only:
-        names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
-        links = check_links(ROOT, sorted(set(names)), errors)
+        names = markdown_documents(ROOT)
+        links = check_links(ROOT, names, errors)
         counts = check_assets(ROOT, errors)
         for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
             if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():
@@ -1428,13 +1437,14 @@ def main():
     if comparison_source == source:
         comparison_source = validation_registration_base(ROOT, source, evidence, errors)
     changes = git(ROOT, 'diff', '--name-only', comparison_source).splitlines()
-    changes += git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
+    changes += [path for path in git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
+                if not is_agent_workspace_path(path)]
     # Static CI has its own hosted validation; it does not change app/runtime sources.
     application_changes = application_paths(changes)
     if application_changes:
         errors.append('Application differs from last verified source; update evidence/state: ' + ', '.join(application_changes))
-    names = git(ROOT, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md').splitlines()
-    links = check_links(ROOT, sorted(set(names)), errors)
+    names = markdown_documents(ROOT)
+    links = check_links(ROOT, names, errors)
     asset_counts = check_assets(ROOT, errors)
     for relative in ('AGENTS.md', 'docs/agent/STATE.md', 'docs/ui/classic-parity.md'):
         if 'ACCEPT WITH CONDITIONS' not in (ROOT / relative).read_text():

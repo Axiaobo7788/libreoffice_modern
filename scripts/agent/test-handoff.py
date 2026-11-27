@@ -1104,6 +1104,48 @@ class ApplicationIdentityTests(unittest.TestCase):
                 root, source, {'validationMaintenanceHead': unsafe}, errors), source)
             self.assertRegex(errors[0], 'outside tests and CMake watchdogs')
 
+    def test_markdown_documents_and_untracked_filter_exclude_agents_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(['git', 'init', '-q'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'Recovery fixture'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'fixture@example.invalid'], cwd=root, check=True)
+            (root / 'docs').mkdir()
+            (root / 'docs/target.md').write_text('# Target\n')
+            (root / 'docs/valid.md').write_text('[target](target.md)\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-qm', 'docs'], cwd=root, check=True)
+
+            agents_dir = root / '.agents/teamwork/agent'
+            agents_dir.mkdir(parents=True)
+            (agents_dir / 'handoff.md').write_text(
+                '    ```cpp\n    auto cb = [&](const QString &error) {};\n    ```\n'
+                '[x](missing.md)\n')
+            (agents_dir / 'proposed.patch').write_text('diff\n')
+
+            docs = audit.markdown_documents(root)
+            self.assertEqual(docs, ['docs/target.md', 'docs/valid.md'])
+            errors = []
+            checked = audit.check_links(root, docs, errors)
+            self.assertEqual(checked, 1)
+            self.assertEqual(errors, [])
+
+            (root / 'engine').mkdir()
+            (root / 'engine/new.cpp').write_text('// new\n')
+            untracked = [
+                path for path in audit.git(root, 'ls-files', '--others', '--exclude-standard').splitlines()
+                if not audit.is_agent_workspace_path(path)
+            ]
+            self.assertEqual(audit.application_paths(untracked), ['engine/new.cpp'])
+
+            (root / 'docs/new-draft.md').write_text('[missing](nope.md)\n')
+            docs_with_draft = audit.markdown_documents(root)
+            self.assertIn('docs/new-draft.md', docs_with_draft)
+            draft_errors = []
+            audit.check_links(root, docs_with_draft, draft_errors)
+            self.assertEqual(len(draft_errors), 1)
+            self.assertIn('docs/new-draft.md', draft_errors[0])
+
 
 class SnapshotTests(unittest.TestCase):
     def setUp(self):
