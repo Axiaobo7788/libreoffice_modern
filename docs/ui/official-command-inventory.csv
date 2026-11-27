@@ -583,7 +583,7 @@ menu,/.uno:ToolsMenu,6,menuitem,.uno:AccessibilityCheckOnline,Automatic Accessib
 menu,/.uno:ToolsMenu,7,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:ToolsMenu,8,menuitem,.uno:Translate,Translate...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:Translate""}"
 menu,/.uno:ToolsMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:ToolsMenu/.uno:AutoFormatMenu,0,menuitem,.uno:OnlineAutoFormat,While Typing,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OnlineAutoFormat""}"
+menu,/.uno:ToolsMenu/.uno:AutoFormatMenu,0,menuitem,.uno:OnlineAutoFormat,While Typing,True,writer.onlineAutoFormat,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:OnlineAutoFormat""}"
 menu,/.uno:ToolsMenu/.uno:AutoFormatMenu,1,menuitem,.uno:AutoFormatApply,Apply,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AutoFormatApply""}"
 menu,/.uno:ToolsMenu/.uno:AutoFormatMenu,2,menuitem,.uno:AutoFormatRedlineApply,Apply and Edit Changes,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:AutoFormatRedlineApply""}"
 menu,/.uno:ToolsMenu/.uno:AutoFormatMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}

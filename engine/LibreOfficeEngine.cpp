@@ -2062,6 +2062,17 @@ void LibreOfficeEngine::setSpellOnline(bool enabled, quint64 epoch,
   send(Message::SetSpellOnline,
        {{"enabled", enabled}, {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::setOnlineAutoFormat(bool enabled, quint64 epoch,
+                                            quint64 ticket) {
+  if (epoch != m_epoch || !ticket) {
+    emit onlineAutoFormatResult(
+        epoch, ticket, enabled,
+        "The document changed before automatic formatting while typing was applied");
+    return;
+  }
+  send(Message::SetOnlineAutoFormat,
+       {{"enabled", enabled}, {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::setFormatPaintbrush(bool active, bool persistent,
                                              quint64 epoch, quint64 ticket) {
   if (epoch != m_epoch) {
@@ -3154,6 +3165,11 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit spellOnlineResult(epoch, p.value("ticket").toULongLong(),
                            p.value("enabled").toBool(),
                            p.value("error").toString());
+    break;
+  case Message::OnlineAutoFormatResult:
+    emit onlineAutoFormatResult(epoch, p.value("ticket").toULongLong(),
+                                p.value("enabled").toBool(),
+                                p.value("error").toString());
     break;
   case Message::FormatPaintbrushStateResult:
     emit formatPaintbrushStateResult(

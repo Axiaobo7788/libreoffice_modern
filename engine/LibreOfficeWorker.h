@@ -40,6 +40,7 @@ class WordCountWorkerState;
 class IndexEntryWorkerState;
 class ViewLayoutWorkerState;
 class SelectionModeWorkerState;
+class OnlineAutoFormatWorkerState;
 class RedlineDecisionWorkerState;
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
@@ -167,6 +168,7 @@ public:
   void setViewLayout(const QString &mode, quint64 epoch, quint64 ticket);
   void setSelectionMode(int mode, quint64 epoch, quint64 ticket);
   void setSpellOnline(bool enabled, quint64 epoch, quint64 ticket);
+  void setOnlineAutoFormat(bool enabled, quint64 epoch, quint64 ticket);
   void setFormatPaintbrush(bool active, bool persistent, quint64 epoch,
                            quint64 ticket);
   void insertTable(int rows, int columns, const QString &expectedText, int cursor,
@@ -562,6 +564,8 @@ signals:
                            QString error);
   void spellOnlineResult(quint64 epoch, quint64 ticket, bool enabled,
                          QString error);
+  void onlineAutoFormatResult(quint64 epoch, quint64 ticket, bool enabled,
+                              QString error);
   void formatPaintbrushStateResult(quint64 epoch, quint64 ticket, bool active,
                                    QString error);
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
@@ -646,6 +650,8 @@ private:
   void finishViewLayout(const QString &error = {});
   SelectionModeWorkerState *m_selectionModeState = nullptr;
   void finishSelectionMode(const QString &error = {});
+  OnlineAutoFormatWorkerState *m_onlineAutoFormatState = nullptr;
+  void finishOnlineAutoFormat(const QString &failure = {});
   void finishSectionInsertion();
   void finishSectionRename(const QString &error = {});
   void cancelSectionRenameDialog();

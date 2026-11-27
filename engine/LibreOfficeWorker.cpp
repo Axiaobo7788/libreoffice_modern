@@ -10,6 +10,7 @@
 #include "writer/bookmarks/BookmarkWorkerState.h"
 #include "writer/view/ViewLayoutState.h"
 #include "writer/view/SelectionModeState.h"
+#include "writer/view/OnlineAutoFormatState.h"
 #include "writer/sections/SectionWorkerState.h"
 #include "writer/links/HyperlinkWorkerState.h"
 #include "writer/references/ReferenceWorkerState.h"
@@ -603,6 +604,7 @@ LibreOfficeWorker::LibreOfficeWorker(
   m_bookmarkState = new BookmarkWorkerState(this);
   m_viewLayoutState = new ViewLayoutWorkerState(this);
   m_selectionModeState = new SelectionModeWorkerState(this);
+  m_onlineAutoFormatState = new OnlineAutoFormatWorkerState(this);
   m_sectionState = new SectionWorkerState(this);
   m_hyperlinkState = std::make_unique<HyperlinkWorkerState>();
   m_referenceState = std::make_unique<ReferenceWorkerState>();
@@ -649,6 +651,10 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_selectionModeState->deadline, &QTimer::timeout, this, [this] {
     finishSelectionMode(
         "Selection mode update timed out; reopen before retrying");
+  });
+  connect(m_onlineAutoFormatState->deadline, &QTimer::timeout, this, [this] {
+    finishOnlineAutoFormat(
+        "Automatic formatting while typing timed out; reopen before retrying");
   });
   m_pageDeadline = new QTimer(this);
   m_pageDeadline->setSingleShot(true);
@@ -3774,6 +3780,35 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         }
       }
     }
+    if (c->engine->m_onlineAutoFormatState->ticket &&
+        command == QStringLiteral(".uno:OnlineAutoFormat")) {
+      const auto success = result.value("success");
+      const auto modified = result.value("wasModified");
+      if (!success.isBool() || !modified.isBool()) {
+        c->engine->finishOnlineAutoFormat(
+            "LibreOffice returned a malformed automatic formatting receipt");
+      } else {
+        // Core 25.8 reports success=false for this option-toggle dispatch
+        // even when SvxAutoCorrCfg::IsAutoFormatByInput() updates. Receipt
+        // shape, wasModified=false, native STATE_CHANGED and unchanged history
+        // form the bounded confirmation.
+        c->engine->m_onlineAutoFormatState->receiptObserved = true;
+        c->engine->m_onlineAutoFormatState->receiptSucceeded = success.toBool();
+        c->engine->m_onlineAutoFormatState->receiptModified = modified.toBool();
+        if (c->engine->m_onlineAutoFormatState->targetObserved) {
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               ticket = c->engine->m_onlineAutoFormatState->ticket] {
+                worker->enqueue([worker, epoch, ticket] {
+                  if (worker->m_epoch == epoch &&
+                      worker->m_onlineAutoFormatState->ticket == ticket)
+                    worker->finishOnlineAutoFormat();
+                });
+              });
+        }
+      }
+    }
     // Core can publish the COMMENT notification before an Undo/Redo has made
     // its final getPostIts() snapshot observable. The command receipt is the
     // authoritative trailing boundary; retain a second refresh when an early
@@ -3966,6 +4001,31 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   worker->finishSpellOnline();
               });
             });
+    }
+    if (split > 0 && uno == ".uno:OnlineAutoFormat") {
+      const auto value = bytes.mid(split + 1);
+      if (value == "true" || value == "false") {
+        c->engine->m_onlineAutoFormatState->observe(value == "true");
+        if (c->engine->m_onlineAutoFormatState->ticket &&
+            c->engine->m_onlineAutoFormatState->targetObserved &&
+            c->engine->m_onlineAutoFormatState->receiptObserved) {
+          QMetaObject::invokeMethod(
+              c->engine,
+              [worker = c->engine, epoch = c->epoch,
+               ticket = c->engine->m_onlineAutoFormatState->ticket] {
+                worker->enqueue([worker, epoch, ticket] {
+                  if (worker->m_epoch == epoch &&
+                      worker->m_onlineAutoFormatState->ticket == ticket)
+                    worker->finishOnlineAutoFormat();
+                });
+              });
+        }
+      } else {
+        c->engine->m_onlineAutoFormatState->clearKnown();
+        if (c->engine->m_onlineAutoFormatState->ticket)
+          c->engine->finishOnlineAutoFormat(
+              "LibreOffice returned a malformed automatic formatting state");
+      }
     }
     if (split > 0 && uno == ".uno:FormatPaintbrush") {
       const auto value = bytes.mid(split + 1);
@@ -4851,6 +4911,7 @@ void LibreOfficeWorker::close() {
   m_formattingMarksUndoBefore = m_formattingMarksRedoBefore = -1;
   m_viewLayoutState->reset();
   m_selectionModeState->resetAll();
+  m_onlineAutoFormatState->resetAll();
   m_tableSplitState->reset();
   m_spellOnlineDeadline->stop();
   m_spellOnlineTicket = 0;
@@ -5050,6 +5111,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (uno == ".uno:SpellOnline") {
     emit editUnchanged(m_epoch, intent,
                        "Automatic spellcheck requires the typed state API");
+    return;
+  }
+  if (uno == ".uno:OnlineAutoFormat") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Automatic formatting while typing requires the typed state API");
     return;
   }
   if (uno == ".uno:ThesaurusDialog" ||
@@ -5632,7 +5699,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_commentDeletionIntent || m_redlineDecisionState->pending() ||
       m_trackedChangesVisibilityTicket || m_formattingMarksTicket ||
       m_viewLayoutState->ticket || m_selectionModeState->ticket ||
-      m_spellOnlineTicket ||
+      m_onlineAutoFormatState->ticket || m_spellOnlineTicket ||
       m_formatPaintbrushTicket || m_formatPaintbrushIntent ||
       m_textToTableIntent || m_sortIntent ||
       (m_wordCount->ticket &&
@@ -8761,6 +8828,65 @@ void LibreOfficeWorker::finishSpellOnline(const QString &failure) {
   m_spellOnlineTarget = false;
   m_spellOnlineUndoBefore = m_spellOnlineRedoBefore = -1;
   emit spellOnlineResult(epoch, ticket, target, error);
+}
+void LibreOfficeWorker::setOnlineAutoFormat(bool enabled, quint64 epoch,
+                                            quint64 ticket) {
+  const auto reject = [&](const QString &error) {
+    emit onlineAutoFormatResult(epoch, ticket, enabled, error);
+  };
+  auto *document = m_document.get();
+  const int selectionType =
+      document && LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType)
+          ? document->pClass->getSelectionType(document)
+          : LOK_SELTYPE_COMPLEX;
+  if (!document || epoch != m_epoch || !ticket ||
+      m_documentReadOnly || !m_imageViewWritableKnown ||
+      !m_imageViewWritable || !m_textContextKnown ||
+      m_nonTextContext || m_graphicSelectionActive ||
+      (selectionType != LOK_SELTYPE_NONE &&
+       selectionType != LOK_SELTYPE_TEXT) ||
+      !m_onlineAutoFormatState->known ||
+      m_onlineAutoFormatState->ticket ||
+      bookmarkNavigationConflictPending()) {
+    reject("Automatic formatting while typing requires an editable Writer text view");
+    return;
+  }
+  if (enabled == m_onlineAutoFormatState->enabled) {
+    emit onlineAutoFormatResult(epoch, ticket, enabled, {});
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  const auto arguments = onlineAutoFormatArguments(enabled);
+  if (undoBefore < 0 || redoBefore < 0 || arguments.isEmpty()) {
+    reject("Automatic formatting while typing requires observable document history");
+    return;
+  }
+  m_onlineAutoFormatState->begin(ticket, enabled, undoBefore, redoBefore);
+  m_onlineAutoFormatState->deadline->start(10000);
+  document->pClass->postUnoCommand(document, ".uno:OnlineAutoFormat",
+                                   arguments.constData(), true);
+}
+void LibreOfficeWorker::finishOnlineAutoFormat(const QString &failure) {
+  if (!m_onlineAutoFormatState->ticket)
+    return;
+  const auto epoch = m_epoch;
+  const auto ticket = m_onlineAutoFormatState->ticket;
+  const bool target = m_onlineAutoFormatState->target;
+  QString error = failure;
+  if (error.isEmpty() &&
+      (!m_document || !m_onlineAutoFormatState->known ||
+       m_onlineAutoFormatState->enabled != target ||
+       !m_onlineAutoFormatState->targetObserved ||
+       !m_onlineAutoFormatState->receiptObserved ||
+       m_onlineAutoFormatState->receiptModified ||
+       historyCount(false) != m_onlineAutoFormatState->undoBefore ||
+       historyCount(true) != m_onlineAutoFormatState->redoBefore)) {
+    error =
+        "Automatic formatting while typing changed history or lost its native confirmation";
+  }
+  m_onlineAutoFormatState->clearTransaction();
+  emit onlineAutoFormatResult(epoch, ticket, target, error);
 }
 void LibreOfficeWorker::setFormatPaintbrush(bool active, bool persistent,
                                              quint64 epoch, quint64 ticket) {

@@ -486,6 +486,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_bookmarkState = new BookmarkSessionState(this);
   m_viewLayoutState = new ViewLayoutSessionState(this);
   m_selectionModeState = new SelectionModeSessionState(this);
+  m_onlineAutoFormatState = new OnlineAutoFormatSessionState(this);
   m_redlineDecisionState = new RedlineDecisionSessionState(this);
   connect(m_redlineDecisionState->deadline, &QTimer::timeout, this, [this] {
     if (!m_redlineDecisionState->pending())
@@ -1614,6 +1615,19 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit spellcheckFinished(epoch, ticket, target, m_spellcheckError);
   });
+  connect(m_onlineAutoFormatState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_onlineAutoFormatState->ticket)
+      return;
+    const auto epoch = m_epoch;
+    const auto ticket = m_onlineAutoFormatState->ticket;
+    const bool target = m_onlineAutoFormatState->target;
+    const auto problem = tr(
+        "Automatic formatting while typing timed out; reopen before retrying");
+    m_onlineAutoFormatState->finish(false, problem, true);
+    m_error = problem;
+    emit changed();
+    emit onlineAutoFormatFinished(epoch, ticket, target, problem);
+  });
   m_formatPaintbrushDeadline = new QTimer(this);
   m_formatPaintbrushDeadline->setSingleShot(true);
   connect(m_formatPaintbrushDeadline, &QTimer::timeout, this, [this] {
@@ -1716,6 +1730,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto selectionModeTicket = m_selectionModeState->ticket;
             const int selectionModeTarget = m_selectionModeState->target;
             m_selectionModeState->failDisconnected(error);
+            const auto onlineAutoFormatTicket = m_onlineAutoFormatState->ticket;
+            const bool onlineAutoFormatTarget = m_onlineAutoFormatState->target;
+            m_onlineAutoFormatState->failDisconnected(error);
             const auto pageTicket = m_pageTicket; const auto page = m_requestedPage;
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
@@ -2405,6 +2422,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (spellcheckTicket)
               emit spellcheckFinished(epoch, spellcheckTicket,
                                       spellcheckTarget, error);
+            if (onlineAutoFormatTicket)
+              emit onlineAutoFormatFinished(epoch, onlineAutoFormatTicket,
+                                            onlineAutoFormatTarget, error);
             if (formatPaintbrushTicket)
               emit formatPaintbrushStateFinished(
                   epoch, formatPaintbrushTicket, formatPaintbrushTarget,
@@ -5776,6 +5796,52 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit spellcheckFinished(epoch, ticket, enabled, problem);
           });
+  connect(m_engine, &LibreOfficeEngine::onlineAutoFormatResult, this,
+          [this](quint64 epoch, quint64 ticket, bool enabled,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                !m_onlineAutoFormatState->matches(ticket, enabled))
+              return;
+            const auto localize = [](const QString &message) {
+              if (message == QStringLiteral(
+                      "The document changed before automatic formatting while typing was applied"))
+                return tr("The document changed before automatic formatting while typing was applied");
+              if (message == QStringLiteral(
+                      "Automatic formatting while typing requires an editable Writer text view"))
+                return tr("Automatic formatting while typing requires an editable Writer text view");
+              if (message == QStringLiteral(
+                      "Automatic formatting while typing requires observable document history"))
+                return tr("Automatic formatting while typing requires observable document history");
+              if (message == QStringLiteral(
+                      "LibreOffice returned a malformed automatic formatting state"))
+                return tr("LibreOffice returned a malformed automatic formatting state");
+              if (message == QStringLiteral(
+                      "LibreOffice returned a malformed automatic formatting receipt"))
+                return tr("LibreOffice returned a malformed automatic formatting receipt");
+              if (message == QStringLiteral(
+                      "Automatic formatting while typing changed history or lost its native confirmation"))
+                return tr("Automatic formatting while typing changed history or lost its native confirmation");
+              if (message == QStringLiteral(
+                      "Automatic formatting while typing timed out; reopen before retrying"))
+                return tr("Automatic formatting while typing timed out; reopen before retrying");
+              return message;
+            };
+            const bool valid = error.size() <= 4096 &&
+                ((!error.isEmpty()) ||
+                 (m_ready && m_onlineAutoFormatState->known &&
+                  m_onlineAutoFormatState->enabled == enabled));
+            const auto problem = valid ? localize(error)
+                : tr("Malformed automatic formatting result");
+            const bool quarantine = !valid ||
+                error.contains("timed out", Qt::CaseInsensitive) ||
+                error.contains("malformed", Qt::CaseInsensitive) ||
+                error.contains("changed history or lost its native confirmation",
+                               Qt::CaseInsensitive);
+            m_onlineAutoFormatState->finish(enabled, problem, quarantine);
+            m_error = problem;
+            emit changed();
+            emit onlineAutoFormatFinished(epoch, ticket, enabled, problem);
+          });
   connect(m_engine, &LibreOfficeEngine::formatPaintbrushStateResult, this,
           [this](quint64 epoch, quint64 ticket, bool active,
                  const QString &error) {
@@ -6904,6 +6970,7 @@ void DocumentSession::resetDocument() {
   m_bookmarkState->resetAll();
   m_viewLayoutState->resetAll();
   m_selectionModeState->resetAll();
+  m_onlineAutoFormatState->resetAll();
   m_sectionState->resetAll();
   m_hyperlinkState->resetAll();
   m_referenceState->resetAll();
@@ -7217,7 +7284,8 @@ DocumentSession::commandSemantics(const QString &uno) {
   if (uno == ".uno:Copy")
     return ReadOnly;
   if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable" ||
-      uno == ".uno:GoToStartOfDoc" || uno == ".uno:GoToEndOfDoc")
+      uno == ".uno:GoToStartOfDoc" || uno == ".uno:GoToEndOfDoc" ||
+      uno == ".uno:OnlineAutoFormat")
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
@@ -8013,6 +8081,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (uno == ".uno:SpellOnline") {
     m_spellcheckError = m_error = tr(
         "Use the typed automatic spellcheck API");
+    emit changed();
+    return;
+  }
+  if (uno == ".uno:OnlineAutoFormat") {
+    m_onlineAutoFormatState->error = m_error = tr(
+        "Use the typed automatic formatting API");
     emit changed();
     return;
   }
@@ -13275,6 +13349,32 @@ bool DocumentSession::setSpellcheckEnabled(bool enabled,
   });
   return true;
 }
+bool DocumentSession::setOnlineAutoFormatEnabled(bool enabled,
+                                                 quint64 expectedEpoch) {
+  const auto reject = [&](const QString &reason) {
+    m_onlineAutoFormatState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !onlineAutoFormatAvailable())
+    return reject(tr(
+        "Automatic formatting while typing requires an editable Writer text view"));
+  if (enabled == m_onlineAutoFormatState->enabled) {
+    m_onlineAutoFormatState->error.clear();
+    m_error.clear();
+    emit changed();
+    return true;
+  }
+  const auto epoch = m_epoch;
+  const auto ticket = m_onlineAutoFormatState->begin(enabled);
+  m_error.clear();
+  emit changed();
+  m_onlineAutoFormatState->deadline->start(15000);
+  QMetaObject::invokeMethod(m_engine, [this, enabled, epoch, ticket] {
+    m_engine->setOnlineAutoFormat(enabled, epoch, ticket);
+  });
+  return true;
+}
 bool DocumentSession::setFormatPaintbrushActive(bool active, bool persistent,
                                                 quint64 expectedEpoch) {
   const auto reject = [&](const QString &reason) {
@@ -14500,6 +14600,15 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
          statePayload.mid(i + 1) == "false")) {
       m_spellcheckKnown = true;
       m_spellcheckEnabled = statePayload.mid(i + 1) == "true";
+      emit changed();
+    }
+    if (i > 0 && uno == ".uno:OnlineAutoFormat") {
+      const auto value = statePayload.mid(i + 1);
+      if (value == "true" || value == "false") {
+        m_onlineAutoFormatState->observe(value == "true");
+      } else {
+        m_onlineAutoFormatState->clearKnown();
+      }
       emit changed();
     }
     if (i > 0 && isImageWrapCommand(uno)) {

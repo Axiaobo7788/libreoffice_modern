@@ -886,6 +886,13 @@ int main(int argc, char **argv) {
                 {"enabled", enabled}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::onlineAutoFormatResult, &app,
+        [&](quint64 e, quint64 ticket, bool enabled, const QString &error) {
+          send(lm::Message::OnlineAutoFormatResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"enabled", enabled}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::formatPaintbrushStateResult, &app,
         [&](quint64 e, quint64 ticket, bool active, const QString &error) {
           send(lm::Message::FormatPaintbrushStateResult, e,
@@ -1702,6 +1709,11 @@ int main(int argc, char **argv) {
                 break;
               case Message::SetSpellOnline:
                 worker->setSpellOnline(
+                    data.value("enabled").toBool(), e,
+                    data.value("ticket").toULongLong());
+                break;
+              case Message::SetOnlineAutoFormat:
+                worker->setOnlineAutoFormat(
                     data.value("enabled").toBool(), e,
                     data.value("ticket").toULongLong());
                 break;

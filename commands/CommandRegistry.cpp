@@ -116,6 +116,8 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
        ".uno:ControlCodes", "Ctrl+F10", "View", true},
       {"writer.spellOnline", QT_TRANSLATE_NOOP("CommandLabels", "Auto Spellcheck"), "spellonline",
        ".uno:SpellOnline", "Shift+F7", "Tools", true},
+      {"writer.onlineAutoFormat", QT_TRANSLATE_NOOP("CommandLabels", "While Typing"), "",
+       ".uno:OnlineAutoFormat", "", "Tools", true},
       {"writer.spellingGrammar", QT_TRANSLATE_NOOP("CommandLabels", "Spelling..."), "spellingandgrammardialog",
        ".uno:SpellingAndGrammarDialog", "F7", "Tools"},
       {"writer.thesaurus", QT_TRANSLATE_NOOP("CommandLabels", "Thesaurus..."), "thesaurusdialog",
@@ -254,7 +256,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
@@ -548,6 +550,22 @@ void CommandRegistry::refreshValueAvailability() {
     const bool observed = m_session->spellcheckKnown();
     const bool checked = observed && m_session->spellcheckEnabled();
     const bool enabled = m_session->spellcheckAvailable();
+    const auto value = observed ? (checked ? QStringLiteral("true")
+                                           : QStringLiteral("false"))
+                                : QString();
+    if (action->stateObserved != observed || action->checked != checked ||
+        action->enabled != enabled || action->value != value) {
+      action->stateObserved = observed;
+      action->checked = checked;
+      action->enabled = enabled;
+      action->value = value;
+      emit action->stateChanged();
+    }
+  }
+  if (auto *action = get("writer.onlineAutoFormat")) {
+    const bool observed = m_session->onlineAutoFormatKnown();
+    const bool checked = observed && m_session->onlineAutoFormatEnabled();
+    const bool enabled = m_session->onlineAutoFormatAvailable();
     const auto value = observed ? (checked ? QStringLiteral("true")
                                            : QStringLiteral("false"))
                                 : QString();
@@ -1169,6 +1187,9 @@ void CommandRegistry::execute(Command *c) {
   else if (id == "writer.spellOnline")
     m_session->setSpellcheckEnabled(
         !m_session->spellcheckEnabled(), m_session->documentEpoch());
+  else if (id == "writer.onlineAutoFormat")
+    m_session->setOnlineAutoFormatEnabled(
+        !m_session->onlineAutoFormatEnabled(), m_session->documentEpoch());
   else if (id == "writer.formatPaintbrush")
     m_session->setFormatPaintbrushActive(
         !m_session->formatPaintbrushActive(), false,
@@ -1258,7 +1279,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertIndexEntry" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertIndexEntry" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

@@ -3,6 +3,7 @@
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
 #include "document/writer/review/RedlineDecisionSessionState.h"
+#include "document/writer/view/OnlineAutoFormatSessionState.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/RedlineActions.h"
 #include "engine/TileInvalidation.h"
@@ -4954,6 +4955,244 @@ private slots:
     selectFirstInsert();
     QVERIFY(!session->redlineDecisionPending() &&
             !session->m_redlineDecisionState->blocked);
+    QVERIFY(!session->dirty());
+    session->close(true);
+    session.reset();
+#endif
+  }
+  void onlineAutoFormatStateAndGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/online-autoformat-guards-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    auto *action = commands.get("writer.onlineAutoFormat");
+    QVERIFY(action);
+    QCOMPARE(action->uno, QStringLiteral(".uno:OnlineAutoFormat"));
+    QCOMPARE(action->label, QStringLiteral("While Typing"));
+    QCOMPARE(action->category, QStringLiteral("Tools"));
+    QVERIFY(action->checkable && !action->requiresValue);
+    QVERIFY(action->shortcut.isEmpty());
+    QVERIFY(!action->enabled);
+
+    // Cold suppression before LOK_CALLBACK_STATE_CHANGED arrives.
+    owned.m_ready = true;
+    owned.m_epoch = 42;
+    owned.m_nativeEditStateKnown = true;
+    owned.m_contextValid = true;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatKnown());
+    QVERIFY(!owned.onlineAutoFormatEnabled());
+    QVERIFY(!owned.onlineAutoFormatAvailable());
+    QVERIFY(!action->enabled && !commands.trigger(action->id));
+
+    // LOK boolean state parsing & fail-closed malformed payloads.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         ".uno:OnlineAutoFormat=true");
+    QVERIFY(owned.onlineAutoFormatKnown() && owned.onlineAutoFormatEnabled());
+    QVERIFY(owned.onlineAutoFormatAvailable());
+    QVERIFY(action->stateObserved && action->enabled && action->checked);
+    QCOMPARE(action->value, QStringLiteral("true"));
+
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         ".uno:OnlineAutoFormat=false");
+    QVERIFY(owned.onlineAutoFormatKnown() && !owned.onlineAutoFormatEnabled());
+    QVERIFY(owned.onlineAutoFormatAvailable());
+    QVERIFY(action->stateObserved && action->enabled && !action->checked);
+    QCOMPARE(action->value, QStringLiteral("false"));
+
+    for (const QByteArray &malformed : {
+             QByteArray(".uno:OnlineAutoFormat=disabled"),
+             QByteArray(".uno:OnlineAutoFormat=invalid"),
+             QByteArray(".uno:OnlineAutoFormat="),
+             QByteArray("{"),
+             QByteArray(R"({"commandName":".uno:OnlineAutoFormat","disabled":"false","state":"true"})"),
+         }) {
+      owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                           ".uno:OnlineAutoFormat=true");
+      QVERIFY(owned.onlineAutoFormatKnown());
+      owned.handleCallback(LOK_CALLBACK_STATE_CHANGED, malformed);
+      if (malformed.startsWith(".uno:OnlineAutoFormat=")) {
+        QVERIFY(!owned.onlineAutoFormatKnown());
+        QVERIFY(!owned.onlineAutoFormatEnabled());
+        QVERIFY(!owned.onlineAutoFormatAvailable());
+        QVERIFY(!action->enabled && !action->checked);
+      } else {
+        QVERIFY(owned.onlineAutoFormatKnown());
+      }
+    }
+
+    // Readonly, context, and graphic-selection gating.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         ".uno:OnlineAutoFormat=true");
+    QVERIFY(owned.onlineAutoFormatAvailable() && action->enabled);
+
+    owned.m_readOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatAvailable() && !action->enabled);
+    QVERIFY(!commands.trigger(action->id));
+    QVERIFY(!owned.setOnlineAutoFormatEnabled(false, 42));
+    QVERIFY(!owned.dirty());
+    owned.m_readOnly = false;
+
+    owned.m_viewReadOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatAvailable() && !action->enabled);
+    owned.m_viewReadOnly = false;
+
+    owned.m_nativeEditStateKnown = false;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatAvailable() && !action->enabled);
+    owned.m_nativeEditStateKnown = true;
+
+    owned.m_contextValid = false;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatAvailable() && !action->enabled);
+    owned.m_contextValid = true;
+
+    owned.m_graphicSelectionActive = true;
+    emit owned.changed();
+    QVERIFY(!owned.onlineAutoFormatAvailable() && !action->enabled);
+    owned.m_graphicSelectionActive = false;
+    emit owned.changed();
+    QVERIFY(owned.onlineAutoFormatAvailable() && action->enabled);
+
+    // Raw UNO bypass rejection in DocumentSession::command().
+    owned.command(
+        ".uno:OnlineAutoFormat",
+        R"({"OnlineAutoFormat":{"type":"boolean","value":false}})");
+    QVERIFY(!owned.error().isEmpty() && !owned.onlineAutoFormatError().isEmpty());
+    QVERIFY(!owned.dirty() && !owned.onlineAutoFormatPending());
+    owned.close(true);
+
+#ifdef Q_OS_UNIX
+    auto liveConfig = lm::RuntimeConfig::discover();
+    liveConfig.profile = work.path() + "/online-autoformat-live-profile";
+    session = std::make_unique<lm::DocumentSession>(liveConfig);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath("spelling validation.odt");
+    bool baselineOnlineAutoFormat = true;
+    auto restoreAutoFormat = qScopeGuard([&] {
+      if (session && session->ready()) {
+        if (session->onlineAutoFormatPending())
+          (void)QTest::qWaitFor(
+              [&] { return !session->onlineAutoFormatPending(); }, 8000);
+        if (session->onlineAutoFormatAvailable() &&
+            session->onlineAutoFormatEnabled() != baselineOnlineAutoFormat) {
+          QSignalSpy restoreSpy(session.get(),
+                                &lm::DocumentSession::onlineAutoFormatFinished);
+          if (session->setOnlineAutoFormatEnabled(baselineOnlineAutoFormat,
+                                                  session->documentEpoch())) {
+            (void)QTest::qWaitFor([&] { return !restoreSpy.isEmpty(); }, 10000);
+          }
+        }
+      }
+    });
+
+    open(fixture);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    baselineOnlineAutoFormat = session->onlineAutoFormatEnabled();
+    QVERIFY(baselineOnlineAutoFormat);
+
+    // Raw UNO rejection in LibreOfficeWorker::command() over IPC.
+    QSignalSpy workerUnchanged(session->m_engine,
+                               &lm::LibreOfficeEngine::editUnchanged);
+    QMetaObject::invokeMethod(session->m_engine, [engine = session->m_engine] {
+      engine->command(".uno:OnlineAutoFormat", {}, 801);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 1, 10000);
+    QVERIFY(workerUnchanged.at(0).at(2).toString().contains("typed"));
+    QVERIFY(!session->dirty());
+
+    const auto epoch1 = session->documentEpoch();
+    QVERIFY(!session->setOnlineAutoFormatEnabled(false, epoch1 - 1));
+    QVERIFY(!session->dirty());
+
+    const auto pid1 = session->engineProcessId();
+    QVERIFY(pid1 > 0 && ::kill(pid1, SIGSTOP) == 0);
+    auto resume1 = qScopeGuard([pid1] {
+      if (pid1 > 0)
+        ::kill(pid1, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::onlineAutoFormatFinished);
+    QVERIFY(session->setOnlineAutoFormatEnabled(false, epoch1));
+    QVERIFY(session->onlineAutoFormatPending() &&
+            session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->onlineAutoFormatAvailable());
+    const auto ticket1 = session->m_onlineAutoFormatState->ticket;
+    QVERIFY(ticket1 > 0);
+    // Duplicate dispatch fails without overwriting active ticket.
+    QVERIFY(!session->setOnlineAutoFormatEnabled(true, epoch1));
+    QCOMPARE(session->m_onlineAutoFormatState->ticket, ticket1);
+
+    // Stale epoch, mismatched ticket, or mismatched boolean receipts are ignored.
+    emit session->m_engine->onlineAutoFormatResult(epoch1 - 1, ticket1, false,
+                                                   {});
+    emit session->m_engine->onlineAutoFormatResult(epoch1, ticket1 + 1, false,
+                                                   {});
+    emit session->m_engine->onlineAutoFormatResult(epoch1, ticket1, true, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->onlineAutoFormatPending());
+
+    // Deadline timeout quarantines safely without marking dirty.
+    session->m_onlineAutoFormatState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->onlineAutoFormatPending() &&
+            session->m_onlineAutoFormatState->blocked);
+    QVERIFY(!session->onlineAutoFormatAvailable());
+    QVERIFY(!session->dirty());
+
+    // Late receipt after timeout is ignored.
+    emit session->m_engine->onlineAutoFormatResult(epoch1, ticket1, false, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 1);
+
+    ::kill(pid1, SIGCONT);
+    open(fixture);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(!session->m_onlineAutoFormatState->blocked && !session->dirty());
+
+    // Malformed receipt (empty error without STATE_CHANGED confirmation) quarantines.
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const bool target2 = !session->onlineAutoFormatEnabled();
+    QVERIFY(session->setOnlineAutoFormatEnabled(target2, epoch2));
+    const auto ticket2 = session->m_onlineAutoFormatState->ticket;
+    QVERIFY(ticket2 > 0);
+    emit session->m_engine->onlineAutoFormatResult(epoch2, ticket2, target2, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[3].toString().isEmpty());
+    QVERIFY(session->m_onlineAutoFormatState->blocked &&
+            !session->onlineAutoFormatAvailable());
+    QVERIFY(!session->dirty());
+    ::kill(pid2, SIGCONT);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->onlineAutoFormatPending(), 10000);
+
+    // Rapid reopen while pending clears cleanly.
+    open(fixture);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const bool target3 = !session->onlineAutoFormatEnabled();
+    QVERIFY(session->setOnlineAutoFormatEnabled(target3, session->documentEpoch()));
+    QVERIFY(session->onlineAutoFormatPending());
+    ::kill(pid3, SIGCONT);
+    open(fixture);
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(!session->onlineAutoFormatPending() &&
+            !session->m_onlineAutoFormatState->blocked);
     QVERIFY(!session->dirty());
     session->close(true);
     session.reset();

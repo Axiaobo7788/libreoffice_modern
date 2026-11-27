@@ -207,6 +207,8 @@ enum class Message : quint16 {
   TableLayoutUpdateResult,
   SplitTable,
   SplitTableResult,
+  SetOnlineAutoFormat,
+  OnlineAutoFormatResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

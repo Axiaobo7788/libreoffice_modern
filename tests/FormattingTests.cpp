@@ -15665,6 +15665,270 @@ private slots:
     QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
              QString("Bold"));
   }
+  void onlineAutoFormatWorkflow() {
+    open("spelling validation.odt");
+    auto *action = commands->get("writer.onlineAutoFormat");
+    QVERIFY(action && action->uno == ".uno:OnlineAutoFormat" &&
+            action->label == "While Typing" && action->category == "Tools" &&
+            action->checkable && !action->requiresValue &&
+            action->shortcut.isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->stateObserved && action->enabled,
+                             10000);
+    const bool initialOnlineAutoFormat = session->onlineAutoFormatEnabled();
+    qInfo() << "P1 initial onlineAutoFormatEnabled=" << initialOnlineAutoFormat
+            << "checked=" << action->checked
+            << "value=" << action->value;
+    QVERIFY(initialOnlineAutoFormat);
+    QCOMPARE(action->checked, initialOnlineAutoFormat);
+
+    auto restoreOnlineAutoFormat = qScopeGuard([&] {
+      if (!session || !session->ready()) {
+        if (!owned.isEmpty() && QFile::exists(owned)) {
+          auto cfg = lm::RuntimeConfig::discover();
+          cfg.profile = work.path() + "/profile-onlineAutoFormatWorkflow";
+          session = std::make_unique<lm::DocumentSession>(cfg);
+          session->open(QUrl::fromLocalFile(owned));
+          if (!QTest::qWaitFor([&] { return session->ready(); }, 15000))
+            return;
+        } else {
+          return;
+        }
+      }
+      if (session->readOnly()) {
+        session->open(QUrl::fromLocalFile(owned), true);
+        if (!QTest::qWaitFor([&] { return session->ready(); }, 15000))
+          return;
+      }
+      (void)QTest::qWaitFor([&] { return session->onlineAutoFormatAvailable(); }, 8000);
+      if (session->onlineAutoFormatAvailable() &&
+          session->onlineAutoFormatEnabled() != initialOnlineAutoFormat) {
+        QSignalSpy restoreSpy(session.get(),
+                              &lm::DocumentSession::onlineAutoFormatFinished);
+        if (session->setOnlineAutoFormatEnabled(initialOnlineAutoFormat,
+                                                session->documentEpoch())) {
+          (void)QTest::qWaitFor([&] { return !restoreSpy.isEmpty(); }, 10000);
+        }
+      }
+    });
+
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto sourceBytes = bytes(owned);
+    QVERIFY(!sourceBytes.isEmpty());
+
+    // Stale epoch and raw UNO rejection.
+    QVERIFY(!session->setOnlineAutoFormatEnabled(
+        !initialOnlineAutoFormat, session->documentEpoch() - 1));
+    session->command(
+        ".uno:OnlineAutoFormat",
+        R"({"OnlineAutoFormat":{"type":"boolean","value":false}})");
+    QVERIFY(session->error().contains("typed automatic formatting"));
+    QVERIFY(!session->dirty());
+
+    // P3: Toggle OFF via CommandRegistry, inspect UNO_COMMAND_RESULT, no-op short-circuit, toggle ON.
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::onlineAutoFormatFinished);
+    QVERIFY(commands->trigger("writer.onlineAutoFormat"));
+    QVERIFY(session->onlineAutoFormatPending() &&
+            session->exclusiveDocumentOperationPending());
+    QVERIFY(!action->enabled && !commands->trigger("writer.onlineAutoFormat"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 12000);
+    qInfo() << "P3 UNO_COMMAND_RESULTs:" << results;
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QCOMPARE(finished.last()[2].toBool(), false);
+    QTRY_VERIFY(!session->onlineAutoFormatPending());
+    QTRY_VERIFY(session->onlineAutoFormatAvailable() &&
+                !session->onlineAutoFormatEnabled());
+    QCOMPARE(action->checked, false);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    QCOMPARE(bytes(owned), sourceBytes);
+
+    // Same-state no-op short-circuit (must not send UNO command).
+    const int resultsBeforeNoop = results.size();
+    QVERIFY(session->setOnlineAutoFormatEnabled(false, session->documentEpoch()));
+    QTest::qWait(50);
+    QVERIFY(!session->onlineAutoFormatPending());
+    QCOMPARE(results.size(), resultsBeforeNoop);
+
+    // P5 (part 1): Cross-epoch LM_LO_PROFILE persistence (false persists to new epoch).
+    const auto secondCopy = work.path() + "/autocorrect-epoch2.odt";
+    QVERIFY(QFile::copy(owned, secondCopy));
+    session->open(QUrl::fromLocalFile(secondCopy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    qInfo() << "P5 epoch2 onlineAutoFormatEnabled=" << session->onlineAutoFormatEnabled();
+    QVERIFY(!session->onlineAutoFormatEnabled());
+    QVERIFY(!action->checked);
+
+    // Toggle back ON (true) and verify epoch 3 inherits true.
+    QVERIFY(session->setOnlineAutoFormatEnabled(true, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QVERIFY(session->onlineAutoFormatEnabled() && action->checked);
+    QVERIFY(!session->dirty());
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    qInfo() << "P5 epoch3 onlineAutoFormatEnabled=" << session->onlineAutoFormatEnabled();
+    QVERIFY(session->onlineAutoFormatEnabled() && action->checked);
+
+    // P4: Live typing " abotu " ON -> "about ", then toggle OFF -> "abotu ", plus verify_autocorrect.py.
+    const auto typeAscii = [&](const QByteArray &text) {
+      for (const char ch : text) {
+        const int keyCode = (ch == ' ') ? 1284 : (512 + (ch - 'a'));
+        session->key(LOK_KEYEVENT_KEYINPUT, int(ch), keyCode);
+        session->key(LOK_KEYEVENT_KEYUP, int(ch), keyCode);
+      }
+      barrier();
+    };
+    const QString expectedP1 = QStringLiteral(
+        "qqqspellerror is intentionally misspelled. This sentence contains valid English words.");
+    const QString baseP2 = QStringLiteral("A second controlled English paragraph.");
+
+    key(1029 | 0x2000); // Ctrl+End
+    typeAscii(" hello abotu ");
+    qInfo() << "P4 surroundingText after ON:" << session->surroundingText();
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("about "), 10000);
+    QVERIFY(!session->surroundingText().contains("abotu "));
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_autocorrect.py"),
+                    owned, QStringLiteral("on"), expectedP1,
+                    baseP2 + QStringLiteral(" Hello about ")});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError());
+    }
+
+    // Reopen saved ODT, toggle OFF, type "abotu " -> stays literal "abotu ".
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(session->setOnlineAutoFormatEnabled(false, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QVERIFY(!session->onlineAutoFormatEnabled());
+
+    key(1029 | 0x2000); // Ctrl+End
+    typeAscii("abotu ");
+    qInfo() << "P4 surroundingText after OFF:" << session->surroundingText();
+    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText().contains("abotu "), 10000);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_autocorrect.py"),
+                    owned, QStringLiteral("both"), expectedP1,
+                    baseP2 + QStringLiteral(" Hello about abotu ")});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError());
+    }
+
+    // Restore ON before graphic/readonly tests.
+    QVERIFY(session->setOnlineAutoFormatEnabled(true, session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 12000);
+    QVERIFY2(finished.last()[3].toString().isEmpty(),
+             qPrintable(finished.last()[3].toString()));
+    QVERIFY(session->onlineAutoFormatEnabled());
+
+    // P2 (part 1): Graphic selection gating + text click/cursor recovery.
+    const auto png = work.path() + "/autocorrect-graphic.png";
+    QImage image(24, 24, QImage::Format_ARGB32);
+    image.fill(QColor(66, 133, 244));
+    QVERIFY(image.save(png, "PNG"));
+    const int beforeInsert = results.size();
+    QVERIFY(session->insertImage(QUrl::fromLocalFile(png),
+                                 session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(results.size() > beforeInsert, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->graphicSelectionId().isEmpty(), 10000);
+    QTRY_VERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    QVERIFY(!session->setOnlineAutoFormatEnabled(false, session->documentEpoch()));
+    key(1281); // Escape exits graphic selection
+    session->command(".uno:GoToStartOfDoc");
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->graphicSelectionId().isEmpty() &&
+                                 session->textContextValid() &&
+                                 session->onlineAutoFormatAvailable() &&
+                                 action->enabled,
+                             10000);
+    QVERIFY(session->onlineAutoFormatEnabled());
+
+    // Discard graphic edit by reopening clean copy, then test P2 (part 2): LoadReadonly.
+    const auto readonly = work.path() + "/readonly-autocorrect.odt";
+    QFile::remove(readonly);
+    QVERIFY(QFile::copy(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                            .dir()
+                            .filePath("readonly spelling validation.odt"),
+                        readonly));
+    const auto readonlyOriginal = bytes(readonly);
+    QVERIFY(!readonlyOriginal.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatKnown(), 10000);
+    qInfo() << "P2 LoadReadonly onlineAutoFormatKnown=" << session->onlineAutoFormatKnown()
+            << "enabled=" << session->onlineAutoFormatEnabled()
+            << "available=" << session->onlineAutoFormatAvailable();
+    QVERIFY(!session->onlineAutoFormatAvailable() && !action->enabled);
+    QVERIFY(!commands->trigger("writer.onlineAutoFormat"));
+    QVERIFY(!session->setOnlineAutoFormatEnabled(false, session->documentEpoch()));
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QCOMPARE(bytes(readonly), readonlyOriginal);
+
+#ifdef Q_OS_UNIX
+    // Crash recovery (SIGSTOP/SIGKILL while toggle pending).
+    const auto crashCopy = work.path() + "/autocorrect-crash-recovery.odt";
+    QVERIFY(QFile::copy(owned, crashCopy));
+    session->open(QUrl::fromLocalFile(crashCopy));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    const int failedCount = finished.size();
+    QVERIFY(session->setOnlineAutoFormatEnabled(false, session->documentEpoch()));
+    QVERIFY(session->onlineAutoFormatPending() &&
+            session->exclusiveDocumentOperationPending());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), failedCount + 1, 10000);
+    QVERIFY(!finished.last()[3].toString().isEmpty());
+    QVERIFY(!session->onlineAutoFormatPending());
+
+    const auto recoveryCopy = work.path() + "/autocorrect-post-crash.odt";
+    QVERIFY(QFile::copy(owned, recoveryCopy));
+    session->open(QUrl::fromLocalFile(recoveryCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(session->onlineAutoFormatAvailable(), 10000);
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid && !session->dirty());
+    QVERIFY(session->onlineAutoFormatEnabled());
+#endif
+  }
   void cleanup() { commands.reset(); session.reset(); }
 };
 QTEST_MAIN(FormattingTests)

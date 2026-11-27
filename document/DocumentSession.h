@@ -17,6 +17,7 @@
 #include "writer/ruler/HorizontalRulerState.h"
 #include "writer/view/ViewLayoutSessionState.h"
 #include "writer/view/SelectionModeSessionState.h"
+#include "writer/view/OnlineAutoFormatSessionState.h"
 #include "writer/review/RedlineDecisionSessionState.h"
 #include <QCache>
 #include <QElapsedTimer>
@@ -256,6 +257,11 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool spellcheckAvailable READ spellcheckAvailable NOTIFY changed)
   Q_PROPERTY(bool spellcheckPending READ spellcheckPending NOTIFY changed)
   Q_PROPERTY(QString spellcheckError READ spellcheckError NOTIFY changed)
+  Q_PROPERTY(bool onlineAutoFormatKnown READ onlineAutoFormatKnown NOTIFY changed)
+  Q_PROPERTY(bool onlineAutoFormatEnabled READ onlineAutoFormatEnabled NOTIFY changed)
+  Q_PROPERTY(bool onlineAutoFormatAvailable READ onlineAutoFormatAvailable NOTIFY changed)
+  Q_PROPERTY(bool onlineAutoFormatPending READ onlineAutoFormatPending NOTIFY changed)
+  Q_PROPERTY(QString onlineAutoFormatError READ onlineAutoFormatError NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushKnown READ formatPaintbrushKnown NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushActive READ formatPaintbrushActive NOTIFY changed)
   Q_PROPERTY(bool formatPaintbrushAvailable READ formatPaintbrushAvailable NOTIFY changed)
@@ -895,6 +901,8 @@ public:
                                         quint64 expectedGeneration);
   Q_INVOKABLE bool setSpellcheckEnabled(bool enabled,
                                         quint64 expectedEpoch);
+  Q_INVOKABLE bool setOnlineAutoFormatEnabled(bool enabled,
+                                              quint64 expectedEpoch);
   Q_INVOKABLE bool setFormatPaintbrushActive(bool active, bool persistent,
                                              quint64 expectedEpoch);
   Q_INVOKABLE bool goToPage(int physicalPage, quint64 expectedEpoch);
@@ -1257,6 +1265,28 @@ public:
         !redlineNavigationPending() && !exclusiveDocumentOperationPending();
   }
   QString spellcheckError() const { return m_spellcheckError; }
+  bool onlineAutoFormatKnown() const {
+    return m_ready && m_onlineAutoFormatState->known;
+  }
+  bool onlineAutoFormatEnabled() const {
+    return onlineAutoFormatKnown() && m_onlineAutoFormatState->enabled;
+  }
+  bool onlineAutoFormatPending() const {
+    return m_onlineAutoFormatState->ticket != 0;
+  }
+  bool onlineAutoFormatAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && textContextValid() &&
+        !m_graphicSelectionActive && m_onlineAutoFormatState->known &&
+        !m_onlineAutoFormatState->blocked && !onlineAutoFormatPending() &&
+        !savePending() && !exportPending() && !pageNavigationPending() &&
+        !findPending() && !literalReplacePending() &&
+        !tableSelectionPending() && !commentNavigationPending() &&
+        !redlineNavigationPending() && !exclusiveDocumentOperationPending();
+  }
+  QString onlineAutoFormatError() const {
+    return m_onlineAutoFormatState->error;
+  }
   bool formatPaintbrushKnown() const {
     return m_ready && m_formatPaintbrushKnown;
   }
@@ -1310,7 +1340,7 @@ public:
         imageResizePending() ||
         copyPending() ||
         formatPaintbrushPending() || fontSizeStepPending() ||
-        selectionModePending();
+        selectionModePending() || onlineAutoFormatPending();
   }
   QString hyperlinkSelectionText() const {
     return textSelectionValid()
@@ -1746,6 +1776,8 @@ signals:
                              bool applied, QString error);
   void spellcheckFinished(quint64 epoch, quint64 ticket, bool enabled,
                           QString error);
+  void onlineAutoFormatFinished(quint64 epoch, quint64 ticket, bool enabled,
+                                QString error);
   void formatPaintbrushStateFinished(quint64 epoch, quint64 ticket,
                                      bool active, QString error);
   void formatPaintbrushApplyFinished(quint64 epoch, bool applied,
@@ -2048,6 +2080,7 @@ private:
   bool m_spellcheckBlocked = false;
   QString m_spellcheckError;
   QTimer *m_spellcheckDeadline = nullptr;
+  OnlineAutoFormatSessionState *m_onlineAutoFormatState = nullptr;
   quint64 m_nextFormatPaintbrushTicket = 0;
   quint64 m_formatPaintbrushTicket = 0;
   quint64 m_formatPaintbrushMouseIntent = 0;

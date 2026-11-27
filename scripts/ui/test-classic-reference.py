@@ -196,6 +196,20 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertEqual(reinstate_menu["registry_id"],
                          "writer.reinstateTrackedChange")
         self.assertEqual(reinstate_menu["implementation"], "connected")
+        online_autoformat_menu = next(
+            row for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:ToolsMenu/.uno:AutoFormatMenu" and
+            row["uno"] == ".uno:OnlineAutoFormat"
+        )
+        self.assertEqual(online_autoformat_menu["order"], "0")
+        self.assertEqual(online_autoformat_menu["registry_id"],
+                         "writer.onlineAutoFormat")
+        self.assertEqual(online_autoformat_menu["implementation"], "connected")
+        data = generated_data()
+        while_typing = data["menu"][8]["children"][10]["children"][0]
+        self.assertEqual(while_typing["uno"], ".uno:OnlineAutoFormat")
+        self.assertEqual(while_typing["registryId"], "writer.onlineAutoFormat")
         format_columns = next(
             row for row in rows
             if row["region"] == "menu" and

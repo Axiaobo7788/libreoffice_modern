@@ -27,6 +27,8 @@
 #include "document/writer/ruler/HorizontalRulerState.h"
 #include "document/writer/view/ViewLayoutSessionState.h"
 #include "document/writer/view/SelectionModeSessionState.h"
+#include "document/writer/view/OnlineAutoFormatSessionState.h"
+#include "engine/writer/view/OnlineAutoFormatState.h"
 
 #include <QDataStream>
 #include <QIODevice>
@@ -364,6 +366,71 @@ private slots:
     QCOMPARE(session.error, QStringLiteral("helper disconnected"));
     session.resetAll();
     QVERIFY(!session.known && !session.blocked && session.error.isEmpty());
+  }
+
+  void onlineAutoFormatContract() {
+    using namespace lm;
+
+    for (const bool enabled : {true, false}) {
+      const auto object = QJsonDocument::fromJson(
+          onlineAutoFormatArguments(enabled)).object();
+      const auto value = object.value(QStringLiteral("OnlineAutoFormat"))
+                             .toObject();
+      QCOMPARE(value.value(QStringLiteral("type")),
+               QJsonValue(QStringLiteral("boolean")));
+      QCOMPARE(value.value(QStringLiteral("value")), QJsonValue(enabled));
+    }
+
+    OnlineAutoFormatWorkerState worker(this);
+    QVERIFY(!worker.known && !worker.enabled && worker.ticket == 0);
+    worker.observe(true);
+    QVERIFY(worker.known && worker.enabled);
+    worker.begin(11, false, 3, 1);
+    worker.observe(true);
+    QVERIFY(!worker.targetObserved);
+    worker.observe(false);
+    QVERIFY(worker.targetObserved && !worker.enabled);
+    worker.receiptObserved = true;
+    worker.receiptSucceeded = true;
+    worker.receiptModified = false;
+    worker.deadline->start(10000);
+    worker.clearTransaction();
+    QVERIFY(worker.known && !worker.enabled);
+    QCOMPARE(worker.ticket, quint64(0));
+    QVERIFY(!worker.targetObserved && !worker.receiptObserved &&
+            !worker.receiptSucceeded && !worker.receiptModified);
+    QVERIFY(!worker.deadline->isActive());
+    worker.clearKnown();
+    QVERIFY(!worker.known && !worker.enabled);
+    worker.observe(true);
+    worker.begin(12, false, 0, 0);
+    worker.resetAll();
+    QVERIFY(!worker.known && !worker.enabled && worker.ticket == 0);
+
+    OnlineAutoFormatSessionState session(this);
+    session.observe(true);
+    QVERIFY(session.known && session.enabled);
+    session.clearKnown();
+    QVERIFY(!session.known && !session.enabled);
+    session.observe(true);
+    const auto ticket = session.begin(false);
+    QVERIFY(session.matches(ticket, false));
+    QVERIFY(!session.matches(ticket + 1, false));
+    QVERIFY(!session.matches(ticket, true));
+    session.observe(false);
+    session.finish(false, {}, false);
+    QVERIFY(session.known && !session.enabled && !session.blocked &&
+            session.error.isEmpty());
+    session.begin(true);
+    session.finish(true, QStringLiteral("timed out"), true);
+    QVERIFY(session.blocked && !session.enabled);
+    QCOMPARE(session.error, QStringLiteral("timed out"));
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.known && session.blocked);
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+    session.resetAll();
+    QVERIFY(!session.known && !session.enabled && !session.blocked &&
+            session.error.isEmpty());
   }
 
   void horizontalRulerStateContract() {
