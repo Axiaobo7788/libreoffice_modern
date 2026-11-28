@@ -86,10 +86,12 @@ class ClassicReferenceTests(unittest.TestCase):
                          "5467bfd6dc49330fd3a9e8f9a8d30cfd0a7df2862c382b0d5ced1d9761a1823f")
         entries = data["frame"]
         visible = [item for item in entries if item["visible"] and not item["separator"]
-                   and (item["uno"] == ".uno:AnchorMenu" or item["registryId"])]
+                   and (item["uno"] in (".uno:AnchorMenu", ".uno:ObjectAlign")
+                        or item["registryId"])]
         expected_unos = [
             ".uno:AnchorMenu", ".uno:WrapOff", ".uno:WrapOn",
             ".uno:WrapIdeal", ".uno:WrapLeft", ".uno:WrapRight", ".uno:WrapThrough",
+            ".uno:ObjectAlign",
             ".uno:BringToFront", ".uno:ObjectForwardOne",
             ".uno:ObjectBackOne", ".uno:SendToBack",
         ]
@@ -97,8 +99,9 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertEqual(data["frameDockCommands"], expected_unos)
         self.assertTrue(all(item["registryId"].startswith("writer.imageWrap")
                             for item in visible[1:7]))
+        self.assertEqual(visible[7]["uno"], ".uno:ObjectAlign")
         self.assertTrue(all(item["registryId"].startswith("writer.imageArrange")
-                            for item in visible[7:]))
+                            for item in visible[8:]))
         hidden = next(item for item in entries if item["uno"] == ".uno:WrapContour")
         self.assertFalse(hidden["visible"])
 
@@ -335,11 +338,29 @@ class ClassicReferenceTests(unittest.TestCase):
         for region, parent, submenu_uno in (
             ("menu", "/.uno:FormatMenu", ".uno:ArrangeMenu"),
             ("imageContext", "", ".uno:ArrangeFrameMenu"),
+            ("frame", "", ".uno:ObjectAlign"),
+            ("imageContext", "", ".uno:ObjectAlign"),
         ):
             submenu = next(row for row in rows
                            if row["region"] == region and row["parent"] == parent
                            and row["uno"] == submenu_uno)
             self.assertEqual(submenu["implementation"], "connected-action-submenu")
+        align_expected = {
+            ".uno:ObjectAlignLeft": "writer.imageAlignLeft",
+            ".uno:AlignCenter": "writer.imageAlignCenter",
+            ".uno:ObjectAlignRight": "writer.imageAlignRight",
+            ".uno:AlignUp": "writer.imageAlignTop",
+            ".uno:AlignMiddle": "writer.imageAlignMiddle",
+            ".uno:AlignDown": "writer.imageAlignBottom",
+        }
+        align_subset = {row["uno"]: row for row in rows
+                        if row["region"] == "imageContext"
+                        and row["parent"] == "/.uno:ObjectAlign"
+                        and row["uno"] in align_expected}
+        self.assertEqual(set(align_subset), set(align_expected))
+        for uno, cid in align_expected.items():
+            self.assertEqual(align_subset[uno]["registry_id"], cid)
+            self.assertEqual(align_subset[uno]["implementation"], "connected")
 
     def test_quick_styles_use_official_typed_targets(self):
         data = generated_data()

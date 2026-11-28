@@ -135,6 +135,7 @@ Rectangle {
     readonly property bool currentMenuIsToolbarOverflow: menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
             || menuAnchor.objectName === "classicFormatOverflow"
+            || menuAnchor.objectName === "classicFrameOverflow"
             || menuAnchor.objectName === "classicTrackChangesOverflow"
             || menuAnchor.objectName === "classicTableOverflow")
     readonly property bool keyboardOpenRecent: currentMenuIsRecent
@@ -469,12 +470,18 @@ Rectangle {
     function translatedReferenceMenuLabel(entry) {
         if (entry.uno === ".uno:ArrangeMenu" || entry.uno === ".uno:ArrangeFrameMenu")
             return qsTranslate("LibreOfficeClassicMenus", "Arrange")
+        if (entry.uno === ".uno:ObjectAlign")
+            return qsTranslate("LibreOfficeClassicMenus", "Align Objects")
         return entry.label
     }
     function resolveEntry(entry) {
         if (entry.uno === ".uno:ArrangeMenu" || entry.uno === ".uno:ArrangeFrameMenu")
             return Object.assign({}, entry, {
                 label: qsTranslate("LibreOfficeClassicMenus", "Arrange")
+            })
+        if (entry.uno === ".uno:ObjectAlign")
+            return Object.assign({}, entry, {
+                children: entry.children || objectAlignPopupEntries()
             })
         if (entry.uno === ".uno:OptionsTreeDialog")
             return Object.assign({}, entry, {
@@ -790,6 +797,8 @@ Rectangle {
     }
     function toolbarDropDownEntries(entry) {
         if (entry.uno === ".uno:AnchorMenu") return entry.children || []
+        if (entry.uno === ".uno:ObjectAlign")
+            return entry.children || objectAlignPopupEntries()
         if (entry.uno === ".uno:AddDirect")
             return visibleToolbarItems(Official.data.newMenu || [])
         if (entry.uno === ".uno:Undo" || entry.uno === ".uno:Redo") {
@@ -863,8 +872,13 @@ Rectangle {
         }
         return result
     }
+    function objectAlignPopupEntries() {
+        const align = findOfficialEntry(Official.data.imageContext || [], ".uno:ObjectAlign")
+        return align && align.children ? align.children : []
+    }
     function hasToolbarDropDown(entry) {
         return entry.uno === ".uno:AnchorMenu"
+            || entry.uno === ".uno:ObjectAlign"
             || entry.uno === ".uno:AddDirect"
             || entry.uno === ".uno:OpenFromWriter"
             || entry.uno === ".uno:Undo"
@@ -919,7 +933,7 @@ Rectangle {
             recentDocuments.refreshAvailability()
         // In Writer, escaping a pointer-opened Line Spacing popup from
         // the document returns to its editing caret.
-        openMenu(toolbarDropDownEntries(entry), entry.label, anchor,
+        openMenu(toolbarDropDownEntries(entry), root.translatedReferenceMenuLabel(entry), anchor,
                  entry.uno === ".uno:LineSpacing" && documentActiveFocus)
     }
     function isRecentDocumentMenu(items) {
@@ -1187,7 +1201,7 @@ Rectangle {
             cascadeMenu.open()
         }
         currentItems = resolveEntries(entry.children)
-        menuTitle = entry.label
+        menuTitle = translatedReferenceMenuLabel(entry)
         cascadeAncestors = []
         if (cascadeMenu.visible)
             resetCascadeViewport(focusCascade)
@@ -1303,14 +1317,16 @@ Rectangle {
             const item = resolveEntry(source)
             const wrap = item.registryId.startsWith("writer.imageWrap")
             const arrange = item.registryId.startsWith("writer.imageArrange")
+            const align = item.registryId.startsWith("writer.imageAlign")
             if (item.uno === ".uno:Cut" || item.uno === ".uno:Copy"
                     || item.uno === ".uno:AnchorMenu"
                     || item.uno === ".uno:ChangePicture"
                     || item.uno === ".uno:InsertCaptionDialog" || wrap || item.separator)
                 items.push(Object.assign({}, item, { contextLabel: source.label }))
-            else if (arrange)
+            else if (arrange || align)
                 items.push(item)
-            else if (item.uno === ".uno:WrapMenu" || item.uno === ".uno:ArrangeFrameMenu")
+            else if (item.uno === ".uno:WrapMenu" || item.uno === ".uno:ArrangeFrameMenu"
+                     || item.uno === ".uno:ObjectAlign")
                 items.push(Object.assign({}, item, { children: imageContextEntries(item.children) }))
             else
                 items.push(Object.assign({}, source, { registryId: "", children: undefined }))
@@ -1456,7 +1472,7 @@ Rectangle {
             }
             ancestors = ancestors.concat([{items:currentItems,title:menuTitle}])
             currentItems = resolveEntries(entry.children)
-            menuTitle = entry.label
+            menuTitle = translatedReferenceMenuLabel(entry)
             resetMenuViewport(true)
             return
         }
@@ -1718,7 +1734,7 @@ Rectangle {
                 if (imageContext && !currentImageContext(imageContext, entry)) return
                 if (sidebarSpacingEpoch !== null && documentSession.documentEpoch !== sidebarSpacingEpoch)
                     return
-                if ((!id.startsWith("writer.changeCase") && !id.startsWith("writer.imageArrange") && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
+                if ((!id.startsWith("writer.changeCase") && !id.startsWith("writer.imageArrange") && !id.startsWith("writer.imageAlign") && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }
@@ -2176,6 +2192,7 @@ Rectangle {
                                         || entry.uno === ".uno:ExportDirectToPDF")
                                 readonly property bool dropDownOnly: entry.uno === ".uno:LineSpacing"
                                     || entry.uno === ".uno:AnchorMenu"
+                                    || entry.uno === ".uno:ObjectAlign"
                                 readonly property string translatedCommandLabel: command && uiLanguage.locale.length > 0
                                     ? qsTranslate("CommandLabels", command.label) : command ? command.label : ""
                                 readonly property string displayLabel: {
@@ -2183,7 +2200,7 @@ Rectangle {
                                         toolbarBand.frameBand && entry.uno === ".uno:AnchorMenu"
                                         ? qsTr("Anchor Menu")
                                         : contextualLabel || localizedOfficialLabel || (toolbarBand.frameBand && command)
-                                        ? translatedCommandLabel : entry.label)
+                                        ? translatedCommandLabel : root.translatedReferenceMenuLabel(entry))
                                     return toolbarBand.tableBand && label.endsWith("...")
                                         ? label.slice(0, -3) : label
                                 }

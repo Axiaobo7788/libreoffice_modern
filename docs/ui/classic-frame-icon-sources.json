@@ -89,6 +89,18 @@
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_wrapthrough.svg"
     },
     {
+      "uno": ".uno:ObjectAlign",
+      "mode": "light",
+      "requested": "cmd/sc_objectalign.svg",
+      "resolved": "cmd/sc_objectalignleft.svg",
+      "aliases": [
+        "cmd/sc_objectalign.svg"
+      ],
+      "sha256": "c05ab7dc60c44231a07e7247ddaba573ed572907bd98643252b203c3c83f7dcb",
+      "asset": "qml/assets/classic/colibre/light/objectalign.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_svg/cmd/sc_objectalignleft.svg"
+    },
+    {
       "uno": ".uno:BringToFront",
       "mode": "light",
       "requested": "cmd/sc_bringtofront.svg",
@@ -199,6 +211,18 @@
       "sha256": "3958d82bce1b70954d02b98c1bdb9e84568386ea8bf58ae5eb1bdb69d95c8ba7",
       "asset": "qml/assets/classic/colibre/dark/wrapthrough.svg",
       "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_wrapthrough.svg"
+    },
+    {
+      "uno": ".uno:ObjectAlign",
+      "mode": "dark",
+      "requested": "cmd/sc_objectalign.svg",
+      "resolved": "cmd/sc_objectalignleft.svg",
+      "aliases": [
+        "cmd/sc_objectalign.svg"
+      ],
+      "sha256": "04f51cf4899ec56dac7ad432622424c8652f5f605094dbfb80830772da26f688",
+      "asset": "qml/assets/classic/colibre/dark/objectalign.svg",
+      "sourceUrl": "https://github.com/LibreOffice/core/blob/libreoffice-25.8.3.2/icon-themes/colibre_dark_svg/cmd/sc_objectalignleft.svg"
     },
     {
       "uno": ".uno:BringToFront",

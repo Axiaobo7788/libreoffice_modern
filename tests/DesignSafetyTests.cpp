@@ -1007,6 +1007,7 @@ private slots:
     QVERIFY(image.save(picture, "PNG"));
     QVERIFY(session->insertImage(QUrl::fromLocalFile(picture), session->documentEpoch()));
     QTRY_VERIFY_WITH_TIMEOUT(session->imageWrapAvailable(".uno:WrapThrough")
+                                 && session->imageAlignAvailable(".uno:ObjectAlignLeft")
                                  && session->imageArrangeAvailable(".uno:SendToBack"),
                              10000);
     QQuickItem *frame = nullptr;
@@ -1038,6 +1039,16 @@ private slots:
           return false;
         precedingX = x;
       }
+      auto *alignPrimary = findItem("classic-reference-.uno:ObjectAlign", frame);
+      auto *alignDrop = findItem("classic-dropdown-.uno:ObjectAlign", frame);
+      if (!alignPrimary || !alignPrimary->isVisible() || alignPrimary->width() <= 0
+          || !alignDrop || !alignDrop->isVisible() || alignDrop->width() <= 0)
+        return false;
+      const auto alignX = alignPrimary->mapToItem(frame, QPointF()).x();
+      const auto dropX = alignDrop->mapToItem(frame, QPointF()).x();
+      if (alignX <= precedingX || dropX <= alignX)
+        return false;
+      precedingX = dropX;
       for (const auto &id : arrangeIds) {
         auto *button = findItem("tool-" + id, frame);
         if (!button || !button->isVisible() || button->width() <= 0)
@@ -1067,16 +1078,22 @@ private slots:
     }
     auto *frameAccessible = QAccessible::queryAccessibleInterface(frame);
     auto *anchorAccessible = QAccessible::queryAccessibleInterface(anchor);
+    auto *alignPrimary = findItem("classic-reference-.uno:ObjectAlign", frame);
+    auto *alignDrop = findItem("classic-dropdown-.uno:ObjectAlign", frame);
     auto *through = findItem("tool-writer.imageWrapThrough", frame);
-    QVERIFY(frameAccessible && anchorAccessible && through);
+    QVERIFY(frameAccessible && anchorAccessible && alignPrimary && alignDrop && through);
+    QVERIFY(alignPrimary->isEnabled() && alignDrop->isEnabled());
+    auto *alignAccessible = QAccessible::queryAccessibleInterface(alignPrimary);
     auto *throughAccessible = QAccessible::queryAccessibleInterface(through);
-    QVERIFY(throughAccessible);
+    QVERIFY(alignAccessible && throughAccessible);
     QCOMPARE(frameAccessible->role(), QAccessible::ToolBar);
     QCOMPARE(frameAccessible->text(QAccessible::Name), QString("Frame"));
     QCOMPARE(anchorAccessible->text(QAccessible::Name), QString("Anchor Menu"));
+    QCOMPARE(alignAccessible->text(QAccessible::Name), QString("Align Objects"));
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(frameAccessible->text(QAccessible::Name), QStringLiteral("框架"));
     QTRY_COMPARE(anchorAccessible->text(QAccessible::Name), QStringLiteral("锚点菜单"));
+    QTRY_COMPARE(alignAccessible->text(QAccessible::Name), QStringLiteral("对象对齐"));
     QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QStringLiteral("贯穿环绕"));
     for (int i = 0; i < arrangeIds.size(); ++i) {
       auto *button = findItem("tool-" + arrangeIds[i], frame);
@@ -1093,6 +1110,7 @@ private slots:
     window->resize(1280, 864);
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(throughAccessible->text(QAccessible::Name), QString("Through"));
+    QTRY_COMPARE(alignAccessible->text(QAccessible::Name), QString("Align Objects"));
     anchor->forceActiveFocus();
     QTRY_VERIFY(anchor->hasActiveFocus());
     QTest::keyClick(window, Qt::Key_Return);
@@ -1108,6 +1126,37 @@ private slots:
     }
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!menu->property("visible").toBool());
+    alignPrimary->forceActiveFocus();
+    QTRY_VERIFY(alignPrimary->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(menu->property("visible").toBool());
+    auto *chrome = findItem("classicChrome");
+    QVERIFY(chrome);
+    QCOMPARE(chrome->property("menuTitle").toString(), QString("Align Objects"));
+    QVERIFY(commands->get("writer.imageAlignCenter")->checked &&
+            !commands->get("writer.imageAlignLeft")->checked &&
+            !commands->get("writer.imageAlignRight")->checked);
+    for (const auto &id : QStringList{"writer.imageAlignLeft",
+                                      "writer.imageAlignCenter",
+                                      "writer.imageAlignRight"}) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + id)) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc && acc->state().checkable &&
+              acc->state().checked == commands->get(id)->checked);
+    }
+    for (const auto &id : QStringList{"writer.imageAlignTop",
+                                      "writer.imageAlignMiddle",
+                                      "writer.imageAlignBottom"}) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + id)) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc && !acc->state().checkable && !acc->state().checked);
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!menu->property("visible").toBool());
     auto *document = qobject_cast<lm::ModernDocumentView *>(findItem("documentView"));
     QVERIFY(document);
     const auto selection = session->graphicSelectionId();
@@ -1116,8 +1165,6 @@ private slots:
         session->graphicSelectionBounds()).center()).toPoint();
     QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, imageCenter);
     QTRY_VERIFY(menu->property("opened").toBool());
-    auto *chrome = findItem("classicChrome");
-    QVERIFY(chrome);
     QCOMPARE(chrome->property("menuTitle").toString(), QString("Image context menu"));
     QCOMPARE(session->graphicSelectionId(), selection);
     QCOMPARE(session->graphicSelectionGeneration(), generation);
@@ -1127,6 +1174,12 @@ private slots:
     auto *replaceAccessible = QAccessible::queryAccessibleInterface(replace);
     QVERIFY(replaceAccessible);
     QCOMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QQuickItem *alignMenu = nullptr;
+    QTRY_VERIFY((alignMenu = findItem("classic-menu-entry-.uno:ObjectAlign"))
+                && alignMenu->isVisible() && alignMenu->isEnabled());
+    auto *alignCtxAccessible = QAccessible::queryAccessibleInterface(alignMenu);
+    QVERIFY(alignCtxAccessible);
+    QCOMPARE(alignCtxAccessible->text(QAccessible::Name), QString("Align Objects"));
     QQuickItem *arrangeMenu = nullptr;
     QTRY_VERIFY((arrangeMenu = findItem("classic-menu-entry-.uno:ArrangeFrameMenu"))
                 && arrangeMenu->isVisible() && arrangeMenu->isEnabled());
@@ -1135,9 +1188,11 @@ private slots:
     QCOMPARE(arrangeAccessible->text(QAccessible::Name), QString("Arrange"));
     QVERIFY(uiLanguage->setLocale("zh_CN"));
     QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QStringLiteral("替换..."));
+    QTRY_COMPARE(alignCtxAccessible->text(QAccessible::Name), QStringLiteral("对象对齐"));
     QTRY_COMPARE(arrangeAccessible->text(QAccessible::Name), QStringLiteral("排序"));
     QVERIFY(uiLanguage->setLocale("en"));
     QTRY_COMPARE(replaceAccessible->text(QAccessible::Name), QString("Replace..."));
+    QTRY_COMPARE(alignCtxAccessible->text(QAccessible::Name), QString("Align Objects"));
     QTRY_COMPARE(arrangeAccessible->text(QAccessible::Name), QString("Arrange"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!menu->property("visible").toBool() && document->hasActiveFocus());

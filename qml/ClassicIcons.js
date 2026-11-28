@@ -90,6 +90,7 @@ var frame = {
   ".uno:WrapLeft": "wrapleft",
   ".uno:WrapRight": "wrapright",
   ".uno:WrapThrough": "wrapthrough",
+  ".uno:ObjectAlign": "objectalign",
   ".uno:BringToFront": "bringtofront",
   ".uno:ObjectForwardOne": "objectforwardone",
   ".uno:ObjectBackOne": "objectbackone",

@@ -19042,6 +19042,481 @@ private slots:
     QCOMPARE(bytes(readonly), readonlyBytes);
     QVERIFY(warnings.isEmpty());
   }
+  void classicImageAlignWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto prefix = temporary.path() + "/UI image align";
+    const auto source = prefix + " source 中文.odt";
+    const auto switchDoc = prefix + " switch 中文.odt";
+    const auto asCharSource = prefix + " aschar 中文.odt";
+    const auto readonly = prefix + " readonly 中文.odt";
+    QVERIFY(QFile::copy(dir.filePath("image align.odt"), source));
+    QVERIFY(QFile::copy(dir.filePath("image align.odt"), switchDoc));
+    QVERIFY(QFile::copy(dir.filePath("image align aschar.odt"), asCharSource));
+    QVERIFY(QFile::copy(dir.filePath("readonly image align.odt"), readonly));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto originalSource = bytes(source);
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!originalSource.isEmpty() && !readonlyBytes.isEmpty());
+
+    QSignalSpy aligned(session.get(), &lm::DocumentSession::imageAlignFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    const auto receipt = [&](const QString &uno, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == uno)
+          return true;
+      return false;
+    };
+    const auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-image-align-failure");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QMetaObject::invokeMethod(cascade, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    auto *document =
+        qobject_cast<lm::ModernDocumentView *>(findItem("documentView"));
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(document && chrome && popup && cascade);
+
+    const QStringList alignIds{
+        QStringLiteral("writer.imageAlignLeft"),
+        QStringLiteral("writer.imageAlignCenter"),
+        QStringLiteral("writer.imageAlignRight"),
+        QStringLiteral("writer.imageAlignTop"),
+        QStringLiteral("writer.imageAlignMiddle"),
+        QStringLiteral("writer.imageAlignBottom")};
+    const QStringList alignLabelsEn{
+        QStringLiteral("Left"), QStringLiteral("Centered"),
+        QStringLiteral("Right"), QStringLiteral("Top"),
+        QStringLiteral("Middle"), QStringLiteral("Bottom")};
+    const QStringList alignLabelsZh{
+        QStringLiteral("左"), QStringLiteral("居中"),
+        QStringLiteral("右"), QStringLiteral("上"),
+        QStringLiteral("竖直居中"), QStringLiteral("下")};
+
+    const auto clickTwips = [&](QPoint pt) {
+      const QPoint scenePt =
+          document
+              ->mapToScene(document->documentRectToItem(QRectF(pt, QSizeF(1, 1)))
+                               .topLeft())
+              .toPoint();
+      QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, scenePt);
+    };
+    const auto selectParaImage = [&](QPoint pt = QPoint(3400, 3680)) {
+      const auto prevGen = session->graphicSelectionGeneration();
+      clickTwips(pt);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !session->graphicSelectionId().isEmpty() &&
+              session->graphicSelectionGeneration() != prevGen &&
+              session->imageAlignAvailable(".uno:ObjectAlignLeft"),
+          10000);
+    };
+    const auto closeMenus = [&] {
+      QMetaObject::invokeMethod(popup, "close");
+      QTRY_VERIFY(!popup->property("visible").toBool());
+      QTRY_VERIFY(!cascade->property("visible").toBool());
+    };
+    const auto openImageContextAlign = [&](bool keyboardTrigger = false) {
+      if (keyboardTrigger) {
+        document->forceActiveFocus();
+        QTRY_VERIFY(document->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+      } else {
+        const auto center =
+            document
+                ->mapToScene(document
+                                 ->documentRectToItem(
+                                     session->graphicSelectionBounds())
+                                 .center())
+                .toPoint();
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+      }
+      QTRY_VERIFY(popup->property("opened").toBool());
+      QQuickItem *alignSub = nullptr;
+      QTRY_VERIFY(
+          (alignSub = findItem("classic-menu-entry-.uno:ObjectAlign")) &&
+          alignSub->isVisible() && alignSub->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(alignSub);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name),
+               uiLanguage->simplifiedChinese() ? QStringLiteral("对象对齐")
+                                               : QStringLiteral("Align Objects"));
+      pressRenderedButton(alignSub);
+      QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                   uiLanguage->simplifiedChinese() ? QStringLiteral("对象对齐")
+                                                   : QStringLiteral("Align Objects"));
+    };
+
+    // 1. Open source: before graphic selection all 6 commands disabled, no Frame toolbar.
+    document->setZoom(1.0);
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
+    for (int i = 0; i < alignIds.size(); ++i) {
+      auto *act = commands->get(alignIds[i]);
+      QVERIFY(act && !act->enabled && act->checkable == (i < 3) && !act->checked);
+    }
+    QVERIFY(!findItem("classicFrameToolbar"));
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // 2. Select ImageA -> Frame toolbar .uno:ObjectAlign popup -> Centered -> checked state -> Undo/Redo/Reopen + ODF oracle.
+    selectParaImage();
+    const auto initialBounds = session->graphicSelectionBounds();
+    QQuickItem *frameToolbar = nullptr;
+    QTRY_VERIFY((frameToolbar = findItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    auto *alignBtn =
+        findItem("classic-reference-.uno:ObjectAlign", frameToolbar);
+    auto *alignDrop =
+        findItem("classic-dropdown-.uno:ObjectAlign", frameToolbar);
+    QVERIFY(alignBtn && alignBtn->isVisible() && alignBtn->isEnabled());
+    QVERIFY(alignDrop && alignDrop->isVisible() && alignDrop->isEnabled());
+
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    session->save(QUrl::fromLocalFile(baseline));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    pressRenderedButton(alignBtn);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QCOMPARE(chrome->property("menuTitle").toString(),
+             QStringLiteral("Align Objects"));
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name), alignLabelsEn[i]);
+      QCOMPARE(acc->state().checkable, i < 3);
+      QVERIFY(!acc->state().checked);
+    }
+    checkLabels(window->contentItem());
+    capture("classic-image-align-toolbar-popup");
+
+    auto alignFrom = aligned.size();
+    QQuickItem *centerEntry =
+        findItem("classic-menu-entry-writer.imageAlignCenter");
+    QVERIFY(centerEntry);
+    pressRenderedButton(centerEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), alignFrom + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && !aligned.last()[5].toBool());
+    QVERIFY(aligned.last()[6].toString().isEmpty());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(document->hasActiveFocus());
+    QTRY_VERIFY(commands->get(QStringLiteral("writer.imageAlignCenter"))->checked);
+    QVERIFY(session->graphicSelectionBounds().left() > initialBounds.left());
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
+    capture("classic-image-align-applied");
+
+    // Re-open via dropdown chevron to verify checked indicator in popup.
+    pressRenderedButton(alignDrop);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QQuickItem *centerChecked = nullptr;
+    QTRY_VERIFY((centerChecked =
+                     findItem("classic-menu-entry-writer.imageAlignCenter")) &&
+                centerChecked->isVisible());
+    auto *centerAcc = QAccessible::queryAccessibleInterface(centerChecked);
+    QVERIFY(centerAcc && centerAcc->state().checkable &&
+            centerAcc->state().checked);
+    closeMenus();
+
+    session->save(QUrl::fromLocalFile(applied));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 2, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    int n = results.size();
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    QTRY_VERIFY(!commands->get(QStringLiteral("writer.imageAlignCenter"))->checked);
+    session->save(QUrl::fromLocalFile(undone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    n = results.size();
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    QTRY_VERIFY(commands->get(QStringLiteral("writer.imageAlignCenter"))->checked);
+    session->save(QUrl::fromLocalFile(redone));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    session->close();
+    QTRY_VERIFY(!session->ready() &&
+                !commands->get("writer.imageAlignCenter")->enabled &&
+                !commands->get("writer.imageAlignCenter")->checked);
+    session->open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
+    capture("classic-image-align-reopened");
+    session->save(QUrl::fromLocalFile(reopened));
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 5, 10000);
+    QVERIFY(saved.last()[0].toBool());
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_align.py"),
+                  QStringLiteral("--aligned"), QStringLiteral("center"),
+                  baseline, applied, undone, redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+
+    // 3. imageContext > Align Objects (Right) + Command Palette (Middle).
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    selectParaImage();
+    const auto preRightBounds = session->graphicSelectionBounds();
+    openImageContextAlign();
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name), alignLabelsEn[i]);
+    }
+    capture("classic-image-align-context-en");
+    alignFrom = aligned.size();
+    QQuickItem *rightEntry =
+        findItem("classic-menu-entry-writer.imageAlignRight");
+    QVERIFY(rightEntry);
+    rightEntry->forceActiveFocus();
+    QTRY_VERIFY(rightEntry->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), alignFrom + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && document->hasActiveFocus());
+    QTRY_VERIFY(commands->get(QStringLiteral("writer.imageAlignRight"))->checked);
+    QVERIFY(session->graphicSelectionBounds().left() > preRightBounds.left());
+
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    auto *search = findItem("paletteSearch");
+    QVERIFY(search);
+    QTRY_VERIFY(search->hasActiveFocus());
+    QGuiApplication::clipboard()->setText(QStringLiteral("Middle"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QQuickItem *palItem = nullptr;
+    QTRY_VERIFY((palItem = findItem("palette-writer.imageAlignMiddle")) &&
+                palItem->isVisible() && palItem->isEnabled());
+    auto *palette = window->findChild<QObject *>("commandPalette");
+    QVERIFY(palette);
+    auto *palList = palette->property("commandList").value<QQuickItem *>();
+    QVERIFY(palList);
+    QTRY_COMPARE(
+        palList->property("currentItem").value<QQuickItem *>()->objectName(),
+        QStringLiteral("palette-writer.imageAlignMiddle"));
+    alignFrom = aligned.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), alignFrom + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && document->hasActiveFocus());
+    QVERIFY(commands->get(QStringLiteral("writer.imageAlignRight"))->checked);
+
+    // 4. afterMenuClose epoch guard: switching document drops pending Align trigger.
+    session->open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    selectParaImage();
+    QTRY_VERIFY((frameToolbar = findItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    alignBtn = findItem("classic-reference-.uno:ObjectAlign", frameToolbar);
+    QVERIFY(alignBtn);
+    pressRenderedButton(alignBtn);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QQuickItem *leftMenuEntry =
+        findItem("classic-menu-entry-writer.imageAlignLeft");
+    QVERIFY(leftMenuEntry);
+    const auto epochBefore = session->documentEpoch();
+    const auto triggersBefore = triggered.size();
+    const auto alignGuardBefore = aligned.size();
+    QVERIFY(QMetaObject::invokeMethod(
+        chrome, "activate", Q_ARG(QVariant, leftMenuEntry->property("modelData"))));
+    session->open(QUrl::fromLocalFile(switchDoc), true);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->ready() && session->documentEpoch() != epochBefore, 20000);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), triggersBefore);
+    QCOMPARE(aligned.size(), alignGuardBefore);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(source), originalSource);
+
+    // 5. zh_CN at 1440x900, 800x760 toolbar, and narrow 390x760 classicFrameOverflow + Shift+F10.
+    configure(0, 0, false, false, "zh");
+    selectParaImage();
+    QTRY_VERIFY((frameToolbar = findItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    alignBtn = findItem("classic-reference-.uno:ObjectAlign", frameToolbar);
+    QVERIFY(alignBtn);
+    auto *alignBtnAcc = QAccessible::queryAccessibleInterface(alignBtn);
+    QVERIFY(alignBtnAcc);
+    QTRY_COMPARE(alignBtnAcc->text(QAccessible::Name), QStringLiteral("对象对齐"));
+
+    openImageContextAlign();
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name), alignLabelsZh[i]);
+    }
+    checkLabels(window->contentItem());
+    capture("classic-image-align-context-zh");
+    closeMenus();
+
+    window->resize(800, 760);
+    QTRY_VERIFY(frameToolbar->parentItem() &&
+                !frameToolbar->parentItem()->property("overflowed").toBool());
+    auto *sendBtn =
+        findItem("tool-writer.imageArrangeSendToBack", frameToolbar);
+    QVERIFY(sendBtn);
+    QTRY_VERIFY(
+        sendBtn->mapToItem(frameToolbar, QPointF(sendBtn->width(), 0)).x() <=
+        frameToolbar->width());
+    checkLabels(window->contentItem());
+    capture("classic-image-align-toolbar-800-zh");
+
+    configure(1, 2, true, true, "zh");
+    window->resize(390, 760);
+    document->setZoom(1.0);
+    QTRY_VERIFY(frameToolbar->parentItem() &&
+                frameToolbar->parentItem()->property("overflowed").toBool());
+    QQuickItem *frameOverflow = nullptr;
+    QTRY_VERIFY((frameOverflow = findItem("classicFrameOverflow")) &&
+                frameOverflow->isVisible() && frameOverflow->isEnabled());
+    pressRenderedButton(frameOverflow);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    QVERIFY(chrome->property("currentMenuIsToolbarOverflow").toBool());
+    QVERIFY(popup->property("toolbarOverflowPresentation").toBool());
+    QQuickItem *overflowAlign = nullptr;
+    QTRY_VERIFY(
+        (overflowAlign = findItem("classic-menu-entry-.uno:ObjectAlign")) &&
+        overflowAlign->isVisible() && overflowAlign->isEnabled());
+    pressRenderedButton(overflowAlign);
+    QTRY_COMPARE(chrome->property("menuTitle").toString(),
+                 QStringLiteral("对象对齐"));
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name), alignLabelsZh[i]);
+    }
+    checkLabels(window->contentItem());
+    capture("classic-image-align-narrow-overflow-zh");
+    closeMenus();
+
+    openImageContextAlign(true);
+    QVERIFY(!cascade->property("visible").toBool());
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->text(QAccessible::Name), alignLabelsZh[i]);
+      const auto tl = item->mapToScene(QPointF(0, 0));
+      const auto br = item->mapToScene(QPointF(item->width(), item->height()));
+      QVERIFY(tl.x() >= 0 && tl.y() >= 0 && br.x() <= window->width() &&
+              br.y() <= window->height());
+    }
+    checkLabels(window->contentItem());
+    capture("classic-image-align-narrow-zh");
+    closeMenus();
+
+    // 6. As Character mixed state: horizontal 3 disabled, vertical 3 enabled.
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    document->setZoom(1.0);
+    session->open(QUrl::fromLocalFile(asCharSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    clickTwips(QPoint(2800, 2500));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->graphicSelectionAsChar() &&
+            session->imageAlignAvailable(".uno:AlignUp"),
+        10000);
+    QTRY_VERIFY((frameToolbar = findItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    alignBtn = findItem("classic-reference-.uno:ObjectAlign", frameToolbar);
+    QVERIFY(alignBtn && alignBtn->isEnabled());
+    pressRenderedButton(alignBtn);
+    QTRY_VERIFY(popup->property("visible").toBool());
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible());
+      QCOMPARE(item->isEnabled(), i >= 3);
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc);
+      QCOMPARE(acc->state().disabled, i < 3);
+    }
+    capture("classic-image-align-aschar");
+    alignFrom = aligned.size();
+    QQuickItem *middleEntry =
+        findItem("classic-menu-entry-writer.imageAlignMiddle");
+    QVERIFY(middleEntry && middleEntry->isEnabled());
+    pressRenderedButton(middleEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), alignFrom + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && session->dirty());
+
+    // 7. LoadReadonly disabled state & byte invariance.
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    clickTwips(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(!session->graphicSelectionId().isEmpty(), 10000);
+    QTRY_VERIFY((frameToolbar = findItem("classicFrameToolbar")) &&
+                frameToolbar->isVisible());
+    alignBtn = findItem("classic-reference-.uno:ObjectAlign", frameToolbar);
+    alignDrop = findItem("classic-dropdown-.uno:ObjectAlign", frameToolbar);
+    QVERIFY(alignBtn && !alignBtn->isEnabled());
+    QVERIFY(alignDrop && !alignDrop->isEnabled());
+    for (const auto &id : alignIds)
+      QVERIFY(!commands->get(id)->enabled);
+    openImageContextAlign();
+    const auto roTriggered = triggered.size();
+    const auto roAligned = aligned.size();
+    for (int i = 0; i < alignIds.size(); ++i) {
+      QQuickItem *item = nullptr;
+      QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
+                  item->isVisible() && !item->isEnabled());
+      auto *acc = QAccessible::queryAccessibleInterface(item);
+      QVERIFY(acc && acc->state().disabled);
+    }
+    capture("classic-image-align-readonly");
+    QQuickItem *roEntry =
+        findItem("classic-menu-entry-writer.imageAlignLeft");
+    pressRenderedButton(roEntry);
+    roEntry->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(40);
+    QCOMPARE(triggered.size(), roTriggered);
+    QCOMPARE(aligned.size(), roAligned);
+    closeMenus();
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(readonly), readonlyBytes);
+    QVERIFY(warnings.isEmpty());
+  }
   void classicEmbeddedImageWorkflow_data() {
     QTest::addColumn<QByteArray>("encoding");
     QTest::newRow("png") << QByteArrayLiteral("PNG");
