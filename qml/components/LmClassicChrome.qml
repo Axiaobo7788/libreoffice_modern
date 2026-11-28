@@ -132,7 +132,8 @@ Rectangle {
     property real viewportZoom: 1
     readonly property bool currentMenuIsRecent: isRecentDocumentMenu(currentItems)
     readonly property bool menuVisible: referenceMenu.visible
-    readonly property bool currentMenuIsToolbarOverflow: menuAnchor
+    readonly property bool currentMenuIsToolbarOverflow: ancestors.length === 0
+        && menuAnchor
         && (menuAnchor.objectName === "classicStandardOverflow"
             || menuAnchor.objectName === "classicFormatOverflow"
             || menuAnchor.objectName === "classicFrameOverflow"

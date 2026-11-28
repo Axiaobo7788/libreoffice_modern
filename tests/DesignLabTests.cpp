@@ -19169,7 +19169,11 @@ private slots:
     document->setZoom(1.0);
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
-    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 &&
+                                 document->visibleTileCount() > 0 &&
+                                 session->pendingTileCount() == 0,
+                             20000);
+    document->refresh();
     for (int i = 0; i < alignIds.size(); ++i) {
       auto *act = commands->get(alignIds[i]);
       QVERIFY(act && !act->enabled && act->checkable == (i < 3) && !act->checked);
@@ -19269,7 +19273,11 @@ private slots:
                 !commands->get("writer.imageAlignCenter")->checked);
     session->open(QUrl::fromLocalFile(redone));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
-    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 &&
+                                 document->visibleTileCount() > 0 &&
+                                 session->pendingTileCount() == 0,
+                             20000);
+    document->refresh();
     capture("classic-image-align-reopened");
     session->save(QUrl::fromLocalFile(reopened));
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 5, 10000);
@@ -19414,6 +19422,22 @@ private slots:
     pressRenderedButton(overflowAlign);
     QTRY_COMPARE(chrome->property("menuTitle").toString(),
                  QStringLiteral("对象对齐"));
+    QTRY_VERIFY(!chrome->property("currentMenuIsToolbarOverflow").toBool());
+    QVERIFY(!popup->property("toolbarOverflowPresentation").toBool());
+    QVERIFY(!popup->property("toolbarPresentation").toBool());
+    QVERIFY(popup->property("menuHeaderVisible").toBool());
+    auto *overflowHeader = findItem("classicMenuHeader");
+    auto *overflowMenuList = findItem("classicMenuEntries");
+    QVERIFY(overflowHeader && overflowMenuList);
+    QTRY_VERIFY(overflowHeader->isVisible());
+    QTRY_VERIFY(overflowMenuList->height() >=
+                overflowMenuList->property("contentHeight").toReal() - 1.0);
+    const auto headerTl = overflowHeader->mapToScene(QPointF(0, 0));
+    const auto headerBr = overflowHeader->mapToScene(
+        QPointF(overflowHeader->width(), overflowHeader->height()));
+    QVERIFY(headerTl.x() >= 0 && headerTl.y() >= 0 &&
+            headerBr.x() <= window->width() &&
+            headerBr.y() <= window->height());
     for (int i = 0; i < alignIds.size(); ++i) {
       QQuickItem *item = nullptr;
       QTRY_VERIFY((item = findItem("classic-menu-entry-" + alignIds[i])) &&
@@ -19421,9 +19445,39 @@ private slots:
       auto *acc = QAccessible::queryAccessibleInterface(item);
       QVERIFY(acc);
       QCOMPARE(acc->text(QAccessible::Name), alignLabelsZh[i]);
+      const auto listTop = item->mapToItem(overflowMenuList, QPointF(0, 0)).y();
+      const auto listBottom =
+          item->mapToItem(overflowMenuList, QPointF(0, item->height())).y();
+      QVERIFY2(listTop >= -1.0 &&
+                   listBottom <= overflowMenuList->height() + 1.0,
+               qPrintable(QStringLiteral("Overflow submenu entry %1 clipped: "
+                                         "top=%2 bottom=%3 listHeight=%4")
+                              .arg(alignIds[i])
+                              .arg(listTop)
+                              .arg(listBottom)
+                              .arg(overflowMenuList->height())));
+      const auto tl = item->mapToScene(QPointF(0, 0));
+      const auto br = item->mapToScene(QPointF(item->width(), item->height()));
+      QVERIFY(tl.x() >= 0 && tl.y() >= 0 && br.x() <= window->width() &&
+              br.y() <= window->height());
     }
     checkLabels(window->contentItem());
     capture("classic-image-align-narrow-overflow-zh");
+    QQuickItem *backBtn = nullptr;
+    for (auto *child : overflowHeader->childItems()) {
+      if (child->isVisible() &&
+          child->property("text").toString() == QStringLiteral("‹")) {
+        backBtn = child;
+        break;
+      }
+    }
+    QVERIFY(backBtn);
+    pressRenderedButton(backBtn);
+    QTRY_VERIFY(chrome->property("currentMenuIsToolbarOverflow").toBool());
+    QVERIFY(popup->property("toolbarOverflowPresentation").toBool());
+    QVERIFY(!overflowHeader->isVisible());
+    QTRY_VERIFY(findItem("classic-menu-entry-.uno:ObjectAlign") &&
+                findItem("classic-menu-entry-.uno:ObjectAlign")->isVisible());
     closeMenus();
 
     openImageContextAlign(true);
