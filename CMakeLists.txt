@@ -196,11 +196,12 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 1230 FIXTURES_REQUIRED docume
  # Keep fault/shutdown deadlines strong; table save/history workflows run in
  # their own suite instead of exhausting the original Foundation watchdog.
  add_test(NAME image-wrap COMMAND ${LM_GUI_ONLY_LAUNCHER}
-   --timeout 180 -- $<TARGET_FILE:image-tests> -o "${LM_TEST_ROOT}/image-wrap.txt,txt")
- # The exact-source 15-case suite completed in 121.247s after two 120s
- # aggregate watchdog expirations. Request-level deadlines remain unchanged;
- # this budget covers the complete isolated process and cleanup only.
- set_tests_properties(image-wrap PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+   --timeout 270 -- $<TARGET_FILE:image-tests> -o "${LM_TEST_ROOT}/image-wrap.txt,txt")
+ # The 30-case suite (with Selected-Image Arrange and Align Objects) completed
+ # in 185.087s after exceeding the former 180s aggregate launcher watchdog.
+ # Request-level deadlines remain unchanged; this budget covers the complete
+ # isolated process and cleanup only.
+ set_tests_properties(image-wrap PROPERTIES TIMEOUT 300 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  add_test(NAME table-structure COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 120 -- $<TARGET_FILE:table-tests> tableStructureWorkflow -o "${LM_TEST_ROOT}/table-structure.txt,txt")
  set_tests_properties(table-structure PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
