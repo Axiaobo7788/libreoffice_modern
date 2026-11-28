@@ -43,6 +43,7 @@ class SelectionModeWorkerState;
 class OnlineAutoFormatWorkerState;
 class RedlineDecisionWorkerState;
 class ImageArrangeWorkerState;
+class ImageAlignWorkerState;
 class LibreOfficeWorker : public QObject {
   Q_OBJECT
 public:
@@ -299,6 +300,8 @@ public:
                    quint64 epoch, quint64 intent);
   void imageArrange(const QString &uno, const QString &id, quint64 generation,
                     quint64 epoch, quint64 intent);
+  void imageAlign(const QString &uno, const QString &id, quint64 generation,
+                  quint64 epoch, quint64 intent);
   void resizeImage(const QString &id, quint64 generation, int handle,
                    QPoint start, QPoint end, quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
@@ -574,7 +577,8 @@ signals:
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
                                    bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id,
-                      QRectF bounds, QVariantList handles, int rotation);
+                      QRectF bounds, QVariantList handles, int rotation,
+                      bool asChar = false);
   void pointerMenuResult(quint64 epoch, quint64 ticket, quint64 graphicGeneration);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void imageWrapResult(quint64 epoch, quint64 intent, QString uno,
@@ -585,6 +589,9 @@ signals:
   void imageArrangeResult(quint64 epoch, quint64 intent, quint64 generation,
                           QString id, QString uno, bool applied,
                           bool unchanged, QString error);
+  void imageAlignResult(quint64 epoch, quint64 intent, quint64 generation,
+                        QString id, QString uno, bool applied,
+                        bool unchanged, QString error);
   void imageReplacementResult(quint64 epoch, quint64 intent,
                               quint64 generation, QString id,
                               bool replaced, QString error);
@@ -1088,13 +1095,16 @@ private:
   void finishImageWrap(const QString &error = {});
   void finishImageAnchor(const QString &error = {});
   void finishImageArrange(const QString &error = {});
+  void finishImageAlign(const QString &error = {});
   void finishImageReplacement(const QString &error = {});
   void finishImageResize(const QString &error = {});
   ImageArrangeWorkerState *m_imageArrangeState = nullptr;
+  ImageAlignWorkerState *m_imageAlignState = nullptr;
   QString m_writerGraphicId;
   QRect m_writerGraphicBounds;
   QVariantList m_writerGraphicHandles;
   int m_writerGraphicRotation = 0;
+  bool m_writerGraphicAsChar = false;
   quint64 m_graphicGeneration = 0;
   QSet<QString> m_imageWrapEnabled;
   QString m_imageWrapCommand, m_imageWrapId;

@@ -2208,6 +2208,22 @@ void LibreOfficeEngine::imageArrange(const QString &uno, const QString &id,
         {"generation", QVariant::fromValue(generation)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::imageAlign(const QString &uno, const QString &id,
+                                   quint64 generation, quint64 epoch,
+                                   quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "Image align rejected before mutation: stale document");
+    emit imageAlignResult(epoch, intent, generation, id, uno, false, false,
+                          "The document changed before image alignment");
+    return;
+  }
+  send(Message::ImageAlign,
+       {{"uno", uno}, {"id", id},
+        {"generation", QVariant::fromValue(generation)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::resizeImage(const QString &id,
                                     quint64 graphicGeneration, int handle,
                                     QPoint start, QPoint end, quint64 epoch,
@@ -2492,7 +2508,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit graphicContext(epoch, p.value("generation").toULongLong(),
                         p.value("id").toString(), p.value("bounds").toRectF(),
                         p.value("handles").toList(),
-                        p.value("rotation").toInt());
+                        p.value("rotation").toInt(),
+                        p.value("asChar").toBool());
     break;
   case Message::PhysicalPageCount:
     emit physicalPageCountChanged(epoch, p.value("count").toInt(),
@@ -2545,6 +2562,13 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     break;
   case Message::ImageArrangeResult:
     emit imageArrangeResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("id").toString(),
+        p.value("uno").toString(), p.value("applied").toBool(),
+        p.value("unchanged").toBool(), p.value("error").toString());
+    break;
+  case Message::ImageAlignResult:
+    emit imageAlignResult(
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("id").toString(),
         p.value("uno").toString(), p.value("applied").toBool(),

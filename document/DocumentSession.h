@@ -9,6 +9,7 @@
 #include "writer/formatting/TableSplitSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
+#include "writer/images/ImageAlignSessionState.h"
 #include "writer/images/ImageArrangeSessionState.h"
 #include "writer/images/ImageClipboardState.h"
 #include "writer/links/HyperlinkSessionState.h"
@@ -125,6 +126,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QString imageAnchorError READ imageAnchorError NOTIFY changed)
   Q_PROPERTY(bool imageArrangePending READ imageArrangePending NOTIFY changed)
   Q_PROPERTY(QString imageArrangeError READ imageArrangeError NOTIFY changed)
+  Q_PROPERTY(bool imageAlignPending READ imageAlignPending NOTIFY changed)
+  Q_PROPERTY(QString imageAlignError READ imageAlignError NOTIFY changed)
   Q_PROPERTY(bool imageReplacementAvailable READ imageReplacementAvailable NOTIFY changed)
   Q_PROPERTY(bool imageReplacementPending READ imageReplacementPending NOTIFY changed)
   Q_PROPERTY(QString imageReplacementError READ imageReplacementError NOTIFY changed)
@@ -158,6 +161,7 @@ class DocumentSession : public QObject {
   Q_PROPERTY(QRectF graphicSelectionBounds READ graphicSelectionBounds NOTIFY changed)
   Q_PROPERTY(bool graphicSelectionSizeAvailable READ graphicSelectionSizeAvailable NOTIFY changed)
   Q_PROPERTY(QVariantList graphicSelectionHandles READ graphicSelectionHandles NOTIFY changed)
+  Q_PROPERTY(bool graphicSelectionAsChar READ graphicSelectionAsChar NOTIFY changed)
   Q_PROPERTY(bool imageCopyAvailable READ imageCopyAvailable NOTIFY changed)
   Q_PROPERTY(bool imageResizeAvailable READ imageResizeAvailable NOTIFY changed)
   Q_PROPERTY(bool imageResizePending READ imageResizePending NOTIFY changed)
@@ -611,6 +615,7 @@ public:
         m_graphicBounds.isValid() && m_graphicRotation == 0;
   }
   QVariantList graphicSelectionHandles() const { return m_graphicHandles; }
+  bool graphicSelectionAsChar() const { return m_graphicAnchorAsChar; }
   bool imageCopyAvailable() const;
   bool imageResizeAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
@@ -1340,6 +1345,7 @@ public:
         pageColumnsPending() ||
         characterFormatPending() ||
         imageAnchorPending() || imageArrangePending() ||
+        imageAlignPending() ||
         imageReplacementPending() ||
         imageResizePending() ||
         copyPending() ||
@@ -1594,6 +1600,12 @@ public:
                                 quint64 expectedGraphicGeneration);
   bool imageArrangePending() const { return m_imageArrangeState->pending(); }
   QString imageArrangeError() const { return m_imageArrangeState->error; }
+  Q_INVOKABLE bool imageAlignAvailable(const QString &uno) const;
+  Q_INVOKABLE bool imageAlignChecked(const QString &uno) const;
+  Q_INVOKABLE bool imageAlign(const QString &uno, quint64 expectedEpoch,
+                              quint64 expectedGraphicGeneration);
+  bool imageAlignPending() const { return m_imageAlignState->pending(); }
+  QString imageAlignError() const { return m_imageAlignState->error; }
   bool imageReplacementAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired &&
@@ -1800,6 +1812,9 @@ signals:
   void imageArrangeFinished(quint64 epoch, quint64 graphicGeneration,
                             QString graphicId, QString uno, bool applied,
                             bool unchanged, QString error);
+  void imageAlignFinished(quint64 epoch, quint64 graphicGeneration,
+                          QString graphicId, QString uno, bool applied,
+                          bool unchanged, QString error);
   void imageResizeFinished(quint64 epoch, quint64 graphicGeneration,
                            QString graphicId, QRectF bounds, bool resized,
                            QString error);
@@ -2134,6 +2149,7 @@ private:
   QString localizedSectionRemovalError(const QString &message) const;
   QString localizedRedlineDecisionError(const QString &message) const;
   QString localizedImageArrangeError(const QString &message) const;
+  QString localizedImageAlignError(const QString &message) const;
   void invalidateFindMatch();
   void invalidateBookmarkNavigationSelection();
   void quarantineBookmarkNavigation(const QString &problem);
@@ -2165,6 +2181,7 @@ private:
   bool m_imageAnchorBlocked = false;
   QTimer *m_imageAnchorDeadline = nullptr;
   ImageArrangeSessionState *m_imageArrangeState = nullptr;
+  ImageAlignSessionState *m_imageAlignState = nullptr;
   quint64 m_pendingImageResizeIntent = 0;
   quint64 m_pendingImageResizeGraphicGeneration = 0;
   QString m_pendingImageResizeGraphicId;
@@ -2366,6 +2383,7 @@ private:
   quint64 m_tableContextGeneration = 0;
   quint64 m_textContextGeneration = 0;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
+  bool m_graphicAnchorAsChar = false;
   QString m_error, m_title, m_path, m_version;
   QString m_pageStatus, m_wordCountStatus, m_pageStyleName, m_languageStatus;
   QString m_objectStatusText;

@@ -4,6 +4,7 @@
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/images/ImageAlignSessionState.h"
 #include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/images/ImageClipboardState.h"
 #include "engine/BookmarkActions.h"
@@ -31,6 +32,7 @@
 #include "document/writer/view/SelectionModeSessionState.h"
 #include "document/writer/view/OnlineAutoFormatSessionState.h"
 #include "engine/writer/view/OnlineAutoFormatState.h"
+#include "engine/writer/images/ImageAlignState.h"
 #include "engine/writer/images/ImageArrangeState.h"
 
 #include <QDataStream>
@@ -2072,6 +2074,122 @@ private slots:
     session.resetAll();
     QVERIFY(!session.blocked && !session.isQuarantined(66));
     QVERIFY(session.error.isEmpty() && session.enabledCommands.isEmpty());
+  }
+  void imageAlignContract() {
+    using namespace lm;
+    for (const auto &uno : {QStringLiteral(".uno:ObjectAlignLeft"),
+                            QStringLiteral(".uno:AlignCenter"),
+                            QStringLiteral(".uno:ObjectAlignRight")}) {
+      QVERIFY(isImageHorizontalAlignCommand(uno));
+      QVERIFY(!isImageVerticalAlignCommand(uno));
+      QVERIFY(isImageAlignCommand(uno));
+    }
+    for (const auto &uno : {QStringLiteral(".uno:AlignUp"),
+                            QStringLiteral(".uno:AlignMiddle"),
+                            QStringLiteral(".uno:AlignDown")}) {
+      QVERIFY(!isImageHorizontalAlignCommand(uno));
+      QVERIFY(isImageVerticalAlignCommand(uno));
+      QVERIFY(isImageAlignCommand(uno));
+    }
+    for (const auto &other : {QStringLiteral(".uno:ObjectAlign"),
+                              QStringLiteral(".uno:BringToFront"),
+                              QStringLiteral(".uno:LeftPara"),
+                              QStringLiteral(".uno:WrapOff"),
+                              QString()}) {
+      QVERIFY(!isImageHorizontalAlignCommand(other));
+      QVERIFY(!isImageVerticalAlignCommand(other));
+      QVERIFY(!isImageAlignCommand(other));
+    }
+
+    const QByteArray floatingPayload =
+        R"(1418, 2828, 1700, 1700, 0, {"id":"8","type":601,"isWriterGraphic":true,"handles":{"kinds":{"rectangle":{"1":[{"kind":"1","point":{"x":"1418","y":"2828"}}],"2":[{"kind":"2","point":{"x":"2268","y":"2828"}}],"3":[{"kind":"3","point":{"x":"3118","y":"2828"}}],"4":[{"kind":"4","point":{"x":"1418","y":"3678"}}],"5":[{"kind":"5","point":{"x":"3118","y":"3678"}}],"6":[{"kind":"6","point":{"x":"1418","y":"4528"}}],"7":[{"kind":"7","point":{"x":"2268","y":"4528"}}],"8":[{"kind":"8","point":{"x":"3118","y":"4528"}}]},"anchor":{"16":[{"id":"8","kind":"16","point":{"x":"1418","y":"1694"}}]}}}})";
+    const auto floatingSel = writerGraphicSelection(floatingPayload);
+    QVERIFY(floatingSel.valid && !floatingSel.asChar);
+    QCOMPARE(floatingSel.id, QStringLiteral("8"));
+
+    const QByteArray asCharPayload =
+        R"(2130, 1712, 1700, 1700, 0, {"id":"9","type":601,"isWriterGraphic":true,"handles":{"kinds":{"rectangle":{"1":[{"kind":"1","point":{"x":"2130","y":"1712"}}],"2":[{"kind":"2","point":{"x":"2980","y":"1712"}}],"3":[{"kind":"3","point":{"x":"3830","y":"1712"}}],"4":[{"kind":"4","point":{"x":"2130","y":"2562"}}],"5":[{"kind":"5","point":{"x":"3830","y":"2562"}}],"6":[{"kind":"6","point":{"x":"2130","y":"3412"}}],"7":[{"kind":"7","point":{"x":"2980","y":"3412"}}],"8":[{"kind":"8","point":{"x":"3830","y":"3412"}}]},"anchor":""}}})";
+    const auto asCharSel = writerGraphicSelection(asCharPayload);
+    QVERIFY(asCharSel.valid && asCharSel.asChar);
+    QCOMPARE(asCharSel.id, QStringLiteral("9"));
+
+    ImageAlignWorkerState worker(this);
+    QVERIFY(!worker.pending() && worker.checkedCommands.isEmpty());
+    // Horizontal checked tracking via IsActivePayload ("true"/"false");
+    // vertical commands and non-"true" values must never become checked.
+    worker.observeState(QStringLiteral(".uno:ObjectAlignLeft"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:AlignUp"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:BringToFront"), QStringLiteral("true"));
+    QVERIFY(worker.isChecked(QStringLiteral(".uno:ObjectAlignLeft")));
+    QVERIFY(!worker.isChecked(QStringLiteral(".uno:AlignUp")));
+    QVERIFY(!worker.isChecked(QStringLiteral(".uno:BringToFront")));
+    worker.observeState(QStringLiteral(".uno:ObjectAlignLeft"), QStringLiteral("false"));
+    QVERIFY(!worker.isChecked(QStringLiteral(".uno:ObjectAlignLeft")));
+    worker.observeState(QStringLiteral(".uno:AlignCenter"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:AlignCenter"), QStringLiteral("disabled"));
+    QVERIFY(!worker.isChecked(QStringLiteral(".uno:AlignCenter")));
+    worker.observeState(QStringLiteral(".uno:ObjectAlignRight"), QStringLiteral("true"));
+    worker.begin(15, 8, 4, QStringLiteral("8"), QStringLiteral(".uno:ObjectAlignRight"), 2, 1);
+    worker.receiptObserved = true;
+    worker.deadline->start(10000);
+    QVERIFY(worker.pending());
+    QCOMPARE(worker.intent, quint64(15));
+    QCOMPARE(worker.epoch, quint64(8));
+    QCOMPARE(worker.generation, quint64(4));
+    QCOMPARE(worker.id, QStringLiteral("8"));
+    QCOMPARE(worker.uno, QStringLiteral(".uno:ObjectAlignRight"));
+    QCOMPARE(worker.undoBefore, 2);
+    QCOMPARE(worker.redoBefore, 1);
+    worker.clearTransaction();
+    QVERIFY(!worker.pending() && !worker.deadline->isActive());
+    QVERIFY(!worker.receiptObserved);
+    QVERIFY(worker.isChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    worker.clearChecked();
+    QVERIFY(worker.checkedCommands.isEmpty());
+    worker.observeState(QStringLiteral(".uno:ObjectAlignLeft"), QStringLiteral("true"));
+    worker.resetAll();
+    QVERIFY(worker.checkedCommands.isEmpty());
+
+    ImageAlignSessionState session(this);
+    QVERIFY(!session.pending() && !session.blocked && session.checkedCommands.isEmpty());
+    session.observeState(QStringLiteral(".uno:AlignCenter"), QStringLiteral("true"));
+    session.observeState(QStringLiteral(".uno:AlignMiddle"), QStringLiteral("true"));
+    QVERIFY(session.isChecked(QStringLiteral(".uno:AlignCenter")));
+    QVERIFY(!session.isChecked(QStringLiteral(".uno:AlignMiddle")));
+    session.observeState(QStringLiteral(".uno:AlignCenter"), QStringLiteral("enabled"));
+    QVERIFY(!session.isChecked(QStringLiteral(".uno:AlignCenter")));
+
+    session.reserve(9, QStringLiteral("88"), QStringLiteral(".uno:AlignDown"),
+                    true, false, true, QStringLiteral("Prior edit"));
+    QVERIFY(session.pending());
+    session.intent = 55;
+    QVERIFY(session.wasDirty && !session.wasConfirmedDirty && session.hadValidatedHistory);
+    QCOMPARE(session.previousDirtyReason, QStringLiteral("Prior edit"));
+    QVERIFY(session.matches(55, 9, QStringLiteral("88"), QStringLiteral(".uno:AlignDown")));
+    QVERIFY(!session.matches(56, 9, QStringLiteral("88"), QStringLiteral(".uno:AlignDown")));
+    QVERIFY(!session.matches(55, 10, QStringLiteral("88"), QStringLiteral(".uno:AlignDown")));
+    QVERIFY(!session.matches(55, 9, QStringLiteral("89"), QStringLiteral(".uno:AlignDown")));
+    QVERIFY(!session.matches(55, 9, QStringLiteral("88"), QStringLiteral(".uno:AlignUp")));
+
+    session.noMutationObserved = true;
+    session.clearPending();
+    QVERIFY(!session.pending() && !session.wasDirty && !session.hadValidatedHistory);
+    QVERIFY(!session.noMutationObserved && session.previousDirtyReason.isEmpty());
+
+    session.observeState(QStringLiteral(".uno:ObjectAlignLeft"), QStringLiteral("true"));
+    session.begin(66, 12, QStringLiteral("99"), QStringLiteral(".uno:ObjectAlignLeft"),
+                  false, false, false, QString());
+    session.deadline->start(10000);
+    QVERIFY(session.matches(66, 12, QStringLiteral("99"), QStringLiteral(".uno:ObjectAlignLeft")));
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.pending() && !session.deadline->isActive());
+    QVERIFY(session.blocked && session.isQuarantined(66));
+    QVERIFY(session.checkedCommands.isEmpty());
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+
+    session.resetAll();
+    QVERIFY(!session.blocked && !session.isQuarantined(66));
+    QVERIFY(session.error.isEmpty() && session.checkedCommands.isEmpty());
   }
 
 };

@@ -303,6 +303,8 @@ public:
                    quint64 epoch, quint64 intent);
   void imageArrange(const QString &uno, const QString &id, quint64 generation,
                     quint64 epoch, quint64 intent);
+  void imageAlign(const QString &uno, const QString &id, quint64 generation,
+                  quint64 epoch, quint64 intent);
   void resizeImage(const QString &id, quint64 graphicGeneration, int handle,
                    QPoint start, QPoint end, quint64 epoch, quint64 intent);
   void key(int type, int character, int code, quint64 intent = 0,
@@ -584,7 +586,8 @@ signals:
   void formatPaintbrushApplyResult(quint64 epoch, quint64 intent, bool applied,
                                    bool unchanged, QString error);
   void graphicContext(quint64 epoch, quint64 generation, QString id,
-                      QRectF bounds, QVariantList handles, int rotation);
+                      QRectF bounds, QVariantList handles, int rotation,
+                      bool asChar = false);
   void pointerMenuResult(quint64 epoch, quint64 ticket, quint64 graphicGeneration);
   void imageWrapRejected(quint64 epoch, quint64 intent, QString reason);
   void imageWrapResult(quint64 epoch, quint64 intent, QString uno,
@@ -595,6 +598,9 @@ signals:
   void imageArrangeResult(quint64 epoch, quint64 intent, quint64 generation,
                           QString id, QString uno, bool applied,
                           bool unchanged, QString error);
+  void imageAlignResult(quint64 epoch, quint64 intent, quint64 generation,
+                        QString id, QString uno, bool applied,
+                        bool unchanged, QString error);
   void imageReplacementResult(quint64 epoch, quint64 intent,
                               quint64 generation, QString id,
                               bool replaced, QString error);

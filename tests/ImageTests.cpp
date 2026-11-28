@@ -1343,6 +1343,515 @@ private slots:
     QVERIFY(!owned.dirty());
     QCOMPARE(bytes(readonlySource), readonlyBytes);
   }
+  void imageAlignNativeGuard() {
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto sourceFixture = dir.filePath(QStringLiteral("image align.odt"));
+    const auto readonlyFixture =
+        dir.filePath(QStringLiteral("readonly image align.odt"));
+    const auto source = work.path() + "/align source 中文.odt";
+    const auto readonly = work.path() + "/align readonly 中文.odt";
+    QVERIFY(QFile::copy(sourceFixture, source));
+    QVERIFY(QFile::copy(readonlyFixture, readonly));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto originalSource = bytes(source);
+    const auto originalReadonly = bytes(readonly);
+    QVERIFY(!originalSource.isEmpty() && !originalReadonly.isEmpty());
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/align-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy callbacks(&native, &lm::LibreOfficeEngine::callback);
+    QSignalSpy graphics(&native, &lm::LibreOfficeEngine::graphicContext);
+    QSignalSpy alignResults(&native,
+                            &lm::LibreOfficeEngine::imageAlignResult);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy saved(&native, &lm::LibreOfficeEngine::saved);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < callbacks.size(); ++i)
+        if (callbacks[i][1].toInt() == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+            QJsonDocument::fromJson(callbacks[i][2].toByteArray())
+                    .object()
+                    .value("commandName") == name)
+          return true;
+      return false;
+    };
+    const auto state = [&](const QString &uno) {
+      for (int i = callbacks.size() - 1; i >= 0; --i) {
+        const auto c = callbacks[i];
+        if (c[1].toInt() == LOK_CALLBACK_STATE_CHANGED &&
+            c[2].toByteArray().startsWith(uno.toUtf8() + "="))
+          return QString::fromUtf8(c[2].toByteArray().mid(uno.size() + 1));
+      }
+      return QString();
+    };
+    const auto click = [&](QPoint point) {
+      native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, point.x(), point.y(), 1, 1,
+                   0);
+      native.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, point.x(), point.y(), 1, 1, 0);
+    };
+
+    native.open(source, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    QVERIFY(!opened.last()[5].toBool());
+
+    // Rejected before any graphic is selected.
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                      QStringLiteral("999"), 1, 77, 900);
+    QTRY_COMPARE(alignResults.size(), 1);
+    QVERIFY(!alignResults.last()[5].toBool() &&
+            !alignResults.last()[6].toBool());
+    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(900));
+
+    // Select ImageA (floating paragraph-anchored).
+    click(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !graphics.isEmpty() && !graphics.last()[2].toString().isEmpty(), 10000);
+    const auto id = graphics.last()[2].toString();
+    const auto token = graphics.last()[1].toULongLong();
+    QVERIFY(!graphics.last()[6].toBool());
+    QTRY_COMPARE(state(QStringLiteral(".uno:ObjectAlignLeft")),
+                 QStringLiteral("false"));
+
+    auto r = alignResults.size();
+    auto n = callbacks.size();
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"), id, 0, 77, 920);
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"), id, token + 100,
+                      77, 921);
+    native.imageAlign(QStringLiteral(".uno:ObjectAlign"), id, token, 77, 922);
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                      QStringLiteral("not-current"), token, 77, 923);
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"), id, token, 76,
+                      924);
+    QTRY_COMPARE(alignResults.size(), r + 5);
+    QVERIFY(!receipt(QStringLiteral(".uno:ObjectAlignLeft"), n));
+    QVERIFY(!receipt(QStringLiteral(".uno:ObjectAlign"), n));
+
+    // Raw UNO dispatch must not bypass the typed API.
+    r = alignResults.size();
+    native.command(QStringLiteral(".uno:ObjectAlignLeft"), {}, 930);
+    QTRY_COMPARE(alignResults.size(), r + 1);
+    QVERIFY(!alignResults.last()[5].toBool() &&
+            !alignResults.last()[6].toBool());
+    QVERIFY(alignResults.last()[7].toString().contains(
+        QStringLiteral("validated")));
+    QVERIFY(!receipt(QStringLiteral(".uno:ObjectAlignLeft"), n));
+
+    // Exercise all 6 Align commands on ImageA; each returns SfxVoidItem
+    // success=false yet produces a real undoable mutation.
+    const QStringList allUnos{
+        QStringLiteral(".uno:ObjectAlignLeft"),
+        QStringLiteral(".uno:AlignCenter"),
+        QStringLiteral(".uno:ObjectAlignRight"),
+        QStringLiteral(".uno:AlignUp"),
+        QStringLiteral(".uno:AlignMiddle"),
+        QStringLiteral(".uno:AlignDown"),
+    };
+    for (int i = 0; i < allUnos.size(); ++i) {
+      const auto &uno = allUnos.at(i);
+      const auto current = graphics.last();
+      n = callbacks.size();
+      r = alignResults.size();
+      native.imageAlign(uno, current[2].toString(),
+                        current[1].toULongLong(), 77, 940 + i);
+      QTRY_VERIFY(receipt(uno, n));
+      QTRY_COMPARE(alignResults.size(), r + 1);
+      const auto res = alignResults.last();
+      QCOMPARE(res[1].toULongLong(), quint64(940 + i));
+      QCOMPARE(res[4].toString(), uno);
+      QVERIFY(res[5].toBool());
+      QVERIFY(!res[6].toBool());
+      QVERIFY(res[7].toString().isEmpty());
+      if (i < 3) {
+        QTRY_COMPARE(state(uno), QStringLiteral("true"));
+      } else {
+        QTRY_COMPARE(state(uno), QStringLiteral("false"));
+      }
+    }
+
+    // Deselect to text cursor: horizontal =true resets to =false, stale token
+    // is rejected without UNO_COMMAND_RESULT.
+    const auto stale = graphics.last();
+    click(QPoint(1600, 1450));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !graphics.isEmpty() && graphics.last()[2].toString().isEmpty(), 10000);
+    QTRY_COMPARE(state(QStringLiteral(".uno:ObjectAlignRight")),
+                 QStringLiteral("false"));
+    r = alignResults.size();
+    n = callbacks.size();
+    native.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                      stale[2].toString(), stale[1].toULongLong(), 77, 960);
+    QTRY_COMPARE(alignResults.size(), r + 1);
+    QVERIFY(!alignResults.last()[5].toBool() &&
+            !alignResults.last()[6].toBool());
+    QVERIFY(!receipt(QStringLiteral(".uno:ObjectAlignLeft"), n));
+
+    // LoadReadonly rejects every slot before postUnoCommand and preserves bytes.
+    native.open(readonly, 78);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 2, 20000);
+    QVERIFY(opened.last()[5].toBool());
+    click(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(!graphics.isEmpty() &&
+                                 graphics.last()[0].toULongLong() == 78 &&
+                                 !graphics.last()[2].toString().isEmpty(),
+                             10000);
+    r = alignResults.size();
+    n = callbacks.size();
+    const auto ro = graphics.last();
+    for (const auto &uno : allUnos)
+      native.imageAlign(uno, ro[2].toString(), ro[1].toULongLong(), 78, 970);
+    QTRY_COMPARE(alignResults.size(), r + 6);
+    QVERIFY(alignResults.last()[7].toString().contains(
+        QStringLiteral("writable")));
+    for (const auto &uno : allUnos)
+      QVERIFY(!receipt(uno, n));
+    const auto readonlyAfter = work.path() + "/align readonly after.odt";
+    native.save(readonlyAfter, 980);
+    QTRY_COMPARE(saved.size(), 1);
+    QVERIFY(saved.last()[2].toBool());
+    QCOMPARE(bytes(readonly), originalReadonly);
+    QCOMPARE(bytes(source), originalSource);
+
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
+  }
+  void imageAlignWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("uno");
+    QTest::addColumn<QString>("id");
+    QTest::addColumn<bool>("horizontal");
+    QTest::newRow("left")
+        << "left" << ".uno:ObjectAlignLeft" << "writer.imageAlignLeft" << true;
+    QTest::newRow("center")
+        << "center" << ".uno:AlignCenter" << "writer.imageAlignCenter" << true;
+    QTest::newRow("right")
+        << "right" << ".uno:ObjectAlignRight" << "writer.imageAlignRight" << true;
+    QTest::newRow("top")
+        << "top" << ".uno:AlignUp" << "writer.imageAlignTop" << false;
+    QTest::newRow("middle")
+        << "middle" << ".uno:AlignMiddle" << "writer.imageAlignMiddle" << false;
+    QTest::newRow("bottom")
+        << "bottom" << ".uno:AlignDown" << "writer.imageAlignBottom" << false;
+  }
+  void imageAlignWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(QString, uno);
+    QFETCH(QString, id);
+    QFETCH(bool, horizontal);
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto fixture = dir.filePath(QStringLiteral("image align.odt"));
+    const auto prefix = work.path() + "/align-" + mode;
+    const auto source = prefix + " source 中文.odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto originalSource = bytes(source);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + "-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy aligned(&owned, &lm::DocumentSession::imageAlignFinished);
+    QSignalSpy invalidated(&owned, &lm::DocumentSession::invalidated);
+
+    auto *action = registry.get(id);
+    QVERIFY(action && !action->enabled && action->checkable == horizontal &&
+            !action->checked);
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      const int expected = saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), expected, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+    const auto click = [&](QPoint pt) {
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, pt, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, pt, 1, 1, 0);
+    };
+
+    owned.open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!action->enabled && !owned.imageAlignAvailable(uno));
+
+    click(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.imageAlignAvailable(uno) && action->enabled,
+                             10000);
+    QVERIFY(!owned.graphicSelectionAsChar());
+    const auto baseline = prefix + " baseline.odt";
+    const auto applied = prefix + " applied.odt";
+    const auto undone = prefix + " undo.odt";
+    const auto redone = prefix + " redo.odt";
+    const auto reopened = prefix + " reopened.odt";
+    save(baseline);
+    QTRY_VERIFY(action->enabled);
+
+    const auto alignFrom = aligned.size();
+    QVERIFY(registry.trigger(id));
+    QVERIFY(owned.imageAlignPending() && owned.dirty());
+    QVERIFY(!action->enabled);
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), alignFrom + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool());
+    QVERIFY(!aligned.last()[5].toBool());
+    QVERIFY(aligned.last()[6].toString().isEmpty());
+    QVERIFY(!owned.imageAlignPending() && owned.dirty());
+    if (horizontal) {
+      QTRY_VERIFY(action->checked);
+    } else {
+      QVERIFY(!action->checkable && !action->checked);
+    }
+
+    save(applied);
+    auto n = results.size();
+    QTRY_VERIFY(registry.get("edit.undo")->enabled);
+    QVERIFY(registry.trigger("edit.undo"));
+    QTRY_VERIFY(receipt(".uno:Undo", n));
+    if (horizontal)
+      QTRY_VERIFY(!action->checked);
+    save(undone);
+    n = results.size();
+    QTRY_VERIFY(registry.get("edit.redo")->enabled);
+    QVERIFY(registry.trigger("edit.redo"));
+    QTRY_VERIFY(receipt(".uno:Redo", n));
+    if (horizontal)
+      QTRY_VERIFY(action->checked);
+    save(redone);
+    owned.close();
+    QTRY_VERIFY(!owned.ready() && !action->enabled && !action->checked);
+    owned.open(QUrl::fromLocalFile(redone));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    save(reopened);
+
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_align.py"),
+                  QStringLiteral("--aligned"), mode, baseline, applied, undone,
+                  redone, reopened});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+    QCOMPARE(bytes(source), originalSource);
+
+    // Already-dirty document alignment must explicitly invalidate tiles
+    // because LibreOffice emits 0 LOK_CALLBACK_INVALIDATE_TILES callbacks.
+    if (mode == QStringLiteral("left")) {
+      click(QPoint(2200, 3680));
+      const auto reverseId = QStringLiteral("writer.imageAlignRight");
+      QTRY_VERIFY_WITH_TIMEOUT(registry.get(reverseId)->enabled, 10000);
+      const int invBefore = invalidated.size();
+      const int arrBefore = aligned.size();
+      QVERIFY(registry.trigger(reverseId));
+      QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), arrBefore + 1, 10000);
+      QVERIFY(aligned.last()[4].toBool());
+      QVERIFY(invalidated.size() > invBefore);
+      QTRY_VERIFY(!action->checked && registry.get(reverseId)->checked);
+      QTRY_VERIFY_WITH_TIMEOUT(action->enabled, 10000);
+      const int invSecond = invalidated.size();
+      const int arrSecond = aligned.size();
+      QVERIFY(registry.trigger(id));
+      QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), arrSecond + 1, 10000);
+      QVERIFY(aligned.last()[4].toBool());
+      QVERIFY(invalidated.size() > invSecond);
+      QTRY_VERIFY(action->checked && !registry.get(reverseId)->checked);
+    }
+  }
+  void imageAlignAsCharAndNoOps() {
+    const auto dir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto paraFixture = dir.filePath(QStringLiteral("image align.odt"));
+    const auto asCharFixture =
+        dir.filePath(QStringLiteral("image align aschar.odt"));
+    const auto readonlyFixture =
+        dir.filePath(QStringLiteral("readonly image align.odt"));
+    const auto prefix = work.path() + "/align-edge";
+    const auto paraSource = prefix + " para 中文.odt";
+    const auto asCharSource = prefix + " aschar 中文.odt";
+    const auto readonlySource = prefix + " readonly 中文.odt";
+    QVERIFY(QFile::copy(paraFixture, paraSource));
+    QVERIFY(QFile::copy(asCharFixture, asCharSource));
+    QVERIFY(QFile::copy(readonlyFixture, readonlySource));
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto readonlyBytes = bytes(readonlySource);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + "-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry registry(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy aligned(&owned, &lm::DocumentSession::imageAlignFinished);
+    int saveCount = 0;
+    const auto save = [&](const QString &path) {
+      owned.save(QUrl::fromLocalFile(path));
+      ++saveCount;
+      const int expected = saveCount;
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), expected, 10000);
+      QVERIFY(saved.last()[0].toBool());
+      QTRY_VERIFY(!owned.dirty());
+    };
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()
+                .value("commandName") == name)
+          return true;
+      return false;
+    };
+    const auto click = [&](QPoint pt) {
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, pt, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, pt, 1, 1, 0);
+    };
+
+    // 1. As Character image: horizontal 3 disabled, vertical 3 enabled;
+    // AlignUp already top is a clean no-op; AlignMiddle (+1 Undo even without
+    // GRAPHIC_SELECTION delta) & AlignDown + Undo round-trip cleanly.
+    owned.open(QUrl::fromLocalFile(asCharSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    click(QPoint(2800, 2500));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        owned.graphicSelectionAsChar() &&
+            registry.get(QStringLiteral("writer.imageAlignTop"))->enabled,
+        10000);
+    for (const auto &hId : {QStringLiteral("writer.imageAlignLeft"),
+                            QStringLiteral("writer.imageAlignCenter"),
+                            QStringLiteral("writer.imageAlignRight")}) {
+      auto *act = registry.get(hId);
+      QVERIFY(act && !act->enabled && !act->checked);
+      QVERIFY(!owned.imageAlignAvailable(act->uno));
+      QVERIFY(!owned.imageAlign(act->uno, owned.documentEpoch(),
+                                owned.graphicSelectionGeneration()));
+    }
+    const auto asCharBase = prefix + " aschar-base.odt";
+    const auto asCharMiddle = prefix + " aschar-middle.odt";
+    const auto asCharBottom = prefix + " aschar-bottom.odt";
+    const auto asCharUndo = prefix + " aschar-undo.odt";
+    save(asCharBase);
+
+    auto from = aligned.size();
+    const auto undoBeforeAsChar = owned.undoHistory();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageAlignTop")));
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+    QVERIFY(!aligned.last()[4].toBool() && aligned.last()[5].toBool());
+    QVERIFY(aligned.last()[6].toString().isEmpty());
+    QVERIFY(!owned.dirty() && !owned.dirtyStateUnknown());
+    QCOMPARE(owned.undoHistory(), undoBeforeAsChar);
+
+    from = aligned.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageAlignMiddle")));
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && !aligned.last()[5].toBool());
+    QVERIFY(!registry.get(QStringLiteral("writer.imageAlignMiddle"))->checked);
+    save(asCharMiddle);
+
+    from = aligned.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageAlignBottom")));
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool() && !aligned.last()[5].toBool());
+    save(asCharBottom);
+
+    auto uFrom = results.size();
+    QTRY_VERIFY(registry.get(QStringLiteral("edit.undo"))->enabled);
+    QVERIFY(registry.trigger(QStringLiteral("edit.undo")));
+    QTRY_VERIFY(receipt(QStringLiteral(".uno:Undo"), uFrom));
+    save(asCharUndo);
+
+    QProcess oracleAsChar;
+    oracleAsChar.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_align.py"),
+         QStringLiteral("--as-char"), asCharBase, asCharMiddle, asCharBottom,
+         asCharUndo});
+    QVERIFY(oracleAsChar.waitForFinished(10000));
+    QVERIFY2(oracleAsChar.exitCode() == 0,
+             oracleAsChar.readAllStandardError().constData());
+
+    // 2. Clean already-aligned no-ops on floating image (Left on left, Top on
+    // top) must neutralize Core's spurious ModifiedStatus=true and report
+    // unchanged=true, !dirty(), 0 Undo.
+    owned.open(QUrl::fromLocalFile(paraSource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    click(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        registry.get(QStringLiteral("writer.imageAlignLeft"))->enabled, 10000);
+    from = aligned.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageAlignLeft")));
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool());
+    from = aligned.size();
+    QVERIFY(registry.trigger(QStringLiteral("writer.imageAlignTop")));
+    QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+    QVERIFY(aligned.last()[4].toBool());
+    const auto noopBase = prefix + " noop-base.odt";
+    const auto noopAfter = prefix + " noop-after.odt";
+    save(noopBase);
+    QTRY_VERIFY(!owned.dirty());
+    const auto undoBeforeNoop = owned.undoHistory();
+    QTRY_VERIFY(registry.get(QStringLiteral("writer.imageAlignLeft"))->checked);
+
+    for (const auto &noopId : {QStringLiteral("writer.imageAlignLeft"),
+                                QStringLiteral("writer.imageAlignTop")}) {
+      from = aligned.size();
+      QVERIFY(registry.trigger(noopId));
+      QTRY_COMPARE_WITH_TIMEOUT(aligned.size(), from + 1, 10000);
+      QVERIFY(!aligned.last()[4].toBool() && aligned.last()[5].toBool());
+      QVERIFY(aligned.last()[6].toString().isEmpty());
+      QVERIFY(!owned.dirty() && !owned.dirtyStateUnknown());
+      QCOMPARE(owned.undoHistory(), undoBeforeNoop);
+    }
+    save(noopAfter);
+
+    QProcess oracleNoop;
+    oracleNoop.start(
+        QStringLiteral(LM_PYTHON_EXECUTABLE),
+        {QStringLiteral(LM_TEST_SCRIPTS "/verify_image_align.py"),
+         QStringLiteral("--unchanged"), noopBase, noopAfter});
+    QVERIFY(oracleNoop.waitForFinished(10000));
+    QVERIFY2(oracleNoop.exitCode() == 0,
+             oracleNoop.readAllStandardError().constData());
+
+    // 3. LoadReadonly blocks all 6 actions & preserves exact file bytes.
+    owned.open(QUrl::fromLocalFile(readonlySource), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    click(QPoint(3400, 3680));
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.graphicSelectionId().isEmpty(), 10000);
+    for (const auto &actionId :
+         {QStringLiteral("writer.imageAlignLeft"),
+          QStringLiteral("writer.imageAlignCenter"),
+          QStringLiteral("writer.imageAlignRight"),
+          QStringLiteral("writer.imageAlignTop"),
+          QStringLiteral("writer.imageAlignMiddle"),
+          QStringLiteral("writer.imageAlignBottom")}) {
+      auto *act = registry.get(actionId);
+      QVERIFY(act && !act->enabled && !act->checked);
+      QVERIFY(!owned.imageAlignAvailable(act->uno));
+      QVERIFY(!owned.imageAlign(act->uno, owned.documentEpoch(),
+                                owned.graphicSelectionGeneration()));
+    }
+    owned.command(QStringLiteral(".uno:ObjectAlignLeft"));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(readonlySource), readonlyBytes);
+  }
 };
 QTEST_MAIN(ImageTests)
 #include "ImageTests.moc"

@@ -519,6 +519,44 @@ QString DocumentSession::localizedImageArrangeError(
     return tr("Malformed image-arrange result");
   return message;
 }
+QString DocumentSession::localizedImageAlignError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "Image alignment timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr("Image alignment timed out; reopen before retrying. Unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed image-align receipt; unsaved state remains protected"))
+    return tr("LibreOffice returned a malformed image-align receipt; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "The selected image changed or image alignment is unavailable"))
+    return tr("The selected image changed or image alignment is unavailable");
+  if (message == QStringLiteral(
+                     "As Character images do not support horizontal alignment"))
+    return tr("As Character images do not support horizontal alignment");
+  if (message == QStringLiteral(
+                     "Image alignment requires a verified writable document"))
+    return tr("Image alignment requires a verified writable document");
+  if (message == QStringLiteral(
+                     "Image alignment could not establish native history state"))
+    return tr("Image alignment could not establish native history state");
+  if (message == QStringLiteral(
+                     "Image-align document context disappeared; unsaved state remains protected"))
+    return tr("Image-align document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm image alignment; unsaved state remains protected"))
+    return tr("LibreOffice did not confirm image alignment; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice left the image alignment unchanged"))
+    return tr("LibreOffice left the image alignment unchanged");
+  if (message == QStringLiteral(
+                     "The document changed before image alignment"))
+    return tr("The document changed before image alignment");
+  if (message == QStringLiteral("Use the validated image align API"))
+    return tr("Use the validated image align API");
+  if (message == QStringLiteral("Malformed image-align result"))
+    return tr("Malformed image-align result");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
@@ -1086,6 +1124,27 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit imageArrangeFinished(epoch, generation, id, uno, false, false,
                               problem);
+  });
+  m_imageAlignState = new ImageAlignSessionState(this);
+  connect(m_imageAlignState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_imageAlignState->pending())
+      return;
+    const auto epoch = m_epoch;
+    const auto intent = m_imageAlignState->intent;
+    const auto generation = m_imageAlignState->generation;
+    const auto id = m_imageAlignState->id;
+    const auto uno = m_imageAlignState->uno;
+    const auto problem = tr(
+        "Image alignment timed out; reopen before retrying. Unsaved state remains protected");
+    m_imageAlignState->quarantine(intent, problem);
+    m_error = problem;
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit imageAlignFinished(epoch, generation, id, uno, false, false,
+                            problem);
   });
   m_imageReplacementDeadline = new QTimer(this);
   m_imageReplacementDeadline->setSingleShot(true);
@@ -1931,6 +1990,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto imageArrangeId = m_imageArrangeState->id;
             const auto imageArrangeCommand = m_imageArrangeState->uno;
             m_imageArrangeState->failDisconnected(error);
+            const auto imageAlignIntent = m_imageAlignState->intent;
+            const auto imageAlignGeneration =
+                m_imageAlignState->generation;
+            const auto imageAlignId = m_imageAlignState->id;
+            const auto imageAlignCommand = m_imageAlignState->uno;
+            m_imageAlignState->failDisconnected(error);
             const auto imageReplacementIntent =
                 m_pendingImageReplacementIntent;
             const auto imageReplacementGeneration =
@@ -2551,6 +2616,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               emit imageArrangeFinished(
                   epoch, imageArrangeGeneration, imageArrangeId,
                   imageArrangeCommand, false, false, error);
+            if (imageAlignIntent)
+              emit imageAlignFinished(
+                  epoch, imageAlignGeneration, imageAlignId,
+                  imageAlignCommand, false, false, error);
             if (imageReplacementIntent)
               emit imageReplacementFinished(
                   epoch, imageReplacementGeneration, imageReplacementId,
@@ -5986,6 +6055,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_tableSplitState->intent;
             const bool imageArrangeIntent =
                 intent && intent == m_imageArrangeState->intent;
+            const bool imageAlignIntent =
+                intent && intent == m_imageAlignState->intent;
             const bool textToTableIntent =
                 intent && intent == m_pendingTextToTableIntent;
             const bool sortIntent =
@@ -5995,6 +6066,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent == m_quarantinedTableToTextIntent ||
                 m_tableSplitState->isQuarantined(intent) ||
                 m_imageArrangeState->isQuarantined(intent) ||
+                m_imageAlignState->isQuarantined(intent) ||
                 intent == m_quarantinedTextToTableIntent ||
                 intent == m_quarantinedSortIntent)
               return;
@@ -6013,6 +6085,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_imageArrangeState->noMutationObserved = true;
+            } else if (imageAlignIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_imageAlignState->noMutationObserved = true;
             } else if (textToTableIntent) {
               if (!m_unconfirmedEdits.contains(intent))
                 return;
@@ -6127,6 +6203,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               // The paired Sort result owns exact snapshot restoration.
             } else if (imageArrangeIntent) {
               // The paired ImageArrange result owns exact snapshot restoration.
+            } else if (imageAlignIntent) {
+              // The paired ImageAlign result owns exact snapshot restoration.
             } else {
               m_dirtyReason = displayReason;
               m_dirty = m_confirmedDirty || !m_unconfirmedEdits.isEmpty();
@@ -6507,13 +6585,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
           [this](quint64 epoch, quint64 generation, const QString &id,
                  const QRectF &bounds, const QVariantList &handles,
-                 int rotation) {
+                 int rotation, bool asChar) {
             if (epoch != m_epoch || generation <= m_graphicGeneration) return;
+            const bool idChanged =
+                !m_writerGraphicId.isEmpty() && id != m_writerGraphicId;
             m_graphicGeneration = generation;
             m_writerGraphicId = id;
             m_graphicBounds = bounds;
             m_graphicHandles = handles;
             m_graphicRotation = rotation;
+            m_graphicAnchorAsChar = !id.isEmpty() && asChar;
+            if (id.isEmpty() || m_graphicAnchorAsChar || idChanged)
+              m_imageAlignState->clearChecked();
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::pointerMenuResult, this,
@@ -6672,6 +6755,85 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
           m_visualEditPending = false;
         emit changed();
         emit imageArrangeFinished(
+            epoch, generation, id, uno,
+            valid && applied && rawProblem.isEmpty(),
+            valid && unchanged && rawProblem.isEmpty(), problem);
+      });
+  connect(
+      m_engine, &LibreOfficeEngine::imageAlignResult, this,
+      [this](quint64 epoch, quint64 intent, quint64 generation,
+             const QString &id, const QString &uno, bool applied,
+             bool unchanged, const QString &error) {
+        if (epoch != m_epoch ||
+            !m_imageAlignState->matches(intent, generation, id, uno))
+          return;
+        const bool valid = isImageAlignCommand(uno) && !id.isEmpty() &&
+            error.size() <= 4096 && !(applied && unchanged) &&
+            ((error.isEmpty() && (applied || unchanged)) ||
+             (!error.isEmpty() && !applied && !unchanged));
+        const QString rawProblem = valid
+            ? error
+            : QStringLiteral("Malformed image-align result");
+        const QString problem = localizedImageAlignError(rawProblem);
+        const bool wasDirty = m_imageAlignState->wasDirty;
+        const bool wasConfirmedDirty =
+            m_imageAlignState->wasConfirmedDirty;
+        const bool hadValidatedHistory =
+            m_imageAlignState->hadValidatedHistory;
+        const QString previousDirtyReason =
+            m_imageAlignState->previousDirtyReason;
+        const bool noMutationObserved =
+            m_imageAlignState->noMutationObserved;
+
+        if (valid && applied && rawProblem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageAlignState->clearPending();
+          m_imageAlignState->error.clear();
+          m_error.clear();
+          m_validatedHistoryBoundary = true;
+          m_dirty = m_confirmedDirty = true;
+          m_dirtyReason = tr(
+              "Native image alignment history confirms unsaved change");
+          if (!savePending())
+            m_lifecycle = Editing;
+          invalidate();
+        } else if (valid && unchanged && rawProblem.isEmpty()) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageAlignState->clearPending();
+          m_imageAlignState->error.clear();
+          m_error.clear();
+          m_confirmedDirty = wasConfirmedDirty;
+          m_validatedHistoryBoundary = hadValidatedHistory;
+          m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+          m_dirtyReason = previousDirtyReason;
+          if (!savePending())
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+        } else if (valid && !applied && !unchanged && noMutationObserved &&
+                   !rawProblem.startsWith("Malformed") &&
+                   !rawProblem.contains("timed out") &&
+                   !rawProblem.contains("did not confirm") &&
+                   !rawProblem.contains("disappeared")) {
+          m_unconfirmedEdits.remove(intent);
+          m_imageAlignState->clearPending();
+          m_imageAlignState->error = m_error = problem;
+          m_confirmedDirty = wasConfirmedDirty;
+          m_validatedHistoryBoundary = hadValidatedHistory;
+          m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+          m_dirtyReason = previousDirtyReason;
+          if (!savePending())
+            m_lifecycle = m_dirty ? Editing : DocumentOpen;
+        } else {
+          m_imageAlignState->quarantine(intent, problem);
+          m_error = problem;
+          m_dirty = true;
+          m_ready = false;
+          m_recoveryRequired = true;
+          m_lifecycle = TimedOut;
+        }
+        if (m_unconfirmedEdits.isEmpty())
+          m_visualEditPending = false;
+        emit changed();
+        emit imageAlignFinished(
             epoch, generation, id, uno,
             valid && applied && rawProblem.isEmpty(),
             valid && unchanged && rawProblem.isEmpty(), problem);
@@ -7113,6 +7275,8 @@ void DocumentSession::resetDocument() {
   m_imageAnchorError.clear();
   m_imageAnchorBlocked = false;
   m_imageArrangeState->resetAll();
+  m_graphicAnchorAsChar = false;
+  m_imageAlignState->resetAll();
   m_imageReplacementDeadline->stop();
   m_pendingImageReplacementIntent =
       m_pendingImageReplacementGraphicGeneration = 0;
@@ -7778,12 +7942,15 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
 void DocumentSession::invalidateGraphicContext() {
   cancelImageCopy();
   if (m_writerGraphicId.isEmpty() && m_graphicBounds.isEmpty() &&
-      m_graphicHandles.isEmpty())
+      m_graphicHandles.isEmpty() && !m_graphicAnchorAsChar &&
+      m_imageAlignState->checkedCommands.isEmpty())
     return;
   m_writerGraphicId.clear();
   m_graphicBounds = {};
   m_graphicHandles.clear();
   m_graphicRotation = 0;
+  m_graphicAnchorAsChar = false;
+  m_imageAlignState->clearChecked();
   emit changed();
 }
 void DocumentSession::invalidateBookmarkNavigationSelection() {
@@ -7983,6 +8150,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (imageArrangePending()) {
     m_imageArrangeState->error = m_error = tr(
         "Wait for image arrangement to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (imageAlignPending()) {
+    m_imageAlignState->error = m_error = tr(
+        "Wait for image alignment to finish before another document action");
     emit changed();
     return;
   }
@@ -8516,6 +8689,15 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                               m_imageArrangeState->error);
     return;
   }
+  if (isImageAlignCommand(uno)) {
+    m_imageAlignState->error = m_error = tr(
+        "Image alignment requires the validated selected-image API");
+    emit changed();
+    emit imageAlignFinished(m_epoch, m_graphicGeneration,
+                            m_writerGraphicId, uno, false, false,
+                            m_imageAlignState->error);
+    return;
+  }
   if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
     m_imageReplacementError = m_error =
         uno == ".uno:ChangePicture"
@@ -9045,6 +9227,86 @@ bool DocumentSession::imageArrange(const QString &uno, quint64 expectedEpoch,
   QMetaObject::invokeMethod(
       m_engine, [this, uno, id, generation, epoch, intent] {
         m_engine->imageArrange(uno, id, generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::imageAlignAvailable(const QString &uno) const {
+  return isImageAlignCommand(uno) && !m_imageAlignState->blocked &&
+      !imageAlignPending() && m_pendingWrapCommand.isEmpty() &&
+      (!isImageHorizontalAlignCommand(uno) || !m_graphicAnchorAsChar) &&
+      m_ready && m_nativeEditStateKnown && !m_readOnly && !m_viewReadOnly &&
+      !m_recoveryRequired && !exclusiveDocumentOperationPending() &&
+      !savePending() && !exportPending() && m_graphicSelectionKnown &&
+      m_graphicSelectionActive && !m_writerGraphicId.isEmpty() &&
+      m_graphicGeneration != 0;
+}
+bool DocumentSession::imageAlignChecked(const QString &uno) const {
+  return isImageHorizontalAlignCommand(uno) && m_ready &&
+      m_graphicSelectionKnown && m_graphicSelectionActive &&
+      !m_writerGraphicId.isEmpty() && m_graphicGeneration != 0 &&
+      !m_graphicAnchorAsChar && m_imageAlignState->isChecked(uno);
+}
+bool DocumentSession::imageAlign(const QString &uno, quint64 expectedEpoch,
+                                 quint64 expectedGraphicGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_imageAlignState->error = m_error = reason;
+    emit changed();
+    emit imageAlignFinished(m_epoch, expectedGraphicGeneration,
+                            m_writerGraphicId, uno, false, false, reason);
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedGraphicGeneration != m_graphicGeneration ||
+      !imageAlignAvailable(uno))
+    return reject(tr(
+        "Image alignment requires the current writable image selection; choose it again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_graphicGeneration;
+  const auto id = m_writerGraphicId;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_imageAlignState->reserve(generation, id, uno, wasDirty,
+                             wasConfirmedDirty, wasValidatedHistory,
+                             previousDirtyReason);
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_imageAlignState->intent != reservation)
+    return false;
+  m_imageAlignState->intent = intent;
+  m_imageAlignState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_graphicGeneration ||
+      id != m_writerGraphicId || intent != m_imageAlignState->intent ||
+      !m_ready || !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_imageAlignState->blocked ||
+      !m_graphicSelectionKnown || !m_graphicSelectionActive ||
+      (isImageHorizontalAlignCommand(uno) && m_graphicAnchorAsChar)) {
+    if (epoch == m_epoch && intent == m_imageAlignState->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_imageAlignState->clearPending();
+      m_imageAlignState->error = m_error = tr(
+          "The selected image changed before image alignment was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+      emit imageAlignFinished(epoch, generation, id, uno, false, false,
+                              m_imageAlignState->error);
+    }
+    return false;
+  }
+  m_imageAlignState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, uno, id, generation, epoch, intent] {
+        m_engine->imageAlign(uno, id, generation, epoch, intent);
       });
   return true;
 }
@@ -14620,11 +14882,18 @@ void DocumentSession::requestSelection() {
 }
 void DocumentSession::handleCallback(int type, const QByteArray &payload) {
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
-    const bool active = writerGraphicSelection(payload).valid;
+    const auto selection = writerGraphicSelection(payload);
+    const bool active = selection.valid;
+    const bool asChar = active && selection.asChar;
+    const bool idChanged = !m_writerGraphicId.isEmpty() &&
+        active && !selection.id.isEmpty() && selection.id != m_writerGraphicId;
     const bool changedContext = !m_graphicSelectionKnown ||
-        m_graphicSelectionActive != active;
+        m_graphicSelectionActive != active || m_graphicAnchorAsChar != asChar;
     m_graphicSelectionKnown = true;
     m_graphicSelectionActive = active;
+    m_graphicAnchorAsChar = asChar;
+    if (!active || asChar || idChanged)
+      m_imageAlignState->clearChecked();
     if (changedContext) emit changed();
   }
   switch (type) {
@@ -14865,6 +15134,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     }
     if (i > 0 && isImageArrangeCommand(uno)) {
       m_imageArrangeState->observeState(
+          uno, QString::fromUtf8(statePayload.mid(i + 1)));
+      emit changed();
+    }
+    if (i > 0 && isImageAlignCommand(uno)) {
+      m_imageAlignState->observeState(
           uno, QString::fromUtf8(statePayload.mid(i + 1)));
       emit changed();
     }

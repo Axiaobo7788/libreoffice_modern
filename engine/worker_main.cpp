@@ -149,11 +149,11 @@ int main(int argc, char **argv) {
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::graphicContext, &app,
         [&](quint64 e, quint64 generation, QString id, QRectF bounds,
-            QVariantList handles, int rotation) {
+            QVariantList handles, int rotation, bool asChar) {
           send(lm::Message::GraphicContext, e,
                {{"generation", QVariant::fromValue(generation)}, {"id", id},
                 {"bounds", bounds}, {"handles", handles},
-                {"rotation", rotation}});
+                {"rotation", rotation}, {"asChar", asChar}});
         });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::pointerMenuResult, &app,
@@ -190,6 +190,16 @@ int main(int argc, char **argv) {
         [&](quint64 e, quint64 intent, quint64 generation, QString id,
             QString uno, bool applied, bool unchanged, QString error) {
           send(lm::Message::ImageArrangeResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"id", id}, {"uno", uno}, {"applied", applied},
+                {"unchanged", unchanged}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::imageAlignResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, QString id,
+            QString uno, bool applied, bool unchanged, QString error) {
+          send(lm::Message::ImageAlignResult, e,
                {{"intent", QVariant::fromValue(intent)},
                 {"generation", QVariant::fromValue(generation)},
                 {"id", id}, {"uno", uno}, {"applied", applied},
@@ -1237,6 +1247,12 @@ int main(int argc, char **argv) {
                 break;
               case Message::ImageArrange:
                 worker->imageArrange(
+                    data.value("uno").toString(), data.value("id").toString(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ImageAlign:
+                worker->imageAlign(
                     data.value("uno").toString(), data.value("id").toString(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());

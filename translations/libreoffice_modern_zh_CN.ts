@@ -360,6 +360,42 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="87"/>
+        <source>Left</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ObjectAlignLeft Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>左</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="88"/>
+        <source>Centered</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:AlignCenter Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>居中</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="89"/>
+        <source>Right</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ObjectAlignRight Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>右</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="90"/>
+        <source>Top</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:AlignUp Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>上</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="91"/>
+        <source>Middle</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:AlignMiddle Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>竖直居中</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="92"/>
+        <source>Bottom</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:AlignDown Label, matching zh-CN registry_zh-CN.xcd. The toolbar and accessible name omit any menu mnemonic.</translatorcomment>
+        <translation>下</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="87"/>
         <source>Page Break</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
@@ -6375,6 +6411,67 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>图片排序结果格式错误</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="526"/>
+        <location filename="../document/DocumentSession.cpp" line="1137"/>
+        <source>Image alignment timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>图片对齐超时；请重新打开后重试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="529"/>
+        <source>LibreOffice returned a malformed image-align receipt; unsaved state remains protected</source>
+        <translation>LibreOffice 返回了格式错误的图片对齐回执；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="532"/>
+        <source>The selected image changed or image alignment is unavailable</source>
+        <translation>所选图片已更改或图片对齐不可用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="535"/>
+        <source>As Character images do not support horizontal alignment</source>
+        <translation>嵌入字符图片不支持水平对齐</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="538"/>
+        <source>Image alignment requires a verified writable document</source>
+        <translation>图片对齐需要已验证的可写文档</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="541"/>
+        <source>Image alignment could not establish native history state</source>
+        <translation>图片对齐未能确立原生历史状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="544"/>
+        <source>Image-align document context disappeared; unsaved state remains protected</source>
+        <translation>图片对齐文档上下文已消失；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="547"/>
+        <source>LibreOffice did not confirm image alignment; unsaved state remains protected</source>
+        <translation>LibreOffice 未确认图片对齐；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="550"/>
+        <source>LibreOffice left the image alignment unchanged</source>
+        <translation>LibreOffice 未更改图片对齐方式</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="553"/>
+        <source>The document changed before image alignment</source>
+        <translation>执行图片对齐前文档已发生变化</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="555"/>
+        <source>Use the validated image align API</source>
+        <translation>请使用经验证的图片对齐 API</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="557"/>
+        <source>Malformed image-align result</source>
+        <translation>图片对齐结果格式错误</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="554"/>
         <source>Table Properties timed out; reopen before retrying</source>
         <translation>表格属性操作超时；请重新打开后重试</translation>
@@ -6891,6 +6988,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>原生图片排序历史确认存在未保存的更改</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="6794"/>
+        <source>Native image alignment history confirms unsaved change</source>
+        <translation>原生图片对齐历史确认存在未保存的更改</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="6799"/>
         <source>The document changed; choose Text from File again.</source>
         <translation>文档已发生变化；请重新选择“文件中的文本”。</translation>
@@ -7034,6 +7136,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="7984"/>
         <source>Wait for image arrangement to finish before another document action</source>
         <translation>请等待图片排序完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="8156"/>
+        <source>Wait for image alignment to finish before another document action</source>
+        <translation>请等待图片对齐完成后再执行其他文档操作</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="7991"/>
@@ -7352,6 +7459,11 @@ Context commands change; the Inspector stays collapsed.</source>
         <translation>图片排序需要使用经验证的已选图片 API</translation>
     </message>
     <message>
+        <location filename="../document/DocumentSession.cpp" line="8691"/>
+        <source>Image alignment requires the validated selected-image API</source>
+        <translation>图片对齐需要使用经验证的已选图片 API</translation>
+    </message>
+    <message>
         <location filename="../document/DocumentSession.cpp" line="8553"/>
         <source>Paragraph indents requires the typed API</source>
         <translation>段落缩进需要使用类型化 API</translation>
@@ -7380,6 +7492,16 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="9028"/>
         <source>The selected image changed before image arrangement was sent</source>
         <translation>发送图片排序请求前所选图片已改变</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="9259"/>
+        <source>Image alignment requires the current writable image selection; choose it again</source>
+        <translation>图片对齐需要当前可写的图片选区；请重新选择图片</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="9289"/>
+        <source>The selected image changed before image alignment was sent</source>
+        <translation>发送图片对齐请求前所选图片已改变</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="9068"/>

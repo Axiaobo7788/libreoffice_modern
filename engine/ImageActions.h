@@ -48,6 +48,20 @@ inline bool isImageArrangeCommand(const QString &uno) {
   return uno == ".uno:BringToFront" || uno == ".uno:ObjectForwardOne" ||
          uno == ".uno:ObjectBackOne" || uno == ".uno:SendToBack";
 }
+// Writer 25.8.3.2 selected-image Align Objects SfxVoidItem slots.
+// Horizontal slots apply to floating anchors only (disabled on As Character);
+// vertical slots apply to both floating and As Character anchors.
+inline bool isImageHorizontalAlignCommand(const QString &uno) {
+  return uno == ".uno:ObjectAlignLeft" || uno == ".uno:AlignCenter" ||
+         uno == ".uno:ObjectAlignRight";
+}
+inline bool isImageVerticalAlignCommand(const QString &uno) {
+  return uno == ".uno:AlignUp" || uno == ".uno:AlignMiddle" ||
+         uno == ".uno:AlignDown";
+}
+inline bool isImageAlignCommand(const QString &uno) {
+  return isImageHorizontalAlignCommand(uno) || isImageVerticalAlignCommand(uno);
+}
 // GRAPHIC_SELECTION identifies a selected Writer image. IDs are opaque and
 // document-local; clipboard selection type and SVG exports are not substitutes.
 // The eight native points are also the only verified hit targets for
@@ -58,6 +72,7 @@ struct WriterGraphicSelection {
   QRect bounds;
   int rotation = 0;
   std::array<QPoint, 8> handles{};
+  bool asChar = false;
   bool valid = false;
 };
 
@@ -80,9 +95,9 @@ inline WriterGraphicSelection writerGraphicSelection(
   if (object.value("isWriterGraphic") != QJsonValue(true) || id.isEmpty() || id.size() > 64)
     return {};
   for (const auto c : id) if (c < u'0' || c > u'9') return {};
-  const auto rectangle = object.value("handles").toObject()
-                             .value("kinds").toObject()
-                             .value("rectangle").toObject();
+  const auto kinds = object.value("handles").toObject()
+                             .value("kinds").toObject();
+  const auto rectangle = kinds.value("rectangle").toObject();
   for (int kind = 1; kind <= 8; ++kind) {
     const auto entries = rectangle.value(QString::number(kind)).toArray();
     if (entries.size() != 1 || !entries.first().isObject()) return {};
@@ -97,9 +112,11 @@ inline WriterGraphicSelection writerGraphicSelection(
       return {};
     selection.handles[size_t(kind - 1)] = QPoint(int(x), int(y));
   }
+  const auto anchor = kinds.value("anchor");
   selection.id = id;
   selection.bounds = QRect(parsed[0], parsed[1], parsed[2], parsed[3]);
   selection.rotation = parsed[4];
+  selection.asChar = anchor.isString() && anchor.toString().isEmpty();
   selection.valid = true;
   return selection;
 }

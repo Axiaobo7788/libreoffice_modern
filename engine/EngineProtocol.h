@@ -211,6 +211,8 @@ enum class Message : quint16 {
   OnlineAutoFormatResult,
   ImageArrange,
   ImageArrangeResult,
+  ImageAlign,
+  ImageAlignResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

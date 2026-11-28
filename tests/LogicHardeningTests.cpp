@@ -2,6 +2,7 @@
 #include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/images/ImageAlignSessionState.h"
 #include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/review/RedlineDecisionSessionState.h"
 #include "document/writer/view/OnlineAutoFormatSessionState.h"
@@ -5459,6 +5460,310 @@ private slots:
                              10000);
     QVERIFY(session->dirty() && !session->imageArrangePending() &&
             !session->imageArrangeAvailable(QStringLiteral(".uno:BringToFront")));
+    session->close(true);
+    session.reset();
+#endif
+  }
+  void imageAlignStateAndGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/image-align-state-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    const QStringList horizontalIds{
+        QStringLiteral("writer.imageAlignLeft"),
+        QStringLiteral("writer.imageAlignCenter"),
+        QStringLiteral("writer.imageAlignRight"),
+    };
+    const QStringList verticalIds{
+        QStringLiteral("writer.imageAlignTop"),
+        QStringLiteral("writer.imageAlignMiddle"),
+        QStringLiteral("writer.imageAlignBottom"),
+    };
+    const QStringList horizontalUnos{
+        QStringLiteral(".uno:ObjectAlignLeft"),
+        QStringLiteral(".uno:AlignCenter"),
+        QStringLiteral(".uno:ObjectAlignRight"),
+    };
+    const QStringList verticalUnos{
+        QStringLiteral(".uno:AlignUp"),
+        QStringLiteral(".uno:AlignMiddle"),
+        QStringLiteral(".uno:AlignDown"),
+    };
+    const QStringList allIds = horizontalIds + verticalIds;
+    const QStringList allUnos = horizontalUnos + verticalUnos;
+
+    for (int i = 0; i < allIds.size(); ++i) {
+      auto *action = commands.get(allIds.at(i));
+      QVERIFY(action);
+      QCOMPARE(action->category, QStringLiteral("Image"));
+      QCOMPARE(action->uno, allUnos.at(i));
+      QCOMPARE(action->checkable, i < horizontalIds.size());
+      QVERIFY(!action->enabled && !action->checked && !action->stateObserved);
+    }
+
+    // Without active writable graphic selection, even STATE_CHANGED=false/true
+    // must keep all 6 commands disabled and unchecked.
+    owned.m_ready = true;
+    owned.m_epoch = 17;
+    owned.m_nativeEditStateKnown = true;
+    emit owned.changed();
+    for (const auto &uno : allUnos) {
+      owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                           uno.toUtf8() + "=false");
+      QVERIFY(!owned.imageAlignAvailable(uno));
+    }
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:ObjectAlignLeft=true"));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignLeft"))->checked);
+    for (const auto &id : allIds)
+      QVERIFY(!commands.get(id)->enabled);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:ObjectAlignLeft=false"));
+
+    // Floating graphic selection enables all 6 (even though IsActivePayload
+    // only emits =false/=true and never =enabled!).
+    const QByteArray floatingPayload =
+        R"(1418, 2828, 1700, 1700, 0, {"id":"12","type":601,"isWriterGraphic":true,"handles":{"kinds":{"rectangle":{"1":[{"kind":"1","point":{"x":"1418","y":"2828"}}],"2":[{"kind":"2","point":{"x":"2268","y":"2828"}}],"3":[{"kind":"3","point":{"x":"3118","y":"2828"}}],"4":[{"kind":"4","point":{"x":"1418","y":"3678"}}],"5":[{"kind":"5","point":{"x":"3118","y":"3678"}}],"6":[{"kind":"6","point":{"x":"1418","y":"4528"}}],"7":[{"kind":"7","point":{"x":"2268","y":"4528"}}],"8":[{"kind":"8","point":{"x":"3118","y":"4528"}}]},"anchor":{"16":[{"id":"12","kind":"16","point":{"x":"1418","y":"1694"}}]}}}})";
+    owned.m_writerGraphicId = QStringLiteral("12");
+    owned.m_graphicGeneration = 3;
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, floatingPayload);
+    QVERIFY(!owned.graphicSelectionAsChar());
+    for (const auto &id : allIds)
+      QVERIFY(commands.get(id)->enabled);
+
+    // Horizontal checked tracking + vertical strictly non-checkable.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:AlignCenter=true"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:AlignMiddle=true"));
+    QVERIFY(commands.get(QStringLiteral("writer.imageAlignCenter"))->checked);
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignLeft"))->checked);
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignMiddle"))->checked);
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignMiddle"))->checkable);
+
+    // As Character graphic selection disables horizontal 3 and clears checked,
+    // while keeping vertical 3 enabled.
+    const QByteArray asCharPayload =
+        R"(2130, 1712, 1700, 1700, 0, {"id":"12","type":601,"isWriterGraphic":true,"handles":{"kinds":{"rectangle":{"1":[{"kind":"1","point":{"x":"2130","y":"1712"}}],"2":[{"kind":"2","point":{"x":"2980","y":"1712"}}],"3":[{"kind":"3","point":{"x":"3830","y":"1712"}}],"4":[{"kind":"4","point":{"x":"2130","y":"2562"}}],"5":[{"kind":"5","point":{"x":"3830","y":"2562"}}],"6":[{"kind":"6","point":{"x":"2130","y":"3412"}}],"7":[{"kind":"7","point":{"x":"2980","y":"3412"}}],"8":[{"kind":"8","point":{"x":"3830","y":"3412"}}]},"anchor":""}}})";
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, asCharPayload);
+    QVERIFY(owned.graphicSelectionAsChar());
+    for (const auto &id : horizontalIds) {
+      QVERIFY(!commands.get(id)->enabled);
+      QVERIFY(!commands.get(id)->checked);
+    }
+    for (const auto &id : verticalIds)
+      QVERIFY(commands.get(id)->enabled);
+
+    // Restore floating selection; test readOnly, viewReadOnly, recoveryRequired,
+    // and deselection gates.
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, floatingPayload);
+    QVERIFY(!owned.graphicSelectionAsChar());
+    owned.m_readOnly = true;
+    emit owned.changed();
+    for (const auto &uno : allUnos)
+      QVERIFY(!owned.imageAlignAvailable(uno));
+    owned.m_readOnly = false;
+    owned.m_viewReadOnly = true;
+    emit owned.changed();
+    QVERIFY(!owned.imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
+    owned.m_viewReadOnly = false;
+    owned.m_recoveryRequired = true;
+    emit owned.changed();
+    QVERIFY(!owned.imageAlignAvailable(QStringLiteral(".uno:AlignUp")));
+    owned.m_recoveryRequired = false;
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION,
+                         QByteArrayLiteral("EMPTY"));
+    for (const auto &id : allIds)
+      QVERIFY(!commands.get(id)->enabled && !commands.get(id)->checked);
+
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, floatingPayload);
+    QVERIFY(owned.imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
+
+    // Stale epoch / generation, invalid UNO, and raw UNO rejection on clean session.
+    QVERIFY(!owned.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"), 16, 3));
+    QVERIFY(!owned.imageAlign(QStringLiteral(".uno:ObjectAlignLeft"), 17, 2));
+    QVERIFY(!owned.imageAlign(QStringLiteral(".uno:ObjectAlign"), 17, 3));
+    for (const auto &uno : allUnos) {
+      owned.command(uno);
+      QVERIFY(owned.imageAlignError().contains(QStringLiteral("validated")));
+    }
+    QVERIFY(!owned.dirty() && !owned.imageAlignPending());
+
+    // Live worker + session guards, timeout/malformed quarantine, and
+    // spurious ModifiedStatus=true clean no-op restoration.
+    auto liveConfig = lm::RuntimeConfig::discover();
+    liveConfig.profile = work.path() + "/image-align-live-profile";
+    session = std::make_unique<lm::DocumentSession>(liveConfig);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath(QStringLiteral("image align.odt"));
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")),
+        10000);
+
+    // Raw UNO rejection in LibreOfficeWorker::command() over IPC.
+    QSignalSpy workerUnchanged(session->m_engine,
+                               &lm::LibreOfficeEngine::editUnchanged);
+    QMetaObject::invokeMethod(session->m_engine, [engine = session->m_engine] {
+      engine->command(QStringLiteral(".uno:ObjectAlignLeft"), {}, 803);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 1, 10000);
+    QVERIFY(workerUnchanged.at(0).at(2).toString().contains(QStringLiteral("align")));
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    const auto epoch1 = session->documentEpoch();
+    const auto gen1 = session->graphicSelectionGeneration();
+    const auto id1 = session->graphicSelectionId();
+    const auto pid1 = session->engineProcessId();
+    QVERIFY(pid1 > 0 && ::kill(pid1, SIGSTOP) == 0);
+    auto resume1 = qScopeGuard([pid1] {
+      if (pid1 > 0)
+        ::kill(pid1, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::imageAlignFinished);
+    QVERIFY(session->imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                                epoch1, gen1));
+    QVERIFY(session->imageAlignPending() && session->dirty());
+    QVERIFY(session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->imageAlignAvailable(QStringLiteral(".uno:AlignCenter")));
+    const auto intent1 = session->m_imageAlignState->intent;
+    QVERIFY(intent1 > 0);
+    // Duplicate dispatch fails without overwriting active intent.
+    QVERIFY(!session->imageAlign(QStringLiteral(".uno:AlignCenter"),
+                                 epoch1, gen1));
+    QCOMPARE(session->m_imageAlignState->intent, intent1);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    finished.clear();
+
+    // Stale/mismatched receipts are ignored.
+    emit session->m_engine->imageAlignResult(
+        epoch1 - 1, intent1, gen1, id1, QStringLiteral(".uno:ObjectAlignLeft"),
+        true, false, {});
+    emit session->m_engine->imageAlignResult(
+        epoch1, intent1 + 1, gen1, id1, QStringLiteral(".uno:ObjectAlignLeft"),
+        true, false, {});
+    emit session->m_engine->imageAlignResult(
+        epoch1, intent1, gen1 + 1, id1, QStringLiteral(".uno:ObjectAlignLeft"),
+        true, false, {});
+    emit session->m_engine->imageAlignResult(
+        epoch1, intent1, gen1, QStringLiteral("wrong-id"),
+        QStringLiteral(".uno:ObjectAlignLeft"), true, false, {});
+    emit session->m_engine->imageAlignResult(
+        epoch1, intent1, gen1, id1, QStringLiteral(".uno:AlignCenter"),
+        true, false, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->imageAlignPending());
+
+    // Deadline expiry quarantines safely and protects dirty state.
+    session->m_imageAlignState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().contains(QStringLiteral("timed out")));
+    QVERIFY(!session->imageAlignPending() &&
+            session->m_imageAlignState->blocked);
+    QVERIFY(!session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
+    QVERIFY(session->dirty() &&
+            session->m_unconfirmedEdits.contains(intent1));
+    ::kill(pid1, SIGCONT);
+
+    // Reopen clears quarantine; test malformed receipt (applied && unchanged).
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")),
+        10000);
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->graphicSelectionGeneration();
+    const auto id2 = session->graphicSelectionId();
+    QVERIFY(session->imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                                epoch2, gen2));
+    const auto intent2 = session->m_imageAlignState->intent;
+    emit session->m_engine->imageAlignResult(
+        epoch2, intent2, gen2, id2, QStringLiteral(".uno:ObjectAlignLeft"),
+        true, true, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[4].toBool() && !finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().contains(QStringLiteral("Malformed")));
+    QVERIFY(session->m_imageAlignState->blocked &&
+            !session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Clean no-op restores pre-dispatch dirty/history state even when Core
+    // emits spurious .uno:ModifiedStatus=true before unchanged completion.
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageAlignAvailable(QStringLiteral(".uno:AlignUp")),
+        10000);
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const auto epoch3 = session->documentEpoch();
+    const auto gen3 = session->graphicSelectionGeneration();
+    const auto id3 = session->graphicSelectionId();
+    QVERIFY(!session->dirty());
+    QVERIFY(session->imageAlign(QStringLiteral(".uno:AlignUp"),
+                                epoch3, gen3));
+    const auto intent3 = session->m_imageAlignState->intent;
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            QByteArrayLiteral(".uno:ModifiedStatus=true"));
+    QVERIFY(session->m_confirmedDirty && session->dirty());
+    emit session->m_engine->editUnchanged(epoch3, intent3,
+                                          QStringLiteral("unchanged"));
+    emit session->m_engine->imageAlignResult(
+        epoch3, intent3, gen3, id3, QStringLiteral(".uno:AlignUp"),
+        false, true, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY(!finished.last()[4].toBool() && finished.last()[5].toBool());
+    QVERIFY(finished.last()[6].toString().isEmpty());
+    QVERIFY(!session->m_imageAlignState->blocked);
+    QVERIFY(!session->dirty() && !session->m_confirmedDirty &&
+            !session->m_unconfirmedEdits.contains(intent3));
+    ::kill(pid3, SIGCONT);
+
+    // Helper SIGKILL while pending retains dirty/recovery protection and clears
+    // pending state cleanly.
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")),
+        10000);
+    const auto pid4 = session->engineProcessId();
+    QVERIFY(pid4 > 0 && ::kill(pid4, SIGSTOP) == 0);
+    auto resume4 = qScopeGuard([pid4] {
+      if (pid4 > 0)
+        ::kill(pid4, SIGCONT);
+    });
+    QVERIFY(session->imageAlign(QStringLiteral(".uno:ObjectAlignLeft"),
+                                session->documentEpoch(),
+                                session->graphicSelectionGeneration()));
+    QVERIFY(session->imageAlignPending() && session->dirty());
+    QVERIFY(::kill(pid4, SIGKILL) == 0);
+    resume4.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(session->recoveryRequired() && !session->ready(),
+                             10000);
+    QVERIFY(session->dirty() && !session->imageAlignPending() &&
+            !session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
     session->close(true);
     session.reset();
 #endif

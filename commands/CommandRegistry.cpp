@@ -84,6 +84,12 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.imageArrangeForwardOne", QT_TRANSLATE_NOOP("CommandLabels", "Forward One"), "objectforwardone", ".uno:ObjectForwardOne", "", "Image"},
       {"writer.imageArrangeBackOne", QT_TRANSLATE_NOOP("CommandLabels", "Back One"), "objectbackone", ".uno:ObjectBackOne", "", "Image"},
       {"writer.imageArrangeSendToBack", QT_TRANSLATE_NOOP("CommandLabels", "Send to Back"), "sendtoback", ".uno:SendToBack", "", "Image"},
+      {"writer.imageAlignLeft", QT_TRANSLATE_NOOP("CommandLabels", "Left"), "objectalignleft", ".uno:ObjectAlignLeft", "", "Image", true},
+      {"writer.imageAlignCenter", QT_TRANSLATE_NOOP("CommandLabels", "Centered"), "aligncenter", ".uno:AlignCenter", "", "Image", true},
+      {"writer.imageAlignRight", QT_TRANSLATE_NOOP("CommandLabels", "Right"), "objectalignright", ".uno:ObjectAlignRight", "", "Image", true},
+      {"writer.imageAlignTop", QT_TRANSLATE_NOOP("CommandLabels", "Top"), "alignup", ".uno:AlignUp", "", "Image"},
+      {"writer.imageAlignMiddle", QT_TRANSLATE_NOOP("CommandLabels", "Middle"), "alignmiddle", ".uno:AlignMiddle", "", "Image"},
+      {"writer.imageAlignBottom", QT_TRANSLATE_NOOP("CommandLabels", "Bottom"), "aligndown", ".uno:AlignDown", "", "Image"},
       {"writer.pageBreak", QT_TRANSLATE_NOOP("CommandLabels", "Page Break"), "page-break", ".uno:InsertPagebreak", "Ctrl+Return", "Insert"},
       {"writer.lineBreak", QT_TRANSLATE_NOOP("CommandLabels", "Insert Manual Row Break"), "", ".uno:InsertLinebreak", "Shift+Return", "Insert"},
       {"writer.columnBreak", QT_TRANSLATE_NOOP("CommandLabels", "Insert Column Break"), "", ".uno:InsertColumnBreak", "Ctrl+Shift+Return", "Insert"},
@@ -264,7 +270,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
-          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.pageColumns" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id.startsWith("writer.imageArrange") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
+          c->id == "writer.clearDirectFormatting" || c->id == "writer.textToTable" || c->id == "writer.sortSelection" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id == "writer.paragraphDialog" || c->id == "writer.pageColumns" || c->id == "writer.characterDialog" || c->id.startsWith("writer.table") || c->id.startsWith("writer.imageWrap") || c->id.startsWith("writer.imageAnchor") || c->id.startsWith("writer.imageArrange") || c->id.startsWith("writer.imageAlign") || c->id == "writer.pageBreak" || c->id == "writer.lineBreak" || c->id == "writer.columnBreak" || c->id == "writer.nonBreakingSpace" || c->id == "writer.nonBreakingHyphen" || c->id == "writer.softHyphen" || c->id == "writer.insertPageNumberField" || c->id == "writer.insertPageCountField" || c->id == "writer.insertFixedDateField" || c->id == "writer.insertTitleField" || c->id == "writer.insertFootnote" || c->id == "writer.insertEndnote" || c->id == "writer.insertPlainTextContentControl") continue;
       c->enabled = m_session->ready() &&
                    (!m_session->readOnly() || c->id == "edit.copy" ||
                     c->id == "edit.selectAll");
@@ -1023,6 +1029,26 @@ void CommandRegistry::refreshValueAvailability() {
       }
       continue;
     }
+    if (c->id.startsWith("writer.imageAlign")) {
+      const bool reset = !m_session->ready() &&
+          (c->stateObserved || c->enabled || c->checked ||
+           !c->value.isEmpty());
+      if (reset) {
+        c->stateObserved = c->enabled = c->checked = false;
+        c->value.clear();
+        emit c->stateChanged();
+        continue;
+      }
+      const bool enabled = m_session->imageAlignAvailable(c->uno);
+      const bool checked =
+          c->checkable && m_session->imageAlignChecked(c->uno);
+      if (c->enabled != enabled || c->checked != checked) {
+        c->enabled = enabled;
+        c->checked = checked;
+        emit c->stateChanged();
+      }
+      continue;
+    }
     if (c->id.startsWith("writer.direction")) {
       const bool reset = !m_session->ready() &&
           (c->stateObserved || c->enabled || c->checked ||
@@ -1259,6 +1285,9 @@ void CommandRegistry::execute(Command *c) {
   else if (id.startsWith("writer.imageArrange"))
     m_session->imageArrange(c->uno, m_session->documentEpoch(),
                             m_session->graphicSelectionGeneration());
+  else if (id.startsWith("writer.imageAlign"))
+    m_session->imageAlign(c->uno, m_session->documentEpoch(),
+                          m_session->graphicSelectionGeneration());
   else if (id.startsWith("writer.tableSelect"))
     m_session->selectTableSelection(c->uno, m_session->documentEpoch());
   else if (id.startsWith("writer.table"))
@@ -1306,6 +1335,15 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
         c->value = c->stateObserved ? value : QString();
         c->enabled = m_session->ready() && !m_session->readOnly() &&
                      c->stateObserved && value == "enabled";
+        emit c->stateChanged();
+        continue;
+      }
+      if (c->id.startsWith("writer.imageAlign")) {
+        c->stateObserved = value == "true" || value == "false" ||
+            value == "disabled";
+        c->value = c->stateObserved ? value : QString();
+        c->checked = c->checkable && m_session->imageAlignChecked(c->uno);
+        refreshValueAvailability();
         emit c->stateChanged();
         continue;
       }

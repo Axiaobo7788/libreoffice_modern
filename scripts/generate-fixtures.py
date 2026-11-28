@@ -847,3 +847,64 @@ with ZipFile(args.output/'image arrange three.odt', 'w', ZIP_DEFLATED) as z:
              '<manifest:file-entry manifest:full-path="Pictures/blue.png" manifest:media-type="image/png"/>')
     z.writestr('META-INF/manifest.xml', manifest.replace(
         '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+# Controlled paragraph-anchored and As-Character fixtures for Selected-Image
+# Align Objects (.uno:ObjectAlignLeft, .uno:AlignCenter, .uno:ObjectAlignRight,
+# .uno:AlignUp, .uno:AlignMiddle, .uno:AlignDown).
+align_aschar_header = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="fr_align_aschar" style:family="graphic" style:parent-style-name="Graphics">
+<style:graphic-properties style:vertical-pos="top" style:vertical-rel="baseline"/>
+</style:style>
+</office:automatic-styles><office:body><office:text>'''
+
+align_para_content = (
+    arrange_header
+    + '<text:p>Image align paragraph fixture.</text:p>'
+    + '<text:p>'
+    + '<draw:frame draw:style-name="fr1" draw:name="ImageA" text:anchor-type="paragraph" svg:x="2cm" svg:y="2cm" svg:width="3cm" svg:height="3cm" draw:z-index="0">'
+    + '<draw:image xlink:href="Pictures/red.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + '</text:p>'
+    + '<text:p>Trailing align paragraph.</text:p>'
+    + '</office:text></office:body></office:document-content>'
+)
+
+for name, readonly in [('image align.odt', False),
+                       ('readonly image align.odt', True)]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', align_para_content)
+        z.writestr('styles.xml', arrange_styles)
+        z.writestr('Pictures/red.png', arrange_red)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = ('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+                 '<manifest:file-entry manifest:full-path="Pictures/red.png" manifest:media-type="image/png"/>')
+        if readonly:
+            extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+align_aschar_content = (
+    align_aschar_header
+    + '<text:p>Image align as-char fixture.</text:p>'
+    + '<text:p>Prefix '
+    + '<draw:frame draw:style-name="fr_align_aschar" draw:name="ImageAsChar" text:anchor-type="as-char" svg:width="3cm" svg:height="3cm" draw:z-index="0">'
+    + '<draw:image xlink:href="Pictures/blue.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>'
+    + ' Suffix.</text:p>'
+    + '<text:p>Trailing as-char align paragraph.</text:p>'
+    + '</office:text></office:body></office:document-content>'
+)
+
+with ZipFile(args.output/'image align aschar.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+               compress_type=ZIP_STORED)
+    z.writestr('content.xml', align_aschar_content)
+    z.writestr('styles.xml', arrange_styles)
+    z.writestr('Pictures/blue.png', arrange_blue)
+    extra = ('<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+             '<manifest:file-entry manifest:full-path="Pictures/blue.png" manifest:media-type="image/png"/>')
+    z.writestr('META-INF/manifest.xml', manifest.replace(
+        '</manifest:manifest>', extra + '</manifest:manifest>'))
