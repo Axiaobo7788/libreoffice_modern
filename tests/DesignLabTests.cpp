@@ -18713,15 +18713,21 @@ private slots:
                    uiLanguage->simplifiedChinese() ? QStringLiteral("排序")
                                                    : QStringLiteral("Arrange"));
     };
-    const auto openImageContextArrange = [&] {
-      const auto center =
-          document
-              ->mapToScene(document
-                               ->documentRectToItem(
-                                   session->graphicSelectionBounds())
-                               .center())
-              .toPoint();
-      QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+    const auto openImageContextArrange = [&](bool keyboardTrigger = false) {
+      if (keyboardTrigger) {
+        document->forceActiveFocus();
+        QTRY_VERIFY(document->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_F10, Qt::ShiftModifier);
+      } else {
+        const auto center =
+            document
+                ->mapToScene(document
+                                 ->documentRectToItem(
+                                     session->graphicSelectionBounds())
+                                 .center())
+                .toPoint();
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+      }
       QTRY_VERIFY(popup->property("opened").toBool());
       QQuickItem *arrangeSub = nullptr;
       QTRY_VERIFY(
@@ -18740,6 +18746,7 @@ private slots:
     };
 
     // 1. Open source: before graphic selection all 4 commands disabled, no Frame toolbar.
+    document->setZoom(1.0);
     session->open(QUrl::fromLocalFile(source));
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() == 0, 10000);
@@ -18977,8 +18984,8 @@ private slots:
 
     configure(1, 2, true, true, "zh");
     window->resize(390, 760);
-    QTest::qWait(20);
-    openImageContextArrange();
+    QTRY_VERIFY(!window->grabWindow().isNull());
+    openImageContextArrange(true);
     QVERIFY(!cascade->property("visible").toBool());
     for (int i = 0; i < arrangeIds.size(); ++i) {
       QQuickItem *item = nullptr;
