@@ -6063,6 +6063,104 @@ private slots:
     QVERIFY(!finished.last()[3].toBool() && !finished.last()[4].toBool());
     finished.clear();
 
+    // Pending list-structure operation blocks concurrent commands, undo/redo
+    // history, save, saveAs, export*, and saveCopy without mutating history.
+    const auto editGenBefore = session->m_editGeneration;
+    QCOMPARE(session->m_unconfirmedEdits.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent1));
+
+    session->command(QStringLiteral(".uno:Bold"));
+    QVERIFY(session->listStructureError().contains(
+        QStringLiteral("Wait for list structure action")));
+    QCOMPARE(session->error(), session->listStructureError());
+    QCOMPARE(session->m_editGeneration, editGenBefore);
+    QCOMPARE(session->m_unconfirmedEdits.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent1));
+
+    session->command(QStringLiteral(".uno:Undo"));
+    QVERIFY(session->listStructureError().contains(
+        QStringLiteral("Wait for list structure action")));
+    QCOMPARE(session->error(), session->listStructureError());
+    QCOMPARE(session->m_editGeneration, editGenBefore);
+    QCOMPARE(session->m_unconfirmedEdits.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent1));
+
+    const auto undoGen = session->undoRedoHistoryGeneration() + 1;
+    emit session->m_engine->undoRedoHistory(
+        epoch1, undoGen, {QStringLiteral("Prior edit")}, {}, {});
+    QVERIFY(session->undoRedoHistoryKnown());
+    QVERIFY(!session->applyUndoRedoHistory(QStringLiteral("edit.undo"), 1,
+                                            epoch1, undoGen));
+    QVERIFY(session->listStructureError().contains(
+        QStringLiteral("Wait for list structure action")));
+    QCOMPARE(session->error(), session->listStructureError());
+    QCOMPARE(session->m_editGeneration, editGenBefore);
+    QCOMPARE(session->m_unconfirmedEdits.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent1));
+
+    QTemporaryDir pendingTargets;
+    QVERIFY(pendingTargets.isValid());
+    QSignalSpy savedSpy(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy exportedPdfSpy(session.get(), &lm::DocumentSession::exportedPdf);
+    QSignalSpy exportedEpubSpy(session.get(),
+                                &lm::DocumentSession::exportedEpub);
+    QSignalSpy exportedHtmlSpy(session.get(),
+                                &lm::DocumentSession::exportedHtml);
+    QSignalSpy savedCopySpy(session.get(), &lm::DocumentSession::savedCopy);
+
+    session->save();
+    QTRY_COMPARE(savedSpy.size(), 1);
+    QVERIFY(!savedSpy.last()[0].toBool());
+    QVERIFY(!session->savePending() &&
+            session->lifecycle() != lm::DocumentSession::Saving &&
+            session->m_saveRequest == 0);
+    QVERIFY(session->listStructureError().contains(
+        QStringLiteral("Wait for list structure action")));
+
+    const auto saveAsPath =
+        pendingTargets.filePath(QStringLiteral("list-pending.odt"));
+    session->saveAs(QUrl::fromLocalFile(saveAsPath), QStringLiteral("odt"),
+                    epoch1);
+    QTRY_COMPARE(savedSpy.size(), 2);
+    QVERIFY(!savedSpy.last()[0].toBool());
+    QVERIFY(!session->savePending() && session->m_saveRequest == 0);
+    QVERIFY(!QFileInfo::exists(saveAsPath));
+
+    const auto pdfPath =
+        pendingTargets.filePath(QStringLiteral("list-pending.pdf"));
+    session->exportPdf(QUrl::fromLocalFile(pdfPath), epoch1);
+    QTRY_COMPARE(exportedPdfSpy.size(), 1);
+    QVERIFY(!exportedPdfSpy.last()[0].toBool());
+    QVERIFY(!session->exportPending() && !QFileInfo::exists(pdfPath));
+
+    const auto epubPath =
+        pendingTargets.filePath(QStringLiteral("list-pending.epub"));
+    session->exportEpub(QUrl::fromLocalFile(epubPath), epoch1);
+    QTRY_COMPARE(exportedEpubSpy.size(), 1);
+    QVERIFY(!exportedEpubSpy.last()[0].toBool());
+    QVERIFY(!session->exportPending() && !QFileInfo::exists(epubPath));
+
+    const auto htmlPath =
+        pendingTargets.filePath(QStringLiteral("list-pending.html"));
+    session->exportHtml(QUrl::fromLocalFile(htmlPath), epoch1);
+    QTRY_COMPARE(exportedHtmlSpy.size(), 1);
+    QVERIFY(!exportedHtmlSpy.last()[0].toBool());
+    QVERIFY(!session->exportPending() && !QFileInfo::exists(htmlPath));
+
+    const auto copyPath =
+        pendingTargets.filePath(QStringLiteral("list-pending-copy.odt"));
+    session->saveCopy(QUrl::fromLocalFile(copyPath), epoch1);
+    QTRY_COMPARE(savedCopySpy.size(), 1);
+    QVERIFY(!savedCopySpy.last()[0].toBool());
+    QVERIFY(!session->copyPending() && !QFileInfo::exists(copyPath));
+
+    QVERIFY(session->listStructurePending() && session->dirty() &&
+            !session->recoveryRequired());
+    QCOMPARE(session->m_listStructureState->intent, intent1);
+    QCOMPARE(session->m_editGeneration, editGenBefore);
+    QCOMPARE(session->m_unconfirmedEdits.size(), 1);
+    QVERIFY(session->m_unconfirmedEdits.contains(intent1));
+
     // Stale/mismatched receipts are ignored.
     emit session->m_engine->listStructureResult(
         epoch1 - 1, intent1, gen1, QStringLiteral(".uno:DecrementLevel"), true,

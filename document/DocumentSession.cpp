@@ -8242,6 +8242,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
+  if (listStructurePending()) {
+    m_listStructureState->error = m_error = tr(
+        "Wait for list structure action to finish before another document action");
+    emit changed();
+    return;
+  }
   if (imageArrangePending()) {
     m_imageArrangeState->error = m_error = tr(
         "Wait for image arrangement to finish before another document action");
@@ -14001,6 +14007,11 @@ bool DocumentSession::applyUndoRedoHistory(
       ? m_undoHistory : m_redoHistory;
   if (steps > history.size())
     return reject(tr("Undo/Redo history step is unavailable"));
+  if (listStructurePending()) {
+    m_listStructureState->error = tr(
+        "Wait for list structure action to finish before another document action");
+    return reject(m_listStructureState->error);
+  }
   m_error.clear();
   command(commandId == QStringLiteral("edit.undo")
               ? QStringLiteral(".uno:Undo")
@@ -14564,6 +14575,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     reject(problem);
     return;
   }
+  if (listStructurePending()) {
+    const auto problem = tr(
+        "Wait for list structure action to finish before %1 export").arg(label);
+    m_listStructureState->error = problem;
+    reject(problem);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     reject(tr("Wait for bookmark deletion to finish before %1 export")
                .arg(label));
@@ -14761,6 +14779,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (listStructurePending()) {
+    m_listStructureState->error = m_error = tr(
+        "Wait for list structure action to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (bookmarkDeletionPending()) {
     m_error = tr("Wait for bookmark deletion to finish before saving");
     emit changed();
@@ -14912,6 +14937,13 @@ void DocumentSession::save(const QUrl &url) {
   if (characterFormatPending()) {
     m_characterFormatState->error = m_error = tr(
         "Wait for Character format to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (listStructurePending()) {
+    m_listStructureState->error = m_error = tr(
+        "Wait for list structure action to finish before saving");
     emit changed();
     emit saved(false);
     return;

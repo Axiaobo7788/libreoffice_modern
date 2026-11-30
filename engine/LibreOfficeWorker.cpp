@@ -5188,6 +5188,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                          "Bookmark navigation is still pending");
     return;
   }
+  if (m_listStructureState->pending()) {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "List structure action is still pending");
+    return;
+  }
   if (uno == ".uno:InsertDoc") {
     emit editUnchanged(m_epoch, intent,
                        "Text from File requires the typed API");
@@ -5836,7 +5842,8 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_commentNavigationTicket || m_redlineNavigationTicket || m_composing ||
       m_noteIntent || m_sectionState->intent || m_sectionState->renameIntent ||
       m_sectionState->removalIntent || m_hyperlinkState->intent || m_textCaseIntent ||
-      m_listActionIntent || m_paragraphStyleIntent ||
+      m_listActionIntent || m_listStructureState->pending() ||
+      m_paragraphStyleIntent ||
       m_paragraphStyleCreationIntent || m_paragraphStyleDeletionIntent ||
       m_languageIntent || m_splitCellIntent || m_tableBorderIntent ||
       m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
@@ -6496,7 +6503,8 @@ void LibreOfficeWorker::changeTextCase(
     reject("Unsupported text-case command");
     return;
   }
-  if (!contextGeneration || !m_imageViewWritable || m_textCaseIntent) {
+  if (!contextGeneration || !m_imageViewWritable || m_textCaseIntent ||
+      m_listStructureState->pending()) {
     reject("Text-case conversion is unavailable in the current native context");
     return;
   }
@@ -6568,7 +6576,7 @@ void LibreOfficeWorker::applyListAction(
   const bool validContext = uno == ".uno:NumberingStart"
       ? m_listNumbering : inList;
   if (!contextGeneration || !m_imageViewWritable || m_listActionIntent ||
-      !listObserved || !validContext) {
+      m_listStructureState->pending() || !listObserved || !validContext) {
     reject("List action is unavailable in the current native list context");
     return;
   }
@@ -6649,8 +6657,11 @@ void LibreOfficeWorker::applyListStructure(
     return;
   }
   if (!d || !intent || epoch != m_epoch || !contextGeneration ||
-      m_listStructureState->pending() || m_listActionIntent ||
-      m_textCaseIntent || bookmarkNavigationConflictPending()) {
+      m_listStructureState->pending() ||
+      m_bookmarkState->navigationTicket || m_searchTicket ||
+      m_tableToTextIntent || m_spellingState->ticket ||
+      m_spellingState->intent || m_indexEntryState->intent ||
+      bookmarkNavigationConflictPending()) {
     reject("List structure action is unavailable in the current native context");
     return;
   }
@@ -9216,6 +9227,7 @@ void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
   };
   if (!d || epoch != m_epoch || !ticket || m_pageTicket || m_pageBlocked ||
       m_searchTicket || m_literalReplaceIntent ||
+      m_listStructureState->pending() ||
       m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive || text.size() > 65536 ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getPartPageRectangles) ||
@@ -9279,6 +9291,7 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward,
   if (!m_document || epoch != m_epoch || !ticket || !validLiteralSearch(text) ||
       (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked || m_literalReplaceIntent ||
+      m_listStructureState->pending() ||
       m_pageTicket || m_composing || m_nonTextContext ||
       (m_contextNeedsParagraph && currentSearchCaretPosition() < 0)) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
@@ -9305,6 +9318,7 @@ void LibreOfficeWorker::findAllLiteral(
   if (!m_document || epoch != m_epoch || !ticket ||
       !validLiteralSearch(text) || (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked ||
+      m_listStructureState->pending() ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
       m_nonTextContext ||
       (m_contextNeedsParagraph && !range && currentSearchCaretPosition() < 0)) {
@@ -9508,7 +9522,7 @@ void LibreOfficeWorker::replaceCurrentLiteral(
       (regularExpression && wholeWords) || !selectionValid ||
       (!regularExpression && replacement == expectedSelection) ||
       m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
-      m_pageTicket) {
+      m_pageTicket || m_listStructureState->pending()) {
     reject("Literal replacement is unavailable for this request");
     return;
   }
@@ -9564,7 +9578,7 @@ void LibreOfficeWorker::replaceAllLiteral(
       (regularExpression && wholeWords) ||
       (!regularExpression && matchCase && replacement == text) ||
       m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
-      m_pageTicket) {
+      m_pageTicket || m_listStructureState->pending()) {
     reject("Replace All is unavailable for this request");
     return;
   }
