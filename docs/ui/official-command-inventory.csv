@@ -329,17 +329,17 @@ menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,0,menuitem,.uno:RemoveBullets,No Li
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,1,menuitem,.uno:DefaultBullet,Unordered List,True,writer.bullets,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultBullet"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,2,menuitem,.uno:DefaultNumbering,Ordered List,True,writer.numbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DefaultNumbering"", ""style"": ""radio""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,3,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,4,menuitem,.uno:DecrementLevel,Demote Outline Level,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementLevel""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,5,menuitem,.uno:IncrementLevel,Promote Outline Level,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementLevel""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,6,menuitem,.uno:DecrementSubLevels,Demote Outline Level with Subpoints,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementSubLevels""}"
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,7,menuitem,.uno:IncrementSubLevels,Promote Outline Level with Subpoints,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementSubLevels""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,4,menuitem,.uno:DecrementLevel,Demote Outline Level,True,writer.listDemote,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementLevel""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,5,menuitem,.uno:IncrementLevel,Promote Outline Level,True,writer.listPromote,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementLevel""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,6,menuitem,.uno:DecrementSubLevels,Demote Outline Level with Subpoints,True,writer.listDemoteSubLevels,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DecrementSubLevels""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,7,menuitem,.uno:IncrementSubLevels,Promote Outline Level with Subpoints,True,writer.listPromoteSubLevels,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:IncrementSubLevels""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,8,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,9,menuitem,.uno:MoveDown,Move Item Down,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoveDown""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,10,menuitem,.uno:MoveUp,Move Item Up,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoveUp""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,11,menuitem,.uno:MoveDownSubItems,Move Item Down with Subpoints,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoveDownSubItems""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,12,menuitem,.uno:MoveUpSubItems,Move Item Up with Subpoints,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:MoveUpSubItems""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,13,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
-menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,14,menuitem,.uno:InsertNeutralParagraph,Insert Unnumbered Entry,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNeutralParagraph""}"
+menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,14,menuitem,.uno:InsertNeutralParagraph,Insert Unnumbered Entry,True,writer.listInsertUnnumbered,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:InsertNeutralParagraph""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,15,menuitem,.uno:NumberingStart,Restart Numbering,True,writer.restartNumbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:NumberingStart""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,16,menuitem,.uno:ContinueNumbering,Add to List,True,writer.continueNumbering,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:ContinueNumbering""}"
 menu,/.uno:FormatMenu/.uno:FormatBulletsMenu,17,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
@@ -711,8 +711,8 @@ textContext,/.uno:NumberingMenu,6,menuitem,.uno:AlphaLowListStyle,Numbering abc 
 textContext,/.uno:NumberingMenu,7,menuitem,.uno:RomanListStyle,Numbering IVX List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RomanListStyle"", ""style"": ""radio""}"
 textContext,/.uno:NumberingMenu,8,menuitem,.uno:RomanLowListStyle,Numbering ivx List Style,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:RomanLowListStyle"", ""style"": ""radio""}"
 textContext,/.uno:NumberingMenu,9,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
-textContext,/.uno:NumberingMenu,10,menuitem,.uno:IncrementLevel,Promote Outline Level,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:IncrementLevel""}"
-textContext,/.uno:NumberingMenu,11,menuitem,.uno:DecrementLevel,Demote Outline Level,True,,not-implemented,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DecrementLevel""}"
+textContext,/.uno:NumberingMenu,10,menuitem,.uno:IncrementLevel,Promote Outline Level,True,writer.listPromote,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:IncrementLevel""}"
+textContext,/.uno:NumberingMenu,11,menuitem,.uno:DecrementLevel,Demote Outline Level,True,writer.listDemote,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:DecrementLevel""}"
 textContext,/.uno:NumberingMenu,12,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/popupmenu/text.xml,{}
 textContext,/.uno:NumberingMenu,13,menuitem,.uno:NumberingStart,Restart Numbering,True,writer.restartNumbering,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:NumberingStart""}"
 textContext,/.uno:NumberingMenu,14,menuitem,.uno:ContinueNumbering,Add to List,True,writer.continueNumbering,connected,sw/uiconfig/swriter/popupmenu/text.xml,"{""id"": "".uno:ContinueNumbering""}"

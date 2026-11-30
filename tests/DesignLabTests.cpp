@@ -23687,6 +23687,632 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-list-actions-readonly");
   }
+  void classicListStructureWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto prefix = temporary.path() + "/UI list structure";
+    const auto baseWritable = prefix + " base 中文.odt";
+    const auto baseReadonly = prefix + " readonly 中文.odt";
+    const auto owned = prefix + " owned 中文.odt";
+    const auto switchDoc = prefix + " switch 中文.odt";
+    {
+      const QString script = QStringLiteral(
+          "import sys\n"
+          "from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED\n"
+          "w, r = sys.argv[1], sys.argv[2]\n"
+          "b_levels = ''.join(f'<text:list-level-style-bullet text:level=\"{i}\" text:bullet-char=\"•\"/>' for i in range(1, 11))\n"
+          "n_levels = ''.join(f'<text:list-level-style-number text:level=\"{i}\" style:num-format=\"1\" style:num-suffix=\".\"/>' for i in range(1, 11))\n"
+          "deep_open = '<text:list><text:list-item>' * 8\n"
+          "deep_close = '</text:list-item></text:list>' * 8\n"
+          "content = ('<?xml version=\"1.0\" encoding=\"UTF-8\"?>'\n"
+          " '<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" '\n"
+          " 'xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" office:version=\"1.3\">'\n"
+          " '<office:automatic-styles>'\n"
+          " f'<text:list-style style:name=\"LMBulletLevels\">{b_levels}</text:list-style>'\n"
+          " f'<text:list-style style:name=\"LMNumberLevels\">{n_levels}</text:list-style>'\n"
+          " '</office:automatic-styles><office:body><office:text>'\n"
+          " '<text:p>PLAIN_P1</text:p>'\n"
+          " '<text:list text:style-name=\"LMBulletLevels\"><text:list-item><text:p>BULL_L0_A</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L1_A1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L2_A1a</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item><text:list-item><text:p>BULL_L1_A2</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list>'\n"
+          " '<text:p>PLAIN_MID</text:p>'\n"
+          " '<text:list text:style-name=\"LMNumberLevels\"><text:list-item><text:p>NUM_L0_1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L1_1a</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L2_1ai</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list></text:list-item>'\n"
+          " f'<text:list-item>{deep_open}<text:p>DEEP_L8</text:p><text:list><text:list-item><text:p>DEEP_L9</text:p></text:list-item></text:list>{deep_close}</text:list-item>'\n"
+          " '</text:list></office:text></office:body></office:document-content>')\n"
+          "manifest = ('<?xml version=\"1.0\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">'\n"
+          " '<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>'\n"
+          " '<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>')\n"
+          "settings = ('<?xml version=\"1.0\"?><office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" office:version=\"1.3\">'\n"
+          " '<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">'\n"
+          " '<config:config-item config:name=\"LoadReadonly\" config:type=\"boolean\">true</config:config-item>'\n"
+          " '</config:config-item-set></office:settings></office:document-settings>')\n"
+          "for path, ro in ((w, False), (r, True)):\n"
+          "    with ZipFile(path, 'w', ZIP_DEFLATED) as z:\n"
+          "        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)\n"
+          "        z.writestr('content.xml', content)\n"
+          "        if ro:\n"
+          "            z.writestr('settings.xml', settings)\n"
+          "        m = manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>') if ro else manifest\n"
+          "        z.writestr('META-INF/manifest.xml', m)\n");
+      QProcess proc;
+      proc.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral("-c"), script, baseWritable, baseReadonly});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    }
+    QVERIFY(QFile::copy(baseWritable, owned));
+    QVERIFY(QFile::copy(baseWritable, switchDoc));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto originalBase = bytes(baseWritable);
+    const auto readonlyBytes = bytes(baseReadonly);
+    QVERIFY(!originalBase.isEmpty() && !readonlyBytes.isEmpty());
+
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("classic-list-structure-failure");
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QMetaObject::invokeMethod(cascade, "close");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    auto *document =
+        qobject_cast<lm::ModernDocumentView *>(findItem("documentView"));
+    auto *chrome = findItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(document && chrome && popup && cascade);
+
+    const QStringList allIds{
+        QStringLiteral("writer.listPromote"),
+        QStringLiteral("writer.listDemote"),
+        QStringLiteral("writer.listPromoteSubLevels"),
+        QStringLiteral("writer.listDemoteSubLevels"),
+        QStringLiteral("writer.listInsertUnnumbered")};
+    const QStringList labelsEn{
+        QStringLiteral("Promote Outline Level"),
+        QStringLiteral("Demote Outline Level"),
+        QStringLiteral("Promote Outline Level with Subpoints"),
+        QStringLiteral("Demote Outline Level with Subpoints"),
+        QStringLiteral("Insert Unnumbered Entry")};
+    const QStringList labelsZh{
+        QStringLiteral("提升大纲级别"),
+        QStringLiteral("降低大纲级别"),
+        QStringLiteral("连同子段落提升大纲级别"),
+        QStringLiteral("连同子段落降低大纲级别"),
+        QStringLiteral("插入无编号的条目")};
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::listStructureFinished);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+
+    const auto verifyOracle = [&](const QString &path, const QString &mode) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_structure.py"),
+                    path, mode});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto focusText = [&](const QString &needle) {
+      QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+      QVERIFY(session->findLiteral(needle, false, true,
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(needle));
+      document->forceActiveFocus();
+      QTRY_VERIFY(document->hasActiveFocus());
+    };
+    const auto indexInCurrentItems = [&](const QString &key,
+                                         const QString &value) {
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      for (int i = 0; i < items.size(); ++i)
+        if (items[i].toMap().value(key).toString() == value)
+          return i;
+      return -1;
+    };
+    const auto closeMenus = [&] {
+      if (cascade->property("visible").toBool()) {
+        QMetaObject::invokeMethod(cascade, "close");
+        QTRY_VERIFY(!cascade->property("visible").toBool());
+      }
+      if (popup->property("visible").toBool()) {
+        QMetaObject::invokeMethod(popup, "close");
+        QTRY_VERIFY(!popup->property("visible").toBool());
+      }
+    };
+    const auto openFormatLists = [&](QQuickItem *&listOut,
+                                     QQuickItem *&scopeOut) {
+      const bool narrow = chrome->property("narrow").toBool();
+      if (!narrow) {
+        auto *formatTop = findItem("classic-menu-4");
+        QVERIFY(formatTop && formatTop->isVisible());
+        pressRenderedButton(formatTop);
+        QTRY_VERIFY(popup->property("visible").toBool());
+        auto *rootList = findItem("classicMenuEntries");
+        QVERIFY(rootList);
+        const int idx =
+            indexInCurrentItems(QStringLiteral("uno"),
+                                QStringLiteral(".uno:FormatBulletsMenu"));
+        QVERIFY(idx >= 0);
+        rootList->setProperty("currentIndex", idx);
+        QVERIFY(QMetaObject::invokeMethod(rootList, "positionViewAtIndex",
+                                          Q_ARG(int, idx), Q_ARG(int, 0)));
+        QQuickItem *sub = nullptr;
+        QTRY_VERIFY((sub = findItem("classic-menu-entry-.uno:FormatBulletsMenu")) &&
+                    sub->isVisible());
+        auto *subAcc = QAccessible::queryAccessibleInterface(sub);
+        QVERIFY(subAcc);
+        QCOMPARE(subAcc->text(QAccessible::Name),
+                 uiLanguage->simplifiedChinese() ? QStringLiteral("列表")
+                                                 : QStringLiteral("Lists"));
+        pressRenderedButton(sub);
+        QTRY_VERIFY(cascade->property("visible").toBool());
+        scopeOut = cascade->property("contentItem").value<QQuickItem *>();
+        QVERIFY(scopeOut);
+        QTRY_VERIFY((listOut = findItem("classicMenuEntries", scopeOut)) &&
+                    listOut->isVisible());
+      } else {
+        auto *collapsed = findItem("classicCollapsedMenu");
+        QVERIFY(collapsed && collapsed->isVisible());
+        pressRenderedButton(collapsed);
+        QTRY_VERIFY(popup->property("visible").toBool());
+        auto *topList = findItem("classicMenuEntries");
+        QVERIFY(topList);
+        const int fmtIdx =
+            indexInCurrentItems(QStringLiteral("uno"),
+                                QStringLiteral(".uno:FormatMenu"));
+        QVERIFY(fmtIdx >= 0);
+        topList->setProperty("currentIndex", fmtIdx);
+        QVERIFY(QMetaObject::invokeMethod(topList, "positionViewAtIndex",
+                                          Q_ARG(int, fmtIdx), Q_ARG(int, 0)));
+        QQuickItem *fmtEntry = nullptr;
+        QTRY_VERIFY((fmtEntry = findItem("classic-menu-entry-.uno:FormatMenu")) &&
+                    fmtEntry->isVisible());
+        pressRenderedButton(fmtEntry);
+        QTRY_VERIFY(popup->property("menuHeaderVisible").toBool());
+        auto *fmtList = findItem("classicMenuEntries");
+        QVERIFY(fmtList);
+        const int listsIdx =
+            indexInCurrentItems(QStringLiteral("uno"),
+                                QStringLiteral(".uno:FormatBulletsMenu"));
+        QVERIFY(listsIdx >= 0);
+        fmtList->setProperty("currentIndex", listsIdx);
+        QVERIFY(QMetaObject::invokeMethod(fmtList, "positionViewAtIndex",
+                                          Q_ARG(int, listsIdx), Q_ARG(int, 0)));
+        QQuickItem *listsEntry = nullptr;
+        QTRY_VERIFY((listsEntry =
+                         findItem("classic-menu-entry-.uno:FormatBulletsMenu")) &&
+                    listsEntry->isVisible());
+        auto *subAcc = QAccessible::queryAccessibleInterface(listsEntry);
+        QVERIFY(subAcc);
+        QCOMPARE(subAcc->text(QAccessible::Name),
+                 uiLanguage->simplifiedChinese() ? QStringLiteral("列表")
+                                                 : QStringLiteral("Lists"));
+        pressRenderedButton(listsEntry);
+        QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                    popup->property("menuHeaderVisible").toBool());
+        scopeOut = popup->property("contentItem").value<QQuickItem *>();
+        QVERIFY(scopeOut);
+        QTRY_VERIFY((listOut = findItem("classicMenuEntries", scopeOut)) &&
+                    listOut->isVisible());
+      }
+      QCOMPARE(chrome->property("menuTitle").toString(),
+               uiLanguage->simplifiedChinese() ? QStringLiteral("列表")
+                                               : QStringLiteral("Lists"));
+    };
+    const auto openContextList = [&](bool viaKeyboard, QQuickItem *&listOut,
+                                     QQuickItem *&scopeOut) {
+      document->forceActiveFocus();
+      QTRY_VERIFY(document->hasActiveFocus());
+      if (viaKeyboard) {
+        QTest::keyClick(window, Qt::Key_Menu);
+      } else {
+        QTRY_VERIFY(!document->inputMethodQuery(Qt::ImCursorRectangle)
+                         .toRectF()
+                         .isEmpty());
+        const auto caret =
+            document->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+        const auto point = document->mapToScene(caret.center()).toPoint();
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point);
+      }
+      QTRY_VERIFY(popup->property("opened").toBool());
+      auto *ctxList = findItem("classicMenuEntries");
+      QVERIFY(ctxList);
+      const int idx = indexInCurrentItems(QStringLiteral("uno"),
+                                          QStringLiteral(".uno:NumberingMenu"));
+      QVERIFY(idx >= 0);
+      ctxList->setProperty("currentIndex", idx);
+      QVERIFY(QMetaObject::invokeMethod(ctxList, "positionViewAtIndex",
+                                        Q_ARG(int, idx), Q_ARG(int, 0)));
+      QQuickItem *sub = nullptr;
+      QTRY_VERIFY((sub = findItem("classic-menu-entry-.uno:NumberingMenu")) &&
+                  sub->isVisible());
+      auto *subAcc = QAccessible::queryAccessibleInterface(sub);
+      QVERIFY(subAcc);
+      QCOMPARE(subAcc->text(QAccessible::Name),
+               uiLanguage->simplifiedChinese() ? QStringLiteral("列表")
+                                               : QStringLiteral("List"));
+      if (viaKeyboard && !chrome->property("narrow").toBool()) {
+        ctxList->forceActiveFocus();
+        QTRY_VERIFY(ctxList->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(cascade->property("visible").toBool());
+      } else {
+        pressRenderedButton(sub);
+      }
+      if (!chrome->property("narrow").toBool()) {
+        QTRY_VERIFY(cascade->property("visible").toBool());
+        scopeOut = cascade->property("contentItem").value<QQuickItem *>();
+      } else {
+        QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                    popup->property("menuHeaderVisible").toBool());
+        scopeOut = popup->property("contentItem").value<QQuickItem *>();
+      }
+      QVERIFY(scopeOut);
+      QTRY_VERIFY((listOut = findItem("classicMenuEntries", scopeOut)) &&
+                  listOut->isVisible());
+      QCOMPARE(chrome->property("menuTitle").toString(),
+               uiLanguage->simplifiedChinese() ? QStringLiteral("列表")
+                                               : QStringLiteral("List"));
+    };
+    const auto menuEntryByRegistryId = [&](QQuickItem *list,
+                                           QQuickItem *scope,
+                                           const QString &id) {
+      const int idx = indexInCurrentItems(QStringLiteral("registryId"), id);
+      if (idx < 0)
+        return static_cast<QQuickItem *>(nullptr);
+      list->setProperty("currentIndex", idx);
+      QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, idx),
+                                Q_ARG(int, 0));
+      QCoreApplication::processEvents();
+      auto *item = findItem("classic-menu-entry-" + id, scope);
+      return (item && item->isVisible()) ? item : nullptr;
+    };
+    const auto menuEntryByUno = [&](QQuickItem *list, QQuickItem *scope,
+                                    const QString &uno) {
+      const int idx = indexInCurrentItems(QStringLiteral("uno"), uno);
+      if (idx < 0)
+        return static_cast<QQuickItem *>(nullptr);
+      list->setProperty("currentIndex", idx);
+      QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, idx),
+                                Q_ARG(int, 0));
+      QCoreApplication::processEvents();
+      auto *item = findItem("classic-menu-entry-" + uno, scope);
+      return (item && item->isVisible()) ? item : nullptr;
+    };
+    const auto assertEntryState = [&](QQuickItem *list, QQuickItem *scope,
+                                      const QString &id,
+                                      const QString &expectedName,
+                                      bool expectedEnabled,
+                                      QQuickItem **entryOut = nullptr) {
+      QQuickItem *entry = nullptr;
+      QTRY_VERIFY((entry = menuEntryByRegistryId(list, scope, id)));
+      QCOMPARE(entry->isEnabled(), expectedEnabled);
+      auto *acc = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(acc);
+      QCOMPARE(acc->state().disabled, !expectedEnabled);
+      QCOMPARE(acc->text(QAccessible::Name), expectedName);
+      const auto tl = entry->mapToScene(QPointF(0, 0));
+      const auto br = entry->mapToScene(QPointF(entry->width(), entry->height()));
+      QVERIFY(tl.x() >= 0 && tl.y() >= 0 && br.x() <= window->width() &&
+              br.y() <= window->height());
+      if (entryOut)
+        *entryOut = entry;
+    };
+
+    // 1. Plain paragraph disables all 5; PARKED items remain disabled.
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0 &&
+                                 document->visibleTileCount() > 0 &&
+                                 session->pendingTileCount() == 0,
+                             20000);
+    focusText(QStringLiteral("PLAIN_P1"));
+    for (const auto &id : allIds)
+      QTRY_VERIFY(!commands->get(id)->enabled);
+
+    QQuickItem *list = nullptr;
+    QQuickItem *scope = nullptr;
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsEn[i], false);
+    for (const auto &parked : {QStringLiteral(".uno:MoveUp"),
+                                QStringLiteral(".uno:MoveDown"),
+                                QStringLiteral(".uno:JumpDownThisLevel")}) {
+      auto *entry = menuEntryByUno(list, scope, parked);
+      QVERIFY(entry && !entry->isEnabled());
+    }
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool() &&
+                findItem("classic-menu-4")->hasActiveFocus());
+
+    // 2. Level 0 (BULL_L0_A): Promote disabled, Demote enabled;
+    //    textContext > List keyboard Left/Right/Escape + right-click Demote + Ctrl+Z/Ctrl+Shift+Z + ODF.
+    focusText(QStringLiteral("BULL_L0_A"));
+    QTRY_VERIFY(!commands->get("writer.listPromote")->enabled &&
+                !commands->get("writer.listPromoteSubLevels")->enabled &&
+                commands->get("writer.listDemote")->enabled &&
+                commands->get("writer.listDemoteSubLevels")->enabled &&
+                commands->get("writer.listInsertUnnumbered")->enabled);
+
+    openContextList(true, list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsEn[0], false);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsEn[1], true);
+    for (const auto &parked : {QStringLiteral(".uno:OutlineBullet"),
+                                QStringLiteral(".uno:NumberListStyle")}) {
+      auto *entry = menuEntryByUno(list, scope, parked);
+      QVERIFY(entry && !entry->isEnabled());
+    }
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                popup->property("visible").toBool());
+    auto *ctxRow = findItem("classic-menu-entry-.uno:NumberingMenu");
+    QVERIFY(ctxRow && ctxRow->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Right);
+    QTRY_VERIFY(cascade->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!cascade->property("visible").toBool() &&
+                popup->property("visible").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!popup->property("visible").toBool() &&
+                document->hasActiveFocus());
+
+    openContextList(false, list, scope);
+    QQuickItem *demoteCtx = nullptr;
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsEn[1], true, &demoteCtx);
+    QVERIFY(demoteCtx);
+    capture("classic-list-structure-context-en");
+    auto finBefore = finished.size();
+    pressRenderedButton(demoteCtx);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finBefore + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool() && !finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Z,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(session->dirty());
+    const auto saveDemote = saved.size();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveDemote + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyOracle(owned, QStringLiteral("demote_a"));
+
+    // 3. Mid-level (BULL_L1_A1): all 5 enabled; Format > Lists keyboard Return Promote + Undo/Redo + ODF.
+    QFile::remove(owned);
+    QVERIFY(QFile::copy(baseWritable, owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    focusText(QStringLiteral("BULL_L1_A1"));
+    for (const auto &id : allIds)
+      QTRY_VERIFY(commands->get(id)->enabled);
+
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsEn[i], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-format-en");
+    QVERIFY(menuEntryByRegistryId(list, scope, QStringLiteral("writer.listPromote")));
+    list->forceActiveFocus();
+    QTRY_VERIFY(list->hasActiveFocus());
+    finBefore = finished.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finBefore + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    capture("classic-list-structure-promote");
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Z,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(session->dirty());
+    const auto savePromote = saved.size();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), savePromote + 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    verifyOracle(owned, QStringLiteral("promote_a1"));
+
+    // 4. Insert Unnumbered Entry via Format > Lists + Space on BULL_L1_A|1.
+    QFile::remove(owned);
+    QVERIFY(QFile::copy(baseWritable, owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    focusText(QStringLiteral("BULL_L1_A"));
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Left);
+    QTRY_VERIFY(commands->get("writer.listInsertUnnumbered")->enabled);
+    openFormatLists(list, scope);
+    QQuickItem *insertEntry = nullptr;
+    assertEntryState(list, scope, QStringLiteral("writer.listInsertUnnumbered"),
+                     labelsEn[4], true, &insertEntry);
+    QVERIFY(insertEntry);
+    insertEntry->forceActiveFocus();
+    QTRY_VERIFY(insertEntry->hasActiveFocus());
+    finBefore = finished.size();
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finBefore + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(document->hasActiveFocus() && session->dirty());
+    const auto saveInsert = saved.size();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveInsert + 1, 10000);
+    QVERIFY(saved.last()[0].toBool());
+    verifyOracle(owned, QStringLiteral("insert_unnumbered"));
+
+    // 5. Level 9 (DEEP_L9): Demote & DemoteSubLevels disabled; Promote enabled.
+    focusText(QStringLiteral("DEEP_L9"));
+    QTRY_VERIFY(!commands->get("writer.listDemote")->enabled &&
+                !commands->get("writer.listDemoteSubLevels")->enabled &&
+                commands->get("writer.listPromote")->enabled &&
+                commands->get("writer.listPromoteSubLevels")->enabled &&
+                commands->get("writer.listInsertUnnumbered")->enabled);
+    openFormatLists(list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsEn[0], true);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsEn[1], false);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemoteSubLevels"),
+                     labelsEn[3], false);
+    closeMenus();
+
+    // 6. Narrow 390x760 header/stack mode in en & zh_CN + 800x760 zh_CN + checkLabels.
+    focusText(QStringLiteral("BULL_L1_A2"));
+    QTRY_VERIFY(commands->get("writer.listPromote")->enabled &&
+                commands->get("writer.listDemote")->enabled);
+
+    configure(0, 0, false, false, "en");
+    window->resize(390, 760);
+    QTRY_VERIFY(chrome->property("narrow").toBool());
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsEn[i], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-narrow-format-en");
+    closeMenus();
+
+    openContextList(true, list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsEn[0], true);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsEn[1], true);
+    checkLabels(window->contentItem());
+    closeMenus();
+
+    configure(0, 0, false, false, "zh");
+    window->resize(800, 760);
+    QTRY_VERIFY(!chrome->property("narrow").toBool());
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsZh[i], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-format-zh-800");
+    closeMenus();
+
+    openContextList(true, list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsZh[0], true);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsZh[1], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-context-zh-800");
+    closeMenus();
+
+    configure(0, 0, false, false, "zh");
+    window->resize(390, 760);
+    QTRY_VERIFY(chrome->property("narrow").toBool());
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsZh[i], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-narrow-format-zh");
+    closeMenus();
+
+    openContextList(true, list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsZh[0], true);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsZh[1], true);
+    checkLabels(window->contentItem());
+    capture("classic-list-structure-narrow-context-zh");
+    closeMenus();
+
+    // 7. afterMenuClose epoch guard: switching document drops pending trigger for all 5 IDs.
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    QTRY_VERIFY(!chrome->property("narrow").toBool());
+    for (const auto &guardId : allIds) {
+      QFile::remove(owned);
+      QVERIFY(QFile::copy(baseWritable, owned));
+      session->open(QUrl::fromLocalFile(owned), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      focusText(QStringLiteral("BULL_L1_A1"));
+      QTRY_VERIFY(commands->get(guardId)->enabled);
+      openFormatLists(list, scope);
+      auto *guardEntry = menuEntryByRegistryId(list, scope, guardId);
+      QVERIFY(guardEntry && guardEntry->isEnabled());
+      const auto epochBefore = session->documentEpoch();
+      const auto triggersBefore = triggered.size();
+      const auto finishedBefore = finished.size();
+      QVERIFY(QMetaObject::invokeMethod(
+          chrome, "activate",
+          Q_ARG(QVariant, guardEntry->property("modelData"))));
+      session->open(QUrl::fromLocalFile(switchDoc), true);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          session->ready() && session->documentEpoch() != epochBefore, 20000);
+      QTest::qWait(50);
+      QCOMPARE(triggered.size(), triggersBefore);
+      QCOMPARE(finished.size(), finishedBefore);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(owned), originalBase);
+    }
+
+    // 8. LoadReadonly: visible & disabled, Return/Space zero trigger, exact byte invariance.
+    session->open(QUrl::fromLocalFile(baseReadonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    focusText(QStringLiteral("BULL_L1_A1"));
+    for (const auto &id : allIds)
+      QVERIFY(!commands->get(id)->enabled);
+
+    const auto roTriggers = triggered.size();
+    openFormatLists(list, scope);
+    for (int i = 0; i < allIds.size(); ++i)
+      assertEntryState(list, scope, allIds[i], labelsEn[i], false);
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), roTriggers);
+    closeMenus();
+
+    openContextList(true, list, scope);
+    assertEntryState(list, scope, QStringLiteral("writer.listPromote"),
+                     labelsEn[0], false);
+    assertEntryState(list, scope, QStringLiteral("writer.listDemote"),
+                     labelsEn[1], false);
+    capture("classic-list-structure-readonly");
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), roTriggers);
+    closeMenus();
+
+    session->close(true);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(baseReadonly), readonlyBytes);
+  }
   void classicLineSpacingWorkflow() {
     configure(0, 0, false, false, "en");
     window->resize(1440, 900);

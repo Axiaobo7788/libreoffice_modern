@@ -186,6 +186,36 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="57"/>
+        <source>Promote Outline Level</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:IncrementLevel Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>提升大纲级别</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="58"/>
+        <source>Demote Outline Level</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:DecrementLevel Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>降低大纲级别</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="59"/>
+        <source>Promote Outline Level with Subpoints</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:IncrementSubLevels Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>连同子段落提升大纲级别</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="60"/>
+        <source>Demote Outline Level with Subpoints</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:DecrementSubLevels Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>连同子段落降低大纲级别</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="61"/>
+        <source>Insert Unnumbered Entry</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:InsertNeutralParagraph Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>插入无编号的条目</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="57"/>
         <source>Line Spacing: 1</source>
         <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
         <translation type="unfinished"></translation>
@@ -1223,6 +1253,18 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>Align Objects</source>
         <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:ObjectAlign Label, matching zh-CN registry_zh-CN.xcd.</translatorcomment>
         <translation>对象对齐</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicChrome.qml" line="477"/>
+        <source>Lists</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:FormatBulletsMenu Label (列表(~T)); native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>列表</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicChrome.qml" line="479"/>
+        <source>List</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:NumberingMenu Label (列表(~L)); native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>列表</translation>
     </message>
     <message>
         <location filename="../qml/components/LmStatusBar.qml" line="149"/>

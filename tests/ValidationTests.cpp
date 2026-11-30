@@ -4156,6 +4156,288 @@ private slots:
     QCOMPARE(bytes(readonly), readonlyBytes);
     metrics["classicImageAlignGuiOnlyVerified"] = true;
   }
+  void classicListStructureGuiWorkflow() {
+    window->resize(1280, 820);
+    const auto baseWritable =
+        work.path() + "/Gui list structure base.odt";
+    const auto baseReadonly =
+        work.path() + "/Gui list structure readonly.odt";
+    const auto owned = work.path() + "/Gui list structure owned.odt";
+    {
+      const QString script = QStringLiteral(
+          "import sys\n"
+          "from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED\n"
+          "w, r = sys.argv[1], sys.argv[2]\n"
+          "b_levels = ''.join(f'<text:list-level-style-bullet text:level=\"{i}\" text:bullet-char=\"•\"/>' for i in range(1, 11))\n"
+          "n_levels = ''.join(f'<text:list-level-style-number text:level=\"{i}\" style:num-format=\"1\" style:num-suffix=\".\"/>' for i in range(1, 11))\n"
+          "deep_open = '<text:list><text:list-item>' * 8\n"
+          "deep_close = '</text:list-item></text:list>' * 8\n"
+          "content = ('<?xml version=\"1.0\" encoding=\"UTF-8\"?>'\n"
+          " '<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" '\n"
+          " 'xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" office:version=\"1.3\">'\n"
+          " '<office:automatic-styles>'\n"
+          " f'<text:list-style style:name=\"LMBulletLevels\">{b_levels}</text:list-style>'\n"
+          " f'<text:list-style style:name=\"LMNumberLevels\">{n_levels}</text:list-style>'\n"
+          " '</office:automatic-styles><office:body><office:text>'\n"
+          " '<text:p>PLAIN_P1</text:p>'\n"
+          " '<text:list text:style-name=\"LMBulletLevels\"><text:list-item><text:p>BULL_L0_A</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L1_A1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L2_A1a</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item><text:list-item><text:p>BULL_L1_A2</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list>'\n"
+          " '<text:p>PLAIN_MID</text:p>'\n"
+          " '<text:list text:style-name=\"LMNumberLevels\"><text:list-item><text:p>NUM_L0_1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L1_1a</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L2_1ai</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list></text:list-item>'\n"
+          " f'<text:list-item>{deep_open}<text:p>DEEP_L8</text:p><text:list><text:list-item><text:p>DEEP_L9</text:p></text:list-item></text:list>{deep_close}</text:list-item>'\n"
+          " '</text:list></office:text></office:body></office:document-content>')\n"
+          "manifest = ('<?xml version=\"1.0\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">'\n"
+          " '<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>'\n"
+          " '<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>')\n"
+          "settings = ('<?xml version=\"1.0\"?><office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" office:version=\"1.3\">'\n"
+          " '<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">'\n"
+          " '<config:config-item config:name=\"LoadReadonly\" config:type=\"boolean\">true</config:config-item>'\n"
+          " '</config:config-item-set></office:settings></office:document-settings>')\n"
+          "for path, ro in ((w, False), (r, True)):\n"
+          "    with ZipFile(path, 'w', ZIP_DEFLATED) as z:\n"
+          "        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)\n"
+          "        z.writestr('content.xml', content)\n"
+          "        if ro:\n"
+          "            z.writestr('settings.xml', settings)\n"
+          "        m = manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>') if ro else manifest\n"
+          "        z.writestr('META-INF/manifest.xml', m)\n");
+      QProcess proc;
+      proc.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral("-c"), script, baseWritable, baseReadonly});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    }
+    QVERIFY(QFile::copy(baseWritable, owned));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto readonlyBytes = bytes(baseReadonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+
+    auto restore = qScopeGuard([&] {
+      if (auto *cascade = window->findChild<QObject *>("classicCascadeMenu"))
+        QMetaObject::invokeMethod(cascade, "close");
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      session->open(QUrl::fromLocalFile(document), true);
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    });
+
+    auto *chrome = renderedItem("classicChrome");
+    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascade = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(chrome && popup && cascade);
+
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::listStructureFinished);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
+
+    const auto focusText = [&](const QString &needle) {
+      QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+      QVERIFY(session->findLiteral(needle, false, true,
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(needle));
+      view->forceActiveFocus();
+      QTRY_VERIFY(view->hasActiveFocus());
+    };
+    const auto verifyOracle = [&](const QString &path, const QString &mode) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_structure.py"),
+                    path, mode});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto indexInCurrentItems = [&](const QString &key,
+                                         const QString &value) {
+      const auto items =
+          scriptVariant(chrome->property("currentItems")).toList();
+      for (int i = 0; i < items.size(); ++i)
+        if (scriptVariant(items[i]).toMap().value(key).toString() == value)
+          return i;
+      return -1;
+    };
+    const auto openFormatLists = [&](QQuickItem *&listOut,
+                                     QQuickItem *&scopeOut) {
+      clickItem(renderedItem("classic-menu-4"));
+      QTRY_VERIFY(popup->property("visible").toBool());
+      auto *fmtList = renderedItem("classicMenuEntries");
+      QVERIFY(fmtList);
+      const int idx =
+          indexInCurrentItems(QStringLiteral("uno"),
+                              QStringLiteral(".uno:FormatBulletsMenu"));
+      QVERIFY(idx >= 0);
+      fmtList->setProperty("currentIndex", idx);
+      QVERIFY(QMetaObject::invokeMethod(fmtList, "positionViewAtIndex",
+                                        Q_ARG(int, idx), Q_ARG(int, 0)));
+      QQuickItem *sub = nullptr;
+      QTRY_VERIFY((sub = renderedItem("classic-menu-entry-.uno:FormatBulletsMenu")) &&
+                  sub->isVisible() && sub->isEnabled());
+      clickItem(sub);
+      QTRY_VERIFY(cascade->property("visible").toBool());
+      scopeOut = cascade->property("contentItem").value<QQuickItem *>();
+      QVERIFY(scopeOut);
+      QTRY_VERIFY((listOut = visualItem("classicMenuEntries", scopeOut)) &&
+                  listOut->isVisible());
+    };
+    const auto openContextList = [&](QQuickItem *&listOut,
+                                     QQuickItem *&scopeOut) {
+      view->forceActiveFocus();
+      QTRY_VERIFY(view->hasActiveFocus());
+      QTRY_VERIFY(!view->inputMethodQuery(Qt::ImCursorRectangle)
+                       .toRectF()
+                       .isEmpty());
+      const auto caret =
+          view->inputMethodQuery(Qt::ImCursorRectangle).toRectF();
+      const auto point = view->mapToScene(caret.center()).toPoint();
+      QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, point);
+      QTRY_VERIFY(popup->property("opened").toBool());
+      auto *ctxList = renderedItem("classicMenuEntries");
+      QVERIFY(ctxList);
+      const int idx = indexInCurrentItems(QStringLiteral("uno"),
+                                          QStringLiteral(".uno:NumberingMenu"));
+      QVERIFY(idx >= 0);
+      ctxList->setProperty("currentIndex", idx);
+      QVERIFY(QMetaObject::invokeMethod(ctxList, "positionViewAtIndex",
+                                        Q_ARG(int, idx), Q_ARG(int, 0)));
+      QQuickItem *sub = nullptr;
+      QTRY_VERIFY((sub = renderedItem("classic-menu-entry-.uno:NumberingMenu")) &&
+                  sub->isVisible() && sub->isEnabled());
+      clickItem(sub);
+      QTRY_VERIFY(cascade->property("visible").toBool());
+      scopeOut = cascade->property("contentItem").value<QQuickItem *>();
+      QVERIFY(scopeOut);
+      QTRY_VERIFY((listOut = visualItem("classicMenuEntries", scopeOut)) &&
+                  listOut->isVisible());
+    };
+    const auto entryById = [&](QQuickItem *list, QQuickItem *scope,
+                               const QString &id) {
+      const int idx = indexInCurrentItems(QStringLiteral("registryId"), id);
+      if (idx < 0)
+        return static_cast<QQuickItem *>(nullptr);
+      list->setProperty("currentIndex", idx);
+      QMetaObject::invokeMethod(list, "positionViewAtIndex", Q_ARG(int, idx),
+                                Q_ARG(int, 0));
+      QCoreApplication::processEvents();
+      auto *item = visualItem("classic-menu-entry-" + id, scope);
+      return (item && item->isVisible()) ? item : nullptr;
+    };
+
+    // 1. Format > Lists -> Demote BULL_L0_A -> Undo -> Redo -> Ctrl+S -> Reopen -> ODF oracle.
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
+    activateForInput();
+    view->forceActiveFocus();
+    QTRY_VERIFY(QGuiApplication::focusWindow() == window &&
+                view->hasActiveFocus());
+
+    focusText(QStringLiteral("BULL_L0_A"));
+    QTRY_VERIFY(commands->get("writer.listDemote")->enabled &&
+                !commands->get("writer.listPromote")->enabled);
+    QQuickItem *list = nullptr;
+    QQuickItem *scope = nullptr;
+    openFormatLists(list, scope);
+    QQuickItem *demoteEntry = nullptr;
+    QTRY_VERIFY((demoteEntry = entryById(
+                     list, scope, QStringLiteral("writer.listDemote"))) &&
+                demoteEntry->isEnabled());
+    screenshot("classic-list-structure-gui-format");
+
+    auto finFrom = finished.size();
+    clickItem(demoteEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finFrom + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool() && !finished.last()[4].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(view->hasActiveFocus() && session->dirty());
+    screenshot("classic-list-structure-gui-demoted");
+
+    QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+    QTRY_VERIFY(!session->dirty());
+    QTest::keyClick(window, Qt::Key_Z,
+                    Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(session->dirty());
+    auto saveFrom = saved.size();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    verifyOracle(owned, QStringLiteral("demote_a"));
+
+    // 2. textContext > List -> Promote BULL_L1_A1 -> Ctrl+S -> ODF oracle.
+    QFile::remove(owned);
+    QVERIFY(QFile::copy(baseWritable, owned));
+    session->open(QUrl::fromLocalFile(owned), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    focusText(QStringLiteral("BULL_L1_A1"));
+    QTRY_VERIFY(commands->get("writer.listPromote")->enabled);
+    openContextList(list, scope);
+    QQuickItem *promoteEntry = nullptr;
+    QTRY_VERIFY((promoteEntry = entryById(
+                     list, scope, QStringLiteral("writer.listPromote"))) &&
+                promoteEntry->isEnabled());
+    screenshot("classic-list-structure-gui-context");
+    finFrom = finished.size();
+    clickItem(promoteEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), finFrom + 1, 10000);
+    QVERIFY2(finished.last()[3].toBool(),
+             qPrintable(finished.last()[5].toString()));
+    QTRY_VERIFY(view->hasActiveFocus() && session->dirty());
+    saveFrom = saved.size();
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), saveFrom + 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    verifyOracle(owned, QStringLiteral("promote_a1"));
+
+    // 3. LoadReadonly disabled & byte invariance.
+    session->open(QUrl::fromLocalFile(baseReadonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    focusText(QStringLiteral("BULL_L1_A1"));
+    for (const auto &id : {QStringLiteral("writer.listPromote"),
+                           QStringLiteral("writer.listDemote"),
+                           QStringLiteral("writer.listPromoteSubLevels"),
+                           QStringLiteral("writer.listDemoteSubLevels"),
+                           QStringLiteral("writer.listInsertUnnumbered")})
+      QVERIFY(!commands->get(id)->enabled);
+
+    const auto roTriggers = triggered.size();
+    openFormatLists(list, scope);
+    QQuickItem *roDemote = nullptr;
+    QTRY_VERIFY((roDemote = entryById(
+                     list, scope, QStringLiteral("writer.listDemote"))) &&
+                !roDemote->isEnabled());
+    screenshot("classic-list-structure-gui-readonly");
+    list->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Space);
+    QTest::qWait(50);
+    QCOMPARE(triggered.size(), roTriggers);
+    QMetaObject::invokeMethod(cascade, "close");
+    QMetaObject::invokeMethod(popup, "close");
+    QTRY_VERIFY(!popup->property("visible").toBool());
+
+    session->close(true);
+    QVERIFY(!session->dirty());
+    QCOMPARE(bytes(baseReadonly), readonlyBytes);
+    metrics["classicListStructureGuiOnlyVerified"] = true;
+  }
   void cleanupTestCase() {
     QFile f(evidence + "/metrics.json");
     if (f.open(QIODevice::WriteOnly))
