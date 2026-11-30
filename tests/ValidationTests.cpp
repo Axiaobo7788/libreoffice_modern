@@ -4058,6 +4058,12 @@ private slots:
     QTRY_VERIFY(commands->get("edit.undo")->enabled);
     QVERIFY(commands->trigger("edit.undo"));
     QTRY_VERIFY(receipt(".uno:Undo", n));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !session->graphicSelectionId().isEmpty() &&
+            session->imageAlignAvailable(
+                QStringLiteral(".uno:ObjectAlignRight")),
+        10000);
+    QTRY_VERIFY(!commands->get(QStringLiteral("writer.imageAlignRight"))->checked);
     session->save(QUrl::fromLocalFile(undone));
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 3, 10000);
     QVERIFY(saved.last()[0].toBool());
@@ -4066,6 +4072,12 @@ private slots:
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     QTRY_VERIFY(receipt(".uno:Redo", n));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !session->graphicSelectionId().isEmpty() &&
+            session->imageAlignAvailable(
+                QStringLiteral(".uno:ObjectAlignRight")),
+        10000);
+    QTRY_VERIFY(commands->get(QStringLiteral("writer.imageAlignRight"))->checked);
     session->save(QUrl::fromLocalFile(redone));
     QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 4, 10000);
     QVERIFY(saved.last()[0].toBool());

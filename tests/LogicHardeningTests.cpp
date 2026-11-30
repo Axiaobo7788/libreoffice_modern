@@ -5589,6 +5589,48 @@ private slots:
     }
     QVERIFY(!owned.dirty() && !owned.imageAlignPending());
 
+    // Core deduplicates SfxBindings STATE_CHANGED across rapid Undo/Redo and
+    // transient GRAPHIC_SELECTION EMPTY/asChar/idChanged callbacks; checked
+    // state must survive transient resets while gating on live selection.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:AlignCenter=false"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:ObjectAlignRight=true"));
+    QVERIFY(owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    QVERIFY(commands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:AlignCenter")));
+    owned.command(QStringLiteral(".uno:Undo"));
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION,
+                         QByteArrayLiteral("EMPTY"));
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, floatingPayload);
+    emit owned.m_engine->graphicContext(
+        17, 4, QStringLiteral("12"), QRectF(1418, 2828, 1700, 1700), {}, 0,
+        false);
+    QVERIFY(owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    QVERIFY(commands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, asCharPayload);
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION, floatingPayload);
+    QVERIFY(owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:ObjectAlignRight=false"));
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    QVERIFY(!commands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+    // Genuine deselection without re-selection clears checked and disables all 6.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:ObjectAlignRight=true"));
+    QVERIFY(owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    owned.handleCallback(LOK_CALLBACK_GRAPHIC_SELECTION,
+                         QByteArrayLiteral("EMPTY"));
+    emit owned.m_engine->graphicContext(17, 5, {}, {}, {}, 0, false);
+    QVERIFY(!owned.imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+    for (const auto &id : allIds)
+      QVERIFY(!commands.get(id)->enabled && !commands.get(id)->checked);
+
     // Live worker + session guards, timeout/malformed quarantine, and
     // spurious ModifiedStatus=true clean no-op restoration.
     auto liveConfig = lm::RuntimeConfig::discover();
@@ -5613,6 +5655,73 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 1, 10000);
     QVERIFY(workerUnchanged.at(0).at(2).toString().contains(QStringLiteral("align")));
     QVERIFY(!session->dirty());
+
+    // Live worker .uno:Undo -> save -> .uno:Redo checked-state sync on Right.
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    {
+      lm::CommandRegistry liveCommands(session.get());
+      QTRY_VERIFY_WITH_TIMEOUT(
+          liveCommands.get(QStringLiteral("writer.imageAlignRight"))->enabled,
+          10000);
+      QSignalSpy liveResults(session.get(), &lm::DocumentSession::commandResult);
+      QSignalSpy liveAligned(session.get(),
+                             &lm::DocumentSession::imageAlignFinished);
+      QSignalSpy liveSaved(session.get(), &lm::DocumentSession::saved);
+      const auto liveReceipt = [&](const QString &name, int from) {
+        for (int i = from; i < liveResults.size(); ++i)
+          if (QJsonDocument::fromJson(liveResults[i][0].toByteArray())
+                  .object()
+                  .value(QStringLiteral("commandName")) == name)
+            return true;
+        return false;
+      };
+      int liveSaveCount = 0;
+      const auto liveSave = [&](const QString &path) {
+        session->save(QUrl::fromLocalFile(path));
+        const int expected = ++liveSaveCount;
+        QTRY_COMPARE_WITH_TIMEOUT(liveSaved.size(), expected, 10000);
+        QVERIFY(liveSaved.last()[0].toBool());
+        QTRY_VERIFY(!session->dirty());
+      };
+      QVERIFY(liveCommands.trigger(QStringLiteral("writer.imageAlignRight")));
+      QTRY_COMPARE_WITH_TIMEOUT(liveAligned.size(), 1, 10000);
+      QVERIFY(liveAligned.last()[4].toBool() && !liveAligned.last()[5].toBool());
+      QTRY_VERIFY(liveCommands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+      liveSave(work.path() + "/image-align-live-applied.odt");
+
+      int n = liveResults.size();
+      QTRY_VERIFY(liveCommands.get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(liveCommands.trigger(QStringLiteral("edit.undo")));
+      QTRY_VERIFY(liveReceipt(QStringLiteral(".uno:Undo"), n));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !session->graphicSelectionId().isEmpty() &&
+              session->imageAlignAvailable(
+                  QStringLiteral(".uno:ObjectAlignRight")),
+          10000);
+      QTRY_VERIFY(!liveCommands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+      liveSave(work.path() + "/image-align-live-undone.odt");
+
+      n = liveResults.size();
+      QTRY_VERIFY(liveCommands.get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(liveCommands.trigger(QStringLiteral("edit.redo")));
+      QTRY_VERIFY(liveReceipt(QStringLiteral(".uno:Redo"), n));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          !session->graphicSelectionId().isEmpty() &&
+              session->imageAlignAvailable(
+                  QStringLiteral(".uno:ObjectAlignRight")),
+          10000);
+      QTRY_VERIFY(liveCommands.get(QStringLiteral("writer.imageAlignRight"))->checked);
+      QVERIFY(session->imageAlignChecked(QStringLiteral(".uno:ObjectAlignRight")));
+      liveSave(work.path() + "/image-align-live-redone.odt");
+    }
+    open(fixture);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, QPoint(3400, 3680), 1, 1, 0);
+    session->mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, QPoint(3400, 3680), 1, 1, 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")),
+        10000);
 
 #ifdef Q_OS_UNIX
     const auto epoch1 = session->documentEpoch();

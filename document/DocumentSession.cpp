@@ -6587,16 +6587,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                  const QRectF &bounds, const QVariantList &handles,
                  int rotation, bool asChar) {
             if (epoch != m_epoch || generation <= m_graphicGeneration) return;
-            const bool idChanged =
-                !m_writerGraphicId.isEmpty() && id != m_writerGraphicId;
             m_graphicGeneration = generation;
             m_writerGraphicId = id;
             m_graphicBounds = bounds;
             m_graphicHandles = handles;
             m_graphicRotation = rotation;
             m_graphicAnchorAsChar = !id.isEmpty() && asChar;
-            if (id.isEmpty() || m_graphicAnchorAsChar || idChanged)
-              m_imageAlignState->clearChecked();
             emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::pointerMenuResult, this,
@@ -7942,15 +7938,13 @@ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
 void DocumentSession::invalidateGraphicContext() {
   cancelImageCopy();
   if (m_writerGraphicId.isEmpty() && m_graphicBounds.isEmpty() &&
-      m_graphicHandles.isEmpty() && !m_graphicAnchorAsChar &&
-      m_imageAlignState->checkedCommands.isEmpty())
+      m_graphicHandles.isEmpty() && !m_graphicAnchorAsChar)
     return;
   m_writerGraphicId.clear();
   m_graphicBounds = {};
   m_graphicHandles.clear();
   m_graphicRotation = 0;
   m_graphicAnchorAsChar = false;
-  m_imageAlignState->clearChecked();
   emit changed();
 }
 void DocumentSession::invalidateBookmarkNavigationSelection() {
@@ -14885,15 +14879,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     const auto selection = writerGraphicSelection(payload);
     const bool active = selection.valid;
     const bool asChar = active && selection.asChar;
-    const bool idChanged = !m_writerGraphicId.isEmpty() &&
-        active && !selection.id.isEmpty() && selection.id != m_writerGraphicId;
     const bool changedContext = !m_graphicSelectionKnown ||
         m_graphicSelectionActive != active || m_graphicAnchorAsChar != asChar;
     m_graphicSelectionKnown = true;
     m_graphicSelectionActive = active;
     m_graphicAnchorAsChar = asChar;
-    if (!active || asChar || idChanged)
-      m_imageAlignState->clearChecked();
     if (changedContext) emit changed();
   }
   switch (type) {

@@ -1625,6 +1625,10 @@ private slots:
     QTRY_VERIFY(registry.get("edit.undo")->enabled);
     QVERIFY(registry.trigger("edit.undo"));
     QTRY_VERIFY(receipt(".uno:Undo", n));
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.graphicSelectionId().isEmpty() &&
+                                 owned.imageAlignAvailable(uno) &&
+                                 action->enabled,
+                             10000);
     if (horizontal)
       QTRY_VERIFY(!action->checked);
     save(undone);
@@ -1632,8 +1636,24 @@ private slots:
     QTRY_VERIFY(registry.get("edit.redo")->enabled);
     QVERIFY(registry.trigger("edit.redo"));
     QTRY_VERIFY(receipt(".uno:Redo", n));
-    if (horizontal)
-      QTRY_VERIFY(action->checked);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.graphicSelectionId().isEmpty() &&
+                                 owned.imageAlignAvailable(uno) &&
+                                 action->enabled,
+                             10000);
+    if (horizontal) {
+      const auto diag = [&] {
+        return QStringLiteral(
+                   "mode=%1 id=%2 gen=%3 asChar=%4 avail=%5 checked=%6 value=%7")
+            .arg(mode)
+            .arg(owned.graphicSelectionId())
+            .arg(owned.graphicSelectionGeneration())
+            .arg(owned.graphicSelectionAsChar())
+            .arg(owned.imageAlignAvailable(uno))
+            .arg(action->checked)
+            .arg(action->value);
+      };
+      QTRY_VERIFY2(action->checked, qPrintable(diag()));
+    }
     save(redone);
     owned.close();
     QTRY_VERIFY(!owned.ready() && !action->enabled && !action->checked);

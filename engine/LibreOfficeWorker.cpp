@@ -4175,8 +4175,6 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (type == LOK_CALLBACK_GRAPHIC_SELECTION) {
     const auto selection =
         writerGraphicSelection(QByteArray(payload ? payload : ""));
-    const bool idChanged = !c->engine->m_writerGraphicId.isEmpty() &&
-        selection.id != c->engine->m_writerGraphicId;
     c->engine->m_writerGraphicId = selection.id;
     c->engine->m_writerGraphicBounds = selection.bounds;
     c->engine->m_writerGraphicHandles.clear();
@@ -4187,9 +4185,6 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     c->engine->m_writerGraphicAsChar = selection.asChar;
     c->engine->m_graphicSelectionKnown = true;
     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
-    if (!c->engine->m_graphicSelectionActive || !selection.valid ||
-        selection.asChar || idChanged)
-      c->engine->m_imageAlignState->clearChecked();
     emit c->engine->graphicContext(c->epoch, ++c->engine->m_graphicGeneration,
                                   c->engine->m_writerGraphicId,
                                   c->engine->m_writerGraphicBounds,
@@ -4522,7 +4517,6 @@ void LibreOfficeWorker::invalidateGraphicContext() {
   m_writerGraphicHandles.clear();
   m_writerGraphicRotation = 0;
   m_writerGraphicAsChar = false;
-  m_imageAlignState->clearChecked();
   emit graphicContext(m_epoch, ++m_graphicGeneration, {}, {}, {}, 0, false);
 }
 void LibreOfficeWorker::updateTableContext(const QByteArray &payload) {
