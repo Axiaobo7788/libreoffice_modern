@@ -40,6 +40,8 @@
 #include "writer/images/ImageArrangeState.h"
 #include "LiteralSearch.h"
 #include "ListActions.h"
+#include "writer/formatting/ListStructureActions.h"
+#include "writer/formatting/ListStructureWorkerState.h"
 #include "LanguageSelection.h"
 #include <LibreOfficeKit/LibreOfficeKit.h>
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
@@ -697,6 +699,11 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_listActionDeadline, &QTimer::timeout, this, [this] {
     finishListAction(
         "List action timed out; unsaved state remains protected");
+  });
+  m_listStructureState = new ListStructureWorkerState(this);
+  connect(m_listStructureState->deadline, &QTimer::timeout, this, [this] {
+    finishListStructure(
+        "List structure action timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_paragraphStyleDeadline = new QTimer(this);
   m_paragraphStyleDeadline->setSingleShot(true);
@@ -2433,6 +2440,43 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_listStructureState->pending() &&
+      !c->engine->m_listStructureState->receiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName").toString() ==
+        c->engine->m_listStructureState->uno) {
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_listStructureState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_listStructureState->intent == intent)
+                  worker->finishListStructure(
+                      "LibreOffice returned a malformed list-structure receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        c->engine->m_listStructureState->receiptObserved = true;
+        c->engine->m_listStructureState->receiptWasModified =
+            result.value("wasModified").toBool();
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_listStructureState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_listStructureState->intent == intent)
+                  worker->finishListStructure();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_paragraphStyleIntent) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3925,6 +3969,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     const auto bytes = QByteArray(payload ? payload : "");
     const auto split = bytes.indexOf('=');
     const auto uno = QString::fromUtf8(bytes.left(split));
+    if (split > 0)
+      c->engine->m_listStructureState->observeState(
+          uno, QString::fromUtf8(bytes.mid(split + 1)));
     if (split > 0 && uno == ".uno:EditDoc") {
       const auto value = bytes.mid(split + 1);
       c->engine->m_imageViewWritable = value == "true";
@@ -4826,6 +4873,7 @@ void LibreOfficeWorker::close() {
   m_listActionParagraphBefore.clear();
   m_listBulletObserved = m_listNumberingObserved = false;
   m_listBullet = m_listNumbering = false;
+  m_listStructureState->resetAll();
   m_paragraphStyleDeadline->stop();
   m_nativeParagraphStyle.clear();
   m_pendingParagraphStyle.clear();
@@ -5211,6 +5259,14 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
   if (isListActionCommand(uno)) {
     emit editUnchanged(m_epoch, intent,
                        "List management requires the typed API");
+    return;
+  }
+  if (isListStructureCommand(uno)) {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Rejected raw list-structure command");
+    emit listStructureResult(m_epoch, intent, 0, uno, false, false,
+                             "Use the validated list-structure API");
     return;
   }
   if (uno == ".uno:StyleUpdateByExample") {
@@ -6576,6 +6632,94 @@ void LibreOfficeWorker::finishListAction(const QString &failure) {
       m_listActionSelectionBefore = -1;
   m_listActionParagraphBefore.clear();
   emit listActionResult(epoch, intent, generation, command, applied, error);
+  refreshTextContext();
+}
+void LibreOfficeWorker::applyListStructure(
+    const QString &uno, const QString &expected, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "List structure action rejected before mutation");
+    emit listStructureResult(epoch, intent, contextGeneration, uno, false, true,
+                             reason);
+  };
+  auto *d = m_document.get();
+  if (!isListStructureCommand(uno)) {
+    reject("Unsupported list structure command");
+    return;
+  }
+  if (!d || !intent || epoch != m_epoch || !contextGeneration ||
+      m_listStructureState->pending() || m_listActionIntent ||
+      m_textCaseIntent || bookmarkNavigationConflictPending()) {
+    reject("List structure action is unavailable in the current native context");
+    return;
+  }
+  if (m_documentReadOnly || !m_imageViewWritableKnown ||
+      !m_imageViewWritable) {
+    reject("List structure action requires a verified writable document");
+    return;
+  }
+  if (!m_listStructureState->commandAvailable(uno)) {
+    reject("List structure action is unavailable at this list item");
+    return;
+  }
+  if (const auto contextError =
+          textCaseContextError(expected, cursor, anchor, epoch);
+      !contextError.isEmpty()) {
+    reject(contextError.contains(QStringLiteral("writable"))
+               ? QStringLiteral(
+                     "List structure action requires a verified writable document")
+               : QStringLiteral(
+                     "The text selection changed before the list structure action; choose it again"));
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("List structure action could not establish native history state");
+    return;
+  }
+  const QByteArray paragraphBefore = paragraphSnapshot();
+  const int cursorBefore = d->pClass->getA11yCaretPosition(d);
+  const int selectionBefore = LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
+      ? d->pClass->getSelectionType(d)
+      : -1;
+  m_listStructureState->begin(intent, epoch, contextGeneration, uno, undoBefore,
+                              redoBefore, cursorBefore, selectionBefore,
+                              paragraphBefore);
+  m_listStructureState->deadline->start(15000);
+  d->pClass->postUnoCommand(d, uno.toUtf8().constData(), nullptr, true);
+}
+void LibreOfficeWorker::finishListStructure(const QString &failure) {
+  if (!m_listStructureState->pending())
+    return;
+  const auto epoch = m_listStructureState->epoch;
+  const auto intent = m_listStructureState->intent;
+  const auto generation = m_listStructureState->contextGeneration;
+  const auto uno = m_listStructureState->uno;
+  auto *d = m_document.get();
+  const bool documentAvailable = d != nullptr && epoch == m_epoch;
+  const int undoAfter = documentAvailable ? historyCount(false) : -1;
+  const int redoAfter = documentAvailable ? historyCount(true) : -1;
+  const QByteArray paragraphAfter =
+      documentAvailable ? paragraphSnapshot() : QByteArray();
+  const int cursorAfter =
+      documentAvailable ? d->pClass->getA11yCaretPosition(d) : -1;
+  const int selectionAfter =
+      (documentAvailable && LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType))
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  const auto decision = m_listStructureState->resolve(
+      documentAvailable, undoAfter, redoAfter, paragraphAfter, cursorAfter,
+      selectionAfter, failure);
+  if (decision.applied) {
+    scheduleUndoRedoHistoryRefresh();
+  } else if (decision.unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left the list structure unchanged");
+  }
+  emit listStructureResult(epoch, intent, generation, uno, decision.applied,
+                           decision.unchanged, decision.error);
   refreshTextContext();
 }
 void LibreOfficeWorker::updateParagraphStyle(

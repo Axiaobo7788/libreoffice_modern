@@ -7,6 +7,7 @@
 #include "writer/formatting/CharacterFormatSessionState.h"
 #include "writer/formatting/TableLayoutSessionState.h"
 #include "writer/formatting/TableSplitSessionState.h"
+#include "writer/formatting/ListStructureSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
 #include "writer/images/ImageAlignSessionState.h"
@@ -78,6 +79,8 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool splitTableAvailable READ splitTableAvailable NOTIFY changed)
   Q_PROPERTY(bool splitTablePending READ splitTablePending NOTIFY changed)
   Q_PROPERTY(QString splitTableError READ splitTableError NOTIFY changed)
+  Q_PROPERTY(bool listStructurePending READ listStructurePending NOTIFY changed)
+  Q_PROPERTY(QString listStructureError READ listStructureError NOTIFY changed)
   Q_PROPERTY(quint64 tableContextGeneration READ tableContextGeneration NOTIFY changed)
   Q_PROPERTY(bool tableBorderAvailable READ tableBorderAvailable NOTIFY changed)
   Q_PROPERTY(bool tableBorderPending READ tableBorderPending NOTIFY changed)
@@ -431,6 +434,9 @@ public:
   }
   bool listActionPending() const { return m_pendingListActionIntent != 0; }
   QString listActionError() const { return m_listActionError; }
+  Q_INVOKABLE bool listStructureAvailable(const QString &uno) const;
+  bool listStructurePending() const { return m_listStructureState->pending(); }
+  QString listStructureError() const { return m_listStructureState->error; }
   bool paragraphStyleUpdateAvailable() const {
     return textMutationContextAvailable() && !paragraphStyleUpdatePending() &&
         !paragraphStyleCreationPending() && !m_paragraphStyleUpdateBlocked &&
@@ -953,6 +959,8 @@ public:
                                   quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyListAction(const QString &uno, quint64 expectedEpoch,
                                    quint64 expectedContextGeneration);
+  Q_INVOKABLE bool applyListStructure(const QString &uno, quint64 expectedEpoch,
+                                      quint64 expectedContextGeneration);
   Q_INVOKABLE bool applyCharacterStyle(
       const QString &styleName, quint64 expectedEpoch,
       quint64 expectedContextGeneration);
@@ -1330,6 +1338,7 @@ public:
         sectionRemovalPending() ||
         formulaObjectPending() || documentInsertionPending() ||
         listActionPending() ||
+        listStructurePending() ||
         paragraphStyleUpdatePending() || paragraphStyleCreationPending() ||
         paragraphStyleDeletionPending() ||
         languageSelectionPending() ||
@@ -1834,6 +1843,9 @@ signals:
                         bool applied, QString error);
   void listActionFinished(quint64 epoch, quint64 contextGeneration, QString uno,
                           bool applied, QString error);
+  void listStructureFinished(quint64 epoch, quint64 contextGeneration,
+                             QString uno, bool applied, bool unchanged,
+                             QString error);
   void fontSizeStepFinished(quint64 epoch, quint64 contextGeneration,
                             QString uno, double points, bool applied,
                             QString error);
@@ -1963,6 +1975,7 @@ private:
   QString m_pendingListActionCommand, m_listActionError;
   bool m_listActionBlocked = false;
   QTimer *m_listActionDeadline = nullptr;
+  ListStructureSessionState *m_listStructureState = nullptr;
   bool m_fontHeightKnown = false;
   double m_fontHeightPoints = 0.0;
   quint64 m_fontHeightContextGeneration = 0;

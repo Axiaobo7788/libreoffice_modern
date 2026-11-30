@@ -12,6 +12,7 @@
 #include "engine/FormattingCatalogue.h"
 #include "engine/PageNavigation.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
+#include "engine/writer/formatting/ListStructureActions.h"
 #include "engine/writer/formatting/PageColumnsState.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
@@ -15928,6 +15929,453 @@ private slots:
             session->engineProcessId() != firstPid && !session->dirty());
     QVERIFY(session->onlineAutoFormatEnabled());
 #endif
+  }
+  void listStructureWorkflow() {
+    const auto createFixtures = [&](const QString &writablePath,
+                                    const QString &readonlyPath) {
+      const QString script = QStringLiteral(
+          "import sys\n"
+          "from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED\n"
+          "w, r = sys.argv[1], sys.argv[2]\n"
+          "b_levels = ''.join(f'<text:list-level-style-bullet text:level=\"{i}\" text:bullet-char=\"•\"/>' for i in range(1, 11))\n"
+          "n_levels = ''.join(f'<text:list-level-style-number text:level=\"{i}\" style:num-format=\"1\" style:num-suffix=\".\"/>' for i in range(1, 11))\n"
+          "deep_open = '<text:list><text:list-item>' * 8\n"
+          "deep_close = '</text:list-item></text:list>' * 8\n"
+          "content = ('<?xml version=\"1.0\" encoding=\"UTF-8\"?>'\n"
+          " '<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" '\n"
+          " 'xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" office:version=\"1.3\">'\n"
+          " '<office:automatic-styles>'\n"
+          " f'<text:list-style style:name=\"LMBulletLevels\">{b_levels}</text:list-style>'\n"
+          " f'<text:list-style style:name=\"LMNumberLevels\">{n_levels}</text:list-style>'\n"
+          " '</office:automatic-styles><office:body><office:text>'\n"
+          " '<text:p>PLAIN_P1</text:p>'\n"
+          " '<text:list text:style-name=\"LMBulletLevels\"><text:list-item><text:p>BULL_L0_A</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L1_A1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>BULL_L2_A1a</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item><text:list-item><text:p>BULL_L1_A2</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list>'\n"
+          " '<text:p>PLAIN_MID</text:p>'\n"
+          " '<text:list text:style-name=\"LMNumberLevels\"><text:list-item><text:p>NUM_L0_1</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L1_1a</text:p>'\n"
+          " '<text:list><text:list-item><text:p>NUM_L2_1ai</text:p></text:list-item></text:list>'\n"
+          " '</text:list-item></text:list></text:list-item>'\n"
+          " f'<text:list-item>{deep_open}<text:p>DEEP_L8</text:p><text:list><text:list-item><text:p>DEEP_L9</text:p></text:list-item></text:list>{deep_close}</text:list-item>'\n"
+          " '</text:list></office:text></office:body></office:document-content>')\n"
+          "manifest = ('<?xml version=\"1.0\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">'\n"
+          " '<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>'\n"
+          " '<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>')\n"
+          "settings = ('<?xml version=\"1.0\"?><office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" '\n"
+          " 'xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" office:version=\"1.3\">'\n"
+          " '<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">'\n"
+          " '<config:config-item config:name=\"LoadReadonly\" config:type=\"boolean\">true</config:config-item>'\n"
+          " '</config:config-item-set></office:settings></office:document-settings>')\n"
+          "for path, ro in ((w, False), (r, True)):\n"
+          "    with ZipFile(path, 'w', ZIP_DEFLATED) as z:\n"
+          "        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)\n"
+          "        z.writestr('content.xml', content)\n"
+          "        if ro:\n"
+          "            z.writestr('settings.xml', settings)\n"
+          "        m = manifest.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>') if ro else manifest\n"
+          "        z.writestr('META-INF/manifest.xml', m)\n");
+      QProcess proc;
+      proc.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral("-c"), script, writablePath, readonlyPath});
+      QVERIFY(proc.waitForFinished(10000));
+      QVERIFY2(proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0,
+               proc.readAllStandardError().constData());
+    };
+    const auto openLocal = [&](const QString &sourcePath, const QString &tag,
+                               bool copyFile = true) {
+      auto config = lm::RuntimeConfig::discover();
+      config.profile = work.path() + "/profile-list-structure-" + tag;
+      session = std::make_unique<lm::DocumentSession>(config);
+      commands = std::make_unique<lm::CommandRegistry>(session.get());
+      states.clear();
+      connect(session.get(), &lm::DocumentSession::changed, this, [this] {
+        if (!session->ready())
+          states.clear();
+      });
+      connect(session.get(), &lm::DocumentSession::commandState, this,
+              [this](const QString &uno, const QString &value) {
+                states[uno] = value;
+              });
+      if (copyFile) {
+        owned = work.path() + "/list-structure-" + tag + ".odt";
+        QFile::remove(owned);
+        QVERIFY(QFile::copy(sourcePath, owned));
+      } else {
+        owned = sourcePath;
+      }
+      session->open(QUrl::fromLocalFile(owned));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() || !session->error().isEmpty(),
+                               20000);
+      QVERIFY2(session->ready(), qPrintable(session->error()));
+      barrier();
+    };
+    const auto focusText = [&](const QString &needle) {
+      QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
+      QVERIFY(session->findLiteral(needle, false, true,
+                                   session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(found.size(), 1, 10000);
+      QVERIFY2(found.last()[2].toBool(), qPrintable(needle));
+      barrier();
+    };
+    const auto verifyOracle = [&](const QString &mode) {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_structure.py"),
+                    owned, mode});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto saveAndVerify = [&](const QString &mode) {
+      QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      verifyOracle(mode);
+    };
+
+    const QString baseWritable = work.path() + "/list-structure-base.odt";
+    const QString baseReadonly = work.path() + "/list-structure-readonly.odt";
+    createFixtures(baseWritable, baseReadonly);
+    {
+      QProcess oracle;
+      oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_structure.py"),
+                    baseWritable, QStringLiteral("baseline")});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    }
+
+    const QStringList allIds{
+        QStringLiteral("writer.listPromote"),
+        QStringLiteral("writer.listDemote"),
+        QStringLiteral("writer.listPromoteSubLevels"),
+        QStringLiteral("writer.listDemoteSubLevels"),
+        QStringLiteral("writer.listInsertUnnumbered"),
+    };
+
+    // 1. Plain paragraph & mixed plain+list selection disable all 5; level 0
+    //    demote + Undo/Redo + Save + Reopen + ODF oracle.
+    openLocal(baseWritable, QStringLiteral("demote"));
+    focusText(QStringLiteral("PLAIN_P1"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultBullet")),
+                 QStringLiteral("false"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultNumbering")),
+                 QStringLiteral("false"));
+    for (const auto &id : allIds) {
+      QVERIFY(!commands->get(id)->enabled);
+      QVERIFY(!commands->trigger(id));
+    }
+    QVERIFY(!session->applyListStructure(QStringLiteral(".uno:DecrementLevel"),
+                                          session->documentEpoch(),
+                                          session->textContextGeneration()));
+    QVERIFY(!session->dirty());
+
+    focusText(QStringLiteral("PLAIN_MID"));
+    key(1028);
+    key(1024 | 0x1000); // Shift+Down spans plain + NUM_L0_1
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultBullet")),
+                 QStringLiteral("false"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultNumbering")),
+                 QStringLiteral("false"));
+    for (const auto &id : allIds)
+      QVERIFY(!commands->get(id)->enabled);
+
+    focusText(QStringLiteral("BULL_L0_A"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultBullet")),
+                 QStringLiteral("true"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DecrementIndent")),
+                 QStringLiteral("disabled"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:IncrementIndent")),
+                 QStringLiteral("enabled"));
+    QVERIFY(!commands->get(QStringLiteral("writer.listPromote"))->enabled);
+    QVERIFY(!commands->get(QStringLiteral("writer.listPromoteSubLevels"))->enabled);
+    QVERIFY(commands->get(QStringLiteral("writer.listDemote"))->enabled);
+    QVERIFY(commands->get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    QVERIFY(commands->get(QStringLiteral("writer.listInsertUnnumbered"))->enabled);
+
+    // Raw UNO command rejection keeps document clean.
+    session->command(QStringLiteral(".uno:DecrementLevel"));
+    QVERIFY(session->listStructureError().contains(QStringLiteral("validated")));
+    QVERIFY(!session->dirty());
+
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listDemote")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY2(finished.last()[3].toBool() && !finished.last()[4].toBool(),
+               qPrintable(finished.last()[5].toString()));
+      barrier();
+      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.undo")));
+      barrier();
+      QTRY_VERIFY(!session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.redo")));
+      barrier();
+      QTRY_VERIFY(session->dirty());
+      saveAndVerify(QStringLiteral("demote_a"));
+      session->open(QUrl::fromLocalFile(owned));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      verifyOracle(QStringLiteral("demote_a"));
+      QVERIFY(!session->dirty());
+    }
+
+    // 2. Promote Outline Level (.uno:IncrementLevel) on BULL_L1_A1.
+    openLocal(baseWritable, QStringLiteral("promote"));
+    focusText(QStringLiteral("BULL_L1_A1"));
+    QTRY_VERIFY(commands->get(QStringLiteral("writer.listPromote"))->enabled);
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listPromote")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY2(finished.last()[3].toBool(),
+               qPrintable(finished.last()[5].toString()));
+      barrier();
+      QVERIFY(session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.undo")));
+      barrier();
+      QTRY_VERIFY(!session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.redo")));
+      barrier();
+      QTRY_VERIFY(session->dirty());
+      saveAndVerify(QStringLiteral("promote_a1"));
+      session->open(QUrl::fromLocalFile(owned));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      verifyOracle(QStringLiteral("promote_a1"));
+    }
+
+    // 3. Demote Outline Level with Subpoints (.uno:DecrementSubLevels) on BULL_L0_A.
+    openLocal(baseWritable, QStringLiteral("demote-sub"));
+    focusText(QStringLiteral("BULL_L0_A"));
+    QTRY_VERIFY(
+        commands->get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listDemoteSubLevels")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY2(finished.last()[3].toBool(),
+               qPrintable(finished.last()[5].toString()));
+      barrier();
+      QVERIFY(session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.undo")));
+      barrier();
+      QTRY_VERIFY(!session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.redo")));
+      barrier();
+      saveAndVerify(QStringLiteral("demote_sublevels"));
+    }
+
+    // 4. Promote Outline Level with Subpoints (.uno:IncrementSubLevels) on NUM_L1_1a.
+    openLocal(baseWritable, QStringLiteral("promote-sub"));
+    focusText(QStringLiteral("NUM_L1_1a"));
+    QTRY_VERIFY(
+        commands->get(QStringLiteral("writer.listPromoteSubLevels"))->enabled);
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listPromoteSubLevels")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY2(finished.last()[3].toBool(),
+               qPrintable(finished.last()[5].toString()));
+      barrier();
+      QVERIFY(session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.undo")));
+      barrier();
+      QTRY_VERIFY(!session->dirty());
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.redo")));
+      barrier();
+      saveAndVerify(QStringLiteral("promote_sublevels"));
+    }
+
+    // 5. Insert Unnumbered Entry (.uno:InsertNeutralParagraph) on BULL_L1_A1.
+    openLocal(baseWritable, QStringLiteral("unnumbered"));
+    focusText(QStringLiteral("BULL_L1_A"));
+    key(1027); // Collapses selection to end of BULL_L1_A1.
+    key(1026); // Places caret right after 'BULL_L1_A', before '1'.
+    QTRY_VERIFY(
+        commands->get(QStringLiteral("writer.listInsertUnnumbered"))->enabled);
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listInsertUnnumbered")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY2(finished.last()[3].toBool(),
+               qPrintable(finished.last()[5].toString()));
+      barrier();
+      QVERIFY(session->dirty());
+      saveAndVerify(QStringLiteral("insert_unnumbered"));
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.undo")));
+      barrier();
+      QTRY_VERIFY(session->dirty());
+      saveAndVerify(QStringLiteral("baseline"));
+      QTRY_VERIFY(commands->get(QStringLiteral("edit.redo"))->enabled);
+      QVERIFY(commands->trigger(QStringLiteral("edit.redo")));
+      barrier();
+      QTRY_VERIFY(session->dirty() &&
+                  commands->get(QStringLiteral("edit.undo"))->enabled);
+    }
+
+    // 6. DEEP_L9 disables demote; DEEP_L8 DecrementSubLevels resolves as clean
+    //    unchanged no-op without dirtying or quarantining.
+    openLocal(baseWritable, QStringLiteral("deep-boundary"));
+    focusText(QStringLiteral("DEEP_L9"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultNumbering")),
+                 QStringLiteral("true"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:IncrementIndent")),
+                 QStringLiteral("disabled"));
+    QVERIFY(!commands->get(QStringLiteral("writer.listDemote"))->enabled);
+    QVERIFY(
+        !commands->get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    QVERIFY(commands->get(QStringLiteral("writer.listPromote"))->enabled);
+
+    focusText(QStringLiteral("DEEP_L8"));
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:IncrementIndent")),
+                 QStringLiteral("enabled"));
+    QTRY_VERIFY(
+        commands->get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    {
+      QSignalSpy finished(session.get(),
+                          &lm::DocumentSession::listStructureFinished);
+      QVERIFY(commands->trigger(QStringLiteral("writer.listDemoteSubLevels")));
+      QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+      QVERIFY(!finished.last()[3].toBool() && finished.last()[4].toBool());
+      QVERIFY(!finished.last()[5].toString().isEmpty());
+      barrier();
+      QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+      QVERIFY(!session->recoveryRequired());
+      QVERIFY(!commands->get(QStringLiteral("edit.undo"))->enabled);
+      QVERIFY(session->listStructureAvailable(
+          QStringLiteral(".uno:IncrementLevel")));
+    }
+
+    // 7. LoadReadonly disables all 5 and keeps file byte-for-byte invariant.
+    QFile readonlyFile(baseReadonly);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    const auto readonlyBytes = readonlyFile.readAll();
+    readonlyFile.close();
+    openLocal(baseReadonly, QStringLiteral("readonly"), false);
+    QVERIFY(session->readOnly());
+    focusText(QStringLiteral("BULL_L1_A1"));
+    for (const auto &id : allIds) {
+      QVERIFY(!commands->get(id)->enabled);
+      QVERIFY(!commands->trigger(id));
+    }
+    QVERIFY(!session->applyListStructure(QStringLiteral(".uno:IncrementLevel"),
+                                          session->documentEpoch(),
+                                          session->textContextGeneration()));
+    session->command(QStringLiteral(".uno:IncrementLevel"));
+    QVERIFY(!session->dirty());
+    session->close(true);
+    QVERIFY(readonlyFile.open(QIODevice::ReadOnly));
+    QCOMPARE(readonlyFile.readAll(), readonlyBytes);
+  }
+  void listStructureCrashRecovery() {
+    open(QStringLiteral("number list validation.odt"));
+    key(1029 | 0x2000);
+    QTRY_COMPARE(states.value(QStringLiteral(".uno:DefaultNumbering")),
+                 QStringLiteral("true"));
+    QTRY_VERIFY(session->listStructureAvailable(
+        QStringLiteral(".uno:DecrementLevel")));
+#ifdef Q_OS_UNIX
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([pid] { ::kill(pid, SIGCONT); });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::listStructureFinished);
+    QVERIFY(session->applyListStructure(QStringLiteral(".uno:DecrementLevel"),
+                                        session->documentEpoch(),
+                                        session->textContextGeneration()));
+    QVERIFY(session->listStructurePending() && session->dirty() &&
+            session->exclusiveDocumentOperationPending());
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() && !finished.last()[4].toBool());
+    QVERIFY(!finished.last()[5].toString().isEmpty());
+    QVERIFY(!session->listStructurePending() &&
+            !session->listStructureAvailable(
+                QStringLiteral(".uno:DecrementLevel")));
+    const auto recovered = work.path() + "/list structure recovery.odt";
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    key(1029 | 0x2000);
+    QTRY_VERIFY(session->listStructureAvailable(
+        QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != pid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+#endif
+  }
+  void listStructureNativeGuard() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/list-structure-native-profile";
+    lm::LibreOfficeEngine native(
+        config, std::make_shared<std::atomic<quint64>>(0));
+    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
+    QSignalSpy context(&native, &lm::LibreOfficeEngine::textContext);
+    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy results(&native, &lm::LibreOfficeEngine::listStructureResult);
+    QSignalSpy saved(&native, &lm::LibreOfficeEngine::saved);
+    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+    const auto readonly = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                              .dir()
+                              .filePath(QStringLiteral("readonly number list.odt"));
+    native.open(readonly, 77);
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
+    native.key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    QTRY_VERIFY(!context.isEmpty());
+    const auto row = context.last();
+    const auto paragraph = QJsonDocument::fromJson(row[1].toByteArray())
+                               .object()
+                               .value(QStringLiteral("content"))
+                               .toString();
+    const int cursor = row[2].toInt();
+    native.command(QStringLiteral(".uno:DecrementLevel"), {}, 991);
+    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(results.size(), 1, 10000);
+    QVERIFY(!results.last()[4].toBool() && !results.last()[5].toBool());
+    native.applyListStructure(QStringLiteral(".uno:DecrementLevel"), paragraph,
+                              cursor, cursor, 1, 77, 992);
+    QTRY_COMPARE_WITH_TIMEOUT(results.size(), 2, 10000);
+    QCOMPARE(unchanged.size(), 2);
+    QVERIFY(!results.last()[4].toBool() && results.last()[5].toBool() &&
+            !results.last()[6].toString().isEmpty());
+    const auto after = work.path() + "/list structure native readonly after.odt";
+    native.save(after, 700);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[2].toBool());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_list_action.py"),
+                  after, QStringLiteral("baseline")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitCode() == 0, oracle.readAllStandardError().constData());
+    native.shutdown();
+    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 5000);
+    QVERIFY(shutdown.last()[0].toBool());
   }
   void cleanup() { commands.reset(); session.reset(); }
 };

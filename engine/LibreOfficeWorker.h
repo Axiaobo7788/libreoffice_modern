@@ -32,6 +32,7 @@ class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
 class TableLayoutWorkerState;
 class TableSplitWorkerState;
+class ListStructureWorkerState;
 class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
 class SpellingWorkerState;
@@ -97,6 +98,9 @@ public:
   void applyListAction(const QString &uno, const QString &expectedText,
                        int cursor, int anchor, quint64 contextGeneration,
                        quint64 epoch, quint64 intent);
+  void applyListStructure(const QString &uno, const QString &expectedText,
+                          int cursor, int anchor, quint64 contextGeneration,
+                          quint64 epoch, quint64 intent);
   void updateParagraphStyle(const QString &styleName,
                             const QString &expectedText, int cursor,
                             int anchor, quint64 contextGeneration,
@@ -490,6 +494,9 @@ signals:
   void listActionResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, QString uno, bool applied,
                         QString error);
+  void listStructureResult(quint64 epoch, quint64 intent,
+                           quint64 contextGeneration, QString uno, bool applied,
+                           bool unchanged, QString error);
   void paragraphStyleUpdateResult(quint64 epoch, quint64 intent,
                                   quint64 contextGeneration,
                                   QString styleName, bool applied,
@@ -694,6 +701,8 @@ private:
   bool m_listBulletObserved = false, m_listNumberingObserved = false;
   bool m_listBullet = false, m_listNumbering = false;
   QTimer *m_listActionDeadline = nullptr;
+  void finishListStructure(const QString &failure = {});
+  ListStructureWorkerState *m_listStructureState = nullptr;
   void finishParagraphStyleUpdate(const QString &error = {});
   QString m_nativeParagraphStyle, m_pendingParagraphStyle;
   bool m_nativeParagraphStyleObserved = false;

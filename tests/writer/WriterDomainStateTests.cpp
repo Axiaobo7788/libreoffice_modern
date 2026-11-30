@@ -4,6 +4,7 @@
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/formatting/ListStructureSessionState.h"
 #include "document/writer/images/ImageAlignSessionState.h"
 #include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/images/ImageClipboardState.h"
@@ -17,6 +18,8 @@
 #include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/TableLayoutState.h"
 #include "engine/writer/formatting/TableSplitWorkerState.h"
+#include "engine/writer/formatting/ListStructureActions.h"
+#include "engine/writer/formatting/ListStructureWorkerState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/statistics/WordCountState.h"
@@ -2190,6 +2193,175 @@ private slots:
     session.resetAll();
     QVERIFY(!session.blocked && !session.isQuarantined(66));
     QVERIFY(session.error.isEmpty() && session.checkedCommands.isEmpty());
+  }
+  void listStructureContract() {
+    using namespace lm;
+    const QStringList lockedUnos{
+        QStringLiteral(".uno:IncrementLevel"),
+        QStringLiteral(".uno:DecrementLevel"),
+        QStringLiteral(".uno:IncrementSubLevels"),
+        QStringLiteral(".uno:DecrementSubLevels"),
+        QStringLiteral(".uno:InsertNeutralParagraph"),
+    };
+    for (const auto &uno : lockedUnos)
+      QVERIFY(isListStructureCommand(uno));
+    QVERIFY(isListPromoteStructureCommand(QStringLiteral(".uno:IncrementLevel")));
+    QVERIFY(isListPromoteStructureCommand(QStringLiteral(".uno:IncrementSubLevels")));
+    QVERIFY(!isListPromoteStructureCommand(QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(isListDemoteStructureCommand(QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(isListDemoteStructureCommand(QStringLiteral(".uno:DecrementSubLevels")));
+    QVERIFY(!isListDemoteStructureCommand(QStringLiteral(".uno:InsertNeutralParagraph")));
+    for (const auto &other : {QStringLiteral(".uno:MoveUp"),
+                              QStringLiteral(".uno:MoveDown"),
+                              QStringLiteral(".uno:MoveUpSubItems"),
+                              QStringLiteral(".uno:MoveDownSubItems"),
+                              QStringLiteral(".uno:RemoveBullets"),
+                              QStringLiteral(".uno:NumberingStart"),
+                              QStringLiteral(".uno:ContinueNumbering"),
+                              QStringLiteral(".uno:OutlineBullet"),
+                              QStringLiteral(".uno:SetOutline"),
+                              QStringLiteral(".uno:JumpDownThisLevel"),
+                              QString()}) {
+      QVERIFY(!isListStructureCommand(other));
+    }
+
+    ListStructureWorkerState worker(this);
+    QVERIFY(!worker.pending() && !worker.inList());
+    for (const auto &uno : lockedUnos)
+      QVERIFY(!worker.commandAvailable(uno));
+
+    // Plain paragraph (DefaultBullet=false, DefaultNumbering=false) rejects all 5.
+    worker.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:DefaultBullet"), QStringLiteral("false"));
+    worker.observeState(QStringLiteral(".uno:DefaultNumbering"), QStringLiteral("false"));
+    worker.observeState(QStringLiteral(".uno:IncrementIndent"), QStringLiteral("enabled"));
+    worker.observeState(QStringLiteral(".uno:DecrementIndent"), QStringLiteral("enabled"));
+    QVERIFY(!worker.inList());
+    for (const auto &uno : lockedUnos)
+      QVERIFY(!worker.commandAvailable(uno));
+
+    // Level 0 bullet item: promote commands disabled, demote + unnumbered enabled.
+    worker.observeState(QStringLiteral(".uno:DefaultBullet"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:DecrementIndent"), QStringLiteral("disabled"));
+    QVERIFY(worker.inList());
+    QVERIFY(!worker.commandAvailable(QStringLiteral(".uno:IncrementLevel")));
+    QVERIFY(!worker.commandAvailable(QStringLiteral(".uno:IncrementSubLevels")));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:DecrementSubLevels")));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:InsertNeutralParagraph")));
+
+    // Level 9 numbered item: demote commands disabled, promote + unnumbered enabled.
+    worker.observeState(QStringLiteral(".uno:DefaultBullet"), QStringLiteral("false"));
+    worker.observeState(QStringLiteral(".uno:DefaultNumbering"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:IncrementIndent"), QStringLiteral("disabled"));
+    worker.observeState(QStringLiteral(".uno:DecrementIndent"), QStringLiteral("enabled"));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:IncrementLevel")));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:IncrementSubLevels")));
+    QVERIFY(!worker.commandAvailable(QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(!worker.commandAvailable(QStringLiteral(".uno:DecrementSubLevels")));
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:InsertNeutralParagraph")));
+
+    // ReadOnly EditDoc disables all 5.
+    worker.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("false"));
+    for (const auto &uno : lockedUnos)
+      QVERIFY(!worker.commandAvailable(uno));
+    worker.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("true"));
+    worker.observeState(QStringLiteral(".uno:IncrementIndent"), QStringLiteral("enabled"));
+
+    // Applied resolution preserves observed callback state while clearing transaction.
+    worker.begin(11, 5, 3, QStringLiteral(".uno:IncrementLevel"), 2, 1, 4, 0,
+                 QByteArrayLiteral("item"));
+    worker.receiptObserved = true;
+    worker.receiptWasModified = true;
+    worker.deadline->start(10000);
+    const auto applied = worker.resolve(
+        true, 3, 0, QByteArrayLiteral("item"), 4, 0, {});
+    QVERIFY(applied.applied && !applied.unchanged && applied.mutationStarted);
+    QVERIFY(applied.error.isEmpty());
+    QVERIFY(!worker.pending() && !worker.deadline->isActive());
+    QVERIFY(worker.commandAvailable(QStringLiteral(".uno:IncrementLevel")));
+
+    // Core boundary no-op (e.g. DEEP_L8 DecrementSubLevels) resolves unchanged.
+    worker.begin(12, 5, 4, QStringLiteral(".uno:DecrementSubLevels"), 3, 0, 2, 0,
+                 QByteArrayLiteral("DEEP_L8"));
+    worker.receiptObserved = true;
+    worker.receiptWasModified = false;
+    const auto unchanged = worker.resolve(
+        true, 3, 0, QByteArrayLiteral("DEEP_L8"), 2, 0, {});
+    QVERIFY(!unchanged.applied && unchanged.unchanged && !unchanged.mutationStarted);
+    QVERIFY(!unchanged.error.isEmpty());
+
+    // Spurious wasModified=true without undo+1 must not resolve unchanged.
+    worker.begin(13, 5, 4, QStringLiteral(".uno:DecrementSubLevels"), 3, 0, 2, 0,
+                 QByteArrayLiteral("DEEP_L8"));
+    worker.receiptObserved = true;
+    worker.receiptWasModified = true;
+    const auto partial = worker.resolve(
+        true, 3, 0, QByteArrayLiteral("DEEP_L8"), 2, 0, {});
+    QVERIFY(!partial.applied && !partial.unchanged && partial.mutationStarted);
+
+    // Timeout never resolves unchanged.
+    worker.begin(14, 5, 4, QStringLiteral(".uno:IncrementLevel"), 3, 0, 2, 0,
+                 QByteArrayLiteral("item"));
+    worker.receiptObserved = true;
+    worker.receiptWasModified = false;
+    const auto timedOut = worker.resolve(
+        true, 3, 0, QByteArrayLiteral("item"), 2, 0,
+        QStringLiteral("List structure action timed out; reopen before retrying. Unsaved state remains protected"));
+    QVERIFY(!timedOut.applied && !timedOut.unchanged && timedOut.mutationStarted);
+
+    // Missing document context never resolves applied or unchanged.
+    worker.begin(15, 5, 4, QStringLiteral(".uno:IncrementLevel"), 3, 0, 2, 0,
+                 QByteArrayLiteral("item"));
+    worker.receiptObserved = true;
+    const auto missingDoc = worker.resolve(
+        false, -1, -1, {}, -1, -1, {});
+    QVERIFY(!missingDoc.applied && !missingDoc.unchanged && missingDoc.mutationStarted);
+
+    worker.resetAll();
+    QVERIFY(!worker.inList() && !worker.editDocObserved);
+
+    ListStructureSessionState session(this);
+    QVERIFY(!session.pending() && !session.blocked && !session.inList());
+    QVERIFY(session.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("true")));
+    QVERIFY(!session.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("true")));
+    QVERIFY(session.observeState(QStringLiteral(".uno:DefaultBullet"), QStringLiteral("true")));
+    QVERIFY(session.observeState(QStringLiteral(".uno:DefaultNumbering"), QStringLiteral("false")));
+    QVERIFY(session.observeState(QStringLiteral(".uno:IncrementIndent"), QStringLiteral("enabled")));
+    QVERIFY(session.observeState(QStringLiteral(".uno:DecrementIndent"), QStringLiteral("enabled")));
+    QVERIFY(session.commandAvailable(QStringLiteral(".uno:IncrementLevel")));
+    QVERIFY(session.observeState(QStringLiteral(".uno:EditDoc"), QStringLiteral("disabled")));
+    QVERIFY(!session.commandAvailable(QStringLiteral(".uno:IncrementLevel")));
+
+    session.reserve(9, QStringLiteral(".uno:DecrementLevel"), true, false, true,
+                    QStringLiteral("Prior edit"));
+    QVERIFY(session.pending());
+    session.intent = 55;
+    QVERIFY(session.wasDirty && !session.wasConfirmedDirty && session.hadValidatedHistory);
+    QCOMPARE(session.previousDirtyReason, QStringLiteral("Prior edit"));
+    QVERIFY(session.matches(55, 9, QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(!session.matches(56, 9, QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(!session.matches(55, 10, QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(!session.matches(55, 9, QStringLiteral(".uno:IncrementLevel")));
+
+    session.noMutationObserved = true;
+    session.clearPending();
+    QVERIFY(!session.pending() && !session.wasDirty && !session.hadValidatedHistory);
+    QVERIFY(!session.noMutationObserved && session.previousDirtyReason.isEmpty());
+
+    session.begin(66, 12, QStringLiteral(".uno:InsertNeutralParagraph"), false,
+                  false, false, QString());
+    session.deadline->start(10000);
+    QVERIFY(session.matches(66, 12, QStringLiteral(".uno:InsertNeutralParagraph")));
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.pending() && !session.deadline->isActive());
+    QVERIFY(session.blocked && session.isQuarantined(66));
+    QVERIFY(!session.inList() && !session.editDocObserved);
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+
+    session.resetAll();
+    QVERIFY(!session.blocked && !session.isQuarantined(66));
+    QVERIFY(session.error.isEmpty());
   }
 
 };

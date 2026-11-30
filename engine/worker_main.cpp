@@ -691,6 +691,16 @@ int main(int argc, char **argv) {
                 {"generation", QVariant::fromValue(generation)},
                 {"uno", uno}, {"applied", applied}, {"error", error}});
         });
+    QObject::connect(worker, &lm::LibreOfficeWorker::listStructureResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation,
+            const QString &uno, bool applied, bool unchanged,
+            const QString &error) {
+          send(lm::Message::ListStructureResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"uno", uno}, {"applied", applied},
+                {"unchanged", unchanged}, {"error", error}});
+        });
     QObject::connect(
         worker, &lm::LibreOfficeWorker::paragraphStyleUpdateResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation,
@@ -1585,6 +1595,13 @@ int main(int argc, char **argv) {
                 break;
               case Message::ApplyListAction:
                 worker->applyListAction(
+                    data.value("uno").toString(), data.value("text").toString(),
+                    data.value("cursor").toInt(), data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("intent").toULongLong());
+                break;
+              case Message::ApplyListStructure:
+                worker->applyListStructure(
                     data.value("uno").toString(), data.value("text").toString(),
                     data.value("cursor").toInt(), data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,

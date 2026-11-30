@@ -17,6 +17,7 @@
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
 #include "engine/ListActions.h"
+#include "engine/writer/formatting/ListStructureActions.h"
 #include "engine/LanguageSelection.h"
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/formatting/PageColumnsState.h"
@@ -782,6 +783,25 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     emit changed();
     emit listActionFinished(epoch, generation, command, false,
                             m_listActionError);
+  });
+  m_listStructureState = new ListStructureSessionState(this);
+  connect(m_listStructureState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_listStructureState->pending())
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_listStructureState->contextGeneration;
+    const auto uno = m_listStructureState->uno;
+    const auto intent = m_listStructureState->intent;
+    const QString problem = tr(
+        "List structure action timed out; reopen before retrying. Unsaved state remains protected");
+    m_listStructureState->quarantine(intent, problem);
+    m_error = problem;
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit listStructureFinished(epoch, generation, uno, false, false, problem);
   });
   m_fontSizeStepDeadline = new QTimer(this);
   m_fontSizeStepDeadline->setSingleShot(true);
@@ -1819,6 +1839,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             ++m_paragraphStyleCatalogueGeneration;
             m_loadReadOnly = readOnly;
             m_readOnly = m_loadReadOnly || m_viewReadOnly;
+            if (m_readOnly)
+              m_listStructureState->clearObservedState();
             m_lifecycle = DocumentOpen;
             m_size = size;
             m_openMs = ms;
@@ -2076,6 +2098,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pendingListActionCommand.clear();
             m_listActionBlocked = true;
             m_listActionError = error;
+            const auto listStructureIntent = m_listStructureState->intent;
+            const auto listStructureGeneration =
+                m_listStructureState->contextGeneration;
+            const auto listStructureCommand = m_listStructureState->uno;
+            m_listStructureState->failDisconnected(error);
             const auto fontSizeStepIntent = m_pendingFontSizeStepIntent;
             const auto fontSizeStepGeneration =
                 m_pendingFontSizeStepContextGeneration;
@@ -2588,6 +2615,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (listActionIntent)
               emit listActionFinished(epoch, listActionGeneration,
                                       listActionCommand, false, error);
+            if (listStructureIntent)
+              emit listStructureFinished(epoch, listStructureGeneration,
+                                         listStructureCommand, false, false,
+                                         error);
             if (fontSizeStepIntent)
               emit fontSizeStepFinished(
                   epoch, fontSizeStepGeneration, fontSizeStepCommand,
@@ -3604,6 +3635,68 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit listActionFinished(epoch, generation, uno,
                                     applied && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::listStructureResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 const QString &uno, bool applied, bool unchanged,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                !m_listStructureState->matches(intent, generation, uno))
+              return;
+            const bool valid = isListStructureCommand(uno) &&
+                error.size() <= 4096 && !(applied && unchanged) &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = valid
+                ? error
+                : tr("Malformed list-structure result; unsaved state remains protected");
+            const bool safeUnchanged = valid && !applied && unchanged &&
+                m_listStructureState->noMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = valid && applied &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_listStructureState->wasDirty;
+            const bool wasConfirmedDirty =
+                m_listStructureState->wasConfirmedDirty;
+            const bool hadValidatedHistory =
+                m_listStructureState->hadValidatedHistory;
+            const QString previousDirtyReason =
+                m_listStructureState->previousDirtyReason;
+
+            if (success) {
+              m_listStructureState->clearPending();
+              m_listStructureState->error.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason = tr(
+                  "Native list structure history confirms unsaved edit");
+              if (!savePending())
+                m_lifecycle = Editing;
+              invalidate();
+            } else if (safeUnchanged) {
+              m_listStructureState->clearPending();
+              m_unconfirmedEdits.remove(intent);
+              m_listStructureState->error = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = hadValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              m_listStructureState->quarantine(intent, problem);
+              m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+            emit listStructureFinished(epoch, generation, uno, success,
+                                       safeUnchanged, problem);
           });
   connect(m_engine, &LibreOfficeEngine::paragraphStyleUpdateResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -6057,6 +6150,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_imageArrangeState->intent;
             const bool imageAlignIntent =
                 intent && intent == m_imageAlignState->intent;
+            const bool listStructureIntent =
+                intent && intent == m_listStructureState->intent;
             const bool textToTableIntent =
                 intent && intent == m_pendingTextToTableIntent;
             const bool sortIntent =
@@ -6067,6 +6162,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_tableSplitState->isQuarantined(intent) ||
                 m_imageArrangeState->isQuarantined(intent) ||
                 m_imageAlignState->isQuarantined(intent) ||
+                m_listStructureState->isQuarantined(intent) ||
                 intent == m_quarantinedTextToTableIntent ||
                 intent == m_quarantinedSortIntent)
               return;
@@ -6089,6 +6185,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_imageAlignState->noMutationObserved = true;
+            } else if (listStructureIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_listStructureState->noMutationObserved = true;
             } else if (textToTableIntent) {
               if (!m_unconfirmedEdits.contains(intent))
                 return;
@@ -7378,6 +7478,7 @@ void DocumentSession::resetDocument() {
   m_pendingListActionCommand.clear();
   m_listActionError.clear();
   m_listActionBlocked = false;
+  m_listStructureState->resetAll();
   m_fontSizeStepDeadline->stop();
   m_pendingFontSizeStepIntent = 0;
   m_pendingFontSizeStepContextGeneration = 0;
@@ -8326,6 +8427,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (isListActionCommand(uno)) {
     m_listActionError = m_error =
         "Use the typed list-action API; raw list mutation is unavailable";
+    emit changed();
+    return;
+  }
+  if (isListStructureCommand(uno)) {
+    m_listStructureState->error = m_error = tr(
+        "Use the validated list-structure API; raw list mutation is unavailable");
     emit changed();
     return;
   }
@@ -12185,6 +12292,84 @@ bool DocumentSession::applyListAction(const QString &uno, quint64 expectedEpoch,
       });
   return true;
 }
+bool DocumentSession::listStructureAvailable(const QString &uno) const {
+  return textMutationContextAvailable() && !listStructurePending() &&
+      !m_listStructureState->blocked &&
+      m_listStructureState->commandAvailable(uno);
+}
+bool DocumentSession::applyListStructure(const QString &uno,
+                                         quint64 expectedEpoch,
+                                         quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_listStructureState->error = m_error = reason;
+    emit changed();
+    emit listStructureFinished(m_epoch, expectedContextGeneration, uno, false,
+                               false, reason);
+    return false;
+  };
+  if (!isListStructureCommand(uno))
+    return reject(tr("Unsupported list structure command"));
+  if (expectedEpoch != m_epoch || !expectedContextGeneration ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !listStructureAvailable(uno) || m_contextText.size() > 65536)
+    return reject(tr(
+        "List structure action requires the current writable list item; choose it again"));
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool hadValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_listStructureState->reserve(generation, uno, wasDirty, wasConfirmedDirty,
+                                hadValidatedHistory, previousDirtyReason);
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_listStructureState->intent != reservation)
+    return false;
+  m_listStructureState->intent = intent;
+  m_listStructureState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      intent != m_listStructureState->intent || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_listStructureState->blocked ||
+      context != m_contextText || cursor != m_contextCursor ||
+      anchor != m_contextAnchor || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive || !textContextValid() ||
+      !(m_contextNoSelection || textSelectionValid()) ||
+      !m_listStructureState->commandAvailable(uno)) {
+    if (epoch == m_epoch && intent == m_listStructureState->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_listStructureState->clearPending();
+      const QString reason = tr(
+          "The document context changed before the list structure action was sent");
+      m_listStructureState->error = m_error = reason;
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = hadValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+      emit listStructureFinished(epoch, generation, uno, false, false, reason);
+    }
+    return false;
+  }
+  m_listStructureState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, uno, context, cursor, anchor, generation, epoch, intent] {
+        m_engine->applyListStructure(uno, context, cursor, anchor, generation,
+                                     epoch, intent);
+      });
+  return true;
+}
 bool DocumentSession::applyCharacterStyle(
     const QString &styleName, quint64 expectedEpoch,
     quint64 expectedContextGeneration) {
@@ -15130,6 +15315,11 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     if (i > 0 && isImageAlignCommand(uno)) {
       m_imageAlignState->observeState(
           uno, QString::fromUtf8(statePayload.mid(i + 1)));
+      emit changed();
+    }
+    if (i > 0 &&
+        m_listStructureState->observeState(
+            uno, QString::fromUtf8(statePayload.mid(i + 1)))) {
       emit changed();
     }
     if (i > 0 && isTableMutationStateCommand(uno)) {

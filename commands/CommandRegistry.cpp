@@ -54,6 +54,11 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.removeList", QT_TRANSLATE_NOOP("CommandLabels", "No List"), "", ".uno:RemoveBullets", "", "Paragraph", true},
       {"writer.restartNumbering", QT_TRANSLATE_NOOP("CommandLabels", "Restart Numbering"), "", ".uno:NumberingStart", "", "Paragraph"},
       {"writer.continueNumbering", QT_TRANSLATE_NOOP("CommandLabels", "Add to List"), "", ".uno:ContinueNumbering", "", "Paragraph"},
+      {"writer.listPromote", QT_TRANSLATE_NOOP("CommandLabels", "Promote Outline Level"), "", ".uno:IncrementLevel", "", "Paragraph"},
+      {"writer.listDemote", QT_TRANSLATE_NOOP("CommandLabels", "Demote Outline Level"), "", ".uno:DecrementLevel", "", "Paragraph"},
+      {"writer.listPromoteSubLevels", QT_TRANSLATE_NOOP("CommandLabels", "Promote Outline Level with Subpoints"), "", ".uno:IncrementSubLevels", "", "Paragraph"},
+      {"writer.listDemoteSubLevels", QT_TRANSLATE_NOOP("CommandLabels", "Demote Outline Level with Subpoints"), "", ".uno:DecrementSubLevels", "", "Paragraph"},
+      {"writer.listInsertUnnumbered", QT_TRANSLATE_NOOP("CommandLabels", "Insert Unnumbered Entry"), "", ".uno:InsertNeutralParagraph", "", "Paragraph"},
       {"writer.lineSpacing1", QT_TRANSLATE_NOOP("CommandLabels", "Line Spacing: 1"), "paragraph", ".uno:SpacePara1", "", "Paragraph", true},
       {"writer.lineSpacing15", QT_TRANSLATE_NOOP("CommandLabels", "Line Spacing: 1.5"), "paragraph", ".uno:SpacePara15", "", "Paragraph", true},
       {"writer.lineSpacing2", QT_TRANSLATE_NOOP("CommandLabels", "Line Spacing: 2"), "paragraph", ".uno:SpacePara2", "", "Paragraph", true},
@@ -266,7 +271,7 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
           emit c->stateChanged();
         continue;
       }
-      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+      if (c->id == "edit.gotoPage" || c->id == "edit.find" || c->id == "edit.findReplace" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "file.save" || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.contains("TrackedChange") || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "writer.increaseFontSize" || c->id == "writer.decreaseFontSize" || c->id == "writer.updateParagraphStyle" || c->id == "writer.createParagraphStyle" || c->id == "writer.removeList" || c->id == "writer.restartNumbering" || c->id == "writer.continueNumbering" || c->id.startsWith("writer.list") || c->requiresValue || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.paragraphSpacing") ||
           c->id.startsWith("writer.indent") || c->id.startsWith("writer.align") ||
           c->id.startsWith("writer.direction") ||
@@ -978,6 +983,21 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  for (const auto &id : {"writer.listPromote", "writer.listDemote",
+                         "writer.listPromoteSubLevels",
+                         "writer.listDemoteSubLevels",
+                         "writer.listInsertUnnumbered"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->listStructureAvailable(action->uno);
+      if (action->enabled != enabled || action->stateObserved ||
+          action->checked || !action->value.isEmpty()) {
+        action->enabled = enabled;
+        action->stateObserved = action->checked = false;
+        action->value.clear();
+        emit action->stateChanged();
+      }
+    }
+  }
   for (auto *c : m_commands) {
     // CharacterStyles intentionally has no current-value observation: the
     // public StyleApply callback is the representative ParagraphStyles value.
@@ -1180,6 +1200,9 @@ void CommandRegistry::execute(Command *c) {
            id == "writer.continueNumbering")
     m_session->applyListAction(c->uno, m_session->documentEpoch(),
                                m_session->textContextGeneration());
+  else if (id.startsWith("writer.list"))
+    m_session->applyListStructure(c->uno, m_session->documentEpoch(),
+                                  m_session->textContextGeneration());
   else if (id == "writer.updateParagraphStyle") {
     auto *paragraphStyle = get("writer.paragraphStyle");
     if (paragraphStyle && paragraphStyle->stateObserved &&

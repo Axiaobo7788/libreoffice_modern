@@ -2,6 +2,7 @@
 #include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/formatting/ListStructureSessionState.h"
 #include "document/writer/images/ImageAlignSessionState.h"
 #include "document/writer/images/ImageArrangeSessionState.h"
 #include "document/writer/review/RedlineDecisionSessionState.h"
@@ -5873,6 +5874,339 @@ private slots:
                              10000);
     QVERIFY(session->dirty() && !session->imageAlignPending() &&
             !session->imageAlignAvailable(QStringLiteral(".uno:ObjectAlignLeft")));
+    session->close(true);
+    session.reset();
+#endif
+  }
+  void listStructureStateAndGuards() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = work.path() + "/list-structure-state-profile";
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    const QStringList ids{
+        QStringLiteral("writer.listPromote"),
+        QStringLiteral("writer.listDemote"),
+        QStringLiteral("writer.listPromoteSubLevels"),
+        QStringLiteral("writer.listDemoteSubLevels"),
+        QStringLiteral("writer.listInsertUnnumbered"),
+    };
+    const QStringList unos{
+        QStringLiteral(".uno:IncrementLevel"),
+        QStringLiteral(".uno:DecrementLevel"),
+        QStringLiteral(".uno:IncrementSubLevels"),
+        QStringLiteral(".uno:DecrementSubLevels"),
+        QStringLiteral(".uno:InsertNeutralParagraph"),
+    };
+    for (int i = 0; i < ids.size(); ++i) {
+      auto *action = commands.get(ids.at(i));
+      QVERIFY(action);
+      QCOMPARE(action->category, QStringLiteral("Paragraph"));
+      QCOMPARE(action->uno, unos.at(i));
+      QVERIFY(!action->checkable && action->icon.isEmpty() &&
+              action->shortcut.isEmpty());
+      QVERIFY(!action->enabled && !action->checked && !action->stateObserved);
+    }
+
+    owned.m_ready = true;
+    owned.m_epoch = 17;
+    owned.m_contextValid = true;
+    owned.m_contextNoSelection = true;
+    owned.m_contextText = QStringLiteral("Item");
+    owned.m_contextCursor = owned.m_contextAnchor = 2;
+    owned.m_textContextGeneration = 5;
+    owned.m_graphicSelectionKnown = true;
+    owned.m_graphicSelectionActive = false;
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:EditDoc=true"));
+    // Plain paragraph / mixed selection keeps all 5 disabled.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DefaultBullet=false"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DefaultNumbering=false"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:IncrementIndent=enabled"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DecrementIndent=enabled"));
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+
+    // Level 0 bullet list enables demote + unnumbered only.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DefaultBullet=true"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DecrementIndent=disabled"));
+    QVERIFY(!commands.get(QStringLiteral("writer.listPromote"))->enabled);
+    QVERIFY(!commands.get(QStringLiteral("writer.listPromoteSubLevels"))->enabled);
+    QVERIFY(commands.get(QStringLiteral("writer.listDemote"))->enabled);
+    QVERIFY(commands.get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    QVERIFY(commands.get(QStringLiteral("writer.listInsertUnnumbered"))->enabled);
+
+    // Level 9 numbered list enables promote + unnumbered only.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DefaultBullet=false"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DefaultNumbering=true"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:IncrementIndent=disabled"));
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:DecrementIndent=enabled"));
+    QVERIFY(commands.get(QStringLiteral("writer.listPromote"))->enabled);
+    QVERIFY(commands.get(QStringLiteral("writer.listPromoteSubLevels"))->enabled);
+    QVERIFY(!commands.get(QStringLiteral("writer.listDemote"))->enabled);
+    QVERIFY(!commands.get(QStringLiteral("writer.listDemoteSubLevels"))->enabled);
+    QVERIFY(commands.get(QStringLiteral("writer.listInsertUnnumbered"))->enabled);
+
+    // Mid-level enables all 5; readOnly / viewReadOnly / EditDoc=disabled /
+    // recoveryRequired / graphicSelection disable all 5.
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:IncrementIndent=enabled"));
+    for (const auto &id : ids)
+      QVERIFY(commands.get(id)->enabled);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:EditDoc=disabled"));
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+    owned.handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                         QByteArrayLiteral(".uno:EditDoc=true"));
+    owned.m_readOnly = true;
+    emit owned.changed();
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+    owned.m_readOnly = false;
+    owned.m_viewReadOnly = true;
+    emit owned.changed();
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+    owned.m_viewReadOnly = false;
+    owned.m_recoveryRequired = true;
+    emit owned.changed();
+    for (const auto &id : ids)
+      QVERIFY(!commands.get(id)->enabled);
+    owned.m_recoveryRequired = false;
+    emit owned.changed();
+    for (const auto &id : ids)
+      QVERIFY(commands.get(id)->enabled);
+
+    // Stale epoch/generation, excluded commands, and raw UNO rejection.
+    QVERIFY(!owned.applyListStructure(QStringLiteral(".uno:IncrementLevel"), 16, 5));
+    QVERIFY(!owned.applyListStructure(QStringLiteral(".uno:IncrementLevel"), 17, 4));
+    for (const auto &excluded : {QStringLiteral(".uno:MoveUp"),
+                                 QStringLiteral(".uno:MoveDown"),
+                                 QStringLiteral(".uno:MoveUpSubItems"),
+                                 QStringLiteral(".uno:MoveDownSubItems"),
+                                 QStringLiteral(".uno:OutlineBullet")}) {
+      QVERIFY(!owned.applyListStructure(excluded, 17, 5));
+    }
+    for (const auto &uno : unos) {
+      owned.command(uno);
+      QVERIFY(owned.listStructureError().contains(QStringLiteral("validated")));
+    }
+    QVERIFY(!owned.dirty() && !owned.listStructurePending());
+
+    // Live worker + session guards, timeout/malformed quarantine, and clean
+    // no-op restoration (both clean and previously-dirty).
+    auto liveConfig = lm::RuntimeConfig::discover();
+    liveConfig.profile = work.path() + "/list-structure-live-profile";
+    session = std::make_unique<lm::DocumentSession>(liveConfig);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir()
+                             .filePath(QStringLiteral("number list validation.odt"));
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->listStructureAvailable(QStringLiteral(".uno:DecrementLevel")),
+        10000);
+
+    // Raw UNO rejection in LibreOfficeWorker::command() over IPC.
+    QSignalSpy workerUnchanged(session->m_engine,
+                               &lm::LibreOfficeEngine::editUnchanged);
+    QSignalSpy workerResult(session->m_engine,
+                            &lm::LibreOfficeEngine::listStructureResult);
+    QMetaObject::invokeMethod(session->m_engine, [engine = session->m_engine] {
+      engine->command(QStringLiteral(".uno:DecrementLevel"), {}, 805);
+    });
+    QTRY_COMPARE_WITH_TIMEOUT(workerUnchanged.size(), 1, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(workerResult.size(), 1, 10000);
+    QVERIFY(!workerResult.last()[4].toBool() && !workerResult.last()[5].toBool());
+    QVERIFY(!session->dirty());
+
+#ifdef Q_OS_UNIX
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->listStructureAvailable(QStringLiteral(".uno:DecrementLevel")),
+        10000);
+    const auto epoch1 = session->documentEpoch();
+    const auto gen1 = session->textContextGeneration();
+    const auto pid1 = session->engineProcessId();
+    QVERIFY(pid1 > 0 && ::kill(pid1, SIGSTOP) == 0);
+    auto resume1 = qScopeGuard([pid1] {
+      if (pid1 > 0)
+        ::kill(pid1, SIGCONT);
+    });
+    QSignalSpy finished(session.get(),
+                        &lm::DocumentSession::listStructureFinished);
+    QVERIFY(session->applyListStructure(QStringLiteral(".uno:DecrementLevel"),
+                                        epoch1, gen1));
+    QVERIFY(session->listStructurePending() && session->dirty());
+    QVERIFY(session->exclusiveDocumentOperationPending());
+    QVERIFY(!session->listStructureAvailable(
+        QStringLiteral(".uno:InsertNeutralParagraph")));
+    const auto intent1 = session->m_listStructureState->intent;
+    QVERIFY(intent1 > 0);
+    QVERIFY(!session->applyListStructure(
+        QStringLiteral(".uno:InsertNeutralParagraph"), epoch1, gen1));
+    QCOMPARE(session->m_listStructureState->intent, intent1);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[3].toBool() && !finished.last()[4].toBool());
+    finished.clear();
+
+    // Stale/mismatched receipts are ignored.
+    emit session->m_engine->listStructureResult(
+        epoch1 - 1, intent1, gen1, QStringLiteral(".uno:DecrementLevel"), true,
+        false, {});
+    emit session->m_engine->listStructureResult(
+        epoch1, intent1 + 1, gen1, QStringLiteral(".uno:DecrementLevel"), true,
+        false, {});
+    emit session->m_engine->listStructureResult(
+        epoch1, intent1, gen1 + 1, QStringLiteral(".uno:DecrementLevel"), true,
+        false, {});
+    emit session->m_engine->listStructureResult(
+        epoch1, intent1, gen1, QStringLiteral(".uno:IncrementLevel"), true,
+        false, {});
+    QTest::qWait(30);
+    QCOMPARE(finished.size(), 0);
+    QVERIFY(session->listStructurePending());
+
+    // Deadline expiry quarantines safely.
+    session->m_listStructureState->deadline->start(1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY(!finished.last()[3].toBool() && !finished.last()[4].toBool());
+    QVERIFY(finished.last()[5].toString().contains(QStringLiteral("timed out")));
+    QVERIFY(!session->listStructurePending() &&
+            session->m_listStructureState->blocked);
+    QVERIFY(!session->listStructureAvailable(
+        QStringLiteral(".uno:DecrementLevel")));
+    QVERIFY(session->dirty() && session->recoveryRequired() &&
+            session->m_unconfirmedEdits.contains(intent1));
+    ::kill(pid1, SIGCONT);
+
+    // Malformed receipt (applied && unchanged) quarantines.
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->listStructureAvailable(QStringLiteral(".uno:DecrementLevel")),
+        10000);
+    const auto pid2 = session->engineProcessId();
+    QVERIFY(pid2 > 0 && ::kill(pid2, SIGSTOP) == 0);
+    auto resume2 = qScopeGuard([pid2] {
+      if (pid2 > 0)
+        ::kill(pid2, SIGCONT);
+    });
+    const auto epoch2 = session->documentEpoch();
+    const auto gen2 = session->textContextGeneration();
+    QVERIFY(session->applyListStructure(QStringLiteral(".uno:DecrementLevel"),
+                                        epoch2, gen2));
+    const auto intent2 = session->m_listStructureState->intent;
+    emit session->m_engine->listStructureResult(
+        epoch2, intent2, gen2, QStringLiteral(".uno:DecrementLevel"), true,
+        true, {});
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY(!finished.last()[3].toBool() && !finished.last()[4].toBool());
+    QVERIFY(finished.last()[5].toString().contains(QStringLiteral("Malformed")));
+    QVERIFY(session->m_listStructureState->blocked &&
+            session->recoveryRequired());
+    QVERIFY(session->dirty() && session->m_unconfirmedEdits.contains(intent2));
+    ::kill(pid2, SIGCONT);
+
+    // Unchanged no-op restores pre-dispatch clean state with non-empty error
+    // and NO quarantine, even across spurious ModifiedStatus=true.
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->listStructureAvailable(QStringLiteral(".uno:DecrementSubLevels")),
+        10000);
+    const auto pid3 = session->engineProcessId();
+    QVERIFY(pid3 > 0 && ::kill(pid3, SIGSTOP) == 0);
+    auto resume3 = qScopeGuard([pid3] {
+      if (pid3 > 0)
+        ::kill(pid3, SIGCONT);
+    });
+    const auto epoch3 = session->documentEpoch();
+    const auto gen3 = session->textContextGeneration();
+    QVERIFY(!session->dirty());
+    QVERIFY(session->applyListStructure(
+        QStringLiteral(".uno:DecrementSubLevels"), epoch3, gen3));
+    const auto intent3 = session->m_listStructureState->intent;
+    session->handleCallback(LOK_CALLBACK_STATE_CHANGED,
+                            QByteArrayLiteral(".uno:ModifiedStatus=true"));
+    QVERIFY(session->m_confirmedDirty && session->dirty());
+    emit session->m_engine->editUnchanged(epoch3, intent3,
+                                          QStringLiteral("unchanged"));
+    emit session->m_engine->listStructureResult(
+        epoch3, intent3, gen3, QStringLiteral(".uno:DecrementSubLevels"),
+        false, true,
+        QStringLiteral("LibreOffice left the list structure unchanged"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY(!finished.last()[3].toBool() && finished.last()[4].toBool());
+    QCOMPARE(finished.last()[5].toString(),
+             QStringLiteral("LibreOffice left the list structure unchanged"));
+    QVERIFY(!session->m_listStructureState->blocked &&
+            !session->recoveryRequired());
+    QVERIFY(!session->dirty() && !session->m_confirmedDirty &&
+            !session->m_unconfirmedEdits.contains(intent3));
+    QVERIFY(session->listStructureAvailable(
+        QStringLiteral(".uno:DecrementSubLevels")));
+
+    // Unchanged no-op also preserves pre-existing dirty/history state.
+    session->m_dirty = true;
+    session->m_confirmedDirty = false;
+    session->m_validatedHistoryBoundary = true;
+    session->m_dirtyReason = QStringLiteral("Prior edit");
+    QVERIFY(session->applyListStructure(
+        QStringLiteral(".uno:DecrementSubLevels"), epoch3, gen3));
+    const auto intent3b = session->m_listStructureState->intent;
+    emit session->m_engine->editUnchanged(epoch3, intent3b,
+                                          QStringLiteral("unchanged"));
+    emit session->m_engine->listStructureResult(
+        epoch3, intent3b, gen3, QStringLiteral(".uno:DecrementSubLevels"),
+        false, true,
+        QStringLiteral("LibreOffice left the list structure unchanged"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 10000);
+    QVERIFY(!finished.last()[3].toBool() && finished.last()[4].toBool());
+    QVERIFY(session->dirty() && !session->m_confirmedDirty &&
+            session->m_validatedHistoryBoundary);
+    QCOMPARE(session->m_dirtyReason, QStringLiteral("Prior edit"));
+    ::kill(pid3, SIGCONT);
+
+    // Helper SIGKILL while pending triggers failDisconnected cleanly.
+    open(fixture);
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1029 | 0x2000);
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        session->listStructureAvailable(QStringLiteral(".uno:DecrementLevel")),
+        10000);
+    const auto pid4 = session->engineProcessId();
+    QVERIFY(pid4 > 0 && ::kill(pid4, SIGSTOP) == 0);
+    auto resume4 = qScopeGuard([pid4] {
+      if (pid4 > 0)
+        ::kill(pid4, SIGCONT);
+    });
+    QVERIFY(session->applyListStructure(
+        QStringLiteral(".uno:DecrementLevel"), session->documentEpoch(),
+        session->textContextGeneration()));
+    QVERIFY(session->listStructurePending() && session->dirty());
+    QVERIFY(::kill(pid4, SIGKILL) == 0);
+    resume4.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(session->recoveryRequired() && !session->ready(),
+                             10000);
+    QVERIFY(session->dirty() && !session->listStructurePending() &&
+            !session->listStructureAvailable(
+                QStringLiteral(".uno:DecrementLevel")));
     session->close(true);
     session.reset();
 #endif

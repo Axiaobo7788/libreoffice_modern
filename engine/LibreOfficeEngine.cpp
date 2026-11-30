@@ -1729,6 +1729,24 @@ void LibreOfficeEngine::applyListAction(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
+void LibreOfficeEngine::applyListStructure(
+    const QString &uno, const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch) {
+    emit editUnchanged(
+        epoch, intent,
+        "List structure action rejected before mutation: stale document");
+    emit listStructureResult(
+        epoch, intent, contextGeneration, uno, false, false,
+        "The document changed before the list structure action");
+    return;
+  }
+  send(Message::ApplyListStructure,
+       {{"uno", uno}, {"text", expectedText}, {"cursor", cursor},
+        {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
 void LibreOfficeEngine::updateParagraphStyle(
     const QString &styleName, const QString &expectedText, int cursor,
     int anchor, quint64 contextGeneration, quint64 epoch, quint64 intent) {
@@ -3041,6 +3059,33 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
                           p.value("applied").toBool(),
                           p.value("error").toString());
     break;
+  case Message::ListStructureResult: {
+    const auto appliedVal = p.value("applied");
+    const auto unchangedVal = p.value("unchanged");
+    const auto errorVal = p.value("error");
+    const bool payloadValid =
+        p.value("epoch").metaType().id() == QMetaType::ULongLong &&
+        p.value("intent").metaType().id() == QMetaType::ULongLong &&
+        p.value("generation").metaType().id() == QMetaType::ULongLong &&
+        p.value("uno").metaType().id() == QMetaType::QString &&
+        appliedVal.metaType().id() == QMetaType::Bool &&
+        unchangedVal.metaType().id() == QMetaType::Bool &&
+        errorVal.metaType().id() == QMetaType::QString;
+    if (!payloadValid) {
+      emit listStructureResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), p.value("uno").toString(), false,
+          false,
+          QStringLiteral(
+              "Malformed list-structure result; unsaved state remains protected"));
+      break;
+    }
+    emit listStructureResult(epoch, p.value("intent").toULongLong(),
+                             p.value("generation").toULongLong(),
+                             p.value("uno").toString(), appliedVal.toBool(),
+                             unchangedVal.toBool(), errorVal.toString());
+    break;
+  }
   case Message::ParagraphStyleUpdateResult:
     emit paragraphStyleUpdateResult(
         epoch, p.value("intent").toULongLong(),
