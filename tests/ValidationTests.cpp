@@ -4245,6 +4245,7 @@ private slots:
     QSignalSpy triggered(commands.get(), &lm::CommandRegistry::triggered);
 
     const auto focusText = [&](const QString &needle) {
+      QTRY_VERIFY_WITH_TIMEOUT(session->findAvailable(), 10000);
       QSignalSpy found(session.get(), &lm::DocumentSession::findFinished);
       QVERIFY(session->findLiteral(needle, false, true,
                                    session->documentEpoch()));
