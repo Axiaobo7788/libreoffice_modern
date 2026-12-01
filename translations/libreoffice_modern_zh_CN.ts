@@ -551,10 +551,10 @@
         <translation>索引条目…</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="114"/>
+        <location filename="../commands/CommandRegistry.cpp" line="119"/>
         <source>Caption...</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:InsertCaptionDialog Label, matching zh-CN UI.po.</translatorcomment>
+        <translation>题注...</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="115"/>
@@ -779,11 +779,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="160"/>
-        <location filename="../commands/CommandRegistry.cpp" line="161"/>
+        <location filename="../commands/CommandRegistry.cpp" line="165"/>
+        <location filename="../commands/CommandRegistry.cpp" line="166"/>
         <source>Sort...</source>
-        <translatorcomment>Temporary compatibility translation for a LibreOffice-originated command label. Prefer authoritative upstream-localized metadata when that source is integrated.</translatorcomment>
-        <translation type="unfinished"></translation>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:TableSort and .uno:SortDialog Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>排序...</translation>
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="162"/>
@@ -798,7 +798,25 @@
         <translation type="unfinished">字段</translation>
     </message>
     <message>
-        <location filename="../commands/CommandRegistry.cpp" line="164"/>
+        <location filename="../commands/CommandRegistry.cpp" line="169"/>
+        <source>Align Top</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:CellVertTop TooltipLabel, matching zh-CN UI.po.</translatorcomment>
+        <translation>向上对齐</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="170"/>
+        <source>Center Vertically</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:CellVertCenter TooltipLabel, matching zh-CN UI.po.</translatorcomment>
+        <translation>垂直居中</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="171"/>
+        <source>Align Bottom</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:CellVertBottom TooltipLabel, matching zh-CN UI.po.</translatorcomment>
+        <translation>向下对齐</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="172"/>
         <source>Table Properties...</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
         <translation>表格属性...</translation>

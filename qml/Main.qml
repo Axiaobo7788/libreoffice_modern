@@ -437,12 +437,15 @@ LmApplicationWindow {
                 || root.saveAsOpen || root.portableExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen
                 || root.tableInsertionOpen || root.splitTableCellOpen
-                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.splitTableOpen || root.tablePropertiesOpen || root.tableConversionOpen
                 || root.bookmarkInsertionOpen || root.sectionInsertionOpen
                 || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
                 || root.commentInsertionOpen || root.goToPageOpen
                 || root.literalReplaceOpen || root.specialCharacterOpen
-                || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen || foreignFormat.visible
+                || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen
+                || root.paragraphStyleCreationOpen
+                || root.paragraphStyleDeletionOpen
+                || foreignFormat.visible
                 || unsaved.visible) return
         sortDialog.mode = mode
         sortDialog.requestEpoch = documentSession.documentEpoch
@@ -796,13 +799,15 @@ LmApplicationWindow {
                 || root.saveAsOpen || root.portableExportOpen
                 || root.documentInsertionOpen || root.imageInsertionOpen
                 || root.tableInsertionOpen || root.splitTableCellOpen
-                || root.tablePropertiesOpen || root.tableConversionOpen
+                || root.splitTableOpen || root.tablePropertiesOpen || root.tableConversionOpen
                 || root.bookmarkInsertionOpen || root.sectionInsertionOpen
                 || root.hyperlinkInsertionOpen || root.referenceInsertionOpen
                 || root.commentInsertionOpen || root.goToPageOpen
                 || root.literalReplaceOpen || root.specialCharacterOpen
                 || root.tableOfContentsOpen || root.indexEntryOpen || root.tableCaptionOpen
                 || root.wordCountOpen || root.spellingOpen || root.thesaurusOpen || root.documentPropertiesOpen || root.formattingDialogOpen
+                || root.paragraphStyleCreationOpen
+                || root.paragraphStyleDeletionOpen
                 || foreignFormat.visible || unsaved.visible) return
         captionDialog.requestEpoch = documentSession.documentEpoch
         captionDialog.target = documentSession.captionTarget

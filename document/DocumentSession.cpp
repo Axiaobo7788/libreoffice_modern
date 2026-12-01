@@ -57,6 +57,103 @@ bool validUserFacingSingleLineText(const QString &text) {
   }
   return true;
 }
+bool isWellFormedUnoCommand(const QString &uno, const QByteArray &args) {
+  if (uno.size() <= 5 || !uno.startsWith(QStringLiteral(".uno:")) ||
+      args.contains('\0'))
+    return false;
+  for (qsizetype i = 5; i < uno.size(); ++i) {
+    const ushort u = uno.at(i).unicode();
+    const bool ok = (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') ||
+                    (u >= '0' && u <= '9') || u == '_';
+    if (!ok)
+      return false;
+  }
+  if (!args.isEmpty()) {
+    QJsonParseError parseError{};
+    const auto parsed = QJsonDocument::fromJson(args, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !parsed.isObject())
+      return false;
+    const auto parseHex4 = [&args](qsizetype pos, quint16 &out) -> bool {
+      if (args.size() - pos < 4)
+        return false;
+      quint16 value = 0;
+      for (qsizetype k = 0; k < 4; ++k) {
+        const unsigned char c = static_cast<unsigned char>(args.at(pos + k));
+        quint16 digit = 0;
+        if (c >= '0' && c <= '9')
+          digit = static_cast<quint16>(c - '0');
+        else if (c >= 'A' && c <= 'F')
+          digit = static_cast<quint16>(10 + (c - 'A'));
+        else if (c >= 'a' && c <= 'f')
+          digit = static_cast<quint16>(10 + (c - 'a'));
+        else
+          return false;
+        value = static_cast<quint16>((value << 4) | digit);
+      }
+      out = value;
+      return true;
+    };
+    bool inString = false;
+    for (qsizetype i = 0; i < args.size();) {
+      const unsigned char ch = static_cast<unsigned char>(args.at(i));
+      if (!inString) {
+        if (ch == '"') {
+          inString = true;
+        } else if (ch == '.') {
+          const bool prevDigit =
+              i > 0 && args.at(i - 1) >= '0' && args.at(i - 1) <= '9';
+          const bool nextDigit =
+              i + 1 < args.size() && args.at(i + 1) >= '0' &&
+              args.at(i + 1) <= '9';
+          if (!prevDigit || !nextDigit)
+            return false;
+        }
+        ++i;
+        continue;
+      }
+      if (ch < 0x20)
+        return false;
+      if (ch == '"') {
+        inString = false;
+        ++i;
+        continue;
+      }
+      if (ch == '\\') {
+        if (i + 1 >= args.size())
+          return false;
+        const unsigned char esc = static_cast<unsigned char>(args.at(i + 1));
+        if (esc != 'u') {
+          if (esc != '"' && esc != '\\' && esc != '/' && esc != 'b' &&
+              esc != 'f' && esc != 'n' && esc != 'r' && esc != 't')
+            return false;
+          i += 2;
+          continue;
+        }
+        quint16 u1 = 0;
+        if (!parseHex4(i + 2, u1))
+          return false;
+        if (u1 >= 0xDC00 && u1 <= 0xDFFF)
+          return false;
+        if (u1 >= 0xD800 && u1 <= 0xDBFF) {
+          if (args.size() - i < 12 || args.at(i + 6) != '\\' ||
+              args.at(i + 7) != 'u')
+            return false;
+          quint16 u2 = 0;
+          if (!parseHex4(i + 8, u2) || u2 < 0xDC00 || u2 > 0xDFFF)
+            return false;
+          i += 12;
+          continue;
+        }
+        i += 6;
+        continue;
+      }
+      ++i;
+    }
+    if (inString)
+      return false;
+  }
+  return true;
+}
 bool isTextCaseCommand(const QString &uno) {
   return uno == ".uno:ChangeCaseToUpper" ||
       uno == ".uno:ChangeCaseToLower" ||
@@ -64,6 +161,75 @@ bool isTextCaseCommand(const QString &uno) {
       uno == ".uno:ChangeCaseToSentenceCase" ||
       uno == ".uno:ChangeCaseToTitleCase" ||
       uno == ".uno:ChangeCaseToToggleCase";
+}
+bool isTextCaseCommandCi(const QString &uno, const QString &lowered) {
+  return isTextCaseCommand(uno) ||
+      lowered == ".uno:changecasetoupper" ||
+      lowered == ".uno:changecasetolower" ||
+      lowered == ".uno:changecaserotatecase" ||
+      lowered == ".uno:changecasetosentencecase" ||
+      lowered == ".uno:changecasetotitlecase" ||
+      lowered == ".uno:changecasetotogglecase";
+}
+bool isListActionCommandCi(const QString &uno, const QString &lowered) {
+  return isListActionCommand(uno) || lowered == ".uno:removebullets" ||
+         lowered == ".uno:numberingstart" ||
+         lowered == ".uno:continuenumbering";
+}
+bool isListStructureCommandCi(const QString &uno, const QString &lowered) {
+  return isListStructureCommand(uno) || lowered == ".uno:incrementlevel" ||
+         lowered == ".uno:decrementlevel" ||
+         lowered == ".uno:incrementsublevels" ||
+         lowered == ".uno:decrementsublevels" ||
+         lowered == ".uno:insertneutralparagraph";
+}
+bool isTableSelectionCommandCi(const QString &uno, const QString &lowered) {
+  return isTableSelectionCommand(uno) || lowered == ".uno:entirecell" ||
+         lowered == ".uno:entirerow" || lowered == ".uno:entirecolumn" ||
+         lowered == ".uno:selecttable";
+}
+bool isSplitTableCellCommandCi(const QString &uno, const QString &lowered) {
+  return isSplitTableCellCommand(uno) || lowered == ".uno:splitcell";
+}
+bool isSplitTableCommandCi(const QString &uno, const QString &lowered) {
+  return isSplitTableCommand(uno) || lowered == ".uno:splittable";
+}
+bool isTableCellVerticalAlignmentCommandCi(const QString &uno,
+                                           const QString &lowered) {
+  return isTableCellVerticalAlignmentCommand(uno) ||
+         lowered == ".uno:cellverttop" || lowered == ".uno:cellvertcenter" ||
+         lowered == ".uno:cellvertbottom";
+}
+bool isImageWrapCommandCi(const QString &uno, const QString &lowered) {
+  return isImageWrapCommand(uno) || lowered == ".uno:wrapoff" ||
+         lowered == ".uno:wrapon" || lowered == ".uno:wrapideal" ||
+         lowered == ".uno:wrapleft" || lowered == ".uno:wrapright" ||
+         lowered == ".uno:wrapthrough";
+}
+bool isImageAnchorCommandCi(const QString &uno, const QString &lowered) {
+  return isImageAnchorCommand(uno) || lowered == ".uno:setanchortopara" ||
+         lowered == ".uno:setanchoratchar" ||
+         lowered == ".uno:setanchortochar";
+}
+bool isImageArrangeCommandCi(const QString &uno, const QString &lowered) {
+  return isImageArrangeCommand(uno) || lowered == ".uno:bringtofront" ||
+         lowered == ".uno:objectforwardone" ||
+         lowered == ".uno:objectbackone" || lowered == ".uno:sendtoback";
+}
+bool isImageAlignCommandCi(const QString &uno, const QString &lowered) {
+  return isImageAlignCommand(uno) || lowered == ".uno:objectalignleft" ||
+         lowered == ".uno:aligncenter" || lowered == ".uno:objectalignright" ||
+         lowered == ".uno:alignup" || lowered == ".uno:alignmiddle" ||
+         lowered == ".uno:aligndown";
+}
+bool isTableStructureCommandCi(const QString &uno, const QString &lowered) {
+  return isTableStructureCommand(uno) ||
+         lowered == ".uno:insertrowsbefore" ||
+         lowered == ".uno:insertrowsafter" ||
+         lowered == ".uno:insertcolumnsbefore" ||
+         lowered == ".uno:insertcolumnsafter" ||
+         lowered == ".uno:deleterows" || lowered == ".uno:deletecolumns" ||
+         lowered == ".uno:deletetable";
 }
 } // namespace
 QString DocumentSession::localizedFormatPaintbrushError(
@@ -7700,23 +7866,26 @@ void DocumentSession::resetDocument() {
 }
 DocumentSession::CommandSemantics
 DocumentSession::commandSemantics(const QString &uno) {
-  if (uno == ".uno:Copy")
+  const QString lowered = uno.toLower();
+  if (lowered == ".uno:copy")
     return ReadOnly;
-  if (uno == ".uno:SelectAll" || uno == ".uno:JumpToNextTable" ||
-      uno == ".uno:GoToStartOfDoc" || uno == ".uno:GoToEndOfDoc" ||
-      uno == ".uno:OnlineAutoFormat")
+  if (lowered == ".uno:selectall" || lowered == ".uno:jumptonexttable" ||
+      lowered == ".uno:gotostartofdoc" || lowered == ".uno:gotoendofdoc" ||
+      lowered == ".uno:onlineautoformat")
     return Navigation;
   // These are the already verified registry operations. Unknown commands are
   // conditional, never guessed to be navigation based on their spelling.
-  if (uno == ".uno:Bold" || uno == ".uno:Italic" || uno == ".uno:Underline" || uno == ".uno:Shadowed" || uno == ".uno:OutlineFont" ||
-      uno == ".uno:LeftPara" || uno == ".uno:CenterPara" ||
-      uno == ".uno:RightPara" || uno == ".uno:ParaLeftToRight" ||
-      uno == ".uno:ParaRightToLeft" || uno == ".uno:StyleApply" ||
-      uno == ".uno:FontHeight" || uno == ".uno:CharFontName" ||
-      uno == ".uno:Color" || isTextCaseCommand(uno) ||
-      uno == ".uno:StyleUpdateByExample" ||
-      uno == ".uno:StyleNewByExample" ||
-      uno == ".uno:ReinstateTrackedChange")
+  if (lowered == ".uno:bold" || lowered == ".uno:italic" ||
+      lowered == ".uno:underline" || lowered == ".uno:shadowed" ||
+      lowered == ".uno:outlinefont" || lowered == ".uno:leftpara" ||
+      lowered == ".uno:centerpara" || lowered == ".uno:rightpara" ||
+      lowered == ".uno:paralefttoright" || lowered == ".uno:pararighttoleft" ||
+      lowered == ".uno:styleapply" || lowered == ".uno:fontheight" ||
+      lowered == ".uno:charfontname" || lowered == ".uno:color" ||
+      isTextCaseCommandCi(uno, lowered) ||
+      lowered == ".uno:styleupdatebyexample" ||
+      lowered == ".uno:stylenewbyexample" ||
+      lowered == ".uno:reinstatetrackedchange")
     return Mutating;
   return Conditional;
 }
@@ -8159,6 +8328,8 @@ void DocumentSession::invalidateSortPreparation(const QString &reason) {
   emit sortSelectionPrepared(epoch, generation, ticket, mode, false, reason);
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  if (!isWellFormedUnoCommand(uno, args))
+    return;
   if (imageResizePending()) {
     m_imageResizeError = m_error =
         tr("Wait for image resizing to finish before another document action");
@@ -8260,76 +8431,77 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
-  if (uno == ".uno:SortDialog" || uno == ".uno:TableSort") {
+  const QString lowered = uno.toLower();
+  if (lowered == ".uno:sortdialog" || lowered == ".uno:tablesort") {
     m_sortError = m_error =
         tr("Use the typed Sort API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
-  if ((uno == ".uno:ParaLeftToRight" ||
-       uno == ".uno:ParaRightToLeft") && !args.isEmpty()) {
+  if ((lowered == ".uno:paralefttoright" ||
+       lowered == ".uno:pararighttoleft") && !args.isEmpty()) {
     m_error = tr("Paragraph direction does not accept unverified arguments");
     emit changed();
     return;
   }
-  if ((uno == ".uno:Shadowed" || uno == ".uno:OutlineFont") &&
+  if ((lowered == ".uno:shadowed" || lowered == ".uno:outlinefont") &&
       !args.isEmpty()) {
     m_error = tr("Character shadow and outline toggles do not accept unverified arguments");
     emit changed();
     return;
   }
-  if (uno == ".uno:WordCountDialog") {
+  if (lowered == ".uno:wordcountdialog") {
     m_wordCount.error = m_error = tr(
         "Use the typed Word Count API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:SpellingAndGrammarDialog") {
+  if (lowered == ".uno:spellingandgrammardialog") {
     m_spellingState->error = m_error = tr(
         "Use the typed Spelling API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:ThesaurusDialog" ||
-      uno == ".uno:ThesaurusFromContext") {
+  if (lowered == ".uno:thesaurusdialog" ||
+      lowered == ".uno:thesaurusfromcontext") {
     m_thesaurusState->error = m_error = tr(
         "Use the typed Thesaurus API; raw native dialog dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:SetDocumentProperties" || uno == ".uno:Comments" ||
-      uno == ".uno:Keywords") {
+  if (lowered == ".uno:setdocumentproperties" || lowered == ".uno:comments" ||
+      lowered == ".uno:keywords") {
     m_documentPropertiesError = m_error = tr(
         "Use the typed Document Properties API; raw metadata dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertDoc") {
+  if (lowered == ".uno:insertdoc") {
     m_documentInsertionError = m_error =
         tr("Use the typed Text from File API; raw file arguments are unavailable.");
     emit changed();
     return;
   }
-  if (uno == ".uno:SaveACopy") {
+  if (lowered == ".uno:saveacopy") {
     m_error = tr("Use the typed Save a Copy API; raw dialog dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:Reload") {
+  if (lowered == ".uno:reload") {
     m_error = tr(
         "Reload requires a typed document replacement API; raw dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:Repeat") {
+  if (lowered == ".uno:repeat") {
     m_error = tr(
         "Repeat requires an observable native repeat target; raw dispatch is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:ExportToPDF" || uno == ".uno:ExportDirectToPDF" ||
-      uno == ".uno:ExportToEPUB" || uno == ".uno:ExportDirectToEPUB" ||
-      uno == ".uno:ExportTo") {
+  if (lowered == ".uno:exporttopdf" || lowered == ".uno:exportdirecttopdf" ||
+      lowered == ".uno:exporttoepub" || lowered == ".uno:exportdirecttoepub" ||
+      lowered == ".uno:exportto") {
     m_error = tr(
         "Use the typed export API; raw native dialog dispatch is unavailable");
     emit changed();
@@ -8404,168 +8576,168 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     emit changed();
     return;
   }
-  if (uno == ".uno:FormatPaintbrush") {
+  if (lowered == ".uno:formatpaintbrush") {
     m_formatPaintbrushError = m_error = tr(
         "Use the typed Clone Formatting API; raw arguments are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:ExecuteSearch") {
+  if (lowered == ".uno:executesearch") {
     m_findError = "Use the literal Find API; replacement arguments are not implemented";
     emit changed(); return;
   }
-  if (isTextCaseCommand(uno)) {
+  if (isTextCaseCommandCi(uno, lowered)) {
     m_textCaseError = m_error =
         "Use the typed text-case API; raw mutation commands are unavailable";
     emit changed();
     return;
   }
-  if (uno == ".uno:Grow" || uno == ".uno:Shrink") {
+  if (lowered == ".uno:grow" || lowered == ".uno:shrink") {
     if (!args.isEmpty()) {
       m_fontSizeStepError = m_error = tr(
           "Font-size adjustment does not accept unverified arguments");
       emit changed();
     } else {
-      stepFontSize(uno == ".uno:Grow", m_epoch, m_textContextGeneration);
+      stepFontSize(lowered == ".uno:grow", m_epoch, m_textContextGeneration);
     }
     return;
   }
-  if (isListActionCommand(uno)) {
+  if (isListActionCommandCi(uno, lowered)) {
     m_listActionError = m_error =
         "Use the typed list-action API; raw list mutation is unavailable";
     emit changed();
     return;
   }
-  if (isListStructureCommand(uno)) {
+  if (isListStructureCommandCi(uno, lowered)) {
     m_listStructureState->error = m_error = tr(
         "Use the validated list-structure API; raw list mutation is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:LanguageStatus") {
+  if (lowered == ".uno:languagestatus") {
     m_languageSelectionError = m_error =
         "Use the typed language-selection API; raw mutation commands are unavailable";
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
+  if (lowered == ".uno:insertsymbol" || lowered == ".uno:charmapcontrol") {
     m_specialCharacterError = m_error =
         "Use the typed special-character API; raw dialog and mutation commands are unavailable";
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertMultiIndex") {
+  if (lowered == ".uno:insertmultiindex") {
     m_tableOfContentsError = m_error =
         "Use the typed table-of-contents API; the native dialog command is unavailable directly";
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertCaptionDialog") {
+  if (lowered == ".uno:insertcaptiondialog") {
     m_tableCaptionError = m_error = tr(
         "Use the typed caption API; raw native dialog access is unavailable");
     m_imageCaptionError = m_error;
     emit changed();
     return;
   }
-  if (uno == ".uno:UpdateCurIndex") {
+  if (lowered == ".uno:updatecurindex") {
     m_tableOfContentsUpdateError = m_error = tr(
         "Use the typed table-of-contents update API; the raw command is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:UpdateFields") {
+  if (lowered == ".uno:updatefields") {
     m_fieldsUpdateError = m_error = tr(
         "Use the typed Update Fields API; the raw command is unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:UpdateSelectedField") {
+  if (lowered == ".uno:updateselectedfield") {
     m_error = tr(
         "Update Selected Field requires a verified current-field identity and Undo/Redo contract");
     emit changed();
     return;
   }
-  if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
+  if (lowered == ".uno:updateall" || lowered == ".uno:updatealllinks") {
     m_error = tr(
         "Update All and external-link refresh require separately verified typed APIs");
     emit changed();
     return;
   }
-  if (uno == ".uno:RemoveTableOf") {
+  if (lowered == ".uno:removetableof") {
     m_tableOfContentsRemovalError = m_error = tr(
         "Use the typed table-of-contents removal API");
     emit changed();
     return;
   }
-  if (uno == ".uno:EditCurIndex") {
+  if (lowered == ".uno:editcurindex") {
     m_tableOfContentsEditError = m_error = tr(
         "Use the typed table-of-contents edit API");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertObjectStarMath") {
+  if (lowered == ".uno:insertobjectstarmath") {
     m_formulaObjectError = m_error =
         "Use the typed Formula Object API; raw embedded-object mutation is unavailable";
     emit changed();
     return;
   }
   invalidateFindMatch();
-  if (uno == ".uno:ShowTrackedChanges") {
+  if (lowered == ".uno:showtrackedchanges") {
     m_trackedChangesVisibilityError = m_error =
         "Use the typed tracked-change visibility API";
     emit changed();
     return;
   }
-  if (uno == ".uno:ControlCodes") {
+  if (lowered == ".uno:controlcodes") {
     m_formattingMarksError = m_error =
         "Use the typed formatting-marks API";
     emit changed();
     return;
   }
-  if (uno == ".uno:SpellOnline") {
+  if (lowered == ".uno:spellonline") {
     m_spellcheckError = m_error = tr(
         "Use the typed automatic spellcheck API");
     emit changed();
     return;
   }
-  if (uno == ".uno:OnlineAutoFormat") {
+  if (lowered == ".uno:onlineautoformat") {
     m_onlineAutoFormatState->error = m_error = tr(
         "Use the typed automatic formatting API");
     emit changed();
     return;
   }
-  if (uno == ".uno:GotoPage") {
+  if (lowered == ".uno:gotopage") {
     m_pageError = "Use the typed physical page API; the native UNO command opens a dialog";
     emit changed(); return;
   }
-  if (uno == ".uno:GotoMark") {
+  if (lowered == ".uno:gotomark") {
     m_bookmarkState->navigationError = m_error = tr(
         "Use the typed bookmark navigation API; raw bookmark arguments are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:DeleteBookmark") {
+  if (lowered == ".uno:deletebookmark") {
     m_bookmarkState->deletionError = m_error = tr(
         "Use the typed bookmark deletion API; raw bookmark arguments are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertPagebreak") {
+  if (lowered == ".uno:insertpagebreak") {
     if (args.isEmpty()) insertPageBreak(m_epoch);
     else { m_error = "Page break does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertLinebreak") {
+  if (lowered == ".uno:insertlinebreak") {
     if (args.isEmpty()) insertLineBreak(m_epoch);
     else { m_error = "Line break does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertColumnBreak") {
+  if (lowered == ".uno:insertcolumnbreak") {
     if (args.isEmpty()) insertColumnBreak(m_epoch);
     else { m_error = "Column break does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertNonBreakingSpace") {
+  if (lowered == ".uno:insertnonbreakingspace") {
     if (args.isEmpty()) insertNonBreakingSpace(m_epoch);
     else {
       m_error = tr("No-break space does not accept unverified arguments");
@@ -8573,7 +8745,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     return;
   }
-  if (uno == ".uno:InsertHardHyphen") {
+  if (lowered == ".uno:inserthardhyphen") {
     if (args.isEmpty()) insertNonBreakingHyphen(m_epoch);
     else {
       m_error = tr("Non-breaking hyphen does not accept unverified arguments");
@@ -8581,7 +8753,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     return;
   }
-  if (uno == ".uno:InsertSoftHyphen") {
+  if (lowered == ".uno:insertsofthyphen") {
     if (args.isEmpty()) insertSoftHyphen(m_epoch);
     else {
       m_error = tr("Soft hyphen does not accept unverified arguments");
@@ -8589,69 +8761,69 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     return;
   }
-  if (uno == ".uno:InsertPageNumberField") {
+  if (lowered == ".uno:insertpagenumberfield") {
     if (args.isEmpty()) insertPageNumberField(m_epoch);
     else { m_error = "Page number field does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertPageCountField") {
+  if (lowered == ".uno:insertpagecountfield") {
     if (args.isEmpty()) insertPageCountField(m_epoch);
     else { m_error = "Page count field does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertDateField") {
+  if (lowered == ".uno:insertdatefield") {
     if (args.isEmpty()) insertFixedDateField(m_epoch);
     else { m_error = "Fixed date field does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertTitleField") {
+  if (lowered == ".uno:inserttitlefield") {
     if (args.isEmpty()) insertTitleField(m_epoch);
     else { m_error = tr("Title field does not accept unverified arguments"); emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertFootnote") {
+  if (lowered == ".uno:insertfootnote") {
     if (args.isEmpty()) insertFootnote(m_epoch);
     else { m_error = "Footnote does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertEndnote") {
+  if (lowered == ".uno:insertendnote") {
     if (args.isEmpty()) insertEndnote(m_epoch);
     else { m_error = "Endnote does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertPlainTextContentControl") {
+  if (lowered == ".uno:insertplaintextcontentcontrol") {
     m_error = tr(
         "Use the typed Plain Text Content Control API with a current text selection");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertIndexesEntry") {
+  if (lowered == ".uno:insertindexesentry") {
     m_indexEntryState->error = m_error = tr(
         "Use the typed Index Entry API with a current text selection");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertContentControl" ||
-      uno == ".uno:InsertPictureContentControl" ||
-      uno == ".uno:InsertCheckboxContentControl" ||
-      uno == ".uno:InsertComboBoxContentControl" ||
-      uno == ".uno:InsertDropdownContentControl" ||
-      uno == ".uno:InsertDateContentControl" ||
-      uno == ".uno:ContentControlProperties" ||
-      uno == ".uno:DeleteContentControl") {
+  if (lowered == ".uno:insertcontentcontrol" ||
+      lowered == ".uno:insertpicturecontentcontrol" ||
+      lowered == ".uno:insertcheckboxcontentcontrol" ||
+      lowered == ".uno:insertcomboboxcontentcontrol" ||
+      lowered == ".uno:insertdropdowncontentcontrol" ||
+      lowered == ".uno:insertdatecontentcontrol" ||
+      lowered == ".uno:contentcontrolproperties" ||
+      lowered == ".uno:deletecontentcontrol") {
     m_error = tr("Content Control command requires a verified typed API");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertBookmark") {
+  if (lowered == ".uno:insertbookmark") {
     m_error = "Use the typed bookmark API; the native command without a name opens a dialog";
     emit changed(); return;
   }
-  if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
+  if (lowered == ".uno:hyperlinkdialog" || lowered == ".uno:sethyperlink") {
     m_error = "Use the typed hyperlink API; raw dialog and mutation commands are unavailable";
     emit changed(); return;
   }
-  if (uno == ".uno:OpenHyperlinkOnCursor") {
+  if (lowered == ".uno:openhyperlinkoncursor") {
     if (args.isEmpty())
       requestHyperlinkOpenAtCursor(m_epoch);
     else {
@@ -8660,32 +8832,32 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     return;
   }
-  if (uno == ".uno:InsertReferenceField" || uno == ".uno:InsertField") {
+  if (lowered == ".uno:insertreferencefield" || lowered == ".uno:insertfield") {
     m_error = "Use the typed cross-reference API; raw dialog and field commands are unavailable";
     emit changed(); return;
   }
-  if (isTableSelectionCommand(uno)) {
+  if (isTableSelectionCommandCi(uno, lowered)) {
     if (args.isEmpty()) selectTableSelection(uno, m_epoch);
     else { m_error = "Table selection does not accept unverified arguments"; emit changed(); }
     return;
   }
-  if (uno == ".uno:InsertSection") {
+  if (lowered == ".uno:insertsection") {
     m_error = tr("Section insertion requires the typed section API");
     emit changed();
     return;
   }
-  if (uno == ".uno:EditRegion" || uno == ".uno:EditCurrentRegion") {
+  if (lowered == ".uno:editregion" || lowered == ".uno:editcurrentregion") {
     m_error = tr("Section management requires the typed section API");
     emit changed();
     return;
   }
-  if (uno == ".uno:InsertAnnotation") {
+  if (lowered == ".uno:insertannotation") {
     m_commentError = m_error =
         "Use the typed comment API; unverified comment arguments are rejected";
     emit changed(); return;
   }
-  if (uno == ".uno:NextTrackedChange" ||
-      uno == ".uno:PreviousTrackedChange") {
+  if (lowered == ".uno:nexttrackedchange" ||
+      lowered == ".uno:previoustrackedchange") {
     if (!args.isEmpty() || m_redlines.isEmpty()) {
       m_redlineNavigationError =
           args.isEmpty() ? "No tracked change is available"
@@ -8701,7 +8873,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
         selected = i;
         break;
       }
-    const int next = uno == ".uno:NextTrackedChange"
+    const int next = lowered == ".uno:nexttrackedchange"
         ? (selected < 0 ? 0 : (selected + 1) % m_redlines.size())
         : (selected < 0 ? m_redlines.size() - 1
                         : (selected + m_redlines.size() - 1) % m_redlines.size());
@@ -8709,8 +8881,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                 m_redlineCatalogueGeneration, m_epoch);
     return;
   }
-  if (uno == ".uno:AcceptTrackedChange" ||
-      uno == ".uno:RejectTrackedChange") {
+  if (lowered == ".uno:accepttrackedchange" ||
+      lowered == ".uno:rejecttrackedchange") {
     if (!args.isEmpty() || !redlineDecisionAvailable()) {
       m_redlineDecisionState->error = args.isEmpty()
           ? "Select a current tracked change before accepting or rejecting it"
@@ -8720,12 +8892,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       return;
     }
     decideRedline(m_selectedRedlineId,
-                  uno == ".uno:AcceptTrackedChange",
+                  lowered == ".uno:accepttrackedchange",
                   m_redlineCatalogueGeneration, m_epoch);
     return;
   }
-  if (uno == ".uno:AcceptTrackedChangeToNext" ||
-      uno == ".uno:RejectTrackedChangeToNext") {
+  if (lowered == ".uno:accepttrackedchangetonext" ||
+      lowered == ".uno:rejecttrackedchangetonext") {
     if (!args.isEmpty() || !redlineDecisionToNextAvailable()) {
       m_redlineDecisionState->error = args.isEmpty()
           ? "Select a current tracked change before deciding it and moving to the next"
@@ -8736,12 +8908,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     }
     decideRedlineAndMoveToNext(
         m_selectedRedlineId,
-        uno == ".uno:AcceptTrackedChangeToNext",
+        lowered == ".uno:accepttrackedchangetonext",
         m_redlineCatalogueGeneration, m_epoch);
     return;
   }
-  if (uno == ".uno:AcceptAllTrackedChanges" ||
-      uno == ".uno:RejectAllTrackedChanges") {
+  if (lowered == ".uno:acceptalltrackedchanges" ||
+      lowered == ".uno:rejectalltrackedchanges") {
     if (!args.isEmpty() || !redlineBulkDecisionAvailable()) {
       m_redlineDecisionState->error = args.isEmpty()
           ? "A current writable revision list is required before accepting or rejecting all changes"
@@ -8750,11 +8922,11 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
       emit changed();
       return;
     }
-    decideAllRedlines(uno == ".uno:AcceptAllTrackedChanges",
+    decideAllRedlines(lowered == ".uno:acceptalltrackedchanges",
                       m_redlineCatalogueGeneration, m_epoch);
     return;
   }
-  if (uno == ".uno:ReinstateTrackedChange") {
+  if (lowered == ".uno:reinstatetrackedchange") {
     if (!args.isEmpty() || !redlineReinstateAvailable()) {
       m_redlineDecisionState->error = args.isEmpty()
           ? tr("Select a tracked insertion or deletion before rejecting it with tracking")
@@ -8766,19 +8938,19 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     reinstateRedline(m_selectedRedlineId, m_redlineCatalogueGeneration, m_epoch);
     return;
   }
-  if (uno == ".uno:ReinstateTrackedChangeToNext" ||
-      uno == ".uno:ReinstateAllTrackedChanges") {
+  if (lowered == ".uno:reinstatetrackedchangetonext" ||
+      lowered == ".uno:reinstatealltrackedchanges") {
     m_redlineDecisionState->error = tr("Use a supported tracked-change action");
     m_error = m_redlineDecisionState->error;
     emit changed();
     return;
   }
-  if (isImageWrapCommand(uno)) {
+  if (isImageWrapCommandCi(uno, lowered)) {
     if (args.isEmpty()) imageWrap(uno, m_epoch);
     else { m_error = "Image wrapping does not accept unverified arguments"; emit changed(); emit imageWrapRejected(m_error); }
     return;
   }
-  if (isImageAnchorCommand(uno)) {
+  if (isImageAnchorCommandCi(uno, lowered)) {
     m_imageAnchorError = m_error =
         "Image anchoring requires the validated selected-image API";
     emit changed();
@@ -8787,7 +8959,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                              m_imageAnchorError);
     return;
   }
-  if (isImageArrangeCommand(uno)) {
+  if (isImageArrangeCommandCi(uno, lowered)) {
     m_imageArrangeState->error = m_error = tr(
         "Image arrangement requires the validated selected-image API");
     emit changed();
@@ -8796,7 +8968,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                               m_imageArrangeState->error);
     return;
   }
-  if (isImageAlignCommand(uno)) {
+  if (isImageAlignCommandCi(uno, lowered)) {
     m_imageAlignState->error = m_error = tr(
         "Image alignment requires the validated selected-image API");
     emit changed();
@@ -8805,9 +8977,9 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
                             m_imageAlignState->error);
     return;
   }
-  if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
+  if (lowered == ".uno:changepicture" || lowered == ".uno:insertgraphic") {
     m_imageReplacementError = m_error =
-        uno == ".uno:ChangePicture"
+        lowered == ".uno:changepicture"
             ? "Replace Image requires the validated selected-image API"
             : "Image insertion requires the validated picker API";
     emit changed();
@@ -8815,90 +8987,90 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   // Writer25.8 SDI/ExecMoveMisc and native evidence verify this as read-only
   // cursor navigation, only with its empty argument contract.
-  if (uno == ".uno:JumpToNextTable" && !args.isEmpty()) {
+  if (lowered == ".uno:jumptonexttable" && !args.isEmpty()) {
     m_error = "Table navigation does not accept unverified arguments";
     emit changed(); return;
   }
-  if (uno == ".uno:StyleUpdateByExample") {
+  if (lowered == ".uno:styleupdatebyexample") {
     m_paragraphStyleUpdateError = m_error =
         "Paragraph-style update requires the typed API";
     emit changed();
     return;
   }
-  if (uno == ".uno:StyleNewByExample") {
+  if (lowered == ".uno:stylenewbyexample") {
     m_paragraphStyleCreationError = m_error =
         "Paragraph-style creation requires the typed API";
     emit changed();
     return;
   }
-  if (uno == ".uno:DeleteStyle") {
+  if (lowered == ".uno:deletestyle") {
     m_paragraphStyleDeletionError = m_error =
         "Paragraph-style deletion requires the typed API";
     emit changed();
     return;
   }
-  if (uno == ".uno:ParagraphDialog" ||
-      uno == ".uno:LeftRightParaMargin") {
+  if (lowered == ".uno:paragraphdialog" ||
+      lowered == ".uno:leftrightparamargin") {
     m_paragraphIndentState->error = m_error = tr(
         "Paragraph indents requires the typed API");
     emit changed();
     return;
   }
-  if (uno == ".uno:FormatColumns") {
+  if (lowered == ".uno:formatcolumns") {
     m_pageColumnsState->error = m_error = tr(
         "Page columns require the typed API");
     emit changed();
     return;
   }
-  if (isSplitTableCellCommand(uno)) {
+  if (isSplitTableCellCommandCi(uno, lowered)) {
     m_splitTableCellError = m_error =
         "Use the typed Split Cells API; raw dialog arguments are unavailable";
     emit changed();
     return;
   }
-  if (isSplitTableCommand(uno)) {
+  if (isSplitTableCommandCi(uno, lowered)) {
     m_tableSplitState->error = m_error = tr(
         "Use the typed Split Table API; raw dialog and mode arguments are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
+  if (lowered == ".uno:setborderstyle" || lowered == ".uno:tabledialog") {
     m_tableBorderError = m_error =
         "Use the typed Table Borders API; raw border arguments are unavailable";
     emit changed();
     return;
   }
-  if (uno == ".uno:TableCellBackgroundColor") {
+  if (lowered == ".uno:tablecellbackgroundcolor") {
     m_tableCellBackgroundError = m_error =
         "Use the typed Cell Background API; raw color arguments are unavailable";
     emit changed();
     return;
   }
-  if (isTableCellVerticalAlignmentCommand(uno)) {
+  if (isTableCellVerticalAlignmentCommandCi(uno, lowered)) {
     m_tableCellVerticalAlignmentError = m_error =
         "Use the typed cell vertical-alignment API; raw dispatch is unavailable";
     emit changed();
     return;
   }
-  if (uno == ".uno:ConvertTableToText") {
+  if (lowered == ".uno:converttabletotext") {
     m_tableToTextError = m_error = tr(
         "Use the typed Table to Text API; raw delimiters are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:ConvertTextToTable") {
+  if (lowered == ".uno:converttexttotable") {
     m_textToTableError = m_error = tr(
         "Use the typed Text to Table API; raw arguments are unavailable");
     emit changed();
     return;
   }
-  if (uno == ".uno:ConvertTableText") {
+  if (lowered == ".uno:converttabletext") {
     m_tableToTextError = m_textToTableError = m_error = tr(
         "Use the typed table conversion APIs; the direction-sensitive raw command is unavailable");
     emit changed();
     return;
   }
-  if (isTableStructureCommand(uno)) {
+  if (isTableStructureCommandCi(uno, lowered)) {
     if (args.isEmpty()) tableStructure(uno, m_epoch);
     else {
       m_error = "Table row/column actions do not accept unverified arguments";
@@ -8921,7 +9093,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (semantics != ReadOnly)
     invalidateBookmarkNavigationSelection();
   const bool trackedCommentHistory =
-      (uno == ".uno:Undo" || uno == ".uno:Redo") &&
+      (lowered == ".uno:undo" || lowered == ".uno:redo") &&
       m_validatedHistoryBoundary && m_unconfirmedEdits.isEmpty();
   const quint64 intent =
       semantics == ReadOnly || semantics == Navigation || trackedCommentHistory

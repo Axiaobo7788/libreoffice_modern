@@ -85,6 +85,10 @@ CONNECTED['.uno:Shadowed']='writer.shadow'
 CONNECTED['.uno:OutlineFont']='writer.outlineFont'
 CONNECTED['.uno:SplitCell']='writer.tableSplitCell'
 CONNECTED['.uno:SplitTable']='writer.tableSplitTable'
+CONNECTED['.uno:CellVertTop']='writer.tableCellVertTop'
+CONNECTED['.uno:CellVertCenter']='writer.tableCellVertCenter'
+CONNECTED['.uno:CellVertBottom']='writer.tableCellVertBottom'
+CONNECTED['.uno:InsertCaptionDialog']='writer.insertTableCaption'
 CONNECTED['.uno:TableDialog']='writer.tableProperties'
 CONNECTED['.uno:SaveACopy']='file.saveCopy'
 CONNECTED['.uno:ExportDirectToEPUB']='file.exportEpub'
@@ -115,7 +119,6 @@ CONNECTED['.uno:GotoPage']='edit.gotoPage'
 # the generated reference model itself. The inventory still records the real
 # Registry identity without changing the pinned layout data.
 INVENTORY_REGISTRY_OVERRIDES = {
- '.uno:InsertCaptionDialog': 'writer.insertTableCaption',
  '.uno:InsertIndexesEntry': 'writer.insertIndexEntry',
  '.uno:SpellOnline': 'writer.spellOnline',
  '.uno:SpellingAndGrammarDialog': 'writer.spellingGrammar',
@@ -286,10 +289,14 @@ def main():
    # structure and dialog actions. Keep all other entries in the source inventory.
    first_optional_group = next(item['order'] for item in data[region]
                                if item['uno'] == '.uno:MergeCells')
-   ready_dialogs = {'.uno:SplitCell', '.uno:SplitTable', '.uno:TableDialog'}
+   ready_controls = {
+    '.uno:SplitCell', '.uno:SplitTable',
+    '.uno:CellVertTop', '.uno:CellVertCenter', '.uno:CellVertBottom',
+    '.uno:InsertCaptionDialog', '.uno:TableSort', '.uno:TableDialog',
+   }
    dock = [item['uno'] for item in data[region]
            if item['visible'] and item['registryId']
-           and (item['order'] < first_optional_group or item['uno'] in ready_dialogs)]
+           and (item['order'] < first_optional_group or item['uno'] in ready_controls)]
    data['tableDockCommands'] = dock
    for row in inventory:
     if (row['region'] == region and row['order'] >= first_optional_group

@@ -108,6 +108,11 @@ var table = {
   ".uno:SelectTable": "selecttable",
   ".uno:SplitCell": "splitcell",
   ".uno:SplitTable": "splittable",
+  ".uno:CellVertTop": "cellverttop",
+  ".uno:CellVertCenter": "cellvertcenter",
+  ".uno:CellVertBottom": "cellvertbottom",
+  ".uno:InsertCaptionDialog": "insertcaptiondialog",
+  ".uno:TableSort": "tablesort",
   ".uno:TableDialog": "tabledialog"
 };
 var shell = {

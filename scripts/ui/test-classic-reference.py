@@ -52,6 +52,7 @@ class ClassicReferenceTests(unittest.TestCase):
         self.assertEqual(rows[".uno:ChangePicture"]["label"], "Replace...")
         self.assertEqual(rows[".uno:ChangePicture"]["registryId"], "writer.replaceImage")
         self.assertEqual(rows[".uno:InsertCaptionDialog"]["label"], "Insert Caption...")
+        self.assertEqual(rows[".uno:InsertCaptionDialog"]["registryId"], "writer.insertTableCaption")
         self.assertEqual(rows[".uno:GraphicDialog"]["label"], "Properties...")
         self.assertEqual(rows[".uno:GraphicDialog"]["registryId"], "")
         self.assertLess(rows[".uno:ChangePicture"]["order"],
@@ -75,8 +76,17 @@ class ClassicReferenceTests(unittest.TestCase):
                             for item in entries[:end] if item["visible"] and item["uno"]))
         visible_commands = [item["uno"] for item in entries[:end]
                             if item["visible"] and item["uno"]]
-        self.assertEqual(data["tableDockCommands"],
-                         visible_commands + [".uno:SplitCell", ".uno:SplitTable", ".uno:TableDialog"])
+        self.assertEqual(data["tableDockCommands"], visible_commands + [
+            ".uno:SplitCell", ".uno:SplitTable",
+            ".uno:CellVertTop", ".uno:CellVertCenter", ".uno:CellVertBottom",
+            ".uno:InsertCaptionDialog", ".uno:TableSort", ".uno:TableDialog",
+        ])
+        by_uno = {item["uno"]: item for item in entries if item["uno"]}
+        self.assertEqual(by_uno[".uno:CellVertTop"]["registryId"], "writer.tableCellVertTop")
+        self.assertEqual(by_uno[".uno:CellVertCenter"]["registryId"], "writer.tableCellVertCenter")
+        self.assertEqual(by_uno[".uno:CellVertBottom"]["registryId"], "writer.tableCellVertBottom")
+        self.assertEqual(by_uno[".uno:InsertCaptionDialog"]["registryId"], "writer.insertTableCaption")
+        self.assertEqual(by_uno[".uno:TableSort"]["registryId"], "writer.tableSort")
 
     def test_frame_toolbar_source_and_primary_controls(self):
         data = generated_data()
@@ -172,12 +182,17 @@ class ClassicReferenceTests(unittest.TestCase):
         table = [row for row in rows if row['region'] == 'table']
         self.assertEqual(len(table), 48)
         first_unsupported = next(i for i, row in enumerate(table) if row['uno'] == '.uno:MergeCells')
+        connected_optional = [
+            '.uno:SplitCell', '.uno:SplitTable',
+            '.uno:CellVertTop', '.uno:CellVertCenter', '.uno:CellVertBottom',
+            '.uno:InsertCaptionDialog', '.uno:TableSort', '.uno:TableDialog',
+        ]
         self.assertEqual([row['uno'] for row in table[first_unsupported:]
                           if row['implementation'] == 'connected'],
-                         ['.uno:SplitCell', '.uno:SplitTable', '.uno:TableDialog'])
+                         connected_optional)
         self.assertTrue(all(row['implementation'] == 'not-implemented'
                             for row in table[first_unsupported:] if row['uno']
-                            and row['uno'] not in {'.uno:SplitCell', '.uno:SplitTable', '.uno:TableDialog'}))
+                            and row['uno'] not in set(connected_optional)))
         self.assertEqual(len(context), 79)
         self.assertEqual(
             {row["source"] for row in context},

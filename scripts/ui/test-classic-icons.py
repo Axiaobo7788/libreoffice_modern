@@ -55,7 +55,7 @@ class IconTests(unittest.TestCase):
                 ('format', 'formatting', 25, 25, 'classic-format-icon-sources.json'),
                 ('changes', 'changes', 16, 16, 'classic-changes-icon-sources.json'),
                 ('frame', 'frame', 12, 12, 'classic-frame-icon-sources.json'),
-                ('table', 'table', 12, 12, 'classic-table-icon-sources.json')):
+                ('table', 'table', 17, 17, 'classic-table-icon-sources.json')):
             manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
             self.assertEqual(manifest['tag'], icons.TAG)
             self.assertIn(manifest['runtimeBuild'], icons.VALIDATED_BUILDS)

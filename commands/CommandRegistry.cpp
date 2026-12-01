@@ -166,6 +166,9 @@ CommandRegistry::CommandRegistry(DocumentSession *session, QObject *parent)
       {"writer.sortSelection", QT_TRANSLATE_NOOP("CommandLabels", "Sort..."), "sort", ".uno:SortDialog", "", "Tools"},
       {"writer.wordCount", QT_TRANSLATE_NOOP("CommandLabels", "Word Count..."), "", ".uno:WordCountDialog", "", "Tools"},
       {"writer.updateFields", QT_TRANSLATE_NOOP("CommandLabels", "Fields"), "", ".uno:UpdateFields", "F9", "Tools"},
+      {"writer.tableCellVertTop", QT_TRANSLATE_NOOP("CommandLabels", "Align Top"), "table", ".uno:CellVertTop", "", "Table"},
+      {"writer.tableCellVertCenter", QT_TRANSLATE_NOOP("CommandLabels", "Center Vertically"), "table", ".uno:CellVertCenter", "", "Table"},
+      {"writer.tableCellVertBottom", QT_TRANSLATE_NOOP("CommandLabels", "Align Bottom"), "table", ".uno:CellVertBottom", "", "Table"},
       {"writer.tableProperties", QT_TRANSLATE_NOOP("CommandLabels", "Table Properties..."), "table", ".uno:TableDialog", "", "Table"},
       {"writer.insertImage", QT_TRANSLATE_NOOP("CommandLabels", "Insert Image..."), "image", ".uno:InsertGraphic", "", "Insert"},
       {"writer.replaceImage", QT_TRANSLATE_NOOP("CommandLabels", "Replace Image"), "image", ".uno:ChangePicture", "", "Image"},
@@ -646,6 +649,20 @@ void CommandRegistry::refreshValueAvailability() {
       emit action->stateChanged();
     }
   }
+  for (const auto &id : {"writer.tableCellVertTop",
+                         "writer.tableCellVertCenter",
+                         "writer.tableCellVertBottom"}) {
+    if (auto *action = get(id)) {
+      const bool enabled = m_session->tableCellVerticalAlignmentAvailable();
+      if (action->enabled != enabled || action->stateObserved ||
+          action->checked || !action->value.isEmpty()) {
+        action->enabled = enabled;
+        action->stateObserved = action->checked = false;
+        action->value.clear();
+        emit action->stateChanged();
+      }
+    }
+  }
   if (auto *action = get("writer.tableToText")) {
     const bool enabled = m_session->tableToTextAvailable();
     if (action->enabled != enabled || action->stateObserved ||
@@ -1008,6 +1025,7 @@ void CommandRegistry::refreshValueAvailability() {
         c->id == "writer.tableSplitCell" ||
         c->id == "writer.tableSplitTable" ||
         c->id == "writer.tableProperties" ||
+        c->id.startsWith("writer.tableCellVert") ||
         c->id == "writer.textToTable" ||
         c->id == "writer.tableToText" ||
         c->id == "writer.tableSort" ||
@@ -1278,6 +1296,18 @@ void CommandRegistry::execute(Command *c) {
     emit splitTableRequested();
   else if (id == "writer.tableProperties")
     emit tablePropertiesRequested();
+  else if (id == "writer.tableCellVertTop")
+    m_session->setTableCellVerticalAlignment(
+        QStringLiteral("top"), m_session->documentEpoch(),
+        m_session->tableContextGeneration());
+  else if (id == "writer.tableCellVertCenter")
+    m_session->setTableCellVerticalAlignment(
+        QStringLiteral("center"), m_session->documentEpoch(),
+        m_session->tableContextGeneration());
+  else if (id == "writer.tableCellVertBottom")
+    m_session->setTableCellVerticalAlignment(
+        QStringLiteral("bottom"), m_session->documentEpoch(),
+        m_session->tableContextGeneration());
   else if (id == "writer.textToTable")
     emit convertTextToTableRequested();
   else if (id == "writer.tableToText")
@@ -1351,7 +1381,7 @@ void CommandRegistry::state(const QString &uno, const QString &value) {
     m_nativeParagraphNames.insert(value);
   for (auto *c : m_commands)
     if (c->uno == uno) {
-      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertIndexEntry" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric") { refreshValueAvailability(); continue; }
+      if (c->id == "edit.gotoPage" || c->id == "edit.pasteUnformatted" || c->id == "edit.pasteSpecial" || c->id == "writer.insertTable" || c->id == "writer.insertImage" || c->id == "writer.replaceImage" || c->id == "writer.insertDocument" || c->id == "writer.insertBookmark" || c->id == "writer.insertSection" || c->id == "writer.editSections" || c->id == "writer.insertHyperlink" || c->id == "writer.insertReference" || c->id == "writer.insertSpecialCharacter" || c->id == "writer.insertTableOfContents" || c->id == "writer.insertIndexEntry" || c->id == "writer.insertTableCaption" || c->id == "writer.updateTableOfContents" || c->id == "writer.updateFields" || c->id == "writer.editTableOfContents" || c->id == "writer.removeTableOfContents" || c->id == "writer.insertFormulaObject" || c->id == "writer.insertComment" || c->id == "writer.deleteComment" || c->id.startsWith("writer.tableCellVert") || c->id == "writer.textToTable" || c->id == "writer.tableToText" || c->id == "writer.sortSelection" || c->id == "writer.tableSort" || c->id == "writer.wordCount" || c->id == "writer.spellingGrammar" || c->id == "writer.thesaurus" || c->id == "file.documentProperties" || c->id.contains("TrackedChange") || c->id == "writer.showTrackedChanges" || c->id == "view.formattingMarks" || c->id == "writer.spellOnline" || c->id == "writer.onlineAutoFormat" || c->id == "writer.formatPaintbrush" || c->id.startsWith("writer.changeCase") || c->id == "file.saveAs" || c->id == "file.saveCopy" || c->id.startsWith("file.exportPdf") || c->id == "file.exportEpub" || c->id == "file.exportGeneric") { refreshValueAvailability(); continue; }
       if (c->id == "file.save") { c->value=value; refreshValueAvailability(); continue; }
       if (c->id == "edit.undo" || c->id == "edit.redo") {
         c->stateObserved = value == "enabled" || value == "disabled";

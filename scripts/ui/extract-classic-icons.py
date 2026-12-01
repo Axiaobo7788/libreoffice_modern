@@ -122,7 +122,7 @@ def main():
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
     regions = {}
     for region, expected in (("standard", 33), ("format", 25),
-                             ("changes", 16), ("frame", 12), ("table", 12)):
+                             ("changes", 16), ("frame", 12), ("table", 17)):
         entries = [e for e in data[region]
                    if (e["visible"] or e["uno"] in DEFAULT_HIDDEN_ICONS[region])
                    and not e.get("separator") and e["uno"] not in FIELDS]

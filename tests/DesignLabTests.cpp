@@ -10277,7 +10277,7 @@ private slots:
       for (int i = 0; i < 5 && !first->hasActiveFocus(); ++i)
         QTest::keyClick(window, Qt::Key_F6);
       QTRY_VERIFY(first->hasActiveFocus());
-      for (int i = 0; i < 11 && !entry->hasActiveFocus(); ++i)
+      for (int i = 0; i < 20 && !entry->hasActiveFocus(); ++i)
         QTest::keyClick(window, Qt::Key_Right);
       QTRY_VERIFY(entry->hasActiveFocus());
     } else {

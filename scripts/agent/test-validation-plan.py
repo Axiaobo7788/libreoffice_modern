@@ -211,7 +211,8 @@ class PlannerTests(unittest.TestCase):
             'table-select', 'table-split', 'table-split-table', 'table-borders',
             'table-cell-background', 'table-cell-vertical-alignment', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
-            'table-text-to-table', 'render-hardening', 'logic-hardening',
+            'table-text-to-table', 'table-toolbar-ui', 'table-toolbar-gui-only',
+            'render-hardening', 'logic-hardening',
             'writer-formatting', 'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
@@ -245,6 +246,8 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-convert'], 'table-tests')
         self.assertEqual(registered['table-text-to-table-preflight'], 'table-tests')
         self.assertEqual(registered['table-text-to-table'], 'table-tests')
+        self.assertEqual(registered['table-toolbar-ui'], 'table-toolbar-tests')
+        self.assertEqual(registered['table-toolbar-gui-only'], 'table-toolbar-tests')
         self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectCellRowColumnWorkflow', targets['table-tests']['functions'])
         self.assertIn('selectTableWorkflow', targets['table-tests']['functions'])
@@ -260,6 +263,11 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('textToTableContractPreflight', targets['table-tests']['functions'])
         self.assertIn('textToTableWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableStructureWorkflow', targets['table-tests']['functions'])
+        self.assertIn('classicTableToolbarLayoutIconsAndLabels', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableToolbarCellVerticalAlignmentWorkflow', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableToolbarCaptionAndSortWorkflow', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableToolbarOverflowAndEpochFence', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableToolbarPrivateWaylandWorkflow', targets['table-toolbar-tests']['functions'])
         self.assertEqual(registered['foundation-input'], 'input-tests')
         self.assertEqual(registered['recent-documents'],
                          'recent-documents-tests')

@@ -98,6 +98,12 @@ if(BUILD_TESTING)
    LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml"
    LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests"
    LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
+ qt_add_executable(table-toolbar-tests tests/TableToolbarTests.cpp)
+ target_link_libraries(table-toolbar-tests PRIVATE lm_backend Qt6::Test Qt6::QuickControls2)
+ target_compile_definitions(table-toolbar-tests PRIVATE
+   LM_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml"
+   LM_TEST_SCRIPTS="${CMAKE_CURRENT_SOURCE_DIR}/tests"
+   LM_PYTHON_EXECUTABLE="${Python3_EXECUTABLE}")
  set(LM_TEST_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.local/ctest")
  option(LM_ENABLE_HUMAN_AUTHORIZED_GUI_TESTS
    "Permit Human-authorized GUI test launchers on an active desktop (requires LM_GUI_TEST_HUMAN_AUTHORIZED=1 plus LM_GUI_TEST_HUMAN_AUTH_SCOPE=private-gui-autonomy or single-run)"
@@ -259,6 +265,21 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  add_test(NAME design-safety COMMAND ${LM_OFFSCREEN_LAUNCHER}
    --timeout 90 -- $<TARGET_FILE:design-safety-tests> -o "${LM_TEST_ROOT}/design-safety.txt,txt")
  set_tests_properties(design-safety PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+ add_test(NAME table-toolbar-ui COMMAND ${LM_OFFSCREEN_LAUNCHER}
+   --timeout 240 -- $<TARGET_FILE:table-toolbar-tests>
+   classicTableToolbarLayoutIconsAndLabels
+   classicTableToolbarCellVerticalAlignmentWorkflow
+   classicTableToolbarCaptionAndSortWorkflow
+   classicTableToolbarOverflowAndEpochFence
+   -o "${LM_TEST_ROOT}/table-toolbar-ui.txt,txt")
+ set_tests_properties(table-toolbar-ui PROPERTIES TIMEOUT 270 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/table-toolbar-ui")
+ add_test(NAME table-toolbar-gui-only COMMAND ${LM_GUI_ONLY_LAUNCHER}
+   --timeout 180 -- $<TARGET_FILE:table-toolbar-tests>
+   classicTableToolbarPrivateWaylandWorkflow
+   -o "${LM_TEST_ROOT}/table-toolbar-gui-only.txt,txt")
+ set_tests_properties(table-toolbar-gui-only PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents
+   ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt;LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/table-toolbar-gui-only")
  add_test(NAME foundation-input COMMAND ${LM_OFFSCREEN_LAUNCHER}
    --timeout 90 -- $<TARGET_FILE:input-tests> -o "${LM_TEST_ROOT}/input.txt,txt")
  set_tests_properties(foundation-input PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED documents
@@ -295,7 +316,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
  set(LM_GUI_ONLY_TESTS design-lab-fullscreen architecture-runtime foundation-safety image-wrap
      table-structure table-delete table-select table-split table-split-table table-borders table-cell-background
      table-cell-vertical-alignment table-layout table-convert table-text-to-table-preflight table-text-to-table
-     foundation-accessibility compiled-app-smoke compiled-default-writer-smoke)
+     table-toolbar-gui-only foundation-accessibility compiled-app-smoke compiled-default-writer-smoke)
  set_tests_properties(${LM_GUI_ONLY_TESTS} PROPERTIES
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
      LABELS "MUST_SERIAL;gui-private-no-ime")
@@ -303,7 +324,7 @@ set_tests_properties(writer-formatting PROPERTIES TIMEOUT 2400 FIXTURES_REQUIRED
      PROCESSORS 4 RESOURCE_LOCK lm_wayland_session
      LABELS "MUST_SERIAL;ime-native-isolated")
  set(LM_OFFSCREEN_GUI_TESTS design-lab spelling-safety render-hardening
-     logic-hardening writer-formatting design-safety foundation-input
+     logic-hardening writer-formatting design-safety table-toolbar-ui foundation-input
      writer-link-domain compiled-design-lab-smoke offscreen-isolation-safety)
  if(LM_TEST_DICTIONARY_EXTENSION)
    list(APPEND LM_OFFSCREEN_GUI_TESTS spelling-native spelling-ui-native)
@@ -314,7 +335,7 @@ endif()
 
 set(LM_TRANSLATION_TARGETS libreoffice-modern)
 if(BUILD_TESTING)
- list(APPEND LM_TRANSLATION_TARGETS design-lab-tests design-safety-tests validation-tests)
+ list(APPEND LM_TRANSLATION_TARGETS design-lab-tests design-safety-tests table-toolbar-tests validation-tests)
 endif()
 qt_add_translations(
  TARGETS ${LM_TRANSLATION_TARGETS}
@@ -342,6 +363,7 @@ if(BUILD_TESTING)
  add_dependencies(input-tests lm-lok-worker)
  add_dependencies(accessibility-tests lm-lok-worker)
  add_dependencies(design-safety-tests lm-lok-worker)
+ add_dependencies(table-toolbar-tests lm-lok-worker)
  find_package(Fcitx5Qt6DBusAddons QUIET)
  if(TARGET Fcitx5Qt6::DBusAddons)
   target_link_libraries(validation-tests PRIVATE Fcitx5Qt6::DBusAddons)

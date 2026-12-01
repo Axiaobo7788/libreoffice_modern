@@ -895,9 +895,9 @@ format,,36,toolbaritem,.uno:CenterPara,Center,True,writer.alignCenter,connected,
 format,,37,toolbaritem,.uno:RightPara,Right,True,writer.alignRight,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:RightPara""}"
 format,,38,toolbaritem,.uno:JustifyPara,Justified,True,writer.alignJustify,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:JustifyPara""}"
 format,,39,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
-format,,40,toolbaritem,.uno:CellVertTop,Top,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertTop"", ""visible"": ""false""}"
-format,,41,toolbaritem,.uno:CellVertCenter,Center,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertCenter"", ""visible"": ""false""}"
-format,,42,toolbaritem,.uno:CellVertBottom,Bottom,False,,not-implemented,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertBottom"", ""visible"": ""false""}"
+format,,40,toolbaritem,.uno:CellVertTop,Top,False,writer.tableCellVertTop,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertTop"", ""visible"": ""false""}"
+format,,41,toolbaritem,.uno:CellVertCenter,Center,False,writer.tableCellVertCenter,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertCenter"", ""visible"": ""false""}"
+format,,42,toolbaritem,.uno:CellVertBottom,Bottom,False,writer.tableCellVertBottom,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:CellVertBottom"", ""visible"": ""false""}"
 format,,43,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/textobjectbar.xml,{}
 format,,44,toolbaritem,.uno:DefaultBullet,Unordered List,True,writer.bullets,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DefaultBullet""}"
 format,,45,toolbaritem,.uno:DefaultNumbering,Ordered List,True,writer.numbering,connected,sw/uiconfig/swriter/toolbar/textobjectbar.xml,"{""href"": "".uno:DefaultNumbering""}"
@@ -976,9 +976,9 @@ table,,16,toolbaritem,.uno:SplitTable,Split Table...,True,writer.tableSplitTable
 table,,17,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,18,toolbaritem,.uno:OptimizeTable,Optimize Size,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:OptimizeTable""}"
 table,,19,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
-table,,20,toolbaritem,.uno:CellVertTop,Top,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertTop""}"
-table,,21,toolbaritem,.uno:CellVertCenter,Center,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertCenter""}"
-table,,22,toolbaritem,.uno:CellVertBottom,Bottom,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertBottom""}"
+table,,20,toolbaritem,.uno:CellVertTop,Top,True,writer.tableCellVertTop,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertTop""}"
+table,,21,toolbaritem,.uno:CellVertCenter,Center,True,writer.tableCellVertCenter,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertCenter""}"
+table,,22,toolbaritem,.uno:CellVertBottom,Bottom,True,writer.tableCellVertBottom,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:CellVertBottom""}"
 table,,23,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,24,toolbaritem,.uno:TableCellBackgroundColor,Table Cell Background Color,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableCellBackgroundColor""}"
 table,,25,toolbaritem,.uno:AutoFormat,Table Styles,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:AutoFormat""}"
@@ -994,8 +994,8 @@ table,,34,toolbaritem,.uno:NumberFormatDecimal,Number Format: Decimal,True,,not-
 table,,35,toolbaritem,.uno:NumberFormatDate,Number Format: Date,False,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:NumberFormatDate"", ""visible"": ""false""}"
 table,,36,toolbaritem,.uno:TableNumberFormatDialog,Number Format...,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableNumberFormatDialog""}"
 table,,37,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
-table,,38,toolbaritem,.uno:InsertCaptionDialog,Caption...,True,writer.insertTableCaption,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertCaptionDialog""}"
-table,,39,toolbaritem,.uno:TableSort,Sort...,True,writer.tableSort,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableSort""}"
+table,,38,toolbaritem,.uno:InsertCaptionDialog,Caption...,True,writer.insertTableCaption,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:InsertCaptionDialog""}"
+table,,39,toolbaritem,.uno:TableSort,Sort...,True,writer.tableSort,connected,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:TableSort""}"
 table,,40,toolbarseparator,,,True,,structural-reference,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,{}
 table,,41,toolbaritem,.uno:Protect,Protect Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:Protect""}"
 table,,42,toolbaritem,.uno:UnsetCellsReadOnly,Unprotect Cells,True,,not-implemented,sw/uiconfig/swriter/toolbar/tableobjectbar.xml,"{""href"": "".uno:UnsetCellsReadOnly""}"

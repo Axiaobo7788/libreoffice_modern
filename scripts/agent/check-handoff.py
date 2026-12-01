@@ -1204,7 +1204,7 @@ def check_assets(root, errors):
                                ('classic-format-icon-sources.json', 54),
                                ('classic-changes-icon-sources.json', 32),
                                ('classic-frame-icon-sources.json', 24),
-                               ('classic-table-icon-sources.json', 24),
+                               ('classic-table-icon-sources.json', 34),
                                ('classic-shell-icon-sources.json', 2)):
         icons = json.loads((root / 'docs/ui' / filename).read_text())['icons']
         counts[filename] = len(icons)

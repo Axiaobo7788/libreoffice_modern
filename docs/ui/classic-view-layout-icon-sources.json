@@ -1,6 +1,6 @@
 {
   "tag": "libreoffice-25.8.3.2",
-  "runtimeBuild": "f48bd21eb74b0791477f054da186b072e103d642",
+  "runtimeBuild": "8ca8d55c161d602844f5428fa4b58097424e324e",
   "region": "writer-statusbar-view-layout",
   "logicalIconSize": 16,
   "officialStructure": {
@@ -21,11 +21,11 @@
   "packs": {
     "light": {
       "file": "images_colibre.zip",
-      "sha256": "b17ac9a12f04b2c5c633b7c048068fcc2961f4dcbd2287957dff0c5884fb32af"
+      "sha256": "0167696453fc377c683859ab8183e0b250ed590fe45261db57c516d3a8377584"
     },
     "dark": {
       "file": "images_colibre_dark.zip",
-      "sha256": "cc22ef68456fd05a0b4dd5f189830440e8a6ba0d10239147851c814b5a0909de"
+      "sha256": "6a182796dba68709f1d4203b3058e8cbe149394e11aa142f6c38e965bc5115b5"
     }
   },
   "icons": [

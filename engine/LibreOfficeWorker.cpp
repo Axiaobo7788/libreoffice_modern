@@ -226,6 +226,103 @@ bool safePortableExportTarget(const QString &path,
       !sameLexicalPath && !aliasesEditableDocument &&
       target.suffix().compare(suffix, Qt::CaseInsensitive) == 0;
 }
+bool isWellFormedUnoCommand(const QString &uno, const QByteArray &args) {
+  if (uno.size() <= 5 || !uno.startsWith(QStringLiteral(".uno:")) ||
+      args.contains('\0'))
+    return false;
+  for (qsizetype i = 5; i < uno.size(); ++i) {
+    const ushort u = uno.at(i).unicode();
+    const bool ok = (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') ||
+                    (u >= '0' && u <= '9') || u == '_';
+    if (!ok)
+      return false;
+  }
+  if (!args.isEmpty()) {
+    QJsonParseError parseError{};
+    const auto parsed = QJsonDocument::fromJson(args, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !parsed.isObject())
+      return false;
+    const auto parseHex4 = [&args](qsizetype pos, quint16 &out) -> bool {
+      if (args.size() - pos < 4)
+        return false;
+      quint16 value = 0;
+      for (qsizetype k = 0; k < 4; ++k) {
+        const unsigned char c = static_cast<unsigned char>(args.at(pos + k));
+        quint16 digit = 0;
+        if (c >= '0' && c <= '9')
+          digit = static_cast<quint16>(c - '0');
+        else if (c >= 'A' && c <= 'F')
+          digit = static_cast<quint16>(10 + (c - 'A'));
+        else if (c >= 'a' && c <= 'f')
+          digit = static_cast<quint16>(10 + (c - 'a'));
+        else
+          return false;
+        value = static_cast<quint16>((value << 4) | digit);
+      }
+      out = value;
+      return true;
+    };
+    bool inString = false;
+    for (qsizetype i = 0; i < args.size();) {
+      const unsigned char ch = static_cast<unsigned char>(args.at(i));
+      if (!inString) {
+        if (ch == '"') {
+          inString = true;
+        } else if (ch == '.') {
+          const bool prevDigit =
+              i > 0 && args.at(i - 1) >= '0' && args.at(i - 1) <= '9';
+          const bool nextDigit =
+              i + 1 < args.size() && args.at(i + 1) >= '0' &&
+              args.at(i + 1) <= '9';
+          if (!prevDigit || !nextDigit)
+            return false;
+        }
+        ++i;
+        continue;
+      }
+      if (ch < 0x20)
+        return false;
+      if (ch == '"') {
+        inString = false;
+        ++i;
+        continue;
+      }
+      if (ch == '\\') {
+        if (i + 1 >= args.size())
+          return false;
+        const unsigned char esc = static_cast<unsigned char>(args.at(i + 1));
+        if (esc != 'u') {
+          if (esc != '"' && esc != '\\' && esc != '/' && esc != 'b' &&
+              esc != 'f' && esc != 'n' && esc != 'r' && esc != 't')
+            return false;
+          i += 2;
+          continue;
+        }
+        quint16 u1 = 0;
+        if (!parseHex4(i + 2, u1))
+          return false;
+        if (u1 >= 0xDC00 && u1 <= 0xDFFF)
+          return false;
+        if (u1 >= 0xD800 && u1 <= 0xDBFF) {
+          if (args.size() - i < 12 || args.at(i + 6) != '\\' ||
+              args.at(i + 7) != 'u')
+            return false;
+          quint16 u2 = 0;
+          if (!parseHex4(i + 8, u2) || u2 < 0xDC00 || u2 > 0xDFFF)
+            return false;
+          i += 12;
+          continue;
+        }
+        i += 6;
+        continue;
+      }
+      ++i;
+    }
+    if (inString)
+      return false;
+  }
+  return true;
+}
 bool isTextCaseCommand(const QString &uno) {
   return uno == ".uno:ChangeCaseToUpper" ||
       uno == ".uno:ChangeCaseToLower" ||
@@ -233,6 +330,75 @@ bool isTextCaseCommand(const QString &uno) {
       uno == ".uno:ChangeCaseToSentenceCase" ||
       uno == ".uno:ChangeCaseToTitleCase" ||
       uno == ".uno:ChangeCaseToToggleCase";
+}
+bool isTextCaseCommandCi(const QString &uno, const QString &lowered) {
+  return isTextCaseCommand(uno) ||
+      lowered == ".uno:changecasetoupper" ||
+      lowered == ".uno:changecasetolower" ||
+      lowered == ".uno:changecaserotatecase" ||
+      lowered == ".uno:changecasetosentencecase" ||
+      lowered == ".uno:changecasetotitlecase" ||
+      lowered == ".uno:changecasetotogglecase";
+}
+bool isListActionCommandCi(const QString &uno, const QString &lowered) {
+  return isListActionCommand(uno) || lowered == ".uno:removebullets" ||
+         lowered == ".uno:numberingstart" ||
+         lowered == ".uno:continuenumbering";
+}
+bool isListStructureCommandCi(const QString &uno, const QString &lowered) {
+  return isListStructureCommand(uno) || lowered == ".uno:incrementlevel" ||
+         lowered == ".uno:decrementlevel" ||
+         lowered == ".uno:incrementsublevels" ||
+         lowered == ".uno:decrementsublevels" ||
+         lowered == ".uno:insertneutralparagraph";
+}
+bool isTableSelectionCommandCi(const QString &uno, const QString &lowered) {
+  return isTableSelectionCommand(uno) || lowered == ".uno:entirecell" ||
+         lowered == ".uno:entirerow" || lowered == ".uno:entirecolumn" ||
+         lowered == ".uno:selecttable";
+}
+bool isSplitTableCellCommandCi(const QString &uno, const QString &lowered) {
+  return isSplitTableCellCommand(uno) || lowered == ".uno:splitcell";
+}
+bool isSplitTableCommandCi(const QString &uno, const QString &lowered) {
+  return isSplitTableCommand(uno) || lowered == ".uno:splittable";
+}
+bool isTableCellVerticalAlignmentCommandCi(const QString &uno,
+                                           const QString &lowered) {
+  return isTableCellVerticalAlignmentCommand(uno) ||
+         lowered == ".uno:cellverttop" || lowered == ".uno:cellvertcenter" ||
+         lowered == ".uno:cellvertbottom";
+}
+bool isImageWrapCommandCi(const QString &uno, const QString &lowered) {
+  return isImageWrapCommand(uno) || lowered == ".uno:wrapoff" ||
+         lowered == ".uno:wrapon" || lowered == ".uno:wrapideal" ||
+         lowered == ".uno:wrapleft" || lowered == ".uno:wrapright" ||
+         lowered == ".uno:wrapthrough";
+}
+bool isImageAnchorCommandCi(const QString &uno, const QString &lowered) {
+  return isImageAnchorCommand(uno) || lowered == ".uno:setanchortopara" ||
+         lowered == ".uno:setanchoratchar" ||
+         lowered == ".uno:setanchortochar";
+}
+bool isImageArrangeCommandCi(const QString &uno, const QString &lowered) {
+  return isImageArrangeCommand(uno) || lowered == ".uno:bringtofront" ||
+         lowered == ".uno:objectforwardone" ||
+         lowered == ".uno:objectbackone" || lowered == ".uno:sendtoback";
+}
+bool isImageAlignCommandCi(const QString &uno, const QString &lowered) {
+  return isImageAlignCommand(uno) || lowered == ".uno:objectalignleft" ||
+         lowered == ".uno:aligncenter" || lowered == ".uno:objectalignright" ||
+         lowered == ".uno:alignup" || lowered == ".uno:alignmiddle" ||
+         lowered == ".uno:aligndown";
+}
+bool isTableStructureCommandCi(const QString &uno, const QString &lowered) {
+  return isTableStructureCommand(uno) ||
+         lowered == ".uno:insertrowsbefore" ||
+         lowered == ".uno:insertrowsafter" ||
+         lowered == ".uno:insertcolumnsbefore" ||
+         lowered == ".uno:insertcolumnsafter" ||
+         lowered == ".uno:deleterows" || lowered == ".uno:deletecolumns" ||
+         lowered == ".uno:deletetable";
 }
 } // namespace
 
@@ -5182,6 +5348,10 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                                 bool validatedFieldsUpdate, int anchor,
                                 quint64 contextGeneration,
                                 bool validatedPlainTextContentControl) {
+  if (!isWellFormedUnoCommand(uno, args)) {
+    emit editUnchanged(m_epoch, intent, "Malformed UNO command rejected");
+    return;
+  }
   if (m_bookmarkState->navigationTicket) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
@@ -5194,17 +5364,18 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                          "List structure action is still pending");
     return;
   }
-  if (uno == ".uno:InsertDoc") {
+  const QString lowered = uno.toLower();
+  if (lowered == ".uno:insertdoc") {
     emit editUnchanged(m_epoch, intent,
                        "Text from File requires the typed API");
     return;
   }
-  if (uno == ".uno:OpenHyperlinkOnCursor" && !args.isEmpty()) {
+  if (lowered == ".uno:openhyperlinkoncursor" && !args.isEmpty()) {
     emit editUnchanged(m_epoch, intent,
                        "Open Hyperlink does not accept arguments");
     return;
   }
-  if ((uno == ".uno:Shadowed" || uno == ".uno:OutlineFont") &&
+  if ((lowered == ".uno:shadowed" || lowered == ".uno:outlinefont") &&
       (!args.isEmpty() || m_documentReadOnly ||
        (m_imageViewWritableKnown && !m_imageViewWritable))) {
     if (intent)
@@ -5215,59 +5386,59 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
               : "Character shadow and outline toggles require a writable document");
     return;
   }
-  if (uno == ".uno:SaveACopy") {
+  if (lowered == ".uno:saveacopy") {
     emit editUnchanged(m_epoch, intent,
                        "Save a Copy requires the typed Save a Copy API");
     return;
   }
-  if (uno == ".uno:Reload") {
+  if (lowered == ".uno:reload") {
     emit editUnchanged(m_epoch, intent,
                        "Reload requires a typed document replacement API");
     return;
   }
-  if (uno == ".uno:FormatColumns") {
+  if (lowered == ".uno:formatcolumns") {
     emit editUnchanged(m_epoch, intent,
                        "Page columns require the typed API");
     return;
   }
-  if (uno == ".uno:Repeat") {
+  if (lowered == ".uno:repeat") {
     emit editUnchanged(m_epoch, intent,
                        "Repeat requires an observable native repeat target");
     return;
   }
-  if (uno == ".uno:FormatPaintbrush") {
+  if (lowered == ".uno:formatpaintbrush") {
     emit editUnchanged(m_epoch, intent,
                        "Clone Formatting requires the typed state API");
     return;
   }
-  if (uno == ".uno:SpellOnline") {
+  if (lowered == ".uno:spellonline") {
     emit editUnchanged(m_epoch, intent,
                        "Automatic spellcheck requires the typed state API");
     return;
   }
-  if (uno == ".uno:OnlineAutoFormat") {
+  if (lowered == ".uno:onlineautoformat") {
     emit editUnchanged(
         m_epoch, intent,
         "Automatic formatting while typing requires the typed state API");
     return;
   }
-  if (uno == ".uno:ThesaurusDialog" ||
-      uno == ".uno:ThesaurusFromContext") {
+  if (lowered == ".uno:thesaurusdialog" ||
+      lowered == ".uno:thesaurusfromcontext") {
     emit editUnchanged(m_epoch, intent,
                        "Thesaurus requires the typed dialog API");
     return;
   }
-  if (isTextCaseCommand(uno)) {
+  if (isTextCaseCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent,
                        "Text-case conversion requires the typed API");
     return;
   }
-  if (isListActionCommand(uno)) {
+  if (isListActionCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent,
                        "List management requires the typed API");
     return;
   }
-  if (isListStructureCommand(uno)) {
+  if (isListStructureCommandCi(uno, lowered)) {
     if (intent)
       emit editUnchanged(m_epoch, intent,
                          "Rejected raw list-structure command");
@@ -5275,41 +5446,42 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                              "Use the validated list-structure API");
     return;
   }
-  if (uno == ".uno:StyleUpdateByExample") {
+  if (lowered == ".uno:styleupdatebyexample") {
     emit editUnchanged(m_epoch, intent,
                        "Paragraph-style update requires the typed API");
     return;
   }
-  if (uno == ".uno:LanguageStatus") {
+  if (lowered == ".uno:languagestatus") {
     emit editUnchanged(m_epoch, intent,
                        "Language selection requires the typed API");
     return;
   }
-  if (uno == ".uno:InsertSymbol" || uno == ".uno:CharmapControl") {
+  if (lowered == ".uno:insertsymbol" || lowered == ".uno:charmapcontrol") {
     emit editUnchanged(m_epoch, intent,
                        "Special-character insertion requires the typed API");
     return;
   }
-  if (uno == ".uno:InsertMultiIndex") {
+  if (lowered == ".uno:insertmultiindex") {
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents insertion requires the typed dialog adapter");
     return;
   }
-  if (uno == ".uno:InsertIndexesEntry") {
+  if (lowered == ".uno:insertindexesentry") {
     emit editUnchanged(
         m_epoch, intent,
         "Index Entry insertion requires the typed selected-text API");
     return;
   }
-  if (uno == ".uno:UpdateCurIndex") {
+  if (lowered == ".uno:updatecurindex") {
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents update requires the typed current-index API");
     return;
   }
-  if (uno == ".uno:UpdateFields") {
-    if (!validatedFieldsUpdate || !args.isEmpty()) {
+  if (lowered == ".uno:updatefields") {
+    if (!validatedFieldsUpdate || uno != ".uno:UpdateFields" ||
+        !args.isEmpty()) {
       emit editUnchanged(m_epoch, intent,
                          "Field update requires the typed API");
       return;
@@ -5317,122 +5489,123 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     updateFields(m_epoch, intent);
     return;
   }
-  if (uno == ".uno:UpdateSelectedField") {
+  if (lowered == ".uno:updateselectedfield") {
     emit editUnchanged(
         m_epoch, intent,
         "Update Selected Field requires a verified current-field identity and Undo/Redo contract");
     return;
   }
-  if (uno == ".uno:UpdateAll" || uno == ".uno:UpdateAllLinks") {
+  if (lowered == ".uno:updateall" || lowered == ".uno:updatealllinks") {
     emit editUnchanged(
         m_epoch, intent,
         "Update All and external-link refresh require verified typed APIs");
     return;
   }
-  if (uno == ".uno:RemoveTableOf") {
+  if (lowered == ".uno:removetableof") {
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents removal requires the typed current-index API");
     return;
   }
-  if (uno == ".uno:EditCurIndex") {
+  if (lowered == ".uno:editcurindex") {
     emit editUnchanged(
         m_epoch, intent,
         "Table-of-contents edit requires the typed current-index API");
     return;
   }
-  if (uno == ".uno:GotoPage") {
+  if (lowered == ".uno:gotopage") {
     emit editUnchanged(m_epoch, intent, "Page navigation requires the typed physical page API"); return;
   }
-  if (uno == ".uno:ExecuteSearch") {
+  if (lowered == ".uno:executesearch") {
     emit editUnchanged(m_epoch, intent, "Raw search/replace arguments require a separately verified API"); return;
   }
-  if (uno == ".uno:InsertBookmark") {
+  if (lowered == ".uno:insertbookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark insertion requires the typed bookmark API");
     return;
   }
-  if (uno == ".uno:GotoMark") {
+  if (lowered == ".uno:gotomark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark navigation requires the typed bookmark API");
     return;
   }
-  if (uno == ".uno:DeleteBookmark") {
+  if (lowered == ".uno:deletebookmark") {
     emit editUnchanged(m_epoch, intent,
                        "Bookmark deletion requires the typed bookmark API");
     return;
   }
-  if (uno == ".uno:ReinstateTrackedChange" ||
-      uno == ".uno:ReinstateTrackedChangeToNext" ||
-      uno == ".uno:ReinstateAllTrackedChanges" ||
-      uno == ".uno:AcceptTrackedChange" ||
-      uno == ".uno:RejectTrackedChange" ||
-      uno == ".uno:AcceptTrackedChangeToNext" ||
-      uno == ".uno:RejectTrackedChangeToNext" ||
-      uno == ".uno:AcceptAllTrackedChanges" ||
-      uno == ".uno:RejectAllTrackedChanges" ||
-      uno == ".uno:PreviousTrackedChange" ||
-      uno == ".uno:NextTrackedChange") {
+  if (lowered == ".uno:reinstatetrackedchange" ||
+      lowered == ".uno:reinstatetrackedchangetonext" ||
+      lowered == ".uno:reinstatealltrackedchanges" ||
+      lowered == ".uno:accepttrackedchange" ||
+      lowered == ".uno:rejecttrackedchange" ||
+      lowered == ".uno:accepttrackedchangetonext" ||
+      lowered == ".uno:rejecttrackedchangetonext" ||
+      lowered == ".uno:acceptalltrackedchanges" ||
+      lowered == ".uno:rejectalltrackedchanges" ||
+      lowered == ".uno:previoustrackedchange" ||
+      lowered == ".uno:nexttrackedchange") {
     if (intent)
       emit editUnchanged(
           m_epoch, intent,
           "Tracked-change actions require the typed tracked-change API");
     return;
   }
-  if (uno == ".uno:ConvertTableToText") {
+  if (lowered == ".uno:converttabletotext") {
     emit editUnchanged(
         m_epoch, intent,
         "Table to Text requires the typed cell-context API");
     return;
   }
-  if (uno == ".uno:ConvertTextToTable") {
+  if (lowered == ".uno:converttexttotable") {
     emit editUnchanged(
         m_epoch, intent,
         "Text to Table requires the typed native-selection API");
     return;
   }
-  if (uno == ".uno:ConvertTableText") {
+  if (lowered == ".uno:converttabletext") {
     emit editUnchanged(
         m_epoch, intent,
         "Table conversion requires the typed native-context APIs");
     return;
   }
-  if (uno == ".uno:InsertSection") {
+  if (lowered == ".uno:insertsection") {
     emit editUnchanged(m_epoch, intent,
                        "Section insertion requires the typed section API");
     return;
   }
-  if (uno == ".uno:EditRegion" || uno == ".uno:EditCurrentRegion") {
+  if (lowered == ".uno:editregion" || lowered == ".uno:editcurrentregion") {
     emit editUnchanged(m_epoch, intent,
                        "Section management requires the typed section API");
     return;
   }
-  if (uno == ".uno:HyperlinkDialog" || uno == ".uno:SetHyperlink") {
+  if (lowered == ".uno:hyperlinkdialog" || lowered == ".uno:sethyperlink") {
     emit editUnchanged(m_epoch, intent,
                        "Hyperlink insertion requires the typed hyperlink API");
     return;
   }
-  if (uno == ".uno:InsertReferenceField" || uno == ".uno:InsertField") {
+  if (lowered == ".uno:insertreferencefield" || lowered == ".uno:insertfield") {
     emit editUnchanged(m_epoch, intent,
                        "Cross-reference insertion requires the typed reference API");
     return;
   }
-  if (uno == ".uno:InsertContentControl" ||
-      uno == ".uno:InsertPictureContentControl" ||
-      uno == ".uno:InsertCheckboxContentControl" ||
-      uno == ".uno:InsertComboBoxContentControl" ||
-      uno == ".uno:InsertDropdownContentControl" ||
-      uno == ".uno:InsertDateContentControl" ||
-      uno == ".uno:ContentControlProperties" ||
-      uno == ".uno:DeleteContentControl") {
+  if (lowered == ".uno:insertcontentcontrol" ||
+      lowered == ".uno:insertpicturecontentcontrol" ||
+      lowered == ".uno:insertcheckboxcontentcontrol" ||
+      lowered == ".uno:insertcomboboxcontentcontrol" ||
+      lowered == ".uno:insertdropdowncontentcontrol" ||
+      lowered == ".uno:insertdatecontentcontrol" ||
+      lowered == ".uno:contentcontrolproperties" ||
+      lowered == ".uno:deletecontentcontrol") {
     emit editUnchanged(
         m_epoch, intent,
         "Content Control command requires a verified typed API");
     return;
   }
-  if (uno == ".uno:InsertPlainTextContentControl") {
+  if (lowered == ".uno:insertplaintextcontentcontrol") {
     QString error;
-    if (!validatedPlainTextContentControl)
+    if (!validatedPlainTextContentControl ||
+        uno != ".uno:InsertPlainTextContentControl")
       error = "Plain Text Content Control requires its typed API";
     else if (!args.isEmpty())
       error = "Plain Text Content Control does not accept arguments";
@@ -5470,56 +5643,85 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     m_noteReceipt = false;
     invalidateTableTextContext();
   }
-  if (isTableSelectionCommand(uno)) {
+  if (isTableSelectionCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent,
                        "Table selection requires the typed cell-context API");
     return;
   }
-  if (isSplitTableCellCommand(uno)) {
+  if (isSplitTableCellCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent,
                        "Split Cells requires the typed cell-context API");
     return;
   }
-  if (isSplitTableCommand(uno)) {
+  if (isSplitTableCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent,
                        "Split Table requires the typed cell-context API");
     return;
   }
-  if (uno == ".uno:SetBorderStyle" || uno == ".uno:TableDialog") {
+  if (lowered == ".uno:setborderstyle" || lowered == ".uno:tabledialog") {
     emit editUnchanged(m_epoch, intent,
                        "Table Borders requires the typed cell-context API");
     return;
   }
-  if (uno == ".uno:TableCellBackgroundColor") {
+  if (lowered == ".uno:tablecellbackgroundcolor") {
     emit editUnchanged(
         m_epoch, intent,
         "Cell Background requires the typed cell-context API");
     return;
   }
-  if (uno == ".uno:InsertPagebreak") {
-    auto error = (!validatedPageBreak || !args.isEmpty() || !m_pageBreakEnabled || !m_imageViewWritable)
+  if (isTableCellVerticalAlignmentCommandCi(uno, lowered)) {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Cell vertical alignment requires the typed cell-context API");
+    return;
+  }
+  if (lowered == ".uno:insertcaptiondialog") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Caption insertion requires the typed dialog API");
+    return;
+  }
+  if (lowered == ".uno:sortdialog" || lowered == ".uno:tablesort") {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Sort requires the typed Sort API");
+    return;
+  }
+  if (lowered == ".uno:insertpagebreak") {
+    auto error = (!validatedPageBreak || uno != ".uno:InsertPagebreak" ||
+                  !args.isEmpty() || !m_pageBreakEnabled ||
+                  !m_imageViewWritable)
         ? QString("Page break requires its validated writable native text context")
         : insertionContextError(text, cursor, m_epoch);
     if (!error.isEmpty()) { emit editUnchanged(m_epoch, intent, error); return; }
     invalidateTableTextContext();
   }
-  if (uno == ".uno:InsertLinebreak" ||
-      uno == ".uno:InsertColumnBreak" ||
-      uno == ".uno:InsertNonBreakingSpace" ||
-      uno == ".uno:InsertHardHyphen" ||
-      uno == ".uno:InsertSoftHyphen" ||
-      uno == ".uno:InsertPageNumberField" ||
-      uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
-      uno == ".uno:InsertTitleField" ||
-      uno == ".uno:InsertFootnote" ||
-      uno == ".uno:InsertEndnote") {
+  if (lowered == ".uno:insertlinebreak" ||
+      lowered == ".uno:insertcolumnbreak" ||
+      lowered == ".uno:insertnonbreakingspace" ||
+      lowered == ".uno:inserthardhyphen" ||
+      lowered == ".uno:insertsofthyphen" ||
+      lowered == ".uno:insertpagenumberfield" ||
+      lowered == ".uno:insertpagecountfield" ||
+      lowered == ".uno:insertdatefield" ||
+      lowered == ".uno:inserttitlefield" ||
+      lowered == ".uno:insertfootnote" ||
+      lowered == ".uno:insertendnote") {
+    const bool canonicalAutomaticContent =
+        uno == ".uno:InsertLinebreak" || uno == ".uno:InsertColumnBreak" ||
+        uno == ".uno:InsertNonBreakingSpace" ||
+        uno == ".uno:InsertHardHyphen" || uno == ".uno:InsertSoftHyphen" ||
+        uno == ".uno:InsertPageNumberField" ||
+        uno == ".uno:InsertPageCountField" || uno == ".uno:InsertDateField" ||
+        uno == ".uno:InsertTitleField" || uno == ".uno:InsertFootnote" ||
+        uno == ".uno:InsertEndnote";
     const bool nativeAvailability = uno == ".uno:InsertLinebreak" ||
                                     uno == ".uno:InsertNonBreakingSpace" ||
                                     uno == ".uno:InsertHardHyphen" ||
                                     uno == ".uno:InsertSoftHyphen" ||
                                     m_noteCommandsEnabled.contains(uno);
     QString error;
-    if (!validatedAutomaticContent)
+    if (!validatedAutomaticContent || !canonicalAutomaticContent)
       error = "Automatic content insertion requires its typed API";
     else if (!args.isEmpty())
       error = "Automatic content insertion does not accept unverified arguments";
@@ -5546,12 +5748,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
         ? m_document->pClass->getSelectionType(m_document.get()) : -1;
     invalidateTableTextContext();
   }
-  if (isImageWrapCommand(uno)) {
+  if (isImageWrapCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent, "Image wrapping requires its validated object token");
     emit imageWrapRejected(m_epoch, intent, "Use the validated image wrap API");
     return;
   }
-  if (isImageAnchorCommand(uno)) {
+  if (isImageAnchorCommandCi(uno, lowered)) {
     if (intent) emit editUnchanged(m_epoch, intent,
                                    "Rejected raw image-anchor command");
     emit imageAnchorResult(m_epoch, intent, m_graphicGeneration,
@@ -5559,7 +5761,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                            "Use the validated image anchor API");
     return;
   }
-  if (isImageArrangeCommand(uno)) {
+  if (isImageArrangeCommandCi(uno, lowered)) {
     if (intent) emit editUnchanged(m_epoch, intent,
                                    "Rejected raw image-arrange command");
     emit imageArrangeResult(m_epoch, intent, m_graphicGeneration,
@@ -5567,7 +5769,7 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                             "Use the validated image arrange API");
     return;
   }
-  if (isImageAlignCommand(uno)) {
+  if (isImageAlignCommandCi(uno, lowered)) {
     if (intent) emit editUnchanged(m_epoch, intent,
                                    "Rejected raw image-align command");
     emit imageAlignResult(m_epoch, intent, m_graphicGeneration,
@@ -5575,26 +5777,26 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                           "Use the validated image align API");
     return;
   }
-  if (uno == ".uno:ChangePicture" || uno == ".uno:InsertGraphic") {
+  if (lowered == ".uno:changepicture" || lowered == ".uno:insertgraphic") {
     if (intent)
       emit editUnchanged(m_epoch, intent,
                          "Rejected raw image insertion/replacement command");
     return;
   }
   invalidateGraphicContext();
-  if (isTableStructureCommand(uno)) {
+  if (isTableStructureCommandCi(uno, lowered)) {
     emit editUnchanged(m_epoch, intent, "Table structure requires a validated text snapshot");
     emit tableStructureRejected(m_epoch, intent, "Use the validated table action API");
     return;
   }
-  if ((uno == ".uno:Undo" || uno == ".uno:Redo") &&
-      historyCount(uno == ".uno:Redo") == 0) {
+  if ((lowered == ".uno:undo" || lowered == ".uno:redo") &&
+      historyCount(lowered == ".uno:redo") == 0) {
     emit editUnchanged(m_epoch, intent, "Native undo/redo history is empty");
     return;
   }
-  if (uno == ".uno:Undo" || uno == ".uno:Redo" ||
-      uno.startsWith(".uno:GoTo") || uno.startsWith(".uno:JumpTo") ||
-      uno.startsWith(".uno:Select"))
+  if (lowered == ".uno:undo" || lowered == ".uno:redo" ||
+      lowered.startsWith(".uno:goto") || lowered.startsWith(".uno:jumpto") ||
+      lowered.startsWith(".uno:select"))
     invalidateTableTextContext();
   if (auto *d = m_document.get())
     d->pClass->postUnoCommand(d, uno.toUtf8().constData(),
