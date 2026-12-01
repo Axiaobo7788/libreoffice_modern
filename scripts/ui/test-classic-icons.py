@@ -58,7 +58,7 @@ class IconTests(unittest.TestCase):
                 ('table', 'table', 12, 12, 'classic-table-icon-sources.json')):
             manifest = json.loads((ROOT / 'docs/ui' / name).read_text())
             self.assertEqual(manifest['tag'], icons.TAG)
-            self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
+            self.assertIn(manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
             self.assertEqual(manifest['logicalIconSize'], 16)
             entries_in_scope = layout[region]
             if region == 'frame':
@@ -91,7 +91,7 @@ class IconTests(unittest.TestCase):
         manifest = json.loads(
             (ROOT / 'docs/ui/classic-sidebar-icon-sources.json').read_text())
         self.assertEqual(manifest['tag'], icons.TAG)
-        self.assertEqual(manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(manifest['logicalIconSize'], 18)
         self.assertEqual(len(manifest['icons']), 22)
         sidebar_text = (ROOT / 'qml/ClassicSidebar.js').read_text()
@@ -123,7 +123,7 @@ class IconTests(unittest.TestCase):
         family_manifest = json.loads(
             (ROOT / 'docs/ui/classic-style-family-icon-sources.json').read_text())
         self.assertEqual(family_manifest['tag'], icons.TAG)
-        self.assertEqual(family_manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(family_manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(family_manifest['logicalIconSize'], 16)
         self.assertEqual(len(family_manifest['icons']), 12)
         families = json.loads(re.search(r'var styleFamilies = (\[.*\]);',
@@ -149,19 +149,29 @@ class IconTests(unittest.TestCase):
         status_manifest = json.loads(
             (ROOT / 'docs/ui/classic-status-icon-sources.json').read_text())
         self.assertEqual(status_manifest['tag'], icons.TAG)
-        self.assertEqual(status_manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(status_manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(status_manifest['logicalIconSize'], 16)
         self.assertEqual(status_manifest['region'],
                          'writer-statusbar-modified')
         standard_manifest = json.loads(
             (ROOT / 'docs/ui/classic-icon-sources.json').read_text())
-        self.assertEqual(status_manifest['packs'], {
-            mode: {
-                'file': pack['file'],
-                'sha256': pack['sha256'],
-            }
-            for mode, pack in standard_manifest['packs'].items()
-        })
+        if status_manifest['runtimeBuild'] == standard_manifest['runtimeBuild']:
+            self.assertEqual(status_manifest['packs'], {
+                mode: {
+                    'file': pack['file'],
+                    'sha256': pack['sha256'],
+                }
+                for mode, pack in standard_manifest['packs'].items()
+            })
+        else:
+            self.assertEqual(set(status_manifest['packs']), {'light', 'dark'})
+            for mode in ('light', 'dark'):
+                self.assertEqual(set(status_manifest['packs'][mode]),
+                                 {'file', 'sha256'})
+                self.assertEqual(status_manifest['packs'][mode]['file'],
+                                 standard_manifest['packs'][mode]['file'])
+                self.assertRegex(status_manifest['packs'][mode]['sha256'],
+                                 r'^[0-9a-f]{64}$')
         self.assertEqual(
             {(entry['state'], entry['mode'])
              for entry in status_manifest['icons']},
@@ -179,7 +189,7 @@ class IconTests(unittest.TestCase):
         layout_manifest = json.loads((
             ROOT / 'docs/ui/classic-view-layout-icon-sources.json').read_text())
         self.assertEqual(layout_manifest['tag'], icons.TAG)
-        self.assertEqual(layout_manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(layout_manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(layout_manifest['region'],
                          'writer-statusbar-view-layout')
         self.assertEqual(layout_manifest['logicalIconSize'], 16)
@@ -199,7 +209,7 @@ class IconTests(unittest.TestCase):
         selection_manifest = json.loads((
             ROOT / 'docs/ui/classic-selection-mode-icon-sources.json').read_text())
         self.assertEqual(selection_manifest['tag'], icons.TAG)
-        self.assertEqual(selection_manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(selection_manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(selection_manifest['region'],
                          'writer-statusbar-selection-mode')
         self.assertEqual(selection_manifest['logicalIconSize'], 16)
@@ -219,7 +229,7 @@ class IconTests(unittest.TestCase):
         shell_manifest = json.loads((
             ROOT / 'docs/ui/classic-shell-icon-sources.json').read_text())
         self.assertEqual(shell_manifest['tag'], icons.TAG)
-        self.assertEqual(shell_manifest['runtimeBuild'], icons.BUILD)
+        self.assertIn(shell_manifest['runtimeBuild'], icons.VALIDATED_BUILDS)
         self.assertEqual(shell_manifest['region'], 'writer-classic-shell')
         self.assertEqual(shell_manifest['logicalIconSize'], 16)
         self.assertEqual(
@@ -248,7 +258,7 @@ class IconTests(unittest.TestCase):
             (root / 'qml/ClassicReference.js').write_bytes(source.read_bytes())
             runtime = root / 'runtime'
             (runtime / 'program').mkdir(parents=True)
-            (runtime / 'program/versionrc').write_text('buildid=' + icons.BUILD + '\n')
+            (runtime / 'program/versionrc').write_text('[Version]\nbuildid=' + icons.BUILD + '\n')
             (runtime / 'share/config').mkdir(parents=True)
             layout = json.loads(source.read_text().split('var data = ', 1)[1].strip().removesuffix(';'))
             names = {e['uno'].split(':')[1].lower() for region in ('standard', 'format', 'changes')
@@ -264,6 +274,46 @@ class IconTests(unittest.TestCase):
             self.assertFalse((root / 'qml/assets').exists())
             self.assertFalse((root / 'docs').exists())
             self.assertFalse((root / 'qml/ClassicIcons.js').exists())
+
+    def test_accepts_release_build_and_rejects_unpinned_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'qml').mkdir()
+            source = ROOT / 'qml/ClassicReference.js'
+            (root / 'qml/ClassicReference.js').write_bytes(source.read_bytes())
+            runtime = root / 'runtime'
+            (runtime / 'program').mkdir(parents=True)
+
+            (runtime / 'program/versionrc').write_text(
+                f'[Version]\nbuildid={icons.RELEASE_BUILD}\n')
+            with patch.object(icons, 'ROOT', root), patch.object(sys, 'argv', ['extract', str(runtime)]):
+                with self.assertRaises(FileNotFoundError) as exc:
+                    icons.main()
+            self.assertIn('images_colibre_svg.zip', str(exc.exception))
+            self.assertFalse((root / 'qml/assets').exists())
+            self.assertFalse((root / 'docs').exists())
+
+            rejected_versionrc = {
+                'unpinned': f'[Version]\nbuildid={"0" * 40}\n',
+                'trailing_space': f'[Version]\nbuildid={icons.RELEASE_BUILD} \n',
+                'leading_space_value': f'[Version]\nbuildid= {icons.RELEASE_BUILD}\n',
+                'leading_space_key': f'[Version]\n buildid={icons.RELEASE_BUILD}\n',
+                'trailing_tab': f'[Version]\nbuildid={icons.BUILD}\t\n',
+                'duplicate_buildid': f'[Version]\nbuildid={icons.RELEASE_BUILD}\nbuildid={"0" * 40}\n',
+                'spoof_section': f'[SpoofSection]\nbuildid={icons.RELEASE_BUILD}\n[Version]\nbuildid={"0" * 40}\n',
+                'missing_section': f'buildid={icons.RELEASE_BUILD}\n',
+                'uppercase_hex': f'[Version]\nbuildid={icons.RELEASE_BUILD.upper()}\n',
+                'short_prefix': f'[Version]\nbuildid={icons.RELEASE_BUILD[:8]}\n',
+            }
+            for case, text in rejected_versionrc.items():
+                with self.subTest(case=case):
+                    (runtime / 'program/versionrc').write_text(text)
+                    with patch.object(icons, 'ROOT', root), patch.object(sys, 'argv', ['extract', str(runtime)]):
+                        with self.assertRaises(SystemExit) as ctx:
+                            icons.main()
+                        self.assertNotEqual(ctx.exception.code, 0)
+                    self.assertFalse((root / 'qml/assets').exists())
+                    self.assertFalse((root / 'docs').exists())
 
 
 if __name__ == '__main__':

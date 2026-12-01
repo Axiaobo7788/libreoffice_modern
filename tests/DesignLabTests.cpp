@@ -1,6 +1,7 @@
 #define LOK_USE_UNSTABLE_API
 #include "commands/CommandSearchModel.h"
 #include "document/ModernDocumentView.h"
+#include "engine/RuntimeManifest.h"
 #include "models/StressModels.h"
 #include "models/RecentDocuments.h"
 #include "ui/UiLanguageController.h"
@@ -5686,12 +5687,19 @@ private slots:
     QTRY_VERIFY(engineBuild->isVisible());
     QVERIFY(engineText->property("text").toString().contains("25.8.3.2"));
     QVERIFY(!engineText->property("text").toString().contains('{'));
-    QVERIFY(engineBuild->property("text").toString().startsWith("f48bd21"));
+    const auto runtimeBuildId =
+        QJsonDocument::fromJson(session->runtimeVersion().toUtf8())
+            .object()
+            .value(QStringLiteral("BuildId"))
+            .toString();
+    QVERIFY2(lm::RuntimeManifest::isValidatedBuild(runtimeBuildId),
+             qPrintable(runtimeBuildId));
+    QVERIFY(engineBuild->property("text").toString().startsWith(
+        runtimeBuildId.left(7)));
     QVERIFY(engineBuild->property("text").toString().endsWith("..."));
     auto *buildAccessible = QAccessible::queryAccessibleInterface(engineBuild);
     QVERIFY(buildAccessible);
-    QVERIFY(buildAccessible->text(QAccessible::Name).contains(
-        "f48bd21eb74b0791477f054da186b072e103d642"));
+    QVERIFY(buildAccessible->text(QAccessible::Name).contains(runtimeBuildId));
     QCOMPARE(dialog->property("writerRuntimeVersion").toString(),
              session->runtimeVersion());
     capture("classic-about-readonly-runtime");

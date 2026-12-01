@@ -8,9 +8,12 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import zipfile
 
 BUILD = "f48bd21eb74b0791477f054da186b072e103d642"
+RELEASE_BUILD = "8ca8d55c161d602844f5428fa4b58097424e324e"
+VALIDATED_BUILDS = (BUILD, RELEASE_BUILD)
 TAG = "libreoffice-25.8.3.2"
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = {".uno:StyleApply", ".uno:CharFontName", ".uno:FontHeight"}
@@ -80,6 +83,29 @@ def resolve_alias(requested, links):
     return resolved, chain
 
 
+BUILDID_LINE_RE = re.compile(r"\Abuildid=([0-9a-f]{40})\Z")
+ANY_BUILDID_RE = re.compile(r"^\s*buildid\s*=", re.IGNORECASE)
+SECTION_HEADER_RE = re.compile(r"\A\[([^\[\]\r\n]+)\]\Z")
+
+
+def parse_versionrc_buildid(text):
+    section = None
+    matches = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.lstrip().startswith("["):
+            header = SECTION_HEADER_RE.match(line)
+            section = header.group(1) if header else None
+            continue
+        if ANY_BUILDID_RE.match(line):
+            strict = BUILDID_LINE_RE.match(line)
+            if section != "Version" or not strict:
+                return None
+            matches.append(strict.group(1))
+    if len(matches) != 1:
+        return None
+    return matches[0]
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -88,9 +114,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime", type=Path)
     args = parser.parse_args()
-    version = (args.runtime / "program/versionrc").read_text()
-    if f"buildid={BUILD}\n" not in version:
-        parser.error("Core build does not match the verified 25.8.3.2 reference")
+    version = (args.runtime / "program/versionrc").read_text(encoding="utf-8")
+    runtime_build = parse_versionrc_buildid(version)
+    if runtime_build not in VALIDATED_BUILDS:
+        parser.error("Core build does not match a verified 25.8.3.2 reference")
     data = json.loads((ROOT / "qml/ClassicReference.js").read_text()
                       .split("var data = ", 1)[1].strip().removesuffix(";"))
     regions = {}
@@ -110,10 +137,10 @@ def main():
         if region == "format":
             entries.extend({"uno": uno} for uno in FORMAT_SIDEBAR_ICONS)
         regions[region] = {"entries": entries, "mapping": {}, "manifest": {
-            "tag": TAG, "runtimeBuild": BUILD, "region": region,
+            "tag": TAG, "runtimeBuild": runtime_build, "region": region,
             "logicalIconSize": 16, "packs": {}, "icons": []}}
     sidebar = {"mapping": {}, "manifest": {
-        "tag": TAG, "runtimeBuild": BUILD, "region": "sidebar",
+        "tag": TAG, "runtimeBuild": runtime_build, "region": "sidebar",
         "logicalIconSize": 18,
         "source": "officecfg/registry/data/org/openoffice/Office/UI/Sidebar.xcu",
         "packs": {}, "icons": [],
@@ -121,7 +148,7 @@ def main():
             "sourceUrl": f"https://github.com/LibreOffice/core/blob/{TAG}/sfx2/uiconfig/ui/panel.ui",
             "logicalIconSize": 11, "icons": []}}}
     style_families = {"mapping": {}, "manifest": {
-        "tag": TAG, "runtimeBuild": BUILD,
+        "tag": TAG, "runtimeBuild": runtime_build,
         "region": "sidebar-style-families", "logicalIconSize": 16,
         "sources": [
             "sw/source/uibase/app/swmodule.cxx",
@@ -130,7 +157,7 @@ def main():
         ],
         "packs": {}, "icons": []}}
     view_layout = {"manifest": {
-        "tag": TAG, "runtimeBuild": BUILD,
+        "tag": TAG, "runtimeBuild": runtime_build,
         "region": "writer-statusbar-view-layout", "logicalIconSize": 16,
         "officialStructure": {
             "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",
@@ -146,7 +173,7 @@ def main():
             "sourceUrl": f"https://github.com/LibreOffice/core/blob/{TAG}/sw/sdi/swriter.sdi"},
         "packs": {}, "icons": []}}
     selection_mode = {"manifest": {
-        "tag": TAG, "runtimeBuild": BUILD,
+        "tag": TAG, "runtimeBuild": runtime_build,
         "region": "writer-statusbar-selection-mode", "logicalIconSize": 16,
         "officialStructure": {
             "path": "sw/uiconfig/swriter/statusbar/statusbar.xml",
@@ -166,7 +193,7 @@ def main():
             "sourceUrl": f"https://github.com/LibreOffice/core/blob/{TAG}/sw/sdi/swriter.sdi"},
         "packs": {}, "icons": []}}
     shell = {"mapping": {}, "manifest": {
-        "tag": TAG, "runtimeBuild": BUILD,
+        "tag": TAG, "runtimeBuild": runtime_build,
         "region": "writer-classic-shell", "logicalIconSize": 16,
         "officialStructure": {
             "path": "sw/uiconfig/swriter/toolbar/fullscreenbar.xml",

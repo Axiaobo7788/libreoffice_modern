@@ -7,8 +7,13 @@ bundled runtime, but this host-built experiment is not a clean CI release.
 
 `RuntimeConfig` is the locator; `RuntimeManifest` checks schema, CPU architecture,
 Core build ID, relative paths, SHA256 and actual Linux loaded-library paths.
-The helper is pinned to LibreOfficeDev **25.8.3.2.0**, source tag
-`libreoffice-25.8.3.2`, build `f48bd21eb74b0791477f054da186b072e103d642`.
+The helper is pinned to LibreOffice **25.8.3.2**, source tag
+`libreoffice-25.8.3.2`, accepting the two validated builds with identical
+`engine/lok25` headers and zero C++/LOK/Writer source delta: the official
+signed release build `8ca8d55c161d602844f5428fa4b58097424e324e`
+(`--enable-mergedlib`, `program/libmergedlo.so`) and the historical
+LibreOfficeDev **25.8.3.2.0** source build
+`f48bd21eb74b0791477f054da186b072e103d642` (`program/libsofficeapp.so`).
 Four original upstream public headers and their notices/hashes are in
 `engine/lok25`; `headers.json` records provenance. Host-installed headers are
 no longer used. An unknown runtime is rejected before unstable document API use.

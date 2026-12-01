@@ -12,19 +12,28 @@
 #include <QSet>
 #include <QSysInfo>
 namespace lm {
+bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
+  return buildId == QLatin1String(validatedBuild) ||
+         buildId == QLatin1String(validatedReleaseBuild);
+}
 QString RuntimeManifest::validateVersion(const QByteArray &version) {
   const auto o = QJsonDocument::fromJson(version).object();
-  if (o.value("BuildId").toString() != validatedBuild ||
+  if (!isValidatedBuild(o.value("BuildId").toString()) ||
       o.value("ProductVersion").toString() != "25.8")
     return "LOK ABI incompatible: this helper is built for LibreOffice "
-           "25.8.3.2 "
-           "commit f48bd21 only; runtime requires its matching helper/headers";
+           "25.8.3.2 commits 8ca8d55c or f48bd21 only; runtime requires its "
+           "matching helper/headers";
   return {};
 }
 QString RuntimeManifest::verify(const QString &root, bool required) {
-  QFile f(root + "/manifest.json");
-  if (!f.exists())
+  const QFileInfo manifestInfo(root + "/manifest.json");
+  if (manifestInfo.isSymLink())
+    return "Runtime manifest cannot be a symlink";
+  if (!manifestInfo.exists())
     return required ? "Bundled runtime manifest is required" : QString();
+  if (!manifestInfo.isFile())
+    return "Runtime manifest cannot be read";
+  QFile f(root + "/manifest.json");
   if (!f.open(QIODevice::ReadOnly))
     return "Runtime manifest cannot be read";
   const auto bytes = f.readAll();
@@ -32,7 +41,7 @@ QString RuntimeManifest::verify(const QString &root, bool required) {
   if (o.value("schema").toInt() != 1 ||
       o.value("architecture").toString() !=
           QSysInfo::currentCpuArchitecture() ||
-      o.value("sourceCommit").toString() != validatedBuild ||
+      !isValidatedBuild(o.value("sourceCommit").toString()) ||
       o.value("files").toArray().isEmpty())
     return "Runtime manifest schema/architecture/validated Core commit "
            "mismatch";
@@ -42,7 +51,11 @@ QString RuntimeManifest::verify(const QString &root, bool required) {
   static QHash<QString, QByteArray> verified;
   static QMutex mutex;
   const QMutexLocker lock(&mutex);
-  const auto canonical = QFileInfo(root).canonicalFilePath();
+  const QFileInfo rootInfo(root);
+  const auto canonical =
+      rootInfo.isDir() ? rootInfo.canonicalFilePath() : QString();
+  if (canonical.isEmpty() || canonical == "/")
+    return "Runtime root directory is missing";
   const auto cacheKey =
       canonical + ':' +
       QString::fromLatin1(
@@ -62,6 +75,18 @@ QString RuntimeManifest::verify(const QString &root, bool required) {
     fingerprint.addData(QByteArray::number(info.size()));
     fingerprint.addData(
         QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
+  }
+  if (!listed.contains("program/libsofficeapp.so") &&
+      !listed.contains("program/libmergedlo.so"))
+    return "Runtime manifest missing core LibreOffice library";
+  for (const auto *lib :
+       {"program/libsofficeapp.so", "program/libmergedlo.so"}) {
+    const QFileInfo coreInfo(canonical + '/' + QString::fromLatin1(lib));
+    if ((coreInfo.exists() || coreInfo.isSymLink()) &&
+        (coreInfo.isSymLink() || !coreInfo.isFile() || coreInfo.isDir() ||
+         coreInfo.canonicalFilePath().isEmpty() ||
+         !coreInfo.canonicalFilePath().startsWith(canonical + "/program/")))
+      return QString("Runtime incomplete: %1").arg(QString::fromLatin1(lib));
   }
   // Check additions and symlink escapes even when the immutable files' hashes
   // are cached. Hidden files participate in the same complete inventory.
@@ -99,15 +124,23 @@ QString RuntimeManifest::verify(const QString &root, bool required) {
   verified.insert(cacheKey, metadata);
   return {};
 }
-QString RuntimeManifest::validateLoadedLibraries(const QString &root,
-                                                 QStringList *paths) {
-#ifdef Q_OS_LINUX
-  QFile maps("/proc/self/maps");
-  if (!maps.open(QIODevice::ReadOnly))
-    return "Cannot audit actual runtime library mappings";
-  const auto base = QFileInfo(root + "/program").canonicalFilePath() + '/';
+QString RuntimeManifest::validateLoadedLibraryMaps(const QString &root,
+                                                   const QByteArray &mapsData,
+                                                   QStringList *paths) {
+  const QFileInfo rootInfo(root);
+  const auto canonicalRoot =
+      rootInfo.isDir() ? rootInfo.canonicalFilePath() : QString();
+  const QFileInfo programInfo(root + "/program");
+  const auto programDir =
+      (!canonicalRoot.isEmpty() && canonicalRoot != "/" &&
+       !programInfo.isSymLink() && programInfo.isDir())
+          ? programInfo.canonicalFilePath()
+          : QString();
+  if (programDir.isEmpty() || programDir != canonicalRoot + "/program")
+    return "Runtime program directory is missing";
+  const auto base = programDir + '/';
   QSet<QString> found;
-  for (const auto &line : maps.readAll().split('\n')) {
+  for (const auto &line : mapsData.split('\n')) {
     const auto slash = line.indexOf('/');
     if (slash < 0)
       continue;
@@ -115,7 +148,8 @@ QString RuntimeManifest::validateLoadedLibraries(const QString &root,
     const auto name = QFileInfo(path).fileName();
     const bool internal =
         name.contains("lo.so") || name.startsWith("libuno_") ||
-        name.startsWith("libsofficeapp") || name.startsWith("libvclplug_");
+        name.startsWith("libsofficeapp") || name.startsWith("libmergedlo") ||
+        name.startsWith("libvclplug_");
     if (!internal)
       continue;
     if (!QFileInfo(path).canonicalFilePath().startsWith(base))
@@ -126,11 +160,20 @@ QString RuntimeManifest::validateLoadedLibraries(const QString &root,
     *paths = found.values();
   if (found.isEmpty())
     return "No LibreOffice library mapping found";
+  return {};
+}
+QString RuntimeManifest::validateLoadedLibraries(const QString &root,
+                                                 QStringList *paths) {
+#ifdef Q_OS_LINUX
+  QFile maps("/proc/self/maps");
+  if (!maps.open(QIODevice::ReadOnly))
+    return "Cannot audit actual runtime library mappings";
+  return validateLoadedLibraryMaps(root, maps.readAll(), paths);
 #else
   Q_UNUSED(root)
   Q_UNUSED(paths)
   // Platform loader audits must be implemented before non-Linux release.
-#endif
   return {};
+#endif
 }
 } // namespace lm

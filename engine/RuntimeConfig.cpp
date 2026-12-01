@@ -63,11 +63,42 @@ RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
   return c;
 }
 QString RuntimeConfig::validate() const {
-  for (auto file : {"program/libsofficeapp.so", "program/fundamentalrc",
-                    "program/bootstraprc", "program/services.rdb",
-                    "program/types.rdb", "share"})
-    if (!QFileInfo::exists(root + '/' + file))
+  const QFileInfo rootInfo(root);
+  const auto canonicalRoot =
+      rootInfo.isDir() ? rootInfo.canonicalFilePath() : QString();
+  if (canonicalRoot.isEmpty() || canonicalRoot == "/")
+    return "Runtime incomplete: root directory is missing";
+  const auto rootPrefix = canonicalRoot + '/';
+  const auto isRegularFileInRoot = [&](const char *relative) {
+    const QFileInfo info(root + '/' + relative);
+    if (!info.isFile())
+      return false;
+    const auto canonicalFile = info.canonicalFilePath();
+    return !canonicalFile.isEmpty() && canonicalFile.startsWith(rootPrefix);
+  };
+  for (const auto *lib :
+       {"program/libsofficeapp.so", "program/libmergedlo.so"}) {
+    const QFileInfo info(root + '/' + QString::fromLatin1(lib));
+    if ((info.exists() || info.isSymLink()) &&
+        (info.isSymLink() || !isRegularFileInRoot(lib)))
+      return QString("Runtime incomplete: %1").arg(QString::fromLatin1(lib));
+  }
+  if (!isRegularFileInRoot("program/libsofficeapp.so") &&
+      !isRegularFileInRoot("program/libmergedlo.so"))
+    return "Runtime incomplete: program/libsofficeapp.so (or "
+           "program/libmergedlo.so)";
+  for (auto file : {"program/fundamentalrc", "program/bootstraprc",
+                    "program/services.rdb", "program/types.rdb"})
+    if (!isRegularFileInRoot(file))
       return QString("Runtime incomplete: %1").arg(file);
+  const QFileInfo programInfo(root + "/program");
+  if (!programInfo.isDir() || programInfo.isSymLink() ||
+      programInfo.canonicalFilePath() != rootPrefix + "program")
+    return "Runtime incomplete: program";
+  const QFileInfo shareInfo(root + "/share");
+  if (!shareInfo.isDir() || shareInfo.isSymLink() ||
+      shareInfo.canonicalFilePath() != rootPrefix + "share")
+    return "Runtime incomplete: share";
   // A relocated XDG config directory does not make the user's existing
   // default LibreOffice profile safe for an embedded helper to reuse.
   const QStringList personalLocations{
