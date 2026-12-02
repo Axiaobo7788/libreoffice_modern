@@ -25,6 +25,7 @@ struct TableLayoutCellContext;
 struct TableLayoutSnapshot;
 enum class TableHorizontalAlignment;
 bool splitTableResultPayloadValid(const QVariantMap &payload);
+bool tableDistributeRowsResultPayloadValid(const QVariantMap &payload);
 bool tableToTextResultPayloadValid(const QVariantMap &payload);
 bool textSelectionIdentityResultPayloadValid(const QVariantMap &payload);
 bool textToTableResultPayloadValid(const QVariantMap &payload);
@@ -215,6 +216,10 @@ public:
   void splitTable(int mode, const QString &expectedText, int cursor, int row,
                   int column, int rows, int columns, quint64 contextGeneration,
                   quint64 epoch, quint64 intent);
+  void distributeTableRows(const QString &expectedText, int cursor, int row,
+                           int column, int rows, int columns,
+                           quint64 contextGeneration, quint64 epoch,
+                           quint64 intent);
   void setTableBorder(const QString &preset, const QString &expectedText,
                       int cursor, int row, int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
@@ -385,6 +390,10 @@ signals:
   void splitTableResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, int mode, bool applied,
                         bool mutationStarted, QString error);
+  void tableDistributeRowsResult(quint64 epoch, quint64 intent,
+                                 quint64 contextGeneration, bool applied,
+                                 bool unchanged, bool mutationStarted,
+                                 QString error);
   void tableBorderResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString preset,
                          bool applied, QString error);

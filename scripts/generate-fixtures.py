@@ -908,3 +908,94 @@ with ZipFile(args.output/'image align aschar.odt', 'w', ZIP_DEFLATED) as z:
              '<manifest:file-entry manifest:full-path="Pictures/blue.png" manifest:media-type="image/png"/>')
     z.writestr('META-INF/manifest.xml', manifest.replace(
         '</manifest:manifest>', extra + '</manifest:manifest>'))
+
+# Controlled ODF 1.3 fixtures for Table > Size > Distribute Rows Evenly (.uno:DistributeRows):
+# 1) natural asymmetric multi-line 3x2 table (no explicit min-row-height),
+# 2) explicit style:min-row-height 3x2 table (2.4cm / 0.6cm / 0.6cm),
+# 3) 1x3 single-row table (proves rows < 2 rejection),
+# 4) LoadReadonly=true copy of #1,
+# 5) protected-cell (R2C1 table:protected="true") copy of #1.
+def distribute_rows_3x2_content(explicit_heights=False, protect_r2c1=False):
+    row_styles = ''
+    r1_attr = r2_attr = r3_attr = ''
+    if explicit_heights:
+        row_styles = (
+            '<style:style style:name="Table1.1" style:family="table-row">'
+            '<style:table-row-properties style:min-row-height="2.4cm"/></style:style>'
+            '<style:style style:name="Table1.2" style:family="table-row">'
+            '<style:table-row-properties style:min-row-height="0.6cm"/></style:style>'
+        )
+        r1_attr = ' table:style-name="Table1.1"'
+        r2_attr = ' table:style-name="Table1.2"'
+        r3_attr = ' table:style-name="Table1.2"'
+    prot_attr = ' table:protected="true"' if protect_r2c1 else ''
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="Table1" style:family="table"><style:table-properties style:width="17cm" table:align="margins"/></style:style>
+<style:style style:name="Table1.A" style:family="table-column"><style:table-column-properties style:column-width="8.5cm"/></style:style>
+{row_styles}<style:style style:name="Table1.C" style:family="table-cell"><style:table-cell-properties fo:padding="0.097cm" fo:border="0.5pt solid #000000"/></style:style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:p>Outside before rows.</text:p>
+<table:table table:name="Table1" table:style-name="Table1">
+<table:table-column table:style-name="Table1.A" table:number-columns-repeated="2"/>
+<table:table-row{r1_attr}>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>R1C1 line 1</text:p><text:p>R1C1 line 2</text:p><text:p>R1C1 line 3</text:p><text:p>R1C1 line 4</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>R1C2</text:p></table:table-cell>
+</table:table-row>
+<table:table-row{r2_attr}>
+<table:table-cell table:style-name="Table1.C"{prot_attr} office:value-type="string"><text:p>R2C1 中文</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>R2C2</text:p></table:table-cell>
+</table:table-row>
+<table:table-row{r3_attr}>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>R3C1</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>R3C2</text:p></table:table-cell>
+</table:table-row>
+</table:table>
+<text:p>Outside after rows.</text:p>
+<text:p>Table row height distribution keeps paragraph content, borders, and column widths unchanged across Undo, Redo, and reopen.</text:p>
+<text:p>Reference paragraph two for Classic menu viewport rendering verification.</text:p>
+<text:p>Reference paragraph three for dark theme and high-DPI visual evidence checks.</text:p>
+<text:p>Reference paragraph four — 中文混排段落用于 Classic 菜单叠加渲染检查。</text:p>
+</office:text></office:body></office:document-content>'''
+
+distribute_rows_one_row_content = '''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3">
+<office:automatic-styles>
+<style:style style:name="Table1" style:family="table"><style:table-properties style:width="17cm" table:align="margins"/></style:style>
+<style:style style:name="Table1.A" style:family="table-column"><style:table-column-properties style:column-width="5.667cm"/></style:style>
+<style:style style:name="Table1.C" style:family="table-cell"><style:table-cell-properties fo:padding="0.097cm" fo:border="0.5pt solid #000000"/></style:style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:p>Outside before single row.</text:p>
+<table:table table:name="Table1" table:style-name="Table1">
+<table:table-column table:style-name="Table1.A" table:number-columns-repeated="3"/>
+<table:table-row>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>O1C1</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>O1C2 中文</text:p></table:table-cell>
+<table:table-cell table:style-name="Table1.C" office:value-type="string"><text:p>O1C3</text:p></table:table-cell>
+</table:table-row>
+</table:table>
+<text:p>Outside after single row.</text:p>
+</office:text></office:body></office:document-content>'''
+
+for name, content_xml, readonly in [
+    ('table distribute rows.odt', distribute_rows_3x2_content(), False),
+    ('table distribute rows explicit.odt', distribute_rows_3x2_content(explicit_heights=True), False),
+    ('table distribute rows one-row.odt', distribute_rows_one_row_content, False),
+    ('readonly table distribute rows.odt', distribute_rows_3x2_content(), True),
+    ('protected table distribute rows.odt', distribute_rows_3x2_content(protect_r2c1=True), False),
+]:
+    with ZipFile(args.output/name, 'w', ZIP_DEFLATED) as z:
+        z.writestr('mimetype', 'application/vnd.oasis.opendocument.text',
+                   compress_type=ZIP_STORED)
+        z.writestr('content.xml', content_xml)
+        z.writestr('styles.xml', split_table_styles)
+        if readonly:
+            z.writestr('settings.xml', settings)
+        extra = '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+        if readonly:
+            extra += '<manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>'
+        z.writestr('META-INF/manifest.xml', manifest.replace(
+            '</manifest:manifest>', extra + '</manifest:manifest>'))

@@ -4,6 +4,7 @@
 #include "document/writer/formatting/PageColumnsSessionState.h"
 #include "document/writer/formatting/CharacterFormatSessionState.h"
 #include "document/writer/formatting/TableSplitSessionState.h"
+#include "document/writer/formatting/TableDistributeRowsSessionState.h"
 #include "document/writer/formatting/ListStructureSessionState.h"
 #include "document/writer/images/ImageAlignSessionState.h"
 #include "document/writer/images/ImageArrangeSessionState.h"
@@ -18,8 +19,14 @@
 #include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/TableLayoutState.h"
 #include "engine/writer/formatting/TableSplitWorkerState.h"
+#include "engine/writer/formatting/TableDistributeRowsActions.h"
+#include "engine/writer/formatting/TableDistributeRowsWorkerState.h"
 #include "engine/writer/formatting/ListStructureActions.h"
 #include "engine/writer/formatting/ListStructureWorkerState.h"
+#ifndef LOK_USE_UNSTABLE_API
+#define LOK_USE_UNSTABLE_API
+#endif
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include "engine/writer/statistics/WordCountState.h"
@@ -47,6 +54,7 @@
 #include <QTimer>
 #include <QtTest>
 #include <array>
+#include <limits>
 #include <utility>
 
 class WriterDomainStateTests : public QObject {
@@ -2362,6 +2370,445 @@ private slots:
     session.resetAll();
     QVERIFY(!session.blocked && !session.isQuarantined(66));
     QVERIFY(session.error.isEmpty());
+  }
+
+  void tableDistributeRowsContract() {
+    using lm::TableDistributeRowsSessionState;
+    using lm::TableDistributeRowsWorkerState;
+
+    // 1. Action allowlist & PARKED column/merge predicates.
+    QVERIFY(lm::isTableDistributeRowsCommand(QStringLiteral(".uno:DistributeRows")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:distributerows")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:DistributeColumns")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:MergeTable")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:SplitTable")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QString()));
+    QVERIFY(lm::isTableDistributeColumnsCommand(QStringLiteral(".uno:DistributeColumns")));
+    QVERIFY(!lm::isTableDistributeColumnsCommand(QStringLiteral(".uno:DistributeRows")));
+    QVERIFY(lm::isTableMergeCommand(QStringLiteral(".uno:MergeTable")));
+    QVERIFY(!lm::isTableMergeCommand(QStringLiteral(".uno:DistributeRows")));
+
+    // 2. Strict IPC reply payload validator.
+    const QVariantMap validApplied{
+        {"intent", QVariant::fromValue(quint64(11))},
+        {"generation", QVariant::fromValue(quint64(7))},
+        {"applied", true},
+        {"unchanged", false},
+        {"mutationStarted", true},
+        {"error", QString()},
+    };
+    const QVariantMap validUnchanged{
+        {"intent", QVariant::fromValue(quint64(12))},
+        {"generation", QVariant::fromValue(quint64(7))},
+        {"applied", false},
+        {"unchanged", true},
+        {"mutationStarted", false},
+        {"error", QStringLiteral("LibreOffice left the table row heights unchanged")},
+    };
+    const QVariantMap validQuarantine{
+        {"intent", QVariant::fromValue(quint64(13))},
+        {"generation", QVariant::fromValue(quint64(7))},
+        {"applied", false},
+        {"unchanged", false},
+        {"mutationStarted", true},
+        {"error", QStringLiteral("Distribute Rows Evenly timed out")},
+    };
+    QVERIFY(lm::tableDistributeRowsResultPayloadValid(validApplied));
+    QVERIFY(lm::tableDistributeRowsResultPayloadValid(validUnchanged));
+    QVERIFY(lm::tableDistributeRowsResultPayloadValid(validQuarantine));
+    {
+      auto bad = validApplied;
+      bad["intent"] = 11; // int instead of quint64
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validApplied;
+      bad["intent"] = QVariant::fromValue(quint64(0));
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validApplied;
+      bad["generation"] = QVariant::fromValue(quint64(0));
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validApplied;
+      bad["unchanged"] = true;
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validApplied;
+      bad["mutationStarted"] = false;
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validApplied;
+      bad["error"] = QStringLiteral("unexpected");
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validUnchanged;
+      bad["error"] = QString();
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validUnchanged;
+      bad["mutationStarted"] = true;
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validQuarantine;
+      bad["error"] = QString(4097, QLatin1Char('x'));
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+    {
+      auto bad = validQuarantine;
+      bad["mutationStarted"] = false;
+      QVERIFY(!lm::tableDistributeRowsResultPayloadValid(bad));
+    }
+
+    // 3. Zero-false-positive multi-row selection eligibility tracker (16 cases).
+    TableDistributeRowsWorkerState worker(this);
+    const QList<QSize> table3x2{QSize(2, 3)};
+    const QList<QSize> table1x3{QSize(3, 1)};
+    const QList<QSize> nested2{QSize(2, 3), QSize(2, 2)};
+
+    // (a) Collapsed caret in A1 -> false, anchorRow=0 recorded.
+    worker.observeTableContextUpdate(table3x2, 0, 0, false, LOK_SELTYPE_NONE);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_NONE, table3x2, 0));
+    QVERIFY(worker.anchorValid && worker.anchorRow == 0);
+
+    // (b) Within-cell / multi-paragraph selection inside A1 -> false.
+    worker.observeSelectionState(LOK_SELTYPE_TEXT, table3x2, 0, 0);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (c) Same-row multi-column drag/Shift+Right (A1 -> B1) -> false.
+    worker.observeTableContextUpdate(table3x2, 0, 1, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (d) Shift+Down crossing into Row 1 (anchorRow=0 != row=1) -> true!
+    worker.observeTableContextUpdate(table3x2, 1, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 1));
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::MultiRowFocusSpan);
+
+    // (e) Shift+Up returning to anchorRow=0 -> false!
+    worker.observeTableContextUpdate(table3x2, 0, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (f) Table > Select > Cell (.uno:EntireCell) -> false.
+    worker.observeTypedTableSelection(QStringLiteral(".uno:EntireCell"),
+                                      table3x2, 0, 0, true);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (g) Table > Select > Row (.uno:EntireRow) -> false.
+    worker.observeTypedTableSelection(QStringLiteral(".uno:EntireRow"),
+                                      table3x2, 0, 1, true);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (h) 1-row table + SelectTable -> false.
+    worker.observeTypedTableSelection(QStringLiteral(".uno:SelectTable"),
+                                      table1x3, 0, 2, true);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table1x3, 0));
+
+    // (i) Drag starting outside table into Row 0 then Row 1 -> false.
+    worker.clearSelectionTracking();
+    worker.observeTableContextUpdate(table3x2, 0, 0, false, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.anchorValid);
+    worker.observeTableContextUpdate(table3x2, 1, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 1));
+
+    // (j) SelectTable on 3x2 -> true, preserved across same-cell refresh!
+    worker.observeTypedTableSelection(QStringLiteral(".uno:SelectTable"),
+                                      table3x2, 2, 1, true);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+    worker.observeTableContextUpdate(table3x2, 2, 1, true, LOK_SELTYPE_TEXT);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // (k) EntireColumn on 3x2 -> true, preserved across same-cell refresh!
+    worker.observeTypedTableSelection(QStringLiteral(".uno:EntireColumn"),
+                                      table3x2, 0, 0, true);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+    worker.observeTableContextUpdate(table3x2, 0, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+
+    // (l) Pointer press clears TypedTableSelection while anchoring new drag.
+    worker.onPointerPress(table3x2, 0, 0);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 0));
+    worker.observeTableContextUpdate(table3x2, 2, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // (m) Collapse (LOK_SELTYPE_NONE) clears multi-row eligibility.
+    worker.observeSelectionState(LOK_SELTYPE_NONE, table3x2, 2, 0);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_NONE, table3x2, 2));
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // (n) Nested table clears tracking and stays false.
+    worker.observeTypedTableSelection(QStringLiteral(".uno:SelectTable"),
+                                      table3x2, 2, 1, true);
+    worker.observeTableContextUpdate(nested2, 0, 0, false, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, nested2, 0));
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // (o) MultiRowFocusSpan cross-dimension guard: dimension mismatch must fail
+    //     closed in multiRowSelectionActive(), observeSelectionState(), and
+    //     observeTableContextUpdate(), clearing stale anchor across 1-step and
+    //     2-step updates.
+    const QList<QSize> table4x5{QSize(5, 4)};
+    const QList<QSize> table3x3{QSize(3, 3)};
+    worker.observeTableContextUpdate(table3x2, 0, 0, false, LOK_SELTYPE_NONE);
+    worker.observeTableContextUpdate(table3x2, 1, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 1));
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table4x5, 1));
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x3, 1));
+    worker.observeSelectionState(LOK_SELTYPE_TEXT, table4x5, 1, 0);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table4x5, 1));
+    QVERIFY(!worker.anchorValid && worker.anchorRow == -1);
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::None);
+    worker.observeSelectionState(LOK_SELTYPE_TEXT, table4x5, 2, 0);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table4x5, 2));
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::None);
+
+    worker.observeTableContextUpdate(table3x2, 0, 0, false, LOK_SELTYPE_NONE);
+    worker.observeTableContextUpdate(table4x5, 1, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table4x5, 1));
+    QVERIFY(!worker.anchorValid && worker.anchorRow == -1);
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::None);
+    worker.observeTableContextUpdate(table4x5, 2, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table4x5, 2));
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::None);
+
+    // (p) Double-click / non-left pointer press tracking semantics:
+    //     clearSelectionTracking() wipes stale Row 0 anchor (and active
+    //     TypedTableSelection) so subsequent same-table focus in Row 2 with
+    //     single-word LOK_SELTYPE_TEXT does NOT false-enable MultiRowFocusSpan.
+    worker.observeTableContextUpdate(table3x2, 0, 0, false, LOK_SELTYPE_NONE);
+    QVERIFY(worker.anchorValid && worker.anchorRow == 0);
+    worker.clearSelectionTracking();
+    QVERIFY(!worker.anchorValid && worker.anchorRow == -1);
+    worker.observeTableContextUpdate(table3x2, 2, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+    QCOMPARE(worker.selectionSource,
+             TableDistributeRowsWorkerState::SelectionSource::None);
+
+    worker.observeTypedTableSelection(QStringLiteral(".uno:SelectTable"),
+                                      table3x2, 2, 1, true);
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+    worker.clearSelectionTracking();
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+    worker.observeTableContextUpdate(table3x2, 2, 0, true, LOK_SELTYPE_TEXT);
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // 4. FastCall = TRUE success=true no-op trap (clean doc): NEVER applied!
+    const QByteArray para = QByteArrayLiteral("{\"content\":\"R1C1 line 1\"}");
+    worker.observeTypedTableSelection(QStringLiteral(".uno:SelectTable"),
+                                      table3x2, 2, 1, true);
+    worker.begin(11, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.deadline->start(10000);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = true;
+    worker.receiptWasModified = false;
+    const auto fastCallNoOp = worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {});
+    QVERIFY(!fastCallNoOp.applied && fastCallNoOp.unchanged &&
+            !fastCallNoOp.mutationStarted && !fastCallNoOp.error.isEmpty());
+    QVERIFY(!worker.pending() && !worker.deadline->isActive());
+    // Selection tracking persists across clearTransaction().
+    QVERIFY(worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // 5. Challenge 1: Already-dirty doc clean no-op (wasModified=true, Undo +0)
+    //    must resolve unchanged WITHOUT quarantine (both success=false DR-P6
+    //    and success=true FastCall, even if same-cell tableGeneration bumped!).
+    for (const bool successFlag : {false, true}) {
+      worker.begin(12, 5, 7, 4, 1, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+      worker.receiptObserved = true;
+      worker.receiptSuccess = successFlag;
+      worker.receiptWasModified = true;
+      const auto dirtyNoOp = worker.resolve(
+          true, 4, 1, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 8, {});
+      QVERIFY(!dirtyNoOp.applied && dirtyNoOp.unchanged &&
+              !dirtyNoOp.mutationStarted && !dirtyNoOp.error.isEmpty());
+      QVERIFY(!worker.pending());
+    }
+
+    // 6. Genuine mutations: clean doc (wasModified=false) & dirty doc
+    //    (wasModified=true), allowing async tableGeneration bump.
+    worker.begin(13, 5, 7, 0, 2, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = true;
+    worker.receiptWasModified = false;
+    const auto appliedClean = worker.resolve(
+        true, 1, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {});
+    QVERIFY(appliedClean.applied && !appliedClean.unchanged &&
+            appliedClean.mutationStarted && appliedClean.error.isEmpty() &&
+            !worker.pending());
+
+    worker.begin(14, 5, 7, 4, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = true;
+    worker.receiptWasModified = true;
+    const auto appliedDirty = worker.resolve(
+        true, 5, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 8, {});
+    QVERIFY(appliedDirty.applied && !appliedDirty.unchanged &&
+            appliedDirty.mutationStarted && appliedDirty.error.isEmpty() &&
+            !worker.pending());
+
+    // 7. Fail-closed quarantine subcases.
+    const auto expectQuarantine = [&](const lm::TableDistributeRowsDecision &d) {
+      QVERIFY(!d.applied && !d.unchanged && d.mutationStarted &&
+              !d.error.isEmpty() && !worker.pending());
+    };
+    // (a) Timeout even if UndoCount unchanged.
+    worker.begin(15, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7,
+        QStringLiteral(
+            "Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected")));
+    // (b) Missing receipt with undo+1 or undo+0.
+    worker.begin(16, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    expectQuarantine(worker.resolve(
+        true, 4, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    worker.begin(17, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    // (c) Unexpected undo/redo delta (+2, -1, redo!=0).
+    worker.begin(18, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 5, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    worker.begin(19, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 2, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    worker.begin(20, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 4, 1, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    // (d) Undo+0 but diverged paragraph / cursor / selection / tableStack / gen / cell / dims.
+    worker.begin(21, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, QByteArrayLiteral("changed"), 0, LOK_SELTYPE_TEXT, 1, 2, 1,
+        3, 2, 7, {}));
+    worker.begin(22, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 1, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    worker.begin(23, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_NONE, 1, 2, 1, 3, 2, 7, {}));
+    worker.begin(24, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 0, 2, 1, 3, 2, 7, {}));
+    worker.begin(25, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 0, {}));
+    worker.begin(26, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 1, 1, 3, 2, 7, {}));
+    worker.begin(27, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 0, 3, 2, 7, {}));
+    worker.begin(28, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, 3, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 4, 2, 7, {}));
+    // (e) Missing document context.
+    worker.begin(29, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        false, -1, -1, {}, -1, -1, 0, -1, -1, 0, 0, 0, {}));
+    // (f) Invalid initial history.
+    worker.begin(30, 5, 7, -1, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    expectQuarantine(worker.resolve(
+        true, -1, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    // (g) Explicit Core receiptSuccess=false with undoAfter == undoBefore + 1
+    //     must quarantine rather than misclassify as applied.
+    worker.begin(31, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = false;
+    worker.receiptWasModified = true;
+    expectQuarantine(worker.resolve(
+        true, 4, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+    // (h) INT_MAX undoBefore boundary: zero signed integer overflow UB and
+    //     fail-closed quarantine for both wrapped INT_MIN and saturated INT_MAX.
+    constexpr int kMaxUndo = std::numeric_limits<int>::max();
+    worker.begin(32, 5, 7, kMaxUndo, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = true;
+    expectQuarantine(worker.resolve(
+        true, std::numeric_limits<int>::min(), 0, para, 0, LOK_SELTYPE_TEXT, 1,
+        2, 1, 3, 2, 7, {}));
+    worker.begin(33, 5, 7, kMaxUndo, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.receiptObserved = true;
+    worker.receiptSuccess = true;
+    expectQuarantine(worker.resolve(
+        true, kMaxUndo, 0, para, 0, LOK_SELTYPE_TEXT, 1, 2, 1, 3, 2, 7, {}));
+
+    // 8. Worker resetAll() cleanup.
+    worker.begin(34, 5, 7, 3, 0, 0, LOK_SELTYPE_TEXT, 2, 1, 3, 2, para);
+    worker.deadline->start(10000);
+    worker.receiptObserved = true;
+    worker.resetAll();
+    QVERIFY(!worker.pending() && !worker.deadline->isActive() &&
+            !worker.receiptObserved && worker.undoBefore == -1 &&
+            worker.redoBefore == -1 && worker.paragraphBefore.isEmpty());
+    QVERIFY(!worker.multiRowSelectionActive(LOK_SELTYPE_TEXT, table3x2, 2));
+
+    // 9. TableDistributeRowsSessionState lifecycle, Challenge 1 clean no-op,
+    //    quarantine, disconnect, and resetAll().
+    TableDistributeRowsSessionState session(this);
+    QVERIFY(!session.pending() && !session.blocked && !session.multiRowSelected);
+    session.multiRowSelected = true;
+    session.deadline->start(16000);
+    QVERIFY(session.deadline->isActive());
+    session.reserve(7, true, true, true, QStringLiteral("Prior edit"));
+    QVERIFY(!session.deadline->isActive());
+    QVERIFY(session.pending() && session.wasDirty && session.wasConfirmedDirty &&
+            session.hadValidatedHistory);
+    QCOMPARE(session.dirtyReason, QStringLiteral("Prior edit"));
+    session.intent = 42;
+    QVERIFY(session.matches(42, 7));
+    QVERIFY(!session.matches(0, 7));
+    QVERIFY(!session.matches(43, 7));
+    QVERIFY(!session.matches(42, 8));
+    session.noMutationObserved = true;
+    session.clearPending();
+    QVERIFY(!session.pending() && !session.blocked &&
+            !session.isQuarantined(42) && session.multiRowSelected &&
+            !session.noMutationObserved && session.dirtyReason.isEmpty());
+
+    session.reserve(12, false, false, false, {});
+    session.intent = 66;
+    session.deadline->start(10000);
+    session.quarantine(66, QStringLiteral("timed out"));
+    QVERIFY(!session.pending() && !session.deadline->isActive() &&
+            session.blocked && session.isQuarantined(66) &&
+            !session.isQuarantined(65));
+    QCOMPARE(session.error, QStringLiteral("timed out"));
+
+    session.reserve(13, false, false, false, {});
+    session.intent = 77;
+    session.failDisconnected(QStringLiteral("helper disconnected"));
+    QVERIFY(!session.pending() && session.blocked && session.isQuarantined(77) &&
+            !session.multiRowSelected);
+    QCOMPARE(session.error, QStringLiteral("helper disconnected"));
+
+    session.resetAll();
+    QVERIFY(!session.pending() && !session.blocked &&
+            !session.isQuarantined(77) && !session.multiRowSelected &&
+            session.error.isEmpty());
   }
 
 };

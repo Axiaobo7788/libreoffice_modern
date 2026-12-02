@@ -32,6 +32,7 @@ class ReferenceWorkerState;
 class ParagraphIndentWorkerState;
 class TableLayoutWorkerState;
 class TableSplitWorkerState;
+class TableDistributeRowsWorkerState;
 class ListStructureWorkerState;
 class PageColumnsWorkerState;
 class CharacterFormatWorkerState;
@@ -214,6 +215,10 @@ public:
   void splitTable(int mode, const QString &expectedText, int cursor, int row,
                   int column, int rows, int columns, quint64 contextGeneration,
                   quint64 epoch, quint64 intent);
+  void distributeTableRows(const QString &expectedText, int cursor, int row,
+                           int column, int rows, int columns,
+                           quint64 contextGeneration, quint64 epoch,
+                           quint64 intent);
   void setTableBorder(const QString &preset, const QString &expectedText,
                       int cursor, int row, int column, int rows, int columns,
                       quint64 contextGeneration, quint64 epoch,
@@ -377,6 +382,10 @@ signals:
   void splitTableResult(quint64 epoch, quint64 intent,
                         quint64 contextGeneration, int mode, bool applied,
                         bool mutationStarted, QString error);
+  void tableDistributeRowsResult(quint64 epoch, quint64 intent,
+                                 quint64 contextGeneration, bool applied,
+                                 bool unchanged, bool mutationStarted,
+                                 QString error);
   void tableBorderResult(quint64 epoch, quint64 intent,
                          quint64 contextGeneration, QString preset,
                          bool applied, QString error);
@@ -750,6 +759,8 @@ private:
   QTimer *m_splitCellDeadline = nullptr;
   void finishSplitTable(const QString &error = {});
   TableSplitWorkerState *m_tableSplitState = nullptr;
+  void finishTableDistributeRows(const QString &failure = {});
+  TableDistributeRowsWorkerState *m_tableDistributeRowsState = nullptr;
   void finishTableBorder(const QString &error = {});
   QString m_tableBorderPreset;
   quint64 m_tableBorderIntent = 0, m_tableBorderContextGeneration = 0;
@@ -1181,7 +1192,8 @@ private:
   void finishInlineInsertion();
   QString insertionContextError(const QString &expected, int cursor, quint64 epoch) const;
   int currentSearchCaretPosition() const;
-  void invalidateTableTextContext(int retainedSearchCaret = -1);
+  void invalidateTableTextContext(int retainedSearchCaret = -1,
+                                  bool preserveSelectionAnchor = false);
   void runLoop();
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);

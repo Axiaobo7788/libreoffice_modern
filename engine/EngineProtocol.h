@@ -215,6 +215,8 @@ enum class Message : quint16 {
   ImageAlignResult,
   ApplyListStructure,
   ListStructureResult,
+  DistributeTableRows,
+  TableDistributeRowsResult,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

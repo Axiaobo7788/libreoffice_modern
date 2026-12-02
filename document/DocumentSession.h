@@ -7,6 +7,7 @@
 #include "writer/formatting/CharacterFormatSessionState.h"
 #include "writer/formatting/TableLayoutSessionState.h"
 #include "writer/formatting/TableSplitSessionState.h"
+#include "writer/formatting/TableDistributeRowsSessionState.h"
 #include "writer/formatting/ListStructureSessionState.h"
 #include "writer/formatting/PageColumnsSessionState.h"
 #include "writer/indexes/IndexEntrySessionState.h"
@@ -79,6 +80,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool splitTableAvailable READ splitTableAvailable NOTIFY changed)
   Q_PROPERTY(bool splitTablePending READ splitTablePending NOTIFY changed)
   Q_PROPERTY(QString splitTableError READ splitTableError NOTIFY changed)
+  Q_PROPERTY(bool tableDistributeRowsAvailable READ tableDistributeRowsAvailable NOTIFY changed)
+  Q_PROPERTY(bool tableDistributeRowsPending READ tableDistributeRowsPending NOTIFY changed)
+  Q_PROPERTY(QString tableDistributeRowsError READ tableDistributeRowsError NOTIFY changed)
   Q_PROPERTY(bool listStructurePending READ listStructurePending NOTIFY changed)
   Q_PROPERTY(QString listStructureError READ listStructureError NOTIFY changed)
   Q_PROPERTY(quint64 tableContextGeneration READ tableContextGeneration NOTIFY changed)
@@ -1344,6 +1348,7 @@ public:
         languageSelectionPending() ||
         splitTableCellPending() ||
         splitTablePending() ||
+        tableDistributeRowsPending() ||
         tableLayoutPending() ||
         tableBorderPending() || tableCellBackgroundPending() ||
         tableCellVerticalAlignmentPending() || tableToTextPending() ||
@@ -1389,6 +1394,15 @@ public:
   bool splitTableAvailable() const;
   bool splitTablePending() const { return m_tableSplitState->pending(); }
   QString splitTableError() const { return m_tableSplitState->error; }
+  Q_INVOKABLE bool distributeTableRows(quint64 expectedEpoch,
+                                       quint64 expectedTableGeneration);
+  bool tableDistributeRowsAvailable() const;
+  bool tableDistributeRowsPending() const {
+    return m_tableDistributeRowsState->pending();
+  }
+  QString tableDistributeRowsError() const {
+    return m_tableDistributeRowsState->error;
+  }
   quint64 tableContextGeneration() const {
     return m_tableContextValid ? m_tableContextGeneration : 0;
   }
@@ -1681,6 +1695,9 @@ signals:
                               bool applied, QString error);
   void splitTableFinished(quint64 epoch, quint64 tableContextGeneration,
                           int mode, bool applied, QString error);
+  void tableDistributeRowsFinished(quint64 epoch,
+                                   quint64 tableContextGeneration,
+                                   bool applied, bool unchanged, QString error);
   void tableBorderFinished(quint64 epoch, quint64 contextGeneration,
                            QString preset, bool applied, QString error);
   void tableCellBackgroundFinished(quint64 epoch,
@@ -2163,6 +2180,7 @@ private:
   QString localizedRedlineDecisionError(const QString &message) const;
   QString localizedImageArrangeError(const QString &message) const;
   QString localizedImageAlignError(const QString &message) const;
+  QString localizedTableDistributeRowsError(const QString &message) const;
   void invalidateFindMatch();
   void invalidateBookmarkNavigationSelection();
   void quarantineBookmarkNavigation(const QString &problem);
@@ -2365,6 +2383,7 @@ private:
   ParagraphIndentSessionState *m_paragraphIndentState = nullptr;
   TableLayoutSessionState *m_tableLayoutState = nullptr;
   TableSplitSessionState *m_tableSplitState = nullptr;
+  TableDistributeRowsSessionState *m_tableDistributeRowsState = nullptr;
   PageColumnsSessionState *m_pageColumnsState = nullptr;
   CharacterFormatSessionState *m_characterFormatState = nullptr;
   ThesaurusSessionState *m_thesaurusState = nullptr;

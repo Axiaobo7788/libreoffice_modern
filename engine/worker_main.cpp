@@ -329,6 +329,16 @@ int main(int argc, char **argv) {
                 {"mutationStarted", mutationStarted}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::tableDistributeRowsResult, &app,
+        [&](quint64 e, quint64 intent, quint64 generation, bool applied,
+            bool unchanged, bool mutationStarted, const QString &error) {
+          send(lm::Message::TableDistributeRowsResult, e,
+               {{"intent", QVariant::fromValue(intent)},
+                {"generation", QVariant::fromValue(generation)},
+                {"applied", applied}, {"unchanged", unchanged},
+                {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::textSelectionIdentityResult, &app,
         [&](quint64 e, quint64 ticket, quint64 generation,
             const QByteArray &sha256, int utf8Bytes, const QString &error) {
@@ -1348,6 +1358,36 @@ int main(int argc, char **argv) {
                     data.value("columns").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::DistributeTableRows:
+                worker->distributeTableRows(
+                    data.value("text").metaType() == QMetaType::fromType<QString>()
+                        ? data.value("text").toString()
+                        : QString(),
+                    data.value("cursor").metaType() == QMetaType::fromType<int>()
+                        ? data.value("cursor").toInt()
+                        : -1,
+                    data.value("row").metaType() == QMetaType::fromType<int>()
+                        ? data.value("row").toInt()
+                        : -1,
+                    data.value("column").metaType() == QMetaType::fromType<int>()
+                        ? data.value("column").toInt()
+                        : -1,
+                    data.value("rows").metaType() == QMetaType::fromType<int>()
+                        ? data.value("rows").toInt()
+                        : 0,
+                    data.value("columns").metaType() == QMetaType::fromType<int>()
+                        ? data.value("columns").toInt()
+                        : 0,
+                    data.value("generation").metaType() ==
+                            QMetaType::fromType<quint64>()
+                        ? data.value("generation").toULongLong()
+                        : 0,
+                    e,
+                    data.value("intent").metaType() ==
+                            QMetaType::fromType<quint64>()
+                        ? data.value("intent").toULongLong()
+                        : 0);
                 break;
               case Message::CaptureTextSelectionIdentity:
                 worker->captureTextSelectionIdentity(

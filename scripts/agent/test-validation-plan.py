@@ -209,7 +209,8 @@ class PlannerTests(unittest.TestCase):
             'architecture-runtime', 'architecture-native-fcitx-isolated',
             'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
             'table-select', 'table-split', 'table-split-table', 'table-borders',
-            'table-cell-background', 'table-cell-vertical-alignment', 'table-layout',
+            'table-cell-background', 'table-cell-vertical-alignment',
+            'table-distribute-rows', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
             'table-text-to-table', 'table-toolbar-ui', 'table-toolbar-gui-only',
             'render-hardening', 'logic-hardening',
@@ -242,6 +243,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['table-borders'], 'table-tests')
         self.assertEqual(registered['table-cell-background'], 'table-tests')
         self.assertEqual(registered['table-cell-vertical-alignment'], 'table-tests')
+        self.assertEqual(registered['table-distribute-rows'], 'table-tests')
         self.assertEqual(registered['table-layout'], 'table-tests')
         self.assertEqual(registered['table-convert'], 'table-tests')
         self.assertEqual(registered['table-text-to-table-preflight'], 'table-tests')
@@ -259,6 +261,8 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('tableCellBackgroundWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableCellVerticalAlignmentContract', targets['table-tests']['functions'])
         self.assertIn('tableCellVerticalAlignmentWorkflow', targets['table-tests']['functions'])
+        self.assertIn('tableDistributeRowsContract', targets['table-tests']['functions'])
+        self.assertIn('tableDistributeRowsWorkflow', targets['table-tests']['functions'])
         self.assertIn('tableToTextWorkflow', targets['table-tests']['functions'])
         self.assertIn('textToTableContractPreflight', targets['table-tests']['functions'])
         self.assertIn('textToTableWorkflow', targets['table-tests']['functions'])
@@ -268,6 +272,8 @@ class PlannerTests(unittest.TestCase):
         self.assertIn('classicTableToolbarCaptionAndSortWorkflow', targets['table-toolbar-tests']['functions'])
         self.assertIn('classicTableToolbarOverflowAndEpochFence', targets['table-toolbar-tests']['functions'])
         self.assertIn('classicTableToolbarPrivateWaylandWorkflow', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableDistributeRowsWorkflow', targets['table-toolbar-tests']['functions'])
+        self.assertIn('classicTableDistributeRowsPrivateWaylandWorkflow', targets['table-toolbar-tests']['functions'])
         self.assertEqual(registered['foundation-input'], 'input-tests')
         self.assertEqual(registered['recent-documents'],
                          'recent-documents-tests')

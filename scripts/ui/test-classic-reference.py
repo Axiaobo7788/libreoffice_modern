@@ -482,6 +482,60 @@ class ClassicReferenceTests(unittest.TestCase):
         source = data["sources"]["newMenu"]
         self.assertEqual(source["path"], REFERENCE.SOURCES["newMenu"])
 
+    def test_table_size_menu_connects_distribute_rows_only(self):
+        data = generated_data()
+        table_menu = data["menu"][6]
+        self.assertEqual(table_menu["uno"], ".uno:TableMenu")
+        size_menu = table_menu["children"][4]
+        self.assertEqual(size_menu["uno"], ".uno:TableAutoFitMenu")
+        distribute_rows = size_menu["children"][3]
+        distribute_columns = size_menu["children"][8]
+        merge_table = table_menu["children"][8]
+        self.assertEqual(distribute_rows["uno"], ".uno:DistributeRows")
+        self.assertEqual(distribute_rows["registryId"], "writer.tableDistributeRows")
+        self.assertEqual(distribute_columns["uno"], ".uno:DistributeColumns")
+        self.assertEqual(distribute_columns["registryId"], "")
+        self.assertEqual(merge_table["uno"], ".uno:MergeTable")
+        self.assertEqual(merge_table["registryId"], "")
+        dock_unos = set(data["tableDockCommands"])
+        self.assertNotIn(".uno:DistributeRows", dock_unos)
+        self.assertNotIn(".uno:DistributeColumns", dock_unos)
+        self.assertNotIn(".uno:MergeTable", dock_unos)
+        self.assertNotIn(".uno:OptimizeTable", dock_unos)
+
+        with (ROOT / "docs/ui/official-command-inventory.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        size_rows = {
+            (row["order"], row["uno"]): row
+            for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:TableMenu/.uno:TableAutoFitMenu"
+        }
+        self.assertEqual(size_rows[("3", ".uno:DistributeRows")]["registry_id"],
+                         "writer.tableDistributeRows")
+        self.assertEqual(size_rows[("3", ".uno:DistributeRows")]["implementation"],
+                         "connected")
+        self.assertEqual(size_rows[("8", ".uno:DistributeColumns")]["registry_id"], "")
+        self.assertEqual(size_rows[("8", ".uno:DistributeColumns")]["implementation"],
+                         "not-implemented")
+        merge_row = next(
+            row for row in rows
+            if row["region"] == "menu" and
+            row["parent"] == "/.uno:TableMenu" and
+            row["order"] == "8" and
+            row["uno"] == ".uno:MergeTable"
+        )
+        self.assertEqual(merge_row["registry_id"], "")
+        self.assertEqual(merge_row["implementation"], "not-implemented")
+        optimize_row = next(
+            row for row in rows
+            if row["region"] == "table" and
+            row["order"] == "18" and
+            row["uno"] == ".uno:OptimizeTable"
+        )
+        self.assertEqual(optimize_row["registry_id"], "")
+        self.assertEqual(optimize_row["implementation"], "not-implemented")
+
 
 if __name__ == "__main__":
     unittest.main()

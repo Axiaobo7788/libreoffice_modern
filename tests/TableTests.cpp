@@ -2,6 +2,7 @@
 #include "document/DocumentSession.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/TableActions.h"
+#include "engine/writer/formatting/TableDistributeRowsActions.h"
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QDir>
@@ -3171,6 +3172,905 @@ private slots:
                               owned.tableContextGeneration()));
     QVERIFY(!owned.dirty());
     QCOMPARE(bytes(readonlyCopy), readonlyBytes);
+  }
+  void tableDistributeRowsContract() {
+    QProcess selfTest;
+    selfTest.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                   {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_distribute_rows.py"),
+                    QStringLiteral("--self-test")});
+    QVERIFY(selfTest.waitForFinished(10000));
+    QVERIFY2(selfTest.exitCode() == 0,
+             selfTest.readAllStandardError().constData());
+    QVERIFY(lm::isTableDistributeRowsCommand(QStringLiteral(".uno:DistributeRows")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:DistributeColumns")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:MergeTable")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QStringLiteral(".uno:distributerows")));
+    QVERIFY(!lm::isTableDistributeRowsCommand(QString()));
+    QVERIFY(lm::isTableDistributeColumnsCommand(QStringLiteral(".uno:DistributeColumns")));
+    QVERIFY(lm::isTableMergeCommand(QStringLiteral(".uno:MergeTable")));
+  }
+  void tableDistributeRowsWorkflow() {
+    const QDir fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const QString naturalFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows.odt"));
+    const QString explicitFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows explicit.odt"));
+    const QString oneRowFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows one-row.odt"));
+    const QString readonlyFixture =
+        fixtureDir.filePath(QStringLiteral("readonly table distribute rows.odt"));
+    const QString protectedFixture =
+        fixtureDir.filePath(QStringLiteral("protected table distribute rows.odt"));
+    for (const QString &path : {naturalFixture, explicitFixture, oneRowFixture,
+                                readonlyFixture, protectedFixture})
+      QVERIFY2(QFileInfo(path).isFile(), qPrintable(path));
+
+    const auto bytes = [](const QString &path) {
+      QFile f(path);
+      return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const auto runOracle = [](const QStringList &args) {
+      QProcess oracle;
+      oracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          QStringList{QStringLiteral(LM_TEST_SCRIPTS "/verify_table_distribute_rows.py")} +
+              args);
+      QVERIFY(oracle.waitForFinished(15000));
+      QVERIFY2(oracle.exitCode() == 0,
+               (oracle.readAllStandardOutput() + "\n" +
+                oracle.readAllStandardError())
+                   .constData());
+    };
+
+    const QString prefix = work.path() + QStringLiteral("/distribute rows");
+    const QString source = prefix + QStringLiteral(" source 中文.odt");
+    QVERIFY(QFile::copy(naturalFixture, source));
+    const QByteArray originalSource = bytes(source);
+
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = prefix + QStringLiteral(" profile");
+    lm::DocumentSession owned(config);
+    lm::CommandRegistry commands(&owned);
+    QSignalSpy results(&owned, &lm::DocumentSession::commandResult);
+    QSignalSpy saved(&owned, &lm::DocumentSession::saved);
+    QSignalSpy distDone(&owned, &lm::DocumentSession::tableDistributeRowsFinished);
+    QSignalSpy tableSelected(&owned, &lm::DocumentSession::tableSelectionFinished);
+    QSignalSpy structureRejected(&owned, &lm::DocumentSession::tableStructureRejected);
+
+    const auto receipt = [&](const QString &name, int from) {
+      for (int i = from; i < results.size(); ++i)
+        if (QJsonDocument::fromJson(results[i][0].toByteArray())
+                .object()["commandName"] == name)
+          return true;
+      return false;
+    };
+    const auto key = [&](int code) {
+      owned.key(LOK_KEYEVENT_KEYINPUT, 0, code);
+      owned.key(LOK_KEYEVENT_KEYUP, 0, code);
+    };
+    const auto enterTable = [&]() {
+      const int from = results.size();
+      owned.command(QStringLiteral(".uno:JumpToNextTable"));
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:JumpToNextTable"), from),
+                               10000);
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() > 0 &&
+                                   owned.tableSelectionAvailable(),
+                               10000);
+    };
+    const auto selectTyped = [&](const QString &uno) {
+      const int selFrom = tableSelected.size();
+      QVERIFY(owned.selectTableSelection(uno, owned.documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(tableSelected.size(), selFrom + 1, 10000);
+      QVERIFY2(tableSelected.last()[1].toBool(),
+               qPrintable(tableSelected.last()[2].toString()));
+    };
+    const auto saveFile = [&](const QString &path) {
+      const int n = saved.size();
+      owned.save(QUrl::fromLocalFile(path));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      QVERIFY(saved.last()[0].toBool());
+    };
+
+    // 0. Action-only CommandRegistry contract & PARKED absence.
+    auto *distCmd = commands.get(QStringLiteral("writer.tableDistributeRows"));
+    QVERIFY(distCmd);
+    QCOMPARE(distCmd->uno, QStringLiteral(".uno:DistributeRows"));
+    QCOMPARE(distCmd->category, QStringLiteral("Table"));
+    QVERIFY(distCmd->shortcut.isEmpty() && distCmd->arguments.isEmpty());
+    QVERIFY(!distCmd->checkable && !distCmd->checked &&
+            !distCmd->stateObserved && distCmd->value.isEmpty() &&
+            !distCmd->enabled);
+    QVERIFY(!commands.get(QStringLiteral("writer.tableDistributeColumns")));
+    QVERIFY(!commands.get(QStringLiteral("writer.tableMergeTable")));
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(), 1));
+    QVERIFY(!owned.dirty());
+
+    const auto verifyActionOnly = [&](bool expectedEnabled) {
+      QCOMPARE(distCmd->enabled, expectedEnabled);
+      QVERIFY(!distCmd->checkable && !distCmd->checked &&
+              !distCmd->stateObserved && distCmd->value.isEmpty());
+    };
+
+    // 1. Natural asymmetric 3x2 table: outside-table, collapsed, EntireCell,
+    //    EntireRow rejections + SelectTable + EntireColumn + repeated call.
+    owned.open(QUrl::fromLocalFile(source), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(), 1));
+    QVERIFY(!owned.dirty());
+
+    // Synthetic commandState must never set stateObserved/checked or override availability.
+    for (const QString &spoof : {QStringLiteral("enabled"),
+                                 QStringLiteral("true"),
+                                 QStringLiteral("disabled")}) {
+      QMetaObject::invokeMethod(&owned, "commandState", Qt::DirectConnection,
+                                Q_ARG(QString, QStringLiteral(".uno:DistributeRows")),
+                                Q_ARG(QString, spoof));
+      verifyActionOnly(false);
+    }
+
+    const QString baseline = prefix + QStringLiteral(" baseline.odt");
+    const QString applied = prefix + QStringLiteral(" applied.odt");
+    const QString undone = prefix + QStringLiteral(" undone.odt");
+    const QString redone = prefix + QStringLiteral(" redone.odt");
+    const QString reopened = prefix + QStringLiteral(" reopened.odt");
+    saveFile(baseline);
+    QVERIFY(!owned.dirty());
+
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    // Collapsed cell in A1 -> disabled.
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                       owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    // EntireCell -> disabled (zero false-enabled).
+    selectTyped(QStringLiteral(".uno:EntireCell"));
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                       owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    // Collapse and verify EntireRow -> disabled (zero false-enabled).
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:EntireRow"));
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                       owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    // Reopen clean baseline -> SelectTable -> trigger via CommandRegistry.
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+
+    // (1a) Pointer S11 / non-left / Shift+DoubleClick / S13 single-cell drag
+    //      regressions plus positive Shift+LeftClick multi-row verification.
+    {
+      QSignalSpy found(&owned, &lm::DocumentSession::findFinished);
+      const auto locate = [&](const QString &needle) {
+        const int before = found.size();
+        const bool started =
+            owned.findLiteral(needle, false, true, owned.documentEpoch());
+        if (!started)
+          return QRectF();
+        QTest::qWait(0);
+        QElapsedTimer timer;
+        timer.start();
+        while (found.size() < before + 1 && timer.elapsed() < 10000)
+          QTest::qWait(20);
+        if (found.size() < before + 1 || !found.last()[2].toBool())
+          return QRectF();
+        return found.last()[4].toRectF();
+      };
+
+      const QRectF a1Rect = locate(QStringLiteral("R1C1 line 1"));
+      QVERIFY(!a1Rect.isEmpty());
+      const QPoint ptA1(qRound(a1Rect.center().x()),
+                        qRound(a1Rect.center().y()));
+
+      const QRectF r2Rect = locate(QStringLiteral("R2C1 中文"));
+      QVERIFY(!r2Rect.isEmpty());
+      const QPoint ptR2C1(qRound(r2Rect.center().x()),
+                          qRound(r2Rect.center().y()));
+
+      const QRectF r3Rect = locate(QStringLiteral("R3C1"));
+      QVERIFY(!r3Rect.isEmpty() && r3Rect.width() > 40.0);
+      const QPoint ptR3C1(qRound(r3Rect.center().x()),
+                          qRound(r3Rect.center().y()));
+
+      const auto resetToA1 = [&] {
+        // Cross into R2C1 first when not already there so clicking ptA1 always
+        // crosses a cell boundary and emits fresh A11Y_FOCUSED_CELL_CHANGED
+        // (even after non-left clicks that keep Writer's caret inside A1 or
+        // Shift+DoubleClick keeping surroundingText at "R1C1 line 1").
+        if (owned.surroundingText() != QStringLiteral("R2C1 中文")) {
+          owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptR2C1, 1, 1, 0);
+          owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptR2C1, 1, 1, 0);
+          QTRY_VERIFY_WITH_TIMEOUT(
+              owned.tableContextGeneration() > 0 &&
+                  owned.surroundingText() == QStringLiteral("R2C1 中文"),
+              10000);
+        }
+        const quint64 genBefore = owned.tableContextGeneration();
+        owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptA1, 1, 1, 0);
+        owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptA1, 1, 1, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(
+            owned.tableContextGeneration() != genBefore &&
+                owned.tableContextGeneration() > 0 &&
+                owned.surroundingText() == QStringLiteral("R1C1 line 1") &&
+                !owned.tableDistributeRowsAvailable(),
+            10000);
+      };
+
+      // Place collapsed caret in Row 0 (A1).
+      resetToA1();
+      const quint64 genAtA1 = owned.tableContextGeneration();
+
+      // S11 attack: direct double-click (count=2, buttons=1, modifiers=0) in Row 2.
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptR3C1, 2, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptR3C1, 2, 1, 0);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          owned.tableContextGeneration() != genAtA1 &&
+              owned.surroundingText() == QStringLiteral("R3C1"),
+          10000);
+      QTest::qWait(100);
+      QVERIFY2(!owned.tableDistributeRowsAvailable(),
+               "Double-click across rows must not false-enable Distribute Rows Evenly");
+      verifyActionOnly(false);
+      QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                         owned.tableContextGeneration()));
+      QVERIFY(!owned.dirty());
+
+      // Non-left pointer press (buttons=2, count=1, modifiers=0) from A1 into R3C1.
+      resetToA1();
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptR3C1, 1, 2, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptR3C1, 1, 2, 0);
+      QTest::qWait(150);
+      QVERIFY2(!owned.tableDistributeRowsAvailable(),
+               "Non-left press across rows must not false-enable Distribute Rows Evenly");
+      verifyActionOnly(false);
+      QVERIFY(!owned.dirty());
+
+      // Shift+DoubleClick (count=2, buttons=1, modifiers=0x1000) from A1 into R3C1.
+      resetToA1();
+      const quint64 genBeforeShiftDbl = owned.tableContextGeneration();
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptR3C1, 2, 1, 0x1000);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptR3C1, 2, 1, 0x1000);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          owned.tableContextGeneration() != genBeforeShiftDbl, 10000);
+      QTest::qWait(100);
+      QVERIFY2(!owned.tableDistributeRowsAvailable(),
+               "Shift+DoubleClick across rows must not false-enable Distribute Rows Evenly");
+      verifyActionOnly(false);
+      QVERIFY(!owned.dirty());
+
+      // S13 regression: single-cell drag strictly inside R3C1 starting from A1.
+      resetToA1();
+      const quint64 genBeforeDrag = owned.tableContextGeneration();
+      const QPoint r3DragStart(qRound(r3Rect.left()) + 10,
+                               qRound(r3Rect.center().y()));
+      const QPoint r3DragEnd(qRound(r3Rect.right()) - 10,
+                             qRound(r3Rect.center().y()));
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, r3DragStart, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEMOVE, r3DragEnd, 1, 1, 0);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, r3DragEnd, 1, 1, 0);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          owned.tableContextGeneration() != genBeforeDrag &&
+              owned.surroundingText() == QStringLiteral("R3C1"),
+          10000);
+      QTest::qWait(100);
+      QVERIFY2(!owned.tableDistributeRowsAvailable(),
+               "Single-cell drag in Row 2 from Row 0 must not false-enable Distribute Rows Evenly");
+      verifyActionOnly(false);
+      QVERIFY(!owned.dirty());
+
+      // Positive Shift+LeftClick regression: A1 -> Shift+LeftClick R3C1 enables.
+      resetToA1();
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONDOWN, ptR3C1, 1, 1, 0x1000);
+      owned.mouse(LOK_MOUSEEVENT_MOUSEBUTTONUP, ptR3C1, 1, 1, 0x1000);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          owned.tableDistributeRowsAvailable() && distCmd->enabled, 10000);
+      verifyActionOnly(true);
+
+      // Return collapsed caret cleanly to A1 before SelectTable below.
+      resetToA1();
+    }
+
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable() &&
+                                 distCmd->enabled,
+                             10000);
+    verifyActionOnly(true);
+    // Spoofing disabled/true while enabled must keep action-only invariant.
+    QMetaObject::invokeMethod(&owned, "commandState", Qt::DirectConnection,
+                              Q_ARG(QString, QStringLiteral(".uno:DistributeRows")),
+                              Q_ARG(QString, QStringLiteral("true")));
+    verifyActionOnly(true);
+
+    const quint64 reqEpoch = owned.documentEpoch();
+    const quint64 reqGen = owned.tableContextGeneration();
+    const int distFrom = distDone.size();
+    QVERIFY(commands.trigger(QStringLiteral("writer.tableDistributeRows")));
+    QCOMPARE(structureRejected.size(), 0);
+    QVERIFY(owned.tableDistributeRowsPending() &&
+            !owned.tableDistributeRowsAvailable() && owned.dirty());
+    verifyActionOnly(false);
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), distFrom + 1, 15000);
+    QCOMPARE(distDone.last()[0].toULongLong(), reqEpoch);
+    QCOMPARE(distDone.last()[1].toULongLong(), reqGen);
+    QVERIFY(distDone.last()[2].toBool());  // applied
+    QVERIFY(!distDone.last()[3].toBool()); // !unchanged
+    QVERIFY(distDone.last()[4].toString().isEmpty());
+    QVERIFY(owned.dirty() && !owned.dirtyStateUnknown());
+    QTRY_VERIFY_WITH_TIMEOUT(commands.get(QStringLiteral("edit.undo"))->enabled &&
+                                 !commands.get(QStringLiteral("edit.redo"))->enabled,
+                             10000);
+
+    saveFile(applied);
+    QVERIFY(!owned.dirty());
+    int from = results.size();
+    owned.command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    saveFile(undone);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Redo"), from), 10000);
+    saveFile(redone);
+    owned.open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(reopened);
+    runOracle({QStringLiteral("--lifecycle"), QStringLiteral("--rows"),
+               QStringLiteral("0,1,2"), QStringLiteral("--min-twips"),
+               QStringLiteral("900"), source, baseline, applied, undone, redone,
+               reopened});
+    QCOMPARE(bytes(source), originalSource);
+
+    // 1b. EntireColumn selection on natural 3x2 table -> applied + byte-exact Undo/Redo/Reopen.
+    const QString colApplied = prefix + QStringLiteral(" col-applied.odt");
+    const QString colUndone = prefix + QStringLiteral(" col-undone.odt");
+    const QString colRedone = prefix + QStringLiteral(" col-redone.odt");
+    const QString colReopened = prefix + QStringLiteral(" col-reopened.odt");
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:EntireColumn"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY(distDone.last()[2].toBool() && !distDone.last()[3].toBool());
+    }
+    saveFile(colApplied);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    saveFile(colUndone);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Redo"), from), 10000);
+    saveFile(colRedone);
+    owned.open(QUrl::fromLocalFile(colRedone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(colReopened);
+    runOracle({QStringLiteral("--lifecycle"), QStringLiteral("--rows"),
+               QStringLiteral("0,1,2"), QStringLiteral("--min-twips"),
+               QStringLiteral("900"), source, baseline, colApplied, colUndone,
+               colRedone, colReopened});
+
+    // 2. Repeated invocation (ADV-DR-EQUAL-TWICE + 2x Undo == baseline).
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    for (int step = 0; step < 2; ++step) {
+      QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY2(distDone.last()[2].toBool() && !distDone.last()[3].toBool(),
+               qPrintable(distDone.last()[4].toString()));
+    }
+    for (int step = 0; step < 2; ++step) {
+      from = results.size();
+      owned.command(QStringLiteral(".uno:Undo"));
+      QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    }
+    const QString doubleUndone = prefix + QStringLiteral(" double-undone.odt");
+    saveFile(doubleUndone);
+    runOracle({QStringLiteral("--unchanged"), baseline, doubleUndone});
+
+    // 3. Explicit style:min-row-height (2.4cm / 0.6cm / 0.6cm):
+    //    (3a) Whole table (SelectTable) + (3b) Partial 2-row Shift+Down.
+    const QString expCopy = prefix + QStringLiteral(" explicit.odt");
+    const QString expBase = prefix + QStringLiteral(" explicit-base.odt");
+    const QString expApp = prefix + QStringLiteral(" explicit-app.odt");
+    const QString expUndo = prefix + QStringLiteral(" explicit-undo.odt");
+    const QString expRedo = prefix + QStringLiteral(" explicit-redo.odt");
+    const QString expReop = prefix + QStringLiteral(" explicit-reop.odt");
+    QVERIFY(QFile::copy(explicitFixture, expCopy));
+    owned.open(QUrl::fromLocalFile(expCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(expBase);
+
+    owned.open(QUrl::fromLocalFile(expBase), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY(distDone.last()[2].toBool() && !distDone.last()[3].toBool());
+    }
+    saveFile(expApp);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    saveFile(expUndo);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Redo"), from), 10000);
+    saveFile(expRedo);
+    owned.open(QUrl::fromLocalFile(expRedo), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(expReop);
+    runOracle({QStringLiteral("--lifecycle"), QStringLiteral("--rows"),
+               QStringLiteral("0,1,2"), QStringLiteral("--min-twips"),
+               QStringLiteral("1300"), expCopy, expBase, expApp, expUndo,
+               expRedo, expReop});
+
+    // (3b) Partial 2-row selection via Shift+Down across Rows 1-2 (Row 3 untouched).
+    const QString partApp = prefix + QStringLiteral(" partial-app.odt");
+    const QString partUndo = prefix + QStringLiteral(" partial-undo.odt");
+    const QString partRedo = prefix + QStringLiteral(" partial-redo.odt");
+    const QString partReop = prefix + QStringLiteral(" partial-reop.odt");
+    owned.open(QUrl::fromLocalFile(expBase), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    // 1st Shift+Down stays inside A1 (R1C1 line 1 -> line 2): MUST stay disabled!
+    key(1024 | 0x1000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.textContextValid(), 10000);
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    // Remaining 3 Shift+Downs cross into Row 2 (R2C1 中文): MUST enable!
+    key(1024 | 0x1000);
+    key(1024 | 0x1000);
+    key(1024 | 0x1000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    // Shift+Up back into Row 1 must disable again, then Shift+Down re-enables!
+    key(1025 | 0x1000);
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.tableDistributeRowsAvailable(), 10000);
+    key(1024 | 0x1000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY(distDone.last()[2].toBool() && !distDone.last()[3].toBool());
+    }
+    saveFile(partApp);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    saveFile(partUndo);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Redo"), from), 10000);
+    saveFile(partRedo);
+    owned.open(QUrl::fromLocalFile(partRedo), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(partReop);
+    runOracle({QStringLiteral("--lifecycle"), QStringLiteral("--rows"),
+               QStringLiteral("0,1"), QStringLiteral("--min-twips"),
+               QStringLiteral("1300"), expCopy, expBase, partApp, partUndo,
+               partRedo, partReop});
+
+    // 4. Rejections & Live Challenge 1 Proof:
+    // (4a) 1-row table (1x3).
+    const QString oneRowCopy = prefix + QStringLiteral(" one-row.odt");
+    QVERIFY(QFile::copy(oneRowFixture, oneRowCopy));
+    owned.open(QUrl::fromLocalFile(oneRowCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                       owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+
+    // (4b) LoadReadonly=true table.
+    const QString roCopy = prefix + QStringLiteral(" readonly.odt");
+    QVERIFY(QFile::copy(readonlyFixture, roCopy));
+    const QByteArray roOriginal = bytes(roCopy);
+    owned.open(QUrl::fromLocalFile(roCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && owned.readOnly(), 20000);
+    from = results.size();
+    owned.command(QStringLiteral(".uno:JumpToNextTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:JumpToNextTable"), from),
+                             10000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableContextGeneration() > 0 &&
+                                 owned.tableSelectionAvailable(),
+                             10000);
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QMetaObject::invokeMethod(&owned, "commandState", Qt::DirectConnection,
+                              Q_ARG(QString, QStringLiteral(".uno:SplitCell")),
+                              Q_ARG(QString, QStringLiteral("enabled")));
+    QMetaObject::invokeMethod(&owned, "commandState", Qt::DirectConnection,
+                              Q_ARG(QString, QStringLiteral(".uno:DistributeRows")),
+                              Q_ARG(QString, QStringLiteral("enabled")));
+    QVERIFY(!owned.tableDistributeRowsAvailable());
+    verifyActionOnly(false);
+    QVERIFY(!commands.trigger(QStringLiteral("writer.tableDistributeRows")));
+    QVERIFY(!owned.distributeTableRows(owned.documentEpoch(),
+                                       owned.tableContextGeneration()));
+    QVERIFY(!owned.dirty());
+    QCOMPARE(bytes(roCopy), roOriginal);
+
+    // (4c) Protected cell (R2C1 table:protected="true") on BOTH clean doc AND
+    //      already-dirty doc (LIVE Challenge 1 proof: unchanged=true,
+    //      !recoveryRequired(), dirty() preserved, ODF unchanged!).
+    const QString protCopy = prefix + QStringLiteral(" protected.odt");
+    const QString protBase = prefix + QStringLiteral(" protected-base.odt");
+    const QString protAfterClean = prefix + QStringLiteral(" protected-clean.odt");
+    const QString protAfterDirtyUndone =
+        prefix + QStringLiteral(" protected-dirty-undone.odt");
+    QVERIFY(QFile::copy(protectedFixture, protCopy));
+    owned.open(QUrl::fromLocalFile(protCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    saveFile(protBase);
+
+    // Clean protected doc: enter unprotected A1 until Core publishes
+    // .uno:SplitCell=enabled (real user cadence), then immediately SelectTable
+    // + DistributeRows to hit the live DR-P6 Core rejection path, and also
+    // verify Core's subsequent HasReadonlySel() tick disables SplitCell.
+    owned.open(QUrl::fromLocalFile(protBase), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    QTRY_VERIFY_WITH_TIMEOUT(owned.splitTableCellAvailable(), 10000);
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY(!distDone.last()[2].toBool()); // !applied
+      QVERIFY(distDone.last()[3].toBool());  // unchanged
+      QVERIFY(!distDone.last()[4].toString().isEmpty());
+      QVERIFY(!owned.recoveryRequired() && owned.ready() && !owned.dirty());
+    }
+    saveFile(protAfterClean);
+    runOracle({QStringLiteral("--unchanged"), protBase, protAfterClean});
+
+    // Already-dirty protected doc (wasModified == true on Core rejection!):
+    owned.open(QUrl::fromLocalFile(protBase), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.textContextValid(), 10000);
+    owned.paste(QStringLiteral("X"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.dirty() &&
+                                 owned.surroundingText().contains(QLatin1Char('X')),
+                             10000);
+    enterTable();
+    QTRY_VERIFY_WITH_TIMEOUT(owned.splitTableCellAvailable(), 10000);
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int d0 = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), d0 + 1, 15000);
+      QVERIFY(!distDone.last()[2].toBool()); // !applied
+      QVERIFY(distDone.last()[3].toBool());  // unchanged (Challenge 1!)
+      QVERIFY(!distDone.last()[4].toString().isEmpty());
+      QVERIFY2(!owned.recoveryRequired() && owned.ready(),
+               "Already-dirty protected-cell rejection must NOT quarantine!");
+      QVERIFY2(owned.dirty(),
+               "Prior confirmed dirty state must be preserved on clean no-op!");
+    }
+    // Undo the single outside edit "X" -> document matches protBase byte-identically!
+    from = results.size();
+    owned.command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(QStringLiteral(".uno:Undo"), from), 10000);
+    saveFile(protAfterDirtyUndone);
+    runOracle({QStringLiteral("--unchanged"), protBase, protAfterDirtyUndone});
+
+    // 5. Raw-UNO Defense-in-Depth for ALL 3 M2 UNOs on DocumentSession::command()
+    //    AND standalone lm::LibreOfficeEngine::command().
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+
+    const QString nulDist = QString::fromLatin1(".uno:DistributeRows\0x", 21);
+    const QByteArray nulArgs("{\"a\":\"b\0c\"}", 11);
+    const QList<QByteArray> malformedArgs = {
+        nulArgs,
+        QByteArrayLiteral("{not json"),
+        QByteArrayLiteral("[1,2]"),
+        QByteArrayLiteral("{\"a\":.5}"),
+        QByteArrayLiteral("{\"a\":1.}"),
+        QByteArrayLiteral("{\"a\":\"\\ud800\"}"),
+        QByteArray("{\"a\":\"\t\"}", 9),
+    };
+    const QStringList sessionAttacks = {
+        QStringLiteral(".uno:DistributeRows"),
+        QStringLiteral(".uno:distributerows"),
+        QStringLiteral(".uno:DistributeROWS"),
+        QStringLiteral(".UNO:DistributeRows"),
+        QStringLiteral(".uno:DistributeRows?"),
+        QStringLiteral(".uno:DistributeRows?a=1"),
+        QStringLiteral(".uno:DistributeRows#frag"),
+        QStringLiteral(".uno:DistributeRows."),
+        QStringLiteral(".uno:DistributeRows.foo"),
+        QStringLiteral(".uno:DistributeRows;a=1"),
+        QStringLiteral(".uno:DistributeRows:foo"),
+        QStringLiteral(".uno:DistributeRows=1"),
+        QStringLiteral(".uno:DistributeRows "),
+        QStringLiteral(" .uno:DistributeRows"),
+        nulDist,
+        QStringLiteral(".uno:DistributeColumns"),
+        QStringLiteral(".uno:distributecolumns"),
+        QStringLiteral(".uno:DistributeCOLUMNS"),
+        QStringLiteral(".UNO:DistributeColumns"),
+        QStringLiteral(".uno:DistributeColumns?a=1"),
+        QStringLiteral(".uno:DistributeColumns."),
+        QStringLiteral(".uno:MergeTable"),
+        QStringLiteral(".uno:mergetable"),
+        QStringLiteral(".uno:MergeTABLE"),
+        QStringLiteral(".UNO:MergeTable"),
+        QStringLiteral(".uno:MergeTable?a=1"),
+        QStringLiteral(".uno:MergeTable."),
+    };
+    from = results.size();
+    for (const QString &attack : sessionAttacks) {
+      owned.command(attack);
+      QCOMPARE(results.size(), from);
+      QVERIFY2(!owned.dirty(), qPrintable(attack));
+    }
+    for (const QByteArray &badArgs : malformedArgs) {
+      for (const QString &u : {QStringLiteral(".uno:DistributeRows"),
+                               QStringLiteral(".uno:DistributeColumns"),
+                               QStringLiteral(".uno:MergeTable")}) {
+        owned.command(u, badArgs);
+        QCOMPARE(results.size(), from);
+        QVERIFY2(!owned.dirty(), badArgs.constData());
+      }
+    }
+    QTest::qWait(50);
+    QCOMPARE(results.size(), from);
+    QVERIFY(!owned.dirty() && owned.ready() && !owned.recoveryRequired());
+    const QString afterAttacks = prefix + QStringLiteral(" after-attacks.odt");
+    saveFile(afterAttacks);
+    runOracle({QStringLiteral("--unchanged"), baseline, afterAttacks});
+
+    // Direct worker-side raw-UNO guard with SelectTable active:
+    {
+      auto rawConfig = lm::RuntimeConfig::discover();
+      rawConfig.profile = prefix + QStringLiteral(" raw-guard profile");
+      lm::LibreOfficeEngine native(
+          rawConfig, std::make_shared<std::atomic<quint64>>(0));
+      QSignalSpy rawOpened(&native, &lm::LibreOfficeEngine::opened);
+      QSignalSpy rawCallbacks(&native, &lm::LibreOfficeEngine::callback);
+      QSignalSpy rawUnchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
+      QSignalSpy rawFailed(&native, &lm::LibreOfficeEngine::failed);
+      QSignalSpy rawShutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
+      auto closeNative = qScopeGuard([&] {
+        native.shutdown();
+        rawShutdown.wait(10000);
+      });
+      native.open(baseline, 1);
+      QTRY_VERIFY_WITH_TIMEOUT(!rawOpened.isEmpty(), 20000);
+      const auto rawReceipt = [&](const QString &name, int since) {
+        for (int i = since; i < rawCallbacks.size(); ++i)
+          if (rawCallbacks[i][1].toInt() == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+              QJsonDocument::fromJson(rawCallbacks[i][2].toByteArray())
+                      .object()["commandName"] == name)
+            return true;
+        return false;
+      };
+      int cbFrom = rawCallbacks.size();
+      native.command(QStringLiteral(".uno:JumpToNextTable"), {}, 0);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          rawReceipt(QStringLiteral(".uno:JumpToNextTable"), cbFrom), 10000);
+      // SelectTable via raw UNO is itself blocked, so use SelectAll inside table
+      // (which selects the whole table in Writer) to prove Core would mutate if unguarded.
+      cbFrom = rawCallbacks.size();
+      native.command(QStringLiteral(".uno:SelectAll"), {}, 0);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          rawReceipt(QStringLiteral(".uno:SelectAll"), cbFrom), 10000);
+
+      const auto assertRawBlocked = [&](const QString &uno,
+                                        const QByteArray &args,
+                                        const char *reason, quint64 rawIntent) {
+        const int beforeUnchanged = rawUnchanged.size();
+        const int beforeCbs = rawCallbacks.size();
+        native.command(uno, args, rawIntent);
+        QTRY_COMPARE_WITH_TIMEOUT(rawUnchanged.size(), beforeUnchanged + 1, 5000);
+        QCOMPARE(rawUnchanged.last()[0].toULongLong(), quint64(1));
+        QCOMPARE(rawUnchanged.last()[1].toULongLong(), rawIntent);
+        QCOMPARE(rawUnchanged.last()[2].toString(), QString::fromLatin1(reason));
+        QCOMPARE(rawFailed.size(), 0);
+        QTest::qWait(20);
+        for (int i = beforeCbs; i < rawCallbacks.size(); ++i) {
+          const int type = rawCallbacks[i][1].toInt();
+          const QByteArray payload = rawCallbacks[i][2].toByteArray();
+          QVERIFY2(type != LOK_CALLBACK_UNO_COMMAND_RESULT, payload.constData());
+          QVERIFY2(type != LOK_CALLBACK_WINDOW, payload.constData());
+          QVERIFY2(type != LOK_CALLBACK_JSDIALOG, payload.constData());
+          if (type == LOK_CALLBACK_STATE_CHANGED)
+            QVERIFY2(payload != ".uno:ModifiedStatus=true", payload.constData());
+        }
+      };
+      constexpr auto kMalformed = "Malformed UNO command rejected";
+      constexpr auto kRowsReason =
+          "Distribute Rows Evenly requires the typed table-context API";
+      constexpr auto kColsReason =
+          "Distribute Columns Evenly is disabled (PARKED native Undo defect)";
+      constexpr auto kMergeReason =
+          "Merge Table is disabled (PARKED native modal and Undo blocker)";
+      quint64 rawIntent = 300;
+      for (const auto &[uno, reason] :
+           std::initializer_list<std::pair<QString, const char *>>{
+               {QStringLiteral(".uno:DistributeRows"), kRowsReason},
+               {QStringLiteral(".uno:distributerows"), kRowsReason},
+               {QStringLiteral(".uno:DistributeROWS"), kRowsReason},
+               {QStringLiteral(".UNO:DistributeRows"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows?"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows?a=1"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows#frag"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows."), kMalformed},
+               {QStringLiteral(".uno:DistributeRows.foo"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows;a=1"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows:foo"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows=1"), kMalformed},
+               {QStringLiteral(".uno:DistributeRows "), kMalformed},
+               {QStringLiteral(" .uno:DistributeRows"), kMalformed},
+               {nulDist, kMalformed},
+               {QStringLiteral(".uno:DistributeColumns"), kColsReason},
+               {QStringLiteral(".uno:distributecolumns"), kColsReason},
+               {QStringLiteral(".uno:DistributeCOLUMNS"), kColsReason},
+               {QStringLiteral(".UNO:DistributeColumns"), kMalformed},
+               {QStringLiteral(".uno:DistributeColumns?a=1"), kMalformed},
+               {QStringLiteral(".uno:DistributeColumns."), kMalformed},
+               {QStringLiteral(".uno:MergeTable"), kMergeReason},
+               {QStringLiteral(".uno:mergetable"), kMergeReason},
+               {QStringLiteral(".uno:MergeTABLE"), kMergeReason},
+               {QStringLiteral(".UNO:MergeTable"), kMalformed},
+               {QStringLiteral(".uno:MergeTable?a=1"), kMalformed},
+               {QStringLiteral(".uno:MergeTable."), kMalformed},
+           })
+        assertRawBlocked(uno, {}, reason, ++rawIntent);
+      for (const QByteArray &badArgs : malformedArgs)
+        assertRawBlocked(QStringLiteral(".uno:DistributeRows"), badArgs,
+                         kMalformed, ++rawIntent);
+      native.shutdown();
+      QTRY_VERIFY_WITH_TIMEOUT(!rawShutdown.isEmpty(), 10000);
+      QVERIFY(rawShutdown.last()[0].toBool());
+      closeNative.dismiss();
+    }
+
+    // 6. Stale epoch/generation rejection + SIGSTOP race + SIGKILL crash + timeout quarantine.
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    const quint64 okEpoch = owned.documentEpoch();
+    const quint64 okGen = owned.tableContextGeneration();
+    QVERIFY(!owned.distributeTableRows(okEpoch - 1, okGen));
+    QVERIFY(!owned.distributeTableRows(okEpoch, okGen + 1));
+    QVERIFY(!owned.distributeTableRows(okEpoch, 0));
+    QVERIFY(!owned.dirty());
+
+#ifdef Q_OS_UNIX
+    // SIGSTOP race: queued GoToStartOfDoc invalidates table selection before worker executes.
+    auto pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resumeRace = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    owned.command(QStringLiteral(".uno:GoToStartOfDoc"));
+    const int raceFrom = distDone.size();
+    QVERIFY(owned.distributeTableRows(okEpoch, okGen));
+    QVERIFY(owned.tableDistributeRowsPending() && owned.dirty());
+    QVERIFY(!owned.distributeTableRows(okEpoch, okGen));
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resumeRace.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), raceFrom + 1, 10000);
+    QVERIFY(!distDone.last()[2].toBool() && distDone.last()[3].toBool() &&
+            !distDone.last()[4].toString().isEmpty());
+    QVERIFY(!owned.dirty() && !owned.recoveryRequired() &&
+            !owned.tableDistributeRowsPending());
+
+    // SIGKILL crash recovery:
+    const QString restartCopy = prefix + QStringLiteral(" restart.odt");
+    const QString lateCopy = prefix + QStringLiteral(" late.odt");
+    QVERIFY(QFile::copy(baseline, restartCopy));
+    QVERIFY(QFile::copy(baseline, lateCopy));
+    owned.open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resumeKill = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    const int killFrom = distDone.size();
+    QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                      owned.tableContextGeneration()));
+    QVERIFY(::kill(pid, SIGKILL) == 0);
+    resumeKill.dismiss();
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), killFrom + 1, 10000);
+    QVERIFY(!distDone.last()[2].toBool() && !distDone.last()[3].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(!owned.ready() && owned.recoveryRequired() &&
+                                 !owned.tableDistributeRowsPending() &&
+                                 owned.dirty(),
+                             10000);
+    QSignalSpy protection(&owned, &lm::DocumentSession::protectedAction);
+    owned.close();
+    QCOMPARE(protection.size(), 1);
+
+    // Reopen recovers cleanly and DistributeRows succeeds:
+    owned.open(QUrl::fromLocalFile(restartCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 30000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    {
+      const int recFrom = distDone.size();
+      QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                        owned.tableContextGeneration()));
+      QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), recFrom + 1, 15000);
+      QVERIFY(distDone.last()[2].toBool() && !distDone.last()[3].toBool());
+    }
+
+    // Timeout quarantine ignores late worker completion until reopen:
+    owned.open(QUrl::fromLocalFile(restartCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly(), 20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+    pid = pid_t(owned.engineProcessId());
+    QVERIFY(pid > 0 && ::kill(pid, SIGSTOP) == 0);
+    auto resumeLate = qScopeGuard([&] { ::kill(pid, SIGCONT); });
+    const int lateFrom = distDone.size();
+    QVERIFY(owned.distributeTableRows(owned.documentEpoch(),
+                                      owned.tableContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), lateFrom + 1, 18000);
+    QVERIFY(!distDone.last()[2].toBool() && !distDone.last()[3].toBool() &&
+            distDone.last()[4].toString().contains(QStringLiteral("timed out")));
+    QVERIFY(!owned.tableDistributeRowsPending() &&
+            !owned.tableDistributeRowsAvailable() && owned.dirty() &&
+            owned.recoveryRequired());
+    QVERIFY(::kill(pid, SIGCONT) == 0);
+    resumeLate.dismiss();
+    QTest::qWait(500);
+    QCOMPARE(distDone.size(), lateFrom + 1);
+    owned.open(QUrl::fromLocalFile(lateCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(owned.ready() && !owned.readOnly() &&
+                                 !owned.recoveryRequired(),
+                             20000);
+    enterTable();
+    selectTyped(QStringLiteral(".uno:SelectTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(owned.tableDistributeRowsAvailable(), 10000);
+#endif
   }
 };
 QTEST_MAIN(TableTests)

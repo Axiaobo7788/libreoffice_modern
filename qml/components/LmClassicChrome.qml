@@ -477,7 +477,18 @@ Rectangle {
             return qsTranslate("LibreOfficeClassicMenus", "Lists")
         if (entry.uno === ".uno:NumberingMenu")
             return qsTranslate("LibreOfficeClassicMenus", "List")
+        if (entry.uno === ".uno:TableAutoFitMenu")
+            return qsTranslate("LibreOfficeClassicMenus", "Size")
         return entry.label
+    }
+    function commandAccessibleDescription(command) {
+        if (!command)
+            return ""
+        if (command.id.indexOf("writer.tableCellVert") === 0)
+            return qsTranslate("Main", "Applies an official Writer cell vertical-alignment action; current checked state is unavailable")
+        if (command.id === "writer.tableDistributeRows")
+            return qsTr("Equalizes the height of selected rows in a writable single-level table")
+        return ""
     }
     function resolveEntry(entry) {
         if (entry.uno === ".uno:ArrangeMenu" || entry.uno === ".uno:ArrangeFrameMenu")
@@ -1739,7 +1750,7 @@ Rectangle {
                 if (imageContext && !currentImageContext(imageContext, entry)) return
                 if (sidebarSpacingEpoch !== null && documentSession.documentEpoch !== sidebarSpacingEpoch)
                     return
-                if ((!id.startsWith("writer.changeCase") && !id.startsWith("writer.imageArrange") && !id.startsWith("writer.imageAlign") && !id.startsWith("writer.list") && !id.startsWith("writer.tableCellVert") && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
+                if ((!id.startsWith("writer.changeCase") && !id.startsWith("writer.imageArrange") && !id.startsWith("writer.imageAlign") && !id.startsWith("writer.list") && !id.startsWith("writer.tableCellVert") && id !== "writer.tableDistributeRows" && id !== "edit.pasteUnformatted" && id !== "view.formattingMarks" && id !== "writer.spellOnline" && id !== "writer.onlineAutoFormat" && id !== "writer.pageBreak" && id !== "writer.lineBreak" && id !== "writer.columnBreak" && id !== "writer.nonBreakingSpace" && id !== "writer.nonBreakingHyphen" && id !== "writer.softHyphen" && id !== "writer.insertPageNumberField" && id !== "writer.insertPageCountField" && id !== "writer.insertFixedDateField" && id !== "writer.insertTitleField" && id !== "writer.insertFootnote" && id !== "writer.insertEndnote" && id !== "writer.insertPlainTextContentControl" && id !== "writer.insertBookmark" && id !== "writer.insertSection" && id !== "writer.editSections" && id !== "writer.insertHyperlink" && id !== "writer.insertReference" && id !== "writer.insertSpecialCharacter" && id !== "writer.insertTableOfContents" && id !== "writer.insertIndexEntry" && id !== "writer.insertTableCaption" && id !== "writer.updateTableOfContents" && id !== "writer.updateFields" && id !== "writer.insertFormulaObject" && id !== "writer.insertComment" && id !== "writer.deleteComment" && id !== "writer.tableSplitTable" && id !== "writer.textToTable" && id !== "writer.tableToText" && id !== "writer.sortSelection" && id !== "writer.tableSort" && id !== "writer.wordCount" && id !== "writer.spellingGrammar" && id !== "file.documentProperties" && id !== "writer.paragraphDialog" && id !== "writer.pageColumns" && id !== "writer.characterDialog" && id !== "writer.imageAnchorParagraph" && id !== "writer.imageAnchorCharacter" && id !== "writer.imageAnchorAsCharacter" && id !== "writer.shadow" && id !== "writer.outlineFont" && id !== "writer.reinstateTrackedChange") || documentSession.documentEpoch === epoch)
                     commandRegistry.trigger(id)
             }
         }
@@ -2672,8 +2683,7 @@ Rectangle {
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
                     Accessible.ignored: modelData.separator
-                    Accessible.description: command && command.id.indexOf("writer.tableCellVert") === 0
-                        ? qsTranslate("Main", "Applies an official Writer cell vertical-alignment action; current checked state is unavailable") : ""
+                    Accessible.description: root.commandAccessibleDescription(command)
                     Accessible.name: modelData.separator ? ""
                         : root.supported(modelData) || modelData.children
                         ? displayLabel : qsTr("%1 — not implemented").arg(displayLabel)
@@ -3016,6 +3026,7 @@ Rectangle {
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
                     Accessible.ignored: modelData.separator
+                    Accessible.description: root.commandAccessibleDescription(command)
                     Accessible.name: modelData.separator ? ""
                         : root.supported(modelData) || modelData.children
                         ? displayLabel
@@ -3307,6 +3318,7 @@ Rectangle {
                     ToolTip.visible: hovered && !!modelData.toolTip
                     ToolTip.text: modelData.toolTip || ""
                     Accessible.ignored: modelData.separator
+                    Accessible.description: root.commandAccessibleDescription(command)
                     Accessible.name: modelData.separator ? ""
                         : root.supported(modelData) || modelData.children
                         ? displayLabel

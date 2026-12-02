@@ -485,7 +485,7 @@ menu,/.uno:TableMenu,3,menu,.uno:TableSelectMenu,Select,True,,structural-referen
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,0,menuitem,.uno:SetRowHeight,Row Height...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetRowHeight""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,1,menuitem,.uno:SetMinimalRowHeight,Minimal Row Height,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetMinimalRowHeight""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,2,menuitem,.uno:SetOptimalRowHeight,Optimal Row Height,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetOptimalRowHeight""}"
-menu,/.uno:TableMenu/.uno:TableAutoFitMenu,3,menuitem,.uno:DistributeRows,Distribute Rows Evenly,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DistributeRows""}"
+menu,/.uno:TableMenu/.uno:TableAutoFitMenu,3,menuitem,.uno:DistributeRows,Distribute Rows Evenly,True,writer.tableDistributeRows,connected,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:DistributeRows""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,4,menuseparator,,,True,,structural-reference,sw/uiconfig/swriter/menubar/menubar.xml,{}
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,5,menuitem,.uno:SetColumnWidth,Column Width...,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetColumnWidth""}"
 menu,/.uno:TableMenu/.uno:TableAutoFitMenu,6,menuitem,.uno:SetMinimalColumnWidth,Minimal Column Width,True,,not-implemented,sw/uiconfig/swriter/menubar/menubar.xml,"{""id"": "".uno:SetMinimalColumnWidth""}"

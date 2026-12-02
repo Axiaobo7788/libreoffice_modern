@@ -33,6 +33,11 @@ LmDialog {
                 enabled: command.enabled
                 text: translatedLabel
                 Accessible.name: translatedLabel
+                Accessible.description: command.id === "writer.tableDistributeRows"
+                    ? (uiLanguage.locale.length > 0
+                        ? qsTranslate("LmClassicChrome", "Equalizes the height of selected rows in a writable single-level table")
+                        : "Equalizes the height of selected rows in a writable single-level table")
+                    : ""
                 onClicked: { commandRegistry.trigger(command.id); root.close() }
                 contentItem: RowLayout {
                     Text { text: row.translatedLabel; color: LmTheme.text; Layout.fillWidth: true }

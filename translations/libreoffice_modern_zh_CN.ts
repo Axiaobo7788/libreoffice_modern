@@ -817,6 +817,12 @@
     </message>
     <message>
         <location filename="../commands/CommandRegistry.cpp" line="172"/>
+        <source>Distribute Rows Evenly</source>
+        <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:DistributeRows Label, matching zh-CN UI.po (9RUey).</translatorcomment>
+        <translation>平均分布各行</translation>
+    </message>
+    <message>
+        <location filename="../commands/CommandRegistry.cpp" line="173"/>
         <source>Table Properties...</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu Label; native mnemonic omitted in the Qt presentation.</translatorcomment>
         <translation>表格属性...</translation>
@@ -1283,6 +1289,12 @@ Context commands change; the Inspector stays collapsed.</source>
         <source>List</source>
         <translatorcomment>LibreOffice 25.8.3.2 WriterCommands.xcu .uno:NumberingMenu Label (列表(~L)); native mnemonic omitted in the Qt presentation.</translatorcomment>
         <translation>列表</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/LmClassicChrome.qml" line="481"/>
+        <source>Size</source>
+        <translatorcomment>LibreOffice 25.8.3.2 GenericCommands.xcu .uno:TableAutoFitMenu Label (大小(~Z)), matching zh-CN UI.po (ZMsAG); native mnemonic omitted in the Qt presentation.</translatorcomment>
+        <translation>大小</translation>
     </message>
     <message>
         <location filename="../qml/components/LmStatusBar.qml" line="149"/>
@@ -2032,6 +2044,12 @@ Context commands change; the Inspector stays collapsed.</source>
 </context>
 <context>
     <name>LmClassicChrome</name>
+    <message>
+        <location filename="../qml/components/LmClassicChrome.qml" line="490"/>
+        <location filename="../qml/components/LmCommandPalette.qml" line="38"/>
+        <source>Equalizes the height of selected rows in a writable single-level table</source>
+        <translation>平均分配可写单层表格中所选行的行高</translation>
+    </message>
     <message>
         <location filename="../qml/components/LmClassicChrome.qml" line="1343"/>
         <source>Image context menu</source>
@@ -6546,6 +6564,106 @@ Context commands change; the Inspector stays collapsed.</source>
         <location filename="../document/DocumentSession.cpp" line="602"/>
         <source>Split Table timed out; reopen before retrying. Unsaved state remains protected</source>
         <translation>拆分表格超时；请重新打开后重试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="745"/>
+        <location filename="../document/DocumentSession.cpp" line="858"/>
+        <source>Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected</source>
+        <translation>平均分布各行超时；请重新打开后重试。未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="749"/>
+        <location filename="../document/DocumentSession.cpp" line="4243"/>
+        <source>Malformed Distribute Rows Evenly result; unsaved state remains protected</source>
+        <translation>平均分布各行返回结果格式无效；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="753"/>
+        <source>LibreOffice returned a malformed Distribute Rows Evenly receipt; unsaved state remains protected</source>
+        <translation>LibreOffice 返回了格式无效的平均分布各行回执；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="757"/>
+        <source>Distribute Rows Evenly document context disappeared; unsaved state remains protected</source>
+        <translation>平均分布各行的文档上下文已失效；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="761"/>
+        <source>LibreOffice left the table row heights unchanged</source>
+        <translation>LibreOffice 未更改表格行高</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="764"/>
+        <source>LibreOffice did not confirm Distribute Rows Evenly; unsaved state remains protected</source>
+        <translation>LibreOffice 未确认平均分布各行操作；未保存状态仍受保护</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="768"/>
+        <location filename="../document/DocumentSession.cpp" line="10034"/>
+        <source>Distribute Rows Evenly requires a writable single-level table with at least two selected rows</source>
+        <translation>平均分布各行需要在可写单层表格中至少选中两行</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="772"/>
+        <location filename="../document/DocumentSession.cpp" line="10071"/>
+        <source>The table context changed before Distribute Rows Evenly was sent</source>
+        <translation>发送平均分布各行前表格上下文已更改</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="776"/>
+        <source>The document changed before Distribute Rows Evenly</source>
+        <translation>执行平均分布各行前文档已更改</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="779"/>
+        <source>Distribute Rows Evenly could not establish native history state</source>
+        <translation>平均分布各行无法确定原生撤销历史状态</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="783"/>
+        <source>Distribute Rows Evenly is still pending</source>
+        <translation>平均分布各行操作仍在进行中</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="786"/>
+        <location filename="../document/DocumentSession.cpp" line="9249"/>
+        <source>Use the typed Distribute Rows Evenly API; raw dispatch is unavailable</source>
+        <translation>请使用类型化的平均分布各行接口；原始分发已禁用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="790"/>
+        <location filename="../document/DocumentSession.cpp" line="9255"/>
+        <source>Distribute Columns Evenly is unavailable; raw dispatch is disabled</source>
+        <translation>平均分布各列不可用；原始分发已禁用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="794"/>
+        <location filename="../document/DocumentSession.cpp" line="9260"/>
+        <source>Merge Table is unavailable; raw dispatch is disabled</source>
+        <translation>合并表格不可用；原始分发已禁用</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="4265"/>
+        <source>Native Distribute Rows Evenly history confirms unsaved edit</source>
+        <translation>原生平均分布各行历史已确认未保存的编辑</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="8592"/>
+        <location filename="../document/DocumentSession.cpp" line="14485"/>
+        <source>Wait for Distribute Rows Evenly to finish before another document action</source>
+        <translation>请等待平均分布各行完成后再执行其他文档操作</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="14862"/>
+        <location filename="../document/DocumentSession.cpp" line="15255"/>
+        <location filename="../document/DocumentSession.cpp" line="15424"/>
+        <source>Wait for Distribute Rows Evenly to finish before saving</source>
+        <translation>请等待平均分布各行完成后再保存</translation>
+    </message>
+    <message>
+        <location filename="../document/DocumentSession.cpp" line="15044"/>
+        <source>Wait for Distribute Rows Evenly to finish before %1 export</source>
+        <translation>请等待平均分布各行完成后再导出 %1</translation>
     </message>
     <message>
         <location filename="../document/DocumentSession.cpp" line="631"/>

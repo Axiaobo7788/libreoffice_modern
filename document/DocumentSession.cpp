@@ -14,6 +14,7 @@
 #include "engine/PageNavigation.h"
 #include "engine/TileInvalidation.h"
 #include "engine/TableActions.h"
+#include "engine/writer/formatting/TableDistributeRowsActions.h"
 #include "engine/ImageActions.h"
 #include "engine/LiteralSearch.h"
 #include "engine/ListActions.h"
@@ -193,6 +194,19 @@ bool isSplitTableCellCommandCi(const QString &uno, const QString &lowered) {
 }
 bool isSplitTableCommandCi(const QString &uno, const QString &lowered) {
   return isSplitTableCommand(uno) || lowered == ".uno:splittable";
+}
+bool isTableDistributeRowsCommandCi(const QString &uno,
+                                    const QString &lowered) {
+  return isTableDistributeRowsCommand(uno) ||
+         lowered == ".uno:distributerows";
+}
+bool isTableDistributeColumnsCommandCi(const QString &uno,
+                                       const QString &lowered) {
+  return isTableDistributeColumnsCommand(uno) ||
+         lowered == ".uno:distributecolumns";
+}
+bool isTableMergeCommandCi(const QString &uno, const QString &lowered) {
+  return isTableMergeCommand(uno) || lowered == ".uno:mergetable";
 }
 bool isTableCellVerticalAlignmentCommandCi(const QString &uno,
                                            const QString &lowered) {
@@ -724,6 +738,62 @@ QString DocumentSession::localizedImageAlignError(
     return tr("Malformed image-align result");
   return message;
 }
+QString DocumentSession::localizedTableDistributeRowsError(
+    const QString &message) const {
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected"))
+    return tr(
+        "Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Malformed Distribute Rows Evenly result; unsaved state remains protected"))
+    return tr(
+        "Malformed Distribute Rows Evenly result; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice returned a malformed Distribute Rows Evenly receipt; unsaved state remains protected"))
+    return tr(
+        "LibreOffice returned a malformed Distribute Rows Evenly receipt; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly document context disappeared; unsaved state remains protected"))
+    return tr(
+        "Distribute Rows Evenly document context disappeared; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "LibreOffice left the table row heights unchanged"))
+    return tr("LibreOffice left the table row heights unchanged");
+  if (message == QStringLiteral(
+                     "LibreOffice did not confirm Distribute Rows Evenly; unsaved state remains protected"))
+    return tr(
+        "LibreOffice did not confirm Distribute Rows Evenly; unsaved state remains protected");
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly requires a writable single-level table with at least two selected rows"))
+    return tr(
+        "Distribute Rows Evenly requires a writable single-level table with at least two selected rows");
+  if (message == QStringLiteral(
+                     "The table context changed before Distribute Rows Evenly was sent"))
+    return tr(
+        "The table context changed before Distribute Rows Evenly was sent");
+  if (message == QStringLiteral(
+                     "The document changed before Distribute Rows Evenly"))
+    return tr("The document changed before Distribute Rows Evenly");
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly could not establish native history state"))
+    return tr(
+        "Distribute Rows Evenly could not establish native history state");
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly is still pending"))
+    return tr("Distribute Rows Evenly is still pending");
+  if (message == QStringLiteral(
+                     "Distribute Rows Evenly requires the typed table-context API"))
+    return tr(
+        "Use the typed Distribute Rows Evenly API; raw dispatch is unavailable");
+  if (message == QStringLiteral(
+                     "Distribute Columns Evenly is disabled (PARKED native Undo defect)"))
+    return tr(
+        "Distribute Columns Evenly is unavailable; raw dispatch is disabled");
+  if (message == QStringLiteral(
+                     "Merge Table is disabled (PARKED native modal and Undo blocker)"))
+    return tr("Merge Table is unavailable; raw dispatch is disabled");
+  return message;
+}
 DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     : QObject(parent), m_latest(std::make_shared<std::atomic<quint64>>(0)) {
   m_bookmarkState = new BookmarkSessionState(this);
@@ -776,6 +846,24 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
     m_lifecycle = TimedOut;
     emit changed();
     emit splitTableFinished(epoch, generation, mode, false, problem);
+  });
+  m_tableDistributeRowsState = new TableDistributeRowsSessionState(this);
+  connect(m_tableDistributeRowsState->deadline, &QTimer::timeout, this, [this] {
+    if (!m_tableDistributeRowsState->intent)
+      return;
+    const auto epoch = m_epoch;
+    const auto generation = m_tableDistributeRowsState->contextGeneration;
+    const auto intent = m_tableDistributeRowsState->intent;
+    const auto problem = tr(
+        "Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected");
+    m_tableDistributeRowsState->quarantine(intent, problem);
+    m_error = problem;
+    m_dirty = true;
+    m_ready = false;
+    m_recoveryRequired = true;
+    m_lifecycle = TimedOut;
+    emit changed();
+    emit tableDistributeRowsFinished(epoch, generation, false, false, problem);
   });
   m_pageColumnsState = new PageColumnsSessionState(this);
   m_characterFormatState = new CharacterFormatSessionState(this);
@@ -2005,8 +2093,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             ++m_paragraphStyleCatalogueGeneration;
             m_loadReadOnly = readOnly;
             m_readOnly = m_loadReadOnly || m_viewReadOnly;
-            if (m_readOnly)
+            if (m_readOnly) {
               m_listStructureState->clearObservedState();
+              m_tableDistributeRowsState->clearObservedState();
+            }
             m_lifecycle = DocumentOpen;
             m_size = size;
             m_openMs = ms;
@@ -2480,6 +2570,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_tableSplitState->contextGeneration;
             const int splitTableMode = m_tableSplitState->mode;
             m_tableSplitState->failDisconnected(error);
+            const auto tableDistributeRowsIntent =
+                m_tableDistributeRowsState->intent;
+            const auto tableDistributeRowsGeneration =
+                m_tableDistributeRowsState->contextGeneration;
+            m_tableDistributeRowsState->failDisconnected(error);
             const auto tableBorderIntent = m_pendingTableBorderIntent;
             const auto tableBorderGeneration =
                 m_pendingTableBorderContextGeneration;
@@ -2832,6 +2927,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (splitTableIntent)
               emit splitTableFinished(epoch, splitTableGeneration,
                                       splitTableMode, false, error);
+            if (tableDistributeRowsIntent)
+              emit tableDistributeRowsFinished(
+                  epoch, tableDistributeRowsGeneration, false, false, error);
             if (tableBorderIntent)
               emit tableBorderFinished(epoch, tableBorderGeneration,
                                        tableBorderPreset, false, error);
@@ -4127,6 +4225,70 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_visualEditPending = false;
             emit changed();
             emit splitTableFinished(epoch, generation, mode, success, problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::tableDistributeRowsResult, this,
+          [this](quint64 epoch, quint64 intent, quint64 generation,
+                 bool applied, bool unchanged, bool mutationStarted,
+                 const QString &error) {
+            if (epoch != m_epoch ||
+                !m_tableDistributeRowsState->matches(intent, generation))
+              return;
+            const bool shapeValid = error.size() <= 4096 &&
+                !(applied && unchanged) && (unchanged != mutationStarted) &&
+                ((applied && error.isEmpty()) ||
+                 (!applied && !error.isEmpty()));
+            const QString problem = shapeValid
+                ? (applied ? QString()
+                           : localizedTableDistributeRowsError(error))
+                : tr("Malformed Distribute Rows Evenly result; unsaved state remains protected");
+            const bool safeUnchanged = shapeValid && unchanged && !applied &&
+                !mutationStarted &&
+                m_tableDistributeRowsState->noMutationObserved &&
+                m_unconfirmedEdits.contains(intent);
+            const bool success = shapeValid && applied &&
+                m_unconfirmedEdits.remove(intent);
+            const bool wasDirty = m_tableDistributeRowsState->wasDirty;
+            const bool wasConfirmedDirty =
+                m_tableDistributeRowsState->wasConfirmedDirty;
+            const bool wasValidatedHistory =
+                m_tableDistributeRowsState->hadValidatedHistory;
+            const QString previousDirtyReason =
+                m_tableDistributeRowsState->dirtyReason;
+
+            if (success) {
+              m_tableDistributeRowsState->clearPending();
+              m_tableDistributeRowsState->error.clear();
+              m_error.clear();
+              m_validatedHistoryBoundary = true;
+              m_dirty = m_confirmedDirty = true;
+              m_dirtyReason = tr(
+                  "Native Distribute Rows Evenly history confirms unsaved edit");
+              if (!savePending())
+                m_lifecycle = Editing;
+              invalidate();
+            } else if (safeUnchanged) {
+              m_tableDistributeRowsState->clearPending();
+              m_unconfirmedEdits.remove(intent);
+              m_tableDistributeRowsState->error = m_error = problem;
+              m_confirmedDirty = wasConfirmedDirty;
+              m_validatedHistoryBoundary = wasValidatedHistory;
+              m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+              m_dirtyReason = previousDirtyReason;
+              if (!savePending())
+                m_lifecycle = m_dirty ? Editing : DocumentOpen;
+            } else {
+              m_tableDistributeRowsState->quarantine(intent, problem);
+              m_error = problem;
+              m_dirty = true;
+              m_ready = false;
+              m_recoveryRequired = true;
+              m_lifecycle = TimedOut;
+            }
+            if (m_unconfirmedEdits.isEmpty())
+              m_visualEditPending = false;
+            emit changed();
+            emit tableDistributeRowsFinished(epoch, generation, success,
+                                             safeUnchanged, problem);
           });
   connect(m_engine, &LibreOfficeEngine::tableBorderResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -6312,6 +6474,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent && intent == m_pendingTableToTextIntent;
             const bool splitTableIntent =
                 intent && intent == m_tableSplitState->intent;
+            const bool tableDistributeRowsIntent =
+                intent && intent == m_tableDistributeRowsState->intent;
             const bool imageArrangeIntent =
                 intent && intent == m_imageArrangeState->intent;
             const bool imageAlignIntent =
@@ -6326,6 +6490,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 intent == m_bookmarkState->quarantinedDeletionIntent ||
                 intent == m_quarantinedTableToTextIntent ||
                 m_tableSplitState->isQuarantined(intent) ||
+                m_tableDistributeRowsState->isQuarantined(intent) ||
                 m_imageArrangeState->isQuarantined(intent) ||
                 m_imageAlignState->isQuarantined(intent) ||
                 m_listStructureState->isQuarantined(intent) ||
@@ -6343,6 +6508,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               if (!m_unconfirmedEdits.contains(intent))
                 return;
               m_tableSplitState->noMutationObserved = true;
+            } else if (tableDistributeRowsIntent) {
+              if (!m_unconfirmedEdits.contains(intent))
+                return;
+              m_tableDistributeRowsState->noMutationObserved = true;
             } else if (imageArrangeIntent) {
               if (!m_unconfirmedEdits.contains(intent))
                 return;
@@ -6462,6 +6631,10 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             } else if (tableToTextIntent) {
               // The paired result owns exact snapshot restoration. Until it
               // arrives, retain the dirty intent and its recovery protection.
+            } else if (splitTableIntent) {
+              // The paired Split Table result owns exact snapshot restoration.
+            } else if (tableDistributeRowsIntent) {
+              // The paired Distribute Rows Evenly result owns exact snapshot restoration.
             } else if (textToTableIntent) {
               // The paired result owns exact snapshot restoration. Until it
               // arrives, retain the dirty intent and its recovery protection.
@@ -6739,6 +6912,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasTextToTableAvailable = textToTableAvailable();
             const bool wasTextSortAvailable = textSortAvailable();
             const bool wasTableSortAvailable = tableSortAvailable();
+            const bool wasTableDistributeRowsAvailable =
+                tableDistributeRowsAvailable();
             const bool wasPlainTextContentControlAvailable =
                 plainTextContentControlAvailable();
             const auto previousText = m_contextText;
@@ -6750,6 +6925,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool previousNativeTextSelection =
                 m_nativeTextSelectionActive;
             const quint64 previousTableGeneration = m_tableContextGeneration;
+            const bool previousTableMultiRowSelected =
+                m_tableDistributeRowsState->multiRowSelected;
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -6798,12 +6975,18 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_tableColumn = m_tableContextValid ? tableColumn : -1;
             m_tableRows = m_tableContextValid ? tableRows : 0;
             m_tableColumns = m_tableContextValid ? tableColumns : 0;
+            m_tableDistributeRowsState->multiRowSelected =
+                m_tableContextValid && m_nativeTextSelectionActive &&
+                m_tableRows >= 2 &&
+                object.value("tableMultiRowSelected").toBool();
             if (previousText != m_contextText || previousCursor != m_contextCursor ||
                 previousAnchor != m_contextAnchor || previousValid != m_contextValid ||
                 previousSelection != m_selectionValid ||
                 previousCollapsed != m_contextNoSelection ||
                 previousNativeTextSelection != m_nativeTextSelectionActive ||
-                previousTableGeneration != m_tableContextGeneration)
+                previousTableGeneration != m_tableContextGeneration ||
+                previousTableMultiRowSelected !=
+                    m_tableDistributeRowsState->multiRowSelected)
               ++m_textContextGeneration;
             if ((m_pendingTextToTableCaptureTicket &&
                  m_pendingTextToTableCaptureGeneration !=
@@ -6844,6 +7027,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasTextToTableAvailable != textToTableAvailable() ||
                 wasTextSortAvailable != textSortAvailable() ||
                 wasTableSortAvailable != tableSortAvailable() ||
+                wasTableDistributeRowsAvailable !=
+                    tableDistributeRowsAvailable() ||
                 wasPlainTextContentControlAvailable !=
                     plainTextContentControlAvailable())
               emit changed();
@@ -7808,6 +7993,7 @@ void DocumentSession::resetDocument() {
   m_documentPropertiesError.clear();
   m_tableLayoutState->reset();
   m_tableSplitState->resetAll();
+  m_tableDistributeRowsState->resetAll();
   m_paragraphIndentState->reset();
   m_pageColumnsState->reset();
   m_characterFormatState->reset();
@@ -8398,6 +8584,12 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (splitTablePending()) {
     m_tableSplitState->error = m_error = tr(
         "Wait for Split Table to finish before another document action");
+    emit changed();
+    return;
+  }
+  if (tableDistributeRowsPending()) {
+    m_tableDistributeRowsState->error = m_error = tr(
+        "Wait for Distribute Rows Evenly to finish before another document action");
     emit changed();
     return;
   }
@@ -9049,6 +9241,23 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   if (isTableCellVerticalAlignmentCommandCi(uno, lowered)) {
     m_tableCellVerticalAlignmentError = m_error =
         "Use the typed cell vertical-alignment API; raw dispatch is unavailable";
+    emit changed();
+    return;
+  }
+  if (isTableDistributeRowsCommandCi(uno, lowered)) {
+    m_tableDistributeRowsState->error = m_error = tr(
+        "Use the typed Distribute Rows Evenly API; raw dispatch is unavailable");
+    emit changed();
+    return;
+  }
+  if (isTableDistributeColumnsCommandCi(uno, lowered)) {
+    m_error = tr(
+        "Distribute Columns Evenly is unavailable; raw dispatch is disabled");
+    emit changed();
+    return;
+  }
+  if (isTableMergeCommandCi(uno, lowered)) {
+    m_error = tr("Merge Table is unavailable; raw dispatch is disabled");
     emit changed();
     return;
   }
@@ -9792,6 +10001,93 @@ bool DocumentSession::splitTable(
        epoch, intent] {
         m_engine->splitTable(mode, context, cursor, row, column, rows, columns,
                              generation, epoch, intent);
+      });
+  return true;
+}
+bool DocumentSession::tableDistributeRowsAvailable() const {
+  return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+      !m_viewReadOnly && !m_recoveryRequired &&
+      m_tableCommandsEnabled.contains(".uno:SplitCell") &&
+      !m_tableDistributeRowsState->blocked && !tableDistributeRowsPending() &&
+      !savePending() && !exportPending() && !findPending() &&
+      !literalReplacePending() && !pageNavigationPending() &&
+      !tableSelectionPending() && !exclusiveDocumentOperationPending() &&
+      m_unconfirmedEdits.isEmpty() && m_tableContextValid &&
+      m_tableContextGeneration != 0 && m_tableRows >= 2 &&
+      m_tableColumns >= 1 && m_tableRow >= 0 && m_tableRow < m_tableRows &&
+      m_tableColumn >= 0 && m_tableColumn < m_tableColumns &&
+      m_nativeTextSelectionActive &&
+      m_tableDistributeRowsState->multiRowSelected && textContextValid() &&
+      m_graphicSelectionKnown && !m_graphicSelectionActive;
+}
+bool DocumentSession::distributeTableRows(quint64 expectedEpoch,
+                                          quint64 expectedTableGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_tableDistributeRowsState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch || !expectedTableGeneration ||
+      expectedTableGeneration != m_tableContextGeneration ||
+      !tableDistributeRowsAvailable() || m_contextText.size() > 65536)
+    return reject(tr(
+        "Distribute Rows Evenly requires a writable single-level table with at least two selected rows"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_tableContextGeneration;
+  const auto context = m_contextText;
+  const int cursor = m_contextCursor;
+  const int row = m_tableRow, column = m_tableColumn;
+  const int rows = m_tableRows, columns = m_tableColumns;
+  const bool wasDirty = m_dirty;
+  const bool wasConfirmedDirty = m_confirmedDirty;
+  const bool wasValidatedHistory = m_validatedHistoryBoundary;
+  const QString previousDirtyReason = m_dirtyReason;
+  const auto reservation = std::numeric_limits<quint64>::max();
+  m_tableDistributeRowsState->reserve(generation, wasDirty, wasConfirmedDirty,
+                                      wasValidatedHistory, previousDirtyReason);
+  const auto intent = markEdited();
+  if (epoch != m_epoch || m_tableDistributeRowsState->intent != reservation)
+    return false;
+  m_tableDistributeRowsState->intent = intent;
+  m_tableDistributeRowsState->error.clear();
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_tableContextGeneration ||
+      intent != m_tableDistributeRowsState->intent || !m_ready ||
+      !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
+      m_recoveryRequired || m_tableDistributeRowsState->blocked ||
+      context != m_contextText || cursor != m_contextCursor ||
+      row != m_tableRow || column != m_tableColumn || rows != m_tableRows ||
+      columns != m_tableColumns || m_tableRows < 2 ||
+      !m_nativeTextSelectionActive ||
+      !m_tableDistributeRowsState->multiRowSelected || !textContextValid() ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell")) {
+    if (epoch == m_epoch && intent == m_tableDistributeRowsState->intent) {
+      m_unconfirmedEdits.remove(intent);
+      m_tableDistributeRowsState->clearPending();
+      m_tableDistributeRowsState->error = m_error = tr(
+          "The table context changed before Distribute Rows Evenly was sent");
+      m_confirmedDirty = wasConfirmedDirty;
+      m_validatedHistoryBoundary = wasValidatedHistory;
+      m_dirty = wasDirty || !m_unconfirmedEdits.isEmpty();
+      m_dirtyReason = previousDirtyReason;
+      if (m_unconfirmedEdits.isEmpty())
+        m_visualEditPending = false;
+      if (!savePending())
+        m_lifecycle = m_dirty ? Editing : DocumentOpen;
+      emit changed();
+    }
+    return false;
+  }
+  m_tableDistributeRowsState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, context, cursor, row, column, rows, columns, generation, epoch,
+       intent] {
+        m_engine->distributeTableRows(context, cursor, row, column, rows,
+                                      columns, generation, epoch, intent);
       });
   return true;
 }
@@ -14184,6 +14480,11 @@ bool DocumentSession::applyUndoRedoHistory(
         "Wait for list structure action to finish before another document action");
     return reject(m_listStructureState->error);
   }
+  if (tableDistributeRowsPending()) {
+    m_tableDistributeRowsState->error = tr(
+        "Wait for Distribute Rows Evenly to finish before another document action");
+    return reject(m_tableDistributeRowsState->error);
+  }
   m_error.clear();
   command(commandId == QStringLiteral("edit.undo")
               ? QStringLiteral(".uno:Undo")
@@ -14557,7 +14858,12 @@ void DocumentSession::saveCopyWithFormat(const QUrl &url,
       literalReplacePending())
     return;
   if (exclusiveDocumentOperationPending()) {
-    reject(tr("Wait for the current document action to finish before saving a copy"));
+    const auto problem = tableDistributeRowsPending()
+        ? tr("Wait for Distribute Rows Evenly to finish before saving")
+        : tr("Wait for the current document action to finish before saving a copy");
+    if (tableDistributeRowsPending())
+      m_tableDistributeRowsState->error = problem;
+    reject(problem);
     return;
   }
   if (!m_ready || m_recoveryRequired || expectedEpoch != m_epoch) {
@@ -14730,6 +15036,13 @@ void DocumentSession::exportPortable(const QUrl &url, quint64 expectedEpoch,
     const auto problem =
         tr("Wait for Split Table to finish before %1 export").arg(label);
     m_tableSplitState->error = problem;
+    reject(problem);
+    return;
+  }
+  if (tableDistributeRowsPending()) {
+    const auto problem = tr(
+        "Wait for Distribute Rows Evenly to finish before %1 export").arg(label);
+    m_tableDistributeRowsState->error = problem;
     reject(problem);
     return;
   }
@@ -14937,6 +15250,13 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
     emit saved(false);
     return;
   }
+  if (tableDistributeRowsPending()) {
+    m_tableDistributeRowsState->error = m_error = tr(
+        "Wait for Distribute Rows Evenly to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
   if (pageColumnsPending()) {
     m_pageColumnsState->error = m_error = tr(
         "Wait for Page columns to finish before saving");
@@ -15095,6 +15415,13 @@ void DocumentSession::save(const QUrl &url) {
   if (splitTablePending()) {
     m_tableSplitState->error = m_error = tr(
         "Wait for Split Table to finish before saving");
+    emit changed();
+    emit saved(false);
+    return;
+  }
+  if (tableDistributeRowsPending()) {
+    m_tableDistributeRowsState->error = m_error = tr(
+        "Wait for Distribute Rows Evenly to finish before saving");
     emit changed();
     emit saved(false);
     return;

@@ -42,6 +42,26 @@ bool splitTableResultPayloadValid(const QVariantMap &payload) {
       payload.value("error").metaType() == QMetaType::fromType<QString>() &&
       payload.value("error").toString().size() <= 4096;
 }
+bool tableDistributeRowsResultPayloadValid(const QVariantMap &payload) {
+  if (payload.value("intent").metaType() != QMetaType::fromType<quint64>() ||
+      payload.value("generation").metaType() !=
+          QMetaType::fromType<quint64>() ||
+      payload.value("applied").metaType() != QMetaType::fromType<bool>() ||
+      payload.value("unchanged").metaType() != QMetaType::fromType<bool>() ||
+      payload.value("mutationStarted").metaType() !=
+          QMetaType::fromType<bool>() ||
+      payload.value("error").metaType() != QMetaType::fromType<QString>())
+    return false;
+  const quint64 intent = payload.value("intent").toULongLong();
+  const quint64 generation = payload.value("generation").toULongLong();
+  const bool applied = payload.value("applied").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const bool mutationStarted = payload.value("mutationStarted").toBool();
+  const QString error = payload.value("error").toString();
+  return intent != 0 && generation != 0 && error.size() <= 4096 &&
+      !(applied && unchanged) && (unchanged != mutationStarted) &&
+      ((applied && error.isEmpty()) || (!applied && !error.isEmpty()));
+}
 bool tableToTextResultPayloadValid(const QVariantMap &payload) {
   return payload.value("intent").metaType() ==
              QMetaType::fromType<quint64>() &&
@@ -904,6 +924,31 @@ void LibreOfficeEngine::splitTable(
        {{"mode", mode}, {"text", expectedText}, {"cursor", cursor},
         {"row", row}, {"column", column}, {"rows", rows},
         {"columns", columns},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::distributeTableRows(
+    const QString &expectedText, int cursor, int row, int column, int rows,
+    int columns, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  if (epoch != m_epoch || !intent || !contextGeneration ||
+      expectedText.size() > 65536 || cursor < 0 ||
+      cursor > expectedText.size() || rows < 2 || rows > 65535 ||
+      columns < 1 || columns > 65535 || row < 0 || row >= rows ||
+      column < 0 || column >= columns) {
+    emit editUnchanged(
+        epoch, intent,
+        "Distribute Rows Evenly rejected before mutation: stale or invalid request");
+    emit tableDistributeRowsResult(
+        epoch, intent, contextGeneration, false, true, false,
+        epoch != m_epoch
+            ? QStringLiteral("The document changed before Distribute Rows Evenly")
+            : QStringLiteral(
+                  "Distribute Rows Evenly requires a writable single-level table with at least two selected rows"));
+    return;
+  }
+  send(Message::DistributeTableRows,
+       {{"text", expectedText}, {"cursor", cursor}, {"row", row},
+        {"column", column}, {"rows", rows}, {"columns", columns},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
 }
@@ -2665,6 +2710,20 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         epoch, p.value("intent").toULongLong(),
         p.value("generation").toULongLong(), p.value("mode").toInt(),
         p.value("applied").toBool(), p.value("mutationStarted").toBool(),
+        p.value("error").toString());
+    break;
+  case Message::TableDistributeRowsResult:
+    if (!tableDistributeRowsResultPayloadValid(p)) {
+      emit tableDistributeRowsResult(
+          epoch, p.value("intent").toULongLong(),
+          p.value("generation").toULongLong(), false, false, true,
+          "Malformed Distribute Rows Evenly result; unsaved state remains protected");
+      break;
+    }
+    emit tableDistributeRowsResult(
+        epoch, p.value("intent").toULongLong(),
+        p.value("generation").toULongLong(), p.value("applied").toBool(),
+        p.value("unchanged").toBool(), p.value("mutationStarted").toBool(),
         p.value("error").toString());
     break;
   case Message::TextSelectionIdentityResult:

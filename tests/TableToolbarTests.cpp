@@ -1386,6 +1386,531 @@ private slots:
     QVERIFY(capturedFiles.size() >= 5);
   }
 
+  void classicTableDistributeRowsWorkflow() {
+    configure(0, 0, false, false, "en");
+    window->resize(1280, 800);
+    auto *chrome = findItem("classicChrome");
+    auto *document = findItem("documentView");
+    auto *menuPopup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascadePopup = window->findChild<QObject *>("classicCascadeMenu");
+    auto *palette = window->findChild<QObject *>("commandPalette");
+    auto *errorNotice = findItem("documentErrorNotice");
+    QVERIFY(chrome && document && menuPopup && cascadePopup && palette &&
+            errorNotice);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(cascadePopup, "close");
+      QMetaObject::invokeMethod(menuPopup, "close");
+      QMetaObject::invokeMethod(palette, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    const QDir fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const QString naturalFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows.odt"));
+    const QString explicitFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows explicit.odt"));
+    const QString oneRowFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows one-row.odt"));
+    const QString readonlyFixture =
+        fixtureDir.filePath(QStringLiteral("readonly table distribute rows.odt"));
+    const QString protectedFixture =
+        fixtureDir.filePath(QStringLiteral("protected table distribute rows.odt"));
+    for (const QString &f : {naturalFixture, explicitFixture, oneRowFixture,
+                             readonlyFixture, protectedFixture})
+      QVERIFY2(QFileInfo(f).isFile(), qPrintable(f));
+
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy saved(session.get(), &lm::DocumentSession::saved);
+    QSignalSpy distDone(session.get(),
+                        &lm::DocumentSession::tableDistributeRowsFinished);
+    QSignalSpy tableSelected(session.get(),
+                             &lm::DocumentSession::tableSelectionFinished);
+
+    const auto closeMenus = [&]() {
+      if (cascadePopup->property("visible").toBool())
+        QMetaObject::invokeMethod(cascadePopup, "close");
+      if (menuPopup->property("visible").toBool())
+        QMetaObject::invokeMethod(menuPopup, "close");
+      if (palette->property("visible").toBool())
+        QMetaObject::invokeMethod(palette, "close");
+      QTRY_VERIFY(!cascadePopup->property("visible").toBool() &&
+                  !menuPopup->property("visible").toBool() &&
+                  !palette->property("visible").toBool());
+    };
+    const auto openTableMenu = [&]() {
+      closeMenus();
+      auto *top = findItem("classic-menu-6");
+      QVERIFY(top && top->isVisible());
+      pressRenderedButton(top);
+      QTRY_VERIFY(menuPopup->property("visible").toBool());
+    };
+    const auto openTableSizeMenu = [&]() {
+      openTableMenu();
+      QQuickItem *sizeEntry = nullptr;
+      QTRY_VERIFY((sizeEntry =
+                       findItem("classic-menu-entry-.uno:TableAutoFitMenu")) &&
+                  sizeEntry->isVisible() && sizeEntry->isEnabled());
+      pressRenderedButton(sizeEntry);
+      QTRY_VERIFY(cascadePopup->property("visible").toBool());
+    };
+    const auto enterTable = [&]() {
+      document->forceActiveFocus();
+      const int from = results.size();
+      session->command(QStringLiteral(".uno:JumpToNextTable"));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          receipt(results, QStringLiteral(".uno:JumpToNextTable"), from), 10000);
+      QTRY_VERIFY_WITH_TIMEOUT(session->tableContextGeneration() > 0 &&
+                                   session->tableSelectionAvailable(),
+                               10000);
+    };
+    const auto selectWholeTable = [&]() {
+      const int selFrom = tableSelected.size();
+      QVERIFY(session->selectTableSelection(QStringLiteral(".uno:SelectTable"),
+                                            session->documentEpoch()));
+      QTRY_COMPARE_WITH_TIMEOUT(tableSelected.size(), selFrom + 1, 10000);
+      QVERIFY2(tableSelected.last()[1].toBool(),
+               qPrintable(tableSelected.last()[2].toString()));
+    };
+    const auto saveFile = [&](const QString &path) {
+      const int n = saved.size();
+      session->save(QUrl::fromLocalFile(path));
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), n + 1, 10000);
+      QVERIFY(saved.last()[0].toBool());
+    };
+
+    // Action-only CommandRegistry & absence of PARKED commands.
+    auto *distCmd = commands->get(QStringLiteral("writer.tableDistributeRows"));
+    QVERIFY(distCmd);
+    QCOMPARE(distCmd->uno, QStringLiteral(".uno:DistributeRows"));
+    QVERIFY(!distCmd->checkable && !distCmd->checked &&
+            !distCmd->stateObserved && distCmd->value.isEmpty());
+    QVERIFY(!commands->get(QStringLiteral("writer.tableDistributeColumns")));
+    QVERIFY(!commands->get(QStringLiteral("writer.tableMergeTable")));
+
+    const QString docA = work.path() + QStringLiteral("/dist-rows-a.odt");
+    const QString baseline = work.path() + QStringLiteral("/dist-rows-base.odt");
+    const QString applied = work.path() + QStringLiteral("/dist-rows-app.odt");
+    const QString undone = work.path() + QStringLiteral("/dist-rows-undo.odt");
+    const QString redone = work.path() + QStringLiteral("/dist-rows-redo.odt");
+    const QString reopened = work.path() + QStringLiteral("/dist-rows-reop.odt");
+    const QString docB = work.path() + QStringLiteral("/dist-rows-b.odt");
+    QVERIFY(QFile::copy(naturalFixture, docA));
+    QVERIFY(QFile::copy(naturalFixture, docB));
+
+    session->open(QUrl::fromLocalFile(docA), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    saveFile(baseline);
+
+    // 1. Outside table: Distribute Rows Evenly disabled; PARKED MergeTable &
+    //    DistributeColumns visible and disabled.
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    openTableMenu();
+    auto *mergeEntry = findItem("classic-menu-entry-.uno:MergeTable");
+    QVERIFY(mergeEntry && mergeEntry->isVisible() && !mergeEntry->isEnabled());
+    auto *mergeA11y = QAccessible::queryAccessibleInterface(mergeEntry);
+    QVERIFY(mergeA11y &&
+            mergeA11y->text(QAccessible::Name).contains("not implemented"));
+    openTableSizeMenu();
+    auto *distEntry =
+        findItem("classic-menu-entry-writer.tableDistributeRows");
+    auto *distColEntry = findItem("classic-menu-entry-.uno:DistributeColumns");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    QVERIFY(distColEntry && distColEntry->isVisible() &&
+            !distColEntry->isEnabled());
+    auto *distColA11y = QAccessible::queryAccessibleInterface(distColEntry);
+    QVERIFY(distColA11y &&
+            distColA11y->text(QAccessible::Name).contains("not implemented"));
+    closeMenus();
+
+    // 2. Inside table collapsed cell: disabled in menu & Command Palette.
+    enterTable();
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    closeMenus();
+
+    // Command Palette collapsed -> disabled; PARKED commands have 0 matches.
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(palette->property("visible").toBool());
+    auto *paletteField = findItem("paletteSearch");
+    QVERIFY(paletteField);
+    QTRY_VERIFY(paletteField->hasActiveFocus());
+    search->setQuery(QStringLiteral("Distribute Columns"));
+    QCOMPARE(search->rowCount(), 0);
+    search->setQuery(QStringLiteral("Merge Table"));
+    QCOMPARE(search->rowCount(), 0);
+    search->setQuery(QStringLiteral("Distribute Rows Evenly"));
+    QCOMPARE(search->rowCount(), 1);
+    QQuickItem *palRow = nullptr;
+    QTRY_VERIFY((palRow = findItem("palette-writer.tableDistributeRows")) &&
+                palRow->isVisible() && !palRow->isEnabled());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!palette->property("visible").toBool());
+
+    // 3. SelectTable -> Table > Size > Distribute Rows Evenly enabled,
+    //    PARKED DistributeColumns & MergeTable STILL disabled, click applies,
+    //    returns focus to document, verifies Undo/Redo/Reopen ODF oracle.
+    auto paintedBefore = session->paintedTiles();
+    selectWholeTable();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable() &&
+                                 distCmd->enabled,
+                             10000);
+    waitForPaintedTiles(paintedBefore);
+    openTableMenu();
+    mergeEntry = findItem("classic-menu-entry-.uno:MergeTable");
+    QVERIFY(mergeEntry && mergeEntry->isVisible() && !mergeEntry->isEnabled());
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    distColEntry = findItem("classic-menu-entry-.uno:DistributeColumns");
+    QVERIFY(distEntry && distEntry->isVisible() && distEntry->isEnabled());
+    QVERIFY(distColEntry && distColEntry->isVisible() &&
+            !distColEntry->isEnabled());
+    auto *distA11y = QAccessible::queryAccessibleInterface(distEntry);
+    QVERIFY(distA11y && !distA11y->state().checkable &&
+            !distA11y->state().checked && !distA11y->state().disabled);
+    QCOMPARE(distA11y->text(QAccessible::Name),
+             QStringLiteral("Distribute Rows Evenly"));
+    QCOMPARE(
+        distA11y->text(QAccessible::Description),
+        QStringLiteral(
+            "Equalizes the height of selected rows in a writable single-level table"));
+    capturePng("table-distribute-rows-menu-en");
+
+    int distBefore = distDone.size();
+    paintedBefore = session->paintedTiles();
+    pressRenderedButton(distEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), distBefore + 1, 15000);
+    QVERIFY2(distDone.last()[2].toBool() && !distDone.last()[3].toBool(),
+             qPrintable(distDone.last()[4].toString()));
+    QTRY_VERIFY(!menuPopup->property("visible").toBool() &&
+                !cascadePopup->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        commands->get(QStringLiteral("edit.undo"))->enabled &&
+            !commands->get(QStringLiteral("edit.redo"))->enabled,
+        10000);
+    waitForPaintedTiles(paintedBefore);
+    saveFile(applied);
+    int from = results.size();
+    session->command(QStringLiteral(".uno:Undo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(results, QStringLiteral(".uno:Undo"), from),
+                             10000);
+    saveFile(undone);
+    from = results.size();
+    session->command(QStringLiteral(".uno:Redo"));
+    QTRY_VERIFY_WITH_TIMEOUT(receipt(results, QStringLiteral(".uno:Redo"), from),
+                             10000);
+    saveFile(redone);
+    session->open(QUrl::fromLocalFile(redone), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    saveFile(reopened);
+    {
+      QProcess oracle;
+      oracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_table_distribute_rows.py"),
+           QStringLiteral("--lifecycle"), QStringLiteral("--rows"),
+           QStringLiteral("0,1,2"), QStringLiteral("--min-twips"),
+           QStringLiteral("900"), docA, baseline, applied, undone, redone,
+           reopened});
+      QVERIFY(oracle.waitForFinished(15000));
+      QVERIFY2(oracle.exitCode() == 0,
+               (oracle.readAllStandardOutput() + "\n" +
+                oracle.readAllStandardError())
+                   .constData());
+    }
+
+    // 4. Command Palette activation on explicit-height table with Shift+Down
+    //    partial 2-row selection via real Qt keyboard input.
+    const QString expCopy = work.path() + QStringLiteral("/dist-rows-exp.odt");
+    QVERIFY(QFile::copy(explicitFixture, expCopy));
+    session->open(QUrl::fromLocalFile(expCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    enterTable();
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus());
+    // 4 Shift+Down key presses cross from 4-line cell A1 into Row 2 (R2C1 中文).
+    for (int i = 0; i < 4; ++i)
+      QTest::keyClick(window, Qt::Key_Down, Qt::ShiftModifier);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable(), 10000);
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(palette->property("visible").toBool());
+    paletteField = findItem("paletteSearch");
+    QVERIFY(paletteField);
+    QTRY_VERIFY(paletteField->hasActiveFocus());
+    QGuiApplication::clipboard()->setText(
+        QStringLiteral("Distribute Rows Evenly"));
+    QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+    QTRY_VERIFY((palRow = findItem("palette-writer.tableDistributeRows")) &&
+                palRow->isVisible() && palRow->isEnabled());
+    auto *palA11y = QAccessible::queryAccessibleInterface(palRow);
+    QVERIFY(palA11y && !palA11y->text(QAccessible::Description).isEmpty());
+    distBefore = distDone.size();
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), distBefore + 1, 15000);
+    QVERIFY2(distDone.last()[2].toBool() && !distDone.last()[3].toBool(),
+             qPrintable(distDone.last()[4].toString()));
+    QTRY_VERIFY(!palette->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+
+    // 5. 1-row table + SelectTable -> disabled in Table > Size.
+    const QString oneRowCopy =
+        work.path() + QStringLiteral("/dist-rows-one-row.odt");
+    QVERIFY(QFile::copy(oneRowFixture, oneRowCopy));
+    session->open(QUrl::fromLocalFile(oneRowCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    enterTable();
+    selectWholeTable();
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    closeMenus();
+
+    // 6. Epoch fence before afterMenuClose suppresses stale dispatch across doc switch.
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    enterTable();
+    selectWholeTable();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable(), 10000);
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && distEntry->isEnabled());
+    {
+      const quint64 epochBefore = session->documentEpoch();
+      const int countBefore = distDone.size();
+      QVERIFY(QMetaObject::invokeMethod(
+          chrome, "activate", Q_ARG(QVariant, distEntry->property("modelData"))));
+      session->open(QUrl::fromLocalFile(docB), true);
+      QTRY_VERIFY_WITH_TIMEOUT(
+          session->ready() && session->documentEpoch() != epochBefore, 20000);
+      QTest::qWait(80);
+      QCOMPARE(distDone.size(), countBefore);
+      QVERIFY(!session->dirty());
+    }
+
+    // 7. zh_CN + Dark theme localization & localized documentErrorNotice on protected cell.
+    configure(0, 0, true, false, "zh", 1);
+    paintedBefore = session->paintedTiles();
+    session->open(QUrl::fromLocalFile(baseline), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    enterTable();
+    selectWholeTable();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable(), 10000);
+    waitForPaintedTiles(paintedBefore);
+    openTableMenu();
+    auto *sizeEntryZh = findItem("classic-menu-entry-.uno:TableAutoFitMenu");
+    QVERIFY(sizeEntryZh && sizeEntryZh->isVisible());
+    QCOMPARE(QAccessible::queryAccessibleInterface(sizeEntryZh)
+                 ->text(QAccessible::Name),
+             QString::fromUtf8("大小"));
+    pressRenderedButton(sizeEntryZh);
+    QTRY_VERIFY(cascadePopup->property("visible").toBool());
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && distEntry->isEnabled());
+    auto *distZhA11y = QAccessible::queryAccessibleInterface(distEntry);
+    QVERIFY(distZhA11y && !distZhA11y->state().checkable &&
+            !distZhA11y->state().checked);
+    QCOMPARE(distZhA11y->text(QAccessible::Name),
+             QString::fromUtf8("平均分布各行"));
+    QCOMPARE(distZhA11y->text(QAccessible::Description),
+             QString::fromUtf8("平均分配可写单层表格中所选行的行高"));
+    capturePng("table-distribute-rows-menu-dark-zh");
+    closeMenus();
+
+    // Command Palette in zh_CN displays Chinese official label & description.
+    document->forceActiveFocus();
+    QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+    QTRY_VERIFY(palette->property("visible").toBool());
+    search->setQuery(QStringLiteral("writer.tableDistributeRows"));
+    QCOMPARE(search->rowCount(), 1);
+    QTRY_VERIFY((palRow = findItem("palette-writer.tableDistributeRows")) &&
+                palRow->isVisible() && palRow->isEnabled());
+    auto *palZhA11y = QAccessible::queryAccessibleInterface(palRow);
+    QVERIFY(palZhA11y);
+    QCOMPARE(palZhA11y->text(QAccessible::Name),
+             QString::fromUtf8("平均分布各行"));
+    QCOMPARE(palZhA11y->text(QAccessible::Description),
+             QString::fromUtf8("平均分配可写单层表格中所选行的行高"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!palette->property("visible").toBool());
+
+    // Protected cell in zh_CN -> unchanged + localized Chinese documentErrorNotice!
+    const QString protCopy = work.path() + QStringLiteral("/dist-rows-prot.odt");
+    QVERIFY(QFile::copy(protectedFixture, protCopy));
+    session->open(QUrl::fromLocalFile(protCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    enterTable();
+    QTRY_VERIFY_WITH_TIMEOUT(session->splitTableCellAvailable(), 10000);
+    selectWholeTable();
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable(), 10000);
+    distBefore = distDone.size();
+    QVERIFY(commands->trigger(QStringLiteral("writer.tableDistributeRows")));
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), distBefore + 1, 15000);
+    QVERIFY(!distDone.last()[2].toBool() && distDone.last()[3].toBool());
+    const QString zhUnchanged =
+        QString::fromUtf8("LibreOffice 未更改表格行高");
+    QCOMPARE(distDone.last()[4].toString(), zhUnchanged);
+    QCOMPARE(session->error(), zhUnchanged);
+    QTRY_VERIFY(errorNotice->isVisible());
+    QVERIFY(!session->recoveryRequired() && !session->dirty());
+
+    // 8. Readonly table in zh_CN -> disabled & unmutated bytes.
+    const QString roCopy = work.path() + QStringLiteral("/dist-rows-ro.odt");
+    QVERIFY(QFile::copy(readonlyFixture, roCopy));
+    const QByteArray roBytes = readBytes(roCopy);
+    session->open(QUrl::fromLocalFile(roCopy), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    from = results.size();
+    session->command(QStringLiteral(".uno:JumpToNextTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        receipt(results, QStringLiteral(".uno:JumpToNextTable"), from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableSelectionAvailable(), 10000);
+    selectWholeTable();
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    closeMenus();
+    QVERIFY(!session->dirty());
+    QCOMPARE(readBytes(roCopy), roBytes);
+  }
+
+  void classicTableDistributeRowsPrivateWaylandWorkflow() {
+    QVERIFY2(QGuiApplication::platformName().contains("wayland"),
+             qPrintable(QGuiApplication::platformName()));
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    auto *document = findItem("documentView");
+    auto *menuPopup = window->findChild<QObject *>("classicReferenceMenu");
+    auto *cascadePopup = window->findChild<QObject *>("classicCascadeMenu");
+    QVERIFY(document && menuPopup && cascadePopup);
+    auto cleanup = qScopeGuard([&] {
+      QMetaObject::invokeMethod(cascadePopup, "close");
+      QMetaObject::invokeMethod(menuPopup, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+
+    const QDir fixtureDir =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const QString naturalFixture =
+        fixtureDir.filePath(QStringLiteral("table distribute rows.odt"));
+    const QString readonlyFixture =
+        fixtureDir.filePath(QStringLiteral("readonly table distribute rows.odt"));
+    QVERIFY(QFileInfo(naturalFixture).isFile() &&
+            QFileInfo(readonlyFixture).isFile());
+
+    QSignalSpy results(session.get(), &lm::DocumentSession::commandResult);
+    QSignalSpy distDone(session.get(),
+                        &lm::DocumentSession::tableDistributeRowsFinished);
+    QSignalSpy tableSelected(session.get(),
+                             &lm::DocumentSession::tableSelectionFinished);
+
+    const auto openTableSizeMenu = [&]() {
+      if (cascadePopup->property("visible").toBool())
+        QMetaObject::invokeMethod(cascadePopup, "close");
+      if (menuPopup->property("visible").toBool())
+        QMetaObject::invokeMethod(menuPopup, "close");
+      QTRY_VERIFY(!cascadePopup->property("visible").toBool() &&
+                  !menuPopup->property("visible").toBool());
+      pressRenderedButton(findItem("classic-menu-6"));
+      QTRY_VERIFY(menuPopup->property("visible").toBool());
+      QQuickItem *sizeEntry = nullptr;
+      QTRY_VERIFY((sizeEntry =
+                       findItem("classic-menu-entry-.uno:TableAutoFitMenu")) &&
+                  sizeEntry->isVisible() && sizeEntry->isEnabled());
+      pressRenderedButton(sizeEntry);
+      QTRY_VERIFY(cascadePopup->property("visible").toBool());
+    };
+
+    const QString docPath =
+        work.path() + QStringLiteral("/wayland-distribute-rows.odt");
+    QVERIFY(QFile::copy(naturalFixture, docPath));
+    auto paintedBefore = session->paintedTiles();
+    session->open(QUrl::fromLocalFile(docPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->forceActiveFocus();
+    int from = results.size();
+    session->command(QStringLiteral(".uno:JumpToNextTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        receipt(results, QStringLiteral(".uno:JumpToNextTable"), from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableSelectionAvailable(), 10000);
+    waitForPaintedTiles(paintedBefore);
+
+    // 1. Collapsed cell: Table > Size > Distribute Rows Evenly disabled.
+    openTableSizeMenu();
+    auto *distEntry =
+        findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    QMetaObject::invokeMethod(cascadePopup, "close");
+    QMetaObject::invokeMethod(menuPopup, "close");
+    QTRY_VERIFY(!menuPopup->property("visible").toBool());
+
+    // 2. SelectTable -> Table > Size > Distribute Rows Evenly enabled,
+    //    PARKED DistributeColumns disabled -> pointer click applies.
+    int selFrom = tableSelected.size();
+    QVERIFY(session->selectTableSelection(QStringLiteral(".uno:SelectTable"),
+                                          session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(tableSelected.size(), selFrom + 1, 10000);
+    QVERIFY(tableSelected.last()[1].toBool());
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableDistributeRowsAvailable(), 10000);
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    auto *distColEntry = findItem("classic-menu-entry-.uno:DistributeColumns");
+    QVERIFY(distEntry && distEntry->isVisible() && distEntry->isEnabled());
+    QVERIFY(distColEntry && distColEntry->isVisible() &&
+            !distColEntry->isEnabled());
+    capturePng("wayland-table-distribute-rows-menu");
+
+    const int distBefore = distDone.size();
+    paintedBefore = session->paintedTiles();
+    pressRenderedButton(distEntry);
+    QTRY_COMPARE_WITH_TIMEOUT(distDone.size(), distBefore + 1, 15000);
+    QVERIFY2(distDone.last()[2].toBool() && !distDone.last()[3].toBool(),
+             qPrintable(distDone.last()[4].toString()));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(
+        commands->get(QStringLiteral("edit.undo"))->enabled &&
+            !commands->get(QStringLiteral("edit.redo"))->enabled,
+        10000);
+    waitForPaintedTiles(paintedBefore);
+    capturePng("wayland-table-distribute-rows-applied");
+
+    // 3. Readonly table in private Wayland session -> disabled & unmutated.
+    const QString roPath =
+        work.path() + QStringLiteral("/wayland-distribute-rows-ro.odt");
+    QVERIFY(QFile::copy(readonlyFixture, roPath));
+    const QByteArray roBytes = readBytes(roPath);
+    paintedBefore = session->paintedTiles();
+    session->open(QUrl::fromLocalFile(roPath), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    from = results.size();
+    session->command(QStringLiteral(".uno:JumpToNextTable"));
+    QTRY_VERIFY_WITH_TIMEOUT(
+        receipt(results, QStringLiteral(".uno:JumpToNextTable"), from), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->tableSelectionAvailable(), 10000);
+    selFrom = tableSelected.size();
+    QVERIFY(session->selectTableSelection(QStringLiteral(".uno:SelectTable"),
+                                          session->documentEpoch()));
+    QTRY_COMPARE_WITH_TIMEOUT(tableSelected.size(), selFrom + 1, 10000);
+    QVERIFY(tableSelected.last()[1].toBool());
+    waitForPaintedTiles(paintedBefore);
+    openTableSizeMenu();
+    distEntry = findItem("classic-menu-entry-writer.tableDistributeRows");
+    QVERIFY(distEntry && distEntry->isVisible() && !distEntry->isEnabled());
+    capturePng("wayland-table-distribute-rows-readonly");
+    QMetaObject::invokeMethod(cascadePopup, "close");
+    QMetaObject::invokeMethod(menuPopup, "close");
+    QVERIFY(!session->dirty());
+    QCOMPARE(readBytes(roPath), roBytes);
+  }
+
   void cleanupTestCase() {
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     if (window)

@@ -17,6 +17,8 @@
 #include "writer/formatting/ParagraphIndentState.h"
 #include "writer/formatting/TableLayoutWorkerState.h"
 #include "writer/formatting/TableSplitWorkerState.h"
+#include "writer/formatting/TableDistributeRowsActions.h"
+#include "writer/formatting/TableDistributeRowsWorkerState.h"
 #include "writer/formatting/PageColumnsState.h"
 #include "writer/formatting/CharacterFormatState.h"
 #include "writer/history/UndoRedoHistory.h"
@@ -362,6 +364,19 @@ bool isSplitTableCellCommandCi(const QString &uno, const QString &lowered) {
 }
 bool isSplitTableCommandCi(const QString &uno, const QString &lowered) {
   return isSplitTableCommand(uno) || lowered == ".uno:splittable";
+}
+bool isTableDistributeRowsCommandCi(const QString &uno,
+                                    const QString &lowered) {
+  return isTableDistributeRowsCommand(uno) ||
+         lowered == ".uno:distributerows";
+}
+bool isTableDistributeColumnsCommandCi(const QString &uno,
+                                       const QString &lowered) {
+  return isTableDistributeColumnsCommand(uno) ||
+         lowered == ".uno:distributecolumns";
+}
+bool isTableMergeCommandCi(const QString &uno, const QString &lowered) {
+  return isTableMergeCommand(uno) || lowered == ".uno:mergetable";
 }
 bool isTableCellVerticalAlignmentCommandCi(const QString &uno,
                                            const QString &lowered) {
@@ -1010,6 +1025,11 @@ LibreOfficeWorker::LibreOfficeWorker(
   connect(m_tableSplitState->deadline, &QTimer::timeout, this, [this] {
     finishSplitTable(
         "Split Table timed out; reopen before retrying. Unsaved state remains protected");
+  });
+  m_tableDistributeRowsState = new TableDistributeRowsWorkerState(this);
+  connect(m_tableDistributeRowsState->deadline, &QTimer::timeout, this, [this] {
+    finishTableDistributeRows(
+        "Distribute Rows Evenly timed out; reopen before retrying. Unsaved state remains protected");
   });
   m_tableBorderDeadline = new QTimer(this);
   m_tableBorderDeadline->setSingleShot(true);
@@ -2800,6 +2820,47 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
+      c->engine->m_tableDistributeRowsState->intent &&
+      !c->engine->m_tableDistributeRowsState->receiptObserved) {
+    const auto result = QJsonDocument::fromJson(
+        QByteArray(payload ? payload : "")).object();
+    if (result.value("commandName") == ".uno:DistributeRows") {
+      if (!result.value("success").isBool() ||
+          !result.value("wasModified").isBool()) {
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableDistributeRowsState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableDistributeRowsState->intent == intent)
+                  worker->finishTableDistributeRows(
+                      "LibreOffice returned a malformed Distribute Rows Evenly receipt; unsaved state remains protected");
+              });
+            });
+      } else {
+        // Writer 25.8.3.2 .uno:DistributeRows has FastCall=TRUE and emits
+        // pre-command wasModified. Use this receipt as the sequencing boundary
+        // and resolve by native history and table invariants.
+        c->engine->m_tableDistributeRowsState->receiptObserved = true;
+        c->engine->m_tableDistributeRowsState->receiptSuccess =
+            result.value("success").toBool();
+        c->engine->m_tableDistributeRowsState->receiptWasModified =
+            result.value("wasModified").toBool();
+        QMetaObject::invokeMethod(
+            c->engine,
+            [worker = c->engine, epoch = c->epoch,
+             intent = c->engine->m_tableDistributeRowsState->intent] {
+              worker->enqueue([worker, epoch, intent] {
+                if (worker->m_epoch == epoch &&
+                    worker->m_tableDistributeRowsState->intent == intent)
+                  worker->finishTableDistributeRows();
+              });
+            });
+      }
+    }
+  }
+  if (type == LOK_CALLBACK_UNO_COMMAND_RESULT &&
       c->engine->m_tableBorderIntent) {
     const auto result = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -4398,6 +4459,8 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     c->engine->m_writerGraphicAsChar = selection.asChar;
     c->engine->m_graphicSelectionKnown = true;
     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
+    if (c->engine->m_graphicSelectionActive)
+      c->engine->m_tableDistributeRowsState->clearSelectionTracking();
     emit c->engine->graphicContext(c->epoch, ++c->engine->m_graphicGeneration,
                                   c->engine->m_writerGraphicId,
                                   c->engine->m_writerGraphicBounds,
@@ -4420,8 +4483,26 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
     }
   }
   if (type == LOK_CALLBACK_TEXT_SELECTION) {
+    const QByteArray rawSelection = QByteArray(payload ? payload : "").trimmed();
     c->engine->m_nativeTextSelection =
         pageRectangle(QByteArray(payload ? payload : ""));
+    if ((rawSelection.isEmpty() || rawSelection == "EMPTY") &&
+        c->engine->m_tableDistributeRowsState->selectionSource !=
+            TableDistributeRowsWorkerState::SelectionSource::None) {
+      c->engine->m_tableDistributeRowsState->observeSelectionState(
+          LOK_SELTYPE_NONE, c->engine->m_tableStack, c->engine->m_tableRow,
+          c->engine->m_tableColumn);
+      auto *worker = c->engine;
+      if (!worker->m_contextRefreshPending) {
+        worker->m_contextRefreshPending = true;
+        QMetaObject::invokeMethod(worker, [worker] {
+          worker->enqueue([worker] {
+            worker->m_contextRefreshPending = false;
+            worker->refreshTextContext();
+          });
+        });
+      }
+    }
     if (c->engine->m_redlineNavigationTicket &&
         c->engine->m_currentRedlineId == c->engine->m_redlineNavigationId &&
         c->engine->m_nativeTextSelection.height() > 0)
@@ -4454,6 +4535,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   if (type == LOK_CALLBACK_A11Y_SELECTION_CHANGED) {
     c->engine->m_nonTextContext = true;
     c->engine->m_searchCaretPosition = -1;
+    c->engine->m_tableDistributeRowsState->clearSelectionTracking();
   } else if (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
            type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED ||
            type == LOK_CALLBACK_A11Y_TEXT_SELECTION_CHANGED ||
@@ -4704,6 +4786,8 @@ void LibreOfficeWorker::refreshTextContext() {
   // text, but a stale collapsed snapshot cannot prove safe insertion.
   const int selectionType = LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType)
       ? d->pClass->getSelectionType(d) : LOK_SELTYPE_COMPLEX;
+  m_tableDistributeRowsState->observeSelectionState(
+      selectionType, m_tableStack, m_tableRow, m_tableColumn);
   object.insert("nativeSelectionType", selectionType);
   if (m_tableStack.size() == 1 && m_tableContextGeneration &&
       m_tableRow >= 0 && m_tableColumn >= 0 &&
@@ -4714,6 +4798,9 @@ void LibreOfficeWorker::refreshTextContext() {
     object.insert("tableColumn", m_tableColumn);
     object.insert("tableRowCount", m_tableStack.constFirst().height());
     object.insert("tableColumnCount", m_tableStack.constFirst().width());
+    object.insert("tableMultiRowSelected",
+                  m_tableDistributeRowsState->multiRowSelectionActive(
+                      selectionType, m_tableStack, m_tableRow));
   }
   // The listener's construction defaults (empty content, position 0) do not
   // prove an empty document paragraph. Until real focus/caret or nonempty
@@ -4763,6 +4850,14 @@ void LibreOfficeWorker::updateTableContext(const QByteArray &payload) {
   } else {
     m_tableRow = row; m_tableColumn = column;
   }
+  const bool sameTable =
+      valid && outCount == 0 && entered.isEmpty() && m_tableStack.size() == 1;
+  const int selectionType =
+      (m_document && LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), getSelectionType))
+          ? m_document->pClass->getSelectionType(m_document.get())
+          : LOK_SELTYPE_COMPLEX;
+  m_tableDistributeRowsState->observeTableContextUpdate(
+      m_tableStack, m_tableRow, m_tableColumn, sameTable, selectionType);
   if (++m_tableContextGeneration == 0) ++m_tableContextGeneration;
 }
 void LibreOfficeWorker::finishTableSelection(const QString &error) {
@@ -4775,9 +4870,12 @@ void LibreOfficeWorker::finishTableSelection(const QString &error) {
       return;
   }
   const auto ticket = m_tableSelectionTicket;
+  const QString command = m_tableSelectionCommand;
   m_tableSelectionDeadline->stop();
   m_tableSelectionTicket = 0; m_tableSelectionReceipt = false;
   m_tableSelectionCommand.clear();
+  m_tableDistributeRowsState->observeTypedTableSelection(
+      command, m_tableStack, m_tableRow, m_tableColumn, error.isEmpty());
   emit tableSelectionResult(m_epoch, ticket, error.isEmpty(), error);
   refreshTextContext();
 }
@@ -4796,7 +4894,10 @@ int LibreOfficeWorker::currentSearchCaretPosition() const {
   return selectionType == LOK_SELTYPE_NONE || selectionType == LOK_SELTYPE_TEXT
       ? position : -1;
 }
-void LibreOfficeWorker::invalidateTableTextContext(int retainedSearchCaret) {
+void LibreOfficeWorker::invalidateTableTextContext(
+    int retainedSearchCaret, bool preserveSelectionAnchor) {
+  if (!preserveSelectionAnchor)
+    m_tableDistributeRowsState->clearSelectionTracking();
   if (!m_tableFocusObserved)
     return;
   // Keep this conservative until close: Core can omit table exit/focus
@@ -4979,6 +5080,7 @@ void LibreOfficeWorker::close() {
   cancelPageColumnsDialog();
   m_tableLayoutState->reset();
   m_tableSplitState->reset();
+  m_tableDistributeRowsState->resetAll();
   m_pageColumnsState->reset();
   cancelCharacterFormatDialog();
   m_characterFormatState->reset();
@@ -5364,6 +5466,12 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
                          "List structure action is still pending");
     return;
   }
+  if (m_tableDistributeRowsState->pending()) {
+    if (intent)
+      emit editUnchanged(m_epoch, intent,
+                         "Distribute Rows Evenly is still pending");
+    return;
+  }
   const QString lowered = uno.toLower();
   if (lowered == ".uno:insertdoc") {
     emit editUnchanged(m_epoch, intent,
@@ -5673,6 +5781,24 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     emit editUnchanged(
         m_epoch, intent,
         "Cell vertical alignment requires the typed cell-context API");
+    return;
+  }
+  if (isTableDistributeRowsCommandCi(uno, lowered)) {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Distribute Rows Evenly requires the typed table-context API");
+    return;
+  }
+  if (isTableDistributeColumnsCommandCi(uno, lowered)) {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Distribute Columns Evenly is disabled (PARKED native Undo defect)");
+    return;
+  }
+  if (isTableMergeCommandCi(uno, lowered)) {
+    emit editUnchanged(
+        m_epoch, intent,
+        "Merge Table is disabled (PARKED native modal and Undo blocker)");
     return;
   }
   if (lowered == ".uno:insertcaptiondialog") {
@@ -6067,6 +6193,7 @@ bool LibreOfficeWorker::bookmarkNavigationConflictPending() const {
       m_paragraphIndentState->ticket || m_paragraphIndentState->intent ||
       m_tableLayoutState->pending() ||
       m_tableSplitState->pending() ||
+      m_tableDistributeRowsState->pending() ||
       m_pageColumnsState->ticket || m_pageColumnsState->intent ||
       m_characterFormatState->ticket || m_characterFormatState->intent ||
       m_thesaurusState->ticket || m_thesaurusState->intent;
@@ -6706,7 +6833,7 @@ void LibreOfficeWorker::changeTextCase(
     return;
   }
   if (!contextGeneration || !m_imageViewWritable || m_textCaseIntent ||
-      m_listStructureState->pending()) {
+      m_listStructureState->pending() || m_tableDistributeRowsState->pending()) {
     reject("Text-case conversion is unavailable in the current native context");
     return;
   }
@@ -6778,7 +6905,8 @@ void LibreOfficeWorker::applyListAction(
   const bool validContext = uno == ".uno:NumberingStart"
       ? m_listNumbering : inList;
   if (!contextGeneration || !m_imageViewWritable || m_listActionIntent ||
-      m_listStructureState->pending() || !listObserved || !validContext) {
+      m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending() || !listObserved || !validContext) {
     reject("List action is unavailable in the current native list context");
     return;
   }
@@ -9430,6 +9558,7 @@ void LibreOfficeWorker::goToPage(int page, const QString &text, int cursor,
   if (!d || epoch != m_epoch || !ticket || m_pageTicket || m_pageBlocked ||
       m_searchTicket || m_literalReplaceIntent ||
       m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending() ||
       m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive || text.size() > 65536 ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(d, getPartPageRectangles) ||
@@ -9494,6 +9623,7 @@ void LibreOfficeWorker::findLiteral(const QString &text, bool backward,
       (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked || m_literalReplaceIntent ||
       m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending() ||
       m_pageTicket || m_composing || m_nonTextContext ||
       (m_contextNeedsParagraph && currentSearchCaretPosition() < 0)) {
     emit literalSearchResult(epoch, ticket, false, {}, {}, "Find is unavailable for this request or native context"); return;
@@ -9521,6 +9651,7 @@ void LibreOfficeWorker::findAllLiteral(
       !validLiteralSearch(text) || (regularExpression && wholeWords) ||
       m_searchTicket || m_searchBlocked ||
       m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending() ||
       m_literalReplaceIntent || m_pageTicket || m_composing ||
       m_nonTextContext ||
       (m_contextNeedsParagraph && !range && currentSearchCaretPosition() < 0)) {
@@ -9724,7 +9855,8 @@ void LibreOfficeWorker::replaceCurrentLiteral(
       (regularExpression && wholeWords) || !selectionValid ||
       (!regularExpression && replacement == expectedSelection) ||
       m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
-      m_pageTicket || m_listStructureState->pending()) {
+      m_pageTicket || m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending()) {
     reject("Literal replacement is unavailable for this request");
     return;
   }
@@ -9780,7 +9912,8 @@ void LibreOfficeWorker::replaceAllLiteral(
       (regularExpression && wholeWords) ||
       (!regularExpression && matchCase && replacement == text) ||
       m_literalReplaceIntent || m_literalReplaceBlocked || m_searchTicket ||
-      m_pageTicket || m_listStructureState->pending()) {
+      m_pageTicket || m_listStructureState->pending() ||
+      m_tableDistributeRowsState->pending()) {
     reject("Replace All is unavailable for this request");
     return;
   }
@@ -9977,7 +10110,8 @@ void LibreOfficeWorker::tableStructure(const QString &uno, const QString &expect
     emit editUnchanged(epoch, intent, "Table structure rejected before mutation");
     emit tableStructureRejected(epoch, intent, reason);
   };
-  if (!isTableStructureCommand(uno) || !m_tableCommandsEnabled.contains(uno)) {
+  if (!isTableStructureCommand(uno) || !m_tableCommandsEnabled.contains(uno) ||
+      m_tableDistributeRowsState->pending()) {
     reject("The native table action is unavailable"); return;
   }
   if (const auto error = insertionContextError(expected, cursor, epoch); !error.isEmpty()) {
@@ -10005,6 +10139,7 @@ void LibreOfficeWorker::splitTableCell(
     return;
   }
   if (!d || !intent || !contextGeneration || m_splitCellIntent ||
+      m_tableDistributeRowsState->pending() ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -10194,6 +10329,116 @@ void LibreOfficeWorker::finishSplitTable(const QString &failure) {
                         decision.mutationStarted, decision.error);
   refreshTextContext();
 }
+void LibreOfficeWorker::distributeTableRows(
+    const QString &expected, int cursor, int row, int column, int rows,
+    int columns, quint64 contextGeneration, quint64 epoch, quint64 intent) {
+  const auto reject = [&](const QString &reason) {
+    emit editUnchanged(epoch, intent,
+                       "Distribute Rows Evenly rejected before mutation");
+    emit tableDistributeRowsResult(epoch, intent, contextGeneration, false,
+                                   true, false, reason);
+  };
+  auto *d = m_document.get();
+  if (!d || epoch != m_epoch || !intent || !contextGeneration ||
+      m_tableDistributeRowsState->pending() ||
+      bookmarkNavigationConflictPending() || m_tableToTextIntent ||
+      m_searchTicket || m_splitCellIntent || m_tableBorderIntent ||
+      m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
+      m_tableSelectionTicket || m_documentReadOnly ||
+      !m_imageViewWritableKnown || !m_imageViewWritable || m_composing ||
+      m_nonTextContext || m_contextNeedsParagraph || !m_graphicSelectionKnown ||
+      m_graphicSelectionActive ||
+      contextGeneration != m_tableContextGeneration ||
+      m_tableStack.size() != 1 || row != m_tableRow ||
+      column != m_tableColumn ||
+      rows != m_tableStack.constFirst().height() ||
+      columns != m_tableStack.constFirst().width() || row < 0 || column < 0 ||
+      rows < 2 || columns < 1 || row >= rows || column >= columns ||
+      !m_tableCommandsEnabled.contains(".uno:SplitCell") ||
+      expected.size() > 65536 || cursor < 0 || cursor > expected.size() ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType) ||
+      d->pClass->getSelectionType(d) != LOK_SELTYPE_TEXT ||
+      !m_tableDistributeRowsState->multiRowSelectionActive(
+          LOK_SELTYPE_TEXT, m_tableStack, m_tableRow) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getCommandValues) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yFocusedParagraph) ||
+      !LIBREOFFICEKIT_DOCUMENT_HAS(d, getA11yCaretPosition)) {
+    reject(
+        "Distribute Rows Evenly requires a writable single-level table with at least two selected rows");
+    return;
+  }
+  char *rawReadOnly = d->pClass->getCommandValues(d, ".uno:ReadOnly");
+  const auto readOnly =
+      QJsonDocument::fromJson(QByteArray(rawReadOnly ? rawReadOnly : ""))
+          .object()
+          .value("success");
+  free(rawReadOnly);
+  if (readOnly != QJsonValue(false) &&
+      readOnly != QJsonValue(QStringLiteral("false"))) {
+    reject(
+        "Distribute Rows Evenly requires a writable single-level table with at least two selected rows");
+    return;
+  }
+  char *rawParagraph = d->pClass->getA11yFocusedParagraph(d);
+  const auto paragraph =
+      QJsonDocument::fromJson(QByteArray(rawParagraph ? rawParagraph : ""))
+          .object();
+  free(rawParagraph);
+  if (!paragraph.contains("content") ||
+      paragraph.value("content").toString() != expected ||
+      d->pClass->getA11yCaretPosition(d) != cursor) {
+    reject("The table context changed before Distribute Rows Evenly was sent");
+    return;
+  }
+  const int undoBefore = historyCount(false);
+  const int redoBefore = historyCount(true);
+  if (undoBefore < 0 || redoBefore < 0) {
+    reject("Distribute Rows Evenly could not establish native history state");
+    return;
+  }
+  m_tableDistributeRowsState->begin(
+      intent, epoch, contextGeneration, undoBefore, redoBefore,
+      d->pClass->getA11yCaretPosition(d), LOK_SELTYPE_TEXT, m_tableRow,
+      m_tableColumn, rows, columns, paragraphSnapshot());
+  m_tableDistributeRowsState->deadline->start(15000);
+  // Row-height distribution does not split or destroy the table; preserve
+  // focused-cell context and selection tracking across completion.
+  d->pClass->postUnoCommand(d, ".uno:DistributeRows", nullptr, true);
+}
+void LibreOfficeWorker::finishTableDistributeRows(const QString &failure) {
+  if (!m_tableDistributeRowsState->pending())
+    return;
+  const auto epoch = m_epoch;
+  const auto intent = m_tableDistributeRowsState->intent;
+  const auto generation = m_tableDistributeRowsState->contextGeneration;
+  auto *d = m_document.get();
+  const int undoAfter = d ? historyCount(false) : -1;
+  const int redoAfter = d ? historyCount(true) : -1;
+  const QByteArray paragraphAfter = d ? paragraphSnapshot() : QByteArray();
+  const int cursorAfter = d ? d->pClass->getA11yCaretPosition(d) : -1;
+  const int selectionAfter =
+      (d && LIBREOFFICEKIT_DOCUMENT_HAS(d, getSelectionType))
+          ? d->pClass->getSelectionType(d)
+          : -1;
+  const int tableRowsAfter =
+      m_tableStack.size() == 1 ? m_tableStack.constFirst().height() : 0;
+  const int tableColumnsAfter =
+      m_tableStack.size() == 1 ? m_tableStack.constFirst().width() : 0;
+  const auto decision = m_tableDistributeRowsState->resolve(
+      d != nullptr, undoAfter, redoAfter, paragraphAfter, cursorAfter,
+      selectionAfter, m_tableStack.size(), m_tableRow, m_tableColumn,
+      tableRowsAfter, tableColumnsAfter, m_tableContextGeneration, failure);
+  if (decision.applied) {
+    scheduleUndoRedoHistoryRefresh();
+  } else if (decision.unchanged) {
+    emit editUnchanged(epoch, intent,
+                       "LibreOffice left the table row heights unchanged");
+  }
+  emit tableDistributeRowsResult(epoch, intent, generation, decision.applied,
+                                 decision.unchanged, decision.mutationStarted,
+                                 decision.error);
+  refreshTextContext();
+}
 void LibreOfficeWorker::setTableBorder(
     const QString &preset, const QString &expected, int cursor, int row,
     int column, int rows, int columns, quint64 contextGeneration,
@@ -10209,6 +10454,7 @@ void LibreOfficeWorker::setTableBorder(
   if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
       m_tableBorderIntent || m_tableCellBackgroundIntent ||
       m_tableCellVerticalAlignmentIntent ||
+      m_tableDistributeRowsState->pending() ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -10309,6 +10555,7 @@ void LibreOfficeWorker::setTableCellBackground(
   if (!d || !intent || !contextGeneration || arguments.isEmpty() ||
       m_tableBorderIntent || m_tableCellBackgroundIntent ||
       m_tableCellVerticalAlignmentIntent ||
+      m_tableDistributeRowsState->pending() ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -10410,6 +10657,7 @@ void LibreOfficeWorker::setTableCellVerticalAlignment(
   if (!d || !intent || !contextGeneration || uno.isEmpty() ||
       m_tableBorderIntent || m_tableCellBackgroundIntent ||
       m_tableCellVerticalAlignmentIntent ||
+      m_tableDistributeRowsState->pending() ||
       contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -10519,6 +10767,7 @@ void LibreOfficeWorker::convertTableToText(
   if (!d || !intent || !contextGeneration || m_tableToTextIntent ||
       m_splitCellIntent || m_tableBorderIntent ||
       m_tableCellBackgroundIntent || m_tableCellVerticalAlignmentIntent ||
+      m_tableDistributeRowsState->pending() ||
       m_tableSelectionTicket || contextGeneration != m_tableContextGeneration ||
       m_tableStack.size() != 1 || row != m_tableRow ||
       column != m_tableColumn || rows != m_tableStack.constFirst().height() ||
@@ -12530,6 +12779,7 @@ void LibreOfficeWorker::selectTable(const QString &uno, const QString &expected,
   };
   auto *d = m_document.get();
   if (!isTableSelectionCommand(uno) || !d || epoch != m_epoch || !ticket || m_tableSelectionTicket ||
+      m_tableDistributeRowsState->pending() ||
       m_composing || m_nonTextContext || m_contextNeedsParagraph ||
       !m_graphicSelectionKnown || m_graphicSelectionActive ||
       !contextGeneration || contextGeneration != m_tableContextGeneration ||
@@ -13381,8 +13631,11 @@ void LibreOfficeWorker::key(int type, int character, int code, quint64 intent,
     // The LOK API implements deletion synchronously specifically for this
     // order.
     if (type == LOK_KEYEVENT_KEYINPUT &&
-        ((base >= 1024 && base <= 1031) || base == 1280 || base == 1282))
-      invalidateTableTextContext();
+        ((base >= 1024 && base <= 1031) || base == 1280 || base == 1282)) {
+      const bool shiftNav =
+          (code & 0x1000) != 0 && base >= 1024 && base <= 1031;
+      invalidateTableTextContext(-1, shiftNav);
+    }
     if (type == LOK_KEYEVENT_KEYINPUT && !(code & 0xf000) &&
         (base == 1283 || base == 1286) &&
         LIBREOFFICEKIT_DOCUMENT_HAS(d, removeTextContext)) {
@@ -13443,8 +13696,16 @@ void LibreOfficeWorker::mouse(int type, int x, int y, int count, int buttons,
   }
   if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN ||
       (type == LOK_MOUSEEVENT_MOUSEMOVE && buttons)) invalidateGraphicContext();
-  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN)
-    invalidateTableTextContext();
+  if (type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN) {
+    const bool singleLeftPress = (count == 1 && buttons == 1);
+    const bool plainSingleLeftPress = singleLeftPress && modifiers == 0;
+    const bool shiftSingleLeftPress = singleLeftPress && modifiers == 0x1000;
+    invalidateTableTextContext(-1,
+                               plainSingleLeftPress || shiftSingleLeftPress);
+    if (plainSingleLeftPress)
+      m_tableDistributeRowsState->onPointerPress(
+          m_tableStack, m_tableRow, m_tableColumn);
+  }
   if (auto *d = m_document.get())
     d->pClass->postMouseEvent(d, type, x, y, count, buttons, modifiers);
   if (formatPaintbrushIntent && type == LOK_MOUSEEVENT_MOUSEBUTTONUP) {
