@@ -215,8 +215,13 @@ set_tests_properties(design-lab PROPERTIES TIMEOUT 1230 FIXTURES_REQUIRED docume
    --timeout 120 -- $<TARGET_FILE:table-tests> tableDeleteWorkflow -o "${LM_TEST_ROOT}/table-delete.txt,txt")
  set_tests_properties(table-delete PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  add_test(NAME table-select COMMAND ${LM_GUI_ONLY_LAUNCHER}
-   --timeout 120 -- $<TARGET_FILE:table-tests> selectTableWorkflow selectCellRowColumnWorkflow -o "${LM_TEST_ROOT}/table-select.txt,txt")
- set_tests_properties(table-select PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
+   --timeout 180 -- $<TARGET_FILE:table-tests> selectTableWorkflow selectCellRowColumnWorkflow -o "${LM_TEST_ROOT}/table-select.txt,txt")
+ # The 2-workflow suite performs 16 cold helper/LOK boots plus 16s of
+ # intentional SIGSTOP/wait coverage and measured 119.547s-123.480s against
+ # the former 120s aggregate watchdog (runs 20261201-213827, 214650, 221223).
+ # Request-level deadlines remain unchanged; this budget covers only the
+ # complete isolated process and cleanup.
+ set_tests_properties(table-select PROPERTIES TIMEOUT 210 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
  add_test(NAME table-split COMMAND ${LM_GUI_ONLY_LAUNCHER}
    --timeout 120 -- $<TARGET_FILE:table-tests> splitTableCellWorkflow -o "${LM_TEST_ROOT}/table-split.txt,txt")
  set_tests_properties(table-split PROPERTIES TIMEOUT 150 FIXTURES_REQUIRED documents ENVIRONMENT "LM_TEST_DOCUMENT=${LM_TEST_ROOT}/fixtures/多页 validation.odt")
