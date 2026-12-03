@@ -900,14 +900,15 @@ class EvidenceTests(unittest.TestCase):
 
 
 class ApplicationIdentityTests(unittest.TestCase):
-    def test_coverage_ledger_does_not_change_application_identity(self):
+    def test_repository_metadata_does_not_change_application_identity(self):
         # Exercise actual Git changes, with two application paths as controls.
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             subprocess.run(['git','init','-q'],cwd=root,check=True)
             subprocess.run(['git','config','user.name','Recovery fixture'],cwd=root,check=True)
             subprocess.run(['git','config','user.email','fixture@example.invalid'],cwd=root,check=True)
-            names = ('docs/ui/command-coverage.csv',
+            names = ('.gitignore',
+                     'docs/ui/command-coverage.csv',
                      'docs/ui/official-command-inventory.csv',
                      'qml/Main.qml', 'docs/ui/unknown.csv',
                      'scripts/ui/capture-lo-classic.py',

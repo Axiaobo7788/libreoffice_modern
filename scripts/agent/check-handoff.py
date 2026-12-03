@@ -1222,11 +1222,11 @@ def check_assets(root, errors):
 def application_paths(paths):
     # These CSVs are human-readable coverage/provenance ledgers, not generated
     # QML or runtime resources. The two external visual qualification tools do
-    # not ship in or alter the Qt application. Keep other CSVs and unknown
-    # files fail-closed.
+    # not ship in or alter the Qt application. The root .gitignore only
+    # controls Git's handling of untracked files. Keep unknown files fail-closed.
     return [p for p in paths if not (
         p.endswith('.md') or p.startswith('scripts/agent/') or
-        p == '.github/workflows/static-quality.yml' or
+        p in ('.gitignore', '.github/workflows/static-quality.yml') or
         p in ('docs/ui/command-coverage.csv',
               'docs/ui/official-command-inventory.csv') or
         p in VISUAL_QUALIFICATION_TOOLS)]
