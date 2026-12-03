@@ -2,6 +2,8 @@
 /out/
 /build/
 /.local/
+# Generated collaboration session records
+/.agents/teamwork/
 /runtime/
 /CMakeFiles/
 /Testing/

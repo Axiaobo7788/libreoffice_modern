@@ -81,6 +81,12 @@ LibreOffice-originated localization follow their separate contracts in
 
 Existing parity, STATE, ROADMAP, ADRs, and command coverage MUST be updated in place. Agents MUST NOT create a parallel registry, history ledger, or governance framework. Source commit, visual manifest source, and documentation commit MAY differ, but each identity MUST be explicit.
 
+Keep generated collaboration records under `.local/` when the tool supports it.
+Tools that write to `.agents/teamwork/` use an ignored scratch directory. After
+the session closes, keep any needed originals and negative evidence in a local
+archive. Record durable decisions and verified findings in the existing project
+documentation, with their source and evidence.
+
 ## Validation budget
 
 Validation strength MUST follow blast radius, not patch size or commit count. GREEN/YELLOW/RED authority and TASK/FEATURE/PRODUCT_BATCH/MILESTONE_OR_HIGH_RISK validation are independent dimensions.
