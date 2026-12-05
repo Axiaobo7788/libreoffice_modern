@@ -4,6 +4,12 @@
 
 `main` is the normal Qt development line. `archive/flutter-prototype` and `ui-previews` MUST remain independent histories. PR #1 is historical and merged. The Human's newest explicit instruction overrides older task limits; agents MUST verify that an instruction actually applies before treating two rules as conflicting.
 
+## Phase 2 active authority
+
+The Human has approved the transition from Phase 1 Classic replication to **Phase 2 LibreOffice Engine Modernization**. Phase 1 Classic is feature-frozen and regression-maintained; its evidence remains historical truth. The active batch is **M0-T Test Architecture Refactor** and is deliberately bounded. Completing M0-T MUST end this run before stock 26.8.3 migration or Core modernization begins.
+
+Within the approved Phase 2 direction, a bounded additive Engine/API architecture change is not automatically RED merely because it changes architecture. RED/Human authority remains required for the explicit irreversible/high-risk boundaries below, including Writer layout semantic change, architectural replacement of protected filters/models, persistent private document-format metadata, removal of public UNO/SFX/VCL compatibility surfaces, breaking a stable Engine Protocol v1+, new host/session/Fcitx privilege, history rewrite, destructive unknown cleanup or other irreversible repository actions.
+
 ## Recovery and execution mode
 
 An agent MUST recover Git, worktree, STATE, ROADMAP, evidence, and current runtime facts before implementation. Once repository health is understood, the agent MUST return to the Active Milestone. Governance and recovery are gates, not a replacement product Milestone.
@@ -35,32 +41,67 @@ P0 data loss, privacy/security failure, original-file corruption, or severe cras
 
 ## Scheduling and anti-bias rules
 
-After each Task, the agent MUST inventory the Active Milestone, Feature gaps, failure evidence, aging READY work, PARKED resume conditions, and independent workstreams. Candidates SHOULD be ranked by user/product impact, dependency unlock, severity, verifiability, aging, risk, and cost. This is a judgment framework, not a mechanical score.
+Phase 2 scheduling is root-cause/leverage driven rather than Classic command-count driven.
 
-**Surface-first ordering is mandatory.** Candidate generation starts from the official Classic GUI and the Active Milestone's normal user workflows, not from an inventory of UNO commands, LOK endpoints, LibreOffice source handlers, or easy patches. Every autonomous product candidate MUST name the visible UI entry or active workflow that creates the demand; without one, it is not `READY` unless the Human explicitly directs that capability.
+Before implementation, an Architecture Batch MUST define:
 
-Engine/source investigation begins only after a product candidate has been selected. If a visible workflow is blocked by public LOK, the agent MAY perform a bounded blocker investigation. Once the missing/unsafe contract is established, the agent MUST record `PARKED` / `RESUME WHEN` and return to the visible queue rather than scanning neighboring commands for work. A minimal LibreOffice/LOK extension may be proposed as a remedy for that exact blocker under the existing risk rules; patchability alone never raises priority or creates a new Milestone.
+```
+ROOT_CAUSE
+HYPOTHESIS
+CURRENT_WORKAROUNDS
+TARGET_PRIMITIVE
+EXPECTED_USER_VALUE
+EXPECTED_WORKAROUND_DELETION
+NON_GOALS
+UPSTREAM_TOUCH_SURFACE
+EXPECTED_REBASE_RISK
+SUCCESS_CRITERIA
+ROLLBACK_CONDITION
+```
 
-### LOK blocker escalation
+Candidate selection SHOULD compare:
 
-For an already-selected high-value visible blocker whose remaining cause is a missing or unsafe public LOK contract, investigation SHOULD be narrow and ordered:
+- leverage: repeated workarounds affected, PARKED/root-cause value, user-visible value, deletion/simplification potential, upstreamability;
+- risk: semantic-kernel depth, module fan-out, rebase surface, lifecycle complexity and inability to validate deterministically.
 
-1. re-check the pinned LibreOffice 25.8.3.2 public API, source, runtime callbacks, command values, JSDialog transport, and negative evidence;
-2. check current/upstream LibreOffice for a maintained fix, callback, command-values transport, dialog transport, or small patch that can be backported without changing Writer semantics;
-3. inspect the matching Collabora Office/Online engine, frontend and protocol path for that same workflow, only far enough to identify how state, dispatch, dialog control, receipt, object identity, history, or teardown is transported;
-4. classify the result as **A** existing pinned path missed, **B** upstream LibreOffice fix/backport candidate, **C** bounded Collabora-derived transport/state patch candidate, **D** Collabora architecture-specific solution not suitable for this product, or **E** unresolved/no safe contract;
-5. only A/B/C may reopen implementation, and B/C must be the smallest version-pinned, auditable compatibility change with exact regression, safety, runtime identity, and rollback evidence. D/E remain `PARKED` with a precise `RESUME WHEN`.
+Prefer high-leverage, low-risk work. Do not select work merely because it is technically interesting.
 
-Collabora is evidence, not authority: the agent MUST NOT switch the product baseline or runtime to a Collabora engine, import Online/Web UI semantics, copy a large Collabora subsystem merely to avoid one LOK gap, or treat a Collabora-only behavior as Writer 25.8.3.2 truth. This escalation is a blocker-resolution tool, not a new research Milestone or a license to inventory Collabora for features. A patch that broadens the engine baseline, changes Writer behavior, or creates a general new product API beyond the selected blocker crosses the existing RED/Human architecture boundary.
+**Rule of Three — Engine escalation**
 
-Agents MUST NOT repeatedly choose icons, spacing, documentation, test cleanup, or tiny visual polish while higher-value Writer work remains READY. Roughly three consecutive low-risk tasks in one family SHOULD trigger an explicit priority check. After 4–6 effective Tasks or one Feature, the agent SHOULD perform a Strategic Review covering:
+1. First materially similar workaround: a bounded local workaround MAY be accepted.
+2. Second: record a root-cause candidate.
+3. Third: do not add another equivalent workaround by default; evaluate a shared Engine/Core primitive.
+4. A fourth equivalent workaround requires explicit architectural justification.
 
-- user capability actually added;
-- neglected workstreams and easy-task bias;
-- the three largest product bottlenecks;
-- Milestone marginal return and whether another Milestone now has greater value.
+The active M0-T batch is a temporary and explicit exception to the old rule that test cleanup must never become the active milestone. M0-T exists because the historical test suites themselves have become an engineering bottleneck and must be made safely shardable before changing the runtime baseline.
 
-The Strategic Review MUST return to implementation. An advanced edge MUST NOT hold a normal-user v1 workflow indefinitely; record it as Advanced, PARKED, or Future when the v1 exit criteria are met.
+M0-T allows only:
+
+- test inventory and classification;
+- semantic/domain splitting;
+- normal-path versus crash/timeout/quarantine/recovery separation;
+- bounded shared test harness extraction;
+- CTest labels/shards/evidence paths;
+- test-local CMake organization;
+- impact/equivalence tooling;
+- safe scheduling improvement only after isolation proof.
+
+M0-T forbids:
+
+- product behavior changes;
+- LibreOffice runtime/base migration;
+- Core/Engine API modernization;
+- new Writer features;
+- opportunistic Classic fixes;
+- semantic assertion weakening;
+- deletion of negative evidence;
+- retry-until-green;
+- timeout relaxation merely to obtain PASS;
+- Rust or rendering redesign.
+
+After M0-T, re-plan from repository evidence. The intended next candidate is a **stock LibreOffice 26.8.3 migration with zero private Core modifications**, followed only then by Engine RFC / vertical-slice work.
+
+Protected semantic-kernel areas are not autonomous rewrite targets by default: SwNodes representation, Writer/SwFrame layout, writerfilter/xmloff/ww8/OOXML compatibility cores, SdrModel fundamentals and font/layout compatibility semantics. Focused evidence-backed bug fixes remain allowed.
 
 ## Engineering loop
 

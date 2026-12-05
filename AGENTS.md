@@ -2,26 +2,61 @@
 
 ## Product and architecture contract
 
-The current product goal is to reproduce **LibreOffice Writer 25.8.3.2 Classic / Standard Toolbar UI** faithfully on the existing Qt Quick/QML + C++ + isolated LibreOfficeKit helper architecture.
+The project is now in **Phase 2 — LibreOffice Engine Modernization**.
 
-- Agents MUST use official resources, observed runtime behavior, source evidence, and real screenshots.
-- Agents MUST NOT redesign Classic from memory, modernize it early, replace the architecture, or restart from scratch.
-- LO Modern and MD3 MAY remain experimental skins, but MUST NOT change Classic acceptance.
-- An unverified command MUST remain disabled. A fixture MUST NOT be reported as real Writer functionality.
-- Architecture status remains **ACCEPT WITH CONDITIONS**. Classic and Writer remain **PARTIAL** until their own exit criteria are met.
-- The engineering investigation boundary MAY expand when evidence requires it. The product boundary MUST NOT expand without Human direction.
+Phase 1 proved that a Qt Quick/QML + C++ frontend can replace the Writer desktop surface on the existing isolated LibreOfficeKit-helper architecture. The Writer 25.8.3.2 Classic work is now **FEATURE-FROZEN / regression-maintained** and remains a historical conformance/reference corpus. Historical Classic PASS / PARTIAL / PARKED evidence MUST remain intact and MUST NOT be relabeled as Phase 2 evidence.
 
-## Product-surface-first planning contract
+The active Phase 2 objective is to reduce LibreOffice-specific frontend workaround logic by establishing a cleaner, versioned engine boundary while preserving LibreOffice's mature document semantics, layout and format compatibility.
 
-The **visible product surface and normal user workflows define demand**. LibreOffice Core, UNO, and LibreOfficeKit are implementation sources; their inventories MUST NOT define the roadmap by themselves.
+- LibreOffice Modern owns product UX. LibreOffice Engine owns authoritative document semantics.
+- The next intended product Engine Base is **stock LibreOffice 26.8.3 at an exact upstream source commit**, but the active M0-T batch MUST NOT perform that migration yet.
+- During M0-T the existing 25.8.3.2 runtime remains the historical execution baseline used to prove test-architecture equivalence.
+- Agents MUST preserve Writer semantics, document compatibility, negative evidence and known PARKED boundaries.
+- Architecture status remains **ACCEPT WITH CONDITIONS**.
+- Agents MUST NOT restart from scratch or rewrite mature Writer layout/filter/model subsystems merely because their implementation is old.
+- Protected-by-default architectural areas include SwNodes representation, Writer/SwFrame layout, writerfilter/xmloff/ww8/OOXML compatibility cores, SdrModel fundamentals and font/layout compatibility semantics. Focused evidence-backed bug fixes are still allowed.
+- Rust MAY later be used for isolated Engine Host / IPC / supervision responsibilities, but MUST NOT be inserted between Qt and Writer Core during M0-T or merely as modernization symbolism.
 
-- Planning priority is: **(1)** visible broken or disabled common-path GUI entry, **(2)** visible but partial workflow, **(3)** an explicit dependency of the Active Milestone, then **(4)** hidden/internal capability only when the Human explicitly requests it.
-- A candidate is `READY` only when it has a current user-visible or active-workflow requirement, an evidence-backed implementation path, and a bounded validation path. “Core/UNO/LOK can do it” is not sufficient.
-- Agents MUST NOT enumerate UNO/LOK commands, dialogs, or possible patches as a product work queue. After a blocker is established, adjacent engine probing MUST stop unless it is necessary to close that exact visible workflow.
-- A LibreOffice/LOK patch MAY be considered only as a **minimal unblocker** for an already-defined GUI/workflow where LibreOffice Core already owns the behavior and public LOK is the remaining blocker. Such a patch must be version-pinned, regression-tested, expose existing Core behavior/state rather than reimplement product logic, and remain subject to the existing risk/authority contract.
-- For a selected high-value visible workflow blocked specifically by public LOK, blocker research MUST escalate in this order: **(1)** pinned LibreOffice 25.8.3.2 public API/source/runtime, **(2)** current/upstream LibreOffice for an existing fix or transport, **(3)** the matching Collabora Office/Online engine/frontend/protocol implementation, then **(4)** the smallest auditable backport or compatibility extension that exposes the missing Core-owned state/transport. Stop once the exact blocker is explained; do not scan Collabora or upstream inventories to manufacture roadmap work.
-- Collabora is an **engineering reference only**. It MUST NOT replace LibreOffice 25.8.3.2 as the product/behavior baseline, justify switching the runtime/engine to a Collabora fork, import Online/Web UI product semantics, or make Collabora-only behavior authoritative. A portable finding may inform a minimal version-pinned patch only when Writer semantics remain the pinned LibreOffice semantics.
-- A LOK/Core patch does not expand product scope, does not create a new Feature by itself, and does not outrank independent visible `READY` work. `PARKED` visible blockers remain recorded until their `RESUME WHEN` condition changes.
+## Phase 2 planning contract
+
+The visible product and real document semantics remain the acceptance oracle, but autonomous work selection is no longer a Classic command-completeness sweep.
+
+Phase 2 planning is **root-cause and leverage driven**:
+
+1. preserve or improve existing user capability;
+2. identify repeated frontend workaround classes, PARKED root causes, lifecycle ambiguity or test-architecture bottlenecks;
+3. prefer one bounded shared primitive that deletes/simplifies multiple workarounds over another feature-local workaround;
+4. minimize upstream touch surface and keep Core changes additive/localized where practical;
+5. stop and re-plan after each bounded Architecture Batch.
+
+Rule of Three:
+
+- first materially similar workaround: a bounded local workaround MAY be accepted;
+- second: mark a root-cause candidate;
+- third: do not add another equivalent frontend workaround by default; evaluate an Engine/Core primitive;
+- a fourth equivalent workaround requires explicit architectural justification.
+
+Every Architecture Batch MUST state at least:
+
+```
+ROOT_CAUSE
+HYPOTHESIS
+CURRENT_WORKAROUNDS
+TARGET_PRIMITIVE
+EXPECTED_USER_VALUE
+EXPECTED_WORKAROUND_DELETION
+NON_GOALS
+UPSTREAM_TOUCH_SURFACE
+EXPECTED_REBASE_RISK
+SUCCESS_CRITERIA
+ROLLBACK_CONDITION
+```
+
+The currently authorized batch is **M0-T Test Architecture Refactor**. It is structural only: inventory, semantic/domain split, normal-vs-fault separation, shared test support, CTest/CMake organization, labels, evidence paths and equivalence tooling. It MUST NOT upgrade LibreOffice, modify product semantics, introduce Engine API v2, fix unrelated product features, weaken assertions, erase negative evidence, or broaden timeouts merely to obtain green results.
+
+After M0-T is sealed, the intended next sequence is stock 26.8.3 migration, Engine RFC 0.1, then bounded vertical slices such as authoritative state / receipts / identity / transactions. Adjacent opportunities do not automatically enter the current batch.
+
+LibreOffice/LOK/Core investigation in Phase 2 MAY produce additive reusable Engine primitives when the active Architecture Batch justifies them; such work is no longer restricted to one visible Classic menu blocker. However, Core changes MUST remain evidence-backed, semantically conservative, version-pinned, regression-tested and localized. Collabora remains engineering evidence only, never product authority or an automatic engine/runtime switch.
 
 ## Recovery contract
 
