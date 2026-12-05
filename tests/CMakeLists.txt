@@ -94,18 +94,6 @@ lm_add_test_executable(table-tests
   SOURCES TableTests.cpp
   NEEDS_WORKER NEEDS_ORACLES)
 
-lm_add_test_executable(render-hardening-tests
-  SOURCES RenderHardeningTests.cpp
-  NEEDS_WORKER)
-
-lm_add_test_executable(logic-hardening-tests
-  SOURCES LogicHardeningTests.cpp
-  NEEDS_WORKER NEEDS_ORACLES)
-
-lm_add_test_executable(formatting-tests
-  SOURCES FormattingTests.cpp
-  NEEDS_WORKER NEEDS_ORACLES)
-
 lm_add_test_executable(spelling-tests
   SOURCES SpellingTests.cpp
   NEEDS_WORKER NEEDS_ORACLES)
@@ -375,52 +363,11 @@ if(LM_TEST_DICTIONARY_EXTENSION)
       "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
 endif()
 
-# --- Offscreen worker / hardening / input CTests ---
-lm_register_ctest(
-  NAME render-hardening
-  TARGET render-hardening-tests
-  MODE WORKER_PRIVATE
-  EVIDENCE_CLASS FAULT
-  DOMAIN CORE_RENDERING
-  SCHEDULING CAN_PARALLEL
-  LAUNCHER_TIMEOUT 150
-  CTEST_TIMEOUT 180
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+# --- Core & Writer domain suites (M0T-2 decomposed from retired monoliths) ---
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CoreSuites.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriterSuites.cmake")
 
-# The exact-source suite completed 75/75 cases in 201.747s. This aggregate
-# watchdog retains scheduling headroom without changing request-level timeouts.
-lm_register_ctest(
-  NAME logic-hardening
-  TARGET logic-hardening-tests
-  MODE WORKER_PRIVATE
-  EVIDENCE_CLASS FAULT
-  DOMAIN CORE_ARCHITECTURE
-  SCHEDULING CAN_PARALLEL
-  LAUNCHER_TIMEOUT 270
-  CTEST_TIMEOUT 300
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-# Full native formatting workflows include persisted formatting, navigation,
-# revision decisions and separate crash-recovery lifecycles. The 152-case suite
-# reached the former 1200s watchdog after 113 passing cases while still making
-# progress, then passed standalone in 1696.435s. Individual request deadlines
-# remain unchanged; 2400s covers only the registered aggregate process and
-# retains scheduling headroom when the strong gate runs other private suites.
-lm_register_ctest(
-  NAME writer-formatting
-  TARGET formatting-tests
-  MODE WORKER_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_FORMATTING
-  SCHEDULING CAN_PARALLEL
-  LAUNCHER_TIMEOUT 2370
-  CTEST_TIMEOUT 2400
-  QTEST_LOG formatting.txt
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
+# --- Offscreen input CTest ---
 lm_register_ctest(
   NAME foundation-input
   TARGET input-tests

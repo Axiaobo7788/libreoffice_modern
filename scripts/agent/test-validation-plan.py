@@ -91,7 +91,7 @@ class PlannerTests(unittest.TestCase):
                 text,
             )
 
-        match = helper_timeout_match('writer-formatting', 'CTEST_TIMEOUT')
+        match = helper_timeout_match('spelling-safety', 'CTEST_TIMEOUT')
         self.assertIsNotNone(match)
         deadline = int(match[2])
         self.assertGreater(deadline, 1)
@@ -106,7 +106,7 @@ class PlannerTests(unittest.TestCase):
                 self.assertNotEqual(changed, text)
                 self.assertEqual(planner.formatting_timeout_only(text, changed), accepted)
 
-        launcher_match = helper_timeout_match('writer-formatting', 'LAUNCHER_TIMEOUT')
+        launcher_match = helper_timeout_match('spelling-safety', 'LAUNCHER_TIMEOUT')
         self.assertIsNotNone(launcher_match)
         l_val = int(launcher_match[2])
         self.assertTrue(planner.formatting_timeout_only(
@@ -148,18 +148,36 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(
             text, shortened_foundation))
 
-        wf_in_inc = re.search(
-            r'(lm_register_ctest\([^()]*NAME\s+writer-formatting\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+        sp_in_inc = re.search(
+            r'(lm_register_ctest\([^()]*NAME\s+spelling-safety\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
             increased_foundation,
         )
-        increased_both = (increased_foundation[:wf_in_inc.start(2)] +
+        self.assertIsNotNone(sp_in_inc)
+        increased_both = (increased_foundation[:sp_in_inc.start(2)] +
                           str(deadline + 10) +
-                          increased_foundation[wf_in_inc.end(2):])
+                          increased_foundation[sp_in_inc.end(2):])
         self.assertTrue(planner.formatting_timeout_only(
             text, increased_both + '\n# Two measured watchdog increases.\n'))
         self.assertEqual(
             set(planner.registered_timeout_changes(text, increased_both)),
-            {'foundation-safety', 'writer-formatting'})
+            {'foundation-safety', 'spelling-safety'})
+
+        writer_text = (ROOT/'tests/cmake/WriterSuites.cmake').read_text()
+        ws_match = re.search(
+            r'(lm_register_ctest\([^()]*NAME\s+writer-character-styles-contract\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+            writer_text,
+        )
+        self.assertIsNotNone(ws_match)
+        ws_val = int(ws_match[2])
+        self.assertTrue(planner.formatting_timeout_only(
+            writer_text,
+            writer_text[:ws_match.start(2)] + str(ws_val + 10) + writer_text[ws_match.end(2):]))
+        self.assertFalse(planner.formatting_timeout_only(
+            writer_text,
+            writer_text[:ws_match.start(2)] + str(ws_val - 1) + writer_text[ws_match.end(2):]))
+        self.assertFalse(planner.formatting_timeout_only(
+            writer_text,
+            writer_text.replace('DOMAIN WRITER_FORMATTING', 'DOMAIN CORE_ARCHITECTURE', 1)))
 
         design = helper_timeout_match('design-lab', 'CTEST_TIMEOUT')
         self.assertIsNotNone(design)
@@ -171,12 +189,12 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(text, shortened_design))
 
         for before, after in (
-            ('NAME writer-formatting', 'NAME renamed-writer-formatting'),
+            ('NAME spelling-safety', 'NAME renamed-spelling-safety'),
             ('MODE WORKER_PRIVATE', 'MODE GUI_PRIVATE'),
             ('SCHEDULING MUST_SERIAL', 'SCHEDULING CAN_PARALLEL'),
             ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other-documents'),
             ('LM_NATIVE_FCITX_CASE=0', 'LM_NATIVE_FCITX_CASE=1'),
-            ('DOMAIN WRITER_FORMATTING', 'DOMAIN CORE_ARCHITECTURE'),
+            ('DOMAIN WRITER_PROOFREADING', 'DOMAIN CORE_ARCHITECTURE'),
         ):
             with self.subTest(semantic=before):
                 changed = text.replace(before, after, 1)
@@ -230,13 +248,34 @@ class PlannerTests(unittest.TestCase):
             'table-distribute-rows', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
             'table-text-to-table', 'table-toolbar-ui', 'table-toolbar-gui-only',
-            'render-hardening', 'logic-hardening',
-            'writer-formatting', 'design-safety', 'foundation-input',
+            'core-protocol-schema', 'core-history-invariants',
+            'core-rendering-contract', 'core-rendering-fault',
+            'core-session-lifecycle-contract', 'core-session-lifecycle-fault',
+            'writer-character-styles-contract', 'writer-character-effects-contract',
+            'writer-character-textcase-dialog-contract',
+            'writer-character-styles-fault',
+            'writer-paragraph-lists-contract', 'writer-lists-contract',
+            'writer-list-structure-columns-contract',
+            'writer-paragraph-lists-fault',
+            'writer-search-nav-contract', 'writer-search-replace-contract',
+            'writer-navigation-fault', 'writer-search-fault',
+            'writer-review-redlines-contract', 'writer-review-comments-contract',
+            'writer-review-fault',
+            'writer-insert-fields-contract', 'writer-insert-breaks-contract',
+            'writer-insert-fields-fault', 'writer-insert-breaks-fault',
+            'writer-structure-links-contract', 'writer-structure-sections-toc-contract',
+            'writer-bookmarks-navigation-fault', 'writer-bookmarks-deletion-fault',
+            'writer-sections-rename-fault', 'writer-sections-removal-fault',
+            'writer-links-captions-fault', 'writer-toc-properties-fault',
+            'writer-proofreading-contract', 'writer-proofreading-fault',
+            'writer-table-guards-contract', 'writer-table-guards-fault',
+            'writer-image-guards-contract', 'writer-image-guards-fault',
+            'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
             'compiled-default-writer-smoke', 'compiled-design-lab-smoke',
         })
-        self.assertEqual(len(targets), 17)
+        self.assertEqual(len(targets), 29)
         self.assertIn('validation-tests', targets)
         self.assertIn('gui-isolation-tests', targets)
         self.assertIn('writer-domain-state-tests', targets)
@@ -303,14 +342,31 @@ class PlannerTests(unittest.TestCase):
                          'recent-documents-tests')
         self.assertEqual(registered['writer-domain-state'],
                          'writer-domain-state-tests')
-        self.assertIn('mixedScriptFontWorkflow', targets['formatting-tests']['functions'])
-        self.assertNotIn('open', targets['formatting-tests']['functions'])
+        self.assertEqual(registered['core-protocol-schema'],
+                         'protocol-schema-tests')
+        self.assertEqual(registered['core-rendering-contract'],
+                         'rendering-invalidation-tests')
+        self.assertEqual(registered['writer-search-nav-contract'],
+                         'writer-search-navigation-contract-tests')
+        self.assertEqual(registered['writer-navigation-fault'],
+                         'writer-search-navigation-fault-tests')
+        self.assertEqual(registered['writer-search-fault'],
+                         'writer-search-navigation-fault-tests')
+        self.assertIn('mixedScriptFontWorkflow',
+                      targets['writer-character-styles-tests']['functions'])
+        self.assertNotIn('open',
+                         targets['writer-character-styles-tests']['functions'])
 
     def test_every_wayland_test_uses_the_owned_session_launcher(self):
         root_text = (ROOT/'CMakeLists.txt').read_text()
         tests_text = (ROOT/'tests/CMakeLists.txt').read_text()
         helpers_text = (ROOT/'tests/cmake/LmTestHelpers.cmake').read_text()
-        combined = '\n'.join([root_text, tests_text, helpers_text])
+        cmake_units = planner._collect_cmake_units(
+            root_text, lambda p: (ROOT / p).read_text()
+        )
+        combined = '\n'.join(
+            [root_text, helpers_text] + [unit_text for _base, unit_text in cmake_units]
+        )
         self.assertNotIn('QT_QPA_PLATFORM=wayland', combined)
 
         launcher = re.search(
@@ -321,20 +377,21 @@ class PlannerTests(unittest.TestCase):
 
         gui_only = set()
         native = set()
-        for block in re.findall(r'lm_register_ctest\(([^()]*)\)', tests_text):
-            m_name = re.search(r'\bNAME\s+([\w-]+)', block)
-            m_mode = re.search(r'\bMODE\s+([A-Z_]+)', block)
-            m_sched = re.search(r'\bSCHEDULING\s+([A-Z_]+)', block)
-            self.assertIsNotNone(m_name)
-            self.assertIsNotNone(m_mode)
-            self.assertIsNotNone(m_sched)
-            if m_mode[1] == 'GUI_PRIVATE':
-                gui_only.add(m_name[1])
-                self.assertEqual(m_sched[1], 'MUST_SERIAL')
-            elif m_mode[1] == 'NATIVE_IME_PRIVATE':
-                native.add(m_name[1])
-                self.assertEqual(m_sched[1], 'MUST_SERIAL')
-                self.assertIn('REQUIRE_FCITX_METRICS', block)
+        for _base, unit_text in cmake_units:
+            for block in re.findall(r'(?m)^\s*lm_register_ctest\(([^()]*)\)', unit_text):
+                m_name = re.search(r'\bNAME\s+([\w-]+)', block)
+                m_mode = re.search(r'\bMODE\s+([A-Z_]+)', block)
+                m_sched = re.search(r'\bSCHEDULING\s+([A-Z_]+)', block)
+                self.assertIsNotNone(m_name)
+                self.assertIsNotNone(m_mode)
+                self.assertIsNotNone(m_sched)
+                if m_mode[1] == 'GUI_PRIVATE':
+                    gui_only.add(m_name[1])
+                    self.assertEqual(m_sched[1], 'MUST_SERIAL')
+                elif m_mode[1] == 'NATIVE_IME_PRIVATE':
+                    native.add(m_name[1])
+                    self.assertEqual(m_sched[1], 'MUST_SERIAL')
+                    self.assertIn('REQUIRE_FCITX_METRICS', block)
 
         self.assertTrue(gui_only)
         self.assertEqual(native, {'architecture-native-fcitx-isolated'})

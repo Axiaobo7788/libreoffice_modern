@@ -177,7 +177,7 @@ lose the enabled/DONT_CARE distinction: `0` / empty can mean mixed formatting
 claim every empty state means a mixed selection. Document readiness, read-only
 and verified text context remain independent applicability gates.
 
-[FormattingTests](../tests/FormattingTests.cpp) uses generated owned documents
+[WriterCharacterStylesTests](../tests/writer/WriterCharacterStylesTests.cpp) (formerly `FormattingTests`) uses generated owned documents
 with 12 pt Liberation Serif / 18 pt Liberation Sans paragraphs. It verifies
 initial and cursor state, mixed selection, typed 18.5 pt / Liberation Mono,
 native synchronization, Undo/Redo, dirty, save/reopen under a Unicode path, and

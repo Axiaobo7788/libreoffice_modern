@@ -3,6 +3,8 @@
 #include "document/DocumentSession.h"
 #include "engine/LibreOfficeEngine.h"
 
+#include <QTimer>
+
 namespace lm::test {
 
 // Narrow white-box test bridge for lm::LibreOfficeEngine internals.
