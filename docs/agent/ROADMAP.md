@@ -1,12 +1,51 @@
 # 项目依赖与进度
 
+## Phase 2 active roadmap（2026-12-05）
+
+当前 active direction 已从 Classic command/surface completion 转为 **LibreOffice Engine Modernization**。下方原 Classic 大图继续保留，作为 Phase 1 已验证能力、PARTIAL/PARKED 边界和历史依赖图；它不再是自治 Agent 的默认任务生成器。
+
+Phase 1：Writer 25.8.3.2 Classic Frontend Replacement Validation  
+状态：**FEATURE-FROZEN / regression-maintained / historical conformance baseline**
+
+Phase 2 当前执行序列：
+
+```text
+M0-T  Test Architecture Refactor                      ACTIVE
+  ↓
+M0    Classic evidence freeze / transition seal       NEXT
+  ↓
+M1    Stock LibreOffice 26.8.3 migration              PLANNED
+  ↓
+M2    Engine RFC 0.1                                  PLANNED
+  ↓
+M3    Authoritative Character Formatting State slice  PLANNED
+  ↓
+M4    Operation Receipt / Transaction slice           PLANNED
+  ↓
+M5    Stable Object Identity slice                     PLANNED
+  ↓
+M6    Dialog-free semantic operation                   PLANNED
+  ↓
+M7    Engine VCL / Geometry                            FUTURE
+  ↓
+M8    Rendering Transport v2                           FUTURE
+  ↓
+M9    Rust Engine Host                                 FUTURE
+  ↓
+M10   Hybrid Scene experiment                          FUTURE
+```
+
+M0-T 本轮唯一目标是把测试从巨型聚合 suite 迁移为可分域、可单独重跑、normal/fault 分离且证据等价的结构。它不允许产品行为、runtime baseline 或 Core semantic change。M0-T 完成后必须重新计划，不得自动跨入 M1。
+
+Phase 2 后续 Architecture Batch 以 repeated workaround/root-cause leverage 为优先级，而不是 UNO/LOK inventory 或 Classic 菜单缺口数量。可见用户工作流仍是语义验收 oracle；成熟 Writer layout/filter/model 默认保护，不因代码古老而进入重写队列。
+
 状态来自 [STATE](STATE.md) 索引的实际报告，不使用百分比。DONE 只代表节点中
 写明的有界成果完成；IN PROGRESS 表示已部分实现，可能当前暂停；BLOCKED
 需要新证据、环境或决策；PLANNED 尚未实现。箭头表示后项验收所需的前置，
 不是要求所有并行工作按同一顺序开发，也不是自治调度的全局停止条件。Qt main
 已正式接入；Human 视觉/发行门禁只阻塞相应验收，不阻止 main 的正常产品开发。
 
-**本路线图由可见产品面和用户工作流驱动。** 官方 Classic 中已经暴露但禁用、断裂或仅部分闭合的普通入口，优先于隐藏的 Core/UNO/LOK 能力。UNO/LOK 能力清单不得自行生成新节点；它们只能作为既有节点的实现证据或 blocker 解法。即使某项 LibreOffice 能力可以通过新增 LOK patch 暴露，也只有在它解除当前 GUI/主工作流 blocker 时才进入候选调查，不能以 API completeness 代替产品完成度。
+**下方 Classic 路线图现为 Phase 1 historical map。** 它继续定义既有功能事实和 PARKED/DEFERRED 边界，但不再覆盖上方 Phase 2 active roadmap。Phase 2 不以 API completeness 为目标；Engine/Core 改造必须由已经观察到的重复 workaround、PARKED root cause、生命周期/渲染/测试架构瓶颈或明确用户价值驱动，并以更少的 frontend LO-specific knowledge、更小的 upstream touch surface 和不退化的文档语义作为成功条件。
 
 ```mermaid
 flowchart TD
