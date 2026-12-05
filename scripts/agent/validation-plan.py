@@ -164,6 +164,11 @@ def registered_timeout_changes(old, new):
         r'(?P<value>[0-9]+)'
         r'(?P<suffix>[ \t\r\n]+--[^\)]*\))'
         r'(?P<ending>[ \t]*(?:#[^\r\n]*)?\r?\n|$)', re.M)
+    helper_block = re.compile(
+        r'^(?P<prefix>[ \t]*lm_register_ctest\()'
+        r'(?P<body>[^()]*)'
+        r'(?P<suffix>\)[ \t]*(?:#[^\r\n]*)?)'
+        r'(?P<ending>\r?\n|$)', re.M)
 
     def normalize(text):
         # This is intentionally narrower than a CMake parser. Multiline quoted
@@ -198,6 +203,73 @@ def registered_timeout_changes(old, new):
                     match.group('ending'))
 
         normalized = launcher_watchdog.sub(replace_launcher, normalized)
+
+        def _strip_inline_cmake_comments(raw_body):
+            stripped_lines = []
+            for ln in raw_body.splitlines(keepends=True):
+                ending = ''
+                if ln.endswith('\r\n'):
+                    core, ending = ln[:-2], '\r\n'
+                elif ln.endswith('\n'):
+                    core, ending = ln[:-1], '\n'
+                else:
+                    core = ln
+                out = []
+                in_quote = False
+                k = 0
+                had_comment = False
+                while k < len(core):
+                    ch = core[k]
+                    if ch == '\\' and in_quote and k + 1 < len(core):
+                        out.append(ch)
+                        out.append(core[k + 1])
+                        k += 2
+                        continue
+                    if ch == '"':
+                        in_quote = not in_quote
+                        out.append(ch)
+                        k += 1
+                        continue
+                    if ch == '#' and not in_quote:
+                        had_comment = True
+                        break
+                    out.append(ch)
+                    k += 1
+                cleaned_core = ''.join(out)
+                if had_comment:
+                    cleaned_core = cleaned_core.rstrip(' \t')
+                stripped_lines.append(cleaned_core + ending)
+            return ''.join(stripped_lines)
+
+        def replace_helper(match):
+            body = _strip_inline_cmake_comments(match.group('body'))
+            # Reject timeout tokens hidden inside quoted arguments.
+            unquoted = re.sub(r'"(?:\\.|[^"\\])*"', '""', body)
+            names = re.findall(r'(?<!\S)NAME\s+([A-Za-z0-9_.-]+)(?=\s|$)', unquoted)
+            if len(names) != 1:
+                raise ValueError('lm_register_ctest must declare a single NAME')
+            target = names[0]
+            seen_keys = set()
+
+            def replace_helper_timeout(tmatch):
+                key = tmatch.group('key')
+                if key in seen_keys:
+                    raise ValueError(f'Repeated {key} in lm_register_ctest({target})')
+                seen_keys.add(key)
+                watchdogs.append(((target,), int(tmatch.group('value'))))
+                return tmatch.group('prefix') + '<timeout>'
+
+            # Mask quoted values while normalizing only top-level timeout keywords.
+            parts = re.split(r'("(?:\\.|[^"\\])*")', body)
+            for idx in range(0, len(parts), 2):
+                parts[idx] = re.sub(
+                    r'(?P<prefix>(?<!\S)(?P<key>LAUNCHER_TIMEOUT|CTEST_TIMEOUT)[ \t]+)(?P<value>[0-9]+)(?=\s|$)',
+                    replace_helper_timeout,
+                    parts[idx],
+                )
+            return match.group('prefix') + ''.join(parts) + match.group('suffix') + match.group('ending')
+
+        normalized = helper_block.sub(replace_helper, normalized)
         if not watchdogs:
             raise ValueError('No registered CTest watchdog')
         return normalized, watchdogs
@@ -224,16 +296,204 @@ def formatting_timeout_only(old, new):
     return registered_timeout_changes(old, new) is not None
 
 
+def _strip_cmake_comments_and_functions(text):
+    cleaned_lines = []
+    for line in text.splitlines():
+        out = []
+        in_quote = False
+        i = 0
+        while i < len(line):
+            c = line[i]
+            if c == '\\' and in_quote and i + 1 < len(line):
+                out.append(c)
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                in_quote = not in_quote
+                out.append(c)
+                i += 1
+                continue
+            if c == '#' and not in_quote:
+                break
+            out.append(c)
+            i += 1
+        cleaned_lines.append(''.join(out))
+    cleaned = '\n'.join(cleaned_lines)
+    # Remove function(...) ... endfunction() and macro(...) ... endmacro() bodies.
+    result = []
+    depth = 0
+    for line in cleaned.splitlines():
+        low = line.strip().lower()
+        if re.match(r'^(?:function|macro)\s*\(', low):
+            depth += 1
+            continue
+        if re.match(r'^(?:endfunction|endmacro)\s*\(', low):
+            depth = max(0, depth - 1)
+            continue
+        if depth == 0:
+            result.append(line)
+    return '\n'.join(result)
+
+
+def _tokenize_cmake(text):
+    tokens = []
+    i = 0
+    n = len(text)
+    while i < n:
+        while i < n and text[i] in ' \t\r\n':
+            i += 1
+        if i >= n:
+            break
+        if text[i] == '"':
+            i += 1
+            buf = []
+            while i < n:
+                if text[i] == '\\' and i + 1 < n:
+                    buf.append(text[i + 1])
+                    i += 2
+                    continue
+                if text[i] == '"':
+                    i += 1
+                    break
+                buf.append(text[i])
+                i += 1
+            tokens.append(''.join(buf))
+        else:
+            start = i
+            while i < n and text[i] not in ' \t\r\n':
+                i += 1
+            tokens.append(text[start:i])
+    return tokens
+
+
+def _collect_cmake_units(cmake, reader):
+    units = [('', cmake)]
+    seen_paths = {'CMakeLists.txt'}
+    queue = [('', cmake)]
+    while queue:
+        base_dir, text = queue.pop(0)
+        stripped = _strip_cmake_comments_and_functions(text)
+        for sub in re.findall(r'add_subdirectory\(\s*"?([^"\s\)]+)"?\s*\)', stripped):
+            sub_dir = f'{base_dir}/{sub}'.strip('/') if base_dir else sub.strip('/')
+            cmake_rel = f'{sub_dir}/CMakeLists.txt'
+            if cmake_rel in seen_paths:
+                continue
+            sub_text = reader(cmake_rel)
+            if sub_text:
+                seen_paths.add(cmake_rel)
+                units.append((sub_dir, sub_text))
+                queue.append((sub_dir, sub_text))
+        for inc in re.findall(r'include\(\s*"?([^"\s\)]+\.cmake)"?\s*\)', stripped):
+            inc_clean = re.sub(r'^\$\{CMAKE_CURRENT_SOURCE_DIR\}/', '', inc)
+            inc_clean = re.sub(r'^\$\{PROJECT_SOURCE_DIR\}/', '', inc_clean)
+            if inc.startswith('${PROJECT_SOURCE_DIR}/'):
+                inc_rel = inc_clean
+            else:
+                inc_rel = f'{base_dir}/{inc_clean}'.strip('/') if base_dir else inc_clean
+            if inc_rel in seen_paths or not inc_rel.startswith('tests/'):
+                continue
+            inc_text = reader(inc_rel)
+            if inc_text:
+                seen_paths.add(inc_rel)
+                units.append((base_dir, inc_text))
+                queue.append((base_dir, inc_text))
+    return units
+
+
 def inventory(cmake, reader):
     targets = {}
-    for target, source in re.findall(r'qt_add_executable\(([\w-]+) (tests/\w+\.cpp)\)', cmake):
-        targets[target] = {"source": source, "functions": slots(reader(source))}
     registered = {}
-    for name, command in re.findall(
-            r'add_test\(NAME ([\w-]+) COMMAND ([\s\S]*?)\n?[ \t]*\)', cmake):
-        wrapped = re.search(r'\$<TARGET_FILE:([\w-]+)>', command)
-        registered[name] = (wrapped.group(1) if wrapped else
-                            command.strip().split()[0])
+
+    def resolve_source(base_dir, src):
+        if src.startswith('tests/'):
+            return src
+        return f'{base_dir}/{src}'.strip('/') if base_dir else src
+
+    for base_dir, unit_text in _collect_cmake_units(cmake, reader):
+        stripped = _strip_cmake_comments_and_functions(unit_text)
+
+        for match in re.finditer(r'\bqt_add_executable\(\s*([\w-]+)\s+([\s\S]*?)\)', stripped):
+            target = match.group(1)
+            toks = _tokenize_cmake(match.group(2))
+            srcs = [
+                resolve_source(base_dir, t) for t in toks
+                if t.endswith('.cpp') and not t.startswith('$')
+            ]
+            test_srcs = [
+                s for s in srcs
+                if s.startswith('tests/') and s != 'tests/GuiTestIsolation.cpp'
+                and not s.startswith('tests/support/')
+            ]
+            if test_srcs:
+                funcs = []
+                for s in test_srcs:
+                    funcs.extend(slots(reader(s)))
+                targets[target] = {
+                    'source': test_srcs[0],
+                    'sources': test_srcs,
+                    'functions': funcs,
+                }
+
+        for match in re.finditer(r'\blm_add_test_executable\(\s*([\w-]+)\s+([\s\S]*?)\)', stripped):
+            target = match.group(1)
+            toks = _tokenize_cmake(match.group(2))
+            kw_stops = {
+                'SOURCES', 'LINKS', 'EXTRA_DEFS', 'NEEDS_WORKER', 'NEEDS_QML',
+                'NEEDS_TRANSLATIONS', 'NEEDS_ORACLES', 'NEEDS_SOURCE_COMMIT',
+                'NO_BACKEND',
+            }
+            srcs = []
+            if 'SOURCES' in toks:
+                idx = toks.index('SOURCES') + 1
+                while idx < len(toks) and toks[idx] not in kw_stops:
+                    if toks[idx].endswith('.cpp') and not toks[idx].startswith('$'):
+                        srcs.append(resolve_source(base_dir, toks[idx]))
+                    idx += 1
+            test_srcs = [
+                s for s in srcs
+                if s.startswith('tests/') and s != 'tests/GuiTestIsolation.cpp'
+                and not s.startswith('tests/support/')
+            ]
+            if test_srcs:
+                funcs = []
+                for s in test_srcs:
+                    funcs.extend(slots(reader(s)))
+                targets[target] = {
+                    'source': test_srcs[0],
+                    'sources': test_srcs,
+                    'functions': funcs,
+                }
+
+        for name, command in re.findall(
+                r'add_test\(NAME ([\w-]+) COMMAND ([\s\S]*?)\n?[ \t]*\)', stripped):
+            wrapped = re.search(r'\$<TARGET_FILE:([\w-]+)>', command)
+            registered[name] = (wrapped.group(1) if wrapped else
+                                command.strip().split()[0])
+
+        for match in re.finditer(r'\blm_register_ctest\(([\s\S]*?)\)', stripped):
+            toks = _tokenize_cmake(match.group(1))
+            def single(key):
+                return toks[toks.index(key) + 1] if key in toks and toks.index(key) + 1 < len(toks) else None
+            name = single('NAME')
+            if not name:
+                continue
+            target = single('TARGET')
+            mode = single('MODE')
+            if target:
+                registered[name] = target
+            elif single('PYTHON_SCRIPT'):
+                if mode == 'PURE':
+                    registered[name] = '${Python3_EXECUTABLE}'
+                elif mode in ('OFFSCREEN_PRIVATE', 'WORKER_PRIVATE'):
+                    registered[name] = '${LM_OFFSCREEN_LAUNCHER}'
+                elif mode == 'GUI_PRIVATE':
+                    registered[name] = '${LM_GUI_ONLY_LAUNCHER}'
+                elif mode == 'NATIVE_IME_PRIVATE':
+                    registered[name] = '${LM_FCITX_LAUNCHER}'
+                else:
+                    registered[name] = '${Python3_EXECUTABLE}'
+
     return targets, registered
 
 
@@ -289,7 +549,7 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             gate = max(gate, 1)
             reasons.append('Static CI changed: run its local checks and exact hosted checkpoint')
             continue
-        if path == 'CMakeLists.txt':
+        if path == 'CMakeLists.txt' or (path.startswith('tests/') and path.endswith('CMakeLists.txt')):
             configure = True
             timeout_tests = registered_timeout_changes(old, new)
             if timeout_tests is not None:
@@ -303,6 +563,9 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
                 reasons.append('Only registered CTest timeout/comment changed; registration/environment unchanged')
             else:
                 high.append('Build/target/test registration or dependency discovery changed')
+        elif path.startswith('tests/') and path.endswith('.cmake'):
+            configure = True
+            high.append(f'Test CMake helper changed: {path}')
         elif path == 'commands/CommandRegistry.cpp' and local_registry(old, new):
             gate = max(gate, 1)
             require('formatting-tests')
@@ -329,7 +592,11 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             require('formatting-tests')
             reasons.append('Shared generated documents/ODF checker: complete formatting suite; no production visual change')
         elif path.startswith('tests/') and path.endswith('.cpp'):
-            matches = [t for t, info in targets.items() if info['source'] == path]
+            if path.startswith('tests/support/') or path == 'tests/GuiTestIsolation.cpp':
+                high.append(f'Shared test support changed: {path}')
+                continue
+            matches = [t for t, info in targets.items()
+                       if path in info.get('sources', [info['source']])]
             if not matches:
                 high.append(f'Unknown test registration: {path}')
             for target in matches:

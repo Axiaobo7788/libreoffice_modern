@@ -20,6 +20,9 @@ class QProcess;
 class QTemporaryDir;
 class QTemporaryFile;
 class LogicHardeningTests;
+namespace lm::test {
+struct EngineTestAccess;
+}
 namespace lm {
 struct TableLayoutCellContext;
 struct TableLayoutSnapshot;
@@ -635,6 +638,7 @@ signals:
 
 private:
   friend class ::LogicHardeningTests;
+  friend struct ::lm::test::EngineTestAccess;
   void start();
   void send(Message type, QVariantMap payload = {});
   void receive(Message type, const QVariantMap &payload);

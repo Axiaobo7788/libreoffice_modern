@@ -33,6 +33,9 @@
 class DesignLabTests;
 class LogicHardeningTests;
 class QTimer;
+namespace lm::test {
+struct SessionTestAccess;
+}
 namespace lm {
 class DocumentSession : public QObject {
   Q_OBJECT
@@ -1926,6 +1929,7 @@ private:
                                   quint64 preparationTicket);
   friend class ::DesignLabTests;
   friend class ::LogicHardeningTests;
+  friend struct ::lm::test::SessionTestAccess;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
   QRectF m_currentPhysicalPageExtent;

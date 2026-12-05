@@ -84,10 +84,16 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.theme_labels_only(text + geometry, text + geometry.replace('"40"', '"50"')))
 
     def test_timeout_cannot_relax_registration_or_shorten_deadline(self):
-        text = (ROOT/'CMakeLists.txt').read_text()
-        match = re.search(r'writer-formatting PROPERTIES TIMEOUT (\d+)', text)
+        text = (ROOT/'tests/CMakeLists.txt').read_text()
+        def helper_timeout_match(name, key='CTEST_TIMEOUT'):
+            return re.search(
+                rf'(lm_register_ctest\([^()]*NAME\s+{re.escape(name)}\b[^()]*\b{key}\s+)(\d+)',
+                text,
+            )
+
+        match = helper_timeout_match('writer-formatting', 'CTEST_TIMEOUT')
         self.assertIsNotNone(match)
-        deadline = int(match[1])
+        deadline = int(match[2])
         self.assertGreater(deadline, 1)
         self.assertFalse(planner.formatting_timeout_only(text, text))
         # Keeping the deadline is allowed for a real comment-only diff, but
@@ -96,20 +102,23 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(planner.formatting_timeout_only(text, text + '\n# Keep the actual deadline.\n'))
         for value, accepted in ((deadline + 10, True), (deadline - 1, False)):
             with self.subTest(deadline=value):
-                changed = text[:match.start(1)] + str(value) + text[match.end(1):]
+                changed = text[:match.start(2)] + str(value) + text[match.end(2):]
                 self.assertNotEqual(changed, text)
                 self.assertEqual(planner.formatting_timeout_only(text, changed), accepted)
 
-        registration = match[0] + ' RUN_SERIAL TRUE'
-        with_run_serial = text[:match.start()] + registration + text[match.end():]
-        self.assertFalse(planner.formatting_timeout_only(text, with_run_serial))
-        increased_with_run_serial = with_run_serial.replace(
-            registration,
-            'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10) +
-            ' RUN_SERIAL TRUE', 1)
-        self.assertFalse(planner.formatting_timeout_only(text, increased_with_run_serial))
-        self.assertFalse(planner.formatting_timeout_only(with_run_serial, text))
+        launcher_match = helper_timeout_match('writer-formatting', 'LAUNCHER_TIMEOUT')
+        self.assertIsNotNone(launcher_match)
+        l_val = int(launcher_match[2])
+        self.assertTrue(planner.formatting_timeout_only(
+            text, text[:launcher_match.start(2)] + str(l_val + 10) + text[launcher_match.end(2):]))
+        self.assertFalse(planner.formatting_timeout_only(
+            text, text[:launcher_match.start(2)] + str(l_val - 1) + text[launcher_match.end(2):]))
 
+        # Adding a second timeout or extra keyword inside lm_register_ctest must fail closed.
+        dup_timeout = text[:match.end(2)] + '\n  CTEST_TIMEOUT 999' + text[match.end(2):]
+        self.assertFalse(planner.formatting_timeout_only(text, dup_timeout))
+
+        # Preserve legacy add_test / set_tests_properties / --timeout grammar verification.
         isolated = (
             'add_test(NAME foundation-safety COMMAND ${LM_ISOLATED_GUI_LAUNCHER}\n'
             '  --timeout 300 -- $<TARGET_FILE:foundation-tests>)\n'
@@ -124,55 +133,61 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(
             isolated, increased_isolated.replace('-- $<TARGET_FILE', '--timeout 999 -- $<TARGET_FILE')))
 
-        foundation = re.search(r'foundation-safety PROPERTIES TIMEOUT (\d+)', text)
+        foundation = helper_timeout_match('foundation-safety', 'CTEST_TIMEOUT')
         self.assertIsNotNone(foundation)
-        foundation_deadline = int(foundation[1])
+        foundation_deadline = int(foundation[2])
         self.assertGreater(foundation_deadline, 1)
-        increased_foundation = (text[:foundation.start(1)] +
+        increased_foundation = (text[:foundation.start(2)] +
                                 str(foundation_deadline + 10) +
-                                text[foundation.end(1):])
-        shortened_foundation = (text[:foundation.start(1)] +
+                                text[foundation.end(2):])
+        shortened_foundation = (text[:foundation.start(2)] +
                                 str(foundation_deadline - 1) +
-                                text[foundation.end(1):])
+                                text[foundation.end(2):])
         self.assertTrue(planner.formatting_timeout_only(
             text, increased_foundation))
         self.assertFalse(planner.formatting_timeout_only(
             text, shortened_foundation))
 
-        increased_both = increased_foundation.replace(
-            match[0],
-            'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
+        wf_in_inc = re.search(
+            r'(lm_register_ctest\([^()]*NAME\s+writer-formatting\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+            increased_foundation,
+        )
+        increased_both = (increased_foundation[:wf_in_inc.start(2)] +
+                          str(deadline + 10) +
+                          increased_foundation[wf_in_inc.end(2):])
         self.assertTrue(planner.formatting_timeout_only(
             text, increased_both + '\n# Two measured watchdog increases.\n'))
         self.assertEqual(
-            planner.registered_timeout_changes(text, increased_both),
-            ('foundation-safety', 'writer-formatting'))
+            set(planner.registered_timeout_changes(text, increased_both)),
+            {'foundation-safety', 'writer-formatting'})
 
-        design = re.search(r'design-lab PROPERTIES TIMEOUT (\d+)', text)
+        design = helper_timeout_match('design-lab', 'CTEST_TIMEOUT')
         self.assertIsNotNone(design)
-        increased_design = (text[:design.start(1)] +
-                            str(int(design[1]) + 10) + text[design.end(1):])
-        shortened_design = (text[:design.start(1)] +
-                            str(int(design[1]) - 1) + text[design.end(1):])
+        increased_design = (text[:design.start(2)] +
+                            str(int(design[2]) + 10) + text[design.end(2):])
+        shortened_design = (text[:design.start(2)] +
+                            str(int(design[2]) - 1) + text[design.end(2):])
         self.assertTrue(planner.formatting_timeout_only(text, increased_design))
         self.assertFalse(planner.formatting_timeout_only(text, shortened_design))
+
         for before, after in (
-            ('RESOURCE_LOCK lm_wayland_session', 'RESOURCE_LOCK other_session'),
-            ('PROCESSORS 4', 'PROCESSORS 3'),
-            ('LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/design-lab',
-             'LM_DESIGN_EVIDENCE=${CMAKE_CURRENT_SOURCE_DIR}/.local/other'),
-            ('add_test(NAME writer-formatting',
-             'add_test(NAME renamed-writer-formatting'),
-            ('add_test(NAME writer-formatting COMMAND ${LM_OFFSCREEN_LAUNCHER}',
-             'add_test(NAME writer-formatting COMMAND ${LM_GUI_ONLY_LAUNCHER}'),
+            ('NAME writer-formatting', 'NAME renamed-writer-formatting'),
+            ('MODE WORKER_PRIVATE', 'MODE GUI_PRIVATE'),
+            ('SCHEDULING MUST_SERIAL', 'SCHEDULING CAN_PARALLEL'),
             ('FIXTURES_REQUIRED documents', 'FIXTURES_REQUIRED other-documents'),
+            ('LM_NATIVE_FCITX_CASE=0', 'LM_NATIVE_FCITX_CASE=1'),
+            ('DOMAIN WRITER_FORMATTING', 'DOMAIN CORE_ARCHITECTURE'),
         ):
             with self.subTest(semantic=before):
                 changed = text.replace(before, after, 1)
                 self.assertNotEqual(changed, text)
                 self.assertFalse(planner.formatting_timeout_only(text, changed))
-                increased = changed.replace(match[0],
-                    'writer-formatting PROPERTIES TIMEOUT ' + str(deadline + 10), 1)
+                m_ch = re.search(
+                    r'(lm_register_ctest\([^()]*NAME\s+design-lab\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+                    changed,
+                )
+                self.assertIsNotNone(m_ch)
+                increased = changed[:m_ch.start(2)] + str(int(m_ch[2]) + 10) + changed[m_ch.end(2):]
                 self.assertNotEqual(increased, changed)
                 self.assertFalse(planner.formatting_timeout_only(text, increased))
 
@@ -188,6 +203,8 @@ class PlannerTests(unittest.TestCase):
              'ENVIRONMENT "MODE=safe TIMEOUT 10 ")\n'),
             ('add_test(NAME ghost COMMAND noop)\n'
              'set_tests_properties(ghost PROPERTIES TIMEOUT 10 TIMEOUT 1)\n'),
+            ('set(example "lm_register_ctest(NAME ghost CTEST_TIMEOUT 10)")\n'),
+            ('lm_register_ctest(NAME ghost EXTRA_ENV "CTEST_TIMEOUT 10")\n'),
         ):
             with self.subTest(fake=fake.splitlines()[0]):
                 self.assertFalse(planner.formatting_timeout_only(
@@ -202,7 +219,7 @@ class PlannerTests(unittest.TestCase):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
         self.assertEqual(set(registered), {
             'design-lab', 'design-lab-fullscreen', 'validation-fixtures',
-            'ui-evidence-publisher',
+            'test-inventory-equivalence', 'ui-evidence-publisher',
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
             'gui-isolation-launcher-safety', 'offscreen-isolation-safety',
@@ -219,7 +236,14 @@ class PlannerTests(unittest.TestCase):
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
             'compiled-default-writer-smoke', 'compiled-design-lab-smoke',
         })
+        self.assertEqual(len(targets), 17)
+        self.assertIn('validation-tests', targets)
+        self.assertIn('gui-isolation-tests', targets)
+        self.assertIn('writer-domain-state-tests', targets)
+        self.assertIn('writer-link-domain-tests', targets)
+        self.assertIn('design-lab-tests', targets)
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')
+        self.assertEqual(registered['test-inventory-equivalence'], '${Python3_EXECUTABLE}')
         self.assertEqual(registered['design-lab-fullscreen'],
                          'design-lab-tests')
         self.assertEqual(registered['spelling-safety'], 'spelling-tests')
@@ -283,33 +307,92 @@ class PlannerTests(unittest.TestCase):
         self.assertNotIn('open', targets['formatting-tests']['functions'])
 
     def test_every_wayland_test_uses_the_owned_session_launcher(self):
-        text = (ROOT/'CMakeLists.txt').read_text()
-        block = re.search(r'set\(LM_GUI_ONLY_TESTS(.*?)\)', text, re.DOTALL)
-        self.assertIsNotNone(block)
-        gui_only = set(re.findall(r'[A-Za-z0-9_-]+', block[1]))
-        wrapped_gui = set(re.findall(
-            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_GUI_ONLY_LAUNCHER\}',
-            text))
-        wrapped_native = set(re.findall(
-            r'add_test\(NAME ([\w-]+) COMMAND \$\{LM_FCITX_LAUNCHER\}',
-            text))
-        self.assertTrue(gui_only)
-        self.assertEqual(wrapped_gui, gui_only)
-        self.assertEqual(wrapped_native, {'architecture-native-fcitx-isolated'})
-        self.assertNotIn('foundation-input', gui_only)
-        self.assertNotIn('QT_QPA_PLATFORM=wayland', text)
+        root_text = (ROOT/'CMakeLists.txt').read_text()
+        tests_text = (ROOT/'tests/CMakeLists.txt').read_text()
+        helpers_text = (ROOT/'tests/cmake/LmTestHelpers.cmake').read_text()
+        combined = '\n'.join([root_text, tests_text, helpers_text])
+        self.assertNotIn('QT_QPA_PLATFORM=wayland', combined)
+
         launcher = re.search(
-            r'set\(LM_ISOLATED_GUI_LAUNCHER_BASE(.*?)\)', text, re.DOTALL)
+            r'set\(LM_ISOLATED_GUI_LAUNCHER_BASE(.*?)\)', tests_text, re.DOTALL)
         self.assertIsNotNone(launcher)
         self.assertIn('scripts/test/run-isolated-gui-tests.py', launcher[1])
         self.assertIn('--owned-base', launcher[1])
-        properties = re.search(
-            r'set_tests_properties\(\$\{LM_GUI_ONLY_TESTS\} PROPERTIES(.*?)\)',
-            text, re.DOTALL)
-        self.assertIsNotNone(properties)
-        self.assertIn('PROCESSORS 4', properties[1])
-        self.assertIn('RESOURCE_LOCK lm_wayland_session', properties[1])
-        self.assertIn('gui-private-no-ime', properties[1])
+
+        gui_only = set()
+        native = set()
+        for block in re.findall(r'lm_register_ctest\(([^()]*)\)', tests_text):
+            m_name = re.search(r'\bNAME\s+([\w-]+)', block)
+            m_mode = re.search(r'\bMODE\s+([A-Z_]+)', block)
+            m_sched = re.search(r'\bSCHEDULING\s+([A-Z_]+)', block)
+            self.assertIsNotNone(m_name)
+            self.assertIsNotNone(m_mode)
+            self.assertIsNotNone(m_sched)
+            if m_mode[1] == 'GUI_PRIVATE':
+                gui_only.add(m_name[1])
+                self.assertEqual(m_sched[1], 'MUST_SERIAL')
+            elif m_mode[1] == 'NATIVE_IME_PRIVATE':
+                native.add(m_name[1])
+                self.assertEqual(m_sched[1], 'MUST_SERIAL')
+                self.assertIn('REQUIRE_FCITX_METRICS', block)
+
+        self.assertTrue(gui_only)
+        self.assertEqual(native, {'architecture-native-fcitx-isolated'})
+        self.assertNotIn('foundation-input', gui_only)
+        stripped_helpers = '\n'.join(
+            line.split('#', 1)[0] for line in helpers_text.splitlines()
+        )
+        self.assertIn('PROCESSORS 4', stripped_helpers)
+        self.assertIn('RESOURCE_LOCK lm_wayland_session', stripped_helpers)
+        self.assertIn('gui-private-no-ime', stripped_helpers)
+        self.assertIn('ime-native-isolated', stripped_helpers)
+        self.assertIn('${LM_GUI_ONLY_LAUNCHER}', stripped_helpers)
+        self.assertIn('${LM_FCITX_LAUNCHER}', stripped_helpers)
+        self.assertIn('--suite-name', stripped_helpers)
+
+    def test_include_cmake_preserves_caller_base_dir_and_inline_comments(self):
+        files = {
+            'CMakeLists.txt': 'add_subdirectory(tests)\n',
+            'tests/CMakeLists.txt': 'include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriterSuites.cmake")\n',
+            'tests/cmake/WriterSuites.cmake': (
+                'lm_add_test_executable(writer-sample-tests\n'
+                '  SOURCES writer/SampleTests.cpp)\n'
+                'lm_register_ctest(\n'
+                '  NAME writer-sample\n'
+                '  TARGET writer-sample-tests\n'
+                '  MODE WORKER_PRIVATE\n'
+                '  EVIDENCE_CLASS CONTRACT\n'
+                '  DOMAIN WRITER_FORMATTING\n'
+                '  SCHEDULING CAN_PARALLEL\n'
+                '  LAUNCHER_TIMEOUT 30\n'
+                '  CTEST_TIMEOUT 60)\n'
+            ),
+            'tests/writer/SampleTests.cpp': 'class SampleTests {\nprivate slots:\n  void sampleSlot() {}\n};\n',
+        }
+        targets, registered = planner.inventory(
+            files['CMakeLists.txt'], lambda p: files.get(p, '')
+        )
+        self.assertIn('writer-sample-tests', targets)
+        self.assertEqual(targets['writer-sample-tests']['source'], 'tests/writer/SampleTests.cpp')
+        self.assertEqual(targets['writer-sample-tests']['functions'], ['sampleSlot'])
+        self.assertEqual(registered['writer-sample'], 'writer-sample-tests')
+
+        # Inline # comments inside lm_register_ctest must not be misparsed as timeouts.
+        before = (
+            'lm_register_ctest(\n'
+            '  NAME foo\n'
+            '  TARGET foo-tests\n'
+            '  MODE PURE\n'
+            '  EVIDENCE_CLASS UNIT\n'
+            '  DOMAIN CORE_PROTOCOL\n'
+            '  SCHEDULING CAN_PARALLEL\n'
+            '  CTEST_TIMEOUT 30 # LAUNCHER_TIMEOUT 10\n'
+            ')\n'
+        )
+        after = before.replace('# LAUNCHER_TIMEOUT 10', '# LAUNCHER_TIMEOUT 20')
+        self.assertEqual(planner.registered_timeout_changes(before, after), ())
+        shortened = before.replace('CTEST_TIMEOUT 30', 'CTEST_TIMEOUT 29')
+        self.assertIsNone(planner.registered_timeout_changes(before, shortened))
 
     def test_direct_function_and_shared_helper(self):
         old = 'class T {\n  void helper() {\n  }\nprivate slots:\n  void first() {\n    QVERIFY(true);\n  }\n  void second() {\n    QVERIFY(true);\n  }\n};'

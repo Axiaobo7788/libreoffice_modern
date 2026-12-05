@@ -41,7 +41,8 @@ ALLOWED_EXACT_ENVIRONMENT = {
     "LM_EXPORT_EVIDENCE", "LM_FORMATTING_EVIDENCE", "LM_IMAGE_EVIDENCE",
     "LM_LO_DICTIONARY_EXTENSION", "LM_LO_RUNTIME",
     "LM_NATIVE_FCITX_CASE", "LM_RUNTIME_REQUIRE_MANIFEST",
-    "LM_RENDER_EVIDENCE", "LM_TEST_DICTIONARY_EXTENSION",
+    "LM_RENDER_EVIDENCE", "LM_TABLE_EVIDENCE",
+    "LM_TEST_DICTIONARY_EXTENSION",
     "LM_TEST_DOCUMENT", "LSAN_OPTIONS", "PATH", "QML2_IMPORT_PATH",
     "QML_IMPORT_PATH", "QT_DEVICE_PIXEL_RATIO", "QT_FONT_DPI",
     "QT_LOGGING_RULES", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
@@ -50,6 +51,27 @@ ALLOWED_EXACT_ENVIRONMENT = {
     "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "__GLX_VENDOR_LIBRARY_NAME",
 }
 ALLOWED_PREFIXES = ("LC_",)
+SUITE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
+MAX_SUITE_NAME_LENGTH = 128
+
+
+def validate_suite_name(name: str) -> str:
+    """Validate an optional suite folder name against traversal, hidden, or overlong paths."""
+    if (
+        not name
+        or len(name) > MAX_SUITE_NAME_LENGTH
+        or not SUITE_NAME_PATTERN.fullmatch(name)
+        or name in {".", ".."}
+        or ".." in name
+        or name.startswith(".")
+    ):
+        raise ValueError(
+            f"invalid --suite-name {name!r}: must match ^[A-Za-z0-9._-]+$ "
+            f"with length <= {MAX_SUITE_NAME_LENGTH} and no leading dots or '..' traversal"
+        )
+    return name
+
+
 FORBIDDEN_SESSION_KEYS = {
     "DBUS_SESSION_BUS_ADDRESS", "DESKTOP_SESSION", "DISPLAY",
     "FCITX5_DBUS_ADDRESS", "GTK_IM_MODULE", "IBUS_ADDRESS",
@@ -251,8 +273,13 @@ def build_clean_environment(
         "QT_QUICK_CONTROLS_STYLE": "Basic",
         "LM_LO_PROFILE": str(profile),
         "LM_TEST_EVIDENCE": str(evidence),
-        "LM_TABLE_EVIDENCE": str(root / "table-evidence"),
     })
+    if not environment.get("LM_DESIGN_EVIDENCE"):
+        environment["LM_DESIGN_EVIDENCE"] = str(evidence / "design")
+    if not environment.get("LM_RENDER_EVIDENCE"):
+        environment["LM_RENDER_EVIDENCE"] = str(evidence / "render")
+    if not environment.get("LM_TABLE_EVIDENCE"):
+        environment["LM_TABLE_EVIDENCE"] = str(evidence / "table")
     if mode != "offscreen":
         environment["LM_KWIN_FOCUS_TEST"] = "1"
     if mode == "with-fcitx":
@@ -591,6 +618,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     mode.add_argument("--gui-only", action="store_true", help="private GUI without Fcitx (default)")
     mode.add_argument("--with-fcitx", action="store_true", help="explicit private native Fcitx mode")
     parser.add_argument("--owned-base", required=True, type=Path)
+    parser.add_argument(
+        "--suite-name", default=None,
+        help="Optional suite name (^[A-Za-z0-9._-]+$) for immutable suite-owned evidence routing",
+    )
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--require-fcitx-metrics", action="store_true")
     parser.add_argument("--human-concurrent-check", action="store_true")
@@ -609,6 +640,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         args.command = args.command[1:]
     if not args.command:
         parser.error("a child command is required after --")
+    if args.suite_name is not None:
+        try:
+            args.suite_name = validate_suite_name(args.suite_name)
+        except ValueError as error:
+            parser.error(str(error))
     if (args.require_fcitx_metrics or args.human_concurrent_check) and not args.with_fcitx:
         parser.error("Fcitx metrics/Human concurrent mode requires explicit --with-fcitx")
     args.mode = (
@@ -655,19 +691,31 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     host_runtime = host_environment.get("XDG_RUNTIME_DIR", "")
 
+    if args.owned_base.is_symlink():
+        raise RuntimeError("owned base must not be a symlink")
     base = args.owned_base.resolve()
     base.mkdir(parents=True, exist_ok=True)
     if base.is_symlink():
         raise RuntimeError("owned base must not be a symlink")
+    suite_base = base / args.suite_name if args.suite_name else base
+    if suite_base.is_symlink():
+        raise RuntimeError("suite evidence base must not be a symlink")
+    suite_base.mkdir(parents=True, exist_ok=True)
+    if suite_base.is_symlink():
+        raise RuntimeError("suite evidence base must not be a symlink")
     run_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:10]}"
-    evidence_root = base / run_id
+    evidence_root = suite_base / run_id
     evidence_root.mkdir(mode=0o700)
     root = Path(tempfile.mkdtemp(prefix=f"lm-gui-{os.getuid()}-", dir="/tmp"))
     root.chmod(0o700)
     runtime, config, data = root / "runtime", root / "config", root / "data"
     cache, home = root / "cache", root / "home"
     profile, evidence = root / "libreoffice-profile", evidence_root / "evidence"
-    for path in (runtime, config, data, cache, home, profile, evidence, root / "tmp"):
+    for path in (
+        runtime, config, data, cache, home, profile, evidence,
+        evidence / "design", evidence / "render", evidence / "table",
+        root / "tmp",
+    ):
         path.mkdir(mode=0o700)
     if args.mode == "with-fcitx":
         write_fcitx_profile(config)
@@ -790,7 +838,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         token = secrets.token_hex(32)
         manifest = {
-            "schema": 2, "mode": args.mode, "runId": run_id, "token": token,
+            "schema": 2, "mode": args.mode, "suiteName": args.suite_name,
+            "runId": run_id, "token": token,
             "humanAuthorizationScope": (
                 host_environment.get(HOST_GUI_AUTHORIZATION_SCOPE_ENV)
                 if args.human_authorized_active_host else None
@@ -1038,7 +1087,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             shutil.rmtree(root)
             root_removed = not root.exists()
         summary = {
-            "runId": run_id, "mode": args.mode,
+            "runId": run_id, "mode": args.mode, "suiteName": args.suite_name,
             "status": "PASS" if result == 0 else "FAIL", "exitCode": result,
             "failure": failure, "ownedRoot": str(root),
             "evidenceRoot": str(evidence_root), "ownedRootRemoved": root_removed,
