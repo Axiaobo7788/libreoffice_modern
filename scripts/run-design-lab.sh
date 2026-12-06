@@ -125,6 +125,10 @@ if [[ ${1:-} == --test ]]; then
         echo "invalid --suite '$suite': expected classic-*-ui-tests" >&2
         exit 2
     fi
+    if [[ "$suite" == "classic-wayland-feature-ui-tests" ]]; then
+        echo "classic-wayland-feature-ui-tests requires private Wayland (--gui-only); run via ctest -R classic-wayland-feature-ui" >&2
+        exit 2
+    fi
     if [[ ! -x "$build_dir/$suite" ]]; then
         echo "missing test binary: $build_dir/$suite; build $suite first" >&2
         exit 127

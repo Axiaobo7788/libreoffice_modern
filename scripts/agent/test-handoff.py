@@ -641,6 +641,89 @@ class EvidenceTests(unittest.TestCase):
         }]
         self.check(data)
 
+    def test_split_base_ctest_clean_degraded_and_fail_closed(self):
+        # Clean split CTest baseline + ClassicShellChromeUiTests logs must PASS.
+        split_names = sorted(audit.SPLIT_BASE_CTEST)
+        total = len(split_names)
+        data = copy.deepcopy(self.data)
+        data['ctest'] = dict(self.record('split-ctest.txt', '\n'.join(
+            f'{i}/{total} Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(split_names, 1)) +
+            f'\n100% tests passed out of {total}\n'),
+            passed=total, failed=0, total=total)
+        for run in data['designLabRuns']:
+            dpr = run['dpr']
+            log = '\n'.join('PASS : ClassicShellChromeUiTests::' + case
+                            for case in sorted(audit.BASE_DESIGN))
+            log += f'\nTotals: {len(audit.BASE_DESIGN)} passed, 0 failed, 0 skipped, 0 blacklisted, 100ms\n'
+            run['passed'] = len(audit.BASE_DESIGN)
+            run['log'] = self.record(f'dpr-{dpr}/split-tests.txt', log)
+        self.assertEqual(self.check(data, expected='VERIFIED')['checkedScreenshotHashes'], 462)
+
+        # Dropping architecture-runtime-fault or classic-wayland-feature-ui must fail closed.
+        for omitted in ('architecture-runtime-fault', 'classic-wayland-feature-ui'):
+            incomplete = [n for n in split_names if n != omitted]
+            bad = copy.deepcopy(data)
+            bad['ctest'] = dict(self.record(f'split-missing-{omitted}.txt', '\n'.join(
+                f'{i}/{len(incomplete)} Test #{i}: {name} .... Passed 1 sec'
+                for i, name in enumerate(incomplete, 1)) +
+                f'\n100% tests passed out of {len(incomplete)}\n'),
+                passed=len(incomplete), failed=0, total=len(incomplete))
+            self.check(bad, expected='BLOCKED')
+
+        # Degraded schema-2 split CTest with declared classic-save-as-picker-ui failure must PASS.
+        s2 = self.schema_two()
+        deg_total = len(split_names) + 1
+        percent = round(100 * len(split_names) / deg_total)
+        deg_ctest = '\n'.join(
+            f'{i}/{deg_total} Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(split_names, 1))
+        deg_ctest += (f'\n{percent}% tests passed, 1 tests failed out of {deg_total}\n\n'
+                      'The following tests FAILED:\n'
+                      f'\t {deg_total} - classic-save-as-picker-ui (Failed)\n')
+        s2['strongGate']['ctest'] = dict(
+            self.record('split-degraded-ctest.txt', deg_ctest),
+            passed=len(split_names), failed=1, total=deg_total)
+        dpr1 = s2['strongGate']['dpr1']
+        dpr1_log = '\n'.join('PASS : ClassicShellChromeUiTests::' + case
+                             for case in sorted(audit.BASE_DESIGN))
+        dpr1_log += f'\nTotals: {len(audit.BASE_DESIGN)} passed, 1 failed, 0 skipped, 0 blacklisted, 100ms\n'
+        dpr1['log'] = self.record('split-degraded-dpr1.txt', dpr1_log)
+        dpr1['passed'] = len(audit.BASE_DESIGN)
+        dpr1['failed'] = 1
+        dpr2 = s2['strongGate']['dpr2']
+        dpr2_log = '\n'.join('PASS : ClassicShellChromeUiTests::' + case
+                             for case in sorted(audit.BASE_DESIGN))
+        dpr2_log += f'\nTotals: {len(audit.BASE_DESIGN)} passed, 0 failed, 0 skipped, 0 blacklisted, 100ms\n'
+        dpr2['log'] = self.record('split-degraded-dpr2.txt', dpr2_log)
+        dpr2['passed'] = len(audit.BASE_DESIGN)
+        dpr2['excludedKnownParked'] = 'known picker'
+        s2['knownUnrelatedFailures'] = [{
+            'id': 'save-as-picker-selected-file',
+            'suite': 'classic-save-as-picker-ui',
+            'fingerprint': 'selectedFile mismatch',
+            'log': self.record('split-save-as-failure.txt', 'selectedFile mismatch'),
+        }]
+        res = self.check(s2, expected='VERIFIED')
+        self.assertEqual(res['repositoryHealth'], 'DEGRADED')
+        self.assertEqual(res['knownUnrelatedFailures'], ['save-as-picker-selected-file'])
+
+        # Degraded split CTest missing architecture-runtime-fault must fail closed.
+        missing_passed = [n for n in split_names if n != 'architecture-runtime-fault']
+        bad_s2 = copy.deepcopy(s2)
+        bad_total = len(missing_passed) + 1
+        bad_percent = round(100 * len(missing_passed) / bad_total)
+        bad_ctest = '\n'.join(
+            f'{i}/{bad_total} Test #{i}: {name} .... Passed 1 sec'
+            for i, name in enumerate(missing_passed, 1))
+        bad_ctest += (f'\n{bad_percent}% tests passed, 1 tests failed out of {bad_total}\n\n'
+                      'The following tests FAILED:\n'
+                      f'\t {bad_total} - classic-save-as-picker-ui (Failed)\n')
+        bad_s2['strongGate']['ctest'] = dict(
+            self.record('split-degraded-missing-fault.txt', bad_ctest),
+            passed=len(missing_passed), failed=1, total=bad_total)
+        self.check(bad_s2, expected='BLOCKED')
+
     def split_identity_schema(self):
         harness = 'b' * 40
         png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16

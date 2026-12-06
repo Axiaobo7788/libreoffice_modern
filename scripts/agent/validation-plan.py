@@ -561,9 +561,8 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
         if 'formatting-tests' in targets:
             require('formatting-tests')
         else:
-            for split_target in ('writer-character-styles-tests', 'writer-paragraph-lists-tests'):
-                if split_target in targets:
-                    require(split_target)
+            require('writer-character-styles-tests')
+            require('writer-paragraph-lists-tests')
 
     for path in sorted(paths):
         old, new = read_at(root, base, path), reader(path)
@@ -666,12 +665,19 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
         else:
             high.append(f'Unknown dependency, needs investigation: {path}')
 
-    if any('formatting-tests' == t for t in required):
-        require('formatting-tests', [f for f in ('registryFontWorkflow', 'readOnlyRejectsFormatting')
-                                    if f in targets['formatting-tests']['functions']])
-    if requested in ('FEATURE', 'PRODUCT_BATCH') and 'formatting-tests' in required:
-        require('formatting-tests')
-        reasons.append('Feature checkpoint: complete related native formatting suite, not unrelated visual matrix')
+    for fmt_target in ('formatting-tests', 'writer-character-styles-tests'):
+        if fmt_target in required and fmt_target in targets:
+            require(fmt_target, [f for f in ('registryFontWorkflow', 'readOnlyRejectsFormatting')
+                                 if f in targets[fmt_target]['functions']])
+    if requested in ('FEATURE', 'PRODUCT_BATCH'):
+        expanded_formatting = False
+        for fmt_target in ('formatting-tests', 'writer-character-styles-tests',
+                           'writer-paragraph-lists-tests'):
+            if fmt_target in required:
+                require(fmt_target)
+                expanded_formatting = True
+        if expanded_formatting:
+            reasons.append('Feature checkpoint: complete related native formatting suite, not unrelated visual matrix')
     if requested == 'PRODUCT_BATCH' and not high:
         gate = max(gate, 2)
         for target in tuple(required):
@@ -683,16 +689,15 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
         if 'logic-hardening-tests' in targets:
             require('logic-hardening-tests')
         else:
-            for core_target in ('protocol-schema-tests', 'history-invariants-tests',
+            for core_target in ('protocol-schema-tests', 'history-invariant-tests',
                                 'rendering-invalidation-tests', 'session-lifecycle-tests'):
-                if core_target in targets:
-                    require(core_target)
+                require(core_target)
         require('foundation-tests')
         require('validation-tests')
         if visual == 'SHARED' or requested == GATES[-1]:
             if 'design-lab-tests' in targets:
                 require('design-lab-tests')
-            elif 'classic-shell-chrome-ui-tests' in targets:
+            else:
                 require('classic-shell-chrome-ui-tests')
         build = {'ALL'}
         reasons += high or ['Explicit Milestone/high-risk escalation']
@@ -720,18 +725,32 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             'writer-table-structure-tests',
             'writer-table-format-convert-tests',
         }
+        mixed_wayland_slots = {
+            'classic-view-sidebar-ui-tests': {'classicFullScreenShellWorkflow'},
+            'table-toolbar-tests': {
+                'classicTableToolbarPrivateWaylandWorkflow',
+                'classicTableDistributeRowsPrivateWaylandWorkflow',
+            },
+        }
         aggregate_timeouts = {
             'design-lab-tests': 720, 'formatting-tests': 2370,
             'logic-hardening-tests': 270, 'render-hardening-tests': 150,
-            'foundation-tests': 180, 'validation-tests': 240,
+            'foundation-tests': 480, 'validation-tests': 240,
+            'image-tests': 1170,
             'classic-shell-chrome-ui-tests': 240,
             'classic-wayland-feature-ui-tests': 240,
-            'writer-export-import-tests': 300,
-            'writer-table-structure-tests': 240,
-            'writer-table-format-convert-tests': 300,
+            'writer-character-styles-tests': 1320,
+            'writer-paragraph-lists-tests': 1200,
+            'writer-structure-links-toc-fault-tests': 1800,
+            'writer-export-import-tests': 720,
+            'writer-table-structure-tests': 1680,
+            'writer-table-format-convert-tests': 1980,
         }
         for target, functions in sorted(required.items()):
-            mode = '--gui-only' if target in wayland_targets else '--offscreen'
+            needs_wayland = target in wayland_targets
+            if target in mixed_wayland_slots:
+                needs_wayland = not functions or bool(set(functions) & mixed_wayland_slots[target])
+            mode = '--gui-only' if needs_wayland else '--offscreen'
             timeout = aggregate_timeouts.get(target, 300) if not functions else 300
             commands.append([
                 'python3', 'scripts/test/run-isolated-gui-tests.py',

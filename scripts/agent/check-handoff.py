@@ -18,8 +18,10 @@ BASE_CTEST = {'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
               'foundation-input', 'foundation-accessibility', 'compiled-app-smoke',
               'compiled-default-writer-smoke', 'compiled-design-lab-smoke'}
 SPLIT_BASE_CTEST = {
-    'classic-shell-chrome-ui', 'validation-fixtures', 'test-inventory-equivalence',
-    'ui-evidence-publisher', 'runtime-manifest-safety', 'architecture-runtime',
+    'classic-shell-chrome-ui', 'classic-wayland-feature-ui',
+    'validation-fixtures', 'test-inventory-equivalence',
+    'ui-evidence-publisher', 'runtime-manifest-safety',
+    'architecture-runtime', 'architecture-runtime-fault',
     'foundation-runtime-contract', 'foundation-lifecycle-contract',
     'foundation-lifecycle-fault', 'core-protocol-schema', 'core-history-invariants',
     'core-rendering-contract', 'core-rendering-fault',
@@ -804,7 +806,7 @@ def latest_evidence(root, state, source, errors, required):
                 isinstance(ctest.get('passed'), int) and
                 isinstance(ctest.get('total'), int) and
                 ctest.get('passed') + 1 == ctest.get('total') and
-                failure.get('test') == 'design-lab' and
+                failure.get('test') in ('design-lab', 'classic-save-as-picker-ui') and
                 failure.get('case') == 'classicSaveAsPickerWorkflow' and
                 'PARKED/HUMAN' in str(failure.get('classification', '')))
             if feature_gate:
@@ -1031,7 +1033,7 @@ def latest_evidence(root, state, source, errors, required):
                 })
                 failed = record.get('failed')
                 known_design_failure = (degraded and name == 'dpr1' and failed == 1 and
-                                        'design-lab' in known_suites)
+                                        bool(known_suites & {'design-lab', 'classic-save-as-picker-ui'}))
                 if ((failed != 0 and not known_design_failure) or
                         record.get('qmlWarnings') != 0):
                     errors.append(f'Current schema-2 {name} declares a failure or QML warning')
@@ -1130,12 +1132,13 @@ def latest_evidence(root, state, source, errors, required):
                 expected_failed = ctest_record.get('failed')
                 expected_total = ctest_record.get('total')
                 known_suites = {item.get('suite') for item in known_failures if isinstance(item, dict)}
+                seen_suites = set(passed) | set(failed)
                 if (not isinstance(expected, int) or not isinstance(expected_failed, int) or
                         not isinstance(expected_total, int) or not total or
                         int(total[2]) != expected_failed or int(total[3]) != expected_total or
                         len(passed) != expected or len(failed) != expected_failed or
                         set(failed) != known_suites or
-                        not BASE_CTEST.issubset(set(passed) | set(failed))):
+                        not (BASE_CTEST.issubset(seen_suites) or SPLIT_BASE_CTEST.issubset(seen_suites))):
                     errors.append('Degraded CTest inventory does not match declared known failure')
                 if not schema_two:
                     for item in known_failures:

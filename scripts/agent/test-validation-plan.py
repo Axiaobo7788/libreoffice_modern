@@ -588,6 +588,23 @@ class PlannerTests(unittest.TestCase):
             self.assertEqual(planner.read_at(root,None,'link'),'private')
 
 
+    def test_post_m0t_high_risk_and_split_target_resolution(self):
+        plan = planner.plan(ROOT, 'HEAD', 'HEAD', requested='MILESTONE_OR_HIGH_RISK')
+        required = {item['target'] for item in plan['requiredTests']}
+        self.assertEqual(required, {
+            'protocol-schema-tests',
+            'history-invariant-tests',
+            'rendering-invalidation-tests',
+            'session-lifecycle-tests',
+            'foundation-tests',
+            'validation-tests',
+            'classic-shell-chrome-ui-tests',
+        })
+        self.assertTrue(any('classic-shell-chrome-ui-tests' in ' '.join(cmd)
+                            for cmd in plan['commands']))
+        self.assertFalse(any('Missing Qt test target' in r for r in plan['reason']))
+
+
 if __name__ == '__main__':
     import sys
     if sys.argv[1:] == ['--retrospective-json']:
