@@ -86,14 +86,6 @@ lm_add_test_executable(foundation-tests
   SOURCES FoundationTests.cpp
   NEEDS_WORKER NEEDS_ORACLES)
 
-lm_add_test_executable(image-tests
-  SOURCES ImageTests.cpp
-  NEEDS_WORKER NEEDS_ORACLES)
-
-lm_add_test_executable(table-tests
-  SOURCES TableTests.cpp
-  NEEDS_WORKER NEEDS_ORACLES)
-
 lm_add_test_executable(spelling-tests
   SOURCES SpellingTests.cpp
   NEEDS_WORKER NEEDS_ORACLES)
@@ -335,6 +327,32 @@ lm_register_ctest(
 lm_register_ctest(
   NAME architecture-runtime
   TARGET validation-tests
+  CASES
+    runtimeIsolation
+    renderingAndViewport
+    classicSidebarResize
+    classicStylesKeyboardShortcut
+    classicFloatingNavigatorRoutes
+    classicFloatingNavigatorCommentWorkflow
+    classicDesktopPaneFocusCycle
+    classicShortPropertiesScroll
+    classicStandardToolbarKeyboardNavigation
+    classicCloseShortcutUsesSessionProtection
+    classicWriterStartPanelReopensRecent
+    classicPropertiesStylePanelWorkflow
+    classicDesktopFileMenuKeyboardEntry
+    escapeControlTextPreservesSaveState
+    caretFollowSafety
+    keyboardAndIme
+    fcitxPlatformIme
+    commandsAndClipboard
+    commandSurfaces
+    classicPageLayoutMenuWorkflow
+    classicWholePageZoomWorkflow
+    pointerMenusAndDrops
+    skinDensityAndAccessibility
+    scaleModelsAndShortcuts
+    failureAndReopen
   MODE GUI_PRIVATE
   EVIDENCE_CLASS CONFORMANCE
   DOMAIN CORE_ARCHITECTURE
@@ -342,6 +360,21 @@ lm_register_ctest(
   LAUNCHER_TIMEOUT 240
   CTEST_TIMEOUT 270
   QTEST_LOG results.txt
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV
+    "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}"
+    "LM_NATIVE_FCITX_CASE=0")
+
+lm_register_ctest(
+  NAME architecture-runtime-fault
+  TARGET validation-tests
+  CASES helperCrashRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN CORE_ARCHITECTURE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
   FIXTURES_REQUIRED documents
   EXTRA_ENV
     "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}"
@@ -364,36 +397,57 @@ lm_register_ctest(
     "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}"
     "LM_NATIVE_FCITX_CASE=1")
 
-# The exact-source suite completed in 309.504s after its accumulated real
-# export, crash and intentional stalled-helper workflows. Keep every product
-# deadline intact and give only the aggregate process measured scheduling
-# headroom inside the isolated launcher and CTest.
+# --- Foundation runtime & document lifecycle shards (split from foundation-safety in M0T-4) ---
 lm_register_ctest(
-  NAME foundation-safety
+  NAME foundation-runtime-contract
   TARGET foundation-tests
+  CASES
+    manifestIntegrityAndCache
+    runtimeDualBuildContract
+    realParagraphContext
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN CORE_ARCHITECTURE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME foundation-lifecycle-contract
+  TARGET foundation-tests
+  CASES
+    undoRedoHistoryWorkflow
+    newWriterDocumentLifecycle
+    saveAndCloseProtection
+    readOnlySaveAsFileIdentity
+    saveAsRequestFence
+    normalStopAndRestart
+    coldAndRepeatedStop
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN DOCUMENT_LIFECYCLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME foundation-lifecycle-fault
+  TARGET foundation-tests
+  CASES
+    newWriterDocumentCrashRecovery
+    crashWithUnsavedAndPendingSave
+    stalledHelperDeadline
+    destructionDuringStalledStop
   MODE GUI_PRIVATE
   EVIDENCE_CLASS FAULT
   DOMAIN DOCUMENT_LIFECYCLE
   SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 420
-  CTEST_TIMEOUT 450
-  QTEST_LOG foundation.txt
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-# The 30-case suite (with Selected-Image Arrange and Align Objects) completed
-# in 185.087s after exceeding the former 180s aggregate launcher watchdog.
-# Request-level deadlines remain unchanged; this budget covers the complete
-# isolated process and cleanup only.
-lm_register_ctest(
-  NAME image-wrap
-  TARGET image-tests
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_IMAGES
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 270
-  CTEST_TIMEOUT 300
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
   FIXTURES_REQUIRED documents
   EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
 
@@ -407,181 +461,6 @@ lm_register_ctest(
   LAUNCHER_TIMEOUT 120
   CTEST_TIMEOUT 150
   QTEST_LOG accessibility.txt
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-# --- Table CTest shards (preserving pre-split watchdogs & conservative GUI_PRIVATE lane) ---
-lm_register_ctest(
-  NAME table-structure
-  TARGET table-tests
-  CASES tableStructureWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 120
-  CTEST_TIMEOUT 150
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-delete
-  TARGET table-tests
-  CASES tableDeleteWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 120
-  CTEST_TIMEOUT 150
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-# The 2-workflow suite performs 16 cold helper/LOK boots plus 16s of
-# intentional SIGSTOP/wait coverage and measured 119.547s-123.480s against
-# the former 120s aggregate watchdog (runs 20261201-213827, 214650, 221223).
-# Request-level deadlines remain unchanged; this budget covers only the
-# complete isolated process and cleanup.
-lm_register_ctest(
-  NAME table-select
-  TARGET table-tests
-  CASES selectTableWorkflow selectCellRowColumnWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-split
-  TARGET table-tests
-  CASES splitTableCellWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 120
-  CTEST_TIMEOUT 150
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-split-table
-  TARGET table-tests
-  CASES splitTableWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 240
-  CTEST_TIMEOUT 270
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-borders
-  TARGET table-tests
-  CASES tableBorderArguments tableBorderWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-cell-background
-  TARGET table-tests
-  CASES tableCellBackgroundArguments tableCellBackgroundWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-cell-vertical-alignment
-  TARGET table-tests
-  CASES tableCellVerticalAlignmentContract tableCellVerticalAlignmentWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-distribute-rows
-  TARGET table-tests
-  CASES tableDistributeRowsContract tableDistributeRowsWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 240
-  CTEST_TIMEOUT 270
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-layout
-  TARGET table-tests
-  CASES tableLayoutWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-convert
-  TARGET table-tests
-  CASES tableToTextWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-text-to-table-preflight
-  TARGET table-tests
-  CASES textToTableContractPreflight
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 180
-  CTEST_TIMEOUT 210
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME table-text-to-table
-  TARGET table-tests
-  CASES textToTableWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS ENGINE
-  DOMAIN WRITER_TABLE
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 300
-  CTEST_TIMEOUT 330
   FIXTURES_REQUIRED documents
   EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
 

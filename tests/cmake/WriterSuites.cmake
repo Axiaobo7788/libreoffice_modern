@@ -713,3 +713,440 @@ lm_register_ctest(
   CTEST_TIMEOUT 270
   FIXTURES_REQUIRED documents
   EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+# --- M0T-4 Image domain suites (split from ImageTests.cpp + FoundationTests.cpp) ---
+lm_add_test_executable(image-tests
+  SOURCES ImageTests.cpp
+  NEEDS_WORKER NEEDS_ORACLES)
+
+lm_register_ctest(
+  NAME image-insert-replace-resize-contract
+  TARGET image-tests
+  CASES
+    embeddedImageApiWorkflow
+    imageReplacementWorkflow
+    imageResizeWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME image-wrap-contract
+  TARGET image-tests
+  CASES
+    imageWrapNativeGuard
+    imageWrapImmediateSave
+    imageWrapWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME image-anchor-contract
+  TARGET image-tests
+  CASES
+    imageAnchorWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME image-arrange-contract
+  TARGET image-tests
+  CASES
+    imageArrangeNativeGuard
+    imageArrangeWorkflow
+    imageArrangeThreeStepAndBoundaryNoOps
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME image-align-contract
+  TARGET image-tests
+  CASES
+    imageAlignNativeGuard
+    imageAlignWorkflow
+    imageAlignAsCharAndNoOps
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 210
+  CTEST_TIMEOUT 240
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME image-fault
+  TARGET image-tests
+  CASES
+    embeddedImageCrashRecovery
+    imageReplacementCrashRecovery
+    imageWrapCrashRecovery
+    imageResizeCrashRecovery
+    imageAnchorCrashRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN WRITER_IMAGES
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+# --- M0T-4 Document Export / Import suites (split from FoundationTests.cpp) ---
+lm_add_test_executable(writer-export-import-tests
+  SOURCES writer/WriterExportImportTests.cpp
+  NEEDS_WORKER NEEDS_ORACLES)
+
+lm_register_ctest(
+  NAME writer-export-import-contract
+  TARGET writer-export-import-tests
+  CASES
+    saveCopyIdentityAndFailure
+    saveCopyNativeBypassProtection
+    epubExportIdentityHistoryAndFailure
+    htmlExportIdentityHistoryAndFailure
+    epubExportNativeBypassProtection
+    documentInsertionApiWorkflow
+    documentImportPreservesUndoOnUnsupportedPageStyle
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN DOCUMENT_EXPORT
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME writer-export-pdf-contract
+  TARGET writer-export-import-tests
+  CASES
+    pdfExportIdentityAndFailure
+    pdfExportImageCompression
+    pdfExportPhysicalPages
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN DOCUMENT_EXPORT
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME writer-export-import-fault
+  TARGET writer-export-import-tests
+  CASES
+    saveCopyTimeoutCrashAndRestart
+    pdfExportTimeoutAndCrash
+    epubExportTimeoutAndCrash
+    epubExportCrashRecovery
+    documentInsertionCrashRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN DOCUMENT_EXPORT
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 300
+  CTEST_TIMEOUT 330
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+# --- M0T-4 Table Structure / Select / Split / Distribute suites ---
+lm_add_test_executable(writer-table-structure-tests
+  SOURCES writer/WriterTableStructureTests.cpp
+  NEEDS_WORKER NEEDS_ORACLES)
+
+lm_register_ctest(
+  NAME table-insertion
+  TARGET writer-table-structure-tests
+  CASES
+    tableNativePreDispatchRejection
+    tableNativeCellContextRejection
+    tableInsertionApiWorkflow
+    tableInsertionOptionsWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-structure
+  TARGET writer-table-structure-tests
+  CASES tableStructureWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-delete
+  TARGET writer-table-structure-tests
+  CASES tableDeleteWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-select
+  TARGET writer-table-structure-tests
+  CASES selectTableWorkflow selectCellRowColumnWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-split
+  TARGET writer-table-structure-tests
+  CASES splitTableCellWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-split-table
+  TARGET writer-table-structure-tests
+  CASES splitTableWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-distribute-rows
+  TARGET writer-table-structure-tests
+  CASES tableDistributeRowsContract tableDistributeRowsWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-structure-fault
+  TARGET writer-table-structure-tests
+  CASES
+    tableInsertionFaultRecovery
+    tableStructureFaultRecovery
+    tableDeleteFaultRecovery
+    selectTableFaultRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-split-distribute-fault
+  TARGET writer-table-structure-tests
+  CASES
+    splitTableCellFaultRecovery
+    splitTableFaultRecovery
+    tableDistributeRowsFaultRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+# --- M0T-4 Table Format / Layout / Convert / Sort suites ---
+lm_add_test_executable(writer-table-format-convert-tests
+  SOURCES writer/WriterTableFormatConvertTests.cpp
+  NEEDS_WORKER NEEDS_ORACLES)
+
+lm_register_ctest(
+  NAME table-borders
+  TARGET writer-table-format-convert-tests
+  CASES tableBorderArguments tableBorderWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-cell-background
+  TARGET writer-table-format-convert-tests
+  CASES tableCellBackgroundArguments tableCellBackgroundWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-cell-vertical-alignment
+  TARGET writer-table-format-convert-tests
+  CASES tableCellVerticalAlignmentContract tableCellVerticalAlignmentWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-layout
+  TARGET writer-table-format-convert-tests
+  CASES tableLayoutWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-convert
+  TARGET writer-table-format-convert-tests
+  CASES tableToTextWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-text-to-table-preflight
+  TARGET writer-table-format-convert-tests
+  CASES textToTableContractPreflight
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-text-to-table
+  TARGET writer-table-format-convert-tests
+  CASES textToTableWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 300
+  CTEST_TIMEOUT 330
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+# Resolves pre-split inventory anomaly #1: sortSelectionWorkflow was previously
+# compiled into table-tests without a CTest registration.
+lm_register_ctest(
+  NAME table-sort
+  TARGET writer-table-format-convert-tests
+  CASES sortSelectionWorkflow
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-format-fault
+  TARGET writer-table-format-convert-tests
+  CASES
+    tableBorderFaultRecovery
+    tableCellBackgroundFaultRecovery
+    tableCellVerticalAlignmentFaultRecovery
+    tableLayoutFaultRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
+  NAME table-convert-sort-fault
+  TARGET writer-table-format-convert-tests
+  CASES
+    tableToTextFaultRecovery
+    textToTableFaultRecovery
+    sortSelectionFaultRecovery
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS FAULT
+  DOMAIN WRITER_TABLE
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 180
+  CTEST_TIMEOUT 210
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")

@@ -595,3 +595,21 @@ if(LM_TEST_DICTIONARY_EXTENSION)
       "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
       "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
 endif()
+
+# 14. Classic Wayland feature UI workflows (split from ValidationTests.cpp in M0T-4)
+lm_add_test_executable(classic-wayland-feature-ui-tests
+  SOURCES ui/ClassicWaylandFeatureUiTests.cpp
+  LINKS lm_test_isolation Qt6::DBus
+  NEEDS_WORKER NEEDS_QML NEEDS_TRANSLATIONS NEEDS_ORACLES)
+
+lm_register_ctest(
+  NAME classic-wayland-feature-ui
+  TARGET classic-wayland-feature-ui-tests
+  MODE GUI_PRIVATE
+  EVIDENCE_CLASS UI
+  DOMAIN CLASSIC_WAYLAND_UI
+  SCHEDULING MUST_SERIAL
+  LAUNCHER_TIMEOUT 240
+  CTEST_TIMEOUT 270
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")

@@ -133,7 +133,7 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(planner.formatting_timeout_only(
             isolated, increased_isolated.replace('-- $<TARGET_FILE', '--timeout 999 -- $<TARGET_FILE')))
 
-        foundation = helper_timeout_match('foundation-safety', 'CTEST_TIMEOUT')
+        foundation = helper_timeout_match('foundation-lifecycle-fault', 'CTEST_TIMEOUT')
         self.assertIsNotNone(foundation)
         foundation_deadline = int(foundation[2])
         self.assertGreater(foundation_deadline, 1)
@@ -160,7 +160,7 @@ class PlannerTests(unittest.TestCase):
             text, increased_both + '\n# Two measured watchdog increases.\n'))
         self.assertEqual(
             set(planner.registered_timeout_changes(text, increased_both)),
-            {'foundation-safety', 'spelling-safety'})
+            {'foundation-lifecycle-fault', 'spelling-safety'})
 
         writer_text = (ROOT/'tests/cmake/WriterSuites.cmake').read_text()
         ws_match = re.search(
@@ -258,13 +258,24 @@ class PlannerTests(unittest.TestCase):
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
             'gui-isolation-launcher-safety', 'offscreen-isolation-safety',
-            'architecture-runtime', 'architecture-native-fcitx-isolated',
-            'foundation-safety', 'image-wrap', 'table-structure', 'table-delete',
+            'architecture-runtime', 'architecture-runtime-fault',
+            'architecture-native-fcitx-isolated',
+            'foundation-runtime-contract', 'foundation-lifecycle-contract',
+            'foundation-lifecycle-fault',
+            'image-insert-replace-resize-contract', 'image-wrap-contract',
+            'image-anchor-contract', 'image-arrange-contract',
+            'image-align-contract', 'image-fault',
+            'writer-export-import-contract', 'writer-export-pdf-contract',
+            'writer-export-import-fault',
+            'table-insertion', 'table-structure', 'table-delete',
             'table-select', 'table-split', 'table-split-table', 'table-borders',
             'table-cell-background', 'table-cell-vertical-alignment',
             'table-distribute-rows', 'table-layout',
             'table-convert', 'table-text-to-table-preflight',
-            'table-text-to-table', 'table-toolbar-ui', 'table-toolbar-gui-only',
+            'table-text-to-table', 'table-sort',
+            'table-structure-fault', 'table-split-distribute-fault',
+            'table-format-fault', 'table-convert-sort-fault',
+            'table-toolbar-ui', 'table-toolbar-gui-only',
             'core-protocol-schema', 'core-history-invariants',
             'core-rendering-contract', 'core-rendering-fault',
             'core-session-lifecycle-contract', 'core-session-lifecycle-fault',
@@ -303,13 +314,18 @@ class PlannerTests(unittest.TestCase):
             'classic-links-bookmarks-sections-ui', 'classic-toc-ui',
             'classic-links-toc-fault-ui',
             'classic-review-ui', 'classic-image-ui', 'classic-proofreading-ui',
+            'classic-wayland-feature-ui',
             'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
             'compiled-default-writer-smoke', 'compiled-design-lab-smoke',
         })
-        self.assertEqual(len(targets), 41)
+        self.assertEqual(len(targets), 44)
         self.assertIn('validation-tests', targets)
+        self.assertIn('classic-wayland-feature-ui-tests', targets)
+        self.assertIn('writer-export-import-tests', targets)
+        self.assertIn('writer-table-structure-tests', targets)
+        self.assertIn('writer-table-format-convert-tests', targets)
         self.assertIn('gui-isolation-tests', targets)
         self.assertIn('writer-domain-state-tests', targets)
         self.assertIn('writer-link-domain-tests', targets)
@@ -318,6 +334,8 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(registered['test-inventory-equivalence'], '${Python3_EXECUTABLE}')
         self.assertEqual(registered['classic-fullscreen-ui'],
                          'classic-view-sidebar-ui-tests')
+        self.assertEqual(registered['classic-wayland-feature-ui'],
+                         'classic-wayland-feature-ui-tests')
         self.assertEqual(registered['spelling-safety'], 'spelling-tests')
         self.assertEqual(registered['spelling-native'], 'spelling-tests')
         self.assertEqual(registered['spelling-ui-native'],
@@ -329,41 +347,56 @@ class PlannerTests(unittest.TestCase):
                          '${Python3_EXECUTABLE}')
         self.assertEqual(registered['offscreen-isolation-safety'],
                          '${LM_OFFSCREEN_LAUNCHER}')
-        self.assertEqual(registered['image-wrap'], 'image-tests')
+        self.assertEqual(registered['image-wrap-contract'], 'image-tests')
+        self.assertEqual(registered['image-anchor-contract'], 'image-tests')
+        self.assertEqual(registered['image-arrange-contract'], 'image-tests')
+        self.assertEqual(registered['image-align-contract'], 'image-tests')
+        self.assertEqual(registered['image-fault'], 'image-tests')
         self.assertIn('imageWrapNativeGuard', targets['image-tests']['functions'])
         self.assertIn('imageWrapWorkflow', targets['image-tests']['functions'])
-        self.assertEqual(registered['table-structure'], 'table-tests')
-        self.assertEqual(registered['table-delete'], 'table-tests')
-        self.assertEqual(registered['table-select'], 'table-tests')
-        self.assertEqual(registered['table-split'], 'table-tests')
-        self.assertEqual(registered['table-split-table'], 'table-tests')
-        self.assertEqual(registered['table-borders'], 'table-tests')
-        self.assertEqual(registered['table-cell-background'], 'table-tests')
-        self.assertEqual(registered['table-cell-vertical-alignment'], 'table-tests')
-        self.assertEqual(registered['table-distribute-rows'], 'table-tests')
-        self.assertEqual(registered['table-layout'], 'table-tests')
-        self.assertEqual(registered['table-convert'], 'table-tests')
-        self.assertEqual(registered['table-text-to-table-preflight'], 'table-tests')
-        self.assertEqual(registered['table-text-to-table'], 'table-tests')
+        self.assertIn('embeddedImageApiWorkflow', targets['image-tests']['functions'])
+        self.assertEqual(registered['writer-export-import-contract'], 'writer-export-import-tests')
+        self.assertEqual(registered['writer-export-pdf-contract'], 'writer-export-import-tests')
+        self.assertEqual(registered['writer-export-import-fault'], 'writer-export-import-tests')
+        self.assertEqual(registered['table-insertion'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-structure'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-delete'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-select'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-split'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-split-table'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-distribute-rows'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-structure-fault'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-split-distribute-fault'], 'writer-table-structure-tests')
+        self.assertEqual(registered['table-borders'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-cell-background'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-cell-vertical-alignment'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-layout'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-convert'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-text-to-table-preflight'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-text-to-table'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-sort'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-format-fault'], 'writer-table-format-convert-tests')
+        self.assertEqual(registered['table-convert-sort-fault'], 'writer-table-format-convert-tests')
         self.assertEqual(registered['table-toolbar-ui'], 'table-toolbar-tests')
         self.assertEqual(registered['table-toolbar-gui-only'], 'table-toolbar-tests')
-        self.assertIn('tableDeleteWorkflow', targets['table-tests']['functions'])
-        self.assertIn('selectCellRowColumnWorkflow', targets['table-tests']['functions'])
-        self.assertIn('selectTableWorkflow', targets['table-tests']['functions'])
-        self.assertIn('splitTableCellWorkflow', targets['table-tests']['functions'])
-        self.assertIn('splitTableWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableBorderArguments', targets['table-tests']['functions'])
-        self.assertIn('tableBorderWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableCellBackgroundArguments', targets['table-tests']['functions'])
-        self.assertIn('tableCellBackgroundWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableCellVerticalAlignmentContract', targets['table-tests']['functions'])
-        self.assertIn('tableCellVerticalAlignmentWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableDistributeRowsContract', targets['table-tests']['functions'])
-        self.assertIn('tableDistributeRowsWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableToTextWorkflow', targets['table-tests']['functions'])
-        self.assertIn('textToTableContractPreflight', targets['table-tests']['functions'])
-        self.assertIn('textToTableWorkflow', targets['table-tests']['functions'])
-        self.assertIn('tableStructureWorkflow', targets['table-tests']['functions'])
+        self.assertIn('tableDeleteWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('selectCellRowColumnWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('selectTableWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('splitTableCellWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('splitTableWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('tableDistributeRowsContract', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('tableDistributeRowsWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('tableStructureWorkflow', targets['writer-table-structure-tests']['functions'])
+        self.assertIn('tableBorderArguments', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableBorderWorkflow', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableCellBackgroundArguments', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableCellBackgroundWorkflow', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableCellVerticalAlignmentContract', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableCellVerticalAlignmentWorkflow', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('tableToTextWorkflow', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('textToTableContractPreflight', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('textToTableWorkflow', targets['writer-table-format-convert-tests']['functions'])
+        self.assertIn('sortSelectionWorkflow', targets['writer-table-format-convert-tests']['functions'])
         self.assertIn('classicTableToolbarLayoutIconsAndLabels', targets['table-toolbar-tests']['functions'])
         self.assertIn('classicTableToolbarCellVerticalAlignmentWorkflow', targets['table-toolbar-tests']['functions'])
         self.assertIn('classicTableToolbarCaptionAndSortWorkflow', targets['table-toolbar-tests']['functions'])

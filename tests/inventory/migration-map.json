@@ -7055,7 +7055,7 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "newWriterDocumentLifecycle",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
           "source_file": "tests/FoundationTests.cpp",
@@ -7063,10 +7063,18 @@
           "test_class": "FoundationTests",
           "slot_name": "newWriterDocumentLifecycle",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/FoundationTests.cpp",
+          "executable": "foundation-tests",
+          "test_class": "FoundationTests",
+          "slot_name": "newWriterDocumentCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 normal-vs-fault separation: extracted inline SIGKILL helper restart tail from newWriterDocumentLifecycle into newWriterDocumentCrashRecovery."
     },
     {
       "pre_id": "FoundationTests::saveAndCloseProtection",
@@ -7131,15 +7139,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "saveCopyIdentityAndFailure",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "saveCopyIdentityAndFailure",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7150,15 +7158,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "saveCopyTimeoutCrashAndRestart",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "saveCopyTimeoutCrashAndRestart",
           "has_data": false,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -7169,15 +7177,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "saveCopyNativeBypassProtection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "saveCopyNativeBypassProtection",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7188,15 +7196,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "pdfExportIdentityAndFailure",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "pdfExportIdentityAndFailure",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7207,15 +7215,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "pdfExportImageCompression",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "pdfExportImageCompression",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7226,15 +7234,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "pdfExportPhysicalPages",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "pdfExportPhysicalPages",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7245,18 +7253,26 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "epubExportIdentityHistoryAndFailure",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "epubExportIdentityHistoryAndFailure",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
+          "slot_name": "epubExportCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved epubExportIdentityHistoryAndFailure to WriterExportImportTests and extracted inline SIGSTOP/SIGKILL fault blocks into epubExportCrashRecovery."
     },
     {
       "pre_id": "FoundationTests::htmlExportIdentityHistoryAndFailure",
@@ -7264,15 +7280,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "htmlExportIdentityHistoryAndFailure",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "htmlExportIdentityHistoryAndFailure",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7283,15 +7299,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "epubExportNativeBypassProtection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "epubExportNativeBypassProtection",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7302,15 +7318,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "tableNativePreDispatchRejection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableNativePreDispatchRejection",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7321,15 +7337,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "tableNativeCellContextRejection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableNativeCellContextRejection",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7340,18 +7356,26 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "tableInsertionApiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableInsertionApiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "tableInsertionFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableInsertionApiWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableInsertionFaultRecovery."
     },
     {
       "pre_id": "FoundationTests::tableInsertionOptionsWorkflow",
@@ -7359,15 +7383,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "tableInsertionOptionsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableInsertionOptionsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7378,18 +7402,26 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "documentInsertionApiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "documentInsertionApiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
+          "slot_name": "documentInsertionCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved documentInsertionApiWorkflow to WriterExportImportTests and extracted inline SIGSTOP/SIGKILL fault blocks into documentInsertionCrashRecovery."
     },
     {
       "pre_id": "FoundationTests::documentImportPreservesUndoOnUnsupportedPageStyle",
@@ -7397,15 +7429,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "documentImportPreservesUndoOnUnsupportedPageStyle",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "documentImportPreservesUndoOnUnsupportedPageStyle",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -7416,18 +7448,26 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "embeddedImageApiWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
           "slot_name": "embeddedImageApiWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
+          "slot_name": "embeddedImageCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved embeddedImageApiWorkflow to ImageTests and extracted inline SIGSTOP race into embeddedImageCrashRecovery."
     },
     {
       "pre_id": "FoundationTests::pdfExportTimeoutAndCrash",
@@ -7435,15 +7475,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "pdfExportTimeoutAndCrash",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "pdfExportTimeoutAndCrash",
           "has_data": false,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -7454,15 +7494,15 @@
       "pre_executable": "foundation-tests",
       "pre_slot_name": "epubExportTimeoutAndCrash",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/FoundationTests.cpp",
-          "executable": "foundation-tests",
-          "test_class": "FoundationTests",
+          "source_file": "tests/writer/WriterExportImportTests.cpp",
+          "executable": "writer-export-import-tests",
+          "test_class": "WriterExportImportTests",
           "slot_name": "epubExportTimeoutAndCrash",
           "has_data": false,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -7720,7 +7760,7 @@
       "pre_executable": "image-tests",
       "pre_slot_name": "imageReplacementWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
           "source_file": "tests/ImageTests.cpp",
@@ -7728,10 +7768,18 @@
           "test_class": "ImageTests",
           "slot_name": "imageReplacementWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
+          "slot_name": "imageReplacementCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 normal-vs-fault separation: extracted inline SIGSTOP/SIGKILL helper recovery block from imageReplacementWorkflow into imageReplacementCrashRecovery."
     },
     {
       "pre_id": "ImageTests::imageWrapNativeGuard",
@@ -7777,7 +7825,7 @@
       "pre_executable": "image-tests",
       "pre_slot_name": "imageWrapWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
           "source_file": "tests/ImageTests.cpp",
@@ -7785,10 +7833,18 @@
           "test_class": "ImageTests",
           "slot_name": "imageWrapWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
+          "slot_name": "imageWrapCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 normal-vs-fault separation: extracted inline SIGSTOP/SIGKILL helper recovery block from imageWrapWorkflow into imageWrapCrashRecovery."
     },
     {
       "pre_id": "ImageTests::imageResizeWorkflow",
@@ -7796,7 +7852,7 @@
       "pre_executable": "image-tests",
       "pre_slot_name": "imageResizeWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
           "source_file": "tests/ImageTests.cpp",
@@ -7804,10 +7860,18 @@
           "test_class": "ImageTests",
           "slot_name": "imageResizeWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
+          "slot_name": "imageResizeCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 normal-vs-fault separation: extracted inline SIGSTOP/SIGKILL helper recovery block from imageResizeWorkflow into imageResizeCrashRecovery."
     },
     {
       "pre_id": "ImageTests::imageAnchorWorkflow",
@@ -7815,7 +7879,7 @@
       "pre_executable": "image-tests",
       "pre_slot_name": "imageAnchorWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
           "source_file": "tests/ImageTests.cpp",
@@ -7823,10 +7887,18 @@
           "test_class": "ImageTests",
           "slot_name": "imageAnchorWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/ImageTests.cpp",
+          "executable": "image-tests",
+          "test_class": "ImageTests",
+          "slot_name": "imageAnchorCrashRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 normal-vs-fault separation: extracted inline SIGSTOP/SIGKILL helper recovery block from imageAnchorWorkflow into imageAnchorCrashRecovery."
     },
     {
       "pre_id": "ImageTests::imageArrangeNativeGuard",
@@ -9959,18 +10031,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableStructureWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableStructureWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "tableStructureFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableStructureWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableStructureFaultRecovery."
     },
     {
       "pre_id": "TableTests::selectTableWorkflow",
@@ -9978,18 +10058,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "selectTableWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "selectTableWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "selectTableFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved selectTableWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into selectTableFaultRecovery."
     },
     {
       "pre_id": "TableTests::selectCellRowColumnWorkflow",
@@ -9997,15 +10085,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "selectCellRowColumnWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "selectCellRowColumnWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10016,15 +10104,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableBorderArguments",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableBorderArguments",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10035,15 +10123,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableCellBackgroundArguments",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableCellBackgroundArguments",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10054,15 +10142,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableCellVerticalAlignmentContract",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableCellVerticalAlignmentContract",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10073,18 +10161,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableCellBackgroundWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableCellBackgroundWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "tableCellBackgroundFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableCellBackgroundWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableCellBackgroundFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableLayoutWorkflow",
@@ -10092,18 +10188,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableLayoutWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableLayoutWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "tableLayoutFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableLayoutWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableLayoutFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableCellVerticalAlignmentWorkflow",
@@ -10111,18 +10215,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableCellVerticalAlignmentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableCellVerticalAlignmentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "tableCellVerticalAlignmentFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableCellVerticalAlignmentWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableCellVerticalAlignmentFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableBorderWorkflow",
@@ -10130,18 +10242,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableBorderWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableBorderWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "tableBorderFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableBorderWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableBorderFaultRecovery."
     },
     {
       "pre_id": "TableTests::splitTableCellWorkflow",
@@ -10149,18 +10269,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "splitTableCellWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "splitTableCellWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "splitTableCellFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved splitTableCellWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into splitTableCellFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableToTextWorkflow",
@@ -10168,18 +10296,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableToTextWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "tableToTextWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "tableToTextFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableToTextWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableToTextFaultRecovery."
     },
     {
       "pre_id": "TableTests::textToTableContractPreflight",
@@ -10187,15 +10323,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "textToTableContractPreflight",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "textToTableContractPreflight",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10206,18 +10342,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "textToTableWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "textToTableWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "textToTableFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved textToTableWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into textToTableFaultRecovery."
     },
     {
       "pre_id": "TableTests::sortSelectionWorkflow",
@@ -10225,18 +10369,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "sortSelectionWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
           "slot_name": "sortSelectionWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableFormatConvertTests.cpp",
+          "executable": "writer-table-format-convert-tests",
+          "test_class": "WriterTableFormatConvertTests",
+          "slot_name": "sortSelectionFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved sortSelectionWorkflow to WriterTableFormatConvertTests and extracted inline SIGSTOP/SIGKILL fault blocks into sortSelectionFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableDeleteWorkflow",
@@ -10244,18 +10396,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableDeleteWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableDeleteWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "tableDeleteFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableDeleteWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableDeleteFaultRecovery."
     },
     {
       "pre_id": "TableTests::splitTableWorkflow",
@@ -10263,18 +10423,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "splitTableWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "splitTableWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "splitTableFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved splitTableWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into splitTableFaultRecovery."
     },
     {
       "pre_id": "TableTests::tableDistributeRowsContract",
@@ -10282,15 +10450,15 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableDistributeRowsContract",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableDistributeRowsContract",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
         }
       ],
       "justification": null
@@ -10301,18 +10469,26 @@
       "pre_executable": "table-tests",
       "pre_slot_name": "tableDistributeRowsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "SPLIT_WITH_TRACE",
       "targets": [
         {
-          "source_file": "tests/TableTests.cpp",
-          "executable": "table-tests",
-          "test_class": "TableTests",
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
           "slot_name": "tableDistributeRowsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "contract"
+        },
+        {
+          "source_file": "tests/writer/WriterTableStructureTests.cpp",
+          "executable": "writer-table-structure-tests",
+          "test_class": "WriterTableStructureTests",
+          "slot_name": "tableDistributeRowsFaultRecovery",
+          "has_data": false,
+          "role": "fault"
         }
       ],
-      "justification": null
+      "justification": "M0T-4 domain & normal-vs-fault separation: moved tableDistributeRowsWorkflow to WriterTableStructureTests and extracted inline SIGSTOP/SIGKILL fault blocks into tableDistributeRowsFaultRecovery."
     },
     {
       "pre_id": "TableToolbarTests::classicTableToolbarLayoutIconsAndLabels",
@@ -10947,15 +11123,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicTextCaseMenuAndShortcutWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicTextCaseMenuAndShortcutWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -10966,15 +11142,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicSplitTableMenuAndDockWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicSplitTableMenuAndDockWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -10985,15 +11161,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicShadowAndOutlineFontMenuWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicShadowAndOutlineFontMenuWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -11004,15 +11180,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicReinstateTrackedChangeGuiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicReinstateTrackedChangeGuiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -11023,15 +11199,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicOnlineAutoFormatGuiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicOnlineAutoFormatGuiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -11042,15 +11218,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicImageArrangeGuiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicImageArrangeGuiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -11061,15 +11237,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicImageAlignGuiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicImageAlignGuiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -11080,15 +11256,15 @@
       "pre_executable": "validation-tests",
       "pre_slot_name": "classicListStructureGuiWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/ValidationTests.cpp",
-          "executable": "validation-tests",
-          "test_class": "ValidationTests",
+          "source_file": "tests/ui/ClassicWaylandFeatureUiTests.cpp",
+          "executable": "classic-wayland-feature-ui-tests",
+          "test_class": "ClassicWaylandFeatureUiTests",
           "slot_name": "classicListStructureGuiWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
