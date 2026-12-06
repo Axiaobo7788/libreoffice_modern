@@ -1,6 +1,6 @@
 # 项目依赖与进度
 
-## Phase 2 active roadmap（2026-12-05）
+## Phase 2 active roadmap（2026-12-06）
 
 当前 active direction 已从 Classic command/surface completion 转为 **LibreOffice Engine Modernization**。下方原 Classic 大图继续保留，作为 Phase 1 已验证能力、PARTIAL/PARKED 边界和历史依赖图；它不再是自治 Agent 的默认任务生成器。
 
@@ -10,11 +10,11 @@ Phase 1：Writer 25.8.3.2 Classic Frontend Replacement Validation
 Phase 2 当前执行序列：
 
 ```text
-M0-T  Test Architecture Refactor                      ACTIVE
+M0-T  Test Architecture Refactor                      DONE (33aa49c / SEALED)
   ↓
-M0    Classic evidence freeze / transition seal       NEXT
+M0    Classic evidence freeze / transition seal       DONE (2df5dd3 + M0-T equivalence seal)
   ↓
-M1    Stock LibreOffice 26.8.3 migration              PLANNED
+M1    Stock LibreOffice 26.8.3 migration              NEXT CANDIDATE (STOPPED BEFORE ENTRY)
   ↓
 M2    Engine RFC 0.1                                  PLANNED
   ↓
@@ -35,7 +35,7 @@ M9    Rust Engine Host                                 FUTURE
 M10   Hybrid Scene experiment                          FUTURE
 ```
 
-M0-T 本轮唯一目标是把测试从巨型聚合 suite 迁移为可分域、可单独重跑、normal/fault 分离且证据等价的结构。它不允许产品行为、runtime baseline 或 Core semantic change。M0-T 完成后必须重新计划，不得自动跨入 M1。
+M0-T（commits `538c6ec..33aa49c`）已完成全部测试架构拆分、7 项等价验证、独立 Reviewer/Challenger 签字与治理封版，零产品行为、runtime baseline（保持固定 TDF 25.8.3.2 `8ca8d55c`）或 Core 语义变更。按 Human 边界，本轮自治在此 **STOP**；**M1（Stock LibreOffice 26.8.3 migration）** 为下一候选 Architecture Batch，待 Human 确认或下一轮授权后启动。
 
 Phase 2 后续 Architecture Batch 以 repeated workaround/root-cause leverage 为优先级，而不是 UNO/LOK inventory 或 Classic 菜单缺口数量。可见用户工作流仍是语义验收 oracle；成熟 Writer layout/filter/model 默认保护，不因代码古老而进入重写队列。
 

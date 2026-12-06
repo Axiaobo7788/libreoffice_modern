@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-05**。
+状态日期：**2026-12-06**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -11,25 +11,100 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 
 Human 当前方向（2026-12-05）：项目正式从 Phase 1 Classic replication 转入 **Phase 2 LibreOffice Engine Modernization**。Phase 1 Writer 25.8.3.2 Classic 现为 FEATURE-FROZEN / regression-maintained 的历史 conformance/reference baseline；既有 PASS / PARTIAL / PARKED / negative evidence 全部保留，不改写为 Phase 2 证据。Phase 2 的长期方向是把反复出现在 Qt/DocumentSession/worker 的 LibreOffice workaround 下沉为更明确的 Engine contract，并保持 Writer 文档语义、layout 与格式兼容资产。
 
-Human 当前执行边界（2026-12-05）：第一轮 Phase 2 自治只允许 **M0-T Test Architecture Refactor**。先冻结当前测试 inventory，再按 Domain × Evidence Layer × Execution Environment 拆分巨型 suite，优先把正常 workflow 与 crash/timeout/quarantine/recovery 分开；不得在本轮升级 LibreOffice、修改产品语义、实现 Engine API v2、顺手修 Feature、削弱断言、删除负证据或仅为过测而放宽 timeout。M0-T 完整闭环后必须 STOP，再决定进入 stock LibreOffice 26.8.3 migration。
+Human 当前执行边界（2026-12-05；M0-T 已于 2026-12-06 封版并 STOP）：第一轮 Phase 2 自治只允许 **M0-T Test Architecture Refactor**。先冻结当前测试 inventory，再按 Domain × Evidence Layer × Execution Environment 拆分巨型 suite，优先把正常 workflow 与 crash/timeout/quarantine/recovery 分开；不得在本轮升级 LibreOffice、修改产品语义、实现 Engine API v2、顺手修 Feature、削弱断言、删除负证据或仅为过测而放宽 timeout。M0-T 现已完成全部结构拆分、等价验证、独立 Reviewer/Challenger 签字与治理封版，并按 Human 边界在进入 **M1（stock LibreOffice 26.8.3 migration）** 前 **STOP**。
 
 后续 Engine 调查可继续参考 current/upstream LibreOffice 与 matching Collabora Office/Online，但 Collabora 仍仅作工程证据，不作为产品语义权威或自动 runtime/engine 替代。
 
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `464d640a4007e86604b440c15937f2b5f89df818`
-REMAINDER_AUDIT_SOURCE: `464d640a4007e86604b440c15937f2b5f89df818`
-ACTIVE_MILESTONE: `Phase 2 / M0-T Test Architecture Refactor (ACTIVE / BOUNDED)`
-CURRENT_PRODUCT_BATCH: `Phase 2 governance convergence + M0-T：冻结 pre-split test inventory，按 Domain × Evidence Layer × Execution Environment 分流 DesignLabTests / FormattingTests / LogicHardeningTests，优先 normal-vs-fault 拆分；零产品语义变更`
-NEXT_READY: `M0-T T1：生成当前 c24c5b2 精确 test/runtime inventory 与映射；随后设计 split map，按等价迁移规则拆分巨型 suite；本轮完成后 STOP，不进入 26.8.3/Core modernization`
-VALIDATION_STATUS: `PHASE1_FREEZE / historical baseline preserved；Phase 2 governance transition is documentation-only and M0-T validation is NOT RUN until the autonomous batch executes. Historical validation: 31f14ac3（M0b 双固定 25.8.3.2 运行时兼容：TDF 8ca8d55c libmergedlo.so + 历史 Dev f48bd21e libsofficeapp.so 与清单/符号链接/FIFO 加固，Iter 4 5/5 PASS）+ 5d87b051（M1 上下文底部 Table 工具栏 12->17 tableDockCommands：TABLE-020 / SORT-002 / action-only TABLE-012、10 张新 Colibre SVG 共 34 项、188 行字节一致 RFC 8259 raw-UNO/JSON 守卫、TableToolbarTests.cpp，Iter 5 5/5 PASS）+ 730f3fd0（M2 Table > Size > Distribute Rows Evenly TABLE-023 Bounded v1：抽取 TableDistributeRowsSessionState/WorkerState、Challenge-1 UndoCount+1 门禁、S11 指针守卫、双层拦截 raw DistributeRows/DistributeColumns/MergeTable，Iter 2 5/5 PASS；20 例 Step-a unipoll 探针 preflight-evidence.json SHA256 e1f990d5... 证实 DistributeColumns TABLE-024 与 MergeTable TABLE-025 PARKED）+ 464d640a（CMakeLists.txt table-select 聚合 watchdog 120/150->180/210，零产品源码变动）。M3 实测（.local/classic-table-toolbar-preflight/exact/verification.json，SHA256 9b84189260912bf29d1f4cd78fe901ac5e01fb62041a007af630bffea8f51e01，空补丁，pinned TDF 8ca8d55c runtime-tool verify --allow-unresolved 14160 文件/198 ELF/5 未解析依赖 PASS、严格模式 fail-closed、versionrc 字节一致）：静态检查与单测全过，36 项串行 -j1 注册 CTest 中 31/36 PASS（含全部 Batch 1 13/13、校准后 table-select 6/6 120.90s、table-split-table 6/6、table-borders 11/11、table-cell-background 4/4、table-cell-vertical-alignment 4/4、table-distribute-rows 4/4、table-layout 3/3、table-convert 3/3、table-text-to-table-preflight 3/3、table-text-to-table 3/3、table-toolbar-ui 7/7、table-toolbar-gui-only 4/4、design-safety 17/17、design-lab-fullscreen 3/3、spelling-safety 4/4、foundation-input 12/12、foundation-accessibility 8/8、render-hardening 13/13），5 项既有旧预算套件在 2-vCPU DevBox 触达聚合 watchdog（table-structure/table-delete/table-split 120s、image-wrap/logic-hardening 270s，exit 124 且 0 断言失败，均原样保留）；组件级非 KWin6 Core Smoke 11/11 PASS（3 编译 smoke 各含既有 86 条 teardown TypeError + foundation-tests 5 槽 7/7 + classicMouseFormattingKeepsDocumentFocus 1/1）；串行声明序 DPR1 design-lab-tests（20 槽）38/38 PASS（315 PNG，report.json qmlWarnings=[]，保留 1 条已知 DelegateModel::cancel 控制台警告与未排序 CLI 负例 20261202-010804）；串行 DPR2 design-lab-tests（9 受影响槽）21/21 PASS（72 PNG，0 DelegateModel::cancel）与 DPR2 table-toolbar-tests 7/7 PASS（7 PNG，0 非 LOK 警告）。明确不声称且原样保留环境边界：Ubuntu 24.04 kwin 5.27.11 导致 architecture-runtime 与 run-core-smoke.py 于 ValidationTests.cpp:86 报 INFRA_FAILURE；完整 design-lab（既有 classicSaveAsPickerWorkflow() PARKED/HUMAN、缺 .oxt 与 poppler-utils、2-vCPU >1200s）、完整 foundation-safety、完整 writer-formatting、publish-evidence.py --dry-run（ui-evidence-publisher 单测已过）、spelling-native/spelling-ui-native（UNREGISTERED）、architecture-native-fcitx-isolated（HUMAN-GATED / LM_NATIVE_FCITX_CASE=0）、完整 DPR2 与全新全流程 source-blind UX 验收均 NOT RUN / BLOCKED；迁移前旧机 ee77a3c3 与 c7606e2 .local/ 证据在本环境 NOT LOCALLY AVAILABLE；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED；文档提交 caac533 远端 Static quality CI 46789008519（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/46789008519，job tracked-evidence 143146356181，https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/46789008519/job/143146356181）已达 SUCCESS（含 Actual Mermaid syntax）。`
-CI_SOURCE: `caac53336617c368c328ae3bafbf8de06d6f77cf`
+CURRENT_CHECKPOINT_SOURCE: `33aa49c829eb1644f568b642bee9ce8d971a8f4a`
+REMAINDER_AUDIT_SOURCE: `33aa49c829eb1644f568b642bee9ce8d971a8f4a`
+ACTIVE_MILESTONE: `Phase 2 / M0-T Test Architecture Refactor (DONE / SEALED — STOPPED PRIOR TO M1)`
+CURRENT_PRODUCT_BATCH: `M0-T Test Architecture Refactor 已封版（538c6ec..33aa49c，零产品语义/runtime/ABI 变动）；按 Human 边界停止于 M1 之前`
+NEXT_READY: `M1 — Stock LibreOffice 26.8.3 migration（NEXT CANDIDATE — PENDING HUMAN GO / NEXT AUTONOMOUS SESSION；本轮自治已完成 M0-T 并 STOP）`
+VALIDATION_STATUS: `PHASE2_M0T_SEALED / VERIFIED_WITH_KNOWN_QUALIFICATION（source 33aa49c829eb1644f568b642bee9ce8d971a8f4a，.local/m0t-equivalence/verification.json SHA256 6a9fb8074a5a404658d0a1c7e65e864fb58e3aed2fd964710340564aa9dbc021；历史 Phase 1 产品语义冻结基线 464d640a4007e86604b440c15937f2b5f89df818 完整保留且 464d640a..33aa49c 仅在 DocumentSession.h/LibreOfficeEngine.h 增 8 行窄 friend struct 声明，零行为/ABI 变动；固定运行时保持 TDF 25.8.3.2 8ca8d55c，manifest SHA256 d2442f3e...，RUNTIME_CHANGE=NONE）。7 项等价指标全过：(1) TEST_INVENTORY_EQUIVALENCE PASS（verify-test-inventory.py --report-sizes --strict-normal-fault：pre-split=607/607、96/96 _data、MOVED=441/SPLIT_WITH_TRACE=37/UNMOVED_BASELINE=129/INTENTIONALLY_REMOVED=0、live_slots=644、orphans=0、executables 17->44、CTests 43->124、补注册 table-sort 156.25s PASS）；(2) SEMANTIC_EQUIVALENCE PASS（0 断言削弱、0 Python oracle 删减、0 既有 QTRY 超时放宽、0 fault 泄漏进 CONTRACT）；(3) KNOWN_FAILURE_EQUIVALENCE PASS（全部历史边界原样保留，并因拆分 image-wrap 暴露既有未改断言失败 ImageTests::imageAlignWorkflow(left) @ ImageTests.cpp:1680，原样保留）；(4) RUNTIME_CHANGE NONE；(5) TEST_RUNTIME_DELTA（最大 CTest watchdog 2400s->390s 降 6.15x、launcher 2370s->360s、design-lab 1230s-><=330s、table-split >120s->74.34s PASS、table-select 120.90s->92.87s PASS）；(6) FAILURE_SCOPE_DELTA（最大单测文件 28,592 LOC->3,386 LOC 降 8.44x、0 文件 >4000 LOC、最大槽数 173->40、normal/fault 严格分离、4 轴标签 CAN_PARALLEL=84/MUST_SERIAL=40/23 域/0 misc）；(7) PARALLELISM_CHANGE（ctest -j2 21/21 CAN_PARALLEL PASS，687.12 sec*proc -> 389.87s 实墙钟 1.76x 加速，0 flake/碰撞；PURE 0.02-0.72s）。exact-HEAD 33aa49c 实测：全量 44 测试可执行文件 + libreoffice-modern + lm-lok-worker 构建 0 错 0 警告；publish-evidence.py --dry-run 由历史 BLOCKED 转为 PASS（.local/ui-evidence/33aa49c829eb-wy37_esu，DPR1 28/28 259 PNG 107.7s qmlWarnings=[] 含 1 条既有 DelegateModel::cancel；DPR2 28/28 259 PNG 148.6s qmlWarnings=[] 0 DelegateModel::cancel；16/16 selected manifest）；串行 GUI_PRIVATE smoke/runtime 7/7 PASS（146.97s）；全套静态与治理单测 15/15 PASS（含 test-validation-plan 16/16 + retrospective-json、test-handoff 91/91、test-isolated-gui-launcher 29/29、test-evidence-publisher 10/10、check-mermaid.mjs ROADMAP.md PASS）；独立 Reviewer APPROVE（0 P0/0 P1）与 Adversarial Challenger CONFIRM_CORRECT 签字。诚实保留 DevBox 环境与历史边界：Ubuntu 24.04 kwin_wayland 5.27.11 致 architecture-runtime / architecture-runtime-fault / classic-wayland-feature-ui 报 INFRA_FAILURE；缺 poppler-utils 致 writer-export-pdf-contract BLOCKED；classic-save-as-picker-ui 保留 PARKED/HUMAN；spelling-native / spelling-ui-native UNREGISTERED；architecture-native-fcitx-isolated HUMAN-GATED（LM_NATIVE_FCITX_CASE=0）；writer-export-import-fault 3 项原样 SIGSTOP-reopen 21.0-21.25s vs 既有 20000ms QTRY（2-vCPU 未放宽）；table-structure/table-delete 保持既有 120s 2-vCPU watchdog；ImageTests::imageAlignWorkflow(left) 既有失败原样保留；未声称 124 项单体整批全绿、26.8.3 迁移、Core/Engine v2/Rust 或 Human 视觉验收；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED。历史 Phase 1 冻结基线（464d640a，.local/classic-table-toolbar-preflight/exact/verification.json SHA256 9b841892...；31f14ac3 M0b + 5d87b051 M1 + 730f3fd0 M2 + 464d640a M3：31/36 串行 CTest、11/11 非 KWin6 Core Smoke、DPR1 38/38 315 PNG、DPR2 21/21 + 7/7；远端 CI caac533 run 46789008519 & 2df5dd3 run 47506827600 均 SUCCESS）完整保留，未改写为 Phase 2 证据。`
+CI_SOURCE: `2df5dd3ae549c7283ace447d0a26761396e4193d`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`464d640a4007e86604b440c15937f2b5f89df818`
+最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
 
-最新验证记录：`.local/classic-table-toolbar-preflight/exact/verification.json`。
+说明：历史 Phase 1 产品语义冻结应用 source 仍为 `464d640a4007e86604b440c15937f2b5f89df818`；`464d640a..33aa49c` 为纯测试架构重构与治理同步（生产头文件仅增 8 行零 ABI `friend struct ::lm::test::{SessionTestAccess,EngineTestAccess};` 声明），无产品行为或运行时变更。
+
+最新验证记录：`.local/m0t-equivalence/verification.json`。
+前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
+
+### Phase 2 Architecture Batch — M0-T Test Architecture Refactor（DONE / SEALED，commits `538c6ec..33aa49c`）
+
+```text
+ROOT_CAUSE:
+  Test-monolith bottleneck at Phase 1 freeze (DesignLabTests.cpp 28,592 LOC / 170 slots / 1230s watchdog;
+  FormattingTests.cpp 16,383 LOC / 173 slots / 2400s watchdog; LogicHardeningTests.cpp 6,315 LOC / 74 slots / 300s;
+  overgrown/fault-conflated ValidationTests.cpp 4,455 LOC, TableTests.cpp 4,077 LOC, FoundationTests.cpp 3,267 LOC;
+  root CMakeLists.txt carrying 84% test boilerplate; normal-vs-fault conflation; shared mutable .local/design-lab &
+  .local/integration-v2 paths; blocked publish-evidence.py due to unrelated PARKED/Wayland slots in DesignLabTests).
+
+HYPOTHESIS:
+  Freezing a machine-readable pre-split inventory oracle and decomposing the monoliths along
+  Domain × Evidence Layer × Execution Environment with strict normal-vs-fault separation, lean generic support libs,
+  test-local CMake with fail-closed 4-axis labels, and suite-owned immutable evidence roots will sharply shrink
+  cognitive, failure, and rerun scope while preserving 100% validation strength and honest known qualifications.
+
+CURRENT_WORKAROUNDS:
+  1230s–2400s aggregate watchdogs; ad-hoc slot-list CLI invocations; inline SIGSTOP/SIGKILL tails inside normal tests;
+  shared mutable evidence directories; missing per-slot UI reset in DesignLabTests; friend-class sprawl across headers;
+  hardcoded monolith CTest lists in Python safety/planning/handoff scripts.
+
+TARGET_PRIMITIVE:
+  Frozen oracle (tests/inventory/{pre-split-inventory,migration-map}.json + scripts/test/verify-test-inventory.py);
+  lean tests/support/{FixturePaths,WorkerSessionHarness,FaultInjection,ClassicUiHarness,SessionTestAccess};
+  suite-owned immutable --suite-name evidence roots in scripts/test/run-isolated-gui-tests.py;
+  test-local tests/CMakeLists.txt + tests/cmake/{LmTestHelpers,CoreSuites,WriterSuites,UiSuites}.cmake with fail-closed
+  4-axis labels; 44 domain/UI executables & 124 normal/fault-separated CTest shards.
+
+EXPECTED_USER_VALUE:
+  Fast, localized, repeatable regression detection and unblocked visual evidence publishing before Phase 2 M1
+  (stock LibreOffice 26.8.3 migration), preventing silent Writer semantic regressions during Engine modernization.
+
+EXPECTED_WORKAROUND_DELETION:
+  Retired DesignLabTests.cpp, FormattingTests.cpp, LogicHardeningTests.cpp, RenderHardeningTests.cpp, TableTests.cpp;
+  eliminated 1230s–2400s monolith watchdogs (now <=390s CTest / <=360s launcher); eliminated shared mutable evidence
+  collisions; replaced multi-suite friend sprawl with narrow SessionTestAccess/EngineTestAccess bridge; unblocked
+  publish-evidence.py --dry-run via clean classic-shell-chrome-ui-tests (16/16 selected captures, 0 skips, 0 failures).
+
+NON_GOALS:
+  No LibreOffice 26.8.3 upgrade, no runtime change (pinned TDF 25.8.3.2 8ca8d55c retained), no LibreOffice Core edits,
+  no Engine API v2, no Rust Engine Host, no rendering redesign, no Writer semantic/feature changes, no fixing unrelated
+  PARKED items, no assertion weakening, no timeout widening solely for PASS, no negative-evidence deletion.
+
+UPSTREAM_TOUCH_SURFACE:
+  Zero upstream LibreOffice Core touch surface. Production headers received only 8 zero-ABI friend-struct lines
+  (document/DocumentSession.h +4, engine/LibreOfficeEngine.h +4).
+
+EXPECTED_REBASE_RISK:
+  Very low (scoped strictly to tests/, CMakeLists.txt, scripts/{test,agent,ui}/, scripts/run-design-lab.sh, CI & docs).
+
+SUCCESS_CRITERIA:
+  100% inventory equivalence (607/607 slots + 96/96 _data mapped, 0 orphans), 0 test files >4,000 LOC (max 3,386 LOC),
+  strict normal-vs-fault separation, fail-closed 4-axis labels & isolation locks, suite-owned immutable evidence roots,
+  all 7 equivalence metrics proved, Reviewer APPROVE + Challenger CONFIRM_CORRECT, exact-head Static quality CI green,
+  and clean STOP before M1. (ALL MET at 33aa49c829eb1644f568b642bee9ce8d971a8f4a.)
+
+ROLLBACK_CONDITION:
+  Any unexplained test disappearance, weakened assertion, product semantic drift, broken GUI/Fcitx isolation invariant,
+  or failing Static quality CI gate halts advancement and rolls back the offending slice. (NONE TRIGGERED.)
+```
+
+| Equivalence Metric | Result | Machine-Verifiable Evidence (`33aa49c` / `.local/m0t-equivalence/verification.json`) |
+| --- | --- | --- |
+| `TEST_INVENTORY_EQUIVALENCE` | **PASS** | `607/607` pre-split slots + `96/96` `_data` mapped (`MOVED=441`, `SPLIT_WITH_TRACE=37`, `UNMOVED_BASELINE=129`, `INTENTIONALLY_REMOVED=0`), `644` live slots, `0` orphans, `17 -> 44` executables, `43 -> 124` CTests, previously unregistered `sortSelectionWorkflow` registered as `table-sort` (`156.25s` PASS) |
+| `SEMANTIC_EQUIVALENCE` | **PASS** | `0` behavioral/runtime/ABI diffs (`DocumentSession.h` +4, `LibreOfficeEngine.h` +4 narrow friend struct only); `0` dropped assertions, `0` dropped `verify_*.py` oracles, `0` broadened existing `QTRY_*_WITH_TIMEOUT`, `0` fault leaks in `CONTRACT` shards |
+| `KNOWN_FAILURE_EQUIVALENCE` | **PASS** | All Phase 1 boundaries preserved (`kwin 5.27.11`, missing `poppler-utils`, `PARKED/HUMAN` `classic-save-as-picker-ui`, `UNREGISTERED` native spelling, `LM_NATIVE_FCITX_CASE=0`, TDF en-US CJK/CTL, `table-structure`/`table-delete` 120s 2-vCPU, `writer-export-import-fault` 20s 2-vCPU `SIGSTOP`-reopen, DPR1 `DelegateModel::cancel`); exposed pre-existing unmodified `ImageTests::imageAlignWorkflow(left)` failure at `ImageTests.cpp:1680` preserved verbatim |
+| `RUNTIME_CHANGE` | **NONE** | Stays on pinned TDF LibreOffice 25.8.3.2 (`8ca8d55c`, `LM_RUNTIME_REQUIRE_MANIFEST=1`); zero 26.8.3 / Core / Engine API v2 / Rust changes |
+| `TEST_RUNTIME_DELTA` | **6.15× watchdog drop** | Max CTest watchdog `2,400s -> 390s` (launcher `2,370s -> 360s`; `design-lab` `1,230s -> <=330s`); `table-split` `>120s -> 74.34s` PASS; `table-select` `120.90s -> 92.87s` PASS; `image-wrap` `>270s -> 6 shards (79.5s–160.4s)`; `publish-evidence.py --dry-run` `BLOCKED -> PASS` (`16/16` selected captures, DPR1 `107.7s` / DPR2 `148.6s`) |
+| `FAILURE_SCOPE_DELTA` | **8.44× file-size drop** | Max test `.cpp` `28,592 LOC -> 3,386 LOC` (`0/44` files `>4,000 LOC`); max slots/file `173 -> 40` (`4.33×`); strict `CONTRACT` vs `FAULT` isolation; `23` domains, `0` `misc` buckets; immutable `--suite-name` evidence roots |
+| `PARALLELISM_CHANGE` | **1.76× measured speedup** | `ctest -j2` `21/21` `CAN_PARALLEL` PASS on 2-vCPU DevBox (`687.12 sec*proc -> 389.87s` wall-clock, `0` flakes, `0` collisions; `PURE` unit shards `0.02s–0.72s`); `GUI_PRIVATE` / `NATIVE_IME_PRIVATE` conservatively retain `MUST_SERIAL` + `PROCESSORS 4` + `RESOURCE_LOCK lm_wayland_session` |
+
 前一列表结构验证：`.local/classic-list-structure-preflight/exact-r2/verification.json`（迁移前旧机历史记录，本环境 NOT LOCALLY AVAILABLE）。
 前一对齐验证：`.local/classic-image-align-preflight/exact-r3/verification.json`。
 前一排序验证：`.local/classic-image-arrange-preflight/exact/verification.json`。
@@ -584,7 +659,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `caac53336617c368c328ae3bafbf8de06d6f77cf` |
+| origin/main | `2df5dd3ae549c7283ace447d0a26761396e4193d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
