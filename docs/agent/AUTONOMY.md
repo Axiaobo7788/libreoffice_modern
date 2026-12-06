@@ -6,9 +6,11 @@
 
 ## Phase 2 active authority
 
-The Human has approved the transition from Phase 1 Classic replication to **Phase 2 LibreOffice Engine Modernization**. Phase 1 Classic is feature-frozen and regression-maintained; its evidence remains historical truth. The active batch is **M0-T Test Architecture Refactor** and is deliberately bounded. Completing M0-T MUST end this run before stock 26.8.3 migration or Core modernization begins.
+The Human has approved continuous autonomous execution for **Phase 2 — LibreOffice Engine Modernization**. Phase 1 Classic is feature-frozen and regression-maintained; its evidence remains historical truth and MUST NOT be relabeled as Phase 2 evidence. [STATE](STATE.md) is the **sole authoritative mutable pointer** for `ACTIVE_MILESTONE`, `CURRENT_PRODUCT_BATCH`, `NEXT_READY`, the active Architecture Batch contract, and current validation identity; [ROADMAP](ROADMAP.md) owns ordered milestone/batch status and dependencies. Long-lived governance documents (`AGENTS.md`, `docs/agent/AUTONOMY.md`, `README.md`) define durable Phase 2 policy and MUST NOT hard-code a particular currently active Architecture Batch unless clearly historical or illustrative.
 
-Within the approved Phase 2 direction, a bounded additive Engine/API architecture change is not automatically RED merely because it changes architecture. RED/Human authority remains required for the explicit irreversible/high-risk boundaries below, including Writer layout semantic change, architectural replacement of protected filters/models, persistent private document-format metadata, removal of public UNO/SFX/VCL compatibility surfaces, breaking a stable Engine Protocol v1+, new host/session/Fcitx privilege, history rewrite, destructive unknown cleanup or other irreversible repository actions.
+**Continuous Autonomy Rule:** Completing an ordinary bounded Architecture Batch, crossing a milestone boundary, creating a commit, pushing, passing CI, or receiving Reviewer approval is **NOT** by itself a reason to stop autonomous execution. After sealing a batch, the agent MUST perform `GOVERNANCE_ROLLOVER`, re-read `STATE.md` and `ROADMAP.md`, inspect negative evidence and dependency-unlocked candidates, author the next 11-field Architecture Batch contract, and continue. A failed candidate also does not automatically terminate the session: if one path becomes `PARKED`, `BLOCKED`, or `HUMAN`, record the exact `REASON` and `RESUME WHEN` and continue another independent `READY` workstream when one exists.
+
+Within the approved Phase 2 direction, a bounded additive Engine/API architecture change is not automatically RED merely because it changes architecture. RED/Human authority remains required for the explicit irreversible/high-risk boundaries below, including Writer layout semantic change, architectural replacement of protected filters/models, persistent private document-format metadata, removal of public UNO/SFX/VCL compatibility surfaces, breaking a stable Engine Protocol v1+, new host/session/Fcitx privilege, history rewrite, destructive unknown cleanup, new external repository/ownership actions not already authorized, or other irreversible repository actions.
 
 ## Recovery and execution mode
 
@@ -73,33 +75,50 @@ Prefer high-leverage, low-risk work. Do not select work merely because it is tec
 3. Third: do not add another equivalent workaround by default; evaluate a shared Engine/Core primitive.
 4. A fourth equivalent workaround requires explicit architectural justification.
 
-The active M0-T batch is a temporary and explicit exception to the old rule that test cleanup must never become the active milestone. M0-T exists because the historical test suites themselves have become an engineering bottleneck and must be made safely shardable before changing the runtime baseline.
+**Permanent Architecture Batch Lifecycle and Governance Rollover**
 
-M0-T allows only:
+Every Architecture Batch follows:
 
-- test inventory and classification;
-- semantic/domain splitting;
-- normal-path versus crash/timeout/quarantine/recovery separation;
-- bounded shared test harness extraction;
-- CTest labels/shards/evidence paths;
-- test-local CMake organization;
-- impact/equivalence tooling;
-- safe scheduling improvement only after isolation proof.
+```text
+READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION
+```
 
-M0-T forbids:
+When a batch is sealed, perform `GOVERNANCE_ROLLOVER` before starting implementation on the next batch:
 
-- product behavior changes;
-- LibreOffice runtime/base migration;
-- Core/Engine API modernization;
-- new Writer features;
-- opportunistic Classic fixes;
-- semantic assertion weakening;
-- deletion of negative evidence;
-- retry-until-green;
-- timeout relaxation merely to obtain PASS;
-- Rust or rendering redesign.
+1. preserve exact source and evidence identities;
+2. mark the batch `DONE` / `SEALED` in `docs/agent/STATE.md` and `docs/agent/ROADMAP.md`;
+3. remove or update any stale active-batch wording (never leave `STATE = batch N finished` while `AGENTS.md` / `AUTONOMY.md` / `README.md` = `batch N still active`);
+4. identify dependency-unlocked candidates from current repository evidence;
+5. rank candidates by leverage and risk;
+6. author the next 11-field Architecture Batch contract in `docs/agent/STATE.md`;
+7. continue autonomous execution. Do NOT create a parallel governance ledger.
 
-After M0-T, re-plan from repository evidence. The intended next candidate is a **stock LibreOffice 26.8.3 migration with zero private Core modifications**, followed only then by Engine RFC / vertical-slice work.
+**Post-Batch Metrics and Upstream Patch Discipline**
+
+After each Architecture Batch closes, report the 7 post-implementation metrics alongside semantic conformance proof (LOC is supporting evidence, not an optimization target):
+
+```text
+ADDED_CORE_LOC
+ADDED_MODERN_LOC
+REMOVED_MODERN_WORKAROUND_LOC
+REMOVED_DUPLICATE_TEST_LOC
+PRIVATE_ENGINE_PATCHES_ADDED
+PRIVATE_ENGINE_PATCHES_REMOVED
+UPSTREAMABLE_PATCHES
+```
+
+Classify every future LibreOffice Core patch under one of four upstream classes:
+
+- `A` — upstream bug fix (keep suitable for upstream contribution where practical);
+- `B` — reusable upstream semantic primitive (keep suitable for upstream contribution where practical);
+- `C` — Modern-specific additive Engine API (keep localized);
+- `D` — experimental protocol/rendering work (keep isolated).
+
+Private engine patches MUST NOT grow without bound; when upstream makes a private patch unnecessary, delete the private patch rather than preserving project-specific divergence.
+
+**Sealed M0-T Test-Architecture Preservation**
+
+Historical M0-T test-architecture refactoring is `DONE / SEALED` and MUST NOT be reopened unless a genuine regression proves its structural migration incorrect. All future tests MUST preserve domain ownership, normal/fault separation, 4-axis classification, suite-owned immutable evidence roots, bounded source file size, bounded rerun scope, and explicit scheduling, placing new tests in their owning domain/evidence/environment shard rather than rebuilding monolithic test files. Generic hardening buckets are allowed only for genuinely cross-cutting invariants.
 
 Protected semantic-kernel areas are not autonomous rewrite targets by default: SwNodes representation, Writer/SwFrame layout, writerfilter/xmloff/ww8/OOXML compatibility cores, SdrModel fundamentals and font/layout compatibility semantics. Focused evidence-backed bug fixes remain allowed.
 
@@ -190,12 +209,13 @@ A single PARKED/HUMAN/device/external item MUST NOT stop other READY work. Unsup
 
 Human-like black-box UX review is a Product Batch/important GUI Milestone validation channel, not a per-Task gate and not a replacement for correctness tests. Its Tester phase MUST remain source-blind and use only the production screen, mouse, keyboard, menus, toolbars and dialogs. Execution is permitted in a Human-authorized disposable VM or repository test-owned private KWin/Wayland session whose bus, XDG roots, LibreOffice profile, input channel, product window and capture target are owned by that run. Host active-window capture/control, host session-bus access and host Fcitx launch or mutation are prohibited. Without that proof and authorization the review is `NOT RUN / HUMAN-GATED`; unrelated safe READY work continues. The normative protocol is [the black-box UX review contract](../ui/human-like-ux-review.md).
 
-The autonomous session MAY end only when one of these conditions is true:
+The autonomous session MAY return control only when one of these conditions is true:
 
-1. the authorized Milestone/direction is complete and the next stage requires a Human product choice;
-2. every high-value candidate is PARKED/HUMAN/DEVICE/EXTERNAL and no independent machine-actionable work remains;
-3. continuing would amplify a systemic data-safety or correctness risk;
-4. multiple reasonable paths produced no new evidence or product value and alternatives are exhausted; or
-5. session, context, tool, machine, or time resources reached a real boundary.
+1. a genuine Human gate is reached (per the RED/Human boundaries in `## Phase 2 active authority`; do NOT invent a Human gate merely because an architecture decision is difficult, and do NOT re-request authority the Human has already granted);
+2. repository state is unsafe or unknown and cannot be resolved read-only, or continuing would amplify a systemic data-safety or correctness risk;
+3. required external evidence or environment is unavailable and no independent `READY` work remains;
+4. every meaningful candidate is `PARKED` / `HUMAN` / `DEVICE` / `EXTERNAL` (or multiple reasonable paths produced no new evidence or product value and alternatives are exhausted);
+5. the Human explicitly directs stop, pause, or only-this-task; or
+6. session, context, tool, machine, or time resources reached a real boundary.
 
 Before Final, the agent MUST run a remainder audit across the whole authorized direction. If high-value READY work remains, execution continues. At a resource recovery boundary, the agent MUST preserve valid changes, leave a recoverable worktree, update STATE with exact HEAD, CI terminal state, latest validated source, Active Milestone, next READY, PARKED/DEFERRED resume conditions, and validation PASS/NOT RUN. It MUST say `resource recovery boundary — autonomous development remains enabled` and MUST NOT claim a background agent continues running.

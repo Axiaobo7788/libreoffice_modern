@@ -9,13 +9,12 @@ Phase 1 proved that a Qt Quick/QML + C++ frontend can replace the Writer desktop
 The active Phase 2 objective is to reduce LibreOffice-specific frontend workaround logic by establishing a cleaner, versioned engine boundary while preserving LibreOffice's mature document semantics, layout and format compatibility.
 
 - LibreOffice Modern owns product UX. LibreOffice Engine owns authoritative document semantics.
-- The next intended product Engine Base is **stock LibreOffice 26.8.3 at an exact upstream source commit**, but the active M0-T batch MUST NOT perform that migration yet.
-- During M0-T the existing 25.8.3.2 runtime remains the historical execution baseline used to prove test-architecture equivalence.
+- Phase 1 Writer 25.8.3.2 runtime and evidence remain the historical conformance and differential baseline. The supported Phase 2 product Engine Base progression (moving to stock LibreOffice 26.8.3 at an exact upstream source commit, then additive Engine primitives) is governed solely by the active Architecture Batch recorded in [STATE](docs/agent/STATE.md) and ordered in [ROADMAP](docs/agent/ROADMAP.md).
 - Agents MUST preserve Writer semantics, document compatibility, negative evidence and known PARKED boundaries.
 - Architecture status remains **ACCEPT WITH CONDITIONS**.
 - Agents MUST NOT restart from scratch or rewrite mature Writer layout/filter/model subsystems merely because their implementation is old.
 - Protected-by-default architectural areas include SwNodes representation, Writer/SwFrame layout, writerfilter/xmloff/ww8/OOXML compatibility cores, SdrModel fundamentals and font/layout compatibility semantics. Focused evidence-backed bug fixes are still allowed.
-- Rust MAY later be used for isolated Engine Host / IPC / supervision responsibilities, but MUST NOT be inserted between Qt and Writer Core during M0-T or merely as modernization symbolism.
+- Rust MAY later be used for isolated Engine Host / IPC / supervision responsibilities, but MUST NOT be inserted between Qt and Writer Core prematurely or merely as modernization symbolism (only when authorized by an evidence-backed Architecture Batch contract).
 
 ## Phase 2 planning contract
 
@@ -27,7 +26,7 @@ Phase 2 planning is **root-cause and leverage driven**:
 2. identify repeated frontend workaround classes, PARKED root causes, lifecycle ambiguity or test-architecture bottlenecks;
 3. prefer one bounded shared primitive that deletes/simplifies multiple workarounds over another feature-local workaround;
 4. minimize upstream touch surface and keep Core changes additive/localized where practical;
-5. stop and re-plan after each bounded Architecture Batch.
+5. seal evidence, execute governance rollover, re-plan from repository truth, and continue to the next highest-leverage READY Architecture Batch unless a genuine Human gate or hard stop boundary applies.
 
 Rule of Three:
 
@@ -52,9 +51,43 @@ SUCCESS_CRITERIA
 ROLLBACK_CONDITION
 ```
 
-The currently authorized batch is **M0-T Test Architecture Refactor**. It is structural only: inventory, semantic/domain split, normal-vs-fault separation, shared test support, CTest/CMake organization, labels, evidence paths and equivalence tooling. It MUST NOT upgrade LibreOffice, modify product semantics, introduce Engine API v2, fix unrelated product features, weaken assertions, erase negative evidence, or broaden timeouts merely to obtain green results.
+After completing an Architecture Batch, report the 7 post-implementation metrics (as supporting evidence alongside semantic conformance proof, not a raw optimization target):
 
-After M0-T is sealed, the intended next sequence is stock 26.8.3 migration, Engine RFC 0.1, then bounded vertical slices such as authoritative state / receipts / identity / transactions. Adjacent opportunities do not automatically enter the current batch.
+```text
+ADDED_CORE_LOC
+ADDED_MODERN_LOC
+REMOVED_MODERN_WORKAROUND_LOC
+REMOVED_DUPLICATE_TEST_LOC
+PRIVATE_ENGINE_PATCHES_ADDED
+PRIVATE_ENGINE_PATCHES_REMOVED
+UPSTREAMABLE_PATCHES
+```
+
+### Single mutable active-batch pointer and permanent Governance Rollover
+
+- `docs/agent/STATE.md` is the **sole authoritative mutable pointer** for `ACTIVE_MILESTONE`, `CURRENT_PRODUCT_BATCH`, `NEXT_READY`, the active Architecture Batch contract, and current validation identity.
+- `docs/agent/ROADMAP.md` owns ordered milestone/batch status and dependencies.
+- Long-lived governance files (`AGENTS.md`, `docs/agent/AUTONOMY.md`, `README.md`) describe durable Phase 2 policy and product direction. They MUST NOT hard-code a particular currently active Architecture Batch unless clearly historical or illustrative.
+
+Every Architecture Batch follows the permanent lifecycle:
+
+```text
+READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION
+```
+
+When an Architecture Batch is sealed, the agent MUST perform **Governance Rollover** before starting implementation on the next batch:
+
+1. preserve its exact source and evidence identities;
+2. mark the batch `DONE` / `SEALED` in `docs/agent/STATE.md` and `docs/agent/ROADMAP.md`;
+3. remove or update any stale active-batch wording so governance never remains split (`STATE = batch N finished` while `AGENTS.md`/`AUTONOMY.md`/`README.md = batch N still active` is prohibited);
+4. identify dependency-unlocked candidates from current repository evidence;
+5. rank candidates by leverage and risk;
+6. author the next 11-field Architecture Batch contract in `docs/agent/STATE.md`;
+7. continue autonomous execution unless a genuine Human gate or hard stop boundary applies. Do NOT create a parallel governance ledger.
+
+The directional Phase 2 sequence is maintained in [ROADMAP](docs/agent/ROADMAP.md) (with historical M0-T test-architecture refactoring sealed, followed directionally by stock 26.8.3 migration, Engine RFC 0.1, and bounded vertical slices such as authoritative state, receipts/transactions, stable object identity, and dialog-free semantic operations). Dependencies and new evidence may reorder bounded batches; adjacent opportunities do not automatically enter the active batch.
+
+Test architecture health is a durable invariant: preserve the sealed M0-T structure (domain ownership, normal/fault separation, 4-axis classification, suite-owned immutable evidence roots, bounded source size, bounded rerun scope, and explicit scheduling). New tests MUST be placed in their owning domain/evidence/environment shard rather than reconverging into monolithic suites.
 
 LibreOffice/LOK/Core investigation in Phase 2 MAY produce additive reusable Engine primitives when the active Architecture Batch justifies them; such work is no longer restricted to one visible Classic menu blocker. However, Core changes MUST remain evidence-backed, semantically conservative, version-pinned, regression-tested and localized. Collabora remains engineering evidence only, never product authority or an automatic engine/runtime switch.
 
@@ -171,7 +204,7 @@ proof. The historical host-interference negative evidence remains valid.
 python3 scripts/agent/check-handoff.py
 cmake -S . -B out/migration-verification -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build out/migration-verification -j4
-# LM_LO_RUNTIME MUST point to the verified manifest-bound runtime, never system 26.8.
+# LM_LO_RUNTIME MUST point to the verified manifest-bound runtime, never an unverified system package (e.g. host 26.8.0.3).
 LM_RUNTIME_REQUIRE_MANIFEST=1 QT_QUICK_CONTROLS_STYLE=Basic \
   ctest --test-dir out/migration-verification --output-on-failure -j4
 LM_BUILD_DIR=out/migration-verification scripts/run-design-lab.sh --test

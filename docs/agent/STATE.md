@@ -11,20 +11,20 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 
 Human 当前方向（2026-12-05）：项目正式从 Phase 1 Classic replication 转入 **Phase 2 LibreOffice Engine Modernization**。Phase 1 Writer 25.8.3.2 Classic 现为 FEATURE-FROZEN / regression-maintained 的历史 conformance/reference baseline；既有 PASS / PARTIAL / PARKED / negative evidence 全部保留，不改写为 Phase 2 证据。Phase 2 的长期方向是把反复出现在 Qt/DocumentSession/worker 的 LibreOffice workaround 下沉为更明确的 Engine contract，并保持 Writer 文档语义、layout 与格式兼容资产。
 
-Human 当前执行边界（2026-12-05；M0-T 已于 2026-12-06 封版并 STOP）：第一轮 Phase 2 自治只允许 **M0-T Test Architecture Refactor**。先冻结当前测试 inventory，再按 Domain × Evidence Layer × Execution Environment 拆分巨型 suite，优先把正常 workflow 与 crash/timeout/quarantine/recovery 分开；不得在本轮升级 LibreOffice、修改产品语义、实现 Engine API v2、顺手修 Feature、削弱断言、删除负证据或仅为过测而放宽 timeout。M0-T 现已完成全部结构拆分、等价验证、独立 Reviewer/Challenger 签字与治理封版，并按 Human 边界在进入 **M1（stock LibreOffice 26.8.3 migration）** 前 **STOP**。
+Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封版的 **M0-T Test Architecture Refactor** 检查点（此前“完成 M0-T 并在进入 M1 前停止”的旧边界已满足并解除），正式授权 Phase 2 持续自治 Engine Modernization：每个有界 Architecture Batch 封版后按永久生命周期 `READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION` 滚动治理并继续高杠杆有界批次，直至触发真实 Human 门禁或硬停止边界；本文件（`docs/agent/STATE.md`）是唯一权威可变指针，`docs/agent/ROADMAP.md` 维护有序里程碑与依赖，长期治理文档（`AGENTS.md` / `AUTONOMY.md` / `README.md`）仅保留耐久规则。现已正式激活 **M1 — Stock LibreOffice 26.8.3 Migration**（`UPSTREAM_TOUCH_SURFACE = 0 private semantic patches`；既有 LibreOffice 25.8.3.2 证据完整保留为历史 conformance/differential baseline，严禁改标为 M1 证据）。
 
 后续 Engine 调查可继续参考 current/upstream LibreOffice 与 matching Collabora Office/Online，但 Collabora 仍仅作工程证据，不作为产品语义权威或自动 runtime/engine 替代。
 
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `33aa49c829eb1644f568b642bee9ce8d971a8f4a`
-REMAINDER_AUDIT_SOURCE: `33aa49c829eb1644f568b642bee9ce8d971a8f4a`
-ACTIVE_MILESTONE: `Phase 2 / M0-T Test Architecture Refactor (DONE / SEALED — STOPPED PRIOR TO M1)`
-CURRENT_PRODUCT_BATCH: `M0-T Test Architecture Refactor 已封版（538c6ec..33aa49c，零产品语义/runtime/ABI 变动）；按 Human 边界停止于 M1 之前`
-NEXT_READY: `M1 — Stock LibreOffice 26.8.3 migration（NEXT CANDIDATE — PENDING HUMAN GO / NEXT AUTONOMOUS SESSION；本轮自治已完成 M0-T 并 STOP）`
-VALIDATION_STATUS: `PHASE2_M0T_SEALED / VERIFIED_WITH_KNOWN_QUALIFICATION（source 33aa49c829eb1644f568b642bee9ce8d971a8f4a，.local/m0t-equivalence/verification.json SHA256 6a9fb8074a5a404658d0a1c7e65e864fb58e3aed2fd964710340564aa9dbc021；历史 Phase 1 产品语义冻结基线 464d640a4007e86604b440c15937f2b5f89df818 完整保留且 464d640a..33aa49c 仅在 DocumentSession.h/LibreOfficeEngine.h 增 8 行窄 friend struct 声明，零行为/ABI 变动；固定运行时保持 TDF 25.8.3.2 8ca8d55c，manifest SHA256 d2442f3e...，RUNTIME_CHANGE=NONE）。7 项等价指标全过：(1) TEST_INVENTORY_EQUIVALENCE PASS（verify-test-inventory.py --report-sizes --strict-normal-fault：pre-split=607/607、96/96 _data、MOVED=441/SPLIT_WITH_TRACE=37/UNMOVED_BASELINE=129/INTENTIONALLY_REMOVED=0、live_slots=644、orphans=0、executables 17->44、CTests 43->124、补注册 table-sort 156.25s PASS）；(2) SEMANTIC_EQUIVALENCE PASS（0 断言削弱、0 Python oracle 删减、0 既有 QTRY 超时放宽、0 fault 泄漏进 CONTRACT）；(3) KNOWN_FAILURE_EQUIVALENCE PASS（全部历史边界原样保留，并因拆分 image-wrap 暴露既有未改断言失败 ImageTests::imageAlignWorkflow(left) @ ImageTests.cpp:1680，原样保留）；(4) RUNTIME_CHANGE NONE；(5) TEST_RUNTIME_DELTA（最大 CTest watchdog 2400s->390s 降 6.15x、launcher 2370s->360s、design-lab 1230s-><=330s、table-split >120s->74.34s PASS、table-select 120.90s->92.87s PASS）；(6) FAILURE_SCOPE_DELTA（最大单测文件 28,592 LOC->3,386 LOC 降 8.44x、0 文件 >4000 LOC、最大槽数 173->40、normal/fault 严格分离、4 轴标签 CAN_PARALLEL=84/MUST_SERIAL=40/23 域/0 misc）；(7) PARALLELISM_CHANGE（ctest -j2 21/21 CAN_PARALLEL PASS，687.12 sec*proc -> 389.87s 实墙钟 1.76x 加速，0 flake/碰撞；PURE 0.02-0.72s）。exact-HEAD 33aa49c 实测：全量 44 测试可执行文件 + libreoffice-modern + lm-lok-worker 构建 0 错 0 警告；publish-evidence.py --dry-run 由历史 BLOCKED 转为 PASS（.local/ui-evidence/33aa49c829eb-wy37_esu，DPR1 28/28 259 PNG 107.7s qmlWarnings=[] 含 1 条既有 DelegateModel::cancel；DPR2 28/28 259 PNG 148.6s qmlWarnings=[] 0 DelegateModel::cancel；16/16 selected manifest）；串行 GUI_PRIVATE smoke/runtime 7/7 PASS（146.97s）；全套静态与治理单测 15/15 PASS（含 test-validation-plan 16/16 + retrospective-json、test-handoff 91/91、test-isolated-gui-launcher 29/29、test-evidence-publisher 10/10、check-mermaid.mjs ROADMAP.md PASS）；独立 Reviewer APPROVE（0 P0/0 P1）与 Adversarial Challenger CONFIRM_CORRECT 签字。诚实保留 DevBox 环境与历史边界：Ubuntu 24.04 kwin_wayland 5.27.11 致 architecture-runtime / architecture-runtime-fault / classic-wayland-feature-ui 报 INFRA_FAILURE；缺 poppler-utils 致 writer-export-pdf-contract BLOCKED；classic-save-as-picker-ui 保留 PARKED/HUMAN；spelling-native / spelling-ui-native UNREGISTERED；architecture-native-fcitx-isolated HUMAN-GATED（LM_NATIVE_FCITX_CASE=0）；writer-export-import-fault 3 项原样 SIGSTOP-reopen 21.0-21.25s vs 既有 20000ms QTRY（2-vCPU 未放宽）；table-structure/table-delete 保持既有 120s 2-vCPU watchdog；ImageTests::imageAlignWorkflow(left) 既有失败原样保留；未声称 124 项单体整批全绿、26.8.3 迁移、Core/Engine v2/Rust 或 Human 视觉验收；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED。历史 Phase 1 冻结基线（464d640a，.local/classic-table-toolbar-preflight/exact/verification.json SHA256 9b841892...；31f14ac3 M0b + 5d87b051 M1 + 730f3fd0 M2 + 464d640a M3：31/36 串行 CTest、11/11 非 KWin6 Core Smoke、DPR1 38/38 315 PNG、DPR2 21/21 + 7/7；远端 CI caac533 run 46789008519 & 2df5dd3 run 47506827600 均 SUCCESS）完整保留，未改写为 Phase 2 证据。M0-T 封版提交 349b4ec 远端 Static quality CI 47644949210（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47644949210，job tracked-evidence 146067621527，https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47644949210/job/146067621527）已达 SUCCESS（含 verify-test-inventory.py --strict-normal-fault 与 Actual Mermaid syntax）。`
-CI_SOURCE: `349b4ec4886a6548091de20dbdf749f154386a09`
+CURRENT_CHECKPOINT_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
+REMAINDER_AUDIT_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
+ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
+CURRENT_PRODUCT_BATCH: `M1 — Stock LibreOffice 26.8.3.1 Migration（ACTIVE / CONTRACT — Batch 0 治理交接与永久 GOVERNANCE_ROLLOVER 规则已落盘；历史 M0-T 538c6ec..33aa49c 完整封版保留；官方 stock 26.8.3 精确上游身份已解析为 libreoffice-26.8.3.1 / commit 861effc5289d539f15c4c18d1ba8579ffd78728b，UPSTREAM_TOUCH_SURFACE = 0 private semantic patches）`
+NEXT_READY: `M1-1 — 下载并校验官方 TDF stock 26.8.3.1 Linux x86_64 .deb（SHA256 e7cd3538...）、暂存只读 manifest 运行时、实测 loop-probe.cpp（unipoll:compact_fonts）、落盘 engine/lok26 与有界 engine/LokAdapter.h 迁移（含 15 项 JSDialog 工作流 fail-closed 围栏与 RuntimeManifest 26.8.3.1 身份锁），在 out/m1-26.8.3 完成构建与冒烟（M1 封版后候选：M2 Engine RFC 0.1）`
+VALIDATION_STATUS: `PHASE2_M1_ACTIVE_DOCS_ROLLOVER / M0T_SEALED_BASELINE_VERIFIED_WITH_KNOWN_QUALIFICATION（Batch 0 为纯文档治理交接，application build/GUI/CTest: NOT RUN；M1 stock 26.8.3.1 运行时与差异验证尚未执行 [NOT RUN]，严禁将历史 M0-T / 25.8.3.2 证据改标为 M1 证据）。已封版 M0-T 基线完整保留：PHASE2_M0T_SEALED / VERIFIED_WITH_KNOWN_QUALIFICATION，source 33aa49c829eb1644f568b642bee9ce8d971a8f4a，.local/m0t-equivalence/verification.json SHA256 6a9fb8074a5a404658d0a1c7e65e864fb58e3aed2fd964710340564aa9dbc021；历史 Phase 1 产品语义冻结基线 464d640a4007e86604b440c15937f2b5f89df818 完整保留且 464d640a..33aa49c 仅在 DocumentSession.h/LibreOfficeEngine.h 增 8 行窄 friend struct 声明，零行为/ABI 变动；固定运行时保持 TDF 25.8.3.2 8ca8d55c，manifest SHA256 d2442f3e...，RUNTIME_CHANGE=NONE。7 项等价指标全过：(1) TEST_INVENTORY_EQUIVALENCE PASS（verify-test-inventory.py --report-sizes --strict-normal-fault：pre-split=607/607、96/96 _data、MOVED=441/SPLIT_WITH_TRACE=37/UNMOVED_BASELINE=129/INTENTIONALLY_REMOVED=0、live_slots=644、orphans=0、executables 17->44、CTests 43->124、补注册 table-sort 156.25s PASS）；(2) SEMANTIC_EQUIVALENCE PASS（0 断言削弱、0 Python oracle 删减、0 既有 QTRY 超时放宽、0 fault 泄漏进 CONTRACT）；(3) KNOWN_FAILURE_EQUIVALENCE PASS（全部历史边界原样保留，并因拆分 image-wrap 暴露既有未改断言失败 ImageTests::imageAlignWorkflow(left) @ ImageTests.cpp:1680，原样保留）；(4) RUNTIME_CHANGE NONE；(5) TEST_RUNTIME_DELTA（最大 CTest watchdog 2400s->390s 降 6.15x、launcher 2370s->360s、design-lab 1230s-><=330s、table-split >120s->74.34s PASS、table-select 120.90s->92.87s PASS）；(6) FAILURE_SCOPE_DELTA（最大单测文件 28,592 LOC->3,386 LOC 降 8.44x、0 文件 >4000 LOC、最大槽数 173->40、normal/fault 严格分离、4 轴标签 CAN_PARALLEL=84/MUST_SERIAL=40/23 域/0 misc）；(7) PARALLELISM_CHANGE（ctest -j2 21/21 CAN_PARALLEL PASS，687.12 sec*proc -> 389.87s 实墙钟 1.76x 加速，0 flake/碰撞；PURE 0.02-0.72s）。exact-HEAD 33aa49c 实测：全量 44 测试可执行文件 + libreoffice-modern + lm-lok-worker 构建 0 错 0 警告；publish-evidence.py --dry-run 由历史 BLOCKED 转为 PASS（.local/ui-evidence/33aa49c829eb-wy37_esu，DPR1 28/28 259 PNG 107.7s qmlWarnings=[] 含 1 条既有 DelegateModel::cancel；DPR2 28/28 259 PNG 148.6s qmlWarnings=[] 0 DelegateModel::cancel；16/16 selected manifest）；串行 GUI_PRIVATE smoke/runtime 7/7 PASS（146.97s）；全套静态与治理单测 15/15 PASS（含 test-validation-plan 16/16 + retrospective-json、test-handoff 91/91、test-isolated-gui-launcher 29/29、test-evidence-publisher 10/10、check-mermaid.mjs ROADMAP.md PASS）；独立 Reviewer APPROVE（0 P0/0 P1）与 Adversarial Challenger CONFIRM_CORRECT 签字。诚实保留 DevBox 环境与历史边界：Ubuntu 24.04 kwin_wayland 5.27.11 致 architecture-runtime / architecture-runtime-fault / classic-wayland-feature-ui 报 INFRA_FAILURE；缺 poppler-utils 致 writer-export-pdf-contract BLOCKED；classic-save-as-picker-ui 保留 PARKED/HUMAN；spelling-native / spelling-ui-native UNREGISTERED；architecture-native-fcitx-isolated HUMAN-GATED（LM_NATIVE_FCITX_CASE=0）；writer-export-import-fault 3 项原样 SIGSTOP-reopen 21.0-21.25s vs 既有 20000ms QTRY（2-vCPU 未放宽）；table-structure/table-delete 保持既有 120s 2-vCPU watchdog；ImageTests::imageAlignWorkflow(left) 既有失败原样保留；未声称 124 项单体整批全绿、26.8.3 迁移、Core/Engine v2/Rust 或 Human 视觉验收；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED。历史 Phase 1 冻结基线（464d640a，.local/classic-table-toolbar-preflight/exact/verification.json SHA256 9b841892...；31f14ac3 M0b + 5d87b051 M1 + 730f3fd0 M2 + 464d640a M3：31/36 串行 CTest、11/11 非 KWin6 Core Smoke、DPR1 38/38 315 PNG、DPR2 21/21 + 7/7；远端 CI caac533 run 46789008519 & 2df5dd3 run 47506827600 均 SUCCESS）完整保留，未改写为 Phase 2 证据。M0-T 封版提交 349b4ec 远端 Static quality CI 47644949210（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47644949210，job tracked-evidence 146067621527）与 exact-HEAD cb42a3a 远端 Static quality CI 47645068792（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47645068792，job tracked-evidence 146068000035）均已达 SUCCESS（含 verify-test-inventory.py --strict-normal-fault 与 Actual Mermaid syntax）。`
+CI_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
@@ -33,6 +33,111 @@ CI_STATUS: `SUCCESS`
 
 最新验证记录：`.local/m0t-equivalence/verification.json`。
 前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
+
+### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE / CONTRACT）
+
+```text
+ROOT_CAUSE:
+  LibreOffice Modern remains technically pinned to the Phase 1 LibreOffice 25.8.3.2 runtime (TDF 8ca8d55c), vendored
+  engine/lok25 headers (libreoffice-25.8.3.2 / f48bd21e), and 25.8-specific LOK ABI/manifest/worker assumptions.
+  Phase 2 Engine RFC (M2) and Core vertical-slice work (M3–M6) must not be built on an unnecessarily stale 25.8 base.
+  Step 0 compiler & upstream audits against exact stock libreoffice-26.8.3.1 (annotated tag 80b13170fbe29d19ee0a7b8f56cc4cb7fe8bfcb2,
+  commit 861effc5289d539f15c4c18d1ba8579ffd78728b; no 26.8.3.2 exists; 26.8.3.1-macfix1 082986e0cae7 is macOS-only)
+  confirmed hard ABI and architectural breaks: LibreOfficeKitClass 208->216 B and LibreOfficeKitDocumentClass 640->632 B
+  (1cac4f1a69f0 removed sendDialogEvent at offsets 112/456, shifting setAccessibilityState 560->552,
+  getA11yFocusedParagraph 568->560, and getA11yCaretPosition 576->568 by -8 B; 80c1a38018c3 removed
+  setAllowChangeComments at offset 592; 3404d9946405 renamed _LibreOfficeKit{,Document} to
+  LibreOfficeKit{,Document}Struct); upstream 8a91868e21ea (-6,437 LOC) deleted vcl/jsdialog/ and
+  LOK_CALLBACK_JSDIALOG = 46 (plus b0e4238a4658 removed LOK_CALLBACK_COLOR_PALETTES = 65); and historical distro
+  26.8.0.3 exhibited a unipoll runLoop early-return (polls=0) requiring direct live loop-probe verification on stock
+  26.8.3.1.
+
+HYPOTHESIS:
+  LibreOffice Modern can migrate to exact stock LibreOffice 26.8.3.1 (commit 861effc5289d539f15c4c18d1ba8579ffd78728b;
+  official TDF Linux x86_64 .deb SHA-256 e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf, SDK SHA-256
+  2290a2f541ab6e79827e8471ece5069198dcc8277944856fea8c96455820bd92, source tarball SHA-256
+  83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28) with zero private LibreOffice Core semantic patches
+  by replacing implicit 25.8 header/struct assumptions with vendored engine/lok26 headers, a narrow bounded
+  engine/LokAdapter.h (with compile-time static_assert ABI layout proofs and fail-closed JSDialog capability guards),
+  and strict RuntimeManifest 26.8.3.1 version/buildid verification, then validating behavior differentially on the
+  sealed M0-T test architecture against the preserved 25.8.3.2 conformance oracle.
+
+CURRENT_WORKAROUNDS:
+  Hardcoded engine/lok25 header pin (CMakeLists.txt:9, engine/lok25/headers.json), 25.8.3.2 BuildId/version allowlist
+  (engine/RuntimeManifest.{h,cpp}, scripts/runtime/runtime-tool.py, tests/FoundationTests.cpp) and 25.8.3.2 dictionary OXT pin / manifest
+  delegation (engine/RuntimeConfig.cpp, engine/writer/spelling/DictionaryProfileProvisioner.cpp), and 7 raw struct _LibreOfficeKit{,Document}
+  references in engine/LibreOfficeWorker.{h,cpp}; reliance on size-only LIBREOFFICEKIT_DOCUMENT_HAS (offsetof < nSize) which evaluates true
+  (560 < 632) across shifted unstable slots and silently mis-dispatches to SIGSEGV; 15 JSDialog-backed Writer workflows in
+  engine/LibreOfficeWorker.cpp (including 8 currently unguarded entry points: renameOnlySection, removeOnlySection, insertTableOfContents,
+  editTableOfContents, sortSelection, updateParagraphIndents, updatePageColumns, updateCharacterFormat) that assume LOK_CALLBACK_JSDIALOG +
+  sendDialogEvent exist; hardcoded 25.8 strings in LibreOfficeWorker.cpp:1204, qml/Main.qml:291, and UI/runtime tests.
+
+TARGET_PRIMITIVE:
+  Reproducible stock LibreOffice 26.8.3.1 Engine Base (exact upstream tag/commit, verified read-only staged TDF runtime
+  & manifest in .local/staged-runtime-26.8.3.1/libreoffice, live loop-probe.cpp unipoll:compact_fonts verification,
+  verbatim engine/lok26 headers + headers.json, narrow bounded engine/LokAdapter.h with static_assert ABI proofs
+  [216 B / 632 B, A11y offsets 552/560/568] and fail-closed !lokSupportsJsDialog() guards on all 15 JSDialog entry
+  points, updated RuntimeManifest/CMake/tooling, tracking refs libreoffice-26-8 [0a20075c...] & master [318aa2bc...])
+  plus a classified 25.8.3.2-vs-26.8.3.1 differential conformance & PARKED re-probe delta report.
+
+EXPECTED_USER_VALUE:
+  Current upstream Writer fixes and maintenance on a supported exact stock 26.8.3.1 Engine Base; explicit fail-closed
+  ABI/runtime safety (eliminating silent vtable mis-dispatch SIGSEGVs and headless VCL dialog hangs); clean auditable
+  separation between upstream stock 26.8.3.1 behavior (including honest attribution of upstream JSDialog removal) and
+  future Phase 2 Modern Engine primitives.
+
+EXPECTED_WORKAROUND_DELETION:
+  Retire hardcoded 25.8-only active product runtime/header coupling in Modern's build/manifest/LOK adapter (preserving
+  25.8.3.2 in .local/staged-runtime2 & engine/lok25 strictly as historical differential conformance oracle rather than
+  forced permanent dual-runtime complexity); eliminate unsafe size-only vtable-slot assumptions and raw _LibreOfficeKit*
+  struct-tag leaks; close 8 unguarded JSDialog dispatch paths fail-closed; classify any 25.8-specific workarounds or
+  PARKED probes resolved or changed by stock 26.8.3.1.
+
+NON_GOALS:
+  Zero private LibreOffice Core semantic patches (no re-adding JSDialog or patching sw/vcl/sfx2); no Engine API v2
+  implementation; no StateSnapshot/ObjectId/Transaction redesign; no Rust Engine Host; no VCL or Rendering v2 redesign;
+  no new Writer features or Classic command sweep; no opportunistic fixes for unrelated PARKED items; no altering
+  upstream semantics merely to preserve 25.8 implementation accidents; no assertion weakening, dropped inventory slots,
+  timeout broadening solely for PASS, or negative-evidence erasure.
+
+UPSTREAM_TOUCH_SURFACE:
+  0 private LibreOffice Core semantic patches (stock upstream libreoffice-26.8.3.1 / 861effc5289d539f15c4c18d1ba8579ffd78728b
+  unchanged). All changes are confined to Modern's vendored engine/lok26 headers, bounded engine/LokAdapter.h,
+  engine/RuntimeManifest & worker adapter/guards, CMake/packaging/privacy/runtime tooling, version-pin tests, and
+  conformance documentation.
+
+EXPECTED_REBASE_RISK:
+  Low-to-moderate within Modern's bounded engine/runtime/test layer (CMakeLists.txt, engine/lok26/, engine/LokAdapter.h,
+  engine/RuntimeManifest.*, engine/LibreOfficeWorker.{h,cpp}, scripts/runtime/, scripts/agent/check-source-privacy.py,
+  tests/, docs/); zero upstream LibreOffice Core rebase risk.
+
+SUCCESS_CRITERIA:
+  (1) Exact stock 26.8.3.1 release/tag/commit, TDF .deb/SDK/source SHA-256 provenance, unpacked versionrc buildid
+  (861effc5289d539f15c4c18d1ba8579ffd78728b), ldd/ELF audit, libmergedlo.so hash, LOK header hashes, and read-only
+  manifest.json recorded (no floating branch or unverified system package); (2) live scripts/runtime/loop-probe.cpp
+  (SAL_LOK_OPTIONS=unipoll:compact_fonts) empirically verified on stock 26.8.3.1; (3) Modern builds cleanly in
+  out/m1-26.8.3 against engine/lok26 + bounded engine/LokAdapter.h with static_assert ABI proofs, strict cross-version
+  RuntimeManifest rejection, and fail-closed !lokSupportsJsDialog() pre-dispatch guards across all 15 JSDialog-backed
+  Writer workflows (closing all 8 unguarded entry points so stock 26.8.3.1 never opens headless VCL dialogs or hangs);
+  (4) 0 private LibreOffice Core semantic patches; (5) sealed M0-T split CTest waves & machine-runnable PARKED re-probes
+  (including Format > Text 4 switches UnderlineSingle/UnderlineDouble/SmallCaps/Overline, table/crash probes, SpacePara115,
+  image-anchor, image-align(left), TrackChanges) executed on stock 26.8.3.1 with every difference classified honestly
+  under {UNCHANGED, UPSTREAM_IMPROVED, UPSTREAM_CHANGED, UPSTREAM_REGRESSION, PREVIOUS_PARKED_NOW_FIXED, NEW_BLOCKER,
+  ENVIRONMENT_BOUND} (the 15 JSDialog workflows attributed honestly as UPSTREAM_CHANGED / NEW_BLOCKER feeding M2/M6)
+  and immutable evidence preserved in .local/m1-26.8.3-differential/; (6) 25.8.3.2 historical conformance baseline
+  (.local/staged-runtime2, engine/lok25, .local/m0t-equivalence) preserved untouched and never relabeled as M1 evidence;
+  (7) STATE/ROADMAP/runtime-contract/conformance report updated with exact 26.8.3.1 Product Base, tracking refs
+  (libreoffice-26-8 & master), and all 7 mandatory post-implementation metrics (ADDED_CORE_LOC, ADDED_MODERN_LOC,
+  REMOVED_MODERN_WORKAROUND_LOC, REMOVED_DUPLICATE_TEST_LOC, PRIVATE_ENGINE_PATCHES_ADDED,
+  PRIVATE_ENGINE_PATCHES_REMOVED, UPSTREAMABLE_PATCHES); (8) required exact-head hosted Static quality CI PASS.
+
+ROLLBACK_CONDITION:
+  Any unattributed ABI/vtable/callback corruption or silent mis-dispatch, headless VCL dialog hang on stock 26.8.3.1,
+  loop-probe unipoll failure without root-cause attribution, silent semantic regression disguised by weakened test
+  assertions or dropped M0-T inventory slots, unintentional private Core semantic patch, broken GUI/Fcitx isolation
+  invariant, fabricated source SHA, or failing Static quality CI halts M1 sealing and reverts or isolates the offending
+  adapter change.
+```
 
 ### Phase 2 Architecture Batch — M0-T Test Architecture Refactor（DONE / SEALED，commits `538c6ec..33aa49c`）
 
@@ -659,7 +764,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `349b4ec4886a6548091de20dbdf749f154386a09` |
+| origin/main | `cb42a3a16a7b76634d8e2bc29ea09884402276ff` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
