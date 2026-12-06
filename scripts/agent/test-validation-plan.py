@@ -179,12 +179,29 @@ class PlannerTests(unittest.TestCase):
             writer_text,
             writer_text.replace('DOMAIN WRITER_FORMATTING', 'DOMAIN CORE_ARCHITECTURE', 1)))
 
-        design = helper_timeout_match('design-lab', 'CTEST_TIMEOUT')
-        self.assertIsNotNone(design)
-        increased_design = (text[:design.start(2)] +
-                            str(int(design[2]) + 10) + text[design.end(2):])
-        shortened_design = (text[:design.start(2)] +
-                            str(int(design[2]) - 1) + text[design.end(2):])
+        ui_text = (ROOT/'tests/cmake/UiSuites.cmake').read_text()
+        ui_match = re.search(
+            r'(lm_register_ctest\([^()]*NAME\s+classic-shell-chrome-ui\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+            ui_text,
+        )
+        self.assertIsNotNone(ui_match)
+        ui_val = int(ui_match[2])
+        self.assertTrue(planner.formatting_timeout_only(
+            ui_text,
+            ui_text[:ui_match.start(2)] + str(ui_val + 10) + ui_text[ui_match.end(2):]))
+        self.assertFalse(planner.formatting_timeout_only(
+            ui_text,
+            ui_text[:ui_match.start(2)] + str(ui_val - 1) + ui_text[ui_match.end(2):]))
+        self.assertFalse(planner.formatting_timeout_only(
+            ui_text,
+            ui_text.replace('DOMAIN CLASSIC_CHROME', 'DOMAIN CORE_ARCHITECTURE', 1)))
+
+        design_safety = helper_timeout_match('design-safety', 'CTEST_TIMEOUT')
+        self.assertIsNotNone(design_safety)
+        increased_design = (text[:design_safety.start(2)] +
+                            str(int(design_safety[2]) + 10) + text[design_safety.end(2):])
+        shortened_design = (text[:design_safety.start(2)] +
+                            str(int(design_safety[2]) - 1) + text[design_safety.end(2):])
         self.assertTrue(planner.formatting_timeout_only(text, increased_design))
         self.assertFalse(planner.formatting_timeout_only(text, shortened_design))
 
@@ -201,7 +218,7 @@ class PlannerTests(unittest.TestCase):
                 self.assertNotEqual(changed, text)
                 self.assertFalse(planner.formatting_timeout_only(text, changed))
                 m_ch = re.search(
-                    r'(lm_register_ctest\([^()]*NAME\s+design-lab\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
+                    r'(lm_register_ctest\([^()]*NAME\s+design-safety\b[^()]*\bCTEST_TIMEOUT\s+)(\d+)',
                     changed,
                 )
                 self.assertIsNotNone(m_ch)
@@ -236,7 +253,7 @@ class PlannerTests(unittest.TestCase):
     def test_actual_inventory_includes_foreach_and_function_slots(self):
         targets, registered = planner.inventory((ROOT/'CMakeLists.txt').read_text(), lambda p:(ROOT/p).read_text())
         self.assertEqual(set(registered), {
-            'design-lab', 'design-lab-fullscreen', 'validation-fixtures',
+            'validation-fixtures',
             'test-inventory-equivalence', 'ui-evidence-publisher',
             'source-privacy', 'runtime-manifest-safety', 'spelling-safety',
             'spelling-native', 'spelling-ui-native', 'gui-isolation-safety',
@@ -270,24 +287,41 @@ class PlannerTests(unittest.TestCase):
             'writer-proofreading-contract', 'writer-proofreading-fault',
             'writer-table-guards-contract', 'writer-table-guards-fault',
             'writer-image-guards-contract', 'writer-image-guards-fault',
+            'classic-shell-chrome-ui',
+            'classic-view-sidebar-ui', 'classic-view-status-ui',
+            'classic-fullscreen-ui',
+            'classic-lifecycle-files-ui', 'classic-start-center-clipboard-ui',
+            'classic-export-metadata-ui', 'classic-export-pdf-options-ui',
+            'classic-export-pdf-fault-ui', 'classic-save-as-picker-ui',
+            'classic-styles-font-ui', 'classic-character-effects-ui',
+            'classic-character-dialog-ui',
+            'classic-paragraph-lists-ui', 'classic-paragraph-dialog-direction-ui',
+            'classic-table-structure-ui', 'classic-table-format-convert-ui',
+            'classic-search-find-nav-ui', 'classic-search-replace-ui',
+            'classic-search-nav-fault-ui',
+            'classic-insert-fields-ui', 'classic-insert-breaks-ui',
+            'classic-links-bookmarks-sections-ui', 'classic-toc-ui',
+            'classic-links-toc-fault-ui',
+            'classic-review-ui', 'classic-image-ui', 'classic-proofreading-ui',
             'design-safety', 'foundation-input',
             'foundation-accessibility', 'recent-documents',
             'writer-domain-state', 'writer-link-domain', 'compiled-app-smoke',
             'compiled-default-writer-smoke', 'compiled-design-lab-smoke',
         })
-        self.assertEqual(len(targets), 29)
+        self.assertEqual(len(targets), 41)
         self.assertIn('validation-tests', targets)
         self.assertIn('gui-isolation-tests', targets)
         self.assertIn('writer-domain-state-tests', targets)
         self.assertIn('writer-link-domain-tests', targets)
-        self.assertIn('design-lab-tests', targets)
+        self.assertIn('classic-shell-chrome-ui-tests', targets)
         self.assertEqual(registered['source-privacy'], '${Python3_EXECUTABLE}')
         self.assertEqual(registered['test-inventory-equivalence'], '${Python3_EXECUTABLE}')
-        self.assertEqual(registered['design-lab-fullscreen'],
-                         'design-lab-tests')
+        self.assertEqual(registered['classic-fullscreen-ui'],
+                         'classic-view-sidebar-ui-tests')
         self.assertEqual(registered['spelling-safety'], 'spelling-tests')
         self.assertEqual(registered['spelling-native'], 'spelling-tests')
-        self.assertEqual(registered['spelling-ui-native'], 'design-lab-tests')
+        self.assertEqual(registered['spelling-ui-native'],
+                         'classic-proofreading-ui-tests')
         self.assertIn('spellingSafety', targets['spelling-tests']['functions'])
         self.assertIn('spellOnlineWorkflow', targets['spelling-tests']['functions'])
         self.assertEqual(registered['gui-isolation-safety'], 'gui-isolation-tests')

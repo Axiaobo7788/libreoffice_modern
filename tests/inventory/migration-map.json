@@ -130,15 +130,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "fixtureBoundaryAndStates",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "fixtureBoundaryAndStates",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -149,15 +149,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCollapsedSidebarRail",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicCollapsedSidebarRail",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -168,15 +168,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPropertiesSidebarWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicPropertiesSidebarWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -187,15 +187,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPropertiesDialogLaunchers",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicPropertiesDialogLaunchers",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -206,15 +206,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStylesMenuEntry",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicStylesMenuEntry",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -225,15 +225,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicQuickStylesMenuWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicQuickStylesMenuWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -244,15 +244,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTextContextQuickStylesWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicTextContextQuickStylesWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -263,15 +263,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSidebarMenuToggle",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicSidebarMenuToggle",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -282,15 +282,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSidebarSettingsMenuWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicSidebarSettingsMenuWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -301,15 +301,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNavigatorPageAndBookmarkWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicNavigatorPageAndBookmarkWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -320,15 +320,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNavigatorCommentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicNavigatorCommentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -339,15 +339,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "runtimeQtTranslationWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "runtimeQtTranslationWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -358,15 +358,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicViewportZoomWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicViewportZoomWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -377,15 +377,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicViewVisibilityWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicViewVisibilityWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -396,15 +396,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicToolbarVisibilityWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicToolbarVisibilityWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -415,15 +415,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStatusBarSegmentLayout",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicStatusBarSegmentLayout",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -434,15 +434,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStatusBarUsesNativeDocumentState",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicStatusBarUsesNativeDocumentState",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -453,15 +453,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSelectionModeWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicSelectionModeWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -472,15 +472,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLanguageStatusWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicLanguageStatusWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -491,15 +491,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "themesSizesAndContrast",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "themesSizesAndContrast",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -510,15 +510,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "popupKeyboardAndFocus",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "popupKeyboardAndFocus",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -529,15 +529,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicHelpSearchCommandsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicHelpSearchCommandsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -548,15 +548,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicHelpIndexWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicHelpIndexWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -567,15 +567,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicAboutDialogWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicAboutDialogWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -586,15 +586,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCompactToolbarGeometry",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicCompactToolbarGeometry",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -605,15 +605,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReferenceStructureAndSizes",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicReferenceStructureAndSizes",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -624,15 +624,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicOfficialTextContextMenu",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicOfficialTextContextMenu",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -643,15 +643,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicDesktopMenubarRootChrome",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicDesktopMenubarRootChrome",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -662,15 +662,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStandardIconStates",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicStandardIconStates",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -681,15 +681,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFullScreenShellWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicFullScreenShellWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -700,15 +700,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicToolbarSplitControllers",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicToolbarSplitControllers",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -719,15 +719,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFileStartupFocusWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicFileStartupFocusWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -738,15 +738,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSaveFromChromeFocus",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicSaveFromChromeFocus",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -757,15 +757,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNewWriterWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicNewWriterWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -776,15 +776,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCloseWriterWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicCloseWriterWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -795,15 +795,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNarrowStartCenterWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicNarrowStartCenterWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -814,15 +814,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStartCenterDropWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicStartCenterDropWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -833,15 +833,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicInterfaceLanguageOptionsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicInterfaceLanguageOptionsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -852,15 +852,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStartModuleMenuWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicStartModuleMenuWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -871,15 +871,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReadOnlyWindowTitleWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicReadOnlyWindowTitleWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -890,15 +890,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStartCenterRemoveRecentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicStartCenterRemoveRecentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -909,15 +909,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStartCenterRecentActionsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicStartCenterRecentActionsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -928,15 +928,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPasteUnformattedWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicPasteUnformattedWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -947,15 +947,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPasteSpecialWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicPasteSpecialWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -966,15 +966,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicToolbarSeparators",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicToolbarSeparators",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -985,15 +985,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicToolbarOverflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicToolbarOverflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1004,15 +1004,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicToolbarSeparatorEdges",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicToolbarSeparatorEdges",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1023,15 +1023,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableDimensionCommit",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableDimensionCommit",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1042,15 +1042,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableQuickGridWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableQuickGridWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1061,15 +1061,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableInsertionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableInsertionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1080,15 +1080,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableCaptionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableCaptionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1099,15 +1099,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicImageCaptionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicImageCaptionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1118,15 +1118,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableStructureWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableStructureWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1137,15 +1137,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSplitTableCellWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicSplitTableCellWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1156,15 +1156,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSplitTableWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicSplitTableWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1175,15 +1175,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableGeometryWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableGeometryWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1194,15 +1194,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableBordersWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableBordersWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1213,15 +1213,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableSelectionWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableSelectionWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1232,15 +1232,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPartialTableSelectionWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicPartialTableSelectionWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1251,15 +1251,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableDeleteWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableDeleteWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1270,15 +1270,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPhysicalPageNavigation",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicPhysicalPageNavigation",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1289,15 +1289,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1308,15 +1308,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindDiacritics",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindDiacritics",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1327,15 +1327,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLiteralReplaceWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicLiteralReplaceWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1346,15 +1346,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLiteralReplaceChangedQueryWhilePending",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicLiteralReplaceChangedQueryWhilePending",
           "has_data": false,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1365,15 +1365,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindReplaceCoexistsWithDocument",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindReplaceCoexistsWithDocument",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1384,15 +1384,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindAllInReadonlySelection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindAllInReadonlySelection",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1403,15 +1403,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReplaceAllInCurrentSelection",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicReplaceAllInCurrentSelection",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1422,15 +1422,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRegularExpressionFindWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicRegularExpressionFindWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1441,15 +1441,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRegularExpressionReplaceWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicRegularExpressionReplaceWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1460,15 +1460,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRegularExpressionScopedWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicRegularExpressionScopedWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1479,15 +1479,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicWholeWordReplaceWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicWholeWordReplaceWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1498,15 +1498,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReplaceDialogFindAllChangedQueryWhilePending",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicReplaceDialogFindAllChangedQueryWhilePending",
           "has_data": true,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1517,15 +1517,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindChangedOptionsWhilePending",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindChangedOptionsWhilePending",
           "has_data": true,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1536,15 +1536,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRepeatedDocumentNavigation",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicRepeatedDocumentNavigation",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1555,15 +1555,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNavigationRevealCancellation",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicNavigationRevealCancellation",
           "has_data": true,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1574,15 +1574,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFindLongDocumentAndFocus",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicSearchNavigationUiTests.cpp",
+          "executable": "classic-search-nav-ui-tests",
+          "test_class": "ClassicSearchNavigationUiTests",
           "slot_name": "classicFindLongDocumentAndFocus",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1593,15 +1593,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNoteWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicNoteWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1612,15 +1612,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPlainTextContentControlWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicPlainTextContentControlWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1631,15 +1631,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicIndexEntryWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicIndexEntryWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1650,15 +1650,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPageNumberFieldWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicPageNumberFieldWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1669,15 +1669,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPageCountFieldWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicPageCountFieldWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1688,15 +1688,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFixedDateFieldWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicFixedDateFieldWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1707,15 +1707,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTitleFieldWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicTitleFieldWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1726,15 +1726,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicBookmarkWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicBookmarkWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1745,15 +1745,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicBookmarkNavigationWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicBookmarkNavigationWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1764,15 +1764,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicBookmarkDeletionWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicBookmarkDeletionWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -1783,15 +1783,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSectionWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicSectionWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1802,15 +1802,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicHyperlinkWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicHyperlinkWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1821,15 +1821,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReferenceWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicReferenceWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1840,15 +1840,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSpecialCharacterWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicSpecialCharacterWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1859,15 +1859,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableOfContentsWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicTableOfContentsWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1878,15 +1878,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableOfContentsUpdateWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicTableOfContentsUpdateWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1897,15 +1897,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFieldUpdateWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicFieldUpdateWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1916,15 +1916,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableOfContentsEditWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicTableOfContentsEditWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1935,15 +1935,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableOfContentsRemovalWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLinksSectionsTocUiTests.cpp",
+          "executable": "classic-links-toc-ui-tests",
+          "test_class": "ClassicLinksSectionsTocUiTests",
           "slot_name": "classicTableOfContentsRemovalWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1954,15 +1954,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFormulaObjectWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicFormulaObjectWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1973,15 +1973,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCommentWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicCommentWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -1992,15 +1992,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFormattingMarksWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicFormattingMarksWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2011,15 +2011,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSpellOnlineWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicProofreadingUiTests.cpp",
+          "executable": "classic-proofreading-ui-tests",
+          "test_class": "ClassicProofreadingUiTests",
           "slot_name": "classicSpellOnlineWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2030,15 +2030,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicOnlineAutoFormatWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicProofreadingUiTests.cpp",
+          "executable": "classic-proofreading-ui-tests",
+          "test_class": "ClassicProofreadingUiTests",
           "slot_name": "classicOnlineAutoFormatWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2049,15 +2049,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSpellingDialogWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicProofreadingUiTests.cpp",
+          "executable": "classic-proofreading-ui-tests",
+          "test_class": "ClassicProofreadingUiTests",
           "slot_name": "classicSpellingDialogWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2068,15 +2068,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicThesaurusWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicProofreadingUiTests.cpp",
+          "executable": "classic-proofreading-ui-tests",
+          "test_class": "ClassicProofreadingUiTests",
           "slot_name": "classicThesaurusWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2087,15 +2087,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFormatPaintbrushEntryWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicFormatPaintbrushEntryWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2106,15 +2106,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTrackChangesToolbarStructure",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicTrackChangesToolbarStructure",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2125,15 +2125,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTrackedChangesVisibilityWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicTrackedChangesVisibilityWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2144,15 +2144,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRedlineWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicRedlineWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2163,15 +2163,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRedlineToNextWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicRedlineToNextWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2182,15 +2182,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRedlineBulkWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicRedlineBulkWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2201,15 +2201,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReinstateTrackedChangeWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicReviewUiTests.cpp",
+          "executable": "classic-review-ui-tests",
+          "test_class": "ClassicReviewUiTests",
           "slot_name": "classicReinstateTrackedChangeWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2220,15 +2220,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLineBreakWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicLineBreakWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2239,15 +2239,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNonBreakingSpaceWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicNonBreakingSpaceWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2258,15 +2258,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNonBreakingHyphenWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicNonBreakingHyphenWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2277,15 +2277,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSoftHyphenWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicSoftHyphenWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2296,15 +2296,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicColumnBreakWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicColumnBreakWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2315,15 +2315,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPageBreakWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicPageBreakWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2334,15 +2334,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicManualBreakDialogWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicInsertFieldsBreaksUiTests.cpp",
+          "executable": "classic-insert-fields-ui-tests",
+          "test_class": "ClassicInsertFieldsBreaksUiTests",
           "slot_name": "classicManualBreakDialogWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2353,15 +2353,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicImageWrapWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicImageWrapWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2372,15 +2372,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicImageAnchorWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicImageAnchorWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2391,15 +2391,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicImageArrangeWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicImageArrangeWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2410,15 +2410,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicImageAlignWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicImageAlignWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2429,15 +2429,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicEmbeddedImageWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicEmbeddedImageWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2448,15 +2448,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicReplaceImageEntry",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicImageUiTests.cpp",
+          "executable": "classic-image-ui-tests",
+          "test_class": "ClassicImageUiTests",
           "slot_name": "classicReplaceImageEntry",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2467,15 +2467,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicDocumentInsertionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicDocumentInsertionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2486,15 +2486,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPdfExportWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicPdfExportWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "fault"
         }
       ],
       "justification": null
@@ -2505,15 +2505,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPdfPageOptionsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicPdfPageOptionsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2524,15 +2524,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicEpubExportWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicEpubExportWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2543,15 +2543,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicGenericExportWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicGenericExportWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2562,15 +2562,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSaveCopyWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicSaveCopyWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2581,15 +2581,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSaveAsPickerWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicSaveAsPickerWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2600,15 +2600,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "ownedWriterEvidence",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "ownedWriterEvidence",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2619,15 +2619,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFontSizeStepMenuWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicFontSizeStepMenuWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2638,15 +2638,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTextCaseWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicTextCaseWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2657,15 +2657,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicMouseFormattingKeepsDocumentFocus",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicMouseFormattingKeepsDocumentFocus",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2676,15 +2676,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicKeyboardAndAccessibility",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicShellChromeUiTests.cpp",
+          "executable": "classic-shell-chrome-ui-tests",
+          "test_class": "ClassicShellChromeUiTests",
           "slot_name": "classicKeyboardAndAccessibility",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2695,15 +2695,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "documentSwitchReclampsViewport",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "documentSwitchReclampsViewport",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2714,15 +2714,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicMixedScriptFontSelectors",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicMixedScriptFontSelectors",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2733,15 +2733,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFontSelectors",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicFontSelectors",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2752,15 +2752,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicFontColorWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicFontColorWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2771,15 +2771,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphStyleSelector",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicParagraphStyleSelector",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2790,15 +2790,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphStyleUpdateWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicParagraphStyleUpdateWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2809,15 +2809,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphStyleCreationWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicParagraphStyleCreationWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2828,15 +2828,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSidebarRevealsCurrentParagraphStyle",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicSidebarRevealsCurrentParagraphStyle",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2847,15 +2847,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphStyleSidebarWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicParagraphStyleSidebarWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2866,15 +2866,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicListWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicListWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2885,15 +2885,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicListActionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicListActionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2904,15 +2904,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicListStructureWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicListStructureWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2923,15 +2923,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLineSpacingWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicLineSpacingWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2942,15 +2942,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSidebarLineSpacingWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicSidebarLineSpacingWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2961,15 +2961,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphSpacingWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicParagraphSpacingWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2980,15 +2980,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicListIndentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicListIndentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -2999,15 +2999,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicEscapementWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicEscapementWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3018,15 +3018,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicStrikeoutWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicStrikeoutWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3037,15 +3037,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicShadowAndOutlineFontWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicShadowAndOutlineFontWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3056,15 +3056,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicClearDirectFormattingWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicClearDirectFormattingWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3075,15 +3075,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphAlignmentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicParagraphAlignmentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3094,15 +3094,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphDirectionWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicParagraphDirectionWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3113,15 +3113,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTextToTableWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTextToTableWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3132,15 +3132,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicTableToTextWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicTableToTextWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3151,15 +3151,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicWordCountWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicWordCountWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3170,15 +3170,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicLiveWordCountFollowsEditingAndReopen",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicLiveWordCountFollowsEditingAndReopen",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3189,15 +3189,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicDocumentPropertiesWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicExportMetadataUiTests.cpp",
+          "executable": "classic-export-metadata-ui-tests",
+          "test_class": "ClassicExportMetadataUiTests",
           "slot_name": "classicDocumentPropertiesWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3208,15 +3208,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicParagraphIndentWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicParagraphIndentWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3227,15 +3227,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicPageColumnsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicParagraphListsUiTests.cpp",
+          "executable": "classic-paragraph-lists-ui-tests",
+          "test_class": "ClassicParagraphListsUiTests",
           "slot_name": "classicPageColumnsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3246,15 +3246,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCharacterFormatDialogWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicCharacterFormatDialogWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3265,15 +3265,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicCharacterCustomSizeWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicCharacterStylesUiTests.cpp",
+          "executable": "classic-character-styles-ui-tests",
+          "test_class": "ClassicCharacterStylesUiTests",
           "slot_name": "classicCharacterCustomSizeWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3284,15 +3284,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSortWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicTableUiTests.cpp",
+          "executable": "classic-table-ui-tests",
+          "test_class": "ClassicTableUiTests",
           "slot_name": "classicSortWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3303,15 +3303,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicRecentDocumentsWorkflow",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicLifecycleStartCenterUiTests.cpp",
+          "executable": "classic-lifecycle-ui-tests",
+          "test_class": "ClassicLifecycleStartCenterUiTests",
           "slot_name": "classicRecentDocumentsWorkflow",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3322,15 +3322,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicSidebarDrawerIsResponsive",
       "pre_has_data": false,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicSidebarDrawerIsResponsive",
           "has_data": false,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null
@@ -3341,15 +3341,15 @@
       "pre_executable": "design-lab-tests",
       "pre_slot_name": "classicNarrowSidebarMenuWorkflow",
       "pre_has_data": true,
-      "disposition": "UNMOVED_BASELINE",
+      "disposition": "MOVED",
       "targets": [
         {
-          "source_file": "tests/DesignLabTests.cpp",
-          "executable": "design-lab-tests",
-          "test_class": "DesignLabTests",
+          "source_file": "tests/ui/ClassicViewSidebarStatusUiTests.cpp",
+          "executable": "classic-view-sidebar-ui-tests",
+          "test_class": "ClassicViewSidebarStatusUiTests",
           "slot_name": "classicNarrowSidebarMenuWorkflow",
           "has_data": true,
-          "role": "baseline"
+          "role": "ui"
         }
       ],
       "justification": null

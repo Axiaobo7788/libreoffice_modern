@@ -115,10 +115,6 @@ lm_add_test_executable(writer-domain-state-tests
 lm_add_test_executable(writer-link-domain-tests
   SOURCES writer/WriterLinkDomainTests.cpp)
 
-lm_add_test_executable(design-lab-tests
-  SOURCES DesignLabTests.cpp
-  NEEDS_WORKER NEEDS_QML NEEDS_TRANSLATIONS NEEDS_ORACLES NEEDS_SOURCE_COMMIT)
-
 lm_add_test_executable(design-safety-tests
   SOURCES DesignSafetyTests.cpp
   NEEDS_WORKER NEEDS_QML NEEDS_TRANSLATIONS NEEDS_ORACLES)
@@ -234,35 +230,6 @@ lm_register_ctest(
   CTEST_TIMEOUT 30)
 
 # --- Classic UI & Design Lab CTests (immutable suite-owned evidence) ---
-# The exact 2026-11-17 suite completed 205 results before the former 720s
-# launcher watchdog while it was still advancing through later registered
-# functions. Product request deadlines stay intact; this watchdog covers only
-# the aggregate process and retains bounded scheduling headroom.
-lm_register_ctest(
-  NAME design-lab
-  TARGET design-lab-tests
-  MODE OFFSCREEN_PRIVATE
-  EVIDENCE_CLASS UI
-  DOMAIN CLASSIC_CHROME
-  SCHEDULING CAN_PARALLEL
-  LAUNCHER_TIMEOUT 1200
-  CTEST_TIMEOUT 1230
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
-lm_register_ctest(
-  NAME design-lab-fullscreen
-  TARGET design-lab-tests
-  CASES classicFullScreenShellWorkflow
-  MODE GUI_PRIVATE
-  EVIDENCE_CLASS UI
-  DOMAIN CLASSIC_CHROME
-  SCHEDULING MUST_SERIAL
-  LAUNCHER_TIMEOUT 45
-  CTEST_TIMEOUT 75
-  FIXTURES_REQUIRED documents
-  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
-
 lm_register_ctest(
   NAME design-safety
   TARGET design-safety-tests
@@ -326,9 +293,6 @@ if(LM_TEST_DICTIONARY_EXTENSION)
   if(NOT EXISTS "${LM_TEST_DICTIONARY_EXTENSION}")
     message(FATAL_ERROR "LM_TEST_DICTIONARY_EXTENSION does not exist")
   endif()
-  set_property(TEST design-lab APPEND PROPERTY ENVIRONMENT
-    "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
-    "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
   lm_register_ctest(
     NAME spelling-native
     TARGET spelling-tests
@@ -343,29 +307,12 @@ if(LM_TEST_DICTIONARY_EXTENSION)
     EXTRA_ENV
       "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}"
       "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
-  lm_register_ctest(
-    NAME spelling-ui-native
-    TARGET design-lab-tests
-    CASES
-      classicSpellOnlineWorkflow
-      classicSpellingDialogWorkflow
-      classicThesaurusWorkflow
-    MODE OFFSCREEN_PRIVATE
-    EVIDENCE_CLASS UI
-    DOMAIN WRITER_PROOFREADING
-    SCHEDULING CAN_PARALLEL
-    LAUNCHER_TIMEOUT 230
-    CTEST_TIMEOUT 260
-    FIXTURES_REQUIRED documents
-    EXTRA_ENV
-      "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}"
-      "LM_TEST_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}"
-      "LM_LO_DICTIONARY_EXTENSION=${LM_TEST_DICTIONARY_EXTENSION}")
 endif()
 
-# --- Core & Writer domain suites (M0T-2 decomposed from retired monoliths) ---
+# --- Core, Writer & Classic UI domain suites (decomposed from retired monoliths) ---
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CoreSuites.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriterSuites.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/UiSuites.cmake")
 
 # --- Offscreen input CTest ---
 lm_register_ctest(

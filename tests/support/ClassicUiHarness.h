@@ -7,6 +7,7 @@
 #include "models/StressModels.h"
 #include "ui/UiLanguageController.h"
 
+#include <QColor>
 #include <QJsonArray>
 #include <QList>
 #include <QObject>
@@ -17,6 +18,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QVariant>
+#include <QVariantMap>
 #include <memory>
 
 namespace lm::test {
@@ -38,7 +40,7 @@ public:
 
   // Restore clean default shell/window/session/locale state between slots:
   // closes open popups/dialogs, closes open document session, resets window
-  // size to 1440x900, locale to "en", designMode=false,
+  // size to 1280x820 (Main.qml default), locale to "en", designMode=false,
   // developmentToolsVisible=true, and default Classic layout flags.
   bool resetBetweenSlots(QString *errorOut = nullptr);
 
@@ -53,7 +55,12 @@ public:
 
   QQuickItem *findItem(const QString &name,
                        QQuickItem *parent = nullptr) const;
+  bool clickItem(const QString &name, QString *errorOut = nullptr) const;
   bool pressRenderedButton(QQuickItem *button,
+                           QString *errorOut = nullptr) const;
+  bool revealToolbarRange(QQuickItem *first, QQuickItem *last,
+                          QQuickItem *bar, QString *errorOut = nullptr) const;
+  bool revealToolbarButton(QQuickItem *button, QQuickItem *bar,
                            QString *errorOut = nullptr) const;
   QQuickItem *visibleFileNameField(QString *errorOut = nullptr) const;
   bool waitForFilePickerModel(QQuickItem *filename,
@@ -62,6 +69,8 @@ public:
   bool checkLabels(QQuickItem *parent, QString *errorOut = nullptr) const;
 
   static QVariant scriptVariant(const QVariant &value);
+  static QVariantMap toolbarEntry(QQuickItem *loader);
+  static double contrastRatio(const QColor &a, const QColor &b);
   QList<QQuickItem *> toolbarEntries(QQuickItem *bar) const;
   QStringList toolbarSequence(const QString &barObjectName) const;
 

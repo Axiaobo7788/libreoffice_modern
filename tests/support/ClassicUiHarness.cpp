@@ -17,6 +17,7 @@
 #include <QLocale>
 #include <QMetaEnum>
 #include <QMetaObject>
+#include <QPoint>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -25,8 +26,11 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
+#include <QWheelEvent>
 #include <QWindow>
 #include <QtTest>
+#include <algorithm>
+#include <cmath>
 #include <functional>
 
 namespace lm::test {
@@ -269,10 +273,11 @@ bool ClassicUiHarness::resetBetweenSlots(QString *errorOut) {
     }
   }
 
-  // Restore baseline window geometry and all mutable Main.qml shell properties.
+  // Restore baseline window geometry (Main.qml default 1280x820) and all
+  // mutable Main.qml shell properties.
   if (m_window->visibility() != QWindow::Windowed)
     m_window->setVisibility(QWindow::Windowed);
-  m_window->resize(1440, 900);
+  m_window->resize(1280, 820);
   m_window->setProperty("designMode", false);
   m_window->setProperty("designScenario", 0);
   m_window->setProperty("scaleMode", false);
@@ -280,6 +285,7 @@ bool ClassicUiHarness::resetBetweenSlots(QString *errorOut) {
   m_window->setProperty("developmentToolsVisible", true);
   m_window->setProperty("inspectorOpen", false);
   m_window->setProperty("classicSidebarVisible", true);
+  m_window->setProperty("classicSidebarDeckWidth", 260);
   m_window->setProperty("classicStatusBarVisible", true);
   m_window->setProperty("classicHorizontalRulerVisible", true);
   m_window->setProperty("classicVerticalRulerVisible", false);
@@ -297,6 +303,42 @@ bool ClassicUiHarness::resetBetweenSlots(QString *errorOut) {
   m_window->setProperty("protectionError", QString());
   m_window->setProperty("applicationError", QString());
 
+  if (auto *chrome = findItem(QStringLiteral("classicChrome"))) {
+    chrome->setProperty("standardToolbarVisible", true);
+    chrome->setProperty("formattingToolbarVisible", true);
+    chrome->setProperty("trackChangesToolbarVisible", false);
+    chrome->setProperty("tableToolbarVisibility", 0);
+  }
+  for (const char *barName : {"classicStandardToolbar", "classicFormatToolbar",
+                              "classicTrackChangesToolbar"}) {
+    if (auto *bar = findItem(QString::fromLatin1(barName)))
+      bar->setProperty("contentX", 0.0);
+  }
+  if (auto *docView = findItem(QStringLiteral("documentView"))) {
+    docView->setProperty("zoom", 1.0);
+    docView->setProperty("scrollY", 0.0);
+  }
+  for (auto *sidebar :
+       m_window->findChildren<QQuickItem *>(QStringLiteral("classicSidebar"))) {
+    sidebar->setProperty("deck", 0);
+  }
+  if (auto *findBar = findItem(QStringLiteral("classicFindBar"))) {
+    findBar->setProperty("visible", false);
+    findBar->setProperty("resultText", QString());
+  }
+  if (auto *design =
+          m_window->findChild<QQuickItem *>(QStringLiteral("designLab"))) {
+    design->setProperty("navigatorOpen", false);
+    design->setProperty("inspectorOpen", false);
+    design->setProperty("fixtureFont", QStringLiteral("Liberation Serif"));
+  }
+  for (const char *dialogName : {"literalReplaceDialog", "wordCountDialog"}) {
+    if (auto *dialog =
+            m_window->findChild<QObject *>(QString::fromLatin1(dialogName))) {
+      dialog->setProperty("desktopPosition", QPoint(-1, -1));
+    }
+  }
+
   if (m_recentDocuments)
     m_recentDocuments->clear();
   if (m_search)
@@ -304,10 +346,13 @@ bool ClassicUiHarness::resetBetweenSlots(QString *errorOut) {
   if (auto *clipboard = QGuiApplication::clipboard())
     clipboard->clear();
 
-  if (!configure(0, 1, false, false, QStringLiteral("en"), 0, errorOut))
+  if (!configure(0, 0, false, false, QStringLiteral("en"), 0, errorOut))
     return false;
 
   m_window->requestActivate();
+  waitUntil(1000, [this] {
+    return m_window && m_window->width() == 1280 && m_window->height() == 820;
+  });
   QCoreApplication::sendPostedEvents();
   QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
 
@@ -327,6 +372,20 @@ bool ClassicUiHarness::resetBetweenSlots(QString *errorOut) {
       }
     }
   }
+
+  // Drain any deferred Qt.callLater focus handoffs (e.g. writerStartPanel)
+  // and clear stale item focus so the next slot observes fresh focus
+  // transitions rather than FocusScope re-activating a prior slot's control.
+  QCoreApplication::sendPostedEvents();
+  QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+  for (int depth = 0; depth < 8; ++depth) {
+    auto *focused = m_window->activeFocusItem();
+    if (!focused || focused == m_window->contentItem())
+      break;
+    focused->setFocus(false);
+  }
+  QCoreApplication::sendPostedEvents();
+  QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
   return true;
 }
 
@@ -391,6 +450,25 @@ QQuickItem *ClassicUiHarness::findItem(const QString &name,
   return rendered ? rendered : attached ? attached : first;
 }
 
+bool ClassicUiHarness::clickItem(const QString &name, QString *errorOut) const {
+  if (!m_window) {
+    if (errorOut)
+      *errorOut = QStringLiteral("clickItem(%1) called before init()").arg(name);
+    return false;
+  }
+  auto *item = findItem(name);
+  if (!item) {
+    if (errorOut)
+      *errorOut = name;
+    return false;
+  }
+  QTest::mouseClick(
+      m_window, Qt::LeftButton, {},
+      item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0))
+          .toPoint());
+  return true;
+}
+
 bool ClassicUiHarness::pressRenderedButton(QQuickItem *button,
                                            QString *errorOut) const {
   if (!button) {
@@ -420,6 +498,121 @@ bool ClassicUiHarness::pressRenderedButton(QQuickItem *button,
       surface, Qt::LeftButton, {},
       button->mapToScene(QPointF(button->width() / 2, button->height() / 2))
           .toPoint());
+  return true;
+}
+
+bool ClassicUiHarness::revealToolbarRange(QQuickItem *first, QQuickItem *last,
+                                          QQuickItem *bar,
+                                          QString *errorOut) const {
+  if (!first || !last || !bar) {
+    if (errorOut)
+      *errorOut = QStringLiteral("revealToolbarRange() requires valid items and bar");
+    return false;
+  }
+  const auto left = [first, bar] {
+    return first->mapToItem(bar, QPointF()).x();
+  };
+  const auto right = [last, bar] {
+    return last->mapToItem(bar, QPointF(last->width(), 0.0)).x();
+  };
+  if (left() < 0.0 || right() > bar->width()) {
+    const double maximum = bar->property("contentWidth").toDouble() - bar->width();
+    if (!(maximum > 0.0 && right() - left() <= bar->width())) {
+      if (errorOut) {
+        *errorOut = QStringLiteral("toolbar range cannot fit: maximum=%1 span=%2 viewport=%3")
+                        .arg(maximum)
+                        .arg(right() - left())
+                        .arg(bar->width());
+      }
+      return false;
+    }
+    const double desired = std::clamp(
+        bar->property("contentX").toDouble() + (left() + right() - bar->width()) / 2.0,
+        0.0, maximum);
+    bar->setProperty("contentX", desired);
+    if (!waitUntil(5000, [bar] { return !bar->property("moving").toBool(); })) {
+      if (errorOut)
+        *errorOut = QStringLiteral("Timed out waiting for toolbar scroll settle");
+      return false;
+    }
+  }
+  if (left() < 0.0) {
+    if (errorOut) {
+      *errorOut = QStringLiteral("toolbar left=%1 contentX=%2 viewport=%3")
+                      .arg(left())
+                      .arg(bar->property("contentX").toDouble())
+                      .arg(bar->width());
+    }
+    return false;
+  }
+  if (right() > bar->width()) {
+    if (errorOut) {
+      *errorOut = QStringLiteral("toolbar right=%1 exceeds viewport=%2")
+                      .arg(right())
+                      .arg(bar->width());
+    }
+    return false;
+  }
+  if (!waitUntil(5000, [first, last] {
+        return first->isVisible() && last->isVisible();
+      })) {
+    if (errorOut)
+      *errorOut = QStringLiteral("Timed out waiting for revealed toolbar items to become visible");
+    return false;
+  }
+  return true;
+}
+
+bool ClassicUiHarness::revealToolbarButton(QQuickItem *button, QQuickItem *bar,
+                                           QString *errorOut) const {
+  if (!m_window || !button || !bar) {
+    if (errorOut)
+      *errorOut = QStringLiteral("revealToolbarButton() requires valid window, button, and bar");
+    return false;
+  }
+  const auto outside = [this, button] {
+    return button->mapToScene(QPointF()).x() < 0.0 ||
+           button->mapToScene(QPointF(button->width(), 0.0)).x() >
+               m_window->width();
+  };
+  for (int i = 0; i < 50 && outside(); ++i) {
+    const auto scene =
+        bar->mapToScene(QPointF(bar->width() / 2.0, bar->height() / 2.0));
+    const int direction =
+        button->mapToScene(QPointF()).x() < 0.0 ? 120 : -120;
+    QWheelEvent wheel(scene, m_window->mapToGlobal(scene.toPoint()), QPoint(),
+                      QPoint(direction, 0), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QGuiApplication::sendEvent(m_window, &wheel);
+    if (!waitUntil(5000, [bar] { return !bar->property("moving").toBool(); })) {
+      if (errorOut)
+        *errorOut = QStringLiteral("Timed out waiting for toolbar wheel settle");
+      return false;
+    }
+  }
+  if (outside()) {
+    const double maximum = std::max(
+        0.0, bar->property("contentWidth").toDouble() - bar->width());
+    const double left = button->mapToScene(QPointF()).x();
+    const double right =
+        button->mapToScene(QPointF(button->width(), 0.0)).x();
+    const double desired = std::clamp(
+        bar->property("contentX").toDouble() +
+            (left < 0.0 ? left : right - m_window->width()),
+        0.0, maximum);
+    bar->setProperty("contentX", desired);
+    if (!waitUntil(5000, [bar] { return !bar->property("moving").toBool(); })) {
+      if (errorOut)
+        *errorOut = QStringLiteral("Timed out waiting for fallback toolbar settle");
+      return false;
+    }
+  }
+  if (outside()) {
+    if (errorOut) {
+      *errorOut = QStringLiteral("Toolbar button remained outside window viewport");
+    }
+    return false;
+  }
   return true;
 }
 
@@ -563,6 +756,24 @@ QVariant ClassicUiHarness::scriptVariant(const QVariant &value) {
              : value;
 }
 
+QVariantMap ClassicUiHarness::toolbarEntry(QQuickItem *loader) {
+  return loader ? scriptVariant(loader->property("entry")).toMap()
+                : QVariantMap{};
+}
+
+double ClassicUiHarness::contrastRatio(const QColor &a, const QColor &b) {
+  const auto luminance = [](const QColor &c) {
+    const auto linear = [](double v) {
+      return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF()) +
+           0.0722 * linear(c.blueF());
+  };
+  const double x = luminance(a);
+  const double y = luminance(b);
+  return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+
 QList<QQuickItem *> ClassicUiHarness::toolbarEntries(QQuickItem *bar) const {
   QList<QQuickItem *> entries;
   if (!bar)
@@ -584,7 +795,7 @@ QStringList ClassicUiHarness::toolbarSequence(
     const QString &barObjectName) const {
   QStringList result;
   for (auto *loader : toolbarEntries(findItem(barObjectName))) {
-    const auto entry = scriptVariant(loader->property("entry")).toMap();
+    const auto entry = toolbarEntry(loader);
     result.append(entry.value(QStringLiteral("separator")).toBool()
                       ? QStringLiteral("|")
                       : entry.value(QStringLiteral("uno")).toString());

@@ -17,8 +17,9 @@ CASES = (
     ('foundation-tests', ('saveAndCloseProtection', 'readOnlySaveAsFileIdentity',
                           'normalStopAndRestart'), 120),
     ('validation-tests', ('commandsAndClipboard',), 180),
-    ('design-lab-tests', ('classicMouseFormattingKeepsDocumentFocus',), 300),
+    ('classic-character-styles-ui-tests', ('classicMouseFormattingKeepsDocumentFocus',), 300),
 )
+OFFSCREEN_UI_BINARIES = frozenset({'classic-character-styles-ui-tests'})
 
 
 def owned_command(binary, functions):
@@ -79,7 +80,7 @@ def main():
     start = time.monotonic()
     for binary, functions, deadline in CASES:
         current = dict(env)
-        if binary == 'design-lab-tests':
+        if binary in OFFSCREEN_UI_BINARIES:
             current.update(QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software')
         log = output / (binary + '.txt')
         beginning = time.monotonic()
