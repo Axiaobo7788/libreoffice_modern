@@ -91,6 +91,31 @@ LM_BUILD_DIR=out/migration-verification LM_DESIGN_EVIDENCE=<owned-run-dir>/ui \
   scripts/run-design-lab.sh --test classicMixedScriptFontSelectors
 ```
 
+### Phase 2 M0-T test architecture (2026-12-06)
+
+As of M0-T, the former monolithic test sources (`DesignLabTests.cpp`, `FormattingTests.cpp`,
+`LogicHardeningTests.cpp`, `RenderHardeningTests.cpp`, and `TableTests.cpp`) are decomposed
+into cohesive domain suites under `tests/core/`, `tests/writer/`, and `tests/ui/`, registered via
+`tests/CMakeLists.txt` and `tests/cmake/{LmTestHelpers,CoreSuites,WriterSuites,UiSuites}.cmake`.
+
+- **4-axis CTest labels**: every registered CTest declares `EVIDENCE_CLASS` (`UNIT`, `CONTRACT`,
+  `ENGINE`, `FAULT`, `UI`, `CONFORMANCE`), `ENVIRONMENT` (`PURE`, `WORKER_PRIVATE`,
+  `OFFSCREEN_PRIVATE`, `GUI_PRIVATE`, `NATIVE_IME_PRIVATE`), `DOMAIN`, and `SCHEDULING`
+  (`CAN_PARALLEL`, `MUST_SERIAL`). Configure time fails closed on missing or unsafe declarations.
+- **Normal-vs-fault separation**: `CONTRACT`-labeled shards contain zero `SIGSTOP`/`SIGKILL`
+  fault-injection calls; helper crash, stall, timeout, quarantine, and late-receipt coverage lives
+  in dedicated `FAULT` shards.
+- **Immutable suite-owned evidence**: `scripts/test/run-isolated-gui-tests.py --suite-name <name>`
+  writes each run into `.local/isolated-gui/<suite>/<runId>/` so split shards never collide or
+  overwrite earlier evidence.
+- **Machine-verified equivalence oracle**: run `python3 scripts/test/verify-test-inventory.py --report-sizes --strict-normal-fault`
+  (also enforced in CTest `test-inventory-equivalence` and GitHub Actions `Static quality`) to verify
+  100% pre-split slot traceability (`tests/inventory/pre-split-inventory.json` -> `migration-map.json`),
+  zero orphan `_data()` helpers, strict normal/fault separation, and file-size bounds (< 4,000 LOC).
+- **Targeted Design Lab / publish-evidence owner**: `scripts/run-design-lab.sh --test --suite <binary>`
+  runs individual `classic-*-ui-tests` suites; `classic-shell-chrome-ui-tests` owns the 16-image
+  `publish-evidence.py` matrix (259 captures per DPR).
+
 Controlled fixtures, a dedicated profile, and the documented environment remain
 mandatory; invoking a test binary directly does not run CTest fixture setup. Every run
 MUST use a new evidence directory and MUST preserve earlier failures. One build directory

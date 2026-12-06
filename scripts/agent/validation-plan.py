@@ -533,14 +533,47 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
             required[target] = functions
         build.add(target)
 
+    def require_ui_functions(functions=None):
+        if 'design-lab-tests' in targets:
+            require('design-lab-tests', functions)
+            return
+        if functions is None:
+            ui_targets = sorted(t for t in targets if t.startswith('classic-') and t.endswith('-ui-tests'))
+            if ui_targets:
+                for ui_target in ui_targets:
+                    require(ui_target)
+            else:
+                require('classic-shell-chrome-ui-tests')
+            return
+        for fn in functions:
+            base_fn = fn.removesuffix('_data')
+            owners = sorted(
+                t for t, info in targets.items()
+                if t.startswith('classic-') and t.endswith('-ui-tests') and base_fn in info['functions']
+            )
+            if owners:
+                for owner in owners:
+                    require(owner, [base_fn])
+            else:
+                require('classic-shell-chrome-ui-tests', [base_fn])
+
+    def require_formatting():
+        if 'formatting-tests' in targets:
+            require('formatting-tests')
+        else:
+            for split_target in ('writer-character-styles-tests', 'writer-paragraph-lists-tests'):
+                if split_target in targets:
+                    require(split_target)
+
     for path in sorted(paths):
         old, new = read_at(root, base, path), reader(path)
         if path.startswith('docs/') or path in ('README.md', 'AGENTS.md'):
             continue
         if path in ('scripts/agent/validation-plan.py', 'scripts/agent/test-validation-plan.py',
                     'scripts/agent/check-handoff.py', 'scripts/agent/test-handoff.py',
-                    'scripts/agent/check-mermaid.mjs', 'scripts/agent/run-core-smoke.py'):
-            reasons.append('Validation/recovery tooling: its own tests + static handoff')
+                    'scripts/agent/check-mermaid.mjs', 'scripts/agent/run-core-smoke.py',
+                    'scripts/test/verify-test-inventory.py') or path.startswith('tests/inventory/'):
+            reasons.append('Validation/recovery/inventory tooling: its own tests + static handoff')
             continue
         if path in VISUAL_QUALIFICATION_TOOLS:
             reasons.append('External Classic visual qualification tooling: syntax + controlled execution')
@@ -565,31 +598,44 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
                 high.append('Build/target/test registration or dependency discovery changed')
         elif path.startswith('tests/') and path.endswith('.cmake'):
             configure = True
-            high.append(f'Test CMake helper changed: {path}')
+            timeout_tests = registered_timeout_changes(old, new)
+            if timeout_tests is not None:
+                gate = max(gate, 1)
+                for test_name in timeout_tests:
+                    target = registered.get(test_name)
+                    if target not in targets:
+                        high.append(f'Cannot map CTest watchdog to Qt test target: {test_name}')
+                    else:
+                        require(target)
+                reasons.append('Only registered CTest timeout/comment changed in test CMake shard')
+            else:
+                high.append(f'Test CMake helper changed: {path}')
         elif path == 'commands/CommandRegistry.cpp' and local_registry(old, new):
             gate = max(gate, 1)
-            require('formatting-tests')
-            require('design-lab-tests', ['classicKeyboardAndAccessibility', 'classicReferenceStructureAndSizes'])
+            require_formatting()
+            ui_fns = ['classicKeyboardAndAccessibility', 'classicReferenceStructureAndSizes']
             for function in ('classicStrikeoutWorkflow', 'classicEscapementWorkflow'):
-                if function in targets['design-lab-tests']['functions']:
-                    require('design-lab-tests', [function])
+                if any(function in info['functions'] for t, info in targets.items()
+                       if t == 'design-lab-tests' or (t.startswith('classic-') and t.endswith('-ui-tests'))):
+                    ui_fns.append(function)
+            require_ui_functions(ui_fns)
             build.update(('libreoffice-modern', 'lm-lok-worker'))
             reasons.append('Proven local native-bool command additions; shared dispatch/state logic unchanged')
         elif path == 'qml/ClassicReference.js' and reference_mapping_only(old, new):
             visual = 'SHARED' if visual == 'SHARED' else 'LOCAL'
-            require('design-lab-tests', ['classicReferenceStructureAndSizes', 'classicToolbarSeparators'])
+            require_ui_functions(['classicReferenceStructureAndSizes', 'classicToolbarSeparators'])
             build.add('libreoffice-modern')
             reasons.append('Only Registry mapping changed; official order/visibility/source/layout unchanged')
         elif path == 'qml/components/LmTheme.qml' and theme_labels_only(old, new):
             visual = 'SHARED' if visual == 'SHARED' else 'LOCAL'
-            require('design-lab-tests', ['classicKeyboardAndAccessibility'])
+            require_ui_functions(['classicKeyboardAndAccessibility'])
             build.add('libreoffice-modern')
             reasons.append('Literal command labels/icon text only; geometry/theme tokens unchanged')
         elif path.startswith(('qml/', 'models/')):
             visual = 'SHARED'
             high.append(f'Shared visual/layout/resource dependency: {path}')
         elif path in ('scripts/generate-fixtures.py', 'tests/verify_reset_odt.py'):
-            require('formatting-tests')
+            require_formatting()
             reasons.append('Shared generated documents/ODF checker: complete formatting suite; no production visual change')
         elif path.startswith('tests/') and path.endswith('.cpp'):
             if path.startswith('tests/support/') or path == 'tests/GuiTestIsolation.cpp':
@@ -611,7 +657,7 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
                     text = re.sub(r"\('[^']+','" + re.escape(name) + r"'\),?", '', text)
                 return text
             if strip(old) == strip(new):
-                require('design-lab-tests', ['classicReferenceStructureAndSizes'])
+                require_ui_functions(['classicReferenceStructureAndSizes'])
                 visual = 'SHARED' if visual == 'SHARED' else 'LOCAL'
             else:
                 high.append('Official UI generator logic/source changed')
@@ -629,16 +675,25 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     if requested == 'PRODUCT_BATCH' and not high:
         gate = max(gate, 2)
         for target in tuple(required):
-            if target != 'design-lab-tests':
+            if target != 'design-lab-tests' and not (target.startswith('classic-') and target.endswith('-ui-tests')):
                 require(target)
         reasons.append('Product Batch checkpoint: complete related suites + Shared Core Smoke + related DPR2; no unrelated full CTest')
     if high or requested == GATES[-1]:
         gate = len(GATES) - 1
-        require('logic-hardening-tests')
+        if 'logic-hardening-tests' in targets:
+            require('logic-hardening-tests')
+        else:
+            for core_target in ('protocol-schema-tests', 'history-invariants-tests',
+                                'rendering-invalidation-tests', 'session-lifecycle-tests'):
+                if core_target in targets:
+                    require(core_target)
         require('foundation-tests')
         require('validation-tests')
         if visual == 'SHARED' or requested == GATES[-1]:
-            require('design-lab-tests')
+            if 'design-lab-tests' in targets:
+                require('design-lab-tests')
+            elif 'classic-shell-chrome-ui-tests' in targets:
+                require('classic-shell-chrome-ui-tests')
         build = {'ALL'}
         reasons += high or ['Explicit Milestone/high-risk escalation']
     elif paths and not reasons:
@@ -653,17 +708,27 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     if gate == len(GATES) - 1:
         commands.append(['ctest', '--test-dir', build_dir, '--output-on-failure', '-j4'])
         if visual == 'SHARED' or requested == GATES[-1]:
+            dpr2_binary = 'design-lab-tests' if 'design-lab-tests' in targets else 'classic-shell-chrome-ui-tests'
             commands.append(['env', 'QT_SCALE_FACTOR=2', 'LM_DESIGN_EVIDENCE=<owned-dpr2-run>',
-                             f'{build_dir}/design-lab-tests'])
+                             f'{build_dir}/{dpr2_binary}'])
     else:
         wayland_targets = {
             'foundation-tests', 'validation-tests', 'image-tests',
             'table-tests', 'accessibility-tests',
+            'classic-wayland-feature-ui-tests',
+            'writer-export-import-tests',
+            'writer-table-structure-tests',
+            'writer-table-format-convert-tests',
         }
         aggregate_timeouts = {
             'design-lab-tests': 720, 'formatting-tests': 2370,
             'logic-hardening-tests': 270, 'render-hardening-tests': 150,
-            'foundation-tests': 420, 'validation-tests': 240,
+            'foundation-tests': 180, 'validation-tests': 240,
+            'classic-shell-chrome-ui-tests': 240,
+            'classic-wayland-feature-ui-tests': 240,
+            'writer-export-import-tests': 300,
+            'writer-table-structure-tests': 240,
+            'writer-table-format-convert-tests': 300,
         }
         for target, functions in sorted(required.items()):
             mode = '--gui-only' if target in wayland_targets else '--offscreen'
@@ -682,15 +747,22 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
                 'scripts/agent/run-core-smoke.py', '--build-dir', build_dir,
                 '--output', '<new-owned-smoke-run>',
             ])
-        if gate == 2 and 'design-lab-tests' in required:
-            functions = required['design-lab-tests'] or []
-            commands.append([
-                'env', 'QT_SCALE_FACTOR=2',
-                'LM_DESIGN_EVIDENCE=<owned-related-dpr2-run>', 'python3',
-                'scripts/test/run-isolated-gui-tests.py', '--owned-base',
-                '.local/isolated-gui', '--offscreen', '--timeout', '720', '--',
-                f'{build_dir}/design-lab-tests', *functions,
-            ])
+        ui_dpr2_targets = [
+            t for t in sorted(required)
+            if t == 'design-lab-tests' or (t.startswith('classic-') and t.endswith('-ui-tests')
+                                           and t != 'classic-wayland-feature-ui-tests')
+        ]
+        if gate == 2 and ui_dpr2_targets:
+            for ui_target in ui_dpr2_targets:
+                functions = required[ui_target] or []
+                commands.append([
+                    'env', 'QT_SCALE_FACTOR=2',
+                    'LM_DESIGN_EVIDENCE=<owned-related-dpr2-run>', 'python3',
+                    'scripts/test/run-isolated-gui-tests.py', '--owned-base',
+                    '.local/isolated-gui', '--offscreen', '--timeout',
+                    str(aggregate_timeouts.get(ui_target, 300)), '--',
+                    f'{build_dir}/{ui_target}', *functions,
+                ])
     fingerprint = hashlib.sha256()
     for path in sorted(paths):
         fingerprint.update(path.encode()); fingerprint.update(b'\0')
@@ -698,6 +770,8 @@ def plan(root, base, head=None, requested="TASK", build_dir="out/migration-verif
     static = ['git diff --check']
     if any(p.startswith('docs/') or p in ('AGENTS.md', 'README.md') for p in paths):
         static.append('python3 scripts/agent/check-handoff.py --static-only')
+    if any(p.startswith(('tests/', 'scripts/test/')) for p in paths):
+        static.append('python3 scripts/test/verify-test-inventory.py --strict-normal-fault')
     if any(p.startswith('scripts/agent/') for p in paths):
         static.append('python3 scripts/agent/test-validation-plan.py')
     if any(p in paths for p in ('scripts/agent/check-handoff.py', 'scripts/agent/test-handoff.py',

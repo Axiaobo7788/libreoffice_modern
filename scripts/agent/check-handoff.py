@@ -17,6 +17,15 @@ BASE_CTEST = {'design-lab', 'validation-fixtures', 'ui-evidence-publisher',
               'render-hardening', 'logic-hardening', 'design-safety',
               'foundation-input', 'foundation-accessibility', 'compiled-app-smoke',
               'compiled-default-writer-smoke', 'compiled-design-lab-smoke'}
+SPLIT_BASE_CTEST = {
+    'classic-shell-chrome-ui', 'validation-fixtures', 'test-inventory-equivalence',
+    'ui-evidence-publisher', 'runtime-manifest-safety', 'architecture-runtime',
+    'foundation-runtime-contract', 'foundation-lifecycle-contract',
+    'foundation-lifecycle-fault', 'core-protocol-schema', 'core-history-invariants',
+    'core-rendering-contract', 'core-rendering-fault',
+    'core-session-lifecycle-contract', 'core-session-lifecycle-fault',
+    'design-safety', 'foundation-input', 'foundation-accessibility',
+    'compiled-app-smoke', 'compiled-default-writer-smoke', 'compiled-design-lab-smoke'}
 BASE_DESIGN = {'initTestCase()', 'fixtureBoundaryAndStates()', 'themesSizesAndContrast()',
                'popupKeyboardAndFocus()', 'classicReferenceStructureAndSizes()',
                'classicStandardIconStates()', 'classicToolbarSeparators()',
@@ -1140,9 +1149,11 @@ def latest_evidence(root, state, source, errors, required):
                             errors.append('Known unrelated failure fingerprint is absent from its saved log')
             else:
                 total = re.search(r'100% tests passed(?:, 0 tests failed)? out of (\d+)', text)
-                if (not isinstance(expected, int) or expected < len(BASE_CTEST) or
+                has_base = BASE_CTEST.issubset(passed) or SPLIT_BASE_CTEST.issubset(passed)
+                min_expected = len(SPLIT_BASE_CTEST) if SPLIT_BASE_CTEST.issubset(passed) else len(BASE_CTEST)
+                if (not isinstance(expected, int) or expected < min_expected or
                         not total or int(total[1]) != expected or len(passed) != expected or
-                        not BASE_CTEST.issubset(passed)):
+                        not has_base):
                     errors.append('Current CTest total/passed suite inventory mismatch')
         if {run['dpr'] for run in runs} != {1, 2} or len(runs) != 2:
             errors.append('Current Design Lab evidence must include DPR 1 and 2')
@@ -1157,7 +1168,7 @@ def latest_evidence(root, state, source, errors, required):
                 errors.append('Current Design Lab expected coverage is missing or below baseline')
             if run_log:
                 text = run_log.read_text()
-                cases = re.findall(r'^PASS\s+: DesignLabTests::([^\n]+)', text, re.M)
+                cases = re.findall(r'^PASS\s+: (?:DesignLabTests|ClassicShellChromeUiTests)::([^\n]+)', text, re.M)
                 expected_failed = run.get('failed', 0)
                 total = re.search(r'Totals: (\d+) passed, (\d+) failed, 0 skipped, 0 blacklisted,', text)
                 if (not total or int(total[1]) != expected_passed or
