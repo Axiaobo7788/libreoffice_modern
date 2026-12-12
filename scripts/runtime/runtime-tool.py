@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Linux staging/audit tool. Source runtime is never modified. No release claim."""
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -15,7 +16,12 @@ SCHEMA = 1
 ALLOWED = ('program', 'share', 'help', 'presets', 'readmes', 'LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt')
 INTERNAL = re.compile(r'(lo\.so(?:\.|$)|^libuno_|^libsofficeapp|^libmergedlo|^libvclplug_)')
 LOK_CORE_LIBRARIES = ('program/libsofficeapp.so', 'program/libmergedlo.so')
+STOCK_26 = '861effc5289d539f15c4c18d1ba8579ffd78728b'
+STOCK_26_VERSION = '26.8.3.1'
+STOCK_26_CORE_SHA256 = 'c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7'
+# The historical stage/verify paths remain available for the differential oracle.
 VALIDATED_SOURCE_COMMITS = (
+    STOCK_26,
     'f48bd21eb74b0791477f054da186b072e103d642',
     '8ca8d55c161d602844f5428fa4b58097424e324e',
 )
@@ -56,8 +62,14 @@ def safe_path(root, relative):
         raise ValueError(f'Unsafe manifest path: {relative}')
     result = root / p
     try:
+        # Non-strict resolve silently accepts cycles on Python 3.13+.
+        resolved = result.resolve(strict=True)
+    except FileNotFoundError:
+        # A missing child still needs an ancestor containment check.
         resolved = result.resolve()
-    except RuntimeError as exc:
+    except (OSError, RuntimeError) as exc:
+        if isinstance(exc, OSError) and exc.errno != errno.ELOOP:
+            raise ValueError(f'Cannot resolve manifest path: {relative}') from exc
         raise ValueError(f'Symlink loop: {relative}') from exc
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f'Escaping symlink: {relative}')
@@ -194,6 +206,26 @@ def application_dependencies(root):
                             rpath=[line.strip() for line in dynamic.splitlines() if 'RPATH' in line or 'RUNPATH' in line]))
     return reports, errors
 
+def runtime_headers(commit):
+    directory = 'lok26' if commit == STOCK_26 else 'lok25'
+    root = Path(__file__).resolve().parents[2] / 'engine' / directory
+    headers = json.loads((root / 'headers.json').read_text())
+    for item in headers['files']:
+        if sha(root / item['path']) != item['sha256']:
+            raise ValueError('Vendored LOK header SHA256 mismatch')
+    return headers
+
+
+def verify_stock_26(root, version, tag, headers):
+    if (version != STOCK_26_VERSION or tag != 'libreoffice-' + STOCK_26_VERSION
+            or not isinstance(headers, dict) or headers.get('sourceCommit') != STOCK_26 or headers != runtime_headers(STOCK_26)):
+        raise ValueError('Stock 26.8.3.1 version/tag/header mismatch')
+    core = root / 'program/libmergedlo.so'
+    if ((root / 'program/libsofficeapp.so').exists() or not core.is_file()
+            or sha(core) != STOCK_26_CORE_SHA256):
+        raise ValueError('Stock 26.8.3.1 Core layout or SHA256 mismatch')
+
+
 def stage(args):
     source, dest = args.source.resolve(), args.dest.absolute()
     if dest.exists() or dest.is_symlink():
@@ -224,6 +256,12 @@ def stage(args):
     source_commit = parse_versionrc_buildid(versionrc)
     if source_commit not in VALIDATED_SOURCE_COMMITS:
         raise ValueError(f'Unsupported LibreOffice Core buildid: {source_commit}')
+    headers = runtime_headers(source_commit)
+    tag = args.tag or headers['sourceTag']
+    if source_commit == STOCK_26:
+        verify_stock_26(source, args.version, tag, headers)
+    elif tag != headers['sourceTag'] or not re.fullmatch(r'25\.8\.3\.2(?:\.0)?', args.version):
+        raise ValueError('Historical 25.8.3.2 version/tag mismatch')
     dest.mkdir(parents=True)
     try:
         for name in ALLOWED:
@@ -238,10 +276,17 @@ def stage(args):
             raise ValueError('\n'.join(mixed_errors))
         if unresolved_errors and not args.allow_unresolved:
             raise ValueError('\n'.join(unresolved_errors))
+        compatibility = dict(protocol=2, atexit='Isolated helper _Exit after owned cleanup')
+        if source_commit == STOCK_26:
+            compatibility.update(eventLoop='threaded', salLokOptions='compact_fonts',
+                                 unipoll='Unsupported: runLoop returned without polling')
+        else:
+            compatibility.update(eventLoop='unipoll', salLokOptions='unipoll:compact_fonts',
+                                 unipoll='Validated 25.8.3.2 only')
         manifest = dict(schema=SCHEMA, version=args.version, sourceCommit=source_commit,
-                        sourceTag=args.tag, provenance=args.provenance, architecture=platform.machine(), platform='linux',
+                        sourceTag=tag, provenance=args.provenance, architecture=platform.machine(), platform='linux',
                         buildConfiguration=args.build_configuration or 'Unknown: historical installation; no clean build record',
-                        headers=json.loads((Path(__file__).resolve().parents[2]/'engine/lok25/headers.json').read_text()), compatibility=dict(protocol=2, unipoll='Validated 25.8.3.2 only', atexit='Isolated helper _Exit after owned cleanup'),
+                        headers=headers, compatibility=compatibility,
                         unresolvedDependencies=unresolved_errors, licenses=['LICENSE', 'LICENSE.html', 'NOTICE', 'CREDITS.fodt'], dependencies=reports,
                         cleanCIArtifact=False, redistributableReviewComplete=False, files=inventory(dest))
         (dest / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
@@ -296,6 +341,9 @@ def verify(root, allow_unresolved=False):
     if versionrc_commit not in VALIDATED_SOURCE_COMMITS or versionrc_commit != source_commit:
         raise ValueError(
             f'Runtime versionrc buildid mismatch: {versionrc_commit} != {source_commit}')
+    if source_commit == STOCK_26:
+        verify_stock_26(root, manifest.get('version'), manifest.get('sourceTag'),
+                        manifest.get('headers') or {})
     count = verify_files(root, manifest)
     reports, unresolved_errors, mixed_errors = dependencies(root)
     if mixed_errors:
@@ -396,7 +444,7 @@ def main():
         p.add_argument('--source', type=Path, required=True)
         p.add_argument('--dest', type=Path, required=True)
         p.add_argument('--version', required=True)
-        p.add_argument('--tag', default='libreoffice-25.8.3.2')
+        p.add_argument('--tag', help='Defaults to the pinned tag for the source build ID')
         p.add_argument('--provenance', required=True)
         p.add_argument('--build-configuration')
         p.add_argument('--allow-unresolved', action='store_true', help='Development experiment only: preserve unresolved dependencies in manifest; release remains blocked')

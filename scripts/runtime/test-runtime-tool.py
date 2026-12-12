@@ -123,6 +123,42 @@ class ManifestSafety(unittest.TestCase):
                 result = runtime.verify(dest)
                 self.assertTrue(result['verified'])
                 self.assertTrue(result['dependenciesResolved'])
+    def test_stock_identity_and_cross_version_rejection(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = Path(d) / 'src', Path(d) / 'stage'
+            self._create_synthetic_runtime(src, runtime.STOCK_26, 'program/libmergedlo.so')
+            args = self._stage_args(src, dest)
+            with self.assertRaisesRegex(ValueError, 'version/tag/header'):
+                runtime.stage(args)
+            args.version = '26.8.3.1'
+            args.tag = None
+            with self.assertRaisesRegex(ValueError, 'Core layout or SHA256'):
+                runtime.stage(args)
+            self.assertFalse(dest.exists())
+            # Substitute only the synthetic library digest; the tag, commit
+            # and vendored header hashes must all remain real.
+            with patch.object(runtime, 'STOCK_26_CORE_SHA256',
+                              runtime.sha(src / 'program/libmergedlo.so')):
+                runtime.stage(args)
+                manifest = dest / 'manifest.json'
+                data = json.loads(manifest.read_text())
+                self.assertEqual(data['sourceTag'], 'libreoffice-26.8.3.1')
+                self.assertEqual(data['headers']['sourceCommit'], runtime.STOCK_26)
+                self.assertEqual(data['compatibility']['eventLoop'], 'threaded')
+                self.assertEqual(data['compatibility']['salLokOptions'], 'compact_fonts')
+                self.assertTrue(runtime.verify(dest)['verified'])
+                for field, foreign in [('sourceTag', 'libreoffice-25.8.3.2'),
+                                       ('version', '26.8.3.2'),
+                                       ('headers', runtime.runtime_headers(runtime.VALIDATED_SOURCE_COMMITS[1]))]:
+                    with self.subTest(field=field):
+                        manifest.write_text(json.dumps(dict(data, **{field: foreign})))
+                        with self.assertRaisesRegex(ValueError, 'version/tag/header'):
+                            runtime.verify(dest)
+                manifest.write_text(json.dumps(data))
+                (dest / 'program/libsofficeapp.so').write_bytes(b'foreign')
+                with self.assertRaisesRegex(ValueError, 'Core layout or SHA256'):
+                    runtime.verify(dest)
+
     def test_stage_rejects_missing_both_core_libraries(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
