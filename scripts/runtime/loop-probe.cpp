@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
   qputenv("SAL_USE_VCLPLUGIN", "svp");
   qputenv("SAL_DISABLE_OPENCL", "1");
   qputenv("OOO_DISABLE_RECOVERY", "1");
-  qputenv("SAL_LOK_OPTIONS", "unipoll:compact_fonts");
+  qputenv("SAL_LOK_OPTIONS", "unipoll");
   qputenv("URE_BOOTSTRAP", QUrl::fromLocalFile(root + "/program/fundamentalrc").toEncoded());
   int polls = 0;
   std::thread worker([&] {
