@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-06**。
+状态日期：**2026-12-13**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -18,14 +18,22 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
-REMAINDER_AUDIT_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
+CURRENT_CHECKPOINT_SOURCE: `5eef34effac9c87fb5db70cf5af90f483b689eee`
+REMAINDER_AUDIT_SOURCE: `5eef34effac9c87fb5db70cf5af90f483b689eee`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
-CURRENT_PRODUCT_BATCH: `M1 — Stock LibreOffice 26.8.3.1 Migration（ACTIVE / CONTRACT — Batch 0 治理交接与永久 GOVERNANCE_ROLLOVER 规则已落盘；历史 M0-T 538c6ec..33aa49c 完整封版保留；官方 stock 26.8.3 精确上游身份已解析为 libreoffice-26.8.3.1 / commit 861effc5289d539f15c4c18d1ba8579ffd78728b，UPSTREAM_TOUCH_SURFACE = 0 private semantic patches）`
-NEXT_READY: `M1-1 — 下载并校验官方 TDF stock 26.8.3.1 Linux x86_64 .deb（SHA256 e7cd3538...）、暂存只读 manifest 运行时、实测 loop-probe.cpp（unipoll:compact_fonts）、落盘 engine/lok26 与有界 engine/LokAdapter.h 迁移（含 15 项 JSDialog 工作流 fail-closed 围栏与 RuntimeManifest 26.8.3.1 身份锁），在 out/m1-26.8.3 完成构建与冒烟（M1 封版后候选：M2 Engine RFC 0.1）`
-VALIDATION_STATUS: `PHASE2_M1_ACTIVE_DOCS_ROLLOVER / M0T_SEALED_BASELINE_VERIFIED_WITH_KNOWN_QUALIFICATION（Batch 0 为纯文档治理交接，application build/GUI/CTest: NOT RUN；M1 stock 26.8.3.1 运行时与差异验证尚未执行 [NOT RUN]，严禁将历史 M0-T / 25.8.3.2 证据改标为 M1 证据）。已封版 M0-T 基线完整保留：PHASE2_M0T_SEALED / VERIFIED_WITH_KNOWN_QUALIFICATION，source 33aa49c829eb1644f568b642bee9ce8d971a8f4a，.local/m0t-equivalence/verification.json SHA256 6a9fb8074a5a404658d0a1c7e65e864fb58e3aed2fd964710340564aa9dbc021；历史 Phase 1 产品语义冻结基线 464d640a4007e86604b440c15937f2b5f89df818 完整保留且 464d640a..33aa49c 仅在 DocumentSession.h/LibreOfficeEngine.h 增 8 行窄 friend struct 声明，零行为/ABI 变动；固定运行时保持 TDF 25.8.3.2 8ca8d55c，manifest SHA256 d2442f3e...，RUNTIME_CHANGE=NONE。7 项等价指标全过：(1) TEST_INVENTORY_EQUIVALENCE PASS（verify-test-inventory.py --report-sizes --strict-normal-fault：pre-split=607/607、96/96 _data、MOVED=441/SPLIT_WITH_TRACE=37/UNMOVED_BASELINE=129/INTENTIONALLY_REMOVED=0、live_slots=644、orphans=0、executables 17->44、CTests 43->124、补注册 table-sort 156.25s PASS）；(2) SEMANTIC_EQUIVALENCE PASS（0 断言削弱、0 Python oracle 删减、0 既有 QTRY 超时放宽、0 fault 泄漏进 CONTRACT）；(3) KNOWN_FAILURE_EQUIVALENCE PASS（全部历史边界原样保留，并因拆分 image-wrap 暴露既有未改断言失败 ImageTests::imageAlignWorkflow(left) @ ImageTests.cpp:1680，原样保留）；(4) RUNTIME_CHANGE NONE；(5) TEST_RUNTIME_DELTA（最大 CTest watchdog 2400s->390s 降 6.15x、launcher 2370s->360s、design-lab 1230s-><=330s、table-split >120s->74.34s PASS、table-select 120.90s->92.87s PASS）；(6) FAILURE_SCOPE_DELTA（最大单测文件 28,592 LOC->3,386 LOC 降 8.44x、0 文件 >4000 LOC、最大槽数 173->40、normal/fault 严格分离、4 轴标签 CAN_PARALLEL=84/MUST_SERIAL=40/23 域/0 misc）；(7) PARALLELISM_CHANGE（ctest -j2 21/21 CAN_PARALLEL PASS，687.12 sec*proc -> 389.87s 实墙钟 1.76x 加速，0 flake/碰撞；PURE 0.02-0.72s）。exact-HEAD 33aa49c 实测：全量 44 测试可执行文件 + libreoffice-modern + lm-lok-worker 构建 0 错 0 警告；publish-evidence.py --dry-run 由历史 BLOCKED 转为 PASS（.local/ui-evidence/33aa49c829eb-wy37_esu，DPR1 28/28 259 PNG 107.7s qmlWarnings=[] 含 1 条既有 DelegateModel::cancel；DPR2 28/28 259 PNG 148.6s qmlWarnings=[] 0 DelegateModel::cancel；16/16 selected manifest）；串行 GUI_PRIVATE smoke/runtime 7/7 PASS（146.97s）；全套静态与治理单测 15/15 PASS（含 test-validation-plan 16/16 + retrospective-json、test-handoff 91/91、test-isolated-gui-launcher 29/29、test-evidence-publisher 10/10、check-mermaid.mjs ROADMAP.md PASS）；独立 Reviewer APPROVE（0 P0/0 P1）与 Adversarial Challenger CONFIRM_CORRECT 签字。诚实保留 DevBox 环境与历史边界：Ubuntu 24.04 kwin_wayland 5.27.11 致 architecture-runtime / architecture-runtime-fault / classic-wayland-feature-ui 报 INFRA_FAILURE；缺 poppler-utils 致 writer-export-pdf-contract BLOCKED；classic-save-as-picker-ui 保留 PARKED/HUMAN；spelling-native / spelling-ui-native UNREGISTERED；architecture-native-fcitx-isolated HUMAN-GATED（LM_NATIVE_FCITX_CASE=0）；writer-export-import-fault 3 项原样 SIGSTOP-reopen 21.0-21.25s vs 既有 20000ms QTRY（2-vCPU 未放宽）；table-structure/table-delete 保持既有 120s 2-vCPU watchdog；ImageTests::imageAlignWorkflow(left) 既有失败原样保留；未声称 124 项单体整批全绿、26.8.3 迁移、Core/Engine v2/Rust 或 Human 视觉验收；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED。历史 Phase 1 冻结基线（464d640a，.local/classic-table-toolbar-preflight/exact/verification.json SHA256 9b841892...；31f14ac3 M0b + 5d87b051 M1 + 730f3fd0 M2 + 464d640a M3：31/36 串行 CTest、11/11 非 KWin6 Core Smoke、DPR1 38/38 315 PNG、DPR2 21/21 + 7/7；远端 CI caac533 run 46789008519 & 2df5dd3 run 47506827600 均 SUCCESS）完整保留，未改写为 Phase 2 证据。M0-T 封版提交 349b4ec 远端 Static quality CI 47644949210（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47644949210，job tracked-evidence 146067621527）与 exact-HEAD cb42a3a 远端 Static quality CI 47645068792（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47645068792，job tracked-evidence 146068000035）均已达 SUCCESS（含 verify-test-inventory.py --strict-normal-fault 与 Actual Mermaid syntax）。`
-CI_SOURCE: `cb42a3a16a7b76634d8e2bc29ea09884402276ff`
+CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE / HUMAN — exact stock 26.8.3.1 differential candidate quarantined, no promotion`
+NEXT_READY: `HUMAN — 确认只在隔离副本追查 Tab 后立即粘贴错位风险；先独立检查 ODT 的 A1/B1 和重开结果，再决定是否继续 threaded 路径`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — contract 12/12, fault 6/6, table 5/6 (wrong target risk). Main remains 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
+
+### Current Remainder Audit
+
+- 远端治理已进入 M1。上述 CI 只属于恢复时的远端提交；本地未推送 checkpoint 和实验分支 hosted CI 均为 NOT RUN。
+- 实验仅存本机 `codex/m1-stock26-ordering` 的 `3faa1a8c4057b8809344ec7639169b7936656d57`（含工具 `6746c8e`）。`main` 在 `5eef34e` 恢复与 `f20e06f` 完全相同的树，防止将新运行时与旧 helper 配套。实验构建的应用和 helper 已撤销执行位，勿启动或打包。
+- **HUMAN / 文档正确性风险**。受控表格 Tab 后粘贴返回成功，但原生段落合并了两格内容。尚无落盘损坏证明。已核查按键异步投递与粘贴派发，保留失败，禁止用延时、重试或放宽断言绕过。RESUME WHEN：Human 确认隔离诊断范围。详情见 [运行时差分](../runtime-contract.md#m1-stock-differential) 和本机 `.local/m1-26.8.3-differential/differential-index.json`。
+- M1 尚欠操作顺序、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测。M2 依赖 M1 封版。Classic 冻结，常规复核 REVIEW_DEFERRED，未取得本次独立签字。下方历史风险及恢复条件仍保留。
+- 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
 
@@ -34,7 +42,7 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/m0t-equivalence/verification.json`。
 前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
 
-### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE / CONTRACT）
+### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE / HUMAN，原始契约）
 
 ```text
 ROOT_CAUSE:
@@ -138,6 +146,10 @@ ROLLBACK_CONDITION:
   invariant, fabricated source SHA, or failing Static quality CI halts M1 sealing and reverts or isolates the offending
   adapter change.
 ```
+
+历史 M0-T 封版与治理交接的验证备注（仅适用于当时环境）
+
+`PHASE2_M1_ACTIVE_DOCS_ROLLOVER / M0T_SEALED_BASELINE_VERIFIED_WITH_KNOWN_QUALIFICATION（Batch 0 为纯文档治理交接，application build/GUI/CTest: NOT RUN；M1 stock 26.8.3.1 运行时与差异验证尚未执行 [NOT RUN]，严禁将历史 M0-T / 25.8.3.2 证据改标为 M1 证据）。已封版 M0-T 基线完整保留：PHASE2_M0T_SEALED / VERIFIED_WITH_KNOWN_QUALIFICATION，source 33aa49c829eb1644f568b642bee9ce8d971a8f4a，.local/m0t-equivalence/verification.json SHA256 6a9fb8074a5a404658d0a1c7e65e864fb58e3aed2fd964710340564aa9dbc021；历史 Phase 1 产品语义冻结基线 464d640a4007e86604b440c15937f2b5f89df818 完整保留且 464d640a..33aa49c 仅在 DocumentSession.h/LibreOfficeEngine.h 增 8 行窄 friend struct 声明，零行为/ABI 变动；固定运行时保持 TDF 25.8.3.2 8ca8d55c，manifest SHA256 d2442f3e...，RUNTIME_CHANGE=NONE。7 项等价指标全过：(1) TEST_INVENTORY_EQUIVALENCE PASS（verify-test-inventory.py --report-sizes --strict-normal-fault：pre-split=607/607、96/96 _data、MOVED=441/SPLIT_WITH_TRACE=37/UNMOVED_BASELINE=129/INTENTIONALLY_REMOVED=0、live_slots=644、orphans=0、executables 17->44、CTests 43->124、补注册 table-sort 156.25s PASS）；(2) SEMANTIC_EQUIVALENCE PASS（0 断言削弱、0 Python oracle 删减、0 既有 QTRY 超时放宽、0 fault 泄漏进 CONTRACT）；(3) KNOWN_FAILURE_EQUIVALENCE PASS（全部历史边界原样保留，并因拆分 image-wrap 暴露既有未改断言失败 ImageTests::imageAlignWorkflow(left) @ ImageTests.cpp:1680，原样保留）；(4) RUNTIME_CHANGE NONE；(5) TEST_RUNTIME_DELTA（最大 CTest watchdog 2400s->390s 降 6.15x、launcher 2370s->360s、design-lab 1230s-><=330s、table-split >120s->74.34s PASS、table-select 120.90s->92.87s PASS）；(6) FAILURE_SCOPE_DELTA（最大单测文件 28,592 LOC->3,386 LOC 降 8.44x、0 文件 >4000 LOC、最大槽数 173->40、normal/fault 严格分离、4 轴标签 CAN_PARALLEL=84/MUST_SERIAL=40/23 域/0 misc）；(7) PARALLELISM_CHANGE（ctest -j2 21/21 CAN_PARALLEL PASS，687.12 sec*proc -> 389.87s 实墙钟 1.76x 加速，0 flake/碰撞；PURE 0.02-0.72s）。exact-HEAD 33aa49c 实测：全量 44 测试可执行文件 + libreoffice-modern + lm-lok-worker 构建 0 错 0 警告；publish-evidence.py --dry-run 由历史 BLOCKED 转为 PASS（.local/ui-evidence/33aa49c829eb-wy37_esu，DPR1 28/28 259 PNG 107.7s qmlWarnings=[] 含 1 条既有 DelegateModel::cancel；DPR2 28/28 259 PNG 148.6s qmlWarnings=[] 0 DelegateModel::cancel；16/16 selected manifest）；串行 GUI_PRIVATE smoke/runtime 7/7 PASS（146.97s）；全套静态与治理单测 15/15 PASS（含 test-validation-plan 16/16 + retrospective-json、test-handoff 91/91、test-isolated-gui-launcher 29/29、test-evidence-publisher 10/10、check-mermaid.mjs ROADMAP.md PASS）；独立 Reviewer APPROVE（0 P0/0 P1）与 Adversarial Challenger CONFIRM_CORRECT 签字。诚实保留 DevBox 环境与历史边界：Ubuntu 24.04 kwin_wayland 5.27.11 致 architecture-runtime / architecture-runtime-fault / classic-wayland-feature-ui 报 INFRA_FAILURE；缺 poppler-utils 致 writer-export-pdf-contract BLOCKED；classic-save-as-picker-ui 保留 PARKED/HUMAN；spelling-native / spelling-ui-native UNREGISTERED；architecture-native-fcitx-isolated HUMAN-GATED（LM_NATIVE_FCITX_CASE=0）；writer-export-import-fault 3 项原样 SIGSTOP-reopen 21.0-21.25s vs 既有 20000ms QTRY（2-vCPU 未放宽）；table-structure/table-delete 保持既有 120s 2-vCPU watchdog；ImageTests::imageAlignWorkflow(left) 既有失败原样保留；未声称 124 项单体整批全绿、26.8.3 迁移、Core/Engine v2/Rust 或 Human 视觉验收；ACCEPT WITH CONDITIONS，Classic/Writer PARTIAL，REVIEW_DEFERRED。历史 Phase 1 冻结基线（464d640a，.local/classic-table-toolbar-preflight/exact/verification.json SHA256 9b841892...；31f14ac3 M0b + 5d87b051 M1 + 730f3fd0 M2 + 464d640a M3：31/36 串行 CTest、11/11 非 KWin6 Core Smoke、DPR1 38/38 315 PNG、DPR2 21/21 + 7/7；远端 CI caac533 run 46789008519 & 2df5dd3 run 47506827600 均 SUCCESS）完整保留，未改写为 Phase 2 证据。M0-T 封版提交 349b4ec 远端 Static quality CI 47644949210（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47644949210，job tracked-evidence 146067621527）与 exact-HEAD cb42a3a 远端 Static quality CI 47645068792（https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47645068792，job tracked-evidence 146068000035）均已达 SUCCESS（含 verify-test-inventory.py --strict-normal-fault 与 Actual Mermaid syntax）。`
 
 ### Phase 2 Architecture Batch — M0-T Test Architecture Refactor（DONE / SEALED，commits `538c6ec..33aa49c`）
 
@@ -349,7 +361,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 `writer.fontColor` typed/native workflow 和共享 Classic palette；没有新增 raw UNO、Registry identity
 或 document semantics。Character Highlighting 仍因 native mutation 不可靠而 PARKED。
 
-### Current Remainder Audit
+### Phase 1 历史剩余审计（不参与 Phase 2 排序）
 
 - **M3 Post-M1/M2 约 90% 成熟度剩余审计（`2026-12-02`，source `464d640a`）**：全量核对 `docs/ui/official-command-inventory.csv` 全部 `1,098` 行（`358` active / `264` structural / `476` not-implemented；`366` 唯一 `default_visible=True` not-implemented UNO 100% 划分为：`29` QML/C++ 适配器或他面已生效 + `2` 已在 `Table Properties...` 生效 + `85` `PARKED`/`LEGACY`/DrawShell 排除 + `250` 未停放余量，其中 **`0`** 项 P1 常见可见 Writer 缺口、`2` 项低增益重复入口、`44` 项次级/高 LOK 阻塞风险扩展、`204` 项 [`81.6%`] 专科/绘图/表单/非 Writer/外部能力）与 `docs/ui/command-coverage.csv` 全部 `209` 行（`11` YES + `150` bounded v1 + `45` `PARKED`/NO + `3` `LEGACY`，`0` 项未停放非遗产空白行）。按 2026-11-17 Human 方向，不机械扫边缘命令，转入约 90% 成熟度集中复核与私有 KWin `--gui-only` 全流程 source-blind 黑盒 UX 复走查（`docs/ui/human-like-ux-review.md`）；`ACCEPT WITH CONDITIONS`、Classic/Writer `PARTIAL`、`REVIEW_DEFERRED` 及全部既有 `PARKED`/Human 边界保持不变。
 - **M2（`730f3fd0c0ed4167d87d4391c5685dc65cbdfe2f`）`Table > Size > Distribute Rows Evenly` Bounded v1 + Step-a `PARKED`（`TABLE-024`/`TABLE-025`）+ M3 `table-select` watchdog 校准（`464d640a4007e86604b440c15937f2b5f89df818`）**：在 `menubar.xml /.uno:TableMenu/.uno:TableAutoFitMenu` order 3 与 Command Palette 启用 `writer.tableDistributeRows`（`.uno:DistributeRows`），抽取领域所有者 `TableDistributeRows{Actions,WorkerState,SessionState}`，实现多行单层表选区追踪（含 `S11` 单左键指针守卫、跨维度与 `clearSelectionTracking()` 防线；`S08b` 行首 `Home` 保守清锚）与 Challenge-1 `UndoCount +1 && RedoCount == 0 && receiptSuccess && validUndoBefore (< INT_MAX)` 门禁，双层拦截 raw `.uno:DistributeRows`/`.uno:DistributeColumns`/`.uno:MergeTable`，`.uno:OptimizeTable` 保持未接通禁用。20 例 Step-a unipoll 实测（`.local/classic-table-toolbar-preflight/preflight-evidence.json`，SHA256 `e1f990d5ad259351459592f8a95354b13dfc14d6d8aa39a0a864c05e11f4fa8c`）确认 `.uno:DistributeRows` 8/8 PASS（0.0-twip Undo/Redo/重开 ODF 精度），并证实 `.uno:DistributeColumns`（`TABLE-024`：`DC-P2` 单列伪 `SwUndoAttrTable` + `1.01`-twip Undo 列宽漂移 + `DC-P3c` 相对宽改写）与 `.uno:MergeTable`（`TABLE-025`：`MT-P4` 三表同步 VCL `SwMergeTableDlg` 挂死 248 `pollCb` `rc=124` + `MT-P1/P2` `success=false` 与 Undo 伪表头污染）均为 **`PARKED`**。M3 验证（`.local/classic-table-toolbar-preflight/exact/verification.json`，SHA256 `9b84189260912bf29d1f4cd78fe901ac5e01fb62041a007af630bffea8f51e01`，source `464d640a`）：36 项串行 `-j1` CTest 中 31/36 PASS（含校准后 `table-select` 6/6 `120.90s`、`table-distribute-rows` 4/4、`table-toolbar-ui` 7/7、`table-toolbar-gui-only` 4/4、`writer-domain-state` 26/26、`design-safety` 17/17、Batch 1 13/13），5 项既有旧预算套件（`table-structure`/`table-delete`/`table-split` 120s、`image-wrap`/`logic-hardening` 270s）在 2-vCPU DevBox 触达 watchdog（`exit 124`，0 断言失败，原样保留）；组件级非 KWin6 Core Smoke 11/11 PASS；声明序 DPR1 20 槽 38/38 PASS（保留 1 条已知 `DelegateModel::cancel` 与未排序 CLI 负例 `20261202-010804`）、DPR2 9 槽 21/21 PASS、DPR2 `table-toolbar-tests` 7/7 PASS；诚实保留 Ubuntu 24.04 `kwin 5.27.11` `architecture-runtime`/`run-core-smoke.py` `INFRA_FAILURE`、校准前 `table-select` 120s 超时（`20261201-213827`/`221223`）、编译 smoke 既有 `86` 条 teardown `TypeError`、`spelling-native`/`spelling-ui-native` UNREGISTERED、`architecture-native-fcitx-isolated` NOT RUN（`LM_NATIVE_FCITX_CASE=0`）与旧机 `.local/` `NOT LOCALLY AVAILABLE`。
@@ -764,7 +776,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `cb42a3a16a7b76634d8e2bc29ea09884402276ff` |
+| origin/main | `f20e06f64cabb0b732e6ad166077c3d63574d5f7` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

@@ -40,6 +40,59 @@ setting and hit an NVIDIA OpenCL initialization crash; its separate core/log
 remain in `.local/foundation-loop25-crash.txt`. Probe now uses environment-only
 arguments and the same OpenCL policy. It deliberately does not assert teardown.
 
+## M1 stock differential
+
+**HUMAN / NEW_BLOCKER, 2026-12-13.** The local experiment `3faa1a8` includes the
+staging tools from `6746c8e`. Main retains the 25.8 helper and packaging contract.
+Do not promote, package or open personal files in this experimental build.
+
+The [upstream tag](https://github.com/LibreOffice/core/tree/libreoffice-26.8.3.1)
+peels from `80b13170fbe29d19ee0a7b8f56cc4cb7fe8bfcb2` to
+`861effc5289d539f15c4c18d1ba8579ffd78728b`. The TDF Linux x86_64 DEB bundle,
+SDK and source tarball matched the three SHA-256 values in the [M1 contract](agent/STATE.md).
+The four vendored headers matched the source archive. The unpacked versionrc and live
+BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a510875fc7c6d46dc1c4eb7a9cae3578a798`
+and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
+
+Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
+`differential-index.json` has SHA-256 `ea19a0ac6057ef232ee807cb0cdfbbb24c78e5df01c782b56276b3ba9f8ee7a4`.
+The final read-only `staged/libreoffice/manifest.json` has SHA-256
+`f1c7502a4c4f798e1ad29136f3c07fcb678db7f2c4c4c5600c7a6fba39f8cc9d`.
+The first stage under `.local/staged-runtime-26.8.3.1/` recorded the original
+unipoll probe setting. Both inventories match across 13,946 files. The merged Core
+digest is `c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7`.
+Strict staging failed on libofficebean.so → libjawt.so. Development-only staging
+retained this unresolved dependency across 205 ELF checks. The helper also logged
+a libcurl version warning from libproxy. No release qualification.
+
+| Classification | Evidence and boundary |
+| --- | --- |
+| ENVIRONMENT_BOUND | The sealed TDF 25.8 oracle and local M0-T index were unavailable. Dev f48bd21 gave one poll and 6/6 selected Foundation results on the earlier comparison build. Python 3.14 exposed a pre-existing symlink-loop check failure. The isolated tooling passed 26 cases with strict resolution. Main still has the old check. |
+| UPSTREAM_CHANGED | Office/document sizes changed from 208/640 to 216/632. Accessibility slots moved from 560/568/576 to 552/560/568. JSDialog disappeared. The candidate guards all 15 paths, including eight previously unguarded dispatches. Only the typed Word Count refusal was exercised end to end. |
+| NEW_BLOCKER | Stock unipoll returned with zero polls. The isolated debugger saw InitVCL before ImplSVMain and no ImplSVMainRun. Compare [initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8396-L8405) with the [already-initialized return](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/app/svmain.cxx#L189-L200). |
+| PARTIAL experiment | The threaded probe saw 17 callbacks off the owner thread. The worker queued owned copies and checked epoch on receipt. The early development build rendered the controlled ODT in `writer-first.png`. No final-build visual claim. Embedded Math requires the original poll teardown barrier and was guarded. |
+| PARTIAL recovery | Undo/Redo first failed with unknown graphic selection. Immediate registration observed native EMPTY while 3/100 ms delays missed it. Earlier subscription preserved the unknown-state guard. An intermediate Word Count test expected the worker error at the session layer. Final checks cover both messages. Isolated offscreen `contract_final` 12/12 and `fault_final` 6/6 include setup/cleanup. Timing independence remains unproven. |
+| NEW_BLOCKER | `table_first` 5 passed, 1 failed. `WriterTableStructureTests::tableNativeCellContextRejection` line 79, log SHA-256 `eceb166a06dd59186b995bbf185545670892c2f88f4ce70b7df5132731a02849`. |
+
+The test created a 2×2 table, saved the blank table, undid/redid insertion,
+pasted `A1 中文`, posted Tab down/up and immediately pasted `B1 value`.
+The second paste reported success. The paragraph returned `A1 中文B1 value`
+instead of `B1 value`. The assertion stopped the test before the filled file
+was saved. [Writer posts keys asynchronously](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/uno/unotxdoc.cxx#L4009-L4013)
+and [paste dispatches a command](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6205).
+Ordering is a hypothesis. Wrong-cell persistence and upstream culpability remain
+unconfirmed. Under a renewed diagnostic scope compare actual cell XML, reopen,
+undo/redo and native focus events on disposable copies before considering any fix.
+A sleep or a synthetic selection event cannot establish an ordering contract.
+
+Full split waves, historical PARKED matrix, native IME, final DPR evidence and
+M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
+candidate only (excluding 2,372 vendored/header metadata lines) is
+`ADDED_CORE_LOC=0`, `ADDED_MODERN_LOC=476` including tooling/tests,
+`REMOVED_MODERN_WORKAROUND_LOC=0` credited, `REMOVED_DUPLICATE_TEST_LOC=0`,
+`PRIVATE_ENGINE_PATCHES_ADDED=0`, `PRIVATE_ENGINE_PATCHES_REMOVED=0`,
+`UPSTREAMABLE_PATCHES=0`. No new frontend UNO knowledge or Engine v2 contract.
+
 ## Location and loader isolation
 
 Default install layout:
