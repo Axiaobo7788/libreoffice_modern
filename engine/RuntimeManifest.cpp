@@ -18,13 +18,60 @@ bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
 }
 QString RuntimeManifest::validateVersion(const QByteArray &version) {
   const auto o = QJsonDocument::fromJson(version).object();
+#ifdef LM_STOCK_LOK26
+  if (!isValidatedBuild(o.value("BuildId").toString()) ||
+      o.value("ProductVersion").toString() != "26.8" ||
+      o.value("ProductExtension").toString() != ".3.1")
+    return "LOK ABI incompatible: expected TDF 26.8.3.1 / 861effc5";
+#else
   if (!isValidatedBuild(o.value("BuildId").toString()) ||
       o.value("ProductVersion").toString() != "25.8")
     return "LOK ABI incompatible: this helper is built for LibreOffice "
            "25.8.3.2 commits 8ca8d55c or f48bd21 only; runtime requires its "
            "matching helper/headers";
+#endif
   return {};
 }
+#ifdef LM_STOCK_LOK26
+QString RuntimeManifest::verifyStockInstallation(const QString &root) {
+  // Even an explicit development path must be a verified, merged stock
+  // installation. Never infer ABI compatibility from the host version.
+  if (const auto error = verify(root, true); !error.isEmpty())
+    return error;
+  QFile file(root + "/manifest.json");
+  if (!file.open(QIODevice::ReadOnly))
+    return "Stock runtime manifest unreadable";
+  const auto manifest = QJsonDocument::fromJson(file.readAll()).object();
+  if (manifest.value("version").toString() != "26.8.3.1" ||
+      manifest.value("sourceTag").toString() != "libreoffice-26.8.3.1" ||
+      !isValidatedBuild(manifest.value("headers").toObject().value("sourceCommit").toString()) ||
+      QFileInfo::exists(root + "/program/libsofficeapp.so"))
+    return "Stock runtime version, headers or layout mismatch";
+  bool pinned = false;
+  for (const auto entry : manifest.value("files").toArray()) {
+    const auto item = entry.toObject();
+    if (item.value("path").toString() == "program/libmergedlo.so")
+      pinned = item.value("sha256").toString() ==
+          "c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7";
+  }
+  QFile version(root + "/program/versionrc");
+  if (!pinned || !version.open(QIODevice::ReadOnly))
+    return "Stock runtime Core or versionrc mismatch";
+  bool seen = false;
+  bool versionSection = false;
+  while (!version.atEnd()) {
+    const auto line = version.readLine().trimmed();
+    if (line.startsWith('['))
+      versionSection = line == "[Version]";
+    if (line.toLower().split('=').first().trimmed() != "buildid")
+      continue;
+    if (!versionSection || seen || line != QByteArray("buildid=") + validatedBuild)
+      return "Stock runtime buildid mismatch";
+    seen = true;
+  }
+  return seen ? QString() : QStringLiteral("Stock runtime buildid missing");
+}
+#endif
 QString RuntimeManifest::verify(const QString &root, bool required) {
   const QFileInfo manifestInfo(root + "/manifest.json");
   if (manifestInfo.isSymLink())

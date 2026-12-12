@@ -2,6 +2,9 @@
 #include "document/DocumentSession.h"
 #include "document/ModernDocumentView.h"
 #include "engine/RuntimeManifest.h"
+#ifdef LM_STOCK_LOK26
+#include "tests/support/SessionTestAccess.h"
+#endif
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
@@ -875,12 +878,54 @@ private slots:
     QVERIFY(lm::RuntimeManifest::isValidatedBuild(
         lm::RuntimeManifest::validatedReleaseBuild));
     QVERIFY(!lm::RuntimeManifest::isValidatedBuild(QString(40, QLatin1Char('0'))));
+    const auto stock = lm::RuntimeManifest::validateVersion(
+        R"({"ProductVersion":"26.8","ProductExtension":".3.1","BuildId":"861effc5289d539f15c4c18d1ba8579ffd78728b"})");
+#ifdef LM_STOCK_LOK26
+    QVERIFY(stock.isEmpty());
+    // A real typed request must return a bounded rejection instead of
+    // opening an invisible VCL dialog or timing out in the helper.
+    QSignalSpy nativeCount(lm::test::SessionTestAccess::engine(*session),
+                           &lm::LibreOfficeEngine::wordCountResult);
+    QSignalSpy count(session.get(), &lm::DocumentSession::wordCountFinished);
+    const auto beforeUndo = session->undoHistory();
+    const auto beforeRedo = session->redoHistory();
+    const auto beforeDirty = session->dirty();
+    QVERIFY(session->requestWordCount(session->documentEpoch(),
+                                      session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(count.size(), 1, 5000);
+    QVERIFY(!count.first().at(4).toBool());
+    QCOMPARE(nativeCount.size(), 1);
+    QVERIFY(!nativeCount.first().at(4).toBool());
+    QVERIFY(!nativeCount.first().at(5).toBool());
+    QCOMPARE(nativeCount.first().at(6).toString(),
+             QStringLiteral("Word Count is unavailable for this document context"));
+    QCOMPARE(count.first().at(5).toString(),
+             lm::DocumentSession::tr("Word Count could not be read safely; reopen before retrying"));
+    QVERIFY(!session->wordCountAvailable());
+    QVERIFY(!session->wordCountPending());
+    QVERIFY(session->ready());
+    QCOMPARE(session->dirty(), beforeDirty);
+    QCOMPARE(session->undoHistory(), beforeUndo);
+    QCOMPARE(session->redoHistory(), beforeRedo);
+    QVERIFY(lm::RuntimeManifest::validateVersion(
+        R"({"ProductVersion":"26.8","ProductExtension":".3.2","BuildId":"861effc5289d539f15c4c18d1ba8579ffd78728b"})")
+        .contains("LOK ABI incompatible"));
+    QVERIFY(lm::RuntimeManifest::validateVersion(
+        R"({"ProductVersion":"25.8","BuildId":"f48bd21eb74b0791477f054da186b072e103d642"})")
+        .contains("LOK ABI incompatible"));
+    QVERIFY(lm::RuntimeManifest::validateVersion(
+        R"({"ProductVersion":"25.8","BuildId":"8ca8d55c161d602844f5428fa4b58097424e324e"})")
+        .contains("LOK ABI incompatible"));
+    QVERIFY(!lm::RuntimeManifest::verifyStockInstallation(mergedRoot).isEmpty());
+#else
+    QVERIFY(stock.contains("LOK ABI incompatible"));
     QVERIFY(lm::RuntimeManifest::validateVersion(
                 R"({"ProductVersion":"25.8","BuildId":"f48bd21eb74b0791477f054da186b072e103d642"})")
                 .isEmpty());
     QVERIFY(lm::RuntimeManifest::validateVersion(
                 R"({"ProductName":"LibreOffice","ProductVersion":"25.8","ProductExtension":".3.2","BuildId":"8ca8d55c161d602844f5428fa4b58097424e324e"})")
                 .isEmpty());
+#endif
     QVERIFY(lm::RuntimeManifest::validateVersion(
                 R"({"ProductVersion":"25.8","BuildId":"0000000000000000000000000000000000000000"})")
                 .contains("LOK ABI incompatible"));

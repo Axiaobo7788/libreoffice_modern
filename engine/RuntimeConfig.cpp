@@ -136,7 +136,13 @@ void RuntimeConfig::configureEnvironment() const {
   qputenv("SAL_DISABLE_OPENCL", "1");
   qputenv("VCL_HIDE_WINDOWS", "1");
   qputenv("OOO_DISABLE_RECOVERY", "1");
+#ifdef LM_STOCK_LOK26
+  // In stock 26.8 unipoll preinitializes VCL, so ImplSVMain returns
+  // before the first poll. Use LOK's own desktop thread for this build.
+  qputenv("SAL_LOK_OPTIONS", "compact_fonts");
+#else
   qputenv("SAL_LOK_OPTIONS", "unipoll:compact_fonts");
+#endif
   qputenv("LC_NUMERIC", "C");
   qunsetenv("LOK_ALLOWLIST_LANGUAGES");
   if (!dictionaryExtension.isEmpty())

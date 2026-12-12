@@ -5,6 +5,11 @@
 #include "engine/writer/formatting/TableDistributeRowsActions.h"
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
+// Keep rejecting the historical wire value even when the SDK omits its name.
+static constexpr int historicalJsDialogCallback = 46;
+#ifndef LM_STOCK_LOK26
+static_assert(historicalJsDialogCallback == LOK_CALLBACK_JSDIALOG);
+#endif
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -1680,7 +1685,7 @@ private slots:
           const QByteArray payload = rawCallbacks[i][2].toByteArray();
           QVERIFY2(type != LOK_CALLBACK_UNO_COMMAND_RESULT, payload.constData());
           QVERIFY2(type != LOK_CALLBACK_WINDOW, payload.constData());
-          QVERIFY2(type != LOK_CALLBACK_JSDIALOG, payload.constData());
+          QVERIFY2(type != historicalJsDialogCallback, payload.constData());
           if (type == LOK_CALLBACK_STATE_CHANGED)
             QVERIFY2(payload != ".uno:ModifiedStatus=true", payload.constData());
         }

@@ -17,8 +17,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
-struct _LibreOfficeKit;
-struct _LibreOfficeKitDocument;
+#include <LibreOfficeKit/LibreOfficeKit.h>
 class QTimer;
 class QTemporaryFile;
 namespace lm {
@@ -1175,10 +1174,10 @@ private:
   int m_noteSelectionUtf8Bytes = 0;
   bool m_noteReceipt = false;
   struct OfficeDelete {
-    void operator()(_LibreOfficeKit *) const;
+    void operator()(LibreOfficeKit *) const;
   };
   struct DocumentDelete {
-    void operator()(_LibreOfficeKitDocument *) const;
+    void operator()(LibreOfficeKitDocument *) const;
   };
   struct CallbackContext {
     LibreOfficeWorker *engine;
@@ -1198,8 +1197,8 @@ private:
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);
   RuntimeConfig m_config;
-  std::unique_ptr<_LibreOfficeKit, OfficeDelete> m_office;
-  std::unique_ptr<_LibreOfficeKitDocument, DocumentDelete> m_document;
+  std::unique_ptr<LibreOfficeKit, OfficeDelete> m_office;
+  std::unique_ptr<LibreOfficeKitDocument, DocumentDelete> m_document;
   QString m_documentPath;
   std::vector<std::unique_ptr<CallbackContext>> m_contexts;
   std::shared_ptr<std::atomic<quint64>> m_latest;

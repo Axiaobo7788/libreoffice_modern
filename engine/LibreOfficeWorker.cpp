@@ -45,8 +45,8 @@
 #include "writer/formatting/ListStructureActions.h"
 #include "writer/formatting/ListStructureWorkerState.h"
 #include "LanguageSelection.h"
-#include <LibreOfficeKit/LibreOfficeKit.h>
-#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include "LokAdapter.h"
+#include <QThread>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <QAbstractEventDispatcher>
 #include <QBuffer>
@@ -165,7 +165,7 @@ bool validCaption(const QString &caption) {
   return true;
 }
 
-QString boundedTextSelectionIdentity(_LibreOfficeKitDocument *document,
+QString boundedTextSelectionIdentity(LibreOfficeKitDocument *document,
                                      QByteArray *sha256, int *utf8Bytes) {
   if (!document ||
       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getTextSelection))
@@ -1201,7 +1201,7 @@ void LibreOfficeWorker::runLoop() {
   m_loopRunning = false;
   if (!m_stopping)
     emit failed(m_epoch, "LOK unipoll loop returned unexpectedly; use a "
-                         "validated runtime (25.8.3.2)");
+                         "matching validated runtime");
   shutdown();
 }
 int LibreOfficeWorker::poll(void *context, int timeoutUs) {
@@ -1241,6 +1241,19 @@ void LibreOfficeWorker::wake(void *context) {
 }
 void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
   auto *c = static_cast<CallbackContext *>(data);
+#ifdef LM_STOCK_LOK26
+  // LOK can call us with SolarMutex held. Never block waiting for Qt or
+  // carry a borrowed payload/context past this call. Recheck on the owner.
+  if (QThread::currentThread() != c->engine->thread()) {
+    QMetaObject::invokeMethod(c->engine,
+        [context = *c, type, bytes = QByteArray(payload)]() mutable {
+          onCallback(type, bytes.isNull() ? nullptr : bytes.constData(), &context);
+        }, Qt::QueuedConnection);
+    return;
+  }
+  if (c->engine->m_stopping || !c->engine->m_document)
+    return;
+#endif
   if (c->epoch != c->engine->m_epoch)
     return;
   bool suppressPlainTextContentControlReceipt = false;
@@ -1649,7 +1662,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_documentPropertiesTicket ||
        c->engine->m_documentPropertiesIntent)) {
     const auto object = QJsonDocument::fromJson(
@@ -1748,7 +1761,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           "LibreOffice opened an unexpected dialog for Document Properties");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_paragraphIndentState->ticket ||
        c->engine->m_paragraphIndentState->intent)) {
     const auto object = QJsonDocument::fromJson(
@@ -1781,8 +1794,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       QString contractError;
       const auto data = paragraphIndentDialogData(object, &contractError);
       if (!contractError.isEmpty() || !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(worker->m_document.get())) {
         queueFailure(contractError.isEmpty()
                          ? QStringLiteral("Paragraph native dialog control is unavailable")
                          : contractError);
@@ -1819,7 +1831,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               return;
             const QByteArray cancel =
                 R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, cancel.constData());
           });
         }
@@ -1872,11 +1884,11 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Paragraph indents");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_tableLayoutState->pending()) {
+  if (lokIsJsDialog(type) && c->engine->m_tableLayoutState->pending()) {
     const auto event = QJsonDocument::fromJson(QByteArray(payload ? payload : "")).object();
     c->engine->handleTableLayoutDialog(event, c->epoch);
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_pageColumnsState->ticket ||
        c->engine->m_pageColumnsState->intent)) {
     const auto object = QJsonDocument::fromJson(
@@ -1908,8 +1920,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       QString contractError;
       const auto data = pageColumnsDialogData(object, &contractError);
       if (!contractError.isEmpty() || !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(worker->m_document.get())) {
         queueFailure(contractError.isEmpty()
                          ? QStringLiteral(
                                "Page columns native dialog control is unavailable")
@@ -1934,7 +1945,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   state->intent != intent || state->windowId != windowId ||
                   !worker->m_document)
                 return;
-              worker->m_document->pClass->sendDialogEvent(
+              lokSendDialogEvent(
                   worker->m_document.get(), windowId, action.constData());
               QTimer::singleShot(
                   350, worker,
@@ -1947,7 +1958,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 state->responseSent = true;
                 const QByteArray accept =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId, accept.constData());
               });
             });
@@ -1963,7 +1974,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               return;
             const QByteArray cancel =
                 R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, cancel.constData());
           });
         }
@@ -1999,7 +2010,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Page columns");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_characterFormatState->ticket ||
        c->engine->m_characterFormatState->intent)) {
     const auto object = QJsonDocument::fromJson(
@@ -2032,8 +2043,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       QString contractError;
       const auto data = characterFormatDialogData(object, &contractError);
       if (!contractError.isEmpty() || !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(worker->m_document.get())) {
         queueFailure(contractError.isEmpty()
                          ? QStringLiteral(
                                "Character native dialog control is unavailable")
@@ -2071,7 +2081,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               return;
             const QByteArray cancel =
                 R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, cancel.constData());
           });
         }
@@ -2109,7 +2119,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           "LibreOffice opened an unexpected dialog for Character format");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_spellingState->ticket || c->engine->m_spellingState->intent)) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -2244,13 +2254,13 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   {"data", QString::number(
                                worker->m_spellingState->expectedSuggestionIndex)}})
                                       .toJson(QJsonDocument::Compact);
-              worker->m_document->pClass->sendDialogEvent(
+              lokSendDialogEvent(
                   worker->m_document.get(), windowId, select.constData());
             }
             const QByteArray change =
                 R"({"id":"change","type":"pushbutton","cmd":"click","data":""})";
             worker->m_spellingState->mutationStarted = true;
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, change.constData());
           });
         });
@@ -2276,7 +2286,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
             {"id", responseId}, {"type", "responsebutton"},
             {"cmd", "click"}, {"data", QString::number(response)}})
                                 .toJson(QJsonDocument::Compact);
-        worker->m_document->pClass->sendDialogEvent(
+        lokSendDialogEvent(
             worker->m_document.get(), messageWindow, answer.constData());
         queueClose();
       }
@@ -2315,7 +2325,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Spelling");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       (c->engine->m_thesaurusState->ticket ||
        c->engine->m_thesaurusState->intent)) {
     const auto object = QJsonDocument::fromJson(
@@ -2348,8 +2358,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       QString contractError;
       const auto data = thesaurusDialogData(object, &contractError);
       if (!contractError.isEmpty() || !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(worker->m_document.get())) {
         queueFailure(contractError.isEmpty()
                          ? QStringLiteral("Thesaurus native dialog control is unavailable")
                          : contractError);
@@ -2395,12 +2404,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                     {"cmd", QStringLiteral("select")},
                     {"data", QString::number(state->expectedNativeRow)}})
                                         .toJson(QJsonDocument::Compact);
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId, select.constData());
                 const QByteArray replace =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
                 state->mutationStarted = true;
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId, replace.constData());
               });
             });
@@ -2428,9 +2437,9 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       queueFailure("LibreOffice opened an unexpected dialog for Thesaurus");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_wordCount->ticket)
+  if (lokIsJsDialog(type) && c->engine->m_wordCount->ticket)
     c->engine->receiveWordCountDialog(QByteArray(payload ? payload : ""));
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sortIntent) {
+  if (lokIsJsDialog(type) && c->engine->m_sortIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     auto *worker = c->engine;
@@ -2454,8 +2463,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
         !worker->m_sortWindowId) {
       if (!sortDialogContractValid(object, worker->m_sortMode) ||
           !worker->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(worker->m_document.get())) {
         worker->m_sortWindowId =
             object.value("id").toVariant().toULongLong();
         queueFailure(
@@ -2476,7 +2484,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 return;
               const QByteArray ok =
                   R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-              worker->m_document->pClass->sendDialogEvent(
+              lokSendDialogEvent(
                   worker->m_document.get(), windowId, ok.constData());
             });
           });
@@ -2492,7 +2500,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 return;
               const QByteArray change =
                   R"({"id":"down1","type":"radiobutton","cmd":"change","data":"true"})";
-              worker->m_document->pClass->sendDialogEvent(
+              lokSendDialogEvent(
                   worker->m_document.get(), windowId, change.constData());
             });
           });
@@ -2517,7 +2525,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               return;
             const QByteArray ok =
                 R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, ok.constData());
           });
         });
@@ -3153,7 +3161,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       c->engine->m_tableOfContentsIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3173,8 +3181,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       }
       if (!windowId || !okResponse || !cancelResponse ||
           !c->engine->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(c->engine->m_document.get())) {
         if (!c->engine->m_tableOfContentsFinishQueued) {
           c->engine->m_tableOfContentsWindowId = windowId;
           c->engine->m_tableOfContentsFinishQueued = true;
@@ -3209,7 +3216,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                   return;
                 const QByteArray arguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     arguments.constData());
               });
@@ -3235,7 +3242,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       c->engine->m_indexEntryState->intent) {
     auto *worker = c->engine;
     auto *state = worker->m_indexEntryState.get();
@@ -3261,8 +3268,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       const auto insert = findDialogControl(object, "insert", "pushbutton");
       const auto close = findDialogControl(object, "close", "pushbutton");
       const bool contract = windowId && worker->m_document &&
-          LIBREOFFICEKIT_DOCUMENT_HAS(worker->m_document.get(),
-                                      sendDialogEvent) &&
+          lokSupportsJsDialog(worker->m_document.get()) &&
           entry.value("enabled") == true &&
           entry.value("text").toString() == state->selectedText &&
           type.value("enabled") == true &&
@@ -3282,7 +3288,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
               return;
             const QByteArray click =
                 R"({"id":"insert","type":"pushbutton","cmd":"click","data":""})";
-            worker->m_document->pClass->sendDialogEvent(
+            lokSendDialogEvent(
                 worker->m_document.get(), windowId, click.constData());
             QTimer::singleShot(500, worker, [worker, epoch, intent] {
               worker->enqueue([worker, epoch, intent] {
@@ -3327,7 +3333,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       fail("LibreOffice opened an unexpected dialog for Index Entry insertion");
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_tableCaptionIntent) {
+  if (lokIsJsDialog(type) && c->engine->m_tableCaptionIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (object.value("dialogid") == "InsertCaptionDialog" &&
@@ -3359,8 +3365,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           position.value("selectedEntries").toArray() ==
               QJsonArray{imageTarget ? "1" : "0"} &&
           c->engine->m_document &&
-          LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                      sendDialogEvent);
+          lokSupportsJsDialog(c->engine->m_document.get());
       if (!contract) {
         if (!c->engine->m_tableCaptionFinishQueued) {
           c->engine->m_tableCaptionWindowId = windowId;
@@ -3399,12 +3404,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                         {"cmd", "change"},
                         {"data", worker->m_tableCaptionText}})
                         .toJson(QJsonDocument::Compact);
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     captionArguments.constData());
                 const QByteArray okArguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     okArguments.constData());
               });
@@ -3430,7 +3435,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG &&
+  if (lokIsJsDialog(type) &&
       c->engine->m_tableOfContentsEditIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
@@ -3452,8 +3457,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           findEnabledDialogControl(object, "title", "edit");
       if (!windowId || !okResponse || !cancelResponse || !titleControl ||
           !c->engine->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(c->engine->m_document.get())) {
         if (!c->engine->m_tableOfContentsEditFinishQueued) {
           c->engine->m_tableOfContentsEditWindowId = windowId;
           c->engine->m_tableOfContentsEditFinishQueued = true;
@@ -3490,12 +3494,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                         {"cmd", "change"},
                         {"data", worker->m_tableOfContentsEditTitle}})
                         .toJson(QJsonDocument::Compact);
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     titleArguments.constData());
                 const QByteArray okArguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     okArguments.constData());
               });
@@ -3521,7 +3525,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionState->renameIntent) {
+  if (lokIsJsDialog(type) && c->engine->m_sectionState->renameIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (object.value("dialogid") == "EditSectionDialog" &&
@@ -3576,8 +3580,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (!windowId || !okResponse || !cancelResponse ||
           !findEnabledDialogControl(object, "curname", "edit") ||
           !c->engine->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(c->engine->m_document.get())) {
         failure =
             "LibreOffice returned an unsupported section-management dialog contract";
       } else if (!exactSingleSection) {
@@ -3623,12 +3626,12 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                         {"cmd", "change"},
                         {"data", worker->m_sectionState->renameRequestedName}})
                         .toJson(QJsonDocument::Compact);
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     nameArguments.constData());
                 const QByteArray okArguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     okArguments.constData());
               });
@@ -3655,7 +3658,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           });
     }
   }
-  if (type == LOK_CALLBACK_JSDIALOG && c->engine->m_sectionState->removalIntent) {
+  if (lokIsJsDialog(type) && c->engine->m_sectionState->removalIntent) {
     const auto object = QJsonDocument::fromJson(
         QByteArray(payload ? payload : "")).object();
     if (object.value("dialogid") == "EditSectionDialog" &&
@@ -3723,8 +3726,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
           okResponses != 1 || cancelResponses != 1 || removeResponses != 1 ||
           !findEnabledDialogControl(object, "remove", "pushbutton") ||
           !c->engine->m_document ||
-          !LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                       sendDialogEvent)) {
+          !lokSupportsJsDialog(c->engine->m_document.get())) {
         failure =
             "LibreOffice returned an unsupported section-removal dialog contract";
       } else if (!exactSingleSection) {
@@ -3736,8 +3738,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
       if (!failure.isEmpty()) {
         const bool canConfirmCancel = windowId && cancelIds == 1 &&
             cancelResponses == 1 && c->engine->m_document &&
-            LIBREOFFICEKIT_DOCUMENT_HAS(c->engine->m_document.get(),
-                                        sendDialogEvent);
+            lokSupportsJsDialog(c->engine->m_document.get());
         if (canConfirmCancel) {
           c->engine->m_sectionState->removalCancelSent = true;
           c->engine->m_sectionState->removalRejection = failure;
@@ -3785,7 +3786,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->m_sectionState->removalRemoveSent = true;
                 const QByteArray removeArguments =
                     R"({"id":"remove","type":"responsebutton","cmd":"click","data":"102"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     removeArguments.constData());
               });
@@ -3821,7 +3822,7 @@ void LibreOfficeWorker::onCallback(int type, const char *payload, void *data) {
                 worker->m_sectionState->removalOkSent = true;
                 const QByteArray okArguments =
                     R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-                worker->m_document->pClass->sendDialogEvent(
+                lokSendDialogEvent(
                     worker->m_document.get(), windowId,
                     okArguments.constData());
               });
@@ -4621,6 +4622,13 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     return;
   }
   if (!m_office) {
+#ifdef LM_STOCK_LOK26
+    if (const auto error = RuntimeManifest::verifyStockInstallation(m_config.root);
+        !error.isEmpty()) {
+      emit failed(epoch, error);
+      return;
+    }
+#endif
     if (!QDir().mkpath(m_config.profile)) {
       emit failed(epoch, "Cannot create isolated profile");
       return;
@@ -4644,9 +4652,14 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
       emit failed(epoch, "LibreOfficeKit initialization failed");
       return;
     }
-    m_office->pClass->setOptionalFeatures(
-        m_office.get(),
-        LOK_FEATURE_VIEWID_IN_VISCURSOR_INVALIDATION_CALLBACK);
+    if (!m_office->pClass || m_office->pClass->nSize != sizeof(LibreOfficeKitClass)) {
+      // Never dispatch a deleter through an unrecognized table. This
+      // isolated helper stops here and the OS reclaims the native object.
+      (void)m_office.release();
+      emit failed(epoch, "LOK ABI incompatible: office class size");
+      shutdown();
+      return;
+    }
     char *version = m_office->pClass->getVersionInfo(m_office.get());
     const auto error =
         RuntimeManifest::validateVersion(QByteArray(version ? version : ""));
@@ -4656,6 +4669,10 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
       shutdown();
       return;
     }
+    m_office->pClass->setOptionalFeatures(
+        m_office.get(),
+        LOK_FEATURE_VIEWID_IN_VISCURSOR_INVALIDATION_CALLBACK);
+#ifndef LM_STOCK_LOK26
     // Desktop::Main installs SfxApplication before the first unipoll poll.
     // Loading before runLoop reaches that point dereferences an absent filter
     // matcher. Queue the load, then let the first poll execute it.
@@ -4665,9 +4682,12 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     });
     runLoop();
     return;
+#endif
   }
   auto *o = m_office.get();
-  emit initialized(epoch); // First poll follows Desktop::Main initialization.
+  // 25.8 reaches this in the first poll. Stock 26.8 waits for the
+  // desktop request handler inside lok_init_2 in threaded mode.
+  emit initialized(epoch);
   const auto source = createWriter
       ? QByteArrayLiteral("private:factory/swriter")
       : QUrl::fromLocalFile(path).toEncoded();
@@ -4681,6 +4701,25 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     return;
   }
   auto *d = m_document.get();
+  if (!d->pClass || d->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) {
+    (void)m_document.release();
+    (void)m_office.release();
+    emit failed(epoch, "LOK ABI incompatible: document class size");
+    shutdown();
+    return;
+  }
+  const auto subscribe = [this, d, epoch] {
+    auto context = std::make_unique<CallbackContext>(CallbackContext{this, epoch});
+    d->pClass->registerCallback(d, onCallback, context.get());
+    m_contexts.push_back(std::move(context)); // Retain through office teardown.
+  };
+#ifdef LM_STOCK_LOK26
+  // Stock's desktop thread can flush its initial graphic selection while
+  // /proc/self/maps is being read. Subscribe as soon as the ABI is checked.
+  // Queued events are discarded if the mapping/type audit closes the document.
+  // A missing native event still leaves graphic selection unknown.
+  subscribe();
+#endif
   QStringList mappings;
   if (const auto error =
           RuntimeManifest::validateLoadedLibraries(m_config.root, &mappings);
@@ -4695,11 +4734,9 @@ void LibreOfficeWorker::open(const QString &path, quint64 epoch,
     emit failed(epoch, "This validation lab supports Writer documents");
     return;
   }
-  auto context =
-      std::make_unique<CallbackContext>(CallbackContext{this, epoch});
-  d->pClass->registerCallback(d, onCallback, context.get());
-  m_contexts.push_back(
-      std::move(context)); // Retain immutable contexts until office teardown.
+#ifndef LM_STOCK_LOK26
+  subscribe();
+#endif
   if (LIBREOFFICEKIT_DOCUMENT_HAS(d, setAccessibilityState))
     d->pClass->setAccessibilityState(d, d->pClass->getView(d), true);
   d->pClass->initializeForRendering(d,
@@ -5473,6 +5510,18 @@ void LibreOfficeWorker::command(const QString &uno, const QByteArray &args,
     return;
   }
   const QString lowered = uno.toLower();
+#ifdef LM_STOCK_LOK26
+  // Other typed-only dialogs are denied below on both ABIs. Close the
+  // remaining raw routes on a runtime without JSDialog or a poll barrier.
+  if (lowered == ".uno:wordcountdialog" || lowered == ".uno:fontdialog" ||
+      lowered == ".uno:paragraphdialog" || lowered == ".uno:setdocumentproperties" ||
+      lowered == ".uno:spellingandgrammardialog" ||
+      lowered == ".uno:insertobjectstarmath") {
+    emit editUnchanged(m_epoch, intent,
+                       tr("This runtime does not support this native editor."));
+    return;
+  }
+#endif
   if (lowered == ".uno:insertdoc") {
     emit editUnchanged(m_epoch, intent,
                        "Text from File requires the typed API");
@@ -6537,6 +6586,10 @@ void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
                        "Section rename rejected before mutation");
     emit sectionRenameResult(epoch, intent, {}, name, false, reason);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (const auto error = sectionNameError(name); !error.isEmpty()) {
     reject(error);
     return;
@@ -6573,11 +6626,11 @@ void LibreOfficeWorker::renameOnlySection(const QString &name, quint64 epoch,
 }
 void LibreOfficeWorker::cancelSectionRenameDialog() {
   if (!m_document || !m_sectionState->renameWindowId ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(
+  lokSendDialogEvent(
       m_document.get(), m_sectionState->renameWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishSectionRename(const QString &failure) {
@@ -6613,6 +6666,10 @@ void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
                        "Section removal rejected before mutation");
     emit sectionRemovalResult(epoch, intent, {}, false, false, reason);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (epoch != m_epoch || !m_document || !m_sectionState->renameEnabled ||
       !m_imageViewWritable || !intent || m_sectionState->removalIntent ||
       m_sectionState->renameIntent || m_sectionState->intent ||
@@ -6651,11 +6708,11 @@ void LibreOfficeWorker::removeOnlySection(quint64 epoch, quint64 intent) {
 void LibreOfficeWorker::cancelSectionRemovalDialog() {
   if (!m_document || !m_sectionState->removalWindowId ||
       m_sectionState->removalDialogClosed ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(
+  lokSendDialogEvent(
       m_document.get(), m_sectionState->removalWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishSectionRemoval(const QString &failure) {
@@ -7600,6 +7657,10 @@ void LibreOfficeWorker::insertTableOfContents(
     emit tableOfContentsResult(epoch, intent, contextGeneration, false,
                                reason);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (!contextGeneration || !m_tableOfContentsEnabled ||
       !m_imageViewWritable || m_tableOfContentsIntent ||
       m_tableOfContentsUpdateIntent || m_tableOfContentsRemovalIntent ||
@@ -7634,11 +7695,11 @@ void LibreOfficeWorker::insertTableOfContents(
 }
 void LibreOfficeWorker::cancelTableOfContentsDialog() {
   if (!m_document || !m_tableOfContentsWindowId ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(
+  lokSendDialogEvent(
       m_document.get(), m_tableOfContentsWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishTableOfContents(const QString &failure) {
@@ -7717,7 +7778,7 @@ void LibreOfficeWorker::insertIndexEntry(
   if (!document || epoch != m_epoch || !intent || !contextGeneration ||
       !state->enabled || state->intent || !m_imageViewWritable ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+      !lokSupportsJsDialog(document)) {
     reject("Index Entry insertion is unavailable in the current native text context");
     return;
   }
@@ -7805,7 +7866,7 @@ void LibreOfficeWorker::insertTableCaption(
       !tableContextGeneration || !validCaption(caption) ||
       !m_tableCaptionEnabled || !m_imageViewWritable ||
       m_tableCaptionIntent || bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+      !lokSupportsJsDialog(document)) {
     reject("Caption insertion is unavailable in the current native table context");
     return;
   }
@@ -7864,7 +7925,7 @@ void LibreOfficeWorker::insertImageCaption(
       !graphicGeneration || !validCaption(caption) || !m_tableCaptionEnabled ||
       !m_imageViewWritable || m_tableCaptionIntent ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(document, sendDialogEvent)) {
+      !lokSupportsJsDialog(document)) {
     reject("Caption insertion is unavailable for the current native image selection");
     return;
   }
@@ -7902,11 +7963,11 @@ void LibreOfficeWorker::insertImageCaption(
 }
 void LibreOfficeWorker::cancelTableCaptionDialog() {
   if (!m_document || !m_tableCaptionWindowId ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(
+  lokSendDialogEvent(
       m_document.get(), m_tableCaptionWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishTableCaption(const QString &failure) {
@@ -8223,6 +8284,10 @@ void LibreOfficeWorker::editTableOfContents(
     emit tableOfContentsEditResult(epoch, intent, contextGeneration, title,
                                    false, reason);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (!contextGeneration || title.isEmpty() || title.size() > 256 ||
       !m_imageViewWritable || m_tableOfContentsEditIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsUpdateIntent ||
@@ -8260,11 +8325,11 @@ void LibreOfficeWorker::editTableOfContents(
 }
 void LibreOfficeWorker::cancelTableOfContentsEditDialog() {
   if (!m_document || !m_tableOfContentsEditWindowId ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray arguments =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(
+  lokSendDialogEvent(
       m_document.get(), m_tableOfContentsEditWindowId, arguments.constData());
 }
 void LibreOfficeWorker::finishTableOfContentsEdit(const QString &failure) {
@@ -8326,7 +8391,8 @@ void LibreOfficeWorker::insertFormulaObject(
                        "Formula Object insertion rejected before mutation");
     emit formulaObjectResult(epoch, intent, contextGeneration, false, reason);
   };
-  if (!contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
+  // Embedded Math teardown requires the Escape/poll barrier in shutdown().
+  if (!m_loopRunning || !contextGeneration || !m_imageViewWritable || m_formulaObjectIntent ||
       m_tableOfContentsIntent || m_tableOfContentsUpdateIntent ||
       m_tableOfContentsRemovalIntent || m_tableOfContentsEditIntent ||
       m_tableCaptionIntent ||
@@ -11133,6 +11199,10 @@ void LibreOfficeWorker::sortSelection(
     emit sortSelectionResult(epoch, intent, contextGeneration, mode,
                              descending, false, true, false, reason);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (!intent || !contextGeneration ||
       selectionSha256.size() !=
           QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
@@ -11184,11 +11254,11 @@ void LibreOfficeWorker::sortSelection(
 }
 void LibreOfficeWorker::cancelSortDialog() {
   if (!m_sortWindowId || m_sortResponseSent || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), m_sortWindowId,
+  lokSendDialogEvent(m_document.get(), m_sortWindowId,
                                       cancel.constData());
 }
 void LibreOfficeWorker::finishSortSelection(const QString &failure) {
@@ -11259,7 +11329,7 @@ void LibreOfficeWorker::requestWordCount(quint64 contextGeneration,
   };
   if (!m_document || epoch != m_epoch || !ticket ||
       m_wordCount->ticket || bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Word Count is unavailable for this document context");
     return;
   }
@@ -11368,12 +11438,12 @@ void LibreOfficeWorker::cancelWordCountDialog() {
   auto &state = *m_wordCount;
   if (!state.windowId || state.responseSent || state.dialogClosed ||
       !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   state.responseSent = true;
   const QByteArray close =
       R"({"id":"close","type":"responsebutton","cmd":"click","data":"7"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), state.windowId,
+  lokSendDialogEvent(m_document.get(), state.windowId,
                                       close.constData());
 }
 void LibreOfficeWorker::closeLiveWordCount(quint64 epoch, quint64 ticket) {
@@ -11437,7 +11507,7 @@ void LibreOfficeWorker::requestSpellingDialog(
   if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
       !m_dictionaryAvailable || m_spellingState->ticket || m_spellingState->intent ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Spelling is unavailable for this document context");
     return;
   }
@@ -11470,7 +11540,7 @@ void LibreOfficeWorker::applySpellingSuggestion(
       suggestion.isEmpty() || suggestion.size() > 512 ||
       suggestionIndex < 0 || suggestionIndex >= 256 ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Spelling requires a current prepared writable document");
     return;
   }
@@ -11503,11 +11573,11 @@ bool LibreOfficeWorker::spellingDialogReady() const {
 }
 void LibreOfficeWorker::cancelSpellingDialog() {
   if (!m_spellingState->windowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray close =
       R"({"id":"close","type":"responsebutton","cmd":"click","data":"7"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), m_spellingState->windowId,
+  lokSendDialogEvent(m_document.get(), m_spellingState->windowId,
                                       close.constData());
 }
 void LibreOfficeWorker::finishSpellingDialog(const QString &failure) {
@@ -11567,7 +11637,7 @@ void LibreOfficeWorker::requestThesaurusDialog(
   if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
       !m_dictionaryAvailable || m_documentReadOnly || state->ticket ||
       state->intent || bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Thesaurus is unavailable for this document context");
     return;
   }
@@ -11599,7 +11669,7 @@ void LibreOfficeWorker::applyThesaurusAlternative(
           QCryptographicHash::hashLength(QCryptographicHash::Sha256) ||
       alternative.isEmpty() || alternative.size() > 512 || nativeRow < 0 ||
       nativeRow >= 512 || bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Thesaurus requires a current prepared writable document");
     return;
   }
@@ -11633,11 +11703,11 @@ void LibreOfficeWorker::beginThesaurusDialog() {
 void LibreOfficeWorker::cancelThesaurusDialog() {
   auto *state = m_thesaurusState;
   if (!state->windowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+  lokSendDialogEvent(m_document.get(), state->windowId,
                                       cancel.constData());
 }
 void LibreOfficeWorker::finishThesaurusDialog(const QString &failure) {
@@ -11694,7 +11764,7 @@ void LibreOfficeWorker::requestDocumentProperties(
   };
   if (!m_document || epoch != m_epoch || !ticket || !contextGeneration ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Document Properties is unavailable for this document context");
     return;
   }
@@ -11724,7 +11794,7 @@ void LibreOfficeWorker::updateDocumentProperties(
   if (!m_document || epoch != m_epoch || !intent || !contextGeneration ||
       !validDocumentPropertiesUpdate(expected, values) ||
       bookmarkNavigationConflictPending() ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Document Properties requires the current bounded document context");
     return;
   }
@@ -11769,7 +11839,7 @@ void LibreOfficeWorker::sendDocumentPropertiesResponse(const QList<QByteArray> &
     return;
   }
   for (const auto &action : edits) {
-    document->pClass->sendDialogEvent(document, windowId, action.constData());
+    lokSendDialogEvent(document, windowId, action.constData());
     if (m_document.get() != document || m_documentPropertiesWindowId != windowId ||
         m_documentPropertiesFinishQueued)
       return;
@@ -11778,7 +11848,7 @@ void LibreOfficeWorker::sendDocumentPropertiesResponse(const QList<QByteArray> &
   m_documentPropertiesResponseSent = true;
   const QByteArray accept =
       R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-  document->pClass->sendDialogEvent(document, windowId, accept.constData());
+  lokSendDialogEvent(document, windowId, accept.constData());
 }
 void LibreOfficeWorker::beginDocumentPropertiesReadback() {
   if ((!m_documentPropertiesTicket && !m_documentPropertiesIntent) ||
@@ -11793,11 +11863,11 @@ void LibreOfficeWorker::beginDocumentPropertiesReadback() {
 }
 void LibreOfficeWorker::cancelDocumentPropertiesDialog() {
   if (!m_documentPropertiesWindowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(),
+  lokSendDialogEvent(m_document.get(),
                                       m_documentPropertiesWindowId,
                                       cancel.constData());
 }
@@ -11919,7 +11989,7 @@ void LibreOfficeWorker::requestParagraphIndents(
   if (!ticket || !contextGeneration || m_paragraphIndentState->ticket ||
       m_paragraphIndentState->intent || bookmarkNavigationConflictPending() ||
       !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Paragraph indents are unavailable for this document context");
     return;
   }
@@ -11956,6 +12026,10 @@ void LibreOfficeWorker::updateParagraphIndents(
     emit paragraphIndentsUpdateResult(epoch, intent, contextGeneration, {},
                                       false, true, false, error);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   if (!intent || !contextGeneration || m_paragraphIndentState->ticket ||
       m_paragraphIndentState->intent || !paragraphIndentDataValid(expected) ||
       paragraphIndentDialogActions(expected, target).isEmpty() ||
@@ -12006,11 +12080,11 @@ void LibreOfficeWorker::beginParagraphIndentDialog() {
 void LibreOfficeWorker::cancelParagraphIndentDialog() {
   auto *state = m_paragraphIndentState;
   if (!state->windowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+  lokSendDialogEvent(m_document.get(), state->windowId,
                                       cancel.constData());
 }
 
@@ -12019,14 +12093,14 @@ void LibreOfficeWorker::sendNextParagraphIndentAction() {
   if (!state->intent ||
       state->phase != ParagraphIndentWorkerState::Phase::Mutate ||
       !state->windowId || !m_document || state->responseSent ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const auto epoch = m_epoch;
   const auto intent = state->intent;
   const auto windowId = state->windowId;
   if (state->actionIndex < state->actions.size()) {
     const auto action = state->actions.at(state->actionIndex++);
-    m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+    lokSendDialogEvent(m_document.get(), windowId,
                                         action.constData());
     QTimer::singleShot(250, this, [this, state, epoch, intent, windowId] {
       if (m_epoch == epoch && state->intent == intent &&
@@ -12043,7 +12117,7 @@ void LibreOfficeWorker::sendNextParagraphIndentAction() {
   state->responseSent = true;
   const QByteArray accept =
       R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+  lokSendDialogEvent(m_document.get(), windowId,
                                       accept.constData());
 }
 
@@ -12124,7 +12198,7 @@ void LibreOfficeWorker::requestTableLayout(
   };
   auto *state = m_tableLayoutState;
   if (!ticket || bookmarkNavigationConflictPending() || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject(tr("Table Properties is unavailable for this document"));
     return;
   }
@@ -12156,7 +12230,7 @@ void LibreOfficeWorker::updateTableLayout(
   };
   auto *state = m_tableLayoutState;
   if (!intent || bookmarkNavigationConflictPending() || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject(tr("Table Properties is unavailable for this document"));
     return;
   }
@@ -12237,7 +12311,7 @@ void LibreOfficeWorker::scheduleTableLayoutStep(bool closed, const QString &erro
         const auto window = transaction.window();
         if (m_document && transaction.markResponseSent(
                 epoch, window, m_tableContextGeneration, false))
-          m_document->pClass->sendDialogEvent(m_document.get(), window,
+          lokSendDialogEvent(m_document.get(), window,
               R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})");
         finishTableLayout(state->failure);
         return;
@@ -12272,7 +12346,7 @@ void LibreOfficeWorker::sendNextTableLayoutAction() {
       return;
     }
     if (const auto action = transaction.nextAction(epoch, window, generation)) {
-      m_document->pClass->sendDialogEvent(m_document.get(), window, action->constData());
+      lokSendDialogEvent(m_document.get(), window, action->constData());
       scheduleTableLayoutStep(false);
       return;
     }
@@ -12284,7 +12358,7 @@ void LibreOfficeWorker::sendNextTableLayoutAction() {
   const char *response = applying
       ? R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})"
       : R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), window, response);
+  lokSendDialogEvent(m_document.get(), window, response);
 }
 
 void LibreOfficeWorker::finishTableLayout(const QString &failure) {
@@ -12380,7 +12454,7 @@ void LibreOfficeWorker::requestPageColumns(
   auto *state = m_pageColumnsState;
   if (!ticket || !contextGeneration || state->ticket || state->intent ||
       bookmarkNavigationConflictPending() || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Page columns are unavailable for this document context");
     return;
   }
@@ -12416,6 +12490,10 @@ void LibreOfficeWorker::updatePageColumns(
     emit pageColumnsUpdateResult(epoch, intent, contextGeneration, {}, false,
                                  true, false, error);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   auto *state = m_pageColumnsState;
   if (!intent || !contextGeneration || state->ticket || state->intent ||
       !pageColumnsDataValid(expected) || count < 1 || count > 3 ||
@@ -12465,11 +12543,11 @@ void LibreOfficeWorker::beginPageColumnsDialog() {
 void LibreOfficeWorker::cancelPageColumnsDialog() {
   auto *state = m_pageColumnsState;
   if (!state->windowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+  lokSendDialogEvent(m_document.get(), state->windowId,
                                       cancel.constData());
 }
 
@@ -12584,7 +12662,7 @@ void LibreOfficeWorker::requestCharacterFormat(
   auto *state = m_characterFormatState;
   if (!ticket || !contextGeneration || state->ticket || state->intent ||
       bookmarkNavigationConflictPending() || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent)) {
+      !lokSupportsJsDialog(m_document.get())) {
     reject("Character format is unavailable for this document context");
     return;
   }
@@ -12623,6 +12701,10 @@ void LibreOfficeWorker::updateCharacterFormat(
     emit characterFormatUpdateResult(epoch, intent, contextGeneration, {},
                                      false, true, false, error);
   };
+  if (!lokSupportsJsDialog(m_document.get())) {
+    reject(tr("This runtime does not support native dialog events."));
+    return;
+  }
   auto *state = m_characterFormatState;
   if (!intent || !contextGeneration || state->ticket || state->intent ||
       !characterFormatDataValid(expected) ||
@@ -12677,11 +12759,11 @@ void LibreOfficeWorker::beginCharacterFormatDialog() {
 void LibreOfficeWorker::cancelCharacterFormatDialog() {
   auto *state = m_characterFormatState;
   if (!state->windowId || !m_document ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const QByteArray cancel =
       R"({"id":"cancel","type":"responsebutton","cmd":"click","data":"0"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), state->windowId,
+  lokSendDialogEvent(m_document.get(), state->windowId,
                                       cancel.constData());
 }
 
@@ -12689,14 +12771,14 @@ void LibreOfficeWorker::sendNextCharacterFormatAction() {
   auto *state = m_characterFormatState;
   if (!state->intent || state->phase != CharacterFormatWorkerState::Phase::Mutate ||
       !state->windowId || !m_document || state->responseSent ||
-      !LIBREOFFICEKIT_DOCUMENT_HAS(m_document.get(), sendDialogEvent))
+      !lokSupportsJsDialog(m_document.get()))
     return;
   const auto epoch = m_epoch;
   const auto intent = state->intent;
   const auto windowId = state->windowId;
   if (state->actionIndex < state->actions.size()) {
     const auto action = state->actions.at(state->actionIndex++);
-    m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+    lokSendDialogEvent(m_document.get(), windowId,
                                         action.constData());
     QTimer::singleShot(250, this, [this, state, epoch, intent, windowId] {
       if (m_epoch == epoch && state->intent == intent &&
@@ -12709,7 +12791,7 @@ void LibreOfficeWorker::sendNextCharacterFormatAction() {
   state->responseSent = true;
   const QByteArray accept =
       R"({"id":"ok","type":"responsebutton","cmd":"click","data":"1"})";
-  m_document->pClass->sendDialogEvent(m_document.get(), windowId,
+  lokSendDialogEvent(m_document.get(), windowId,
                                       accept.constData());
 }
 

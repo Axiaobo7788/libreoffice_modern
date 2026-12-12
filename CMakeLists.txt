@@ -4,9 +4,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network LinguistTools)
 find_package(LibArchive REQUIRED)
-# Unstable Kit struct offsets must match the validated runtime. The host's
-# 26.8 headers place a timezone function at 25.8's accessibility slot.
-set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
+# Never mix unstable Kit vtables. Keep the differential build opt-in
+# until the stock 26.8 migration meets its conformance gate.
+option(LM_STOCK_LOK26 "Build against the pinned TDF 26.8.3.1 runtime only" OFF)
+if(LM_STOCK_LOK26)
+ set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok26")
+ add_compile_definitions(LM_STOCK_LOK26=1)
+else()
+ set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
+endif()
 qt_standard_project_setup(REQUIRES 6.10)
 add_library(lm_backend STATIC
  engine/LibreOfficeEngine.cpp engine/EngineProtocol.cpp engine/RuntimeConfig.cpp engine/RuntimeManifest.cpp engine/BookmarkActions.cpp engine/SectionActions.cpp engine/ImageActions.h engine/writer/images/ImageAlignState.cpp engine/writer/images/ImageArrangeState.cpp engine/writer/bookmarks/BookmarkWorkerState.cpp engine/writer/sections/SectionWorkerState.cpp engine/writer/formatting/CharacterFormatState.cpp engine/writer/formatting/PageColumnsState.cpp engine/writer/formatting/TableLayoutState.cpp engine/writer/formatting/TableLayoutTransaction.cpp engine/writer/formatting/TableSplitWorkerState.cpp engine/writer/formatting/TableDistributeRowsWorkerState.cpp engine/writer/formatting/ListStructureWorkerState.cpp engine/writer/formatting/ParagraphIndentState.cpp engine/writer/history/UndoRedoHistory.cpp engine/writer/indexes/IndexEntryWorkerState.cpp engine/writer/links/HyperlinkWorkerState.cpp engine/writer/references/ReferenceWorkerState.cpp engine/writer/spelling/DictionaryProfileProvisioner.cpp engine/writer/proofreading/SpellingWorkerState.cpp engine/writer/proofreading/ThesaurusWorkerState.cpp engine/writer/statistics/WordCountState.cpp engine/writer/view/ViewLayoutState.cpp engine/writer/view/SelectionModeState.cpp engine/writer/view/OnlineAutoFormatState.cpp engine/HyperlinkActions.cpp engine/ReferenceActions.cpp engine/CommentActions.cpp engine/CommentCatalogue.cpp engine/RedlineActions.cpp engine/RedlineCatalogue.cpp engine/writer/review/RedlineDecisionWorkerState.cpp
