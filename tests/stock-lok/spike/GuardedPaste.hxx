@@ -51,7 +51,9 @@ private:
             std::chrono::steady_clock::now() >= deadline)
             return Result::Rejected;
         if (trace) trace("paste.B.issue");
-        if (!doc->pClass->paste(doc, mime.c_str(), bytes.data(), bytes.size()) || !onTarget())
+        const bool dispatched = doc->pClass->paste(doc, mime.c_str(), bytes.data(), bytes.size());
+        if (trace) trace(dispatched ? "native.true" : "native.false");
+        if (!dispatched || !onTarget())
             return Result::Uncertain;
         const auto content = rtl::OUStringToOString(text->getString(), RTL_TEXTENCODING_UTF8);
         if (std::string_view(content.getStr(), content.getLength()) != bytes ||

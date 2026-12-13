@@ -26,12 +26,13 @@ def run(program, build, out, case, mode):
     require(check[2] != events[0][2], 'guard unexpectedly ran on the caller')
     if mode == 'guard':
         issue, = [row for row in events if row[3] == 'paste.B.issue']
+        native, = [row for row in events if row[3] == 'native.true']
         readback, = [row for row in events if row[3] == 'paste.B.readback']
-        require(check[2] == issue[2] == readback[2], 'guard and paste ran on different threads')
+        require(check[2] == issue[2] == native[2] == readback[2], 'guard and paste ran on different threads')
         require(ok and cell_ids == ['A1', 'B1'], case + ': failed to reach B1')
         require(order[start:end] == ['cursor.object', 'tab.issue', 'tab.posted', 'dispatch.ack',
                                      'cursor.object', 'target.check', 'paste.B.issue',
-                                     'paste.B.readback', 'paste.B.return', 'paragraph'],
+                                     'native.true', 'paste.B.readback', 'paste.B.return', 'paragraph'],
                 case + ': paste ordering')
     else:
         # The queue can acknowledge no movement or movement to the wrong cell.

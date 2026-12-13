@@ -92,6 +92,9 @@ bash tests/stock-lok/spike/build.sh "$core" "$program" "$sdk" "$base/build"
 python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
   --owned-base "$base/isolated" --timeout 180 --suite-name m1-order \
   -- /usr/bin/python3 -B tests/stock-lok/spike/check.py "$program" "$base/build"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 180 --suite-name m1-reentry \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-reentry.py "$program" "$base/build"
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
@@ -110,6 +113,14 @@ issue paste B and preserve the document including any intervening edit.
 An indeterminate effect (11) fails even when the driver can save and inspect
 the result. No retry is safe. This cannot rule out an edit followed by its
 reversal, reentrant dispatch, or side effects elsewhere in an arbitrary document.
+
+The separate reentry test registers an SDK modify listener before paste B.
+Both controls require notification on the VCL thread **inside** the paste
+call. The observer leaves the cursor in B1. The second listener moves it to
+A2 once. In that case native success and correct B1 text coexist with an
+unexpected cursor. The driver requires code 11, exactly one dispatch, and
+correct saved and reopened cells. It never repeats the edit. This listener
+is diagnostic only and isn't installed by the worker or plain reproducer.
 
 `spike/worker.diff` is an isolated Modern helper experiment against
 `3faa1a8c4057b8809344ec7639169b7936656d57`. It is not a Core patch.

@@ -11,6 +11,7 @@
 #ifdef M1_SDK_GUARD
 #include "spike/QueueFence.hxx"
 #include "spike/GuardedPaste.hxx"
+#include "spike/ModifyWitness.hxx"
 #endif
 
 using namespace std::chrono;
@@ -92,7 +93,9 @@ int main(int argc, char **argv) {
     const std::string mode = argv[5];
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
-    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
+    const bool witness = mode == "watch" || mode == "move";
+    if (!witness && mode != "guard" && mode != "omitted" && mode != "extra" &&
+        mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
     if (mode != "immediate" && mode != "reload" && !keyControl) return 2;
@@ -220,9 +223,24 @@ int main(int argc, char **argv) {
         // Bind the independently derived target, never the last observed cell.
         auto target = from;
         target.cell = expected;
+        auto sink = [](const char *key) { record(key); };
+        css::uno::Reference<css::util::XModifyBroadcaster> broadcast;
+        css::uno::Reference<css::util::XModifyListener> listener;
+        if (witness) {
+            if (to.cell != expected) finish(30);
+            broadcast.set(to.model, css::uno::UNO_QUERY_THROW);
+            listener = new stock_probe::ModifyWitness(to, a2, mode == "move", sink);
+            broadcast->addModifyListener(listener);
+            record("listener.added");
+        }
         using Job = stock_probe::GuardedPaste;
-        const auto outcome = Job::submit(queue, d, view, target, argv[3], mime, second,
-                                         [](const char *key) { record(key); });
+        const auto outcome = Job::submit(queue, d, view, target, argv[3], mime, second, sink);
+        if (witness) {
+            broadcast->removeModifyListener(listener);
+            record("listener.removed");
+            const auto last = position();
+            record("after.cell", last.cell == b ? "B1" : last.cell == a2 ? "A2" : "unknown");
+        }
         accepted = outcome == Job::Result::Confirmed;
         uncertain = outcome == Job::Result::Uncertain;
         if (outcome == Job::Result::Rejected) record("rejected.wrong.target");
