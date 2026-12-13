@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
+`differential-index.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
+The previous `differential-index.before-focus-receipt.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
 The pre-focus index `differential-index.before-focus-audit.json` has SHA-256 `e0a60f29287aaacc7427668e6b13cbbc40dfe0f33372b35d4c9e6e33b41864e0`.
 The preceding `differential-index.before-stock-ordering.json` has SHA-256 `30bee135c5541e701152ae0828112ee11ac015228e4aae552c62c5ad177391de`.
 The original `differential-index.before-cell-ordering.json` has SHA-256
@@ -161,6 +162,35 @@ caret changes take different paths](https://github.com/LibreOffice/core/blob/861
 and [LOK can coalesce pending cell changes](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L1960-L1986).
 The requested SAL logs were absent. Where the event was lost remains open.
 No Core patch, runtime switch, issue submission or new milestone.
+
+**Follow-up at `28b9752` (dependency pull-forward).** See
+`stockOrdering.focusReceipt` and `focus-receipt-02/{final.json,reproduction.md,SHA256SUMS}`.
+The plain immediate case again persisted both strings in A1. In a separate
+[posted-key control](../tests/stock-lok/focus-history.py), B1 held `b` after
+insertion Undo/Redo, despite missing callback 67. An explicit table exit
+before Undo restored the notification in the control. Do not move a user's
+cursor as a workaround. A diagnostic accessibility listener saw the old
+table disposed and the replacement B1 focused. Querying the old parent
+threw DisposedException. [Disposal](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/viewsh.cxx#L1162-L1169)
+does not clear the last table used for [ancestor traversal](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/viewsh.cxx#L1285-L1339).
+This supports a stale reference hypothesis. No internal throw stack was captured.
+
+A same-cell intervention persisted `occupiedB1 value` under the old guard.
+The new blank-cell precondition preserved `occupied`. One forward and four
+rejection controls matched both exports. A [modify listener](../tests/stock-lok/spike/check-reentry.py)
+ran inside paste on the VCL thread. Moving the caret to A2 there still
+returned native success with B1 written. The spike reported uncertain
+effect (11) and never replayed. Only the observer control confirmed B1.
+One event-loop turn cannot guarantee atomicity.
+
+Overlay `receipt-02` on `3faa1a8` passed table 6/6, selected Foundation
+12/12 and fault 6/6 including setup and cleanup. Retained 23 libcurl warnings
+and six shutdown warnings in fault cases. Fixed, insertion and insertion
+history each matched filled, Undo, Redo and reopened XML plus reopened
+native text. Insertion history **still failed** the focus deadline (12).
+All 29 launcher receipts include cleanup checks. The diagnostic accessibility
+hook and SDK listener are excluded from this helper. No general receipt or
+production recovery guarantee follows.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

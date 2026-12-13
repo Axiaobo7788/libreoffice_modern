@@ -132,7 +132,7 @@ patch -F0 --batch -o "$base/LibreOfficeWorker.cpp" "$base/original.cpp" < tests/
 sha256sum "$base/LibreOfficeWorker.cpp"
 ```
 
-Expect `ab3b636a7f57b83de460186ca854c010c92602f65ee80445055a2958e72c3887`.
+Expect `ebff8eeb807832ec4df887e4032aa74cb604d88cf7887e330bc5692024013a46`.
 Use the original experimental worker compile and link arguments with this
 translation unit, the spike and original engine include directories, and the
 SDK flags and libraries in `build.sh`. Keep the resulting helper out of the
