@@ -172,3 +172,13 @@ protected tables, multi-view, input composition and reentrant dispatch are
 outside the proof. The load experiment exits its disposable helper on
 ambiguous callback lifetime. The second component context must outlive
 both LOK document and office. See the [runtime evidence](../../docs/runtime-contract.md#m1-stock-differential).
+
+## Local scheduling controls
+
+The ignored M1 evidence directory contains
+`defer-05/thread-order-controls.zip` (SHA-256
+`d53a210611fa66c985b750ba3c983c67f2b5a75b7a3e76aae5cf3759fee8c175`).
+Use its README and internal checksums in a fresh owned directory. It
+contains the supplemental SDK sources for direct versus queued dispatch,
+cancellation and unrelated navigation. The standalone stock reproduction
+above does not need this bundle. No private evidence was published.

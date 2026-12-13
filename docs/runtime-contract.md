@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
+`differential-index.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
+The previous `differential-index.before-defer.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
 The previous `differential-index.before-thread-order.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
 The previous `differential-index.before-receipt-channel.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
 The previous `differential-index.before-focus-receipt.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
@@ -240,6 +241,39 @@ no-argument paths above derive success differently. Do not remove parameters,
 retry on FAILURE or treat a main-thread call as a key receipt. Both initial
 runs and three matrix runs returned nonzero. This rules out an unconditional
 barrier and does not establish a guarantee for the external caller.
+
+**Separate the write effect from the key receipt (M1 dependency pull-forward).**
+The local `stockOrdering.deferredPaste` entry pins the 20 cases under
+`defer-05/{reproduction.md,results.json,SHA256SUMS}`. Eleven launcher exits
+were nonzero, including expected rejections. Four cases used the same SDK
+diagnostic binary (`0bc4753220d6c19a739660ff420808ee16aacf292fcc60624b0317acc0ba2066`).
+Each posted the real Tab on VCL. Within each argument pair only the second
+callback changed, from direct invocation to an AsyncCallback queue entry.
+
+| Paste dispatch | Direct call inside the first callback | Separately queued call |
+| --- | --- | --- |
+| Both Kit arguments | FAILURE, combined A1 | FAILURE, correct B1 |
+| Neither argument | SUCCESS, combined A1 | SUCCESS, correct B1 |
+
+Live cell objects, saved XML and the fresh-process re-export agreed. In
+all four cases the eventual cursor was B1. A fresh extraction and build
+of the local controls bundle produced a distinct executable. Its queued
+bare case reproduced both XML hashes with the same input and Core.
+
+The single-view guard withheld the dependent write for a missing or extra
+key, stale ticket and expiry. A duplicate callback produced one write.
+Moving to A2 inside a modify listener yielded an uncertain result after
+the write. Never replay it. In three further groups, deliberately omitting
+Tab and independently navigating to B1 gave the same confirmed write and
+XML hash as a real Tab. This disproves key attribution by target identity.
+
+The document controller accepted XKeyHandler registration. No press or
+release reached it in the two groups instrumented from different calling
+threads. The [frame interception path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/frame2.cxx#L136-L144)
+uses PreNotify while [Kit delivery](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1186-L1233)
+calls KeyInput/KeyUp directly. Even an ordered [event list](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/app/salusereventlist.cxx#L65-L104)
+can drop events for dead frames. The tested stock path still lacks a
+completion receipt tied to the original key.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

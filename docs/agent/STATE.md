@@ -22,16 +22,16 @@ CURRENT_CHECKPOINT_SOURCE: `b1534b9a7a7ac28e7bd1e748954d4ea5615ea989`
 REMAINDER_AUDIT_SOURCE: `b1534b9a7a7ac28e7bd1e748954d4ea5615ea989`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 内存压力缓解后，沿用原物理 Tab，验证从 VCL 回调发起时强制分成两次排队是否仍能安全复核目标。比较正常、键丢失、回调重入与过期请求，逐项核对原生对象、即时内容、保存和重开。仅合成 ODT。`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — stock and SDK inline wrong targets persist. OnMainThread is not a key barrier. 5/6 thread-order probes nonzero. Overlay at 28b9752 table 6/6, Foundation 12/12, fault 6/6, insertion history focus FAIL (12). Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 仅受控 ODT。在隔离 helper 实验中注入 Tab 后的独立导航、文档切换和请求过期，按 epoch 与操作序号撤销尚未提交的依赖写入，验证无重放。单独保留原按键缺少 Core 完成凭据的缺口。`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — same binary inline wrong, queued B1 correct, unrelated navigation indistinguishable. 11/20 deferredPaste launchers nonzero. Fresh bundle replay matched XML. Overlay at 28b9752 table 6/6, Foundation 12/12, fault 6/6, insertion history focus FAIL (12). Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
 - 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 15 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
-- **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`，最新诊断 `threadOrder`。
-- RESUME WHEN：磁盘已恢复。机器交换空间曾仅余 4 MiB 且有持续内存等待，压力缓解后再开受控运行时。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
+- **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`，最新诊断 `deferredPaste`。
+- RESUME WHEN：磁盘和内存压力已缓解，交换空间曾仅余 4 MiB，继续限制为串行小样本。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
