@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
+`differential-index.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
+The previous `differential-index.before-receipt-channel.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
 The previous `differential-index.before-focus-receipt.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
 The pre-focus index `differential-index.before-focus-audit.json` has SHA-256 `e0a60f29287aaacc7427668e6b13cbbc40dfe0f33372b35d4c9e6e33b41864e0`.
 The preceding `differential-index.before-stock-ordering.json` has SHA-256 `30bee135c5541e701152ae0828112ee11ac015228e4aae552c62c5ad177391de`.
@@ -191,6 +192,26 @@ native text. Insertion history **still failed** the focus deadline (12).
 All 29 launcher receipts include cleanup checks. The diagnostic accessibility
 hook and SDK listener are excluded from this helper. No general receipt or
 production recovery guarantee follows.
+
+**Receipt controls at `b1534b9`.** See `stockOrdering.receiptChannel`
+and `receipt-channel-03/{cut-summary.json,final.json,reproduction.md,SHA256SUMS}`.
+The injected helper on the previous overlay started with A1 filled, B1
+empty and a clean DocumentSession. A confirmed paste persisted B1. A
+pre-dispatch rejection left the clean document unchanged. Exiting just
+before paste (90) or after exact native B1 readback but before reply (91)
+left dirty and recovery set. Both ordinary reopens were blocked. After
+explicit discard of each disposable session the new helper received no
+paste. The unchanged original and its re-export had empty B1. This verifies
+protection against silent replay, not recovery of unsaved text.
+
+The [command comparison](../tests/stock-lok/README.md#can-a-command-result-prove-movement)
+checked seven actual cell identities on each channel. Previous at A1
+and previous at B1 produced identical Kit success and result fields.
+The [no-argument dispatch path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L712-L740)
+can succeed with a false result. [Kit serializes the type but omits boolean values](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L484-L509).
+The SDK [DispatchHelper](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/framework/source/services/dispatchhelper.cxx#L108-L162)
+preserved both values on this build. Explicit navigation bypasses parts
+of Writer key handling and grants no receipt for an earlier physical key.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
