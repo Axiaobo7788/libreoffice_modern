@@ -95,14 +95,21 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
-opening an office. The integration driver creates four separate inputs.
+opening an office. The integration driver creates five separate inputs.
 A detached Writer table cursor resolves the expected adjacent cell **before**
 posting the key. The test checks the fixture's B1 independently. A per-request
 UNO AsyncCallback marker can also return if no key was posted or two keys
 were posted. Only the same model, controller, view, table and expected
 collapsed XCell allow the paste. The fourth control moves again between the first observation and the final check.
-The final object check and paste share one VCL callback. All three injected faults must return rejection
-code 10, never issue paste B and preserve all four cells across reload.
+The fifth writes `occupied` at B1 without changing the target cell. An identity-only
+guard appended the second paste to that edit. The experiment now admits only
+single-line UTF-8 plain text into a blank text cell in this controlled layout.
+The final object check, blank check, paste and native text readback share one
+VCL callback. All four injected faults must return rejection code 10, never
+issue paste B and preserve the document including any intervening edit.
+An indeterminate effect (11) fails even when the driver can save and inspect
+the result. No retry is safe. This cannot rule out an edit followed by its
+reversal, reentrant dispatch, or side effects elsewhere in an arbitrary document.
 
 `spike/worker.diff` is an isolated Modern helper experiment against
 `3faa1a8c4057b8809344ec7639169b7936656d57`. It is not a Core patch.

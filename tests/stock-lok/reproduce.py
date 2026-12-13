@@ -129,7 +129,7 @@ def run(program, binary, output, mode="immediate"):
                        VCL_HIDE_WINDOWS="1", OOO_DISABLE_RECOVERY="1",
                        URE_BOOTSTRAP=(program / "fundamentalrc").as_uri(),
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
-            if mode in ("guard", "omitted", "extra", "interposed"):
+            if mode in ("guard", "omitted", "extra", "interposed", "occupied"):
                 env["LD_LIBRARY_PATH"] = str(program)
             for var in ("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
                 (root / var).mkdir(mode=0o700)
@@ -140,7 +140,10 @@ def run(program, binary, output, mode="immediate"):
             with (output / (kind + ".tsv")).open("xb") as log, (output / (kind + ".stderr")).open("xb") as err:
                 proc = subprocess.run(args, env=env, cwd=root, timeout=45, stdout=log, stderr=err)
             report[kind + "Exit"] = proc.returncode
-            if proc.returncode not in (0, 10):
+            # Preserve the export and reload after a rejected or uncertain SDK write.
+            # Neither status satisfies the success condition below.
+            sdk_write = kind in ("guard", "omitted", "extra", "interposed", "occupied")
+            if proc.returncode != 0 and not (sdk_write and proc.returncode in (10, 11)):
                 raise RuntimeError(f"{kind} failed: {proc.returncode}")
             if sha(source) != report[src]["odt"]:
                 raise RuntimeError("input changed")
@@ -156,6 +159,8 @@ def run(program, binary, output, mode="immediate"):
     with (output / "result.json").open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)
+    if report[mode + "Exit"] == 11:
+        raise RuntimeError("uncertain effect, do not retry")
     return (report["matches"] and report["observationComplete"]
             and report[mode + "Exit"] == report["reloadExit"] == 0)
 

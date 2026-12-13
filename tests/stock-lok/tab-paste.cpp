@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     const std::string mode = argv[5];
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
-    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "interposed" && mode != "reload") return 2;
+    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
     if (mode != "immediate" && mode != "reload" && !keyControl) return 2;
@@ -112,6 +112,7 @@ int main(int argc, char **argv) {
     api->setAccessibilityState(d, api->getView(d), true);
     api->initializeForRendering(d, "{}");
     bool accepted = true;
+    bool uncertain = false;
     if (keyControl) {
         // Independent observation test. No second paste and no SDK listeners.
         auto command = [&](const char *id, const char *args = nullptr) {
@@ -206,15 +207,27 @@ int main(int argc, char **argv) {
             if (!queue.synchronize() || position().cell != a2) finish(26);
             record("fault.confirmed", "A2");
         }
+        if (mode == "occupied") {
+            if (to.cell != expected) finish(27);
+            record("fault.edit-same-cell");
+            if (!api->paste(d, mime, "occupied", 8) || !queue.synchronize()) finish(28);
+            auto changed = position();
+            css::uno::Reference<css::text::XText> text(changed.cell, css::uno::UNO_QUERY_THROW);
+            if (!changed.sameTable(to) || changed.cell != expected || !changed.collapsed ||
+                text->getString() != rtl::OUString::createFromAscii("occupied")) finish(29);
+            record("fault.confirmed", "B1:occupied");
+        }
         // Bind the independently derived target, never the last observed cell.
         auto target = from;
         target.cell = expected;
         using Job = stock_probe::GuardedPaste;
         const auto outcome = Job::submit(queue, d, view, target, argv[3], mime, second,
                                          [](const char *key) { record(key); });
-        accepted = outcome == Job::Result::Dispatched;
+        accepted = outcome == Job::Result::Confirmed;
+        uncertain = outcome == Job::Result::Uncertain;
         if (outcome == Job::Result::Rejected) record("rejected.wrong.target");
-        else record("paste.B.return", accepted ? "true" : "false");
+        else if (uncertain) record("paste.B.uncertain");
+        else record("paste.B.return", "true");
 #else
         record("paste.B.issue");
         accepted = api->paste(d, mime, second, strlen(second));
@@ -238,5 +251,5 @@ int main(int argc, char **argv) {
     queue.stop();
 #endif
     record("closed");
-    finish(!saved ? 9 : !accepted ? 10 : 0);
+    finish(!saved ? 9 : uncertain ? 11 : !accepted ? 10 : 0);
 }

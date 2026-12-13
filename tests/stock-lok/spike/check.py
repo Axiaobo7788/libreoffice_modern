@@ -1,4 +1,4 @@
-"""Check positive, lost-key and extra-key controls in separate processes and profiles."""
+"""Check positive and adversarial key and target controls in separate processes and profiles."""
 import json
 import os
 from pathlib import Path
@@ -26,10 +26,12 @@ def run(program, build, out, case, mode):
     require(check[2] != events[0][2], 'guard unexpectedly ran on the caller')
     if mode == 'guard':
         issue, = [row for row in events if row[3] == 'paste.B.issue']
-        require(check[2] == issue[2], 'guard and paste ran on different threads')
+        readback, = [row for row in events if row[3] == 'paste.B.readback']
+        require(check[2] == issue[2] == readback[2], 'guard and paste ran on different threads')
         require(ok and cell_ids == ['A1', 'B1'], case + ': failed to reach B1')
         require(order[start:end] == ['cursor.object', 'tab.issue', 'tab.posted', 'dispatch.ack',
-                                     'cursor.object', 'target.check', 'paste.B.issue', 'paste.B.return', 'paragraph'],
+                                     'cursor.object', 'target.check', 'paste.B.issue',
+                                     'paste.B.readback', 'paste.B.return', 'paragraph'],
                 case + ': paste ordering')
     else:
         # The queue can acknowledge no movement or movement to the wrong cell.
@@ -39,16 +41,21 @@ def run(program, build, out, case, mode):
             start_order = ['tab.deliberately.omitted']
         elif mode == 'extra':
             start_order.append('fault.extra-tab')
+        elif mode == 'occupied':
+            after = ['fault.edit-same-cell', 'fault.confirmed']
+            require([r[4] for r in events if r[3] == 'fault.confirmed'] == ['B1:occupied'],
+                    'no intervening same-cell edit')
         else:
             after = ['fault.tab-after-observation', 'fault.confirmed']
             require([r[4] for r in events if r[3] == 'fault.confirmed'] == ['A2'], 'no interposition')
-        observed = {'omitted': 'A1', 'extra': 'A2', 'interposed': 'B1'}[mode]
+        observed = {'omitted': 'A1', 'extra': 'A2', 'interposed': 'B1', 'occupied': 'B1'}[mode]
         require(not ok and report[mode + 'Exit'] == 10 and cell_ids == ['A1', observed],
                 case + ': missing rejection')
         require(order[start:end] == ['cursor.object', *start_order, 'dispatch.ack', 'cursor.object',
                                      *after, 'target.check', 'rejected.wrong.target', 'paragraph'],
                 case + ': unexpectedly posted key or paste')
-        require(all(report[k]['cells'] == [probe.EXPECTED[0], '', '', ''] for k in ('filled', 'reloaded')),
+        existing = 'occupied' if mode == 'occupied' else ''
+        require(all(report[k]['cells'] == [probe.EXPECTED[0], existing, '', ''] for k in ('filled', 'reloaded')),
                 case + ': rejected paste changed the document')
 
 
@@ -58,6 +65,6 @@ if __name__ == '__main__':
     out = evidence / 'dispatch'
     out.mkdir(mode=0o700)
     for label, mode in [('forward', 'guard'), ('lost-key', 'omitted'), ('extra-key', 'extra'),
-                        ('late-move', 'interposed')]:
+                        ('late-move', 'interposed'), ('same-cell-edit', 'occupied')]:
         run(program, build, out, label, mode)
-    print('Four SDK controls verified. No general completion guarantee.')
+    print('Five SDK controls verified. No general completion guarantee.')

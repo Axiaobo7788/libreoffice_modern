@@ -130,7 +130,7 @@
 +        measurement("tab.transition", transit.target.cell.is());
 +      }
        if (type == LOK_KEYEVENT_KEYINPUT && character == 0 &&
-@@ -13858,4 +13916,20 @@
+@@ -13858,4 +13916,27 @@
    auto *d = m_document.get();
 -  const bool accepted = d &&
 -      d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
@@ -144,11 +144,18 @@
 +        : Job::Result::Rejected;
 +    measurement("paste.target.checked", result != Job::Result::Rejected);
 +    if (result == Job::Result::Rejected) {
++      transit.target = {}; // Do not reuse this receipt after a rejection.
 +      emit pasteResult(m_epoch, intent, false, "Experimental target unconfirmed", false);
 +      return;
 +    }
 +    transit = {};
-+    accepted = result == Job::Result::Dispatched;
++    if (result == Job::Result::Uncertain) {
++      emit failed(m_epoch, "Experimental paste effect unknown");
++      shutdown(); // Disposable document only. Never retry an uncertain write.
++      return;
++    }
++    measurement("paste.readback.confirmed", intent);
++    accepted = result == Job::Result::Confirmed;
 +  } else {
 +    accepted = d && d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
 +  }
