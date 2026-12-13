@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
+`differential-index.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
+The previous `differential-index.before-intent.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
 The previous `differential-index.before-defer.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
 The previous `differential-index.before-thread-order.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
 The previous `differential-index.before-receipt-channel.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
@@ -274,6 +275,38 @@ uses PreNotify while [Kit delivery](https://github.com/LibreOffice/core/blob/861
 calls KeyInput/KeyUp directly. Even an ordered [event list](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/app/salusereventlist.cxx#L65-L104)
 can drop events for dead frames. The tested stock path still lacks a
 completion receipt tied to the original key.
+
+**M1 helper intent admission (dependency pull-forward).** The local
+`stockOrdering.intentAdmission` entry binds the test source `dd67d27`,
+the `3faa1a8` worker base and `intent-06/{results.json,bound-results.json,
+reproduction.md,SHA256SUMS}`. Two groups of seven private helper cases
+used a clean generated ODT already containing A1 text. Every output was
+inspected by cell, reopened by a fresh plain stock process and inspected
+again. Original bytes matched the fixture. Both probe builds retain a
+Qt QBitArray compiler warning.
+
+In group one, the target-only witness allowed paste after two injected
+SDK moves B1 → A1 → B1. Invalidating the ticket on those same moves
+prevented dispatch. The first permit nevertheless accepted request 14
+in place of 13 in a separate fault test (`prior.log`, exit 1).
+The second group used [PastePermit](../tests/stock-lok/spike/PastePermit.hxx)
+in the isolated overlay (worker SHA-256
+`bbc937ad4f1f5318930c10eb5e093bc5cbae49746568c85b2da4a59bca9ab70a`).
+
+| Injected case | Observed dispatch and durable result |
+| --- | --- |
+| Normal or new epoch after opening another fixture | One write to B1 |
+| Consume the same ticket twice | First authorized, second refused, one write |
+| Return to B1 after two moves, exact deadline, deliver request 2 for 1, or supply the prior real epoch | No native paste, clean rejection, no Undo entry, B1 empty |
+
+These are controlled fault injections before SDK submission. The epoch
+substitution occurred inside the probe after an actual document change.
+The duplicate exercised permit consumption only. No spontaneous IPC
+substitution or duplicate was observed. Once submitted, the worker cannot
+infer cancellation or consumption from final cell identity. The
+[pinned event handler](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1186-L1221)
+can return on disposal before key delivery. A future receipt must distinguish
+that outcome from completion and from a lost reply after dispatch.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
