@@ -1,6 +1,7 @@
 // No Kit, Qt, user document or clock delay. Retain checks under NDEBUG.
 #include "PastePermit.hxx"
 #include <cstdio>
+#include <thread>
 using stock_probe::PastePermit;
 
 int main() {
@@ -28,5 +29,14 @@ int main() {
     t = start();
     if (t == older || !p.bind(t, 42, 14) || p.consume(older, 42, 13, now)
         || !p.consume(t, 42, 14, now) || p.consume(t, 42, 14, now)) return 9;
-    std::puts("Checked paste intent binding, epoch, cancellation, expiry and one-shot delivery.");
+    stock_probe::QueuedPaste cancelled, started;
+    if (!cancelled.cancel() || cancelled.start() || cancelled.cancel()) return 10;
+    if (!started.start() || started.cancel() || started.start()) return 11;
+    stock_probe::QueuedPaste queued;
+    bool dispatched = false;
+    std::thread consumer([&] { dispatched = queued.start(); });
+    const bool withdrawn = queued.cancel();
+    consumer.join();
+    if (dispatched == withdrawn || queued.start() || queued.cancel()) return 12;
+    std::puts("Checked paste binding, epoch, expiry, cancellation and one-shot dispatch.");
 }

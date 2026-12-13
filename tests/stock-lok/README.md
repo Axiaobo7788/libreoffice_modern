@@ -190,7 +190,7 @@ For a quick check without LibreOffice, run from the repository root:
 
 ```sh
 work=$(mktemp -d)
-g++ -std=c++17 -Wall -Wextra -Werror -DNDEBUG tests/stock-lok/spike/permit-test.cpp -o "$work/permit-test"
+g++ -std=c++17 -Wall -Wextra -Werror -pthread -DNDEBUG tests/stock-lok/spike/permit-test.cpp -o "$work/permit-test"
 "$work/permit-test"
 ```
 
@@ -202,3 +202,11 @@ supplement exercises two explicit SDK moves, a document change, a
 mismatched delivery, expiry and duplicate consumption. It does not cover
 unobserved moves, delayed callbacks after submission or end-to-end key
 acknowledgement. The older helper overlay above remains unchanged.
+
+At the next boundary, give the queued VCL callback and its caller the
+same fresh `QueuedPaste` instance. Only a successful `cancel()` rules
+out dispatch. If `start()` wins just before native paste, the caller
+must await effect evidence or retain uncertainty. There is no reset.
+A cancelled job can still receive a callback. Its captured document
+must remain valid until the callback is drained. The `claim-07` stock
+controls do not authorize early teardown or claim a Tab completion.

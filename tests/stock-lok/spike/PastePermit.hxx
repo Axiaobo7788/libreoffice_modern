@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <limits>
@@ -45,5 +46,22 @@ private:
     Id epoch = 0, order = 0, intent = 0;
     Clock::time_point deadline{};
     bool active = false;
+};
+
+// One instance per admitted paste, shared with its VCL callback. Cancellation
+// can guarantee no dispatch only if it wins before the last pre-write check.
+// A lost race says nothing about the actual effect. Never reset or reuse it.
+class QueuedPaste {
+public:
+    bool cancel() { return claim(State::Cancelled); }
+    bool start() { return claim(State::Started); }
+
+private:
+    enum class State { Pending, Cancelled, Started };
+    std::atomic<State> state{State::Pending};
+    bool claim(State next) {
+        auto expected = State::Pending;
+        return state.compare_exchange_strong(expected, next);
+    }
 };
 }
