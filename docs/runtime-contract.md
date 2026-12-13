@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
+`differential-index.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
+The previous `differential-index.before-thread-order.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
 The previous `differential-index.before-receipt-channel.json` has SHA-256 `ae81f3224e1764b1b6e56548b66cf005a8e085ac5cd2c6c504739c4fb41f42c1`.
 The previous `differential-index.before-focus-receipt.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
 The pre-focus index `differential-index.before-focus-audit.json` has SHA-256 `e0a60f29287aaacc7427668e6b13cbbc40dfe0f33372b35d4c9e6e33b41864e0`.
@@ -212,6 +213,33 @@ can succeed with a false result. [Kit serializes the type but omits boolean valu
 The SDK [DispatchHelper](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/framework/source/services/dispatchhelper.cxx#L108-L162)
 preserved both values on this build. Explicit navigation bypasses parts
 of Writer key handling and grants no receipt for an earlier physical key.
+
+**Physical Tab with synchronous SDK paste.** The disposable diagnostic
+derived from `b1534b9` is indexed at `stockOrdering.threadOrder` with
+`thread-order-04/{raw/order.cpp,reproduction.md,final.json,SHA256SUMS}`.
+It stages a private Kit clipboard, posts Tab down/up and immediately invokes
+SDK DispatchHelper with `OnMainThread=true`. Only the calling thread and
+inclusion of the two [Kit paste arguments](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6207)
+vary in the instrumented matrix. Text was read from both XCells before
+the final queue marker. XML and fresh-process re-export agreed.
+
+| Caller | AnchorType and IgnoreComments | SDK state / result | Cell on return → after marker | Persisted second string |
+| --- | --- | --- | --- | --- |
+| Outside VCL | Both | FAILURE / void | B1 → B1 | B1 |
+| Inside VCL callback | Both | FAILURE / void | A1 → B1 | A1 (wrong) |
+| Outside VCL | Neither | SUCCESS / void | B1 → B1 | B1 |
+| Inside VCL callback | Neither | SUCCESS / void | A1 → B1 | A1 (wrong) |
+
+[The synchronous executor](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/helper/threadex.cxx#L42-L65)
+posts from another thread but runs inline on the main thread. The threaded
+key path still queues Tab. In `typed-inline-bare` the dispatch succeeded at
+sequence 16, the cursor was A1 at 19 and A1 already contained both strings
+at 20. By 26 the cursor was B1. [Writer performs paste](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/shells/basesh.cxx#L379-L410)
+without supplying an operation-specific result. The Sfx argument and
+no-argument paths above derive success differently. Do not remove parameters,
+retry on FAILURE or treat a main-thread call as a key receipt. Both initial
+runs and three matrix runs returned nonzero. This rules out an unconditional
+barrier and does not establish a guarantee for the external caller.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
