@@ -12,6 +12,7 @@
 #include "spike/QueueFence.hxx"
 #include "spike/GuardedPaste.hxx"
 #include "spike/ModifyWitness.hxx"
+#include "spike/CellDispatch.hxx"
 #endif
 
 using namespace std::chrono;
@@ -94,7 +95,8 @@ int main(int argc, char **argv) {
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
-    if (!witness && mode != "guard" && mode != "omitted" && mode != "extra" &&
+    const bool cells = mode == "kit-cells" || mode == "uno-cells";
+    if (!witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
@@ -182,6 +184,34 @@ int main(int argc, char **argv) {
         record("cursor.object", "A1");
 #endif
         auto beforeTab = mark();
+#ifdef M1_SDK_GUARD
+        const auto moveCell = [&](bool forward, const char *destination) {
+            const auto prior = position();
+            if (!prior.sameTable(from) || !prior.collapsed) finish(36);
+            const auto target = from.table->getCellByName(rtl::OUString::createFromAscii(destination));
+            if (!target.is()) finish(37);
+            const auto boundary = mark();
+            record("cell.request", forward ? "next" : "previous");
+            if (mode == "kit-cells") {
+                const char *id = forward ? ".uno:JumpToNextCell" : ".uno:JumpToPrevCell";
+                api->postUnoCommand(d, id, forward ?
+                    R"({"AppendLineInReadonlyFlag":{"type":"boolean","value":false}})" : nullptr, true);
+                if (!observed(boundary, LOK_CALLBACK_UNO_COMMAND_RESULT, id)) finish(38);
+            } else {
+                const auto receipt = stock_probe::CellDispatch::run(queue.ctx(), prior, forward);
+                record("dispatch.state", receipt.state);
+                record("dispatch.value", receipt.value);
+            }
+            const auto current = position();
+            if (!current.sameTable(from) || !current.collapsed || current.cell != target) finish(39);
+            record("cell.actual", destination);
+        };
+        if (cells) {
+            record("cells.begin");
+            moveCell(false, "A1");
+            moveCell(true, "B1");
+        } else
+#endif
         if (mode == "omitted") {
             record("tab.deliberately.omitted");
         } else {
@@ -196,8 +226,10 @@ int main(int argc, char **argv) {
             api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
             api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
         }
-        if (!queue.synchronize()) finish(21);
-        record("dispatch.ack");
+        if (!cells) {
+            if (!queue.synchronize()) finish(21);
+            record("dispatch.ack");
+        }
         const auto to = position();
         record("cursor.object", to.cell == a ? "A1" : to.cell == b ? "B1" :
                                 to.cell == a2 ? "A2" : "unknown");
@@ -257,6 +289,15 @@ int main(int argc, char **argv) {
                 record("observation.deadline");
         }
         paragraph(d);
+#ifdef M1_SDK_GUARD
+        if (cells && accepted) {
+            moveCell(false, "A1");
+            moveCell(true, "B1");
+            moveCell(true, "A2");
+            moveCell(true, "B2");
+            moveCell(true, "B2");
+        }
+#endif
     }
     record("save.issue");
     bool saved = api->saveAs(d, argv[4], "odt", "TakeOwnership");

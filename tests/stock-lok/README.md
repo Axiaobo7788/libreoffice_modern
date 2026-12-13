@@ -95,6 +95,9 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
   --owned-base "$base/isolated" --timeout 180 --suite-name m1-reentry \
   -- /usr/bin/python3 -B tests/stock-lok/spike/check-reentry.py "$program" "$base/build"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 180 --suite-name m1-cell-dispatch \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-cell-dispatch.py "$program" "$base/build"
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
@@ -121,6 +124,30 @@ A2 once. In that case native success and correct B1 text coexist with an
 unexpected cursor. The driver requires code 11, exactly one dispatch, and
 correct saved and reopened cells. It never repeats the edit. This listener
 is diagnostic only and isn't installed by the worker or plain reproducer.
+
+### Can a command result prove movement?
+
+The third test compares two isolated processes. Each sends one explicit
+navigation command at a time and checks the actual XCell after each result.
+The native model, controller and table must remain the same. The case issues
+no physical Tab. Forward motion explicitly disables row creation using the
+[pinned slot argument](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/sdi/swriter.sdi#L7501-L7520).
+
+| Command | Actual cell | Kit success and result | SDK dispatch state and value |
+| --- | --- | --- | --- |
+| Previous at A1 | A1 | true, boolean without value | success, false |
+| Previous at B1 | A1 | true, boolean without value | success, true |
+| Next at A1 | B1 | true, boolean without value | success, true |
+| Next at B2, append disabled | B2 | false, void | failure, void |
+
+The typed control uses a fresh DispatchHelper for each call. The test
+requires the negative observation on this pin. Dispatch success by itself
+cannot prove a move. Neither result identifies a previous physical key.
+The guard still checks B1 before paste and compares both document exports.
+Do not map Tab to this command. Writer also handles fields, lists, object
+selection and AutoCorrect in its [keyboard path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/docvw/edtwin.cxx#L2151-L2192).
+
+### Experimental helper overlay
 
 `spike/worker.diff` is an isolated Modern helper experiment against
 `3faa1a8c4057b8809344ec7639169b7936656d57`. It is not a Core patch.

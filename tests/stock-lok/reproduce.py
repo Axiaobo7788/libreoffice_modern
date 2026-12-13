@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZipInfo
 TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
 TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
-SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move")
+SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move", "kit-cells", "uno-cells")
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
@@ -76,7 +76,7 @@ def inspect(path):
 def check_trace(path):
     """Only attribute a failure to Tab if the native setup actually reached A1."""
     events = [line.split("\t", 4) for line in path.read_text().splitlines()]
-    tab, = [i for i, row in enumerate(events) if row[3] in ("tab.issue", "tab.deliberately.omitted")]
+    tab, = [i for i, row in enumerate(events) if row[3] in ("tab.issue", "tab.deliberately.omitted", "cells.begin")]
     before = events[:tab]
     jump, = [json.loads(row[4]) for row in before if row[3] == "callback.16"]
     cell = [json.loads(row[4]) for row in before if row[3] == "callback.67"][-1]
