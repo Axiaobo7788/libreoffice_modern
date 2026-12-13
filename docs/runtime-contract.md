@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `ea19a0ac6057ef232ee807cb0cdfbbb24c78e5df01c782b56276b3ba9f8ee7a4`.
+`differential-index.json` has SHA-256 `30bee135c5541e701152ae0828112ee11ac015228e4aae552c62c5ad177391de`.
+The original `differential-index.before-cell-ordering.json` has SHA-256
+`ea19a0ac6057ef232ee807cb0cdfbbb24c78e5df01c782b56276b3ba9f8ee7a4`.
 The final read-only `staged/libreoffice/manifest.json` has SHA-256
 `f1c7502a4c4f798e1ad29136f3c07fcb678db7f2c4c4c5600c7a6fba39f8cc9d`.
 The first stage under `.local/staged-runtime-26.8.3.1/` recorded the original
@@ -78,12 +80,34 @@ The test created a 2×2 table, saved the blank table, undid/redid insertion,
 pasted `A1 中文`, posted Tab down/up and immediately pasted `B1 value`.
 The second paste reported success. The paragraph returned `A1 中文B1 value`
 instead of `B1 value`. The assertion stopped the test before the filled file
-was saved. [Writer posts keys asynchronously](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/uno/unotxdoc.cxx#L4009-L4013)
-and [paste dispatches a command](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6205).
-Ordering is a hypothesis. Wrong-cell persistence and upstream culpability remain
-unconfirmed. Under a renewed diagnostic scope compare actual cell XML, reopen,
-undo/redo and native focus events on disposable copies before considering any fix.
-A sleep or a synthetic selection event cannot establish an ordering contract.
+was saved. That original run alone could not establish persistence.
+
+**Controlled follow-up, 2026-12-13.** The same threaded helper and generated
+input produced both outcomes. All four immediate pastes and saves reported
+success. In `immediate-a/c/d`, A1 contained `A1 中文B1 value` and B1 was empty.
+In `immediate-b`, A1 contained `A1 中文` and B1 contained `B1 value`.
+These are observed cases, not a rate estimate. A separate instrumented helper
+reproduced the wrong write immediately. Waiting for a fresh B1 status before
+pasting in its paired control produced a correct file. The two original-helper
+controls waiting for a new focused-cell callback timed out before pasting.
+
+For all six completed writes, independent ZIP/XML reads, a fresh helper and
+profile reading both cells from the filled ODT, and a new ODT exported after
+reopen agreed. Undo removed the second paste alone and Redo restored its
+actual target, despite `success=false` on those UNO results. The worker's
+focused-cell cache stayed at A1 before save even on correct writes. All six
+retained the focus deadline failure. See `cellOrdering` in the index and
+`cell-ordering-01/{reproduce.md,summary.json,SHA256SUMS}` for the raw paths.
+
+[Writer posts keys asynchronously](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/uno/unotxdoc.cxx#L4009-L4013).
+In threaded mode [VCL queues the event](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1273-L1310)
+while [paste dispatches a command](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6207).
+The traced worker returned from both posts before entering paste on the same
+thread. For Tab, **completion semantics unavailable**. Neither the paste result
+nor a later B1 status proves the target at mutation time. Exact VCL processing
+order and upstream responsibility remain unproven. Promotion requires a
+demonstrable ordering guarantee at the point of application. A sleep or
+synthetic selection event cannot establish that guarantee.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

@@ -18,12 +18,12 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `5eef34effac9c87fb5db70cf5af90f483b689eee`
-REMAINDER_AUDIT_SOURCE: `5eef34effac9c87fb5db70cf5af90f483b689eee`
+CURRENT_CHECKPOINT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
+REMAINDER_AUDIT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE / HUMAN — exact stock 26.8.3.1 differential candidate quarantined, no promotion`
-NEXT_READY: `HUMAN — 确认只在隔离副本追查 Tab 后立即粘贴错位风险；先独立检查 ODT 的 A1/B1 和重开结果，再决定是否继续 threaded 路径`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — contract 12/12, fault 6/6, table 5/6 (wrong target risk). Main remains 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `HUMAN — 受控落盘调查已结束，等待决定是否另行授权纯 LOK 最小复现及按键完成契约调查。禁止投产或进入 M2。`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — prior contract 12/12, fault 6/6, table 5/6. Original threaded helper persisted wrong-cell data in 3 of 4 immediate probes. Main remains 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -31,7 +31,7 @@ CI_STATUS: `SUCCESS`
 
 - 远端治理已进入 M1。上述 CI 只属于恢复时的远端提交；本地未推送 checkpoint 和实验分支 hosted CI 均为 NOT RUN。
 - 实验仅存本机 `codex/m1-stock26-ordering` 的 `3faa1a8c4057b8809344ec7639169b7936656d57`（含工具 `6746c8e`）。`main` 在 `5eef34e` 恢复与 `f20e06f` 完全相同的树，防止将新运行时与旧 helper 配套。实验构建的应用和 helper 已撤销执行位，勿启动或打包。
-- **HUMAN / 文档正确性风险**。受控表格 Tab 后粘贴返回成功，但原生段落合并了两格内容。尚无落盘损坏证明。已核查按键异步投递与粘贴派发，保留失败，禁止用延时、重试或放宽断言绕过。RESUME WHEN：Human 确认隔离诊断范围。详情见 [运行时差分](../runtime-contract.md#m1-stock-differential) 和本机 `.local/m1-26.8.3-differential/differential-index.json`。
+- **DOCUMENT CORRECTNESS = HUMAN，M1 PRODUCTION PROMOTION = BLOCKED**。同一实验 helper 和受控 ODT 下，Tab 后立即粘贴四次均返回成功，三次写错 A1、一次写对 B1。解包、重开逐格读取和再次保存一致。写对时焦点缓存也可能仍为 A1。当前调用顺序不足以保证写入目标，Core 内部交错和上游责任尚未证实。RESUME WHEN：Human 另行授权下一步。禁止以延时或重试放行。见[运行时差分](../runtime-contract.md#m1-stock-differential)及本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `cellOrdering`。
 - M1 尚欠操作顺序、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测。M2 依赖 M1 封版。Classic 冻结，常规复核 REVIEW_DEFERRED，未取得本次独立签字。下方历史风险及恢复条件仍保留。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
