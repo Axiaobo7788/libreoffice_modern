@@ -90,11 +90,12 @@ int main(int argc, char **argv) {
     if (argc != 6 || !getenv("TMPDIR") || !getenv("SAL_USE_VCLPLUGIN")
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
+    const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "interposed" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
-    if (mode != "immediate" && mode != "reload") return 2;
+    if (mode != "immediate" && mode != "reload" && !keyControl) return 2;
 #endif
     events.reserve(256);
     record("start", mode);
@@ -111,7 +112,46 @@ int main(int argc, char **argv) {
     api->setAccessibilityState(d, api->getView(d), true);
     api->initializeForRendering(d, "{}");
     bool accepted = true;
-    if (mode != "reload") {
+    if (keyControl) {
+        // Independent observation test. No second paste and no SDK listeners.
+        auto command = [&](const char *id, const char *args = nullptr) {
+            auto boundary = mark();
+            api->postUnoCommand(d, id, args, true);
+            if (!observed(boundary, LOK_CALLBACK_UNO_COMMAND_RESULT, id)) finish(31);
+        };
+        command(".uno:GoToEndOfDoc");
+        auto beforeInsert = mark();
+        command(".uno:InsertTable", R"({"Columns":{"type":"unsigned short","value":2},)"
+                                   R"("Rows":{"type":"unsigned short","value":2},)"
+                                   R"("Flags":{"type":"long","value":9}})");
+        if (!observed(beforeInsert, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "rowCount")) finish(32);
+        if (mode == "exit-keys") {
+            const auto beforeExit = mark();
+            command(".uno:GoToStartOfDoc");
+            if (!observed(beforeExit, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "outCount")) finish(35);
+        }
+        if (mode != "keys") {
+            command(".uno:Undo");
+            command(".uno:Redo");
+        }
+        auto beforeA = mark();
+        if (!api->paste(d, mime, first, strlen(first))) finish(33);
+        if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
+            || paragraph(d).find(first) == std::string::npos) finish(34);
+        auto beforeTab = mark();
+        record("tab.issue");
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+        record("tab.posted");
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 'b', 0);
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 'b', 0);
+        record("key.b.posted");
+        if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED, "\"b\""))
+            record("text.deadline");
+        if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "col"))
+            record("cell.deadline");
+        paragraph(d);
+    } else if (mode != "reload") {
         const auto beforeJump = mark();
         api->postUnoCommand(d, ".uno:JumpToNextTable", nullptr, true);
         if (!observed(beforeJump, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:JumpToNextTable")

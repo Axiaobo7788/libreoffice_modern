@@ -13,6 +13,7 @@ from zipfile import ZipFile, ZipInfo
 TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
 TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
+KEY_CASES = ("keys", "history-keys", "exit-keys")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
 
@@ -21,14 +22,15 @@ def sha(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def generate(path):
+def generate(path, *, with_table=True):
     row = '<table:table-row>' + '<table:table-cell><text:p/></table:table-cell>' * 2 + '</table:table-row>'
+    table = ('<table:table table:name="Table1"><table:table-column table:number-columns-repeated="2"/>'
+             f'\n {row}{row}</table:table>') if with_table else ""
     content = f"""<office:document-content office:version="1.3"
  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:table="{TABLE[1:-1]}" xmlns:text="{TEXT[1:-1]}">
  <office:body><office:text><text:p>Start</text:p>
- <table:table table:name="Table1"><table:table-column table:number-columns-repeated="2"/>
- {row}{row}</table:table><text:p>End</text:p></office:text></office:body>
+ {table}<text:p>End</text:p></office:text></office:body>
 </office:document-content>"""
     manifest = f"""<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
  <manifest:file-entry manifest:full-path="/" manifest:media-type="{MIME}"/>
@@ -81,14 +83,43 @@ def check_trace(path):
     return not any(row[3] == "observation.deadline" for row in events)
 
 
+def key_observations(path, mode):
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    tab, = [i for i, row in enumerate(rows) if row[3] == "tab.issue"]
+    commands = [json.loads(row[4])["commandName"] for row in rows[:tab] if row[3] == "callback.16"]
+    expected = [".uno:GoToEndOfDoc", ".uno:InsertTable"]
+    if mode == "exit-keys":
+        expected.append(".uno:GoToStartOfDoc")
+    if mode != "keys":
+        expected.extend([".uno:Undo", ".uno:Redo"])
+
+    def cells(part):
+        return [[int(obj["row"]), int(obj["col"])] for obj in
+                (json.loads(x[4]) for x in part if x[3] == "callback.67")]
+    initial = cells(rows[:tab])
+    if mode == "exit-keys" and [-1, -1] not in initial:
+        raise ValueError("missing table exit")
+    if commands != expected or not initial or initial[-1] != [0, 0]:
+        raise ValueError("table or command precondition missing")
+    final = cells(rows[tab:])
+    deadlines = [row[3] for row in rows if row[3].endswith(".deadline")]
+    paragraphs = [json.loads(row[4])["content"] for row in rows if row[3] == "paragraph"]
+    if paragraphs != [EXPECTED[0], "b"]:
+        raise ValueError("native text disagrees with control")
+    return dict(initialCells=initial, afterTabCells=final, deadlines=deadlines,
+                observationComplete=not deadlines and final == [[0, 1]])
+
+
 def run(program, binary, output, mode="immediate"):
     if sha(program / "libmergedlo.so") != "c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7":
         raise ValueError("requires the pinned stock TDF Linux x86-64 merged library")
     output.mkdir(mode=0o700)
-    generate(output / "input.odt")
+    keys = mode in KEY_CASES
+    source_odt = output / "input.odt"
+    generate(source_odt, with_table=not keys)
     report = {"mode": mode, "binary": sha(binary), "core": sha(program / "libmergedlo.so"),
-              "input": inspect(output / "input.odt")}
-    if report["input"]["cells"] != [""] * 4:
+              "input": {"odt": sha(source_odt)} if keys else inspect(source_odt)}
+    if not keys and report["input"]["cells"] != [""] * 4:
         raise ValueError("expected an empty table")
     for kind, src, dst in [(mode, "input", "filled"), ("reload", "filled", "reloaded")]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -115,8 +146,13 @@ def run(program, binary, output, mode="immediate"):
                 raise RuntimeError("input changed")
             shutil.copyfile(target, output / (dst + ".odt"))
             report[dst] = inspect(output / (dst + ".odt"))
-    report["observationComplete"] = check_trace(output / (mode + ".tsv"))
-    report["matches"] = all(report[k]["cells"] == EXPECTED for k in ("filled", "reloaded"))
+    trace = output / (mode + ".tsv")
+    if keys:
+        report.update(key_observations(trace, mode))
+    else:
+        report["observationComplete"] = check_trace(trace)
+    wanted = [EXPECTED[0], "b", "", ""] if keys else EXPECTED
+    report["matches"] = all(report[k]["cells"] == wanted for k in ("filled", "reloaded"))
     with (output / "result.json").open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)

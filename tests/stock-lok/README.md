@@ -59,6 +59,26 @@ failure outcome for lost targets? A successful paste cannot identify the
 cell or confirm an earlier key. The observation alone does not establish a
 violation of a documented API guarantee.
 
+## Independent focus issue after Undo and Redo
+
+Use the current three files in this directory and the plain stock binary
+compiled above. Run `python3 focus-history.py "$program" "$work/probe" "$work/focus"`.
+It creates a new blank input for each case. After insertion, A1 receives
+the same paste. Tab and the character `b` both use posted key events.
+There is no second paste or SDK dependency. Success requires the B1 cell
+notification as well as correct saved and reopened XML and paragraph text.
+An observed deadline returns a nonzero driver status even if both ODTs agree.
+
+| After inserting the table | Column events before Tab | Column after Tab | Saved and reopened B1 |
+| --- | --- | --- | --- |
+| No history operations | 0 | 1 | b |
+| Undo and Redo insertion | 0 | Missing (FAIL) | b |
+| Leave the table before Undo and Redo | 0, −1, 0 | 1 | b |
+
+The third case confirms table exit via callback 67 before Undo. It is a
+diagnostic control only. Do not silently move the cursor to work around
+the failure. This is distinct from the immediate paste writing to A1.
+
 ## Optional SDK experiment, excluded from the stock build
 
 For the exact two-file upstream version use commit `1219230`. The default build
