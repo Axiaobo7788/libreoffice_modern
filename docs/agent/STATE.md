@@ -18,21 +18,20 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
-REMAINDER_AUDIT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
+CURRENT_CHECKPOINT_SOURCE: `f954c7669a8a304ae8641c08d77ccdc9e34503ef`
+REMAINDER_AUDIT_SOURCE: `f954c7669a8a304ae8641c08d77ccdc9e34503ef`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
-CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE / HUMAN — exact stock 26.8.3.1 differential candidate quarantined, no promotion`
-NEXT_READY: `HUMAN — 受控落盘调查已结束，等待决定是否另行授权纯 LOK 最小复现及按键完成契约调查。禁止投产或进入 M2。`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — prior contract 12/12, fault 6/6, table 5/6. Original threaded helper persisted wrong-cell data in 3 of 4 immediate probes. Main remains 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
+NEXT_READY: `READY — 在受控表格中直接观测插表撤销/重做后 Writer 焦点事件的产生与投递（SAL 日志未产出），验证同一 VCL 调度内复核目标和执行的重入、失效与对象寿命边界。只限隔离实验。`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — standalone stock 3/4 persisted wrong targets. Experimental worker-09 table 6/6, fixed and no-cycle correct, insertion history observation FAIL (12). Production stays 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端治理已进入 M1。上述 CI 只属于恢复时的远端提交；本地未推送 checkpoint 和实验分支 hosted CI 均为 NOT RUN。
-- 实验仅存本机 `codex/m1-stock26-ordering` 的 `3faa1a8c4057b8809344ec7639169b7936656d57`（含工具 `6746c8e`）。`main` 在 `5eef34e` 恢复与 `f20e06f` 完全相同的树，防止将新运行时与旧 helper 配套。实验构建的应用和 helper 已撤销执行位，勿启动或打包。
-- **DOCUMENT CORRECTNESS = HUMAN，M1 PRODUCTION PROMOTION = BLOCKED**。同一实验 helper 和受控 ODT 下，Tab 后立即粘贴四次均返回成功，三次写错 A1、一次写对 B1。解包、重开逐格读取和再次保存一致。写对时焦点缓存也可能仍为 A1。当前调用顺序不足以保证写入目标，Core 内部交错和上游责任尚未证实。RESUME WHEN：Human 另行授权下一步。禁止以延时或重试放行。见[运行时差分](../runtime-contract.md#m1-stock-differential)及本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `cellOrdering`。
-- M1 尚欠操作顺序、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测。M2 依赖 M1 封版。Classic 冻结，常规复核 REVIEW_DEFERRED，未取得本次独立签字。下方历史风险及恢复条件仍保留。
+- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 10 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
+- **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与独立无 Qt 的 stock LOK 各自四次中三次写错 A1，解包和重开一致。按键返回、成功通知和队列回执均不能证明目标。单视图实验在同一 VCL 回调中复核对象并调用粘贴，正常及三项干扰对照符合预期。插表历史路径文件正确但仍缺原生 B1 焦点回调，保留 FAIL。见[运行时差分](../runtime-contract.md#m1-stock-differential)及本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `cellOrdering`、`stockOrdering`。
+- RESUME WHEN：磁盘空间恢复稳定后按上述 READY 继续隔离验证。可靠顺序、对象生命周期、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测仍未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
@@ -42,7 +41,7 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/m0t-equivalence/verification.json`。
 前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
 
-### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE / HUMAN，原始契约）
+### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE，投产 HUMAN，原始契约）
 
 ```text
 ROOT_CAUSE:

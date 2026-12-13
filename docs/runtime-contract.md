@@ -42,7 +42,7 @@ arguments and the same OpenCL policy. It deliberately does not assert teardown.
 
 ## M1 stock differential
 
-**HUMAN / NEW_BLOCKER, 2026-12-13.** The local experiment `3faa1a8` includes the
+**Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-13.** Experiment `3faa1a8` includes the
 staging tools from `6746c8e`. Main retains the 25.8 helper and packaging contract.
 Do not promote, package or open personal files in this experimental build.
 
@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `30bee135c5541e701152ae0828112ee11ac015228e4aae552c62c5ad177391de`.
+`differential-index.json` has SHA-256 `b4c6949fd05a048f1a3a7ac6f87aeef4c0fc50fa7dffd3ef544142768b04134d`.
+The pre-focus index `differential-index.before-focus-audit.json` has SHA-256 `e0a60f29287aaacc7427668e6b13cbbc40dfe0f33372b35d4c9e6e33b41864e0`.
+The preceding `differential-index.before-stock-ordering.json` has SHA-256 `30bee135c5541e701152ae0828112ee11ac015228e4aae552c62c5ad177391de`.
 The original `differential-index.before-cell-ordering.json` has SHA-256
 `ea19a0ac6057ef232ee807cb0cdfbbb24c78e5df01c782b56276b3ba9f8ee7a4`.
 The final read-only `staged/libreoffice/manifest.json` has SHA-256
@@ -108,6 +110,57 @@ nor a later B1 status proves the target at mutation time. Exact VCL processing
 order and upstream responsibility remain unproven. Promotion requires a
 demonstrable ordering guarantee at the point of application. A sleep or
 synthetic selection event cannot establish that guarantee.
+
+### Stock-only reproducer and M1 dependency pull-forward
+
+The [standalone reproducer and unsent issue draft](../tests/stock-lok/README.md)
+at `1219230` removed Qt, helper, IPC and cached cell state. In four fixed
+trials with the same binary and generated table, trials 1, 3 and 4 put both
+strings in A1. Trial 2 put the second string in B1. Each saved XML agreed
+with the XML exported in a new process and profile. A separate notified
+`.uno:Paste` also reported success while writing to A1. This isolates the
+risk to a stock call sequence. It does not establish a violation of a
+published API guarantee.
+
+On this pin, Writer reaches `GoNextCell` during key handling. The posted
+event can still be pending when the caller enters paste. [Dispatch with
+notification](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L620-L657)
+can force synchronous execution of that command. It provides no receipt
+for a previous key. A separate SDK experiment used the unpublished
+[AsyncCallback implementation](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/toolkit/source/awt/asynccallback.cxx#L83-L108)
+to post a ticket on the VCL queue. Its acknowledgement also arrived for
+a missing key and a double key. Checking B1 and then pasting in a separate
+call was unsafe. An injected move to A2 persisted the text in A2.
+
+At `f954c76`, a detached table cursor resolves the intended cell before
+Tab. One VCL callback checks the ticket, deadline, single view, model,
+controller, table, collapsed cursor and cell identity immediately before
+calling paste. The forward case wrote B1. Omitted, doubled and interposed
+keys each withheld the second paste. Save and fresh reload agreed for all
+four. This is a single-view diagnostic, with no proof against nested
+dispatch, no stable SDK lifecycle guarantee and no general key receipt.
+Early secondary-context teardown produced a SIGSEGV and, in a separate
+ordering, DisposedException. The disposable spike retains that context
+through document and office teardown and terminates on ambiguous lifetime.
+Do not use this policy for user documents.
+
+The worker-09 overlay passed the table suite (6/6 including setup and
+cleanup). Fixed-table, inserted-table and inserted-table with prior insertion
+Undo/Redo all matched the four XML oracles (filled, Undo, Redo, reopen).
+Only the last hit the focused-cell deadline (exit 12). The state label
+reported B1 but callback 67 for B1 was absent in that epoch. Column data
+was withheld. The previous worker-08 foundation 12/12 and fault 6/6 apply
+only to that earlier build. The libcurl/libproxy version warning remains.
+See `stockOrdering` and `stock-ordering-01/{final.json,summary-all.json,reproduction.md,SHA256SUMS}`.
+A paired logging control (`stockOrdering.focusAudit`) retained exit 12
+and exit 0 respectively with and without the initial history cycle.
+In epoch 77, only the first cell callback (sequence 22) arrived in the
+history case, despite the B1 state label at sequence 84. Without the
+cycle, callbacks at 22 and 53 reported A1 then B1. [Paragraph focus and
+caret changes take different paths](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/viewsh.cxx#L1399-L1507)
+and [LOK can coalesce pending cell changes](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L1960-L1986).
+The requested SAL logs were absent. Where the event was lost remains open.
+No Core patch, runtime switch, issue submission or new milestone.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
