@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
+`differential-index.json` has SHA-256 `8912aa5d2a304a5c765de6e712ca96efce13a7180fa92cfdd1da7d4c6c3a0677`.
+The previous `differential-index.before-claim.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
 The previous `differential-index.before-intent.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
 The previous `differential-index.before-defer.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
 The previous `differential-index.before-thread-order.json` has SHA-256 `43841c2c67564025e94d9e4e0669a1e133e5543cf2668139bd7e04f98e6a8b29`.
@@ -307,6 +308,30 @@ infer cancellation or consumption from final cell identity. The
 [pinned event handler](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1186-L1221)
 can return on disposal before key delivery. A future receipt must distinguish
 that outcome from completion and from a lost reply after dispatch.
+
+**After enqueue, before paste.** A separate Qt-free SDK experiment
+at `0ae77d9` shares one non-reusable atomic decision between the caller
+and the VCL callback. The callback checks target and content before
+claiming permission to call paste. See `stockOrdering.queuedClaim`
+and `claim-07/{queued-claim.zip,results.json,reproduction.md,SHA256SUMS}`
+in the same local evidence directory.
+
+- After enqueue, after checking the target, with a duplicate callback,
+  and in the concurrent caller sample, cancellation won. There was no
+  native paste call. B1 stayed empty. Preserve four probe exits 10
+  (launcher exit 1), since the original reader still requires B1 text.
+- In the concurrent trace VCL enqueued at sequence 15. The other thread
+  requested cancellation at 17 and won at 18. VCL checked the target at
+  19 and withheld the write at 20. Either winner is possible.
+- Cancellation after claiming execution but before calling Kit already
+  lost, as did cancellation after readback. Both wrote B1 once, as did
+  the forward and duplicate delivery controls. The fresh process export
+  agreed with saved XML for all eight cases.
+
+This scopes the no-dispatch guarantee to a winning cancellation. A loss
+alone cannot prove mutation. All callbacks drained before destruction.
+The controls never released a live document early. There is no general
+lifetime guarantee, key acknowledgement or production change.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
