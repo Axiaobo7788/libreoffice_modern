@@ -98,7 +98,7 @@ def run(program, binary, output, mode="immediate"):
                        VCL_HIDE_WINDOWS="1", OOO_DISABLE_RECOVERY="1",
                        URE_BOOTSTRAP=(program / "fundamentalrc").as_uri(),
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
-            if mode in ("guard", "omitted", "extra"):
+            if mode in ("guard", "omitted", "extra", "interposed"):
                 env["LD_LIBRARY_PATH"] = str(program)
             for var in ("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
                 (root / var).mkdir(mode=0o700)

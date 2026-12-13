@@ -75,12 +75,13 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
-opening an office. The integration driver creates three separate inputs.
+opening an office. The integration driver creates four separate inputs.
 A detached Writer table cursor resolves the expected adjacent cell **before**
 posting the key. The test checks the fixture's B1 independently. A per-request
 UNO AsyncCallback marker can also return if no key was posted or two keys
 were posted. Only the same model, controller, view, table and expected
-collapsed XCell allow the paste. Both injected faults must return rejection
+collapsed XCell allow the paste. The fourth control moves again between the first observation and the final check.
+The final object check and paste share one VCL callback. All three injected faults must return rejection
 code 10, never issue paste B and preserve all four cells across reload.
 
 `spike/worker.diff` is an isolated Modern helper experiment against
@@ -93,7 +94,7 @@ patch -F0 --batch -o "$base/LibreOfficeWorker.cpp" "$base/original.cpp" < tests/
 sha256sum "$base/LibreOfficeWorker.cpp"
 ```
 
-Expect `3872c675b2e04901f1283613c2cf857ecc75acc086d21949580368fa9b5900d1`.
+Expect `ab3b636a7f57b83de460186ca854c010c92602f65ee80445055a2958e72c3887`.
 Use the original experimental worker compile and link arguments with this
 translation unit, the spike and original engine include directories, and the
 SDK flags and libraries in `build.sh`. Keep the resulting helper out of the

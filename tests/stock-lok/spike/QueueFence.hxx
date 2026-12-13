@@ -52,11 +52,15 @@ public:
         } catch (const css::uno::Exception &) { usable = false; }
         return usable;
     }
+    sal_Int64 reserve() {
+        if (!usable || serial == std::numeric_limits<sal_Int64>::max()) return 0;
+        return ++serial;
+    }
     bool synchronize() {
-        if (!usable || serial == std::numeric_limits<sal_Int64>::max()) return false;
+        if (!reserve()) return false;
         usable = false;
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-        auto *receipt = new Receipt(++serial);
+        auto *receipt = new Receipt(serial);
         css::uno::Reference<css::awt::XCallback> callback(receipt);
         try {
             queue->addCallback(callback, css::uno::Any(serial));

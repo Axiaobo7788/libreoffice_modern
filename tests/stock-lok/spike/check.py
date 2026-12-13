@@ -22,19 +22,31 @@ def run(program, build, out, case, mode):
     start = order.index('cursor.object')
     end = order.index('save.issue')
     require(report['observationComplete'] and report['reloadExit'] == 0, case + ': observation incomplete')
+    check, = [row for row in events if row[3] == 'target.check']
+    require(check[2] != events[0][2], 'guard unexpectedly ran on the caller')
     if mode == 'guard':
+        issue, = [row for row in events if row[3] == 'paste.B.issue']
+        require(check[2] == issue[2], 'guard and paste ran on different threads')
         require(ok and cell_ids == ['A1', 'B1'], case + ': failed to reach B1')
         require(order[start:end] == ['cursor.object', 'tab.issue', 'tab.posted', 'dispatch.ack',
-                                     'cursor.object', 'paste.B.issue', 'paste.B.return', 'paragraph'],
+                                     'cursor.object', 'target.check', 'paste.B.issue', 'paste.B.return', 'paragraph'],
                 case + ': paste ordering')
     else:
         # The queue can acknowledge no movement or movement to the wrong cell.
-        missing = mode == 'omitted'
-        keys = ['tab.deliberately.omitted'] if missing else ['tab.issue', 'tab.posted', 'fault.extra-tab']
-        require(not ok and report[mode + 'Exit'] == 10 and cell_ids == ['A1', 'A1' if missing else 'A2'],
+        start_order = ['tab.issue', 'tab.posted']
+        after = []
+        if mode == 'omitted':
+            start_order = ['tab.deliberately.omitted']
+        elif mode == 'extra':
+            start_order.append('fault.extra-tab')
+        else:
+            after = ['fault.tab-after-observation', 'fault.confirmed']
+            require([r[4] for r in events if r[3] == 'fault.confirmed'] == ['A2'], 'no interposition')
+        observed = {'omitted': 'A1', 'extra': 'A2', 'interposed': 'B1'}[mode]
+        require(not ok and report[mode + 'Exit'] == 10 and cell_ids == ['A1', observed],
                 case + ': missing rejection')
-        require(order[start:end] == ['cursor.object', *keys, 'dispatch.ack',
-                                     'cursor.object', 'rejected.wrong.target', 'paragraph'],
+        require(order[start:end] == ['cursor.object', *start_order, 'dispatch.ack', 'cursor.object',
+                                     *after, 'target.check', 'rejected.wrong.target', 'paragraph'],
                 case + ': unexpectedly posted key or paste')
         require(all(report[k]['cells'] == [probe.EXPECTED[0], '', '', ''] for k in ('filled', 'reloaded')),
                 case + ': rejected paste changed the document')
@@ -45,6 +57,7 @@ if __name__ == '__main__':
     evidence = Path(os.environ['LM_TEST_EVIDENCE']).resolve(strict=True)
     out = evidence / 'dispatch'
     out.mkdir(mode=0o700)
-    for label, mode in [('forward', 'guard'), ('lost-key', 'omitted'), ('extra-key', 'extra')]:
+    for label, mode in [('forward', 'guard'), ('lost-key', 'omitted'), ('extra-key', 'extra'),
+                        ('late-move', 'interposed')]:
         run(program, build, out, label, mode)
-    print('Three SDK controls verified. No general completion guarantee.')
+    print('Four SDK controls verified. No general completion guarantee.')

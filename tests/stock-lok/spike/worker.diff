@@ -6,7 +6,7 @@
 +#include <unistd.h>
  #include "LibreOfficeWorker.h"
 +#include "owned-load.hxx"
-+#include "Position.hxx"
++#include "GuardedPaste.hxx"
 +// Disposable one-worker, one-view table diagnostic. Never install as a general editor.
 +struct TabTransit {
 +  stock_probe::Position target;
@@ -130,18 +130,26 @@
 +        measurement("tab.transition", transit.target.cell.is());
 +      }
        if (type == LOK_KEYEVENT_KEYINPUT && character == 0 &&
-@@ -13858,2 +13916,14 @@
+@@ -13858,4 +13916,20 @@
    auto *d = m_document.get();
+-  const bool accepted = d &&
+-      d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
++  bool accepted = false;
 +  if (transit.armed) {
-+    const auto cursor = stock_probe::Position::read(tabQueue.ctx(), QUrl::fromLocalFile(m_documentPath).toEncoded().constData());
-+    const bool safe = d && m_epoch == transit.epoch && d->pClass->getView(d) == transit.view &&
-+        d->pClass->getViewsCount(d) == 1 && cursor.sameTable(transit.target) &&
-+        cursor.cell == transit.target.cell && cursor.collapsed;
-+    measurement("paste.target.checked", safe);
-+    if (!safe) {
++    using Job = stock_probe::GuardedPaste;
++    const auto result = m_epoch == transit.epoch
++        ? Job::submit(tabQueue, d, transit.view, transit.target,
++                      QUrl::fromLocalFile(m_documentPath).toEncoded().constData(),
++                      mime.constData(), bytes.toStdString())
++        : Job::Result::Rejected;
++    measurement("paste.target.checked", result != Job::Result::Rejected);
++    if (result == Job::Result::Rejected) {
 +      emit pasteResult(m_epoch, intent, false, "Experimental target unconfirmed", false);
 +      return;
 +    }
 +    transit = {};
++    accepted = result == Job::Result::Dispatched;
++  } else {
++    accepted = d && d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
 +  }
-   const bool accepted = d &&
+   const QString error = accepted ? QString()

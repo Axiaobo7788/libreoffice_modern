@@ -10,7 +10,7 @@
 #include <unistd.h>
 #ifdef M1_SDK_GUARD
 #include "spike/QueueFence.hxx"
-#include "spike/Position.hxx"
+#include "spike/GuardedPaste.hxx"
 #endif
 
 using namespace std::chrono;
@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
 #ifdef M1_SDK_GUARD
-    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "reload") return 2;
+    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "interposed" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
     if (mode != "immediate" && mode != "reload") return 2;
@@ -158,16 +158,29 @@ int main(int argc, char **argv) {
         record("cursor.object", to.cell == a ? "A1" : to.cell == b ? "B1" :
                                 to.cell == a2 ? "A2" : "unknown");
         if (to.cell == b && to.adjacent(true) != a) finish(24);
-        if (api->getView(d) != view || api->getViewsCount(d) != 1 ||
-            !to.sameTable(from) || to.cell != expected || !to.collapsed) {
-            record("rejected.wrong.target");
-            accepted = false;
+        if (mode == "interposed") {
+            if (to.cell != expected) finish(25);
+            record("fault.tab-after-observation");
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+            if (!queue.synchronize() || position().cell != a2) finish(26);
+            record("fault.confirmed", "A2");
         }
+        // Bind the independently derived target, never the last observed cell.
+        auto target = from;
+        target.cell = expected;
+        using Job = stock_probe::GuardedPaste;
+        const auto outcome = Job::submit(queue, d, view, target, argv[3], mime, second,
+                                         [](const char *key) { record(key); });
+        accepted = outcome == Job::Result::Dispatched;
+        if (outcome == Job::Result::Rejected) record("rejected.wrong.target");
+        else record("paste.B.return", accepted ? "true" : "false");
+#else
+        record("paste.B.issue");
+        accepted = api->paste(d, mime, second, strlen(second));
+        record("paste.B.return", accepted ? "true" : "false");
 #endif
         if (accepted) {
-            record("paste.B.issue");
-            accepted = api->paste(d, mime, second, strlen(second));
-            record("paste.B.return", accepted ? "true" : "false");
             // Observe AFTER the two calls. Always save even on mismatch/timeout.
             if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second))
                 record("observation.deadline");
