@@ -1,0 +1,147 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -1,2 +1,22 @@
++#include "QueueFence.hxx"
++#include <QFile>
++#include <unistd.h>
+ #include "LibreOfficeWorker.h"
++#include "owned-load.hxx"
++#include "Position.hxx"
++// Disposable one-worker, one-view table diagnostic. Never install as a general editor.
++struct TabTransit {
++  stock_probe::Position target;
++  int view = -1;
++  quint64 epoch = 0;
++  bool armed = false;
++};
++static thread_local TabTransit transit;
++static thread_local stock_probe::QueueFence tabQueue;
++static thread_local bool queueReady = false;
++static void measurement(const char *event, qint64 ms) {
++  if (qEnvironmentVariableIsEmpty("LM_TEST_EVIDENCE")) return;
++  QFile f(qEnvironmentVariable("LM_TEST_EVIDENCE") + "/cost-" + QString::number(getpid()) + ".tsv");
++  if(f.open(QIODevice::Append)) f.write(QByteArray::number(std::chrono::steady_clock::now().time_since_epoch().count())+"\t"+QByteArray(event)+"\t"+QByteArray::number(ms)+"\n");
++}
+ #include "writer/SaveCopyFormat.h"
+@@ -1179,2 +1199,3 @@
+   m_office.reset();
++  tabQueue.stop(); queueReady = false;
+   m_contexts.clear();
+@@ -4461,2 +4482,3 @@
+     c->engine->m_graphicSelectionKnown = true;
++    measurement("graphic.callback", c->epoch);
+     c->engine->m_graphicSelectionActive = QByteArray(payload ? payload : "").trimmed() != "EMPTY";
+@@ -4619,2 +4641,3 @@
+   clock.start();
++  measurement("open.start", 0);
+   if (const auto error = m_config.validate(); !error.isEmpty()) {
+@@ -4647,2 +4670,3 @@
+     m_config.configureEnvironment();
++    measurement("runtime.validated", clock.elapsed());
+     m_office.reset(lok_init_2(
+@@ -4690,2 +4714,3 @@
+   emit initialized(epoch);
++  measurement("office.initialized", clock.elapsed());
+   const auto source = createWriter
+@@ -4693,3 +4718,12 @@
+       : QUrl::fromLocalFile(path).toEncoded();
+-  m_document.reset(o->pClass->documentLoad(o, source.constData()));
++
++  if (!queueReady && !(queueReady = tabQueue.start())) {
++    emit failed(epoch, "Experimental VCL queue unavailable");
++    shutdown();
++    return;
++  }
++  m_contexts.push_back(std::make_unique<CallbackContext>(CallbackContext{this, epoch}));
++  auto *job = new stock_probe::Load(epoch,o,source.constData(),onCallback,m_contexts.back().get());
++  m_document.reset(job->run(tabQueue.requestQueue()));
++  measurement("loaded", clock.elapsed());
+   if (!m_document) {
+@@ -4710,14 +4744,2 @@
+   }
+-  const auto subscribe = [this, d, epoch] {
+-    auto context = std::make_unique<CallbackContext>(CallbackContext{this, epoch});
+-    d->pClass->registerCallback(d, onCallback, context.get());
+-    m_contexts.push_back(std::move(context)); // Retain through office teardown.
+-  };
+-#ifdef LM_STOCK_LOK26
+-  // Stock's desktop thread can flush its initial graphic selection while
+-  // /proc/self/maps is being read. Subscribe as soon as the ABI is checked.
+-  // Queued events are discarded if the mapping/type audit closes the document.
+-  // A missing native event still leaves graphic selection unknown.
+-  subscribe();
+-#endif
+   QStringList mappings;
+@@ -4736,5 +4758,3 @@
+   }
+-#ifndef LM_STOCK_LOK26
+-  subscribe();
+-#endif
++
+   if (LIBREOFFICEKIT_DOCUMENT_HAS(d, setAccessibilityState))
+@@ -4770,2 +4790,3 @@
+       parseCharacterStyles(styleCatalogue, &characterStyleError);
++  measurement("opened",clock.elapsed());
+   emit opened(epoch, QSize(int(w), int(h)), d->pClass->getParts(d),
+@@ -5005,2 +5026,3 @@
+ void LibreOfficeWorker::close() {
++  transit = {};
+   m_pointerMenu.reset();
+@@ -12905,2 +12927,3 @@
+   };
++  measurement("insert.graphicKnown", m_graphicSelectionKnown);
+   // Public v1 limits bound native work and never take the zero/missing-argument
+@@ -13733,3 +13756,38 @@
+     } else {
++      const bool tab = type == LOK_KEYEVENT_KEYINPUT && !character &&
++          (code == 1282 || code == (1282 | 0x1000));
++      stock_probe::Position before;
++      css::uno::Reference<css::table::XCell> expectedCell;
++      if (type == LOK_KEYEVENT_KEYINPUT) transit = {};
++      const auto position = [&] {
++        return stock_probe::Position::read(tabQueue.ctx(), QUrl::fromLocalFile(m_documentPath).toEncoded().constData());
++      };
++      if (tab) {
++        transit.armed = true;
++        transit.epoch = m_epoch;
++        transit.view = d->pClass->getView(d);
++        before = position();
++        expectedCell = before.adjacent(bool(code & 0x1000));
++        measurement("tab.expected", expectedCell.is());
++        // Retain nesting for the next A11y delta. Never label the new paragraph
++        // with the previous cell when history omits the focused-cell callback.
++        if (!m_tableStack.isEmpty()) {
++          m_tableRow = m_tableColumn = -1;
++          if (++m_tableContextGeneration == 0) ++m_tableContextGeneration;
++        }
++      }
+       d->pClass->postKeyEvent(d, type, character, code);
++      // No Qt pumping or SolarMutex across this wait. A marker alone is insufficient.
++      if (tab) {
++        if (transit.view < 0 || !tabQueue.synchronize() || m_epoch != transit.epoch ||
++            d != m_document.get() || d->pClass->getView(d) != transit.view) {
++          emit failed(transit.epoch, "Experimental Tab dispatch uncertain");
++          shutdown();
++          return;
++        }
++        const auto after = position();
++        if (expectedCell.is() && after.sameTable(before) && after.cell == expectedCell)
++          transit.target = after;
++        measurement("tab.transition", transit.target.cell.is());
++      }
+       if (type == LOK_KEYEVENT_KEYINPUT && character == 0 &&
+@@ -13858,2 +13916,14 @@
+   auto *d = m_document.get();
++  if (transit.armed) {
++    const auto cursor = stock_probe::Position::read(tabQueue.ctx(), QUrl::fromLocalFile(m_documentPath).toEncoded().constData());
++    const bool safe = d && m_epoch == transit.epoch && d->pClass->getView(d) == transit.view &&
++        d->pClass->getViewsCount(d) == 1 && cursor.sameTable(transit.target) &&
++        cursor.cell == transit.target.cell && cursor.collapsed;
++    measurement("paste.target.checked", safe);
++    if (!safe) {
++      emit pasteResult(m_epoch, intent, false, "Experimental target unconfirmed", false);
++      return;
++    }
++    transit = {};
++  }
+   const bool accepted = d &&

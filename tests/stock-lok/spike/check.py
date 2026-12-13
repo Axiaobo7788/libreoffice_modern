@@ -1,0 +1,50 @@
+"""Check positive, lost-key and extra-key controls in separate processes and profiles."""
+import json
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import reproduce as probe
+
+
+def require(condition, why):
+    if not condition:
+        raise RuntimeError(why)
+
+
+def run(program, build, out, case, mode):
+    ok = probe.run(program, build / 'guard', out / case, mode)
+    report = json.loads((out / case / 'result.json').read_text())
+    events = [line.split('\t', 4) for line in (out / case / f'{mode}.tsv').read_text().splitlines()]
+    cell_ids = [row[4] for row in events if row[3] == 'cursor.object']
+    order = [row[3] for row in events if not row[3].startswith('callback.')]
+    start = order.index('cursor.object')
+    end = order.index('save.issue')
+    require(report['observationComplete'] and report['reloadExit'] == 0, case + ': observation incomplete')
+    if mode == 'guard':
+        require(ok and cell_ids == ['A1', 'B1'], case + ': failed to reach B1')
+        require(order[start:end] == ['cursor.object', 'tab.issue', 'tab.posted', 'dispatch.ack',
+                                     'cursor.object', 'paste.B.issue', 'paste.B.return', 'paragraph'],
+                case + ': paste ordering')
+    else:
+        # The queue can acknowledge no movement or movement to the wrong cell.
+        missing = mode == 'omitted'
+        keys = ['tab.deliberately.omitted'] if missing else ['tab.issue', 'tab.posted', 'fault.extra-tab']
+        require(not ok and report[mode + 'Exit'] == 10 and cell_ids == ['A1', 'A1' if missing else 'A2'],
+                case + ': missing rejection')
+        require(order[start:end] == ['cursor.object', *keys, 'dispatch.ack',
+                                     'cursor.object', 'rejected.wrong.target', 'paragraph'],
+                case + ': unexpectedly posted key or paste')
+        require(all(report[k]['cells'] == [probe.EXPECTED[0], '', '', ''] for k in ('filled', 'reloaded')),
+                case + ': rejected paste changed the document')
+
+
+if __name__ == '__main__':
+    program, build = (Path(arg).resolve(strict=True) for arg in sys.argv[1:])
+    evidence = Path(os.environ['LM_TEST_EVIDENCE']).resolve(strict=True)
+    out = evidence / 'dispatch'
+    out.mkdir(mode=0o700)
+    for label, mode in [('forward', 'guard'), ('lost-key', 'omitted'), ('extra-key', 'extra')]:
+        run(program, build, out, label, mode)
+    print('Three SDK controls verified. No general completion guarantee.')

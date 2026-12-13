@@ -58,3 +58,51 @@ expose a correlated key completion or ordered editing queue with an explicit
 failure outcome for lost targets? A successful paste cannot identify the
 cell or confirm an earlier key. The observation alone does not establish a
 violation of a documented API guarantee.
+
+## Optional SDK experiment, excluded from the stock build
+
+For the exact two-file upstream version use commit `1219230`. The default build
+above still uses plain LOK only. The separate `M1_SDK_GUARD` variant needs the
+matching extracted GNU/Linux SDK (the directory containing `bin/cppumaker`).
+From the repository root, with the existing private offscreen lease where required:
+
+```sh
+base=$(mktemp -d "$PWD/.local/m1-order-XXXXXXXX")
+bash tests/stock-lok/spike/build.sh "$core" "$program" "$sdk" "$base/build"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 180 --suite-name m1-order \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check.py "$program" "$base/build"
+```
+
+The build checks stale, malformed, duplicate, expired and late replies without
+opening an office. The integration driver creates three separate inputs.
+A detached Writer table cursor resolves the expected adjacent cell **before**
+posting the key. The test checks the fixture's B1 independently. A per-request
+UNO AsyncCallback marker can also return if no key was posted or two keys
+were posted. Only the same model, controller, view, table and expected
+collapsed XCell allow the paste. Both injected faults must return rejection
+code 10, never issue paste B and preserve all four cells across reload.
+
+`spike/worker.diff` is an isolated Modern helper experiment against
+`3faa1a8c4057b8809344ec7639169b7936656d57`. It is not a Core patch.
+Replay to a new file, with the matching ABI, in a disposable build only:
+
+```sh
+git show 3faa1a8:engine/LibreOfficeWorker.cpp > "$base/original.cpp"
+patch -F0 --batch -o "$base/LibreOfficeWorker.cpp" "$base/original.cpp" < tests/stock-lok/spike/worker.diff
+sha256sum "$base/LibreOfficeWorker.cpp"
+```
+
+Expect `3872c675b2e04901f1283613c2cf857ecc75acc086d21949580368fa9b5900d1`.
+Use the original experimental worker compile and link arguments with this
+translation unit, the spike and original engine include directories, and the
+SDK flags and libraries in `build.sh`. Keep the resulting helper out of the
+application build. The local differential index records the exact commands,
+binaries and separate profiles. The overlay serializes initial subscription,
+checks same-epoch immediate table transitions and drops obsolete coordinates.
+It rejects unsupported targets. It cannot be installed for general editing.
+In particular, ordinary indentation, row creation at table end, nested or
+protected tables, multi-view, input composition and reentrant dispatch are
+outside the proof. The load experiment exits its disposable helper on
+ambiguous callback lifetime. The second component context must outlive
+both LOK document and office. See the [runtime evidence](../../docs/runtime-contract.md#m1-stock-differential).

@@ -69,7 +69,7 @@ def inspect(path):
 def check_trace(path):
     """Only attribute a failure to Tab if the native setup actually reached A1."""
     events = [line.split("\t", 4) for line in path.read_text().splitlines()]
-    tab, = [i for i, row in enumerate(events) if row[3] == "tab.issue"]
+    tab, = [i for i, row in enumerate(events) if row[3] in ("tab.issue", "tab.deliberately.omitted")]
     before = events[:tab]
     jump, = [json.loads(row[4]) for row in before if row[3] == "callback.16"]
     cell = [json.loads(row[4]) for row in before if row[3] == "callback.67"][-1]
@@ -98,6 +98,8 @@ def run(program, binary, output, mode="immediate"):
                        VCL_HIDE_WINDOWS="1", OOO_DISABLE_RECOVERY="1",
                        URE_BOOTSTRAP=(program / "fundamentalrc").as_uri(),
                        DBUS_SESSION_BUS_ADDRESS="disabled:")
+            if mode in ("guard", "omitted", "extra"):
+                env["LD_LIBRARY_PATH"] = str(program)
             for var in ("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
                 (root / var).mkdir(mode=0o700)
                 env[var] = str(root / var)

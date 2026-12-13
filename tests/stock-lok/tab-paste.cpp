@@ -8,6 +8,10 @@
 #include <string>
 #include <vector>
 #include <unistd.h>
+#ifdef M1_SDK_GUARD
+#include "spike/QueueFence.hxx"
+#include "spike/Position.hxx"
+#endif
 
 using namespace std::chrono;
 namespace {
@@ -86,17 +90,22 @@ int main(int argc, char **argv) {
     if (argc != 6 || !getenv("TMPDIR") || !getenv("SAL_USE_VCLPLUGIN")
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
+#ifdef M1_SDK_GUARD
+    if (mode != "guard" && mode != "omitted" && mode != "extra" && mode != "reload") return 2;
+    stock_probe::QueueFence queue;
+#else
     if (mode != "immediate" && mode != "reload") return 2;
+#endif
     events.reserve(256);
     record("start", mode);
     auto *office = lok_init_2(argv[1], argv[2]);
-    if (!office || office->pClass->nSize != sizeof(LibreOfficeKitClass)) finish(3);
+    if (!office || !office->pClass || office->pClass->nSize != sizeof(LibreOfficeKitClass)) finish(3);
     char *info = office->pClass->getVersionInfo(office);
     record("version", info ? info : "");
     if (!info || !strstr(info, build)) finish(4);
     office->pClass->freeError(info);
     auto *d = office->pClass->documentLoad(office, argv[3]);
-    if (!d || d->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) finish(5);
+    if (!d || !d->pClass || d->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) finish(5);
     auto *api = d->pClass;
     api->registerCallback(d, callback, nullptr);
     api->setAccessibilityState(d, api->getView(d), true);
@@ -113,17 +122,56 @@ int main(int argc, char **argv) {
         record("paste.A.return", "true");
         if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
             || paragraph(d).find(first) == std::string::npos) finish(8);
+#ifdef M1_SDK_GUARD
+        const int view = api->getView(d);
+        if (view < 0 || api->getViewsCount(d) != 1 || !queue.start()) finish(19);
+        auto position = [&] { return stock_probe::Position::read(queue.ctx(), argv[3]); };
+        const auto from = position();
+        if (!from.cell.is() || !from.table.is() || !from.collapsed) finish(20);
+        // Exact oracle for the generated 2x2 fixture only. Never infer a general Tab destination.
+        auto a = from.table->getCellByName(rtl::OUString::createFromAscii("A1"));
+        auto b = from.table->getCellByName(rtl::OUString::createFromAscii("B1"));
+        auto a2 = from.table->getCellByName(rtl::OUString::createFromAscii("A2"));
+        if (a != from.cell || !b.is() || !a2.is() || a == b || b == a2 || a == a2) finish(20);
+        const auto expected = from.adjacent(false);
+        if (expected != b || from.adjacent(true).is() || position().cell != a) finish(23);
+        record("cursor.object", "A1");
+#endif
         auto beforeTab = mark();
-        record("tab.issue");
-        api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
-        api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
-        record("tab.posted");
-        record("paste.B.issue");
-        accepted = api->paste(d, mime, second, strlen(second));
-        record("paste.B.return", accepted ? "true" : "false");
-        // Observation only, AFTER the two calls. Always save even on mismatch/timeout.
-        if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second))
-            record("observation.deadline");
+        if (mode == "omitted") {
+            record("tab.deliberately.omitted");
+        } else {
+            record("tab.issue");
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+            record("tab.posted");
+        }
+#ifdef M1_SDK_GUARD
+        if (mode == "extra") {
+            record("fault.extra-tab");
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+        }
+        if (!queue.synchronize()) finish(21);
+        record("dispatch.ack");
+        const auto to = position();
+        record("cursor.object", to.cell == a ? "A1" : to.cell == b ? "B1" :
+                                to.cell == a2 ? "A2" : "unknown");
+        if (to.cell == b && to.adjacent(true) != a) finish(24);
+        if (api->getView(d) != view || api->getViewsCount(d) != 1 ||
+            !to.sameTable(from) || to.cell != expected || !to.collapsed) {
+            record("rejected.wrong.target");
+            accepted = false;
+        }
+#endif
+        if (accepted) {
+            record("paste.B.issue");
+            accepted = api->paste(d, mime, second, strlen(second));
+            record("paste.B.return", accepted ? "true" : "false");
+            // Observe AFTER the two calls. Always save even on mismatch/timeout.
+            if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second))
+                record("observation.deadline");
+        }
         paragraph(d);
     }
     record("save.issue");
@@ -132,6 +180,10 @@ int main(int argc, char **argv) {
     api->registerCallback(d, nullptr, nullptr);
     api->destroy(d);
     office->pClass->destroy(office);
+#ifdef M1_SDK_GUARD
+    // Both document destruction and lo_destroy still need the Desktop service.
+    queue.stop();
+#endif
     record("closed");
     finish(!saved ? 9 : !accepted ? 10 : 0);
 }
