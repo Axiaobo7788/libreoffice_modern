@@ -182,3 +182,23 @@ Use its README and internal checksums in a fresh owned directory. It
 contains the supplemental SDK sources for direct versus queued dispatch,
 cancellation and unrelated navigation. The standalone stock reproduction
 above does not need this bundle. No private evidence was published.
+
+## Single-owner paste admission
+
+`spike/build.sh` also builds the standalone `permit-test.cpp` under NDEBUG.
+For a quick check without LibreOffice, run from the repository root:
+
+```sh
+work=$(mktemp -d)
+g++ -std=c++17 -Wall -Wextra -Werror -DNDEBUG tests/stock-lok/spike/permit-test.cpp -o "$work/permit-test"
+"$work/permit-test"
+```
+
+In the disposable helper, begin a ticket at Tab, bind the first paste
+intent and message epoch, then consume it once against the live document
+before SDK submission. The worker must invalidate it for intervening
+actions even if they return to the same cell. The local `intent-06`
+supplement exercises two explicit SDK moves, a document change, a
+mismatched delivery, expiry and duplicate consumption. It does not cover
+unobserved moves, delayed callbacks after submission or end-to-end key
+acknowledgement. The older helper overlay above remains unchanged.
