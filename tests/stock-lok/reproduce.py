@@ -1,0 +1,128 @@
+"""Generate the only input, exercise stock LOK twice and compare both ODTs."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile, ZipInfo
+
+TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+MIME = "application/vnd.oasis.opendocument.text"
+EXPECTED = ["A1 中文", "B1 value", "", ""]
+
+
+def sha(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def generate(path):
+    row = '<table:table-row>' + '<table:table-cell><text:p/></table:table-cell>' * 2 + '</table:table-row>'
+    content = f"""<office:document-content office:version="1.3"
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:table="{TABLE[1:-1]}" xmlns:text="{TEXT[1:-1]}">
+ <office:body><office:text><text:p>Start</text:p>
+ <table:table table:name="Table1"><table:table-column table:number-columns-repeated="2"/>
+ {row}{row}</table:table><text:p>End</text:p></office:text></office:body>
+</office:document-content>"""
+    manifest = f"""<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
+ <manifest:file-entry manifest:full-path="/" manifest:media-type="{MIME}"/>
+ <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>"""
+    with ZipFile(path, "x") as z:
+        for name, value in [("mimetype", MIME), ("content.xml", content), ("META-INF/manifest.xml", manifest)]:
+            z.writestr(ZipInfo(name), value)
+
+
+def inspect(path):
+    with ZipFile(path) as z:
+        if z.testzip() or z.namelist().count("content.xml") != 1:
+            raise ValueError("bad ODT")
+        raw = z.read("content.xml")
+    with path.with_suffix(".xml").open("xb") as output:
+        output.write(raw)
+    body, = ET.fromstring(raw).iter("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}text")
+    table, = body.iter(TABLE + "table")
+    rows = list(table.iter(TABLE + "table-row"))
+    result = []
+    if len(rows) != 2 or any(r.get(TABLE + "number-rows-repeated", "1") != "1" for r in rows):
+        raise ValueError("expected two rows")
+    for row in rows:
+        cells = row.findall(TABLE + "table-cell")
+        if len(cells) != 2 or len(row) != 2:
+            raise ValueError("expected two physical cells")
+        for cell in cells:
+            paragraph, = cell
+            if (paragraph.tag != TEXT + "p" or len(paragraph)
+                    or any(cell.get(TABLE + key, "1") != "1" for key in
+                           ("number-columns-repeated", "number-columns-spanned", "number-rows-spanned"))):
+                raise ValueError("unexpected markup in plain text test")
+            result.append(paragraph.text or "")
+    return {"cells": result, "odt": sha(path), "xml": hashlib.sha256(raw).hexdigest()}
+
+
+def check_trace(path):
+    """Only attribute a failure to Tab if the native setup actually reached A1."""
+    events = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    tab, = [i for i, row in enumerate(events) if row[3] == "tab.issue"]
+    before = events[:tab]
+    jump, = [json.loads(row[4]) for row in before if row[3] == "callback.16"]
+    cell = [json.loads(row[4]) for row in before if row[3] == "callback.67"][-1]
+    paragraph, = [json.loads(row[4]) for row in before if row[3] == "paragraph"]
+    if (jump["commandName"] != ".uno:JumpToNextTable" or jump["success"] is not True
+            or (int(cell["row"]), int(cell["col"])) != (0, 0)
+            or paragraph["content"] != EXPECTED[0] or int(paragraph["position"]) != len(EXPECTED[0])):
+        raise ValueError("unconfirmed starting position")
+    return not any(row[3] == "observation.deadline" for row in events)
+
+
+def run(program, binary, output, mode="immediate"):
+    if sha(program / "libmergedlo.so") != "c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7":
+        raise ValueError("requires the pinned stock TDF Linux x86-64 merged library")
+    output.mkdir(mode=0o700)
+    generate(output / "input.odt")
+    report = {"mode": mode, "binary": sha(binary), "core": sha(program / "libmergedlo.so"),
+              "input": inspect(output / "input.odt")}
+    if report["input"]["cells"] != [""] * 4:
+        raise ValueError("expected an empty table")
+    for kind, src, dst in [(mode, "input", "filled"), ("reload", "filled", "reloaded")]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", SAL_USE_VCLPLUGIN="svp",
+                       SAL_LOK_OPTIONS="compact_fonts", SAL_DISABLE_OPENCL="1",
+                       VCL_HIDE_WINDOWS="1", OOO_DISABLE_RECOVERY="1",
+                       URE_BOOTSTRAP=(program / "fundamentalrc").as_uri(),
+                       DBUS_SESSION_BUS_ADDRESS="disabled:")
+            for var in ("HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
+                (root / var).mkdir(mode=0o700)
+                env[var] = str(root / var)
+            source, target = root / "input.odt", root / "output.odt"
+            shutil.copyfile(output / (src + ".odt"), source)
+            args = [binary, program, (root / "profile").as_uri(), source.as_uri(), target.as_uri(), kind]
+            with (output / (kind + ".tsv")).open("xb") as log, (output / (kind + ".stderr")).open("xb") as err:
+                proc = subprocess.run(args, env=env, cwd=root, timeout=45, stdout=log, stderr=err)
+            report[kind + "Exit"] = proc.returncode
+            if proc.returncode not in (0, 10):
+                raise RuntimeError(f"{kind} failed: {proc.returncode}")
+            if sha(source) != report[src]["odt"]:
+                raise RuntimeError("input changed")
+            shutil.copyfile(target, output / (dst + ".odt"))
+            report[dst] = inspect(output / (dst + ".odt"))
+    report["observationComplete"] = check_trace(output / (mode + ".tsv"))
+    report["matches"] = all(report[k]["cells"] == EXPECTED for k in ("filled", "reloaded"))
+    with (output / "result.json").open("x") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)
+    return (report["matches"] and report["observationComplete"]
+            and report[mode + "Exit"] == report["reloadExit"] == 0)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR")
+    sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:])) else 1)
