@@ -381,3 +381,50 @@ produced reversed text. On the owner thread, extended text also reversed
 in one sample. The plain probes also produced correctly ordered files.
 Keep each sample, including mixed results. The starting observation
 cannot identify which key caused a move or acknowledge either edit.
+
+### Can Save run before an edit enters the helper queue?
+
+This is a Modern session diagnostic, separate from the Qt-free upstream
+cases. Run only against the quarantined 3faa1a8 build. It injects a
+synchronous observer of `DocumentSession::changed`. No GUI gesture or
+production autosave path is implied. One fresh process owns one session
+and a synthetic, hash-checked, blank 2×2 table. There is no physical Tab.
+
+Build [session-save.cpp](spike/session-save.cpp) against the experimental
+`liblm_backend.a`, matching headers (`LM_STOCK_LOK26`, `LOK_USE_UNSTABLE_API`),
+Qt6Test, Qt6Quick and Qt6Network. Keep this control. To build the second
+executable, first apply [session-publication.diff](spike/session-publication.diff)
+to a **separate** translation unit. Compile it with the original session
+compile flags and the original document include directory, then link the
+resulting object before that same static library. Never install either probe.
+
+```sh
+git show 3faa1a8:document/DocumentSession.cpp > "$base/original-session.cpp"
+patch -F0 --batch -o "$base/DocumentSession.cpp" "$base/original-session.cpp" tests/stock-lok/spike/session-publication.diff
+```
+
+Use the isolated offscreen launcher with its existing authorization contract.
+Set `runtime` to the manifest-bound 26.8.3.1 root, `worker` to the stock
+experimental helper, `plain` to the non-SDK tab-paste binary and `probe`
+to one of the two executables. Give each invocation a fresh evidence root.
+
+```sh
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 210 --suite-name m1-session-save \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-session-save.py \
+  "$runtime" "$probe" "$worker" "$plain" save-paste-nested
+```
+
+Each scenario combines `save` or `copy`, `paste`, `key` or `text` (Kit
+extended text), and `normal` or `nested`. Normal requests follow the input
+call. Nested requests arrive during edit notification. The control can
+report success on an empty first file (exit 1). The experimental guard
+must refuse a nested request, leave no first file and block ordinary close.
+A distinct later Save goes to another file after observing the text.
+Both files, when present, must contain the single input in A1 on disk
+and after another process loads and exports them. Inspect `events.jsonl`,
+`result.json` and both sets of XML. A mismatch remains a failure.
+
+The thread-local flag models only this single-session synchronous interval.
+It cannot order already queued Kit events, confirm composition, distinguish
+two sessions on a thread or certify that an arbitrary save is safe.

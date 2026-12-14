@@ -1,0 +1,52 @@
+--- a/DocumentSession.cpp
++++ b/DocumentSession.cpp
+@@ -1,5 +1,6 @@
+ #include "engine/writer/formatting/TableLayoutCellContext.h"
+ #include "DocumentSession.h"
++#include <QScopedValueRollback>
+ #include "engine/writer/SaveCopyFormat.h"
+ #include "engine/writer/DocumentProperties.h"
+ #include "engine/BookmarkActions.h"
+@@ -43,6 +44,9 @@
+ #include <limits>
+ namespace lm {
+ namespace {
++// One disposable session on this thread. Fail closed during publication
++// of an edit intent that its caller has not yet handed to the engine.
++thread_local bool announcingEdit = false;
+ bool validUserFacingSingleLineText(const QString &text) {
+   if (text.isEmpty() || text.size() > 256)
+     return false;
+@@ -8095,6 +8099,7 @@
+   m_dirty = true;
+   if (!savePending())
+     m_lifecycle = Editing;
++  QScopedValueRollback<bool> announcement(announcingEdit, true);
+   emit changed();
+   return intent;
+ }
+@@ -14857,6 +14862,11 @@
+   if (copyPending() || savePending() || exportPending() ||
+       literalReplacePending())
+     return;
++  if (announcingEdit) {
++    const QUrl target = url;
++    emit savedCopy(false, target);
++    return;
++  }
+   if (exclusiveDocumentOperationPending()) {
+     const auto problem = tableDistributeRowsPending()
+         ? tr("Wait for Distribute Rows Evenly to finish before saving")
+@@ -15373,6 +15383,12 @@
+   if (savePending() || copyPending() || exportPending() ||
+       literalReplacePending())
+     return;
++  if (announcingEdit) {
++    // A synchronous observer cannot save an edit that has not been enqueued.
++    // Send one negative result, without recursively publishing changed().
++    emit saved(false);
++    return;
++  }
+   if (imageResizePending()) {
+     m_imageResizeError = m_error =
+         tr("Wait for image resizing to finish before saving");

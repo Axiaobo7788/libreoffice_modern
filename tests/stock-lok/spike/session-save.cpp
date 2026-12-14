@@ -1,0 +1,153 @@
+// Disposable 3faa1a8 session probe. No application build target, real clipboard or user file.
+#include "document/DocumentSession.h"
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <chrono>
+#include <stdexcept>
+
+using Session = lm::DocumentSession;
+
+static void require(bool ok, const char *step) {
+    if (!ok) throw std::runtime_error(step);
+}
+
+// Only inside run-isolated-gui-tests.py --offscreen. Check before Qt platform startup.
+static bool isolated() {
+    QFile file(qEnvironmentVariable("LM_GUI_TEST_ISOLATION_MANIFEST"));
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const auto m = QJsonDocument::fromJson(file.readAll()).object();
+    const auto root = QFileInfo(file).canonicalPath();
+    const auto token = qEnvironmentVariable("LM_GUI_TEST_ISOLATION_TOKEN");
+    const auto bus = qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+    if (root.isEmpty() || root != m["ownedRoot"].toString() || token.isEmpty() ||
+        token != m["token"].toString() || m["mode"].toString() != "offscreen" ||
+        !m["fcitxPid"].isNull() || !m["compositorPid"].isNull() ||
+        qgetenv("QT_QPA_PLATFORM") != "offscreen" || qgetenv("LM_RUNTIME_REQUIRE_MANIFEST") != "1" ||
+        !qgetenv("WAYLAND_DISPLAY").isEmpty() || !qgetenv("DISPLAY").isEmpty() ||
+        !bus.startsWith("unix:path=" + root + "/") || bus != m["DBUS_SESSION_BUS_ADDRESS"].toString())
+        return false;
+    for (auto k : {"HOME", "TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR",
+                   "XDG_CACHE_HOME", "LM_LO_PROFILE"})
+        if (!QDir::cleanPath(qEnvironmentVariable(k)).startsWith(root + "/")) return false;
+    return !qgetenv("LM_TEST_EVIDENCE").isEmpty();
+}
+
+int main(int argc, char **argv) try {
+    if (argc != 1 || !isolated()) return 80;
+    const auto mode = qgetenv("LM_SAVE_PROBE").split('-');
+    if (mode.size() != 3 || !QList<QByteArray>{"save", "copy"}.contains(mode[0]) ||
+        !QList<QByteArray>{"paste", "key", "text"}.contains(mode[1]) ||
+        !QList<QByteArray>{"normal", "nested"}.contains(mode[2])) return 81;
+    const bool copy = mode[0] == "copy", nested = mode[2] == "nested";
+    const QString value = mode[1] == "key" ? "z" : mode[1] == "text" ? "Z" : "paste";
+    QGuiApplication app(argc, argv);
+    const QDir out(qEnvironmentVariable("LM_TEST_EVIDENCE"));
+    QTemporaryDir tmp;
+    require(tmp.isValid(), "private storage");
+    QFile seed(out.filePath("input.odt"));
+    require(seed.open(QIODevice::ReadOnly) &&
+            QCryptographicHash::hash(seed.readAll(), QCryptographicHash::Sha256).toHex() ==
+            "24268cd5206c8e2bf4c2b33762a8c21e34b16a596fc2a1861b27e39ba47839fa", "generated 2x2 only");
+    const auto original = QUrl::fromLocalFile(tmp.filePath("input.odt"));
+    require(QFile::copy(seed.fileName(), original.toLocalFile()), "private input");
+    QFile log(out.filePath("events.jsonl"));
+    require(log.open(QIODevice::WriteOnly | QIODevice::NewOnly), "new trace");
+    auto cfg = lm::RuntimeConfig::discover();
+    cfg.profile = tmp.filePath("profile");
+    Session s(cfg);
+    QSignalSpy saved(&s, &Session::saved), copies(&s, &Session::savedCopy);
+    QSignalSpy closeGuard(&s, &Session::protectedAction);
+    int seq = 0;
+    auto trace = [&](QString event) {
+        using namespace std::chrono;
+        QJsonObject row{{"event", event}, {"seq", ++seq},
+                        {"ns", qint64(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count())},
+                        {"dirty", s.dirty()}, {"uncertain", s.dirtyStateUnknown()},
+                        {"ready", s.ready()}, {"epoch", qint64(s.documentEpoch())},
+                        {"saved", int(saved.size())}, {"copies", int(copies.size())},
+                        {"protected", int(closeGuard.size())}};
+        log.write(QJsonDocument(row).toJson(QJsonDocument::Compact) + "\n");
+        log.flush();
+    };
+    s.open(original);
+    require(QTest::qWaitFor([&]{ return s.ready(); }, 20000), "open");
+    const auto epoch = s.documentEpoch();
+    const auto pid = s.engineProcessId();
+    s.command(".uno:JumpToNextTable");
+    require(QTest::qWaitFor([&]{
+        return s.tableContextGeneration() && s.surroundingText().isEmpty() &&
+               s.undoRedoHistoryKnown() && s.undoHistory().isEmpty();
+    }, 10000) && !s.dirty() && !s.readOnly(), "clean A1");
+
+    const auto first = QUrl::fromLocalFile(tmp.filePath("first.odt"));
+    const auto later = QUrl::fromLocalFile(tmp.filePath("later.odt"));
+    auto &replies = copy ? copies : saved;
+    bool requested = false;
+    auto request = [&] {
+        requested = true;
+        trace("request");
+        if (copy) s.saveCopy(first, epoch);
+        else s.save(first);
+    };
+    QObject observer;
+    QObject::connect(&s, &Session::changed, &observer, [&] {
+        if (nested && !requested && s.dirty() && s.dirtyStateUnknown()) request();
+    });
+    auto receipt = [&](bool ok) {
+        trace(ok ? "accepted" : "refused");
+        if (!ok) {
+            s.stop();
+            trace("close-request");
+        }
+    };
+    QObject::connect(&s, &Session::saved, &observer, receipt);
+    QObject::connect(&s, &Session::savedCopy, &observer, receipt);
+    trace("issue");
+    if (mode[1] == "paste") s.paste(value);
+    else if (mode[1] == "key") {
+        s.key(LOK_KEYEVENT_KEYINPUT, 'z', 537);
+        s.key(LOK_KEYEVENT_KEYUP, 'z', 537);
+    } else {
+        s.composition(LOK_EXT_TEXTINPUT, value);
+        s.composition(LOK_EXT_TEXTINPUT_END, {});
+    }
+    trace("returned");
+    if (!nested) request();
+    require(requested && QTest::qWaitFor([&]{ return !replies.isEmpty(); }, 32000), "initial result");
+    require(replies.size() == 1 && (!copy || copies.first()[1].toUrl() == first), "one matching reply");
+    const bool ok = replies.first()[0].toBool();
+    require(QFile::exists(first.toLocalFile()) == ok, "destination existence");
+    if (ok) require(QFile::copy(first.toLocalFile(), out.filePath("first.odt")), "retain first");
+    else require(nested && s.dirty() && closeGuard.size() == 1, "close protection");
+    require(s.documentUrl() == (ok && !copy ? first : original) &&
+            s.documentEpoch() == epoch && s.engineProcessId() == pid &&
+            s.ready() && !s.recoveryRequired(), "identity after first decision");
+    require(QTest::qWaitFor([&]{ return s.surroundingText() == value; }, 10000), "native observation");
+    trace("observed");
+    // A distinct destination and command after the input. Never repeat an edit.
+    const auto prior = saved.size();
+    s.save(later);
+    require(QTest::qWaitFor([&]{ return saved.size() > prior; }, 32000) &&
+            saved.size() == prior + 1 && saved.last()[0].toBool() &&
+            s.documentUrl() == later && s.documentEpoch() == epoch && s.engineProcessId() == pid &&
+            copies.size() == int(copy) && !s.recoveryRequired(), "separate later save");
+    require(QFile::copy(later.toLocalFile(), out.filePath("later.odt")), "retain later");
+    require(QFile::copy(original.toLocalFile(), out.filePath("original.odt")), "retain source");
+    trace("later");
+    s.stop();
+    if (s.ready() && !closeGuard.isEmpty()) s.stop(true);
+    require(QTest::qWaitFor([&]{ return s.lifecycle() == Session::Stopped; }, 10000), "stop");
+    trace("stopped");
+    return ok == nested ? 1 : 0;
+} catch (const std::exception &error) {
+    qCritical() << "incomplete" << error.what();
+    return 3;
+}
