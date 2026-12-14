@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `b7d21d72757771b0f675f43e019151c1bb14432a56a216f155b9b1bac9fe75b3`.
+`differential-index.json` has SHA-256 `2f1ed4e4c7e4f7e3213328f09e05b96eba0d71cf272fb07f35a9b9bbea9389bb`.
+The previous `differential-index.before-save-first.json` has SHA-256 `b7d21d72757771b0f675f43e019151c1bb14432a56a216f155b9b1bac9fe75b3`.
 The previous `differential-index.before-same-file.json` has SHA-256 `bc8af4de428f603606577eec653e755100b13910422b0b79d69f26485595ad9e`.
 The previous `differential-index.before-storage-window.json` has SHA-256 `714f56458ecd0ca09648085f914d14bec5ac877fdf9b19c5954d18164070d614`.
 The previous `differential-index.before-direct-nested.json` has SHA-256 `223fb8f756ce8871254541443a7b08a74189e5d82a9d4b4b6992d018a5d030e1`.
@@ -933,6 +934,10 @@ runs kept dirty and blocked ordinary close. Preserve the failed original
 run, initial reader path error, Qt QBitArray and language warnings.
 28 fresh reopens. No failure rate, GUI reachability or general ordering
 guarantee follows.
+
+**Save before input, groups 98–99** at `c39971e`. Start Tab then immediately request same-URL Save and submit a paste or a printable key, with no event-loop turn between calls. Both original helpers and the 26 guarded variant wrote A1 alone in the first file. All six sessions retained the later B1 edit, dirty flag and close protection. All later copies and twelve independent reopens matched. This does not repair the opposite order in group 96.
+
+The additional 25 copy-first arm stopped at probe exit 3 (launcher 1) while waiting for a second undo action. One copy, one action and blank B1 were observed. Only the first ODT was available. Later copy, reopen and the two 26 copy-first arms were NOT RUN. The [exclusive operation guard](../document/DocumentSession.h#L1337-L1369) includes a pending copy and [paste](../document/DocumentSession.cpp#L9396-L9408) can return before marking an edit. Preserve the failed attempt separately from the six same-URL cases. No UI claim.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
