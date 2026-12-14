@@ -286,3 +286,35 @@ checks the actual file, reopening and protection during the failure signal
 itself. A successful write to the first cell must remain protected even
 before Writer reports the document modified. This experiment permits no
 third edit, second save or generalization to unrelated paste results.
+
+## Separate startup report for upstream review
+
+**SVP returns from unipoll before polling a valid client on Linux.** This
+second reproducer opens no document. Use a verified TDF 26.8.3.1 extraction,
+matching headers and a new output directory. Only `unipoll.cpp` and
+`check-unipoll.py` are needed. Run inside the project’s private environment.
+
+```sh
+work=$(mktemp -d)
+g++ -std=c++17 -Wall -Wextra -Werror -O1 -pthread -I"$core/include" unipoll.cpp -ldl -o "$work/loop"
+python3 -B check-unipoll.py "$program" "$work/loop" "$work/result"
+```
+
+The first poll requests exit. A valid non-null context remains alive until
+process exit. The driver tests both the initial and a separate calling
+thread, one fresh process and profile per case. On the pinned binary both
+return with zero polls and zero wakeups (exit 1). A timeout or ABI mismatch
+is a separate failure. Do not continue editing after loop return.
+
+[The public contract](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/include/LibreOfficeKit/LibreOfficeKit.hxx#L1118-L1134)
+expects a running loop. The [unipoll initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8396-L8405)
+initializes VCL. [runLoop](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L7737-L7754)
+then enters soffice_main. The shared [ImplSVMain early return](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/app/svmain.cxx#L189-L222)
+introduced in [caa4036](https://github.com/LibreOffice/core/commit/caa4036188edddc071a428f53a8d858d8fab3585)
+can bypass SVMainRun for an already initialized VCL. The diagnostic
+observed this path on the release. No parent/child binary bisect or private
+patch was performed. A separate control with null context is unsuitable
+for validation because [SVP checks the closure before calling poll](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/headless/svpinst.cxx#L473-L483).
+Please confirm the intended entry point for a pre-initialized Kit and
+cover the first poll in a headless startup regression. This report is
+unsent and does not assert that the threaded input race has the same cause.
