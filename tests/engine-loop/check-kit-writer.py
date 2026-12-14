@@ -35,7 +35,7 @@ def fixture(base, output):
             dst.writestr(ZipInfo(name), data)
 
 
-def cells(path):
+def cells(path, *, two_paragraphs_in_a1=False):
     with ZipFile(path) as z:
         assert z.testzip() is None and z.namelist().count('content.xml') == 1
         xml = z.read('content.xml')
@@ -56,10 +56,11 @@ def cells(path):
                 cell, = cell[0]
                 assert cell.tag == TEXT + 'list-item'
                 depth += 1
-            paragraph, = cell
-            assert paragraph.tag == TEXT + 'p'
-            assert all(n == paragraph or n.tag == TEXT + 'span' for n in paragraph.iter())
-            values.append((''.join(paragraph.itertext()), depth))
+            assert len(cell) == (2 if two_paragraphs_in_a1 and not values else 1)
+            for paragraph in cell:
+                assert paragraph.tag == TEXT + 'p'
+                assert all(n == paragraph or n.tag == TEXT + 'span' for n in paragraph.iter())
+            values.append(('\n'.join(''.join(p.itertext()) for p in cell), depth))
     return values
 
 

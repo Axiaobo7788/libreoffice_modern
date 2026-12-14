@@ -1,0 +1,44 @@
+--- a/sw/source/uibase/docvw/edtwin.cxx
++++ b/sw/source/uibase/docvw/edtwin.cxx
+@@ -2800,3 +2800,32 @@
+-                // always 'flush' in tables
+-                rSh.GoNextCell(!rSh.HasReadonlySel());
+-                nSlotId = FN_GOTO_NEXT_CELL;
++            case SwKeyState::PrevCell:
++            {
++                const bool bNext = eKeyState == SwKeyState::NextCell;
++                // Redo may leave a text range selected. Moving just its point
++                // across a cell boundary turns it into a table selection.
++                const bool bTextRange = comphelper::LibreOfficeKit::isActive()
++                    && rSh.HasSelection() && !rSh.IsTableMode() && !rSh.IsMultiSelection()
++                    && !rSh.IsExtMode() && !rSh.IsAddMode() && !rSh.IsBlockMode()
++                    && !rSh.IsRetainSelection() && !rSh.HasReadonlySel()
++                    && rSh.GetCursor()->HasMark()
++                    && rSh.GetCursor()->GetPointNode().FindTableBoxStartNode()
++                    && rSh.GetCursor()->GetPointNode().FindTableBoxStartNode()
++                           == rSh.GetCursor()->GetMarkNode().FindTableBoxStartNode();
++                if (bTextRange)
++                {
++                    rSh.Push();
++                    bool bMoved = false;
++                    comphelper::ScopeGuard aRestore([&] {
++                        rSh.Pop(bMoved ? SwCursorShell::PopMode::DeleteStack
++                                       : SwCursorShell::PopMode::DeleteCurrent);
++                    });
++                    rSh.ClearMark();
++                    // With a mark the last cell could not append a row.
++                    bMoved = bNext ? rSh.GoNextCell(false) : rSh.GoPrevCell();
++                    if (bMoved)
++                        rSh.EnterStdMode();
++                }
++                else if (bNext)
++                    rSh.GoNextCell(!rSh.HasReadonlySel());
++                else
++                    rSh.GoPrevCell();
++                nSlotId = bNext ? FN_GOTO_NEXT_CELL : FN_GOTO_PREV_CELL;
+@@ -2804,4 +2833 @@
+-            case SwKeyState::PrevCell:
+-                rSh.GoPrevCell();
+-                nSlotId = FN_GOTO_PREV_CELL;
+-                break;
++            }

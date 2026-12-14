@@ -44,7 +44,12 @@ HISTORY = (
 )
 
 
-def verify_sources(base, source, *, model=False, counts=False, history=False):
+SELECTED_TAB = (Path('sw/source/uibase/docvw/edtwin.cxx'),
+                'f679baf21d41f78d6494bead35aebf6333eed298a6e24892452a4bb4623b7eb3',
+                'bae5bb97bdd5b5b440b74d0724382a96eebb7810353487f09ce5ea0051111411')
+
+
+def verify_sources(base, source, *, model=False, counts=False, history=False, selected_tab=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -72,8 +77,10 @@ def verify_sources(base, source, *, model=False, counts=False, history=False):
     if history:
         assert counts
         expected.extend(HISTORY)
-        expected.sort()
-    assert changed == expected, 'Unexpected Core source delta'
+    if selected_tab:
+        assert history
+        expected.append(SELECTED_TAB)
+    assert changed == sorted(expected), 'Unexpected Core source delta'
 
 
 def services(source, program, output):

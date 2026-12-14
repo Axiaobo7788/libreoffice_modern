@@ -26,7 +26,7 @@ def verify(path, pin):
     return inventory
 
 
-def exercise(runtime, exe, mode, sample, other, out):
+def exercise(runtime, exe, mode, sample, other, out, *, writer_worker=False):
     out.mkdir()
     program = runtime / 'program'
     with tempfile.TemporaryDirectory(dir=out) as tmp:
@@ -48,9 +48,10 @@ def exercise(runtime, exe, mode, sample, other, out):
                     'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR'):
             (root / key).mkdir(mode=0o700)
             env[key] = str(root / key)
-        trace, errors = out / 'events.jsonl', out / 'stderr'
+        trace, errors = out / ('trace.tsv' if writer_worker else 'events.jsonl'), out / 'stderr'
         with trace.open('xb') as log, errors.open('xb') as err:
-            rc = subprocess.run([exe], cwd=root, env=env, timeout=35,
+            command = [exe, '--worker'] if writer_worker else [exe]
+            rc = subprocess.run(command, cwd=root, env=env, timeout=35,
                                 stdout=log, stderr=err).returncode
         assert sha(doc) == sha(sample) and sha(locked) == sha(other)
     print(mode, 'exit', rc, flush=True)

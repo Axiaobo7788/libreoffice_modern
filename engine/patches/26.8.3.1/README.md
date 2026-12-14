@@ -425,3 +425,42 @@ then physical Tab, immediate paste, save and an independent reopen.
 The ordinary command without this option still requires both original
 fixtures. **Keep the failure on 0004**. Correct single-step receipts
 do not prevent a selection from spanning both cells.
+
+### 0005 — keyboard cell travel with a selected text range
+
+Keep 0004 as the failing control. In the disposable build, verify the
+original `edtwin.cxx` digest in `SELECTED_TAB`, then apply 0005. Only
+Writer Kit keyboard NextCell / PrevCell handles the ordinary single-cell
+text selection here. Existing table, multiple and special selections
+keep the old path. A failed move restores the original mark. The marked
+last cell must not append a row.
+
+```bash
+patch5="$PWD/engine/patches/26.8.3.1/0005-writer-selected-tab.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$patch5"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+sha256sum "$candidate/instdir/program/libswlo.so"
+```
+
+Use that digest as `selection_sha`. Inspect the staged manifest before
+setting `selection_pin` to its printed hash. Run the same binary against
+the control and the candidate with distinct fresh output directories.
+
+```bash
+nav="$h/navigation"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$nav" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$selection_sha" --history-result --selected-tab
+g++ -std=c++20 -O1 -Wall -Wextra -Werror -pthread -fPIC \
+  -I"$nav/src/engine/lok26" "$t/kit-writer.cxx" -ldl -o "$nav/kit"
+python3 -B "$t/check-kit-selection.py" "$result" "$history_pin" "$nav/kit" "$nav/control"
+python3 -B "$t/check-kit-selection.py" "$nav" "$selection_pin" "$nav/kit" "$nav/results"
+```
+
+The control assertion fails after preserving the exported documents.
+Check both directions, first/last boundaries and two selected paragraphs
+in one cell. Rebuild the pinned Modern client and run both private
+`check-session-writer.py` variants above. To roll back, use H, or reverse
+0005 with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch5"`,
+compare `sw/source/uibase/docvw/edtwin.cxx` with the pristine file and
+rebuild Library_sw. No production or desktop deployment.

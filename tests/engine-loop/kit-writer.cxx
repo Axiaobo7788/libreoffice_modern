@@ -16,18 +16,20 @@ namespace {
 using namespace std::chrono;
 constexpr char mime[] = "text/plain;charset=utf-8";
 constexpr char first[] = "A1 中文";
+constexpr char multiple[] = "A1 中文\nline-two";
 constexpr char second[] = "B1 value";
 
 struct Loop {
     LibreOfficeKit *kit = nullptr;
     LibreOfficeKitDocument *doc = nullptr;
-    enum { Load, Jump, Text, Close, Done } phase = Load;
+    enum { Load, Jump, Text, Undo, Redo, Close, Done } phase = Load;
+    enum { Ordinary, Forward, Reverse, AtFirst, AtLast, Multiple } travel = Ordinary;
     bool listed = false, reopen = false, active = false, worker = false;
     int owner = 0;
     std::mutex mutex;
     std::condition_variable changed;
     unsigned sequence = 0;
-    bool jumped = false, cell = false, typed = false;
+    bool jumped = false, cell = false, typed = false, undone = false, redone = false;
 } loop;
 
 void log(const char *event, std::string data = {}) {
@@ -46,20 +48,29 @@ void callback(int kind, const char *payload, void *context) {
         log("jumpResult", data);
         std::lock_guard guard(loop.mutex);
         loop.jumped = true;
+    } else if (kind == LOK_CALLBACK_UNO_COMMAND_RESULT && loop.travel != Loop::Ordinary) {
+        log("history", data);
+        std::lock_guard guard(loop.mutex);
+        if (data.find(".uno:Undo") != data.npos) loop.undone = true;
+        if (data.find(".uno:Redo") != data.npos) loop.redone = true;
     } else if (kind == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED) {
         log("cell", data);
         std::lock_guard guard(loop.mutex);
         loop.cell = true;
+        // A new paragraph in the same cell can report cell rather than focus.
+        if (loop.travel == Loop::Multiple && data.find("line-two") != data.npos) loop.typed = true;
     } else if (kind == LOK_CALLBACK_A11Y_FOCUS_CHANGED) {
         log("focus", data);
         std::lock_guard guard(loop.mutex);
-        if (data.find(first) != data.npos) loop.typed = true;
+        if (data.find(loop.travel == Loop::Multiple ? "line-two" : first) != data.npos) loop.typed = true;
     }
 }
 
 bool ready() {
     std::lock_guard guard(loop.mutex);
     if (loop.phase == Loop::Jump) return loop.jumped && loop.cell;
+    if (loop.phase == Loop::Undo) return loop.undone;
+    if (loop.phase == Loop::Redo) return loop.redone;
     return loop.phase != Loop::Text || loop.typed;
 }
 
@@ -93,21 +104,53 @@ int advance() {
         return -1;
     }
     auto *api = doc->pClass;
+    auto tab = [&](bool reverse) {
+        int key = 1282 | (reverse ? 0x1000 : 0);
+        api->postKeyEvent(doc, LOK_KEYEVENT_KEYINPUT, 0, key);
+        api->postKeyEvent(doc, LOK_KEYEVENT_KEYUP, 0, key);
+    };
     if (loop.phase == Loop::Jump && !loop.listed) {
+        int offset = loop.travel == Loop::AtLast ? 3 : loop.travel == Loop::Reverse ? 1 : 0;
+        for (int i = 0; i < offset; ++i) tab(false);
         loop.phase = Loop::Text;
-        if (!api->paste(doc, mime, first, std::strlen(first))) std::_Exit(12);
+        const char *text = loop.travel == Loop::Multiple ? multiple : first;
+        if (!api->paste(doc, mime, text, std::strlen(text))) std::_Exit(12);
+        return 1;
+    }
+    if (loop.phase == Loop::Text && loop.travel != Loop::Ordinary) {
+        loop.phase = Loop::Undo;
+        api->postUnoCommand(doc, ".uno:Undo", R"({"Undo":{"type":"unsigned short","value":1}})", true);
+        return 1;
+    }
+    if (loop.phase == Loop::Undo) {
+        loop.phase = Loop::Redo;
+        api->postUnoCommand(doc, ".uno:Redo", R"({"Redo":{"type":"unsigned short","value":1}})", true);
         return 1;
     }
     if (!loop.reopen) {
         char *text = api->getA11yFocusedParagraph(doc);
         log("before", text ? text : "");
         std::free(text);
+        if (loop.travel == Loop::Multiple) {
+            char *format = nullptr;
+            char *selected = api->getTextSelection(doc, mime, &format);
+            log("range", selected ? selected : "");
+            std::free(selected);
+            std::free(format);
+        }
         // No pump, observer query or wait between physical Tab, paste and save.
         log("tab");
-        api->postKeyEvent(doc, LOK_KEYEVENT_KEYINPUT, 0, 1282);
-        api->postKeyEvent(doc, LOK_KEYEVENT_KEYUP, 0, 1282);
-        log("paste");
-        if (!api->paste(doc, mime, second, std::strlen(second))) std::_Exit(13);
+        tab(loop.travel == Loop::Reverse || loop.travel == Loop::AtFirst);
+        if (loop.travel == Loop::AtFirst || loop.travel == Loop::AtLast) {
+            char *format = nullptr;
+            char *selected = api->getTextSelection(doc, mime, &format);
+            log("retained", selected ? selected : "");
+            std::free(selected);
+            std::free(format);
+        } else {
+            log("paste");
+            if (!api->paste(doc, mime, second, std::strlen(second))) std::_Exit(13);
+        }
     }
     log("save");
     if (!api->saveAs(doc, std::getenv("OUTPUT"), "odt", "TakeOwnership")) std::_Exit(14);
@@ -170,7 +213,12 @@ int main(int argc, char **argv) {
     if ((argc != 1 && !loop.worker) || std::strcmp(std::getenv("SAL_USE_VCLPLUGIN"), "svp")
         || std::strcmp(std::getenv("SAL_LOK_OPTIONS"), "unipoll")) return 2;
     const std::string mode = std::getenv("MODE");
-    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
+    if (mode == "forward") loop.travel = Loop::Forward;
+    else if (mode == "reverse") loop.travel = Loop::Reverse;
+    else if (mode == "first") loop.travel = Loop::AtFirst;
+    else if (mode == "last") loop.travel = Loop::AtLast;
+    else if (mode == "multiple") loop.travel = Loop::Multiple;
+    else if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
     loop.listed = mode == "list";
     loop.reopen = mode == "reopen";
     std::setbuf(stdout, nullptr);
