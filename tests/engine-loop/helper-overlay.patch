@@ -1,0 +1,63 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -4626 +4626 @@
+-    if (const auto error = RuntimeManifest::verifyStockInstallation(m_config.root);
++    if (const auto error = RuntimeManifest::verify(m_config.root, true);
+@@ -4675 +4674,0 @@
+-#ifndef LM_STOCK_LOK26
+@@ -4685,5 +4684,2 @@
+-#endif
+-  }
+-  auto *o = m_office.get();
+-  // 25.8 reaches this in the first poll. Stock 26.8 waits for the
+-  // desktop request handler inside lok_init_2 in threaded mode.
++  }
++  auto *o = m_office.get();
+@@ -4716,7 +4711,0 @@
+-#ifdef LM_STOCK_LOK26
+-  // Stock's desktop thread can flush its initial graphic selection while
+-  // /proc/self/maps is being read. Subscribe as soon as the ABI is checked.
+-  // Queued events are discarded if the mapping/type audit closes the document.
+-  // A missing native event still leaves graphic selection unknown.
+-  subscribe();
+-#endif
+@@ -4737 +4725,0 @@
+-#ifndef LM_STOCK_LOK26
+@@ -4739 +4726,0 @@
+-#endif
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -1,0 +2 @@
++#include "KitPairPin.h"
+@@ -16,2 +17 @@
+-  return buildId == QLatin1String(validatedBuild) ||
+-         buildId == QLatin1String(validatedReleaseBuild);
++  return buildId == QLatin1String(validatedBuild);
+@@ -19,0 +20,2 @@
++  // This copied helper verifies the pinned manifest before loading Kit.
++  // Tarball builds have a present but empty BuildId, never an upstream Git ID.
+@@ -21,5 +23,5 @@
+-  if (!isValidatedBuild(o.value("BuildId").toString()) ||
+-      o.value("ProductVersion").toString() != "25.8")
+-    return "LOK ABI incompatible: this helper is built for LibreOffice "
+-           "25.8.3.2 commits 8ca8d55c or f48bd21 only; runtime requires its "
+-           "matching helper/headers";
++  if (o.value("ProductName") != QJsonValue("LibreOfficeDev") ||
++      o.value("ProductVersion") != QJsonValue("26.8") ||
++      o.value("ProductExtension") != QJsonValue(".3.1") ||
++      o.value("BuildId") != QJsonValue(""))
++    return "Unexpected experimental Kit version";
+@@ -28 +30 @@
+-QString RuntimeManifest::verify(const QString &root, bool required) {
++QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
+@@ -33 +35 @@
+-    return required ? "Bundled runtime manifest is required" : QString();
++    return "Experimental Kit manifest required";
+@@ -39,0 +42,2 @@
++  if (QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != kitManifestPin)
++    return "Experimental Kit manifest pin mismatch";
+--- a/engine/RuntimeManifest.h
++++ b/engine/RuntimeManifest.h
+@@ -8 +8 @@
+-      "f48bd21eb74b0791477f054da186b072e103d642";
++      "861effc5289d539f15c4c18d1ba8579ffd78728b";

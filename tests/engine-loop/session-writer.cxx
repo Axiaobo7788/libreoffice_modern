@@ -1,0 +1,96 @@
+// Experimental round trip through the actual session, IPC and worker queue.
+#include "document/DocumentSession.h"
+#define LOK_USE_UNSTABLE_API
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QtCore/qtestsupport_core.h>
+#include <cstdio>
+
+int main(int argc, char **argv) {
+    if (argc != 2 || qgetenv("QT_QPA_PLATFORM") != "offscreen"
+        || qEnvironmentVariableIsEmpty("LM_GUI_TEST_ISOLATION_MANIFEST")
+        || qgetenv("LM_RUNTIME_REQUIRE_MANIFEST") != "1"
+        || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY"))
+        return 2;
+    const QByteArray mode(argv[1]);
+    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
+    QGuiApplication app(argc, argv);
+    QElapsedTimer clock;
+    clock.start();
+    std::setbuf(stdout, nullptr);
+    auto url = [](const char *name) { return QUrl::fromLocalFile(QDir::current().absoluteFilePath(name)); };
+    if (QFile::exists("result.odt") || !QFile::exists("input.odt")) return 3;
+    int replies = 0;
+    bool saved = false, jumped = false;
+    lm::DocumentSession session(lm::RuntimeConfig::discover());
+    QObject::connect(&session, &lm::DocumentSession::saved, &app, [&](bool success) {
+        ++replies;
+        saved = success;
+    });
+    QObject::connect(&session, &lm::DocumentSession::commandResult, &app, [&](const QByteArray &data) {
+        const auto o = QJsonDocument::fromJson(data).object();
+        if (o["commandName"].toString() == ".uno:JumpToNextTable")
+            jumped = o["success"].toBool();
+    });
+    auto state = [&](const char *stage) {
+        QJsonObject event{{"stage", stage}, {"ns", clock.nsecsElapsed()},
+                          {"helper", session.engineProcessId()}, {"epoch", qint64(session.documentEpoch())},
+                          {"lifecycle", int(session.lifecycle())}, {"ready", session.ready()},
+                          {"dirty", session.dirty()}, {"unknown", session.dirtyStateUnknown()},
+                          {"pending", session.savePending()}, {"error", session.error()}};
+        if (session.ready())
+            event["version"] = QJsonDocument::fromJson(session.runtimeVersion().toUtf8()).object();
+        std::puts(QJsonDocument(event).toJson(QJsonDocument::Compact).constData());
+    };
+    session.open(url("input.odt"));
+    if (!QTest::qWaitFor([&] { return session.ready(); }, 20000)) {
+        state("load failed");
+        return 4;
+    }
+    state("opened");
+    const auto epoch = session.documentEpoch();
+    const auto helper = session.engineProcessId();
+    if (session.readOnly() || session.dirty() || helper <= 0
+        || helper == app.applicationPid()) return 5;
+    if (mode != "reopen") {
+        session.command(".uno:JumpToNextTable");
+        if (!QTest::qWaitFor([&] { return jumped; }, 10000)) return 6;
+        if (session.dirty()) return 7;
+        if (mode == "plain") {
+            session.paste(QStringLiteral("A1 中文"));
+            if (!QTest::qWaitFor([&] {
+                    return session.surroundingText() == QStringLiteral("A1 中文");
+                }, 10000)) return 8;
+        }
+        state("before Tab");
+        session.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        session.key(LOK_KEYEVENT_KEYUP, 0, 1282);
+        session.paste(QStringLiteral("B1 value"));
+    }
+    // No event dispatch, target check or delay before this save.
+    session.save(url("result.odt"));
+    state("save requested");
+    if (!QTest::qWaitFor([&] { return replies > 0; }, 20000)) return 9;
+    state("save replied");
+    if (replies != 1 || !saved || session.dirty() || session.recoveryRequired()
+        || session.savePending() || session.documentEpoch() != epoch
+        || session.engineProcessId() != helper) return 10;
+    session.close();
+    if (!QTest::qWaitFor([&] {
+            return !session.ready() && session.lifecycle() == lm::DocumentSession::Ready;
+        }, 10000)) return 11;
+    state("closed");
+    session.stop();
+    if (!QTest::qWaitFor([&] {
+            return session.lifecycle() == lm::DocumentSession::Stopped && !session.engineProcessId();
+        }, 16000)) {
+        state("shutdown failed");
+        return 12;
+    }
+    state("stopped");
+    return 0;
+}

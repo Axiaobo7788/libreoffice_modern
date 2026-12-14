@@ -200,3 +200,54 @@ callback detachment before document close, Office destruction after
 runLoop returns, and an observed join on the process main thread. The
 default control deliberately exits after runLoop without touching Kit
 again. Neither path exercises Qt event dispatch or the helper protocol.
+
+## Isolated Modern helper
+
+After the document gate, use the same reviewed pair and digest. Fetch
+the experimental adapter commit `3faa1a8` if absent. The staging tool
+extracts a fresh copy of `8aea681` below ignored `.local`, imports only
+the pinned Kit ABI adapter and table compile guards, and applies the
+[helper overlay](../../../tests/engine-loop/helper-overlay.patch) there.
+The archive's old opt-in CMake option selects the header layout. The
+overlay keeps the Modern unipoll path and binds the experiment to a
+single manifest including the pair SHA. Never install these binaries.
+
+```bash
+set -eu
+h=$(mktemp -d "$PWD/.local/helper-check.XXXXXXXX")
+a="$h/stage"
+t="$PWD/tests/engine-loop"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$a"
+src="$a/src"
+b="$a/build"
+cmake -S "$src" -B "$b" -G Ninja -DLM_STOCK_LOK26=ON \
+  -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG'
+cmake --build "$b" -j2 --target writer-table-structure-tests
+cc=(g++ -std=c++20 -Wall -Wextra -Werror -O1 -DNDEBUG -fPIC \
+    -DLM_STOCK_LOK26=1 -I"$src" -I"$src/engine/lok26")
+"${cc[@]}" "$t/check-helper-pin.cxx" "$b/liblm_backend.a" \
+  $(pkg-config --cflags --libs Qt6Core) -o "$a/check-helper-pin"
+"$a/check-helper-pin" "$a/runtime"
+"${cc[@]}" "$t/session-writer.cxx" "$b/liblm_backend.a" \
+  $(pkg-config --cflags --libs Qt6Test Qt6Quick Qt6Network) -o "$b/roundtrip"
+```
+
+Compare `identity.json` with the reviewed input pair and set
+`manifest_pin` to the printed manifest digest. Keep the tarball's empty
+BuildId distinct from the base commit. Use the existing authorization
+contract for the private offscreen command.
+
+```bash
+python3 -B scripts/test/run-isolated-gui-tests.py --offscreen \
+  --human-authorized-active-host --owned-base "$h/runs" --timeout 300 \
+  --suite-name engine-session -- /usr/bin/python3 -B \
+  "$t/check-session-writer.py" "$a" "$manifest_pin"
+```
+
+The session test uses fresh generated inputs, submits Tab, paste and
+save without pumping Qt in between and requires a close reply followed
+by an acknowledged stop. Each reopen launches another client and helper.
+Compare their ODF results with the direct Kit controls. Run the existing
+table-insertion and Shared Core Smoke cases in isolation as separate
+checks. Record the archive identities and binary hashes beside runner
+reports, which otherwise identify only the enclosing checkout.
