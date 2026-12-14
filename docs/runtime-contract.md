@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `a2a2f6a0c7a7adf8913213b771d9e4b3817c5b2b7d975f7b1c9b3f6f047940c3`.
+`differential-index.json` has SHA-256 `170076642519a32e48bddfa4f7617008300311d86250ebd819dfa34c04980237`.
+The previous `differential-index.before-storage-guard.json` has SHA-256 `593a19369cb2570f8b887eee2103f0946845c4914a200b8d25ff1da17cd43cfd`.
+The previous `differential-index.before-session-refusal.json` has SHA-256 `36048ba8e73d188e9a2667759a42f194a4f94b979c1b7aabd9465b12b1de005d`.
+The previous `differential-index.before-frame-admission.json` has SHA-256 `a2a2f6a0c7a7adf8913213b771d9e4b3817c5b2b7d975f7b1c9b3f6f047940c3`.
 The previous `differential-index.before-modify-storage.json` has SHA-256 `adb233e6dbf7d3460c57c443687295ff4d3700adedf85e3f23dc62895b5500e3`.
 The previous `differential-index.before-storage-refusal.json` has SHA-256 `38dc3abff3c739c36562b6a8938518f400ed837b2c3457736a0a346abb1f6a39`.
 The previous `differential-index.before-save-revocation.json` has SHA-256 `2e522efcf385f9a34c99eeb56dc88d3f53784cc2c689e73c22fbc0adbdbcdb50`.
@@ -953,6 +956,12 @@ The [standalone controls](../tests/stock-lok/README.md#can-a-guarded-kit-paste-e
 | `modifyStorage / modifyLines`, 4 arms, 8 reopens | A one-shot model modify listener requested Save inside paste or deferred it until after verified drain. Both one- and two-paragraph cases retained every B1 paragraph. Save inside the two-paragraph paste ended at event 27 before Kit returned at 30. The opposite nesting still loses the paste in nested-early. |
 
 A won cancellation does not stop storage. A lost cancellation alone proves neither dispatch success nor absence of an edit. The modify listener is injected, with no claim of a production UI gesture. These controls cannot attribute a physical key or authorize replay.
+
+**Before the helper stores (M1 dependency pull-forward).** Groups 105–107 at `1438dc2` cover 24 independent reopens. No shipped changes. Every aggregate exited 1. The ordinary success cases do not cancel the rejected edits or the direct storage mismatch.
+
+* `frameSaveAdmission` intercepted notifying Save on the generated document's frame. A request before paste and one in a modify callback returned false, preserved the byte-identical original and retained dirty B1 for separate export. Forwarding once after verified drain stored both cells. Direct Kit saveAs with TakeOwnership entered OnSaveAs without querying the interceptor and stored only A1. This is the path used by [worker Save](../engine/LibreOfficeWorker.cpp#L13918-L13931). A command interceptor alone cannot protect it. The original pre-build generator failure remains archived.
+* `sessionRefusal` used the isolated two-paragraph worker with the original experimental session. A one-line B1 paste succeeded. A three-paragraph request was intentionally outside the diagnostic contract. In both such traces, intent 2 was rejected at 11, then original Save or Save a Copy succeeded and cleared the error at 13. Only A1 was stored. Ordinary Save allowed clean close, whereas Copy left A1 protected. This is a session observation, not evidence of ordinary GUI reachability.
+* `sessionStorageAdmission` used the same worker, an independently checked A1 state and [two ordered receipts](../tests/stock-lok/spike/PairSave.hxx) on one isolated IPC owner. Both rejections prevented the dependent send. The original remained byte-identical and no requested copy appeared. Ordinary close was protected before and after a separate forensic export retaining A1. The rejected cases still failed the requested B1 oracle. Both positive cases stored B1. An ordinary accepted-only response cannot supply the worker's guarded readback. Keep the QBitArray build warnings. No replay, general physical key acknowledgement or production promotion follows.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
