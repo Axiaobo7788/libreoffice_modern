@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `0fe0a7048fcb952fb8dbad6a5f9cdb8a6949c2538362bf3835fec260c8f2cee4`.
+`differential-index.json` has SHA-256 `bc22a5a41967fa7a77fcc68a53e065c5dc9a82b00e203eab718cb337a9982705`.
+The previous `differential-index.before-occupied-session.json` has SHA-256 `7cf46a193b7300a775e2ea3aa648e4fe89955d8f75a2b57932cb4b9e4d9fdace`.
+The previous `differential-index.before-occupied-stock.json` has SHA-256 `0fe0a7048fcb952fb8dbad6a5f9cdb8a6949c2538362bf3835fec260c8f2cee4`.
 The previous `differential-index.before-typed-history.json` has SHA-256 `ed43ebe44746c076c08385fde2f3afba11a427e89a0e886e67b667020a893e31`.
 The previous `differential-index.before-receipt-history.json` has SHA-256 `7365c8438f2d080cc2ba456ffa33a9761d1eba5bbfe8ee96c81afa0c2a71e082`.
 The previous `differential-index.before-rapid-history.json` has SHA-256 `83e1b495bba8a7944d95f60f10dab91899161feb8c50d02d8e386270aa8184da`.
@@ -1022,6 +1024,29 @@ Two healthy controls stored both. The corrected waves verified 6 + 12 + 10
 fresh reopens including nominal Undo through clean and Redo without storage
 interception. This does not authenticate an arbitrary helper or authorize
 retry after an unknown effect.
+
+**Existing text at the destination (128–132).** The original 25 unipoll
+and 26 threaded helpers both entered occupied B1 with a collapsed caret at
+offset zero. Original 25 inserted before the existing text. Original 26
+immediate paste appended to A1. The error survived both the first store
+and a later copy. Both position-observation controls matched. There were
+12 independent reopens. The [standalone input](../tests/stock-lok/README.md#what-if-b1-already-contains-text)
+at `54a085c` reproduced the mismatch without Qt. Of four predeclared
+alternating trials, 1 and 4 were wrong on disk and after reload. The
+empty and occupied cases each had both outcomes.
+
+At `16ebfef` the bounded SDK control captured the adjacent cell's
+single-line text before posting Tab. A detached text range then checked
+the insertion point and original suffix in the paste callback. The three
+same-cell changes (move, selection, edit with the caret back at start)
+refused before paste. Nine observations plus 26 adjacent controls each
+reopened the generated result. The disposable helper in the original
+session driver now preserved both cells in direct and observed arms.
+The no-wait pair restored B1's original text through Undo and Redo.
+Ten helper reopens, no reserved storage experiment. The initial SDK
+compiler failure, local build-script failures and language warnings are
+retained. Plain-text equality cannot establish formatting identity,
+physical key causality, or absence of intervening edits.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
