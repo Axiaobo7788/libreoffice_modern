@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `3e0d0fc517fa20e0f6e5acd0a79a7244acc8ebb8e12e46ae19c42bffea5da5da`.
+`differential-index.json` has SHA-256 `33e162cbf91c6809bc2486148eff0b8e7d453e38dc3a88d46fdbc4437d42dd25`.
+The previous `differential-index.before-permission-path.json` has SHA-256 `6927a791545fe3801515ae4cb08e96ad8e38931840627402dc47221944e4ba05`.
+The previous `differential-index.before-permission-restart.json` has SHA-256 `3e0d0fc517fa20e0f6e5acd0a79a7244acc8ebb8e12e46ae19c42bffea5da5da`.
 The previous `differential-index.before-permission-authority.json` has SHA-256 `0d1d04ed5521260a99de59f7ffc3533e87df5c6f01d0f52ca661b599c4443f52`.
 The previous `differential-index.before-permission-switch.json` has SHA-256 `bc913362051413090d4bd548f9fd134a78a8d215b9bb71064aceddcac77f86da`.
 The previous `differential-index.before-permission-observer.json` has SHA-256 `c68aae6739c41484857a5641b4265a31fd2610e0346e28c5eada6c4c8799bc50`.
@@ -1203,6 +1205,20 @@ a separate process re-export agreed. This is single-view evidence only.
 No guarantee of synchronous delivery, enduring permission, physical key
 completion, or generic ordered edits follows. Preserve the SDK compile
 diagnostics and the Qt QBitArray warning.
+
+In 155–156, three opens at the same URL and two fresh processes showed why
+permissions must be reacquired. Even identical URL, seed bytes and view 0
+could refer to writable and locked media across restarts. No denied edit was
+attempted in the SDK controls. In 157–158, a helper-only refusal returned a
+negative paste result but left the registry able to issue the request and
+temporarily dirty the session. Keep both failing controls and the initial
+libcurl link error. The alternative at `6b66815` also vetoed locked media on
+open. Cases 159–160 reused the exact clients from 150 and 158. No intent or
+Undo entry appeared on three locked opens. Both writable opens inserted
+once with one Undo entry before saving. All five copies matched XML and
+independent re-exports. This probes single-view local ODT and plain text
+via the registry. Shortcut input, live unlock and Save As transitions were
+not tested here. A positive permission check cannot acknowledge navigation.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
