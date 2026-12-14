@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6d681a78b98c8939ce29307dc9ac9e0bf2f11d09`
-REMAINDER_AUDIT_SOURCE: `6d681a78b98c8939ce29307dc9ac9e0bf2f11d09`
+CURRENT_CHECKPOINT_SOURCE: `d31f4df3c0b9f7862c8233cd6047fd2354466a69`
+REMAINDER_AUDIT_SOURCE: `d31f4df3c0b9f7862c8233cd6047fd2354466a69`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-17 / ACTIVE — 既有段落控件与持久化语义`
-NEXT_READY: `READY — 核验两版行距、对齐、段距及只读行为，用文件核对 115% 和混合段落，不通过排除法推断状态。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-13、15 SEALED / PARTIAL。6d681a7 的 T 字号 12/12、Classic 两档、Shared Core Smoke 通过。两版实验包的格式重启断言仍 FAIL。完整强门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-18 / ACTIVE — 跨版本显式段落对齐`
+NEXT_READY: `READY — 仅对照用户明确选择物理对齐的情况，确认两版重开后的位置。禁止自动补写。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-17 SEALED / PARTIAL。d31f4df 的 U 界面两档各 7/7、Smoke 通过，直接段落各 7/8，跨版本隐式 RTL 失败。完整强门禁和实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -51,22 +51,23 @@ CI_STATUS: `SUCCESS`
 - M1-14 [导出后编辑](../runtime-contract.md#m1-14-editing-after-export)。两版回执时显示零字，正文仍有焦点。立即键入后文本、控件、字数与无障碍名称收敛。保留 25.8 测试副本缺失 libxml 的启动失败。
 - M1-15 [字号](../runtime-contract.md#m1-15-writer-formatting-differential) 限定封存。0009 以真实 Writer 视图重新确认字号。保留无选区保存误判、原生状态滞后、首次构建中断与高级字符窗口失败。
 - M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突 PARKED，保留原故障和独立外部锁验证。RESUME WHEN 收敛正式 profile 恢复契约，禁止放宽原断言。
-- Remainder：先核验段落直接控件。高级字符窗口 PARKED，恢复需要匹配 25.8 标签契约和 26.8 语义读写。PDF 蒙版、锁恢复、完整差分及投产门禁仍在。
+- M1-17 [段落投影](../runtime-contract.md#m1-17-writer-paragraph-controls) 0010 恢复逻辑段首的物理侧状态。两版各 12 个文件符合各自存储契约。U 的 RTL 文档在 25 靠左，方向 XML 断言仍失败。
+- Remainder：仅用显式选择区分文档意图和旧版读取差异。未解决 RTL 互读、PDF 蒙版和重启锁策略。高级字符对话框需要可靠原生命令契约。
 
-### Phase 2 Architecture Batch — M1-17 / Writer paragraph controls
+### Phase 2 Architecture Batch — M1-18 / Explicit paragraph alignment across readers
 
 ```text
-ROOT_CAUSE: A failed dialog transport need not prevent direct paragraph formatting. The 1.15 state was missing on 25.8.
-HYPOTHESIS: Existing presets and paragraph controls can preserve Writer output without restoring the removed dialog ABI.
-CURRENT_WORKAROUNDS: Command-specific availability and the older dialog bridge have different acceptance boundaries.
-TARGET_PRIMITIVE: Compare existing controls and persisted ODF first. Require new evidence before adding an Engine dependency.
-EXPECTED_USER_VALUE: Change spacing and alignment, undo or reopen, and still see the actual paragraph settings.
-EXPECTED_WORKAROUND_DELETION: Avoid inferring 115 percent from three unchecked buttons and avoid generic dialog replay.
-NON_GOALS: No new presets, raw dispatch, dialog rebuild or 26.8 promotion.
-UPSTREAM_TOUCH_SURFACE: No planned edit. Compare pinned Writer behavior and native status.
-EXPECTED_REBASE_RISK: Missing subscriptions, mixed selections and read-only state can differ across builds.
-SUCCESS_CRITERIA: Classify real state, read-only refusal, history and document bytes across 25.8 and the current candidate.
-ROLLBACK_CONDITION: Quarantine any target or persistence mismatch and retain both input and output.
+ROOT_CAUSE: 25.8 reads implicit 26.8 RTL alignment at the left edge. Changing a status flag cannot change layout.
+HYPOTHESIS: The existing explicit physical-side action may preserve both-reader layout without a filter change.
+CURRENT_WORKAROUNDS: No automatic extra alignment dispatch is allowed.
+TARGET_PRIMITIVE: Compare user-selected absolute sides with implicit paragraph start in actual saves and both readers.
+EXPECTED_USER_VALUE: Know whether documents shared with the production reader preserve the requested side.
+EXPECTED_WORKAROUND_DELETION: Avoid a second hidden edit, stale direction inference and rewrites of stored ODF.
+NON_GOALS: No silent conversion of relative styles, compatibility mode, new command or baseline switch.
+UPSTREAM_TOUCH_SURFACE: No change planned. Check the pinned export and old-generator import paths.
+EXPECTED_REBASE_RISK: Absolute and logical alignment are intentionally distinct in 26.8.
+SUCCESS_CRITERIA: Inspect text, direction, alignment and reader output, and distinguish an explicit action from a default.
+ROLLBACK_CONDITION: Any real placement mismatch remains a promotion blocker. Keep the two reader results separate.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

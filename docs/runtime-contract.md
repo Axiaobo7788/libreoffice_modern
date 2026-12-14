@@ -975,6 +975,64 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-17 Writer paragraph controls
+
+U at `d31f4df` adds [0010](../engine/patches/26.8.3.1/0010-writer-kit-alignment.patch)
+on the same pinned Core. Apply to the isolated T tree with zero fuzz, rebuild
+`Library_sw`, replace the Writer digest in the T recipe and append
+`--physical-alignment`. Only `program/libswlo.so` changes among 223 runtime files.
+Revert to the complete T pair to roll back. The reverse patch dry-run passed.
+
+The Writer default is now logical paragraph start. Its toolbar uses StartPara
+and EndPara. The Kit clients use physical sides. At T an initial LTR paragraph
+reported all four alignments false. On a fixture with explicit left, history
+and alignment passed. Its diagnostic postflight compared two different fixture
+hashes and failed. The originals, variant and runtime were checked separately.
+Do not infer broken history from checks after an earlier Qt Test failure.
+
+U changes only the Kit Left/Right status in SwTextShell::GetAttrState.
+It uses the paragraph direction, resolves inherited direction at a single
+paragraph and declines unresolved or mixed directions. It never changes
+the stored item, dispatch or filter. The four start/end/left/right probes
+passed with opposite directions and a mixed selection (6/6 including setup).
+
+* A shared input directory contaminated the first T comparison with transient
+  Writer locks. Isolated copies reproduced the sidebar read-only failure on
+  both readers. `1d66682` uses the generated LoadReadonly fixture. The second
+  open argument only discards changes. The 25.8 sidebar case passed 3/3.
+* [File checks](../tests/engine-loop/check-paragraph-saves.py) take
+  `25.8|26.8 FIXTURE_DIR WRITER_PARAGRAPH_LISTS_EVIDENCE_DIR`.
+  Each reader produced 12/12 expected ODTs including 115%, with no 115%
+  callback. Altering only the second paragraph failed. Text, style references,
+  57/114/57/0 twips and both physical alignments were checked.
+* Direct suite **7/8** on each. On 25 the direction slot is disabled. U now
+  passes alignment, direction changes and undo/redo up to the original
+  [direction file check](../tests/verify_paragraph_direction.py), which fails.
+  Both directions are explicit but fo:text-align is absent. The later assertions
+  in that slot were not reached. Do not weaken the original check.
+* U Classic 7/7 at each DPR with 38 PNGs each and no QML warnings. These are
+  isolated test builds. The archive build reports unknown source, so use the
+  adjacent pinned manifest, inputs and executable digests. Smoke and history,
+  immediate Tab/save/reopen, typing and menu controls passed.
+* **Cross-reader FAIL**. On U the reloaded RTL paragraph is on the right.
+  The production 25 reader shows the same ODT on the left. LTR matches.
+  This confirms the earlier PDF difference on screen. The incomplete libxml
+  stage, auxiliary fixture driver failure, original warnings and negative
+  receipts remain local. No production inference from same-reader success.
+
+```text
+Writer 6184c16f48ada427db4a617b4774628432bde7c59694c0094656ac667614a6a8
+manifest f0075cb178e6945b4b77ef3128a817eae149a4f460332fc68ce2713d81cc446d
+engine-loop-01/paragraph-01/audit.json eeb4a08c0c926fe5b58aadf011dd3d6afbd65475d8fdcb83ebe3198659ccca3d
+ADDED_CORE_LOC: 28
+ADDED_MODERN_LOC: 0 product, 104 staging and tests
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0 pending physical versus logical status policy
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
