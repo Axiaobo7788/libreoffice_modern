@@ -1,0 +1,57 @@
+--- a/engine/LibreOfficeWorker.h
++++ b/engine/LibreOfficeWorker.h
+@@ -1209,4 +1209,7 @@
+   bool m_contextRefreshPending = false;
+   bool m_undoRedoHistoryRefreshPending = false;
++#ifdef LM_STOCK_LOK26
++  bool m_inputMayChangeHistory = false;
++#endif
+   quint64 m_undoRedoHistoryGeneration = 0;
+   bool m_composing = false;
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -1319,4 +1319,15 @@
+     }
+   }
++#ifdef LM_STOCK_LOK26
++  // A posted edit can run between UndoCount and Undo, or after both.
++  // Invalidate only the menu snapshot. A focus event cannot acknowledge
++  // the edit, release a subsequent command, or settle Save/dirty state.
++  if (search->m_inputMayChangeHistory &&
++      (type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
++       type == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED)) {
++    search->m_inputMayChangeHistory = false;
++    search->scheduleUndoRedoHistoryRefresh();
++  }
++#endif
+   // Undo/Redo availability often remains enabled while later commands add
+   // more entries. Refresh on the native completion boundary as well, or the
+@@ -5008,4 +5019,7 @@
+   m_undoRedoHistoryRefreshPending = false;
+   m_undoRedoHistoryGeneration = 0;
++#ifdef LM_STOCK_LOK26
++  m_inputMayChangeHistory = false;
++#endif
+   // The bounded TOC adapter owns an asynchronous native dialog. Close it
+   // before releasing the document so a stale dialog cannot survive an epoch.
+@@ -13732,4 +13746,8 @@
+             "Synchronous delete left text and empty history unchanged");
+     } else {
++#ifdef LM_STOCK_LOK26
++      if (intent && type == LOK_KEYEVENT_KEYINPUT)
++        m_inputMayChangeHistory = true;
++#endif
+       d->pClass->postKeyEvent(d, type, character, code);
+       if (type == LOK_KEYEVENT_KEYINPUT && character == 0 &&
+@@ -13845,6 +13863,10 @@
+     d->pClass->postWindowExtTextInputEvent(d, 0, type,
+                                            text.toUtf8().constData());
+-  if (type == LOK_EXT_TEXTINPUT_END)
++  if (type == LOK_EXT_TEXTINPUT_END) {
++#ifdef LM_STOCK_LOK26
++    m_inputMayChangeHistory = true;
++#endif
+     scheduleUndoRedoHistoryRefresh();
++  }
+ }
+ void LibreOfficeWorker::paste(const QByteArray &bytes, const QByteArray &mime,

@@ -445,3 +445,26 @@ and after another process loads and exports them. Inspect `events.jsonl`,
 The thread-local flag models only this single-session synchronous interval.
 It cannot order already queued Kit events, confirm composition, distinguish
 two sessions on a thread or certify that an arbitrary save is safe.
+
+### Does the Undo list describe the edit?
+
+Use the session driver above with `history-key-menu`, `history-text-menu`
+or `history-paste-menu`. Run each in a fresh owned directory. For the
+comparison helper only, unpack `git archive 3faa1a8c4057b8809344ec7639169b7936656d57`
+into an empty disposable source directory, apply
+[history-invalidation.diff](spike/history-invalidation.diff) there with
+`patch --batch --fuzz=0 -p1`, configure a separate Release build with
+`-DLM_STOCK_LOK26=ON` and build only `lm-lok-worker`. Keep the original
+helper for the control. The overlay never edits LibreOffice Core.
+
+The driver saves A1, observes an empty cell after Tab, submits one edit and
+requires a new two-entry history. It checks the typed one-step Undo and Redo
+path, including rejection of old generations and foreign epochs. The files
+must preserve A1 and show empty, edited, empty and edited B1 respectively in
+the original exports and fresh re-exports. A missing update retains the
+post-input file and fails. This exercises the session API without QML.
+
+The extra read can repair a stale list or a split count/detail pair. An
+unrelated focus callback could consume it and a missing callback cannot
+trigger it. Never use this signal to release a queued edit or Save, clear
+dirty, or authorize a request from an old list.

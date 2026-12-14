@@ -33,8 +33,9 @@ def reopen(plain, program, out, name):
 
 def run(runtime, probe, worker, plain, case):
     operation, action, order = case.split("-")
-    expected = [{"key": "z", "text": "Z", "paste": "paste"}[action], "", "", ""]
-    if operation not in ("copy", "save") or order not in ("normal", "nested"):
+    value = {"key": "z", "text": "Z", "paste": "paste"}[action]
+    history = (operation, order) == ("history", "menu")
+    if not history and (operation not in ("copy", "save") or order not in ("normal", "nested")):
         raise ValueError("unknown scenario")
     manifest = Path(os.environ["LM_GUI_TEST_ISOLATION_MANIFEST"]).resolve(strict=True)
     proof = json.loads(manifest.read_bytes())
@@ -64,7 +65,7 @@ def run(runtime, probe, worker, plain, case):
         if result.returncode not in (0, 1):
             raise RuntimeError(f"incomplete experiment, exit {result.returncode}")
         valid = result.returncode == 0 and sha(out / "original.odt") == report["input"] == sha(seed)
-        for name in ("first", "later"):
+        for name in (("first", "later", "undo", "redo") if history else ("first", "later")):
             path = out / (name + ".odt")
             if not path.exists():
                 valid &= name == "first" and order == "nested"
@@ -72,6 +73,9 @@ def run(runtime, probe, worker, plain, case):
             saved = inspect(path)
             fresh = reopen(root / "plain", program, out, name)
             report[name] = dict(saved=saved, reopened=fresh)
+            expected = [value, "", "", ""]
+            if history:
+                expected = ["A1 中文", value if name in ("later", "redo") else "", "", ""]
             valid &= saved["cells"] == fresh["cells"] == expected
     report["valid"] = bool(valid)
     with (out / "result.json").open("x") as stream:

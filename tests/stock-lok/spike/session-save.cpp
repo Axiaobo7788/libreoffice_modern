@@ -40,12 +40,24 @@ static bool isolated() {
     return !qgetenv("LM_TEST_EVIDENCE").isEmpty();
 }
 
+static void input(Session &s, const QByteArray &action, const QString &value) {
+    if (action == "paste") s.paste(value);
+    else if (action == "key") {
+        s.key(LOK_KEYEVENT_KEYINPUT, 'z', 537);
+        s.key(LOK_KEYEVENT_KEYUP, 'z', 537);
+    } else {
+        s.composition(LOK_EXT_TEXTINPUT, value);
+        s.composition(LOK_EXT_TEXTINPUT_END, {});
+    }
+}
+
 int main(int argc, char **argv) try {
     if (argc != 1 || !isolated()) return 80;
     const auto mode = qgetenv("LM_SAVE_PROBE").split('-');
-    if (mode.size() != 3 || !QList<QByteArray>{"save", "copy"}.contains(mode[0]) ||
-        !QList<QByteArray>{"paste", "key", "text"}.contains(mode[1]) ||
-        !QList<QByteArray>{"normal", "nested"}.contains(mode[2])) return 81;
+    if (mode.size() != 3 || !QList<QByteArray>{"paste", "key", "text"}.contains(mode[1])) return 81;
+    const bool history = mode[0] == "history" && mode[2] == "menu";
+    if (!history && (!QList<QByteArray>{"save", "copy"}.contains(mode[0]) ||
+                     !QList<QByteArray>{"normal", "nested"}.contains(mode[2]))) return 81;
     const bool copy = mode[0] == "copy", nested = mode[2] == "nested";
     const QString value = mode[1] == "key" ? "z" : mode[1] == "text" ? "Z" : "paste";
     QGuiApplication app(argc, argv);
@@ -74,6 +86,12 @@ int main(int argc, char **argv) try {
                         {"ready", s.ready()}, {"epoch", qint64(s.documentEpoch())},
                         {"saved", int(saved.size())}, {"copies", int(copies.size())},
                         {"protected", int(closeGuard.size())}};
+        if (history) {
+            row["history"] = qint64(s.undoRedoHistoryGeneration());
+            row["undo"] = int(s.undoHistory().size());
+            row["redo"] = int(s.redoHistory().size());
+            row["error"] = s.undoRedoHistoryError();
+        }
         log.write(QJsonDocument(row).toJson(QJsonDocument::Compact) + "\n");
         log.flush();
     };
@@ -89,6 +107,78 @@ int main(int argc, char **argv) try {
 
     const auto first = QUrl::fromLocalFile(tmp.filePath("first.odt"));
     const auto later = QUrl::fromLocalFile(tmp.filePath("later.odt"));
+    if (history) {
+        // A second edit can change the stack without changing Undo availability.
+        auto counts = [&](int undo, int redo) {
+            return s.undoRedoHistoryKnown() && s.undoHistory().size() == undo &&
+                   s.redoHistory().size() == redo;
+        };
+        s.paste(QStringLiteral("A1 中文"));
+        require(QTest::qWaitFor([&]{
+            return s.surroundingText() == QStringLiteral("A1 中文") && counts(1, 0);
+        }, 10000), "first edit");
+        s.save(first);
+        require(QTest::qWaitFor([&]{ return !saved.isEmpty(); }, 32000) &&
+                saved.size() == 1 && saved.first()[0].toBool() && !s.dirty(), "first save");
+        require(QFile::copy(first.toLocalFile(), out.filePath("first.odt")), "first snapshot");
+        const auto cell = s.tableContextGeneration();
+        s.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        s.key(LOK_KEYEVENT_KEYUP, 0, 1282);
+        // A diagnostic precondition in this generated table, never a key receipt.
+        require(QTest::qWaitFor([&]{
+            return s.tableContextGeneration() > cell && s.surroundingText().isEmpty() &&
+                   s.cursorPosition() == 0 && counts(1, 0);
+        }, 10000), "next empty cell");
+        QObject observer;
+        auto observed = s.undoRedoHistoryGeneration();
+        QObject::connect(&s, &Session::changed, &observer, [&] {
+            if (observed == s.undoRedoHistoryGeneration()) return;
+            observed = s.undoRedoHistoryGeneration();
+            trace("history");
+        });
+        auto snapshot = [&](const QString &name) {
+            const auto target = QUrl::fromLocalFile(tmp.filePath(name + ".odt"));
+            const auto before = copies.size();
+            s.saveCopy(target, epoch);
+            require(QTest::qWaitFor([&]{ return copies.size() > before; }, 32000) &&
+                    copies.size() == before + 1 && copies.last()[0].toBool() &&
+                    copies.last()[1].toUrl() == target && s.documentUrl() == first &&
+                    s.documentEpoch() == epoch && s.engineProcessId() == pid &&
+                    s.ready() && !s.recoveryRequired(), "copy identity");
+            require(QFile::copy(target.toLocalFile(), out.filePath(name + ".odt")), "copy snapshot");
+        };
+        const auto prior = observed;
+        trace("input");
+        input(s, mode[1], value);
+        const bool complete = QTest::qWaitFor([&]{
+            return s.surroundingText() == value && observed > prior && counts(2, 0);
+        }, 10000);
+        trace(complete ? "populated" : "history-deadline");
+        require(s.dirty(), "input remains protected");
+        snapshot("later"); // Retain actual contents even on a missing menu update.
+        if (complete) {
+            for (bool redo : {false, true}) {
+                const QString id = redo ? "edit.redo" : "edit.undo";
+                const auto generation = observed;
+                require(!s.applyUndoRedoHistory(id, 1, epoch, prior) &&
+                        !s.applyUndoRedoHistory(id, 1, epoch + 1, generation), "stale rejection");
+                require(s.applyUndoRedoHistory(id, 1, epoch, generation), "menu request");
+                require(QTest::qWaitFor([&]{
+                    return observed > generation && (redo ? counts(2, 0) : counts(1, 1));
+                }, 10000), "history movement");
+                snapshot(redo ? "redo" : "undo");
+            }
+        }
+        require(QFile::copy(original.toLocalFile(), out.filePath("original.odt")), "original");
+        require(s.dirty(), "unsaved edit");
+        s.stop();
+        require(closeGuard.size() == 1 && s.ready(), "protected stop");
+        trace("protected");
+        s.stop(true);
+        require(QTest::qWaitFor([&]{ return s.lifecycle() == Session::Stopped; }, 10000), "stop");
+        trace("stopped");
+        return complete ? 0 : 1;
+    }
     auto &replies = copy ? copies : saved;
     bool requested = false;
     auto request = [&] {
@@ -111,14 +201,7 @@ int main(int argc, char **argv) try {
     QObject::connect(&s, &Session::saved, &observer, receipt);
     QObject::connect(&s, &Session::savedCopy, &observer, receipt);
     trace("issue");
-    if (mode[1] == "paste") s.paste(value);
-    else if (mode[1] == "key") {
-        s.key(LOK_KEYEVENT_KEYINPUT, 'z', 537);
-        s.key(LOK_KEYEVENT_KEYUP, 'z', 537);
-    } else {
-        s.composition(LOK_EXT_TEXTINPUT, value);
-        s.composition(LOK_EXT_TEXTINPUT_END, {});
-    }
+    input(s, mode[1], value);
     trace("returned");
     if (!nested) request();
     require(requested && QTest::qWaitFor([&]{ return !replies.isEmpty(); }, 32000), "initial result");
