@@ -47,6 +47,23 @@ the focused paragraph reported the combined text at +30.896 ms and the
 focused cell reported empty B1 at +30.913 ms. These timestamps indicate
 callback delivery, not the exact instant of mutation.
 
+### What if B1 already contains text?
+
+Append `--prefilled-b1` to the same Python command, using another new
+output directory. This changes only the generated seed and the XML oracle.
+The non-SDK executable still receives `immediate`. The pinned release
+helpers both landed at offset zero with no selection when B1 contained
+`Keep B1 原文`. With the original 25.8.3.2 unipoll helper the saved and
+reopened B1 was `B1 valueKeep B1 原文`. The 26.8 threaded helper appended
+to A1 when issued immediately. Waiting to observe that B1 position was a
+diagnostic control only.
+
+With the standalone 26.8 probe, the predeclared order was prefilled,
+empty, prefilled, empty. In runs 1 and 4 the second string survived reload
+in A1, with B1 unchanged. Runs 2 and 3 matched. All four second paste
+calls reported success regardless of actual destination.
+This small sample establishes neither a rate nor a completion barrier.
+
 ## Question for upstream
 
 [Writer](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/uno/unotxdoc.cxx#L4009-L4013)

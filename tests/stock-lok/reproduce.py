@@ -29,6 +29,7 @@ SAVE_CASES = PLAIN_SAVE_CASES + NESTED_CASES
 TAIL_CASES = ("tail-key", "tail-text")
 HISTORY_CASES = ("history-repeat", "history-control")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
+ORIGINAL_B1 = "Keep B1 原文"
 
 
 class UncertainEffect(RuntimeError):
@@ -44,10 +45,15 @@ def sha(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def generate(path, *, with_table=True):
-    row = '<table:table-row>' + '<table:table-cell><text:p/></table:table-cell>' * 2 + '</table:table-row>'
+def generate(path, *, with_table=True, prefilled=False):
+    if prefilled and not with_table:
+        raise ValueError("prefilled B1 requires a table")
+    empty = '<table:table-cell><text:p/></table:table-cell>'
+    b1 = f'<table:table-cell><text:p>{ORIGINAL_B1}</text:p></table:table-cell>' if prefilled else empty
+    top = f'<table:table-row>{empty}{b1}</table:table-row>'
+    bottom = f'<table:table-row>{empty}{empty}</table:table-row>'
     table = ('<table:table table:name="Table1"><table:table-column table:number-columns-repeated="2"/>'
-             f'\n {row}{row}</table:table>') if with_table else ""
+             f'\n {top}{bottom}</table:table>') if with_table else ""
     content = f"""<office:document-content office:version="1.3"
  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:table="{TABLE[1:-1]}" xmlns:text="{TEXT[1:-1]}">
@@ -264,17 +270,19 @@ def key_observations(path, mode):
                 observationComplete=not deadlines and final == [[0, 1]])
 
 
-def run(program, binary, output, mode="immediate"):
+def run(program, binary, output, mode="immediate", *, prefilled=False):
+    if prefilled and mode != "immediate":
+        raise ValueError("prefilled B1 is only defined for the immediate sequence")
     if sha(program / "libmergedlo.so") != "c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7":
         raise ValueError("requires the pinned stock TDF Linux x86-64 merged library")
     output.mkdir(mode=0o700)
     keys = mode in KEY_CASES
     source_odt = output / "input.odt"
-    generate(source_odt, with_table=not keys)
+    generate(source_odt, with_table=not keys, prefilled=prefilled)
     report = {"mode": mode, "binary": sha(binary), "core": sha(program / "libmergedlo.so"),
               "input": {"odt": sha(source_odt)} if keys else inspect(source_odt)}
-    if not keys and report["input"]["cells"] != [""] * 4:
-        raise ValueError("expected an empty table")
+    if not keys and report["input"]["cells"] != ["", ORIGINAL_B1 if prefilled else "", "", ""]:
+        raise ValueError("unexpected initial table")
 
     def capture(name, *, two_in_a2=False):
         path = output / (name + ".odt")
@@ -353,6 +361,10 @@ def run(program, binary, output, mode="immediate"):
         report.update(queue_observations(trace, mode))
         report["observationComplete"] &= report["observationsMatch"]
     wanted = [EXPECTED[0], "b", "", ""] if keys or mode == "save-key" else EXPECTED
+    if prefilled:
+        # The unmodified 25.8.3.2 helper reached B1 at offset 0, with no selection.
+        wanted = [EXPECTED[0], EXPECTED[1] + ORIGINAL_B1, "", ""]
+        report["expectedCells"] = wanted
     if mode in TAIL_CASES:
         wanted = [EXPECTED[0], "b-paste" if mode == "tail-key" else "B1 value-paste", "", ""]
         report.update(tail_observations(trace, wanted[1]))
@@ -384,8 +396,10 @@ def run(program, binary, output, mode="immediate"):
 
 
 if __name__ == "__main__":
-    modes = PLAIN_SAVE_CASES + TAIL_CASES + HISTORY_CASES
+    modes = PLAIN_SAVE_CASES + TAIL_CASES + HISTORY_CASES + ("--prefilled-b1",)
     if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in modes):
         sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [" + "|".join(modes) + "]")
     mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
-    sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:4]), mode=mode) else 1)
+    prefilled = mode == "--prefilled-b1"
+    sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:4]),
+                      mode="immediate" if prefilled else mode, prefilled=prefilled) else 1)
