@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `e7b334322223ee2acf1915b96d06103a78f229335afcb427eaaf3c4b157f7daa`.
+`differential-index.json` has SHA-256 `7365c8438f2d080cc2ba456ffa33a9761d1eba5bbfe8ee96c81afa0c2a71e082`.
+The previous `differential-index.before-rapid-history.json` has SHA-256 `83e1b495bba8a7944d95f60f10dab91899161feb8c50d02d8e386270aa8184da`.
+The previous `differential-index.before-rapid-effects.json` has SHA-256 `54d0968a039bf6eec3b7688cda2ffce69fe0323086f67eb1b5fc429463b41c06`.
+The previous `differential-index.before-rapid-storage.json` has SHA-256 `e7b334322223ee2acf1915b96d06103a78f229335afcb427eaaf3c4b157f7daa`.
 The previous `differential-index.before-typed-storage.json` has SHA-256 `9c6f81033bdfce3403041cd400c705d8091d1ef21507daef37788f03bc67b9cf`.
 The previous `differential-index.before-late-storage.json` has SHA-256 `93bb91ad74165f0830fbcd247509fdd879a12cfd1058f0a59e5829634cad8c48`.
 The previous `differential-index.before-late-save.json` has SHA-256 `53565d060a8714d43681c11661a5ccb62f30ebc5ae06095d597fab07bbe532de`.
@@ -974,6 +977,16 @@ A won cancellation does not stop storage. A lost cancellation alone proves neith
 * `storageKind / typedStorage` (111–112, `a3b1b3b`). The two request counters can both issue 1. The former decision API could not distinguish the callers in a synthetic control. No production misrouting was observed. The [typed test](../tests/stock-lok/spike/pair-save-test.cpp) detected the deliberately missing kind check (exit 14). The initial mutant failed to compile under Werror. Six sessions ignored 14 opposite-kind lookups with the same epoch and number. Two accepted requests saved both cells. Two rejected three-paragraph inputs and two expired confirmations withheld storage. Twelve reopens matched the corresponding XML, including A1 alone after actual B1 rejection. All builds retain their diagnostics including the Qt QBitArray warning.
 
 These controls required prior independent confirmation of A1. They did not authenticate a physical Tab, authorize automatic recovery or change product storage. The existing historical overlays require their recorded header revision.
+
+**No frontend wait before Tab (M1 dependency pull-forward).** Groups 113–118 use generated documents only. The second input is either a valid line or three paragraphs outside the experimental helper's contract. Rejection is intentional. Closing without protecting the first write is a failure. The six interrupted probes exited 3 **before** any snapshot or reopen. The 46 independent reopens below belong to the other arms.
+
+* `rapidStorage / firstEffect` at `16d5950`. Start A1, Tab, B1 and storage before either paste reply reaches the session. On both immediate rejections, the first intent had left the pending set, native modified status had not arrived, and rejecting the second recalculated clean. An ordinary stop in the failed Save or Save a Copy signal advanced epoch 1 to 2 with zero protection signals. A second worker measured A1 exactly populated and B1 empty **before** sending the rejection. Both closes still failed. No first storage send occurred. Eight reopens cover only the accepted and late controls.
+* `rapidCarry / rapidEffects`. The [isolated session](../tests/stock-lok/spike/rapid-paste.diff) retained the existing unresolved marker for an early acceptance behind a newer intent. This is conservative protection, not a positive edit receipt. Both immediate rejection cases protected ordinary close during the signal, before diagnostic export and afterwards. The [fixture helper](../tests/stock-lok/spike/first-cell.diff) also required an empty-to-exact A1 readback before posting Tab. Across the two sets of six, 24 reopens agreed with XML. Both aggregate exits were 1 due to refused storage.
+* `rapidClose / rapidEffectClose`. The [direct session probe](../tests/stock-lok/README.md#does-rejecting-b1-discard-an-earlier-a1-edit) removed the storage interceptor. Even with both cell checks available, the original session lost protection on the rejected paste itself. The carry experiment retained A1, allowed an explicit copy without clearing dirty, then closed normally after explicit Save. Fourteen reopens include two existing copy controls. Preserve the Qt QBitArray and QChar compiler diagnostics. These results concern the experimental worker on 26.8.3.1. They do not demonstrate the same loss path in the shipped helper.
+
+**Undo after two rapid pastes.** In `rapidHistory` (119), the original session and the carry variant matched all twelve XML and reload checks. Two Undos restored the blank cells and two Redos restored both values. Only the carry variant stayed dirty even after storing the blank diagnostic copy (exit 1). Neither the history counts nor these four cell values establish whole-document equality in general.
+
+In `rapidWitness` (120), ten more reopens matched. A private comparison reused the proof control from `save-14` with **only** the hash-checked readback helper in 117. Rejected B1 did not lose A1 protection. Undo to the initial fixture became clean. A successful explicit Save permitted close. The existing paste signal itself cannot distinguish a generic acceptance from a verified empty-to-exact change. A pinned helper at launch is not a per-operation receipt. Do not deploy either comparison.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
