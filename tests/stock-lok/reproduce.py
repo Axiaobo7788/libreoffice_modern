@@ -14,8 +14,9 @@ TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
 TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
 REPLACE_CASES = ("cancel-replace", "written-replace")
+PAYLOAD_CASES = ("cancel-payload", "written-payload")
 SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
-             "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES)
+             "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 

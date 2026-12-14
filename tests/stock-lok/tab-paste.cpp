@@ -98,7 +98,8 @@ int main(int argc, char **argv) {
     const bool witness = mode == "watch" || mode == "move";
     const bool cells = mode == "kit-cells" || mode == "uno-cells";
     const bool replace = mode == "cancel-replace" || mode == "written-replace";
-    const bool lifetime = replace || mode == "cancel-close";
+    const bool reuse = mode == "cancel-payload" || mode == "written-payload";
+    const bool lifetime = replace || reuse || mode == "cancel-close";
     if (!lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
@@ -271,7 +272,7 @@ int main(int argc, char **argv) {
         using Job = stock_probe::GuardedPaste;
         const auto outcome = lifetime
             ? stock_probe::CloseProbe::run(queue, d, view, target, argv[3], mime, second, sink,
-                                           mode != "written-replace")
+                                           mode != "written-replace" && mode != "written-payload", reuse)
             : Job::submit(queue, d, view, target, argv[3], mime, second, sink);
         if (witness) {
             broadcast->removeModifyListener(listener);

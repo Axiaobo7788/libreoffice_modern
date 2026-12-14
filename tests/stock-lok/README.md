@@ -225,6 +225,13 @@ document must stay alive. Only after releasing that reference and
 draining the operation does the probe save and close. Replacement opens
 a second generated ODT on the same office and checks its export is blank.
 
+Two more cases reuse the caller's string and set another text payload on
+the isolated Kit view after enqueue, with a readback before callback delivery.
+Cancellation leaves B1 blank and the replacement on the Kit clipboard.
+With dispatch, B1 must contain the original request after save and reopening.
+Direct Kit paste also replaces the view clipboard with that request. This
+control does not establish clipboard preservation for a following command.
+
 Cancellation before callback entry bypasses all target reads. A racing
 cancellation after entry does not stop an in-progress read. The owner
 always waits for reference release. A missing release or abandoned
