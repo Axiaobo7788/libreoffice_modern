@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `a6aea9952fb3a3951bd0a2e2b0831404cb7a153aae2646fa41ac7866d727a60a`.
+`differential-index.json` has SHA-256 `c64b665709f02c978fa6b1030b1368d15e64344e2ad28c3797484e5892b16039`.
+The previous `differential-index.before-save.json` has SHA-256 `acf7a098820856500e68c54e3a582bcd16cbc6d91b2da3b9991ce72e30576bc9`.
+The previous `differential-index.before-session.json` has SHA-256 `8b9a1a6a2ec1bc6f3060d84ed2f39014f25a2493eec5278649c582ab5dfa668e`.
+The previous `differential-index.before-sequence.json` has SHA-256 `a6aea9952fb3a3951bd0a2e2b0831404cb7a153aae2646fa41ac7866d727a60a`.
 The previous `differential-index.before-loop.json` has SHA-256 `50e4d4169f7454e447aaeab977914ee4e83e2c7f3cf91c5e02c5421fb9fe1df6`.
 The previous `differential-index.before-payload.json` has SHA-256 `bec9257cb30b96b8900cc5c8595c009d8d5885b8713589da9933a24d2300bf69`.
 The previous `differential-index.before-pump.json` has SHA-256 `1cad438efc86e145881a52bbe2fc7373adef41f5907523db482f653bb8098f28`.
@@ -410,6 +413,46 @@ availability. No host bus or Fcitx was used. The matching-header 25.8
 Dev control timed out after 20 s before first poll or return in all eight
 cases. Preserve the earlier Qt probe's single poll. These startup results
 leave that discrepancy open and provide no matched TDF 25.8 baseline.
+
+**Two consecutive edits and one Save (M1 dependency pull-forward).**
+`stockOrdering.pastePair` at `3d35ea5` points to `sequence-12`. The final
+unguarded stock control appended A2 text to B1 and reopened with A2 blank.
+Eagerly scheduling both guarded turns let a nested VCL callback write A2
+inside the first paste. Replaying a whole turn previously exited 96. The
+[paired probe](../tests/stock-lok/spike/PairProbe.hxx) now consumes the
+first result outside VCL before issuing the second key and deduplicates
+delivery before posting. Five suites exercised 23 cases, including 11
+rejections and two uncertain outcomes. Separate instrumented controls
+checked nested dispatch and four Undo/Redo prefixes. All ten history
+command callbacks reported false despite the expected live and durable
+changes. None of these results establishes physical key attribution.
+
+`pairSession` in `session-13` exercised seven real Qt session/IPC cases
+against the earlier `intent-06` helper. Four ordinary or duplicate-permit
+paths retained both edits after reopening. Injecting expiry twice produced
+a successful Save with neither edit. Interruptions before and after the
+first write protected reopen and produced no save file.
+
+`pairSave` in `save-14` at `c8456d5` used a separate instrumented helper
+with actual cell readback. The following are controlled second-request
+faults, not observed IPC packet loss in production.
+
+| Second result | Earlier immediate Save and fresh re-export | Final two-receipt experiment |
+| --- | --- | --- |
+| Both confirmed | B1 and A2 correct | Both correct for immediate, rapid and ordered input |
+| Expired with rejection delivered or dropped | Success, only B1 inserted | Refused before native save |
+| Confirmation dropped or replaced by the first ID | Success, both inserted, dirty returned after success | Refused before native save |
+
+Withholding Save alone still allowed a synchronous stop from `saved(false)`
+to discard B1 without a guard. The final disposable session retained dirty
+as soon as the helper confirmed an actual empty-to-nonempty cell change.
+All four refusals then protected stop in the signal, reopen and later stop.
+This rule cannot be applied to generic accepted-only responses. The
+[decision test](../tests/stock-lok/spike/pair-save-test.cpp) covers the IPC
+owner's narrow two-receipt policy. The three local directories retain
+`verified.json`, replay instructions and `SHA256SUMS`. Keep all five
+exit-3 observations, the initial generator failure and QBitArray warning.
+No application or Core patch was installed.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
