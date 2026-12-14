@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `dc06ca425f48674653b790a04911b8a0baad19f35012ae9d9e6581603c95a5ac`.
+`differential-index.json` has SHA-256 `f73359dd8bc43a564956dc95f2858932a1d9f0983b26211219c21e823289ddff`.
+The preceding `differential-index.before-release-history.json` has SHA-256
+`0df627b859d93ee893126bfc9f091bf93fda2758174f07a40437902e60b8dcc7`.
+The preceding `differential-index.before-signed-control.json` has SHA-256 `dc06ca425f48674653b790a04911b8a0baad19f35012ae9d9e6581603c95a5ac`.
 The preceding `differential-index.before-publication.json` has SHA-256
 `146ba256722bd65cbdc9ac42579bbb0dda2c839cde6622f10c9c9c7c4d5b74f7`.
 The preceding `differential-index.before-long-table.json` has SHA-256
@@ -690,6 +693,45 @@ Preserve the initial offline reader error. An already confirmed edit makes
 dirtyStateUnknown false even when a new edit is being published. The
 single-session guard is a diagnostic only. It does not supply a receipt
 for a key, cover arbitrary reentrancy or protect production documents.
+
+**Matched release controls (M1, 2026-12-14).** The [TDF 25.8.3.2 archive](https://downloadarchive.documentfoundation.org/libreoffice/old/25.8.3.2/deb/x86_64/LibreOffice_25.8.3.2_Linux_x86-64_deb.tar.gz.mirrorlist)
+matched SHA-256 `3c45bfbfd3087786c81e5e94411382d8238aa31ec0d16f312951d6f082bb82ff`
+and the Build Team signature. Live BuildId `8ca8d55c`, merged Core SHA-256
+`fed25ca90169c3fa816ddbadddbecfb64c7603fca82dc7c2484b528d70a17102`.
+This new test-only stage does not restore the missing historical M0-T evidence.
+Both initial 25 loads failed before editing on missing `libxml2.so.2`.
+Only those private 25 processes received the signed distro compatibility library.
+Keep unresolved deployment dependencies and the loader, language and build warnings.
+
+| Probe | TDF 25.8.3.2 | TDF 26.8.3.1 |
+| --- | --- | --- |
+| [Owned unipoll startup](../tests/stock-lok/README.md#separate-startup-report-for-upstream-review) on main and worker | One poll each on the caller | Zero each, returned before load |
+| Direct Kit, threaded Tab then paste | Both strings in A1 | Both strings in A1 |
+| Direct Kit, immediate Save after Tab and queued input | Threaded missed key and extended text. Unipoll retained both. | Threaded missed key, retained extended text in this sample. |
+| Real session using each version’s original helper, Tab then paste then Save | Unipoll wrote B1 | Threaded persisted both strings in A1 twice, including the later copy |
+
+On 25 unipoll the direct paste also wrote B1. All missing inputs appeared in
+separate later copies. Both helpers retained key, extended text and the
+separate paste after observing empty B1. In all six direct session cases
+Save succeeded while the session had no current column. Observation of a
+new column cannot identify a key. Do not infer a fix or a race rate.
+The isolated nested notification experiment on 25 also omitted all four
+edits on first Save or Copy. Ordinary paste followed by Save retained it.
+This is independent of the threaded race and requires a synthetic observer.
+
+The unchanged `tableNativeCellContextRejection` and ODF oracle passed on
+25 with libcurl version and language warnings. Two additional probes
+rejected the old 26 BuildId pin before input. After pinning exactly the
+25 build, insertion Undo/Redo again lost the B1 cell notification.
+Waiting for it exited 3 before the second paste. Immediate paste exited
+12 on observation timeout, yet the filled, Undo, Redo and fresh reload
+XML were all correct. The reopened view reported A1 and B1. Missing
+callback 67 alone therefore cannot identify a wrong write.
+
+Local index entries `releaseDifferential` and `releaseSession` at `1865803`
+cover 25 and 16 fresh process re-exports respectively. `releaseFirstPoll`
+and `releaseTableHistory` at `fd43c43` retain the startup and insertion
+evidence, including the failed controls. No historical PASS was transferred.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
