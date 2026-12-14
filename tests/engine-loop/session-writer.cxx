@@ -17,7 +17,8 @@ int main(int argc, char **argv) {
         || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY"))
         return 2;
     const QByteArray mode(argv[1]);
-    if (mode != "plain" && mode != "list" && mode != "history" && mode != "reopen") return 2;
+    if (mode != "plain" && mode != "list" && mode != "history"
+        && mode != "typing" && mode != "reopen") return 2;
     QGuiApplication app(argc, argv);
     QElapsedTimer clock;
     clock.start();
@@ -47,6 +48,11 @@ int main(int argc, char **argv) {
                           {"pending", session.savePending()}, {"error", session.error()}};
         if (session.ready())
             event["version"] = QJsonDocument::fromJson(session.runtimeVersion().toUtf8()).object();
+        if (mode == "typing") {
+            event["text"] = session.surroundingText();
+            event["undo"] = session.undoHistory().size();
+            event["redo"] = session.redoHistory().size();
+        }
         std::puts(QJsonDocument(event).toJson(QJsonDocument::Compact).constData());
     };
     session.open(url("input.odt"));
@@ -96,17 +102,60 @@ int main(int argc, char **argv) {
                     || reply["success"] != QJsonValue(true)) return 16;
             }
         }
-        state("before Tab");
-        session.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
-        session.key(LOK_KEYEVENT_KEYUP, 0, 1282);
-        session.paste(QStringLiteral("B1 value"));
+        if (mode == "typing") {
+            if (QFile::exists("owned.odt")) return 18;
+            auto key = [&](int character, int code) {
+                session.key(LOK_KEYEVENT_KEYINPUT, character, code);
+                session.key(LOK_KEYEVENT_KEYUP, character, code);
+            };
+            key('b', 513);
+            if (!QTest::qWaitFor([&] { return session.surroundingText() == "b"; }, 10000)) return 19;
+            session.save(url("owned.odt"));
+            if (!QTest::qWaitFor([&] { return replies > 0; }, 20000) || replies != 1 || !saved
+                || session.dirty() || session.savePending() || session.documentUrl() != url("owned.odt"))
+                return 20;
+            state("owned");
+            key('c', 514);
+            if (!QTest::qWaitFor([&] { return session.surroundingText() == "bc"; }, 10000)) return 21;
+            state("continued");
+            for (bool redo : {false, true}) {
+                const QString cmd = redo ? ".uno:Redo" : ".uno:Undo";
+                session.command(cmd);
+                // Allow observation of the negative control (empty A1 after Undo).
+                // The file and trace oracle still require b, then bc.
+                if (!QTest::qWaitFor([&] {
+                        return history.size() > int(redo)
+                            && (session.surroundingText() == "bc") == redo;
+                    }, 10000)) return 22;
+                state(redo ? "redo" : "undo");
+                if (history.size() != 1 + int(redo)) return 23;
+                const auto reply = history.last();
+                std::printf("receipt %s\n", QJsonDocument(reply).toJson(QJsonDocument::Compact).constData());
+                if (reply["commandName"] != cmd || reply["success"] != QJsonValue(true)) return 24;
+            }
+            if (!session.dirty() || session.documentUrl() != url("owned.odt")) return 25;
+            int protectedActions = 0;
+            const auto guard = QObject::connect(&session, &lm::DocumentSession::protectedAction,
+                                                &app, [&] { ++protectedActions; });
+            session.close();
+            QObject::disconnect(guard);
+            if (protectedActions != 1 || !session.ready() || !session.dirty()
+                || session.documentEpoch() != epoch || session.engineProcessId() != helper) return 26;
+            state("close guarded");
+        } else {
+            state("before Tab");
+            session.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
+            session.key(LOK_KEYEVENT_KEYUP, 0, 1282);
+            session.paste(QStringLiteral("B1 value"));
+        }
     }
     // No event dispatch, target check or delay before this save.
     session.save(url("result.odt"));
     state("save requested");
-    if (!QTest::qWaitFor([&] { return replies > 0; }, 20000)) return 9;
+    const int expected = mode == "typing" ? 2 : 1;
+    if (!QTest::qWaitFor([&] { return replies >= expected; }, 20000)) return 9;
     state("save replied");
-    if (replies != 1 || !saved || session.dirty() || session.recoveryRequired()
+    if (replies != expected || !saved || session.dirty() || session.recoveryRequired()
         || session.savePending() || session.documentEpoch() != epoch
         || session.engineProcessId() != helper) return 10;
     session.close();
@@ -122,6 +171,7 @@ int main(int argc, char **argv) {
         return 12;
     }
     state("stopped");
-    if (mode == "history" && history.size() != 2) return 17;
+    if ((mode == "history" || mode == "typing") && history.size() != 2) return 17;
+    if (replies != expected) return 27;
     return 0;
 }

@@ -464,3 +464,43 @@ in one cell. Rebuild the pinned Modern client and run both private
 0005 with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch5"`,
 compare `sw/source/uibase/docvw/edtwin.cxx` with the pristine file and
 rebuild Library_sw. No production or desktop deployment.
+
+### 0006 — preserve a saved typing group
+
+Verify all three original digests in `SAVEPOINT` before applying 0006
+to a disposable copy of 0005. Writer Kit must not extend the top insert
+when that action represents the last owned save. Keep ordinary typing
+coalescence, read-only access to the last action and nested list actions
+unchanged. This does not cover overwrite, deletion or collaborative edits.
+
+```bash
+patch6="$PWD/engine/patches/26.8.3.1/0006-writer-typing-savepoint.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$patch6"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+sha256sum "$candidate/instdir/program/libswlo.so"
+```
+
+Set `typing_sha` to the reviewed library digest and `typing_pin` to the
+reviewed manifest hash printed by the staging command. Use fresh roots.
+
+```bash
+typing="$h/typing"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$typing" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$typing_sha" --history-result --selected-tab --typing-savepoint
+g++ -std=c++20 -O1 -fPIC -pthread -Wall -Wextra -Werror \
+  -I"$typing/src/engine/lok26" "$t/kit-savepoint.cxx" \
+  $(pkg-config --cflags --libs Qt6Core) -ldl -o "$typing/probe"
+python3 -B "$t/check-kit-savepoint.py" "$nav" "$selection_pin" "$typing/probe" "$typing/control"
+python3 -B "$t/check-kit-savepoint.py" "$typing" "$typing_pin" "$typing/probe" "$typing/results"
+```
+
+Run the control separately. Expect exit 1 for key and group on 0005.
+The same probe on 0006 must preserve the owned savepoint and the
+non-owning copy control. Inspect all four cells after save, Undo and
+Redo, including each independent reopen. Rebuild both pinned Modern
+clients with the current roundtrip source and use the private offscreen
+launcher above with `"$t/check-session-writer.py" "$typing" "$typing_pin" --typing`.
+The frontend may still protect close after Undo. To roll back, use 0005
+or reverse with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch6"`,
+compare the three original files and rebuild Library_sw.

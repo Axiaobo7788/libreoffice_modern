@@ -1,0 +1,22 @@
+--- a/sw/source/core/inc/UndoManager.hxx
++++ b/sw/source/core/inc/UndoManager.hxx
+@@ -98,0 +99 @@
++    SwUndo* GetTypingGroupCandidate();
+--- a/sw/source/core/undo/docundo.cxx
++++ b/sw/source/core/undo/docundo.cxx
+@@ -248,0 +249,10 @@
++SwUndo* UndoManager::GetTypingGroupCandidate()
++{
++    // Extending the marked action would let Redo report the saved state
++    // with text that has never been written to the owned file.
++    if (comphelper::LibreOfficeKit::isActive() && m_UndoSaveMark != MARK_INVALID
++        && !IsInListAction() && HasTopUndoActionMark(m_UndoSaveMark))
++        return nullptr;
++    return GetLastUndo();
++}
++
+--- a/sw/source/core/doc/DocumentContentOperationsManager.cxx
++++ b/sw/source/core/doc/DocumentContentOperationsManager.cxx
+@@ -2953 +2953 @@
+-            SwUndo *const pLastUndo = m_rDoc.GetUndoManager().GetLastUndo();
++            SwUndo *const pLastUndo = m_rDoc.GetUndoManager().GetTypingGroupCandidate();

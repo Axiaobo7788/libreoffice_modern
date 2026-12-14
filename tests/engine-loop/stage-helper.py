@@ -25,8 +25,8 @@ def extract(dst, commit, *paths):
         archive.extractall(dst, filter='data')
 
 
-def model_layer(args, meta, counts, history, selected_tab):
-    pristine, build, digest = args
+def model_layer(args, meta):
+    pristine, build, digest = args.model_build
     build = Path(build).resolve(strict=True)
     sha = PAIR['sha']
     library = build / 'instdir' / OFFICE
@@ -34,7 +34,8 @@ def model_layer(args, meta, counts, history, selected_tab):
     assert library.resolve(strict=True).is_relative_to(build)
     assert sha(library) == digest != meta['candidate'][OFFICE]
     STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True,
-                            counts=counts, history=history, selected_tab=selected_tab)
+                            counts=bool(args.count_library), history=args.history_result,
+                            selected_tab=args.selected_tab, savepoint=args.typing_savepoint)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -56,6 +57,8 @@ def main():
                         help='Verify that the same Writer library includes the single-step result')
     parser.add_argument('--selected-tab', action='store_true',
                         help='Verify the single text selection keyboard navigation patch')
+    parser.add_argument('--typing-savepoint', action='store_true',
+                        help='Verify the bounded Writer typing group change')
     args = parser.parse_args()
     if args.restart_profile and not args.model_build:
         parser.error('Restart differential requires the model veto')
@@ -65,6 +68,8 @@ def main():
         parser.error('History differential requires the Writer count stage')
     if args.selected_tab and not args.history_result:
         parser.error('Selected Tab differential requires the history stage')
+    if args.typing_savepoint and not args.selected_tab:
+        parser.error('Typing differential requires the selected Tab stage')
     out = args.out.resolve()
     local = ROOT / '.local'
     if (not __debug__ or local.is_symlink() or not out.is_relative_to(local)
@@ -75,8 +80,7 @@ def main():
     PAIR['require_writer'](pair / 'candidate', docx=True)
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
     if args.model_build:
-        library, layer = model_layer(args.model_build, meta, bool(args.count_library),
-                                     args.history_result, args.selected_tab)
+        library, layer = model_layer(args, meta)
     if args.count_library:
         build = Path(args.model_build[1]).resolve(strict=True)
         writer = build / 'instdir' / WRITER
@@ -95,6 +99,11 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0005-writer-selected-tab.patch'
         assert PAIR['sha'](patch) == '7703eeb3af6f6d69bad0bb803a2c26d9c2f75fc2c8a984e94f8307f20e25e958'
         selection = dict(patch=PAIR['sha'](patch), source=STAGE['SELECTED_TAB'][2])
+    if args.typing_savepoint:
+        patch = ROOT / 'engine/patches/26.8.3.1/0006-writer-typing-savepoint.patch'
+        assert PAIR['sha'](patch) == '69cce32a7d6091b302600d605b6f89f8a4b7ab1c100c71782c774bc4b77a8691'
+        typing = dict(patch=PAIR['sha'](patch),
+                      sources={str(f): digest for f, _, digest in STAGE['SAVEPOINT']})
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -143,6 +152,8 @@ def main():
         manifest['counts'] = counts
     if args.selected_tab:
         manifest['selection'] = selection
+    if args.typing_savepoint:
+        manifest['typing'] = typing
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -159,6 +170,8 @@ def main():
         identity['counts'] = counts
     if args.selected_tab:
         identity['selection'] = selection
+    if args.typing_savepoint:
+        identity['typing'] = typing
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

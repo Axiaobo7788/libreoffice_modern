@@ -15,17 +15,24 @@ WRITER = PAIR['WRITER']
 sha = PAIR['sha']
 
 
-def check_trace(log, edit, *, history=False):
+def check_trace(log, edit, *, history=False, typing=False):
     events = [json.loads(line) for line in log.read_text().splitlines() if line.startswith('{')]
     steps = ['opened'] + (['before Tab'] if edit else [])
-    if history:
+    if history or typing:
         steps = ['opened', 'undo', 'redo', 'before Tab']
         replies = [json.loads(line.removeprefix('receipt ')) for line in log.read_text().splitlines()
                    if line.startswith('receipt ')]
         assert [r['commandName'] for r in replies] == ['.uno:Undo', '.uno:Redo']
         assert all(r['success'] is True for r in replies)
-        assert not events[1]['dirty'] and events[2]['dirty']
-        assert all(e['epoch'] == events[0]['epoch'] for e in events[1:4])
+        if typing:
+            steps = ['opened', 'owned', 'continued', 'undo', 'redo', 'close guarded']
+            assert [e['text'] for e in events[1:6]] == ['b', 'bc', 'b', 'bc', 'bc']
+            assert not events[1]['dirty'] and events[2]['dirty']
+            assert events[4]['dirty'] and events[5]['dirty']
+            assert replies[0]['wasModified'] is True and replies[1]['wasModified'] is False
+        else:
+            assert not events[1]['dirty'] and events[2]['dirty']
+        assert all(e['epoch'] == events[0]['epoch'] for e in events[1:len(steps)])
     assert [e['stage'] for e in events] == steps + ['save requested', 'save replied', 'closed', 'stopped']
     assert all(a['ns'] <= b['ns'] for a, b in zip(events, events[1:]))
     assert not any(e['error'] for e in events)
@@ -45,8 +52,11 @@ def private_session(description, name, *, restart_control=False, history_control
     parser.add_argument('stage', type=Path)
     parser.add_argument('sha256', help='Expected manifest digest compiled into helper')
     if history_control:
-        parser.add_argument('--history', action='store_true',
-                            help='Separate single-step history and immediate Tab/save differential')
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument('--history', action='store_true',
+                           help='Separate single-step history and immediate Tab/save differential')
+        group.add_argument('--typing', action='store_true',
+                           help='Check the saved version, continued typing, history and close guard')
     if restart_control:
         parser.add_argument('--restart', action='store_true',
                             help='Run the separate crash and lock ownership control')
@@ -55,6 +65,8 @@ def private_session(description, name, *, restart_control=False, history_control
         name = 'model-restart'
     if history_control and args.history:
         name = 'session-history'
+    if history_control and args.typing:
+        name = 'session-typing'
     smoke = runpy.run_path(str(ROOT / 'scripts/agent/run-core-smoke.py'))
     receipt = smoke['require_owned_gui_isolation'](parser)
     stage = args.stage.resolve(strict=True)
@@ -88,11 +100,13 @@ def main():
     cases = {'plain': plain, 'list': [('B1 valueSeed', 2), empty]}
     if out.name == 'session-history':
         cases = {'history': plain}
+    elif out.name == 'session-typing':
+        cases = {'typing': [('bc', 0), empty]}
     else:
         WRITER['fixture'](seed, out / 'list.odt')
     report = {}
     for kind in cases:
-        sample = seed if kind == 'history' else out / (kind + '.odt')
+        sample = out / 'list.odt' if kind == 'list' else seed
         for mode in (kind, 'reopen'):
             dest = out / (kind + '-' + mode)
             dest.mkdir()
@@ -108,8 +122,14 @@ def main():
                 assert sha(src) == sha(sample) == original
                 if (Path(tmp) / 'result.odt').is_file():
                     shutil.copyfile(Path(tmp) / 'result.odt', target)
+                if mode == 'typing' and (Path(tmp) / 'owned.odt').is_file():
+                    shutil.copyfile(Path(tmp) / 'owned.odt', dest / 'owned.odt')
             item = dict(exit=rc, input=original, trace=sha(dest / 'log'))
             report[dest.name] = item
+            if (dest / 'owned.odt').exists():
+                owned = dest / 'owned.odt'
+                item.update(owned=WRITER['cells'](owned), ownedFile=sha(owned),
+                            ownedXml=sha(owned.with_suffix('.xml')))
             if target.is_file():
                 item.update(cells=WRITER['cells'](target), odt=sha(target), xml=sha(target.with_suffix('.xml')))
             print(dest.name, rc, item.get('cells'), flush=True)
@@ -124,7 +144,10 @@ def main():
         for suffix in (kind, 'reopen'):
             key = kind + '-' + suffix
             assert report[key]['exit'] == 0 and report[key]['cells'] == first + [empty, empty], key
-            check_trace(out / key / 'log', suffix != 'reopen', history=suffix == 'history')
+            if suffix == 'typing':
+                assert report[key]['owned'] == [('b', 0)] + [empty] * 3
+            check_trace(out / key / 'log', suffix != 'reopen', history=suffix == 'history',
+                        typing=suffix == 'typing')
 
 
 if __name__ == '__main__':

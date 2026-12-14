@@ -49,7 +49,21 @@ SELECTED_TAB = (Path('sw/source/uibase/docvw/edtwin.cxx'),
                 'bae5bb97bdd5b5b440b74d0724382a96eebb7810353487f09ce5ea0051111411')
 
 
-def verify_sources(base, source, *, model=False, counts=False, history=False, selected_tab=False):
+SAVEPOINT = (
+    (Path('sw/source/core/inc/UndoManager.hxx'),
+     '4c929898f8ae0d33fe9ece5ea0f9d983d0ac2c4170929632af80aa78763deecb',
+     '1b5a11f04e4c0f67fc4471afe811f20eafb8e70b69b8d4052dd05d09a72f2e91'),
+    (Path('sw/source/core/undo/docundo.cxx'),
+     '25317403b9e01736eef297c38a376c494190f86d8631c4bfaefb576d87e7967d',
+     '293e91e93f3af384e113ccd1018efec91fcddec4de595fbc809b6821dfc4ddb5'),
+    (Path('sw/source/core/doc/DocumentContentOperationsManager.cxx'),
+     'cfbc09c7a7413e29dc3320c46eac6b4c706e9f805f0b90436ec636f9bc2bdb08',
+     'ad9481f0e6cc786b44eeb0750eb0518b6bcb4128ebe77402b54b00f0fc430d70'),
+)
+
+
+def verify_sources(base, source, *, model=False, counts=False, history=False,
+                   selected_tab=False, savepoint=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -80,6 +94,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False, se
     if selected_tab:
         assert history
         expected.append(SELECTED_TAB)
+    if savepoint:
+        assert selected_tab
+        expected.extend(SAVEPOINT)
     assert changed == sorted(expected), 'Unexpected Core source delta'
 
 
