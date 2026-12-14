@@ -262,3 +262,27 @@ ticket and a nested cursor move. It verifies native event order and both
 exports. Cancellation and expiry apply to the write. They do not undo a
 posted key. These controls establish neither physical key attribution nor a
 general editor policy for concurrent operations.
+
+## Save immediately after the pair
+
+The disposable [PairSave](spike/PairSave.hxx) control only decides whether
+one Save may be sent. Its owner registers the two actual paste intents in
+one epoch, consumes final receipts from the ordered helper channel and calls
+`take` on reservation, receipt or deadline. An expired, missing or replayed
+receipt never grants permission. The deadline can only refuse a write.
+The helper must have checked the actual change in each expected cell.
+A positive Kit return alone cannot supply this evidence.
+
+Run the decision tests without Qt or LibreOffice from the repository root.
+
+```sh
+work=$(mktemp -d)
+g++ -std=c++17 -Wall -Wextra -Werror -DNDEBUG tests/stock-lok/spike/pair-save-test.cpp -o "$work/pair-save-test"
+"$work/pair-save-test"
+```
+
+The separate [session experiment](../../docs/runtime-contract.md#m1-stock-differential)
+checks the actual file, reopening and protection during the failure signal
+itself. A successful write to the first cell must remain protected even
+before Writer reports the document modified. This experiment permits no
+third edit, second save or generalization to unrelated paste results.

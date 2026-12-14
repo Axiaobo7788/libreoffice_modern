@@ -18,3 +18,5 @@ g++ "${common[@]}" "${uno[@]}" "$src/spike/receipt-test.cpp" "${libs[@]}" -o "$o
 env -i LD_LIBRARY_PATH="$program" "$out/receipt-test"
 g++ -std=c++17 -Wall -Wextra -Werror -pthread -DNDEBUG "$src/spike/permit-test.cpp" -o "$out/permit-test"
 "$out/permit-test"
+g++ -std=c++17 -Wall -Wextra -Werror -DNDEBUG "$src/spike/pair-save-test.cpp" -o "$out/pair-save-test"
+"$out/pair-save-test"
