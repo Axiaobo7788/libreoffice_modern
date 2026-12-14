@@ -55,7 +55,11 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `2f1ed4e4c7e4f7e3213328f09e05b96eba0d71cf272fb07f35a9b9bbea9389bb`.
+`differential-index.json` has SHA-256 `a2a2f6a0c7a7adf8913213b771d9e4b3817c5b2b7d975f7b1c9b3f6f047940c3`.
+The previous `differential-index.before-modify-storage.json` has SHA-256 `adb233e6dbf7d3460c57c443687295ff4d3700adedf85e3f23dc62895b5500e3`.
+The previous `differential-index.before-storage-refusal.json` has SHA-256 `38dc3abff3c739c36562b6a8938518f400ed837b2c3457736a0a346abb1f6a39`.
+The previous `differential-index.before-save-revocation.json` has SHA-256 `2e522efcf385f9a34c99eeb56dc88d3f53784cc2c689e73c22fbc0adbdbcdb50`.
+The previous `differential-index.before-copy-admission.json` has SHA-256 `2f1ed4e4c7e4f7e3213328f09e05b96eba0d71cf272fb07f35a9b9bbea9389bb`.
 The previous `differential-index.before-save-first.json` has SHA-256 `b7d21d72757771b0f675f43e019151c1bb14432a56a216f155b9b1bac9fe75b3`.
 The previous `differential-index.before-same-file.json` has SHA-256 `bc8af4de428f603606577eec653e755100b13910422b0b79d69f26485595ad9e`.
 The previous `differential-index.before-storage-window.json` has SHA-256 `714f56458ecd0ca09648085f914d14bec5ac877fdf9b19c5954d18164070d614`.
@@ -938,6 +942,17 @@ guarantee follows.
 **Save before input, groups 98–99** at `c39971e`. Start Tab then immediately request same-URL Save and submit a paste or a printable key, with no event-loop turn between calls. Both original helpers and the 26 guarded variant wrote A1 alone in the first file. All six sessions retained the later B1 edit, dirty flag and close protection. All later copies and twelve independent reopens matched. This does not repair the opposite order in group 96.
 
 The additional 25 copy-first arm stopped at probe exit 3 (launcher 1) while waiting for a second undo action. One copy, one action and blank B1 were observed. Only the first ODT was available. Later copy, reopen and the two 26 copy-first arms were NOT RUN. The [exclusive operation guard](../document/DocumentSession.h#L1337-L1369) includes a pending copy and [paste](../document/DocumentSession.cpp#L9396-L9408) can return before marking an edit. Preserve the failed attempt separately from the six same-URL cases. No UI claim.
+
+**Separate edit and save outcomes (dependency pull-forward).** Groups 100–104 used only generated tables. `copyAdmission` at `896b2c4` measured both original sessions. An attempted paste or printable key during a pending copy left the request, edit generation and one-action history unchanged. A different input after the addressed copy acknowledgement advanced the edit generation once. Four later copies contained B1, all four sessions protected close and eight reopens agreed. Preserve the earlier incomplete group 98. The sandboxed private bus startup failed before the child ran (125), retained under `infra`. Both QBitArray compiler warnings remain.
+
+The [standalone controls](../tests/stock-lok/README.md#can-a-guarded-kit-paste-enter-during-a-notifying-save) at `2983dda` use a one-shot cancellation claim for the queued edit. In `saveRevocation`, ticket 1 was queued at 14, OnSave arrived at 16, cancellation won at 17 and the job rejected before target access at 18. Native Save still succeeded with only A1. In the late control B1 was verified at 17 and drained at 23 before OnSave at 26. Cancellation lost at 27. The original nested-early remained a failure (11, aggregate 1). Seven schedules, 24 adjacent controls and 38 fresh reopens were inspected. Fifteen altered traces were rejected.
+
+| Disposable 26 SDK comparison | Observed boundary |
+| --- | --- |
+| `storageRefusal`, 8 arms, 16 reopens | OnSaveAs and OnCopyTo each preceded their Done or Failed event. The four early cancellations prevented paste, including when storage failed. A regular file used as the destination parent forced four failures. The original bytes and URL stayed unchanged and the model remained dirty. Two ordered writes still had B1 in a separate forensic copy. The reloaded original in these arms is no evidence of a successful save. Preserve aggregate exit 1 and unused-variable warning. |
+| `modifyStorage / modifyLines`, 4 arms, 8 reopens | A one-shot model modify listener requested Save inside paste or deferred it until after verified drain. Both one- and two-paragraph cases retained every B1 paragraph. Save inside the two-paragraph paste ended at event 27 before Kit returned at 30. The opposite nesting still loses the paste in nested-early. |
+
+A won cancellation does not stop storage. A lost cancellation alone proves neither dispatch success nor absence of an edit. The modify listener is injected, with no claim of a production UI gesture. These controls cannot attribute a physical key or authorize replay.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
