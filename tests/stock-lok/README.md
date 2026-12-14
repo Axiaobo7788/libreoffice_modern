@@ -501,6 +501,23 @@ retain dirty, and an explicit Save must permit clean close. Each snapshot
 and its fresh re-export must preserve A1. B1 must be empty on rejection.
 This control does not prove Undo-to-clean or general physical Tab completion.
 
+### Does a measured change survive the trip back to the session?
+
+Use [cell-receipt.diff](spike/cell-receipt.diff) in a separate disposable
+directory. Start with flat copies of `engine/{LibreOfficeWorker.h,LibreOfficeEngine.h,worker_main.cpp,LibreOfficeEngine.cpp}`
+from `3faa1a8`, the two-step worker above and `late.cpp` as `DocumentSession.cpp`.
+Do not apply `rapid-paste.diff`. Apply with `patch -d "$dir" -p1 --batch -F0`,
+regenerate both Qt meta-objects and recompile the affected objects, helper
+and probe against those headers. Repeat both rapid cases and the two-paste
+Undo/Redo control with fresh profiles. This version has no storage interceptor.
+
+Only the controlled empty-to-exact table edits may produce a positive
+`readbackIntent`. A plain accepted reply, an ID from the other edit or a
+stringified number must leave the edit unresolved. Check ordinary close
+inside the second reply, Undo back to clean and the independently reopened
+copies. This experiment covers positive evidence in this specific fixture.
+It does not establish physical Tab completion or validate arbitrary rejections.
+
 ### Does the Undo list describe the edit?
 
 Use the session driver above with `history-key-menu`, `history-text-menu`
