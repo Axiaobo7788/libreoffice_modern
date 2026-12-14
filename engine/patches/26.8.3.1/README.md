@@ -129,3 +129,60 @@ re-export of each file. Only the plain case may write B1. The list case
 must retain text in A1 and increase its list depth. A callback on its own
 cannot satisfy these checks. The reference binary identity check must stay
 intact when testing a separately attested experimental build.
+
+## Self-built public Kit pair
+
+The headless comparison uses separate, test-owned Linux builds. Start with
+the exact extracted core archive as `upstream` and its disposable copy as
+`candidate`. Use space-free build paths. Complete the VCL pair above with
+the same toolchain and settings as the Kit build, retaining the original
+library as `original_vcl`. Include database connectivity, even for Writer.
+Keep the signed TDF runtime and its checks separate.
+
+The following gbuild targets cover the entry control. The Writer targets
+add the document leg. These are components of a test assembly, not an
+installer. Avoid concurrent builds in the same directory.
+
+```bash
+set -eu
+s="$candidate"
+g=(make -C "$s" -f Makefile.gbuild -j3)
+"${g[@]}" Library_sofficeapp Package_instsetoo_native_setup \
+  Package_instsetoo_native_setup_ure UnoApi_udkapi UnoApi_offapi Rdb_ure/services \
+  Library_gcc3_uno Library_configmgr Package_postprocess_registry Library_fwk \
+  Library_i18npool Library_localedata_en Library_ucb1 Library_ucpfile1 \
+  Library_ucppkg1 Library_package2 Library_xstor Library_uui Library_unoxml \
+  Library_filterconfig Library_storagefd Library_embobj Package_extras_cfgusr \
+  Package_extras_autotextuser Package_extras_gallmytheme Library_deployment \
+  Library_log Library_ucpexpand1 Library_ucpext Library_ucptdoc1
+# Omit only for the separate --entry-only control.
+"${g[@]}" Library_sw Library_swd Library_swui Library_i18nsearch
+d=$(mktemp -d "$PWD/.local/kit-pair.XXXXXXXX")
+python3 -B tests/engine-loop/stage-kit-pair.py "$upstream" "$s" "$original_vcl" "$d/pair"
+cc=(g++ -std=c++17 -pthread -O1 -Wall -Wextra -Werror -I"$s/include")
+"${cc[@]}" tests/stock-lok/unipoll.cpp -ldl -o "$d/poll"
+"${cc[@]}" tests/engine-loop/threaded.cxx -ldl -o "$d/threaded"
+"${cc[@]}" tests/engine-loop/kit-writer.cxx -ldl -o "$d/writer"
+```
+
+Review the printed pair digest and local `pair.json` against the build
+receipts before setting `pin`. Staging verifies the archived source tree
+and the exact delta to archive files. It cannot attest to the provenance
+of an arbitrary prebuilt library. Preserve the pre-patch build record.
+Only the VCL library may differ between staged trees. No build ID is
+injected when the source archive lacks Git metadata.
+
+```bash
+# Requires the same private offscreen authorization as the release control.
+python3 -B scripts/test/run-isolated-gui-tests.py --offscreen \
+  --human-authorized-active-host --owned-base "$d/runs" --timeout 330 \
+  --suite-name kit-pair -- /usr/bin/python3 -B \
+  "$PWD/tests/engine-loop/check-kit-pair.py" "$d/pair" "$pin" "$d"
+```
+
+For a bootstrap-only assembly append `--entry-only`. This checks threaded
+startup and destruction plus the first and last poll on two caller threads.
+A stock return without a poll is expected negative evidence, never a Kit
+success. If upstream fixes that path, review the patch for removal. The
+default also requires actual Writer content and fresh-process reopen.
+Keep these directories private and out of packages and published evidence.
