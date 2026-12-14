@@ -512,11 +512,28 @@ and probe against those headers. Repeat both rapid cases and the two-paste
 Undo/Redo control with fresh profiles. This version has no storage interceptor.
 
 Only the controlled empty-to-exact table edits may produce a positive
-`readbackIntent`. A plain accepted reply, an ID from the other edit or a
-stringified number must leave the edit unresolved. Check ordinary close
-inside the second reply, Undo back to clean and the independently reopened
-copies. This experiment covers positive evidence in this specific fixture.
-It does not establish physical Tab completion or validate arbitrary rejections.
+`readbackIntent`. A rejection before dispatch carries `refusedIntent`.
+An uncertain effect carries neither. The [decoder](spike/CellReceipt.hxx)
+requires exactly one matching proof and consistent typed fields. Never let a
+missing boolean convert a real write into a refusal. This protocol is specific
+to the two guarded calls. It does not establish physical Tab completion.
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -fPIC tests/stock-lok/spike/cell-receipt-test.cpp \
+    $(pkg-config --cflags --libs Qt6Core) -o "$work/cell-receipt-test"
+"$work/cell-receipt-test"
+```
+
+For fault controls, alter only the first outgoing packet **after** readback.
+Keep its ID and proof. In separate runs remove `accepted`, or set it false
+and attach the rejection error. In the observation probe require an unknown
+first result with the original intent still pending. Try ordinary close
+inside the second reply even if the first result was malformed. With B1
+rejected, the epoch must stay unchanged and a copy must retain A1. With
+B1 applied, a dependent store reserved before either reply must still be
+refused by PairSave. Inspect the unchanged original and separate diagnostic
+copy after reopening. Keep the unmodified rapid and history probes as
+controls, including Undo to clean. Never inject into the normal helper.
 
 ### Does the Undo list describe the edit?
 

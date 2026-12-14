@@ -4,7 +4,7 @@
    void editUnchanged(quint64 epoch, quint64 intent, QString reason);
    void pasteResult(quint64 epoch, quint64 intent, bool accepted,
 -                   QString error, bool unconfirmed);
-+                   QString error, bool unconfirmed, quint64 readbackIntent = 0);
++                   QString error, bool unconfirmed, quint64 effectIntent = 0);
    void imageInsertionRejected(quint64 epoch, QString reason);
    void documentInsertionResult(quint64 epoch, quint64 intent,
 --- a/LibreOfficeEngine.h
@@ -13,68 +13,70 @@
    void editUnchanged(quint64 epoch, quint64 intent, QString reason);
    void pasteResult(quint64 epoch, quint64 intent, bool accepted,
 -                   QString error, bool unconfirmed);
-+                   QString error, bool unconfirmed, quint64 readbackIntent = 0);
++                   QString error, bool unconfirmed, quint64 effectIntent = 0);
    void imageInsertionRejected(quint64 epoch, QString reason);
    void documentInsertionResult(quint64 epoch, quint64 intent,
 --- a/worker_main.cpp
 +++ b/worker_main.cpp
-@@ -108,8 +108,10 @@
+@@ -108,8 +108,11 @@
          worker, &lm::LibreOfficeWorker::pasteResult, &app,
          [&](quint64 e, quint64 intent, bool accepted, const QString &error,
 -            bool unconfirmed) {
 -          send(lm::Message::PasteResult, e,
 -               {{"intent", QVariant::fromValue(intent)}, {"accepted", accepted},
 -                {"error", error}, {"unconfirmed", unconfirmed}});
-+            bool unconfirmed, quint64 readbackIntent) {
++            bool unconfirmed, quint64 effectIntent) {
 +          QVariantMap payload{{"intent", QVariant::fromValue(intent)}, {"accepted", accepted},
 +                              {"error", error}, {"unconfirmed", unconfirmed}};
-+          if (readbackIntent)
-+            payload.insert("readbackIntent", QVariant::fromValue(readbackIntent));
++          if (effectIntent)
++            payload.insert(accepted ? "readbackIntent" : "refusedIntent",
++                           QVariant::fromValue(effectIntent));
 +          send(lm::Message::PasteResult, e, payload);
          });
      QObject::connect(worker, &lm::LibreOfficeWorker::initialized, &app,
 --- a/LibreOfficeEngine.cpp
 +++ b/LibreOfficeEngine.cpp
-@@ -2545,9 +2545,19 @@
+@@ -1,3 +1,4 @@
+ #include "LibreOfficeEngine.h"
++#include "tests/stock-lok/spike/CellReceipt.hxx"
+ #include "writer/SaveCopyFormat.h"
+ #include "writer/formatting/TableLayoutCellContext.h"
+@@ -2545,9 +2546,13 @@
                          p.value("cut").toBool(), p.value("unconfirmed").toBool());
      break;
 -  case Message::PasteResult:
-+  case Message::PasteResult: {
-+    const auto id=p.value("intent").toULongLong();
-+    const auto proof=p.value("readbackIntent");
-+    const bool known=epoch==m_epoch && id && proof.metaType()==QMetaType::fromType<quint64>() &&
-+        proof.toULongLong()==id && p.value("error").metaType()==QMetaType::fromType<QString>()
-+        && p.value("error").toString().isEmpty() && p.value("intent").metaType()==QMetaType::fromType<quint64>()
-+        && p.value("accepted").metaType()==QMetaType::fromType<bool>()
-+        && p.value("accepted").toBool()
-+        && p.value("unconfirmed").metaType()==QMetaType::fromType<bool>()
-+        && !p.value("unconfirmed").toBool();
-     emit pasteResult(epoch, p.value("intent").toULongLong(),
-                      p.value("accepted").toBool(), p.value("error").toString(),
+-    emit pasteResult(epoch, p.value("intent").toULongLong(),
+-                     p.value("accepted").toBool(), p.value("error").toString(),
 -                     p.value("unconfirmed").toBool());
 -    break;
-+                     p.value("unconfirmed").toBool(),known ? id : 0);
++  case Message::PasteResult: {
++    using Receipt = stock_probe::CellReceipt;
++    const auto receipt = Receipt::read(m_epoch, epoch, p);
++    const bool applied = receipt.effect == Receipt::Effect::Applied;
++    const bool unknown = receipt.effect == Receipt::Effect::Unknown;
++    emit pasteResult(epoch, receipt.intent, applied, p.value("error").toString(),
++                     unknown, unknown ? 0 : receipt.intent);
 +    break;
 +  }
    case Message::Saved:
      emit saved(epoch, p.value("request").toULongLong(), p.value("ok").toBool());
 --- a/DocumentSession.cpp
 +++ b/DocumentSession.cpp
-@@ -6657,5 +6657,5 @@
+@@ -6657,10 +6657,10 @@
    connect(m_engine, &LibreOfficeEngine::pasteResult, this,
            [this](quint64 epoch, quint64 intent, bool accepted,
 -                 const QString &error, bool unconfirmed) {
-+                 const QString &error, bool unconfirmed, quint64 readbackIntent) {
++                 const QString &error, bool unconfirmed, quint64 effectIntent) {
              if (epoch != m_epoch || !intent ||
                  !m_unconfirmedEdits.contains(intent))
-@@ -6666,6 +6666,12 @@
                return;
-             }
-+            if (accepted && readbackIntent != intent) {
-+              // Accepted without its own observed change. Do not drop protection.
-+              emit changed();
-+              return;
-+            }
+-            if (unconfirmed) {
+-              m_error = tr("Writer could not confirm the image paste. Unsaved changes are still protected.");
++            if (unconfirmed || effectIntent != intent) {
++              m_error = tr("Writer could not verify the paste. Unsaved changes are still protected.");
+               emit changed();
+               return;
+@@ -6668,4 +6668,5 @@
              m_unconfirmedEdits.remove(intent);
              if (accepted) {
 +              m_dirty = m_confirmedDirty = true;
@@ -82,11 +84,18 @@
                // history let a following Undo trust native ModifiedStatus=false.
 --- a/LibreOfficeWorker.cpp
 +++ b/LibreOfficeWorker.cpp
+@@ -13926,5 +13926,5 @@
+     if (result == Job::Result::Rejected) {
+       transit.target = {}; // Do not reuse this receipt after a rejection.
+-      emit pasteResult(m_epoch, intent, false, "Experimental target unconfirmed", false);
++      emit pasteResult(m_epoch, intent, false, "Experimental target unconfirmed", false, intent);
+       return;
+     }
 @@ -13963,5 +13963,6 @@
    if (qEnvironmentVariableIntValue("LM_TRACE_CALLBACKS"))
      qInfo() << "LOK paste result" << accepted;
 -  emit pasteResult(m_epoch, intent, accepted, error, false);
-+  // Both text paths require a measured empty-to-exact change in this test.
-+  emit pasteResult(m_epoch, intent, accepted, error, false, accepted ? intent : 0);
++  // GuardedPaste rejects before dispatch. Uncertain effects never reach here.
++  emit pasteResult(m_epoch, intent, accepted, error, false, intent);
    if (accepted)
      scheduleUndoRedoHistoryRefresh();
