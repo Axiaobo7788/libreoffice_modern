@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MODERN = '8aea6811f74a9c3451a689ef7e6a87c20a5c1d46'
 KEYWORDS = '5e4dbc2337fb26ae24430c7546624830e0e1ecab'
+PARAGRAPH_TEST = '1d6668271dd9a330945f71ee659695bb3c13f2a4'
 ADAPTER = '3faa1a8c4057b8809344ec7639169b7936656d57'
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
@@ -70,7 +71,7 @@ def model_layer(args, meta):
                             counts=bool(args.count_library), history=args.history_result,
                             selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
                             annotation=bool(args.annotation_vcl), properties=args.properties,
-                            height=args.font_height)
+                            height=args.font_height, alignment=args.physical_alignment)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -132,7 +133,11 @@ def main():
                         help='Add the pinned PDF, EPUB and HTML dependencies and tested keyword editor')
     parser.add_argument('--font-height', action='store_true',
                         help='Recheck the current Writer font size on text context changes')
+    parser.add_argument('--physical-alignment', action='store_true',
+                        help='Report the displayed side for logical Writer alignment in Kit')
     args = parser.parse_args()
+    if args.physical_alignment and not args.font_height:
+        parser.error('Physical alignment requires the pinned Writer height stage')
     if args.font_height and not args.writer_exports:
         parser.error('Font height requires the pinned Writer export stage')
     if args.writer_exports is not None and (not args.properties or not args.writer_exports):
@@ -203,6 +208,11 @@ def main():
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
+    if args.physical_alignment:
+        patch = ROOT / 'engine/patches/26.8.3.1/0010-writer-kit-alignment.patch'
+        assert PAIR['sha'](patch) == '9b9490353a0a3db705f3c4e6c74b7898d603e3d2a1493789f6a9fddcdf2d2878'
+        alignment = dict(core=PAIR['sha'](patch), source=STAGE['ALIGNMENT'][2])
+        extract(src, PARAGRAPH_TEST, 'tests/ui/ClassicParagraphListsUiTests.cpp')
     if args.writer_exports:
         extract(src, KEYWORDS, 'qml/Main.qml', 'tests/ui/ClassicExportMetadataUiTests.cpp')
     # Reuse the quarantined ABI checks and unsupported-dialog refusals. Keep
@@ -317,6 +327,8 @@ def main():
         manifest['writerExports'] = exports
     if args.font_height:
         manifest['fontHeight'] = height
+    if args.physical_alignment:
+        manifest['physicalAlignment'] = alignment
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -347,6 +359,8 @@ def main():
         identity.update(writerExports=exports, editor=KEYWORDS)
     if args.font_height:
         identity['fontHeight'] = height
+    if args.physical_alignment:
+        identity.update(physicalAlignment=alignment, paragraphTest=PARAGRAPH_TEST)
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

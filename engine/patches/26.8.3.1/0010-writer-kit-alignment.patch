@@ -1,0 +1,36 @@
+--- a/sw/source/uibase/shells/txtattr.cxx
++++ b/sw/source/uibase/shells/txtattr.cxx
+@@ -21,0 +22 @@
++#include <comphelper/lok.hxx>
+@@ -542,0 +544,25 @@
++    // Kit clients with physical alignment controls need the displayed side
++    // even for logical paragraph styles. Leave the item, Start/End slots
++    // and command execution alone. Never resolve a mixed range by its caret.
++    auto isAligned = [&](SvxAdjust eSide) {
++        if ((eAdjust != SvxAdjust::ParaStart && eAdjust != SvxAdjust::ParaEnd)
++            || !comphelper::LibreOfficeKit::isActive())
++            return eAdjust == eSide;
++        if (aCoreSet.GetItemState(RES_FRAMEDIR, false) < SfxItemState::DEFAULT)
++            return false;
++        auto eDir = aCoreSet.Get(RES_FRAMEDIR).GetValue();
++        if (eDir == SvxFrameDirection::Environment)
++        {
++            if (!rSh.IsSelOnePara())
++                return false;
++            eDir = rSh.IsInRightToLeftText() ? SvxFrameDirection::Horizontal_RL_TB
++                                            : SvxFrameDirection::Horizontal_LR_TB;
++        }
++        if (eDir != SvxFrameDirection::Horizontal_LR_TB
++            && eDir != SvxFrameDirection::Horizontal_RL_TB)
++            return false;
++        const bool bLeft = (eAdjust == SvxAdjust::ParaStart)
++                           == (eDir == SvxFrameDirection::Horizontal_LR_TB);
++        return eSide == (bLeft ? SvxAdjust::Left : SvxAdjust::Right);
++    };
++
+@@ -591 +617 @@
+-                    bFlag = SvxAdjust::Left == eAdjust;
++                    bFlag = isAligned(SvxAdjust::Left);
+@@ -600 +626 @@
+-                    bFlag = SvxAdjust::Right == eAdjust;
++                    bFlag = isAligned(SvxAdjust::Right);

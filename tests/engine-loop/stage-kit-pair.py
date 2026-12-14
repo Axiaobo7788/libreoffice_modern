@@ -69,9 +69,14 @@ ANNOTATION = (Path('vcl/source/app/salvtables.cxx'),
               '6bb36b92505935f28296568f40237cffdcac33a9df42b73280e0189aa4c19c24')
 
 
+ALIGNMENT = (Path('sw/source/uibase/shells/txtattr.cxx'),
+             'ec8c17da7f11771edeef213a666c92fff5fcc0b4ff4ffc3a4e30f852bcbf2a3b',
+             'f745b224a134bd2bef5801a58a79785397976c561a06863d4ea0f7be9a3bc714')
+
+
 def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
-                   height=False):
+                   height=False, alignment=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -95,6 +100,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         expected.insert(0, (MODEL, MODEL_BASE, MODEL_PATCHED))
     if height:
         assert properties
+    if alignment:
+        assert height
+        expected.append(ALIGNMENT)
     if properties:
         assert annotation
     if counts:
