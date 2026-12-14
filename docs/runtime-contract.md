@@ -566,6 +566,58 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-9 History input boundary
+
+**SEALED only for the tested single-owner client at `e902909e4e1b3410435004814e91885b648c9f5f`.**
+The selected list carries an epoch and a delivery generation. Neither
+says which input the worker had processed. With K, paste a, capture
+the list, type or paste b, choose the previous entry without a client
+event-loop turn. Both requests were accepted, Undo removed b, and the
+saved and independently reloaded A1 was a. Retain both failing exits 36.
+
+[L and replay](../engine/patches/26.8.3.1/README.md#modern-input-boundary-for-history-lists)
+use the identical Kit files. In the pinned [single-owner dispatch](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1272-L1292)
+the worker records the last key or text-paste intent on return and sends
+it with each history snapshot. The session invalidates the old menu
+on input dispatch. Only a newer list for the same input and epoch can
+restore availability. The association neither clears dirty nor provides
+a general completion signal. Do not use it for threaded Kit, arbitrary
+commands, IME, overlapping views or a multi-action receipt.
+
+L refused both old selections. Fresh Undo returned a, Redo ab. Both
+ODTs and both reloads contained ab in A1 only. Synthetic out-of-order
+replies with identical labels could not re-enable an old menu. The
+private live Classic test used an injected paste, disabled the displayed
+entry, then used mouse Undo, keyboard Redo and verified accessible name
+and document focus. DPR 1 and 2 each passed with four PNGs. This is
+not black-box UX acceptance. The staged archive has no Git HEAD, so
+use the recorded identity, binary and overlay hashes for attribution.
+
+Local evidence in `engine-loop-01/menu-01/` (initial post-overlay pin
+failure preserved, staged checks now verify both steps) and
+`helper-01/helper-menu-{k2,l}/receipt`, `helper-menu-ui-l-{1,2}/receipt`.
+K and L also differ in the manifest pin. L refused K. Adjacent Qt
+results 53/53 including setup/cleanup, menu UI 3/3 per scale,
+three Shared Core Smoke groups, physical/list, typing and selected-cell
+roundtrips passed. Retain helper deadline/acknowledgement warnings on
+deliberate stop, crash and list fault paths. No main or release change.
+
+```text
+manifest L      738cff9b57ca84b78995479bb9279d051ad7ff4b0f758395b0188cb688cb1620
+worker L        676237daaaeae03a9b13c08746cc12559d8a637934a7ebbebaee9d4ee9ccbe93
+menu K          2a329b59919080e381de6cc4e6f119c96acf46bcf1298cf65e13242b29259bbf
+menu L          2f8b2b6e26612cead40b60f23db635374f0bfa7aa87d2184ff86304f81fe8b11
+UI identity     bc50a855ad3df1b2c92c3f586875715143233b3ac57dd4b67227b3ef021c4e92
+audit L         b22aef07115468e567fcc58ba167437ea5eec7e860c71c4944e982264a101726
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 47 experimental overlay only
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

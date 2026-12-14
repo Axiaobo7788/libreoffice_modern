@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `7b1d18b7dd7a4944e6031e31f5af3491312ab6ef`
-REMAINDER_AUDIT_SOURCE: `7b1d18b7dd7a4944e6031e31f5af3491312ab6ef`
+CURRENT_CHECKPOINT_SOURCE: `e902909e4e1b3410435004814e91885b648c9f5f`
+REMAINDER_AUDIT_SOURCE: `e902909e4e1b3410435004814e91885b648c9f5f`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-9 / ACTIVE — 历史列表必须指向用户实际选择的编辑版本`
-NEXT_READY: `READY — 在 K 单写者 helper 对照当前与过期的撤销菜单。先为选定历史项建立可验证的输入边界，拒绝已知过期的选择，保留普通 Undo 与新的有效请求。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-8 限定结论 SEALED。7b1d18b 实验包 K 的保存点对照、Modern 另存重开、49 项相邻 Qt 结果和 Shared Core Smoke 通过。崩溃与超时警告保留。完整应用门禁及实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-10 / ACTIVE — 用 Writer 原生统计恢复 Modern 字数统计入口`
+NEXT_READY: `READY — 验证 L 当前入口被拒绝的路径，用 0003 的视图快照连接既有统计窗口。核对官方字段与标签、历史不变、只读、实时选择和关闭重开。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-9 限定结论 SEALED。e902909 实验客户端 L 历史菜单两组 ODT、DPR 1/2、相邻 53 项 Qt 结果及 Shared Core Smoke 通过。保留故障测试警告。完整应用门禁及实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -43,22 +43,23 @@ CI_STATUS: `SUCCESS`
 - M1-6 的[单步回执与跨格失败](../runtime-contract.md#m1-6-writer-history-result)分开判定。H 的回复与实际 Undo、Redo 一致。两版 Kit 均把重做恢复的 A1 选区延长到 B1，一次粘贴写入两格并持久化。25.8 受控对照同样失败，未改动该基线。
 - M1-7 [单格选区](../runtime-contract.md#m1-7-selected-cell-travel)。保留 H 的正反向及多段双写、I 的多段双写和首个多段探针超时。J 仅在受控 Kit 路径修复，未更改 25.8 发布包。原生桌面、多重和保护选区未验收。
 - M1-8 [保存点](../runtime-contract.md#m1-8-writer-typing-savepoints)。J 的撤销清空 A1，重做错误报告 clean。K 的普通连续按键不再合并进已保存动作。保留首编译错误，Modern 撤销回磁盘版本仍可能要求确认。覆盖写、删除与多人场景 DEFERRED，出现相应工作流证据时恢复。
-- Remainder：用户展开的历史列表可能显示粘贴却撤销输入（historyArrival）。相同列表和递增接收代次均不能证明目标，单步成功也不证明用户选中的动作正确。优先阻止可证的过期操作，其次是未确认编辑的关闭保护及对话框可用性。保留原保护，不继续枚举相同顺序故障。
+- M1-9 [历史菜单](../runtime-contract.md#m1-9-history-input-boundary)。K 接受过期操作并丢弃刚输入的 b。L 仅验证单写者普通按键与文本粘贴边界，真实列表、迟到拒绝与文件结果一致。普通 Undo、多人、组合输入和任意异步命令没有获得新的完成语义。
+- Remainder：保存、选区换格与过期历史已有可回归的限定方案。优先恢复两个可见入口共用的字数统计，复用 M1-5。其他对话框与保存点外的未确认编辑保护仍是独立缺口。此时对旧路径反复计时或增加通用事务层收益较低。
 
-### Phase 2 Architecture Batch — M1-9 / Writer history selection
+### Phase 2 Architecture Batch — M1-10 / Writer count consumer
 
 ```text
-ROOT_CAUSE: A menu delivery generation identifies an observation, not the edits that preceded it. Selecting an old entry can undo newer text.
-HYPOTHESIS: In the single-owner candidate, tying a list to the edit boundary that produced it allows stale selections to be refused before mutation.
-CURRENT_WORKAROUNDS: History count queries, label comparisons and refresh on unrelated callbacks cannot establish the selected target.
-TARGET_PRIMITIVE: A per-document precondition for consuming a displayed history list, including superseded input.
-EXPECTED_USER_VALUE: Choosing Paste in a list cannot silently undo subsequent typing in the controlled workflow.
-EXPECTED_WORKAROUND_DELETION: Avoid label hashing, extra callback waits and frontend polling.
-NON_GOALS: No change to generic keyboard Undo, multi-view semantics, release or a general transaction framework.
-UPSTREAM_TOUCH_SURFACE: First isolate the ordering guarantee already present in K. No new Core change unless the owning executor cannot enforce it.
-EXPECTED_REBASE_RISK: Bounded to the selected-history path. Preserve wire compatibility and all existing epoch and readonly guards.
-SUCCESS_CRITERIA: Stale selection refused without mutation, current Undo and Redo accepted, independent saved/reopened XML agrees. Preserve the earlier failure.
-ROLLBACK_CONDITION: Reject an implementation that admits stale targets, strands a valid list, weakens close protection or changes ordinary Undo. Return to K.
+ROOT_CAUSE: The 26 adapter cannot supply the native JSDialog required by Tools and status-bar Word Count. A verified query has no client.
+HYPOTHESIS: A view-bound Writer snapshot and pinned official presentation metadata can serve the existing session without opening native windows.
+CURRENT_WORKAROUNDS: Extracting window labels, tracking a dialog lifetime and reassembling partial UI updates for read-only counts.
+TARGET_PRIMITIVE: Bounded Modern consumption of the 0003 snapshot with context, history and failure guards.
+EXPECTED_USER_VALUE: Open Word Count from the existing UI and distinguish document totals from the current selection.
+EXPECTED_WORKAROUND_DELETION: Avoid a second native dialog controller and duplicate counting in Qt.
+NON_GOALS: No new UI, polling, general dialog replacement, UI translation fork or production promotion.
+UPSTREAM_TOUCH_SURFACE: Start with the existing pinned Kit. Keep presentation in the product and counting in Writer.
+EXPECTED_REBASE_RISK: Localized to the experimental adapter and matching official resources.
+SUCCESS_CRITERIA: Actual session, native snapshot, selection, readonly and saved content agree. Count live updates and close separately.
+ROLLBACK_CONDITION: Reject stale views, invented metrics, history or dirty changes, or an orphan live subscription. Return to L.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
