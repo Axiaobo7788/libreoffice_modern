@@ -493,3 +493,27 @@ If a generated paragraph contains a simple text span, the plain-text check
 still fails. The driver preserves the failed inspection and SHA-256 values
 and obtains a separate reload export before reporting that failure.
 It never repeats the original edit.
+
+### Does Undo preserve the last saved version across grouped typing?
+
+This separate plain C API case stays in A1. It needs neither Tab nor an SDK.
+Use the probe built above and fresh output directories.
+
+```sh
+python3 -B reproduce.py "$program" "$work/probe" "$work/key-boundary" savepoint-key
+python3 -B reproduce.py "$program" "$work/probe" "$work/paste-boundary" savepoint-paste
+```
+
+Type b, wait for the observed text and modified notification, perform a
+TakeOwnership save, observe clean, then type c. The control pastes c instead.
+After each Undo and Redo result read the paragraph and action list. Only
+then export a copy. Reopen the saved file and the copy in separate processes.
+
+On 26.8.3.1 both saved files contained b and both copies contained bc,
+including after reopen (`matches`). Typing undid both characters together
+and Redo reported clean even though bc differed from the owned b
+(`savepointPreserved` false, exit 1). Pasting undid only c and Redo
+reported modified (exit 0). Both command results had success false in
+both runs despite actual changes. A clean notification alone cannot
+authorize discarding the document. This probe does not attempt a close
+through the application or establish loss of a user's file.

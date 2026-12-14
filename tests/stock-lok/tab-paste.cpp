@@ -89,6 +89,47 @@ std::string paragraph(LibreOfficeKitDocument *d) {
     record("paragraph", p);
     return p;
 }
+
+#ifndef M1_SDK_GUARD
+// A separate savepoint control in A1. No Tab, SDK, intermediate Copy or helper.
+void editAcrossSave(LibreOfficeKitDocument *d, const char *path, bool pasteLast) {
+    auto *api = d->pClass;
+    auto edit = [&](bool initial) {
+        const auto before = mark();
+        const char *text = initial ? "b" : "c";
+        record("edit.issue", text);
+        if (!initial && pasteLast) {
+            if (!api->paste(d, mime, text, 1)) finish(42);
+        } else {
+            const int code = initial ? 513 : 514;
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, text[0], code);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, text[0], code);
+        }
+        record("edit.return");
+        if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED, initial ? "\"b\"" : "\"bc\"")
+            || !observed(before, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=true"))
+            finish(43);
+        paragraph(d);
+    };
+    edit(true);
+    const auto before = mark();
+    record("save.issue");
+    if (!api->saveAs(d, path, "odt", "TakeOwnership")) finish(9);
+    record("save.return", "true");
+    if (!observed(before, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=false")) finish(44);
+    edit(false);
+    for (const char *id : {".uno:Undo", ".uno:Redo"}) {
+        const auto start = mark();
+        record("command.issue", id);
+        api->postUnoCommand(d, id, nullptr, true);
+        if (!observed(start, LOK_CALLBACK_UNO_COMMAND_RESULT, id)) finish(45);
+        paragraph(d);
+        char *raw = api->getCommandValues(d, ".uno:Undo");
+        record("undo.list", raw ? raw : "");
+        free(raw);
+    }
+}
+#endif
 }
 
 int main(int argc, char **argv) {
@@ -96,7 +137,8 @@ int main(int argc, char **argv) {
     if (argc != 6 || !getenv("TMPDIR") || !getenv("SAL_USE_VCLPLUGIN")
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
-    const bool saveInput = mode == "save-key" || mode == "save-text";
+    const bool savepoint = mode == "savepoint-key" || mode == "savepoint-paste";
+    const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint;
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
@@ -140,11 +182,13 @@ int main(int argc, char **argv) {
         if (!observed(beforeJump, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:JumpToNextTable")
             || !observed(beforeJump, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "rowCount"))
             finish(6);
-        auto beforeA = mark();
-        if (!api->paste(d, mime, first, strlen(first))) finish(7);
-        record("paste.A.return", "true");
-        if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
-            || paragraph(d).find(first) == std::string::npos) finish(8);
+        if (!savepoint) {
+            auto beforeA = mark();
+            if (!api->paste(d, mime, first, strlen(first))) finish(7);
+            record("paste.A.return", "true");
+            if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
+                || paragraph(d).find(first) == std::string::npos) finish(8);
+        }
     }
     if (keyControl) {
         // Independent observation test. No second paste and no SDK listeners.
@@ -215,6 +259,8 @@ int main(int argc, char **argv) {
                ? "A2" : "other");
         paragraph(d);
 #else
+    } else if (savepoint) {
+        editAcrossSave(d, argv[4], mode == "savepoint-paste");
     } else if (history) {
         const auto start = mark();
         auto key = [&](int ch, int code) {

@@ -20,7 +20,8 @@ PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "p
 SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
-SAVE_CASES = ("save-key", "save-text")
+SAVEPOINT_CASES = ("savepoint-key", "savepoint-paste")
+SAVE_CASES = ("save-key", "save-text", *SAVEPOINT_CASES)
 TAIL_CASES = ("tail-key", "tail-text")
 HISTORY_CASES = ("history-repeat", "history-control")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
@@ -123,6 +124,40 @@ def tail_observations(path, wanted):
                  and int(before["position"]) == 0)
     return dict(emptyB1Observed=confirmed, afterInput=after["content"],
                 caretMatches=after["content"] == wanted and int(after["position"]) == len(wanted))
+
+
+def savepoint_observations(path):
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    phases = ("edit.issue", "edit.return", "paragraph", "save.issue", "save.return",
+              "edit.issue", "edit.return", "paragraph", "command.issue", "callback.16", "paragraph", "undo.list",
+              "command.issue", "callback.16", "paragraph", "undo.list", "copy.issue", "copy.return", "closed")
+    first = next((i for i, r in enumerate(rows) if r[3] == "edit.issue"), len(rows))
+    if (tuple(r[3] for r in rows[first:] if r[3] in phases) != phases
+            or [r[4] for r in rows if r[3] == "edit.issue"] != ["b", "c"]
+            or [r[4] for r in rows if r[3] == "command.issue"] != [".uno:Undo", ".uno:Redo"]
+            or any(r[3] == "observation.deadline" for r in rows)):
+        raise ValueError("incomplete savepoint trace")
+    cell, = [json.loads(r[4]) for r in rows[:first] if r[3] == "callback.67"]
+    replies = [json.loads(r[4]) for r in rows if r[3] == "callback.16"]
+    if ((int(cell["row"]), int(cell["col"])) != (0, 0)
+            or any(r[3] == "callback.67" for r in rows[first:])
+            or [r["commandName"] for r in replies] != [".uno:JumpToNextTable", ".uno:Undo", ".uno:Redo"]
+            or replies[0]["success"] is not True):
+        raise ValueError("unconfirmed A1 or missing commands")
+    texts = [json.loads(r[4])["content"] for r in rows if r[3] == "paragraph"]
+    # Keep false command results. They do not say whether Writer changed the document.
+    state, changes = "initial", {}
+    for row in rows:
+        if row[3] in ("edit.issue", "save.issue", "command.issue", "copy.issue"):
+            state = row[4] or row[3]
+        if row[3] == "callback.8" and row[4].startswith(".uno:ModifiedStatus="):
+            changes.setdefault(state, []).append(row[4].split("=", 1)[1])
+    expected = {"b": ["true"], "save.issue": ["false"], "c": ["true"],
+                ".uno:Undo": ["false"], ".uno:Redo": ["true"]}
+    return dict(paragraphs=texts, modifiedNotifications=changes,
+                commandResults=[r["success"] for r in replies[1:]],
+                observationComplete=texts[:2] == ["b", "bc"] and texts[3] == "bc",
+                savepointPreserved=texts[2] == "b" and changes == expected)
 
 
 def history_observations(path, wanted):
@@ -257,7 +292,9 @@ def run(program, binary, output, mode="immediate"):
             raise UncertainEffect("uncertain effect, do not retry")
         raise UnexpectedMarkup("unexpected markup in plain text test, retained reload evidence")
     trace = output / (mode + ".tsv")
-    if keys:
+    if mode in SAVEPOINT_CASES:
+        report.update(savepoint_observations(trace))
+    elif keys:
         report.update(key_observations(trace, mode))
     else:
         report["observationComplete"] = check_trace(trace)
@@ -277,13 +314,18 @@ def run(program, binary, output, mode="immediate"):
     if mode in SAVE_CASES:
         snapshots.extend(["copy", "copy-reloaded"])
         report["changedAfterSave"] = report["filled"]["cells"] != report["copy"]["cells"]
-    report["matches"] = all(report[k]["cells"] == wanted for k in snapshots)
+    if mode in SAVEPOINT_CASES:
+        report["matches"] = all(report[k]["cells"] == ["bc" if k.startswith("copy") else "b", "", "", ""]
+                                for k in snapshots)
+    else:
+        report["matches"] = all(report[k]["cells"] == wanted for k in snapshots)
     with (output / "result.json").open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)
     if report[mode + "Exit"] == 11:
         raise UncertainEffect("uncertain effect, do not retry")
-    return (report["matches"] and report["observationComplete"] and report.get("historyDistinguishesEdit", True)
+    return (report["matches"] and report["observationComplete"] and report.get("savepointPreserved", True)
+            and report.get("historyDistinguishesEdit", True)
             and report[mode + "Exit"] == report["reloadExit"] == 0)
 
 
