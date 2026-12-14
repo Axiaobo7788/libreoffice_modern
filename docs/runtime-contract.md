@@ -100,6 +100,18 @@ and `second-audit.json` under `engine-loop-01`. Audit SHA-256
 `9faf9457ce0f94a149e276f4ff15718e8e5671c294b26456995a74f28525d5f1`.
 The same loader, language and deliberate helper shutdown diagnostics remain.
 
+**Matching text is insufficient (`c5baeaf`).** A second real failure at
+`bf12ef8` replaced the first letter of B when both documents shared
+the same paragraph and cursor. The worker's text comparison alone admitted
+the replacement. The session now checks the originating epoch during input
+reservation, returns false and reports exactly one rejection. All eight
+cross-document cases preserved B's complete text and clean state. On this
+source, 88 Qt Test entries across the related groups above and 12 synthetic
+input entries passed including setup and teardown. The three independent
+ODT checks and all Shared Core Smoke groups passed. Native IME was not run.
+Keep `replace-switch-01`, `replace-switch-02`, `smoke-03` and `third-audit.json`
+(SHA-256 `96526c3d1853888d8e4f3ff710f5fdf001061f9e92b581db505984e9123c4e76`).
+
 **Public Kit reference (`29ac037`).** The [isolated document control](../engine/patches/26.8.3.1/README.md#public-kit-document-control)
 checked TDF 25.8.3.2, BuildId `8ca8d55c161d602844f5428fa4b58097424e324e`.
 On the caller thread, one poll issued physical Tab, paste and immediate
@@ -117,6 +129,26 @@ Use a separate source and binary identity for 26.8.3.1. The SVP-only
 configuration without database connectivity linked VCL but failed at
 svxcore with unresolved dbtools and OSQLParser references. Keep that
 negative build. Restore upstream database connectivity for the Kit build.
+
+**Self-built Kit entry (`0e5d052`).** On the [isolated pair](../engine/patches/26.8.3.1/README.md#self-built-public-kit-pair),
+the 149,169 pinned source files and symlinks had only the declared entry
+patch. The headless assembly included 35 office components. Of 106 files
+per variant, only the VCL hashes above differed. Both reported
+LibreOfficeDev 26.8.3.1 with an empty BuildId (tarball, no Git metadata).
+Use the pinned archive and pair SHA-256
+`e4f49c1fe7b5d810b12e88191800cd34b0ecf3db6a14919037166c046fb972bf`.
+The shared libsofficeapp.so SHA-256 was
+`5892463b6e0fb313ca7305c21bc65fa0f6c8b6b344ad835bfa249c9f2089b7ac`.
+
+In six isolated processes, both ordinary threaded inits returned a Kit
+whose destruction completed. On both process-main and dedicated callers,
+stock runLoop returned with zero polls (negative control exit 1). The
+candidate called the owner once and returned on a negative poll. All six
+stderr logs were empty. Keep `pair-entry-01..03` for missing presets,
+ExtensionManager and SimpleTextFormatter respectively. Adding the upstream
+packages and services yielded `pair-entry-04` and the tracked
+`check-entry-04` comparison. Retain tarball Git and SQL parser diagnostics.
+This subset does not load Writer or test desktop startup.
 
 ## M1 stock differential
 
