@@ -25,7 +25,26 @@ COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
 COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
 
 
-def verify_sources(base, source, *, model=False, counts=False):
+HISTORY = (
+    (Path('sw/inc/editsh.hxx'),
+     'b928e3ad82ba7a7391afacbcc32ae3a44d3fbcd6039ec05d17b18eb075429f1f',
+     'c4f6a80e513eda9ac817b4835beaaab9ff3b0ca263c0a037d9cadf9b51773994'),
+    (Path('sw/source/core/edit/edundo.cxx'),
+     '6a23d0d8b65df1888d267e5afa6d896c71f4e24396c0f35ed714ee3614ab9b3b',
+     '99c5b7b4ed9f9399449de076adbb85819872729c31090ea284238a607b1ee188'),
+    (Path('sw/source/uibase/inc/wrtsh.hxx'),
+     'b4d95a93df5a07fe869e8768d5e130ac86fc0fb8aa98fe123d8d568d13e858e4',
+     '74f30184e85bf8c5c32582812331224c9897537283e0489615f502a18038d8f9'),
+    (Path('sw/source/uibase/shells/basesh.cxx'),
+     'cf1bf3c91c8c24231153dde4bedfa91750248043706b31b1b6d78d74066ebb1c',
+     '3bb15207be012b0548b128c3ca22813201294425d93d06dd1754cfca7785e2dd'),
+    (Path('sw/source/uibase/wrtsh/wrtundo.cxx'),
+     'd5193ada38ce2c98bfdb91f11ff6562d3a8ca8bd3d222e4ce5503a13d2b1be03',
+     '4a83da758b80b290ee5e296c23ffe4494e1e25847c5a404ee2f8dd4f36d71c56'),
+)
+
+
+def verify_sources(base, source, *, model=False, counts=False, history=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -50,6 +69,10 @@ def verify_sources(base, source, *, model=False, counts=False):
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE, COUNTS_PATCHED))
+    if history:
+        assert counts
+        expected.extend(HISTORY)
+        expected.sort()
     assert changed == expected, 'Unexpected Core source delta'
 
 

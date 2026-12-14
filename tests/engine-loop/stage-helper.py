@@ -25,7 +25,7 @@ def extract(dst, commit, *paths):
         archive.extractall(dst, filter='data')
 
 
-def model_layer(args, meta, counts):
+def model_layer(args, meta, counts, history):
     pristine, build, digest = args
     build = Path(build).resolve(strict=True)
     sha = PAIR['sha']
@@ -33,7 +33,8 @@ def model_layer(args, meta, counts):
     assert sha(build / 'config_host.mk') == meta['config']
     assert library.resolve(strict=True).is_relative_to(build)
     assert sha(library) == digest != meta['candidate'][OFFICE]
-    STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True, counts=counts)
+    STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True,
+                            counts=counts, history=history)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -51,11 +52,15 @@ def main():
                         help='Keep a session-owned installation URL across a confirmed helper crash')
     parser.add_argument('--count-library', metavar='LIBSW_SHA256',
                         help='Add the reviewed Writer count snapshot to the model build')
+    parser.add_argument('--history-result', action='store_true',
+                        help='Verify that the same Writer library includes the single-step result')
     args = parser.parse_args()
     if args.restart_profile and not args.model_build:
         parser.error('Restart differential requires the model veto')
     if args.count_library and not args.model_build:
         parser.error('Count differential requires the model build')
+    if args.history_result and not args.count_library:
+        parser.error('History differential requires the Writer count stage')
     out = args.out.resolve()
     local = ROOT / '.local'
     if (not __debug__ or local.is_symlink() or not out.is_relative_to(local)
@@ -66,7 +71,8 @@ def main():
     PAIR['require_writer'](pair / 'candidate', docx=True)
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
     if args.model_build:
-        library, layer = model_layer(args.model_build, meta, bool(args.count_library))
+        library, layer = model_layer(args.model_build, meta, bool(args.count_library),
+                                     args.history_result)
     if args.count_library:
         build = Path(args.model_build[1]).resolve(strict=True)
         writer = build / 'instdir' / WRITER
@@ -76,6 +82,11 @@ def main():
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
         counts = dict(source=STAGE['COUNTS_PATCHED'], library=args.count_library,
                       patch=PAIR['sha'](patch))
+        if args.history_result:
+            history = ROOT / 'engine/patches/26.8.3.1/0004-writer-history-result.patch'
+            assert PAIR['sha'](history) == '4b94cf47eadbb2279fc7ab5fdeff408950b482e966bb82d20218a005b44117b5'
+            counts['history'] = dict(patch=PAIR['sha'](history),
+                                     sources={str(f): digest for f, _, digest in STAGE['HISTORY']})
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)

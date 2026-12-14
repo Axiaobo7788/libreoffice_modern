@@ -15,9 +15,17 @@ WRITER = PAIR['WRITER']
 sha = PAIR['sha']
 
 
-def check_trace(log, edit):
+def check_trace(log, edit, *, history=False):
     events = [json.loads(line) for line in log.read_text().splitlines() if line.startswith('{')]
     steps = ['opened'] + (['before Tab'] if edit else [])
+    if history:
+        steps = ['opened', 'undo', 'redo', 'before Tab']
+        replies = [json.loads(line.removeprefix('receipt ')) for line in log.read_text().splitlines()
+                   if line.startswith('receipt ')]
+        assert [r['commandName'] for r in replies] == ['.uno:Undo', '.uno:Redo']
+        assert all(r['success'] is True for r in replies)
+        assert not events[1]['dirty'] and events[2]['dirty']
+        assert all(e['epoch'] == events[0]['epoch'] for e in events[1:4])
     assert [e['stage'] for e in events] == steps + ['save requested', 'save replied', 'closed', 'stopped']
     assert all(a['ns'] <= b['ns'] for a, b in zip(events, events[1:]))
     assert not any(e['error'] for e in events)
@@ -32,16 +40,21 @@ def check_trace(log, edit):
     assert not (replied['dirty'] or replied['pending'] or replied['unknown'])
 
 
-def private_session(description, name, *, restart_control=False):
+def private_session(description, name, *, restart_control=False, history_control=False):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('stage', type=Path)
     parser.add_argument('sha256', help='Expected manifest digest compiled into helper')
+    if history_control:
+        parser.add_argument('--history', action='store_true',
+                            help='Separate single-step history and immediate Tab/save differential')
     if restart_control:
         parser.add_argument('--restart', action='store_true',
                             help='Run the separate crash and lock ownership control')
     args = parser.parse_args()
     if restart_control and args.restart:
         name = 'model-restart'
+    if history_control and args.history:
+        name = 'session-history'
     smoke = runpy.run_path(str(ROOT / 'scripts/agent/run-core-smoke.py'))
     receipt = smoke['require_owned_gui_isolation'](parser)
     stage = args.stage.resolve(strict=True)
@@ -61,7 +74,7 @@ def private_session(description, name, *, restart_control=False):
 
 
 def main():
-    stage, identity, out, env, command = private_session(__doc__, 'session-writer')
+    stage, identity, out, env, command = private_session(__doc__, 'session-writer', history_control=True)
     binaries = [stage / 'build' / name for name in ('roundtrip', 'lm-lok-worker')]
     hashes = {f.name: sha(f) for f in binaries}
     inputs = dict(stage=identity, binaries=hashes, driver=sha(Path(__file__)),
@@ -70,10 +83,16 @@ def main():
         json.dump(inputs, f, indent=2)
     seed = out / 'plain.odt'
     runpy.run_path(str(HERE.parent / 'stock-lok/reproduce.py'))['generate'](seed)
-    WRITER['fixture'](seed, out / 'list.odt')
+    empty = ('', 0)
+    plain = [('A1 中文', 0), ('B1 value', 0)]
+    cases = {'plain': plain, 'list': [('B1 valueSeed', 2), empty]}
+    if out.name == 'session-history':
+        cases = {'history': plain}
+    else:
+        WRITER['fixture'](seed, out / 'list.odt')
     report = {}
-    for kind in ('plain', 'list'):
-        sample = out / (kind + '.odt')
+    for kind in cases:
+        sample = seed if kind == 'history' else out / (kind + '.odt')
         for mode in (kind, 'reopen'):
             dest = out / (kind + '-' + mode)
             dest.mkdir()
@@ -101,13 +120,11 @@ def main():
         json.dump(report, f, ensure_ascii=False, indent=2)
     assert hashes == {f.name: sha(f) for f in binaries}
     assert sha(stage / 'runtime/manifest.json') == identity['manifest']
-    empty = ('', 0)
-    for kind, first in [('plain', [('A1 中文', 0), ('B1 value', 0)]),
-                        ('list', [('B1 valueSeed', 2), empty])]:
+    for kind, first in cases.items():
         for suffix in (kind, 'reopen'):
             key = kind + '-' + suffix
             assert report[key]['exit'] == 0 and report[key]['cells'] == first + [empty, empty], key
-            check_trace(out / key / 'log', suffix != 'reopen')
+            check_trace(out / key / 'log', suffix != 'reopen', history=suffix == 'history')
 
 
 if __name__ == '__main__':

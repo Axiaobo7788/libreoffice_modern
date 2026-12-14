@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
         || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY"))
         return 2;
     const QByteArray mode(argv[1]);
-    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
+    if (mode != "plain" && mode != "list" && mode != "history" && mode != "reopen") return 2;
     QGuiApplication app(argc, argv);
     QElapsedTimer clock;
     clock.start();
@@ -25,6 +25,7 @@ int main(int argc, char **argv) {
     auto url = [](const char *name) { return QUrl::fromLocalFile(QDir::current().absoluteFilePath(name)); };
     if (QFile::exists("result.odt") || !QFile::exists("input.odt")) return 3;
     int replies = 0;
+    QList<QJsonObject> history;
     bool saved = false, jumped = false;
     lm::DocumentSession session(lm::RuntimeConfig::discover());
     QObject::connect(&session, &lm::DocumentSession::saved, &app, [&](bool success) {
@@ -35,6 +36,8 @@ int main(int argc, char **argv) {
         const auto o = QJsonDocument::fromJson(data).object();
         if (o["commandName"].toString() == ".uno:JumpToNextTable")
             jumped = o["success"].toBool();
+        if (o["commandName"] == QJsonValue(".uno:Undo") || o["commandName"] == QJsonValue(".uno:Redo"))
+            history.append(o);
     });
     auto state = [&](const char *stage) {
         QJsonObject event{{"stage", stage}, {"ns", clock.nsecsElapsed()},
@@ -60,11 +63,38 @@ int main(int argc, char **argv) {
         session.command(".uno:JumpToNextTable");
         if (!QTest::qWaitFor([&] { return jumped; }, 10000)) return 6;
         if (session.dirty()) return 7;
-        if (mode == "plain") {
+        if (mode == "plain" || mode == "history") {
             session.paste(QStringLiteral("A1 中文"));
             if (!QTest::qWaitFor([&] {
                     return session.surroundingText() == QStringLiteral("A1 中文");
                 }, 10000)) return 8;
+        }
+        // Exercise the actual one-step catalogue command (typed argument)
+        // separately from the no-argument Kit path. Never replay a failure.
+        if (mode == "history") {
+            auto matches = [&](bool edited) {
+                return session.undoRedoHistoryKnown() && session.documentEpoch() == epoch
+                    && session.undoHistory().size() == int(edited)
+                    && session.redoHistory().size() == int(!edited)
+                    && session.dirty() == edited
+                    && session.surroundingText() == (edited ? QStringLiteral("A1 中文") : QString());
+            };
+            if (!QTest::qWaitFor([&] { return matches(true); }, 10000)) return 13;
+            for (bool redo : {false, true}) {
+                auto generation = session.undoRedoHistoryGeneration();
+                if (!session.applyUndoRedoHistory(redo ? "edit.redo" : "edit.undo", 1, epoch, generation))
+                    return 14;
+                const bool reached = QTest::qWaitFor([&] {
+                    return history.size() > int(redo) && matches(redo)
+                        && session.undoRedoHistoryGeneration() > generation;
+                }, 10000);
+                state(redo ? "redo" : "undo");
+                if (history.size() != 1 + int(redo)) return 15;
+                const auto reply = history.last();
+                std::printf("receipt %s\n", QJsonDocument(reply).toJson(QJsonDocument::Compact).constData());
+                if (!reached || reply["commandName"] != QJsonValue(redo ? ".uno:Redo" : ".uno:Undo")
+                    || reply["success"] != QJsonValue(true)) return 16;
+            }
         }
         state("before Tab");
         session.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
@@ -92,5 +122,6 @@ int main(int argc, char **argv) {
         return 12;
     }
     state("stopped");
+    if (mode == "history" && history.size() != 2) return 17;
     return 0;
 }

@@ -1,0 +1,74 @@
+--- a/sw/inc/editsh.hxx
++++ b/sw/inc/editsh.hxx
+@@ -618,0 +619,2 @@
++    bool UndoWithResult(sal_uInt16 nCount, sal_uInt16 nOffset);
++    bool RedoWithResult(sal_uInt16 nCount);
+--- a/sw/source/core/edit/edundo.cxx
++++ b/sw/source/core/edit/edundo.cxx
+@@ -111,0 +112,6 @@
++    UndoWithResult(nCount, nOffset);
++}
++
++bool SwEditShell::UndoWithResult(sal_uInt16 const nCount, sal_uInt16 nOffset)
++{
++    bool bCompleted = nCount != 0;
+@@ -145 +151 @@
+-                GetDoc()->GetIDocumentUndoRedo().UndoWithOffset(nOffset);
++                bCompleted &= GetDoc()->GetIDocumentUndoRedo().UndoWithOffset(nOffset);
+@@ -147,0 +154 @@
++            bCompleted = false;
+@@ -163,0 +171 @@
++    return bCompleted;
+@@ -167,0 +176,6 @@
++    RedoWithResult(nCount);
++}
++
++bool SwEditShell::RedoWithResult(sal_uInt16 const nCount)
++{
++    bool bCompleted = nCount != 0;
+@@ -197 +211 @@
+-                GetDoc()->GetIDocumentUndoRedo().Redo();
++                bCompleted &= GetDoc()->GetIDocumentUndoRedo().Redo();
+@@ -199,0 +214 @@
++            bCompleted = false;
+@@ -212,0 +228 @@
++    return bCompleted;
+--- a/sw/source/uibase/inc/wrtsh.hxx
++++ b/sw/source/uibase/inc/wrtsh.hxx
+@@ -399,0 +400 @@
++    bool DoWithResult(DoType eDoType, sal_uInt16 nCnt, sal_uInt16 nOffset);
+--- a/sw/source/uibase/wrtsh/wrtundo.cxx
++++ b/sw/source/uibase/wrtsh/wrtundo.cxx
+@@ -34,0 +35,6 @@
++    DoWithResult(eDoType, nCnt, nOffset);
++}
++
++bool SwWrtShell::DoWithResult(DoType eDoType, sal_uInt16 nCnt, sal_uInt16 nOffset)
++{
++    bool bCompleted = false;
+@@ -45 +51 @@
+-            SwEditShell::Undo(nCnt, nOffset);
++            bCompleted = SwEditShell::UndoWithResult(nCnt, nOffset);
+@@ -51 +57 @@
+-            SwEditShell::Redo( nCnt );
++            bCompleted = SwEditShell::RedoWithResult(nCnt);
+@@ -92,0 +99 @@
++    return bCompleted;
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -638,0 +639 @@
++    bool bSingleStep = false;
+@@ -689 +690,2 @@
+-                rWrtShell.Do(SwWrtShell::UNDO, nCnt, nUndoOffset);
++                const bool bCompleted = rWrtShell.DoWithResult(SwWrtShell::UNDO, nCnt, nUndoOffset);
++                bSingleStep = bCompleted && nUndoOffset == 0;
+@@ -701 +703 @@
+-                rWrtShell.Do( SwWrtShell::REDO, nCnt );
++                bSingleStep = rWrtShell.DoWithResult(SwWrtShell::REDO, nCnt, 0);
+@@ -716,0 +719,6 @@
++    }
++    else if (bSingleStep && nCnt == 1 && !bRepair && comphelper::LibreOfficeKit::isActive())
++    {
++        // A return item itself signals success to Sfx dispatch, even a false
++        // bool on the no-arguments path. Leave failed requests unanswered.
++        rReq.SetReturnValue(SfxBoolItem(nId, true));

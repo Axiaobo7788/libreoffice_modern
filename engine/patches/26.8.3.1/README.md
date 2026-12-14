@@ -378,3 +378,50 @@ exposes a false Undo result even when the exported text is correct.
 Never repeat a mutation on this signal. To roll back, use the old
 stage or reverse 0003 with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch3"`,
 verify the original source digest and rebuild Library_sw.
+
+### 0004 — single-step Writer history result
+
+Use the 0003 stage and its probe as the control. The history probe must
+observe a negative result for empty Undo and Redo and for read-only Undo.
+An actual single step must return success and agree with native depths,
+text statistics, exported XML and the independent reload. The control
+exits nonzero after preserving those observations. Never retry the step.
+
+```bash
+python3 -B "$t/check-kit-history.py" "$c" "$count_pin" "$c/probe" "$c/history"
+```
+
+Only in the disposable Core build, after verifying the five original
+digests in `stage-kit-pair.py`, apply the patch and record the new library
+digest as `history_sha`. Review the resulting manifest and use its digest
+as `history_pin`. The existing probe binary is shared across both stages.
+
+```bash
+patch4="$PWD/engine/patches/26.8.3.1/0004-writer-history-result.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$patch4"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+sha256sum "$candidate/instdir/program/libswlo.so"
+result="$h/history"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$result" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$history_sha" --history-result
+python3 -B "$t/check-kit-history.py" "$result" "$history_pin" "$c/probe" "$result/history"
+python3 -B "$t/check-kit-count.py" "$a" "$manifest_pin" \
+  "$result" "$history_pin" "$c/probe" "$result/count"
+```
+
+This only forwards the native result for ordinary Kit Writer single
+steps. It does not define multi-action, conflict, repair, offset, stale
+catalogue or general input completion semantics. To roll back, use the
+previous stage, or reverse 0004 with
+`patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch4"`, compare all
+five files to the pristine sources and rebuild Library_sw.
+
+Also build the matching Modern helper and roundtrip binary as above.
+Run the private `engine-session` command separately with
+`"$t/check-session-writer.py" "$result" "$history_pin" --history` as its
+payload. This exercises the typed history list in a generated table,
+then physical Tab, immediate paste, save and an independent reopen.
+The ordinary command without this option still requires both original
+fixtures. **Keep the failure on 0004**. Correct single-step receipts
+do not prevent a selection from spanning both cells.

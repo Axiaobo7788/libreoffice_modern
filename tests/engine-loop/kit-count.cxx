@@ -17,9 +17,11 @@ using Doc = LibreOfficeKitDocument;
 constexpr auto name = ".uno:WriterWordCount";
 constexpr auto mime = "text/plain;charset=utf-8";
 constexpr char prefix[] = "Alpha 中文 ";
-enum Phase { Load, Partial, Selected, Undo, OtherSelected, Stop, Done };
+enum Phase { Load, Partial, Selected, Undo, OtherSelected, EmptyUndo, EmptyRedo, Redo,
+             LockedUndo, Stop, Done };
 const char *request(Phase phase) {
-    if (phase == Undo) return ".uno:Undo";
+    if (phase == Undo || phase == EmptyUndo || phase == LockedUndo) return ".uno:Undo";
+    if (phase == Redo || phase == EmptyRedo) return ".uno:Redo";
     if (phase == Partial) return ".uno:StartOfParaSel";
     return ".uno:SelectAll";
 }
@@ -50,7 +52,8 @@ void callback(int type, const char *raw, void *ctx) {
     if (type != LOK_CALLBACK_UNO_COMMAND_RESULT) return;
     auto reply = QJsonDocument::fromJson(raw).object();
     const auto command = reply.value("commandName").toString();
-    if (command != request(Partial) && command != request(Selected) && command != request(Undo))
+    if (command != request(Partial) && command != request(Selected)
+        && command != request(Undo) && command != request(Redo))
         return;
     if (gettid() != probe.owner) std::_Exit(4);
     write({{"reply", reply}, {"other", ctx == probe.b}});
@@ -58,7 +61,9 @@ void callback(int type, const char *raw, void *ctx) {
         || command != request(probe.phase)
         || !reply.value("success").isBool() || probe.complete.exchange(true)) std::_Exit(4);
     // Keep the failure exit. Still capture actual history and the undo export.
-    if (!reply.value("success").toBool()) probe.negativeReceipt = true;
+    const bool empty = probe.phase == EmptyUndo || probe.phase == EmptyRedo
+                       || probe.phase == LockedUndo;
+    if (reply.value("success").toBool() == empty) probe.negativeReceipt = true;
 }
 
 Doc *load(const char *key) {
@@ -98,11 +103,19 @@ void step() {
     auto *&b = probe.b;
     switch (probe.phase) {
     case Load:
-        a = load("INPUT");
+        a = load(!std::strcmp(std::getenv("MODE"), "locked") ? "OTHER" : "INPUT");
         sample(a, "open");
         if (!std::strcmp(std::getenv("MODE"), "control")
             || !std::strcmp(std::getenv("MODE"), "reopen")) {
             probe.phase = Stop;
+            return;
+        }
+        if (!std::strcmp(std::getenv("MODE"), "locked")) {
+            dispatch(a, LockedUndo);
+            return;
+        }
+        if (!std::strcmp(std::getenv("MODE"), "history")) {
+            dispatch(a, EmptyUndo);
             return;
         }
         if (!a->pClass->paste(a, mime, prefix, sizeof(prefix) - 1)) std::_Exit(6);
@@ -127,6 +140,29 @@ void step() {
     case Undo:
         sample(a, "undo");
         if (!a->pClass->saveAs(a, std::getenv("UNDONE"), "odt", nullptr)) std::_Exit(11);
+        if (!std::strcmp(std::getenv("MODE"), "history")) {
+            dispatch(a, Redo);
+            return;
+        }
+        probe.phase = Stop;
+        return;
+    case EmptyUndo:
+        sample(a, "empty-undo");
+        dispatch(a, EmptyRedo);
+        return;
+    case EmptyRedo:
+        sample(a, "empty-redo");
+        if (!a->pClass->paste(a, mime, prefix, sizeof(prefix) - 1)) std::_Exit(6);
+        sample(a, "edit");
+        dispatch(a, Undo);
+        return;
+    case Redo:
+        sample(a, "redo");
+        if (!a->pClass->saveAs(a, std::getenv("OUTPUT"), "odt", nullptr)) std::_Exit(7);
+        probe.phase = Stop;
+        return;
+    case LockedUndo:
+        sample(a, "locked-undo");
         probe.phase = Stop;
         return;
     case OtherSelected: {
