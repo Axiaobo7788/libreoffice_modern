@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `ed43ebe44746c076c08385fde2f3afba11a427e89a0e886e67b667020a893e31`.
+`differential-index.json` has SHA-256 `0fe0a7048fcb952fb8dbad6a5f9cdb8a6949c2538362bf3835fec260c8f2cee4`.
+The previous `differential-index.before-typed-history.json` has SHA-256 `ed43ebe44746c076c08385fde2f3afba11a427e89a0e886e67b667020a893e31`.
 The previous `differential-index.before-receipt-history.json` has SHA-256 `7365c8438f2d080cc2ba456ffa33a9761d1eba5bbfe8ee96c81afa0c2a71e082`.
 The previous `differential-index.before-rapid-history.json` has SHA-256 `83e1b495bba8a7944d95f60f10dab91899161feb8c50d02d8e386270aa8184da`.
 The previous `differential-index.before-rapid-effects.json` has SHA-256 `54d0968a039bf6eec3b7688cda2ffce69fe0323086f67eb1b5fc429463b41c06`.
@@ -1002,6 +1003,25 @@ values. Ten more independent reopens matched. Initial build failures and
 compiler warnings remain archived. This is a dependency pull-forward,
 limited to this input and positive proof. A measured cell change cannot
 identify which physical key caused navigation.
+
+**Negative receipt controls (124–127, M1 dependency pull-forward).**
+At `cfaddc8`, the worker recorded a real A1 effect. A fault injector kept the
+positive ID but omitted the acceptance field or also reported refusal.
+Both cases lost dirty protection on B1 refusal. Close advanced epoch 1 to
+2 and both probes exited 3 before export. These are synthetic reply faults,
+not claims that the released Kit emits such messages. One sandbox launch
+failed before the bus started. The unmodified control yielded two reopens.
+
+At `c62d35d`, the [scoped decoder](../tests/stock-lok/spike/CellReceipt.hxx)
+requires separate, mutually exclusive IDs for a measured write and a
+pre-dispatch refusal. Neither injected packet resolved A1. The unchanged
+observer saw protected close on B1 rejection. When B1 actually succeeded,
+neither anomaly authorized the dependent Save or Save a Copy. Four primary
+targets remained untouched or absent. Separate exports preserved both edits.
+Two healthy controls stored both. The corrected waves verified 6 + 12 + 10
+fresh reopens including nominal Undo through clean and Redo without storage
+interception. This does not authenticate an arbitrary helper or authorize
+retry after an unknown effect.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
