@@ -101,6 +101,9 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
   --owned-base "$base/isolated" --timeout 180 --suite-name m1-lifetime \
   -- /usr/bin/python3 -B tests/stock-lok/spike/check-lifetime.py "$program" "$base/build"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 210 --suite-name m1-pair \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-pair.py "$program" "$base/build"
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
@@ -237,3 +240,25 @@ cancellation after entry does not stop an in-progress read. The owner
 always waits for reference release. A missing release or abandoned
 pending operation terminates the disposable process (78). This does
 not define an editor recovery policy or acknowledge the key itself.
+
+## Two successive Tab and paste requests
+
+For the plain control call `reproduce.run(program, binary, out, "double-immediate")`
+with `pathlib.Path` arguments, the plain binary and a new output directory.
+This adds a second Tab and `A2 value` without a query or wait between requests.
+It retains both exports even when the second paste also misses its target.
+
+The SDK pair probe admits both payloads before posting either key. It resolves
+the two destinations on the generated 2×2 table with a detached cursor.
+After the first paste, only its own confirmed effect or a deliberate
+pre-dispatch cancellation permits the second step. The caller waits outside
+VCL, then the next step checks the expected source cell again. An uncertain
+first effect withholds both the next key and the next write. The owner must
+still drain captured references before closing.
+
+`check-pair.py` exercises owner and VCL posting, duplicate job and whole-turn
+delivery, cancellation of either write, an expired paste deadline, a stale
+ticket and a nested cursor move. It verifies native event order and both
+exports. Cancellation and expiry apply to the write. They do not undo a
+posted key. These controls establish neither physical key attribution nor a
+general editor policy for concurrent operations.

@@ -15,8 +15,10 @@ TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
 REPLACE_CASES = ("cancel-replace", "written-replace")
 PAYLOAD_CASES = ("cancel-payload", "written-payload")
+PAIR_CASES = ("pair-owner", "pair-turn", "pair-duplicate", "pair-replay", "pair-cancel-first",
+              "pair-cancel-next", "pair-expired", "pair-stale", "pair-move")
 SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
-             "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES)
+             "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
@@ -170,6 +172,8 @@ def run(program, binary, output, mode="immediate"):
     else:
         report["observationComplete"] = check_trace(trace)
     wanted = [EXPECTED[0], "b", "", ""] if keys else EXPECTED
+    if mode == "double-immediate" or mode in PAIR_CASES:
+        wanted = [EXPECTED[0], EXPECTED[1], "A2 value", ""]
     report["matches"] = all(report[k]["cells"] == wanted for k in ("filled", "reloaded"))
     with (output / "result.json").open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)

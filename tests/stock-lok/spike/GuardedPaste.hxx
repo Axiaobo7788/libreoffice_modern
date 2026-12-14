@@ -3,6 +3,7 @@
 #include "Position.hxx"
 #include "QueueFence.hxx"
 #include <com/sun/star/text/XText.hpp>
+#include <algorithm>
 #include <atomic>
 #include <future>
 #include <memory>
@@ -10,7 +11,7 @@
 #include <string_view>
 
 namespace stock_probe {
-// One disposable helper, one document, one queued operation. No Qt callbacks,
+// One instance per queued operation in a disposable helper. No Qt callbacks,
 // captured stack references, borrowed clipboard buffers or nested waits in notify.
 class GuardedPaste final : public cppu::WeakImplHelper1<css::awt::XCallback> {
 public:
@@ -18,20 +19,24 @@ public:
     using Trace = void (*)(const char *);
     class Pending {
         std::shared_ptr<QueuedPaste> claim;
-        std::future<Result> outcome;
+        std::shared_future<Result> outcome;
         std::future<void> released;
         std::chrono::steady_clock::time_point deadline;
 
     public:
         explicit Pending(GuardedPaste &op)
             : claim(op.claim), outcome(op.done.get_future()),
-              released(op.release.signal.get_future()), deadline(op.deadline) {}
+              released(op.release.signal.get_future()), deadline(op.drainDeadline) {}
         Pending(Pending &&) = default;
         ~Pending() {
             if (released.valid()) std::_Exit(78); // Owner dropped an undrained probe.
         }
         bool cancel() { return claim->cancel(); }
         bool hasOutcome() const { return outcome.wait_until(deadline) == std::future_status::ready; }
+        Result result() const {
+            if (!hasOutcome()) std::_Exit(78);
+            return outcome.get();
+        }
         bool holdsReferences() const {
             return released.wait_for(std::chrono::seconds(0)) == std::future_status::timeout;
         }
@@ -53,6 +58,8 @@ private:
     } release;
     const std::shared_ptr<QueuedPaste> claim = std::make_shared<QueuedPaste>();
     const sal_Int64 ticket;
+    // Expiring the right to write does not release a queued callback's references.
+    const std::chrono::steady_clock::time_point drainDeadline;
     const std::chrono::steady_clock::time_point deadline;
     LibreOfficeKitDocument *const doc;
     const int view;
@@ -64,8 +71,10 @@ private:
     std::promise<Result> done;
 
     GuardedPaste(QueueFence &queue, LibreOfficeKitDocument *d, int v, const Position &target,
-                 const char *url, const char *type, std::string data, Trace sink)
-        : ticket(queue.reserve()), deadline(std::chrono::steady_clock::now() + std::chrono::seconds(3)),
+                 const char *url, const char *type, std::string data, Trace sink,
+                 std::chrono::steady_clock::time_point expires)
+        : ticket(queue.reserve()), drainDeadline(std::chrono::steady_clock::now() + std::chrono::seconds(3)),
+          deadline(std::min(drainDeadline, expires)),
           doc(d), view(v), expected(target), context(queue.ctx()), source(url),
           mime(type), bytes(std::move(data)), trace(sink) {}
 
@@ -109,11 +118,12 @@ public:
             done.set_value(Result::Rejected);
             return;
         }
-        if (trace) trace("target.check");
         if (!(payload >>= id) || id != ticket || std::chrono::steady_clock::now() >= deadline) {
+            if (trace) trace("refused.before-access");
             done.set_value(Result::Rejected);
             return;
         }
+        if (trace) trace("target.check");
         try {
             done.set_value(apply());
         } catch (...) {
@@ -124,8 +134,10 @@ public:
     template<class Post>
     [[nodiscard]] static Pending enqueue(QueueFence &queue, LibreOfficeKitDocument *d, int view,
                                        const Position &target, const char *url, const char *type,
-                                       std::string data, Trace sink, Post post) {
-        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink);
+                                       std::string data, Trace sink, Post post,
+                                       std::chrono::steady_clock::time_point expires =
+                                           std::chrono::steady_clock::time_point::max()) {
+        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink, expires);
         css::uno::Reference<css::awt::XCallback> keep(op);
         Pending pending(*op);
         if (!d || !target.cell.is() || !op->ticket) {

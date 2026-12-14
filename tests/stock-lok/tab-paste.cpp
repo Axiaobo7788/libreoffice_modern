@@ -14,6 +14,7 @@
 #include "spike/ModifyWitness.hxx"
 #include "spike/CellDispatch.hxx"
 #include "spike/CloseProbe.hxx"
+#include "spike/PairProbe.hxx"
 #endif
 
 using namespace std::chrono;
@@ -22,6 +23,7 @@ constexpr char build[] = "861effc5289d539f15c4c18d1ba8579ffd78728b";
 constexpr char mime[] = "text/plain;charset=utf-8";
 constexpr char first[] = "A1 中文";
 constexpr char second[] = "B1 value";
+constexpr char third[] = "A2 value";
 struct Event {
     long long ns;
     int tid;
@@ -100,11 +102,15 @@ int main(int argc, char **argv) {
     const bool replace = mode == "cancel-replace" || mode == "written-replace";
     const bool reuse = mode == "cancel-payload" || mode == "written-payload";
     const bool lifetime = replace || reuse || mode == "cancel-close";
-    if (!lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
+    const bool pair = mode == "pair-move" || mode == "pair-owner" || mode == "pair-turn" ||
+                      mode == "pair-stale" || mode == "pair-expired" ||
+                      mode == "pair-duplicate" || mode == "pair-replay" ||
+                      mode == "pair-cancel-first" || mode == "pair-cancel-next";
+    if (!pair && !lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
-    if (mode != "immediate" && mode != "reload" && !keyControl) return 2;
+    if (mode != "immediate" && mode != "double-immediate" && mode != "reload" && !keyControl) return 2;
 #endif
     events.reserve(256);
     record("start", mode);
@@ -122,6 +128,18 @@ int main(int argc, char **argv) {
     api->initializeForRendering(d, "{}");
     bool accepted = true;
     bool uncertain = false;
+    if (!keyControl && mode != "reload") {
+        const auto beforeJump = mark();
+        api->postUnoCommand(d, ".uno:JumpToNextTable", nullptr, true);
+        if (!observed(beforeJump, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:JumpToNextTable")
+            || !observed(beforeJump, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "rowCount"))
+            finish(6);
+        auto beforeA = mark();
+        if (!api->paste(d, mime, first, strlen(first))) finish(7);
+        record("paste.A.return", "true");
+        if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
+            || paragraph(d).find(first) == std::string::npos) finish(8);
+    }
     if (keyControl) {
         // Independent observation test. No second paste and no SDK listeners.
         auto command = [&](const char *id, const char *args = nullptr) {
@@ -161,17 +179,37 @@ int main(int argc, char **argv) {
         if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "col"))
             record("cell.deadline");
         paragraph(d);
+#ifdef M1_SDK_GUARD
+    } else if (pair) {
+        const int view = api->getView(d);
+        if (view < 0 || api->getViewsCount(d) != 1 || !queue.start()) finish(19);
+        const auto start = stock_probe::Position::read(queue.ctx(), argv[3]);
+        if (!start.table.is() || !start.collapsed ||
+            start.cell != start.table->getCellByName(rtl::OUString::createFromAscii("A1"))) finish(20);
+        record("cursor.object", "A1");
+        using Job = stock_probe::GuardedPaste;
+        css::uno::Reference<css::util::XModifyBroadcaster> changes;
+        css::uno::Reference<css::util::XModifyListener> witnessMove;
+        if (mode == "pair-move") {
+            const auto cell = start.table->getCellByName(rtl::OUString::createFromAscii("A2"));
+            changes.set(start.model, css::uno::UNO_QUERY_THROW);
+            witnessMove = new stock_probe::ModifyWitness(start, cell, true, [](const char *e) { record(e); });
+            changes->addModifyListener(witnessMove);
+        }
+        auto result = stock_probe::PairProbe::run(queue, d, view, start, argv[3], mime,
+            second, third, mode, record,
+            [](const char *e) { record(std::string("B1.") + e); },
+            [](const char *e) { record(std::string("A2.") + e); });
+        if (witnessMove.is()) changes->removeModifyListener(witnessMove);
+        accepted = result == Job::Result::Confirmed;
+        uncertain = result == Job::Result::Uncertain;
+        auto end = stock_probe::Position::read(queue.ctx(), argv[3]);
+        record("cursor.object", end.sameTable(start) && end.collapsed &&
+               end.cell == start.table->getCellByName(rtl::OUString::createFromAscii("A2"))
+               ? "A2" : "other");
+        paragraph(d);
+#endif
     } else if (mode != "reload") {
-        const auto beforeJump = mark();
-        api->postUnoCommand(d, ".uno:JumpToNextTable", nullptr, true);
-        if (!observed(beforeJump, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:JumpToNextTable")
-            || !observed(beforeJump, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "rowCount"))
-            finish(6);
-        auto beforeA = mark();
-        if (!api->paste(d, mime, first, strlen(first))) finish(7);
-        record("paste.A.return", "true");
-        if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
-            || paragraph(d).find(first) == std::string::npos) finish(8);
 #ifdef M1_SDK_GUARD
         const int view = api->getView(d);
         if (view < 0 || api->getViewsCount(d) != 1 || !queue.start()) finish(19);
@@ -290,10 +328,20 @@ int main(int argc, char **argv) {
         record("paste.B.issue");
         accepted = api->paste(d, mime, second, strlen(second));
         record("paste.B.return", accepted ? "true" : "false");
+        if (mode == "double-immediate" && accepted) {
+            record("tab.next.issue");
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+            record("tab.next.posted");
+            record("paste.A2.issue");
+            accepted = api->paste(d, mime, third, strlen(third));
+            record("paste.A2.return", accepted ? "true" : "false");
+        }
 #endif
         if (accepted) {
             // Observe AFTER the two calls. Always save even on mismatch/timeout.
-            if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second))
+            if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUS_CHANGED,
+                          mode == "double-immediate" ? third : second))
                 record("observation.deadline");
         }
         paragraph(d);
