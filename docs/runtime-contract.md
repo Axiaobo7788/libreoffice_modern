@@ -840,6 +840,36 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-14 Editing after export
+
+The original export frame showed a zero count and disabled formatting
+selectors over nonempty text on both builds. In the controlled observation,
+the document retained focus and the same caret. The toolbar restored
+Liberation Serif, 12 pt and LMBodyA and Writer reported 7 words and 32
+characters without any caret nudge. The observations at 972 and 1029 ms
+are not deadlines or ordering guarantees.
+
+At `6fd05d0`, the existing Classic workflow types X without waiting for
+those updates. It checks the final paragraph, caret and anchor, selectors,
+7 words and 33 characters, accessible name, focus, unsaved identity and
+unchanged bytes of the source and the exported PDF. Both 25.8 and R passed
+at DPR 1 and 2. No product change warranted. To replay on R, use this
+test source in place of the 5e4dbc2 UI test in the disposable build.
+Keep the 25.8 staging failure (missing build-relative libxml), its earlier
+incomplete hash list and the diagnostic-only unused wait result warning.
+The bound control retains libproxy and language warnings.
+
+```text
+engine-loop-01/resume-01/audit.json 34e4be8731af8162b6f4659a97dbb5630ffc8e8f615478171754e77b33c99672
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 0 product, 30 test
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

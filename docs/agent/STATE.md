@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `2deb90178c8a0d93fd1d48cc9fd8c2bdc21fbc03`
-REMAINDER_AUDIT_SOURCE: `2deb90178c8a0d93fd1d48cc9fd8c2bdc21fbc03`
+CURRENT_CHECKPOINT_SOURCE: `6fd05d0abbb1deeb5d815837b8b54577ce6e0268`
+REMAINDER_AUDIT_SOURCE: `6fd05d0abbb1deeb5d815837b8b54577ce6e0268`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-14 / ACTIVE — 导出后继续编辑的原生状态与可用性`
-NEXT_READY: `READY — 25.8 与 R 均出现正文非空却显示零字、格式控件不可用的导出完成画面。用现有真实 Classic 流程分离暂态、选择上下文与持续错误，不先推断缺少 Core 能力。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-12 限定结论 SEALED。2deb901 的 M1-13 组件验证 SEALED / PARTIAL。R 导入导出 9/9、故障 7/7、PDF 4/5，保留失败。Classic 八条路径 DPR 1/2 和 Shared Core Smoke 通过。完整应用强门禁及实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-15 / ACTIVE — 现有字体、字号和字符格式路径的版本差分`
+NEXT_READY: `READY — 先对比两个版本的真实工具栏选区和输入流程，再以同一文档区分原生选择状态缺口和字符窗口依赖。仅拉取被证明必要的最小能力。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-12 和 M1-14 限定结论 SEALED。M1-13 SEALED / PARTIAL，PDF 4/5。6fd05d0 导出后编辑两版 DPR 1/2 通过。完整应用强门禁及实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -48,22 +48,23 @@ CI_STATUS: `SUCCESS`
 - M1-11 [批注绘制](../runtime-contract.md#m1-11-tiled-annotations)。N 的批注功能断言全过，实际 PNG 重叠。O 修复 twip 换算，文字分层和批注保存验证通过。DPR 2 菜单场景的页面与框同移 1 物理像素，绝对坐标检查失败。DEFERRED，若影响锚点相对位置、正文或点击则恢复。
 - M1-12 [文档属性](../runtime-contract.md#m1-12-writer-document-properties)。O 菜单读取失败。P 复用既有同步写入并验证四字段，保留 false 回执却已落盘的反例。两个版本都拒绝过无空格逗号，修复后 XML、只读与仅间距变化通过。含逗号的单个原生关键字在 P 拒绝展平，DEFERRED 至可逆编辑器。
 - M1-13 [导出组件](../runtime-contract.md#m1-13-writer-export-components)。P 缺少 PDF / EPUB，Q 缺少 Forms，R 补齐。75 DPI 额外不透明蒙版引发原图像数量断言失败，后续只读等待被 Qt Test 短路。保留原断言。DEFERRED 至可独立区分图像与蒙版并保留 25.8 对照的跨版本验收。
-- Remainder：从两个版本导出后的非空正文回到编辑。优先确认工具栏和状态栏能否实际恢复，其次处理依赖原生对话框的常用格式操作。完整版本差分和投产门禁仍在，禁止把导出组局部恢复等同整体完成。不再枚举相同 ordering 样本。
+- M1-14 [导出后编辑](../runtime-contract.md#m1-14-editing-after-export)。两版回执时显示零字，正文仍有焦点。立即键入后文本、控件、字数与无障碍名称收敛。保留 25.8 测试副本缺失 libxml 的启动失败。
+- Remainder：优先比较现有格式工具栏和字符窗口，其次段落窗口。R 的导出断点已缩小，继续枚举异步帧无助于投产。保留降采样蒙版差异、完整差分与 Human 投产门禁。
 
-### Phase 2 Architecture Batch — M1-14 / Resume editing after export
+### Phase 2 Architecture Batch — M1-15 / Writer formatting differential
 
 ```text
-ROOT_CAUSE: Both controls show unavailable selectors and zero words over a nonempty edited document at export acknowledgement. Persistence is unknown.
-HYPOTHESIS: Restoring document focus and observing authoritative state distinguishes a transient frame from a real editing regression.
-CURRENT_WORKAROUNDS: Live dialog and status use different observations. No synthetic counts or guessed selection.
-TARGET_PRIMITIVE: Confirm whether existing native status and formatting capabilities suffice at the editable boundary.
-EXPECTED_USER_VALUE: Return from PDF export and continue editing the same unsaved text with accurate feedback.
-EXPECTED_WORKAROUND_DELETION: Avoid polling, selection nudges and a second formatting model.
-NON_GOALS: No new commands, unrelated formatting dialogs or general transaction infrastructure.
-UPSTREAM_TOUCH_SURFACE: Start with existing controls on both engines. Require a reproduced semantic defect for changes.
-EXPECTED_REBASE_RISK: Event delivery and native status strings vary between versions.
-SUCCESS_CRITERIA: Distinguish transient from persistent state with a real edit, focus, native values, dirty identity and independent content checks.
-ROLLBACK_CONDITION: Reject any change that mutates selection or document state to obtain a refresh. Keep the R and 25.8 controls.
+ROOT_CAUSE: The staged ABI has no JSDialog. Its effect on common font controls versus advanced formatting needs a real user-path split.
+HYPOTHESIS: Direct typed family and size can preserve mixed-script workflows independently of the Character dialog.
+CURRENT_WORKAROUNDS: Selection callbacks, state generation checks and older dialog catalogues.
+TARGET_PRIMITIVE: Reuse existing native formatting state first. Bound any missing authoritative readback to actual user edits.
+EXPECTED_USER_VALUE: Preserve font selection, size, history and saved formatting without guessing current values.
+EXPECTED_WORKAROUND_DELETION: Avoid reviving a generic dialog bridge to support direct controls.
+NON_GOALS: No new formatting features, reimplementation of typography or engine promotion.
+UPSTREAM_TOUCH_SURFACE: Controls first. Require a specific failure before pulling forward a read or write primitive.
+EXPECTED_REBASE_RISK: Font data, mixed-selection callbacks and the dialog transport differ by environment.
+SUCCESS_CRITERIA: Compare uniform and mixed states, typed edits, saved content and refusal boundaries through the existing controls.
+ROLLBACK_CONDITION: Reject any unverified target or changed history. Keep R and the 25.8 reference.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
