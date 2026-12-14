@@ -40,6 +40,44 @@ setting and hit an NVIDIA OpenCL initialization crash; its separate core/log
 remain in `.local/foundation-loop25-crash.txt`. Probe now uses environment-only
 arguments and the same OpenCL policy. It deliberately does not assert teardown.
 
+## M1-2 isolated experiments
+
+**Linked VCL boundary (`bbb9324`, `16dd326`).** The [candidate and rollback](../engine/patches/26.8.3.1/README.md)
+apply only to an isolated source copy at `861effc5289d539f15c4c18d1ba8579ffd78728b`.
+The Linux SVP control compared 37 regular files per directory. Only
+`libvcllo.so` differed. Pristine SHA-256
+`c3ee9d1aeb7f53ceaf7eae9f4d43536dd358300176402f68d6086a511da7e94e`,
+candidate `660f61d72292444bd0c927629e49680ce5d802119ea67a0013de812e5ee68892`.
+In ten processes, Kit mode on the initial thread and on a dedicated thread
+returned without polling on stock. Each candidate entered once, suppressed
+recursive entry, polled once on the caller and returned the application exit
+code without reentry after quit. Inactive Kit, no poll and null closure
+retained the early return. Both builds used the same test Application with
+a private UNO context. No real document or office desktop was involved.
+
+Keep the earlier missing unorc, bootstrap SIGSEGV in uno_getMapping before
+InitVCL with incomplete UNO dependencies, tarball Git warnings, failed direct
+object builds and timed-out candidate rebuild. Full VCL linking plus the
+matching UNO bridge, services and configmgr enabled both controls. Local
+`engine-loop-01/vcl-pair-01` records launcher ownership and the hash comparison.
+This establishes VCL entry only. It cannot establish public Kit lifetime,
+physical Tab completion or saved-file correctness.
+
+**Modern edit publication (`f4a31e5`).** A direct observer of the dirty notification
+can request a snapshot before the caller of `markEdited()` dispatches that edit.
+The session rejects Save, Save As and Save a Copy during that notification, with
+one failure signal and no recursive failure on a synchronous retry. Existing
+in-flight requests retain their own receipts. This does not claim that a later
+asynchronous Core operation has finished.
+
+On the 25.8.3.2 TDF control, each of the three cases entered pending before
+the change. Afterward none entered pending. The original bytes and epoch stayed
+intact, close remained protected and all three subsequent Save As files had the
+exact paragraph both in content.xml and on reopen. Shared Core Smoke passed all
+three groups. The local `engine-loop-01/session-audit.json` binds each run to its
+input diff, binary hashes and isolated logs. Keep the libcurl version, language
+allowlist and injected helper shutdown warnings. No full product gate or promotion.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

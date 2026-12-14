@@ -11,19 +11,19 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 
 Human 当前方向（2026-12-05）：项目正式从 Phase 1 Classic replication 转入 **Phase 2 LibreOffice Engine Modernization**。Phase 1 Writer 25.8.3.2 Classic 现为 FEATURE-FROZEN / regression-maintained 的历史 conformance/reference baseline；既有 PASS / PARTIAL / PARKED / negative evidence 全部保留，不改写为 Phase 2 证据。Phase 2 的长期方向是把反复出现在 Qt/DocumentSession/worker 的 LibreOffice workaround 下沉为更明确的 Engine contract，并保持 Writer 文档语义、layout 与格式兼容资产。
 
-Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封版的 **M0-T Test Architecture Refactor** 检查点（此前“完成 M0-T 并在进入 M1 前停止”的旧边界已满足并解除），正式授权 Phase 2 持续自治 Engine Modernization：每个有界 Architecture Batch 封版后按永久生命周期 `READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION` 滚动治理并继续高杠杆有界批次，直至触发真实 Human 门禁或硬停止边界；本文件（`docs/agent/STATE.md`）是唯一权威可变指针，`docs/agent/ROADMAP.md` 维护有序里程碑与依赖，长期治理文档（`AGENTS.md` / `AUTONOMY.md` / `README.md`）仅保留耐久规则。现已正式激活 **M1 — Stock LibreOffice 26.8.3 Migration**（`UPSTREAM_TOUCH_SURFACE = 0 private semantic patches`；既有 LibreOffice 25.8.3.2 证据完整保留为历史 conformance/differential baseline，严禁改标为 M1 证据）。
+Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对照。受控 Core 候选与对照分开保存，允许并行修复现有 Modern 工作流。投产或切换正式基线仍需 Human。
 
 后续 Engine 调查可继续参考 current/upstream LibreOffice 与 matching Collabora Office/Online，但 Collabora 仍仅作工程证据，不作为产品语义权威或自动 runtime/engine 替代。
 
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `74b22ee10286cdc648558646c113d99afafba3e2`
-REMAINDER_AUDIT_SOURCE: `74b22ee10286cdc648558646c113d99afafba3e2`
+CURRENT_CHECKPOINT_SOURCE: `16dd326d22cd4c6ea7a72ccbe6c932efbd5ad464`
+REMAINDER_AUDIT_SOURCE: `16dd326d22cd4c6ea7a72ccbe6c932efbd5ad464`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-2 / ACTIVE — 恢复 Linux Kit 单线程事件循环，限独立 Core 验证`
-NEXT_READY: `READY — 对照固定上游与一处 VCL 入口修复，先证明首次 poll、退出和非重入，再验证 Tab、列表、保存与独立重开。构建等待期间处理 Modern 的重入保存保护。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED. 161–163 的 18 份产物已由独立进程重开，错格仍为 FAIL。M1-2 仅完成构建配置。完整应用及迁移门禁 NOT RUN。实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-2 / ACTIVE — Linux Kit 单线程事件循环与 Modern 保存顺序回归，实验分支隔离`
+NEXT_READY: `READY — 构建同源的独立 sofficeapp / Kit 服务环境，验证公开 runLoop 首次轮询、停止和 threaded 对照，再做真实表格、列表、保存与独立重开。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。bbb9324 与 16dd326 已验证自建 VCL 主线程和工作线程的入口与退出，尚未验证完整 Kit。f4a31e5 的 25.8 隔离保存、ODT、重开和 Shared Core Smoke 通过。完整应用门禁、实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -31,9 +31,10 @@ CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接仍因独立探针相对应用基线的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
+- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
-- 选择顺序：先恢复原生按键路径，避免维护目标推断和事件泵。独立的 Modern 任务优先保护编辑发布期间请求的 Save / close（inline-close-139）。仅当单线程路径实测不可行或仍缺所需语义时，再考虑最小操作回执。保留旧版失败与全部 PARKED 边界。
+- VCL 入口局部验证见 `engine-loop-01/vcl-pair-01/receipt`。仅候选库有首次 poll，已排除缺少桥导致的启动失败，保留原版探针 SIGSEGV 和第一次增量编译超时。Kit 必须独立验证，禁止混装发行库。
+- 选择顺序：先恢复原生按键路径，避免维护目标推断和事件泵。Modern 侧已独立保护编辑发布通知内的 Save / Save As / copy，尚未进入 main。隔离证据在 `.local/m1-26.8.3-differential/engine-loop-01/`，含 session-audit.json、smoke-01 和原始失败 negative-01。仅当单线程路径实测不可行或仍缺所需语义时，再考虑最小操作回执。保留旧版失败与全部 PARKED 边界。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
 ### Phase 2 Architecture Batch — M1-2 / Linux Kit unipoll lifecycle
