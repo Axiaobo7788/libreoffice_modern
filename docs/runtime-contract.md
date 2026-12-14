@@ -300,6 +300,74 @@ uses the object shell's [IsReadOnly](https://github.com/LibreOffice/core/blob/86
 That model state differs from IsReadOnlyMedium, IsLoadReadonly, and a
 particular view's edit permission. Preserve the original observations.
 
+## M1-4 Model access and crash recovery
+
+**SEALED for the isolated Linux candidate at 11d35e0.** Apply
+[0002 and the controlled overlays](../engine/patches/26.8.3.1/README.md#crash-recovery-control-linux-only)
+on the M1-3 sources above. The original .uno:ReadOnly success field retains
+its load-flag meaning. The additive modelReadOnly field reports the same
+object-shell state as XStorable. Both values must be string booleans with
+the expected command identity. Either true vetoes editing for this open.
+Neither false can override a view refusal. Live unlocking is unverified.
+
+* C (M1-3) advertised and dispatched the first Paste and reported dirty
+  twice on locked originals, with zero Undo and no marker in either copy.
+  D (model veto) and E (same Kit plus session-owned installation URL)
+  rejected both attempts before dirty. In all three runs, one helper
+  opened locked, writable, locked, then blank. The two editable documents
+  each gained exactly one paste and one Undo entry. All twelve copies
+  and twelve independent re-exports matched their actual XML oracles.
+  Group 160 relinked with D confirmed no intents or receipts when locked.
+  Keep the stale-client rejection, Qt QBitArray warning and C failure.
+* D exposed an existing recovery defect. After killing the helper, C met
+  the enabled assertion at 1027 ms and lost permission at 1642 ms.
+  D was already read-only on reopen and failed the same assertion.
+  These elapsed times describe the traces only. Writer includes the
+  [installation URL](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/svl/source/misc/lockfilecommon.cxx#L228-L244)
+  in its [own-lock decision](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/doc/docfile.cxx#L1672-L1689).
+  A different URL made the old lock foreign to the replacement child.
+* E keeps the unique session namespace only after a confirmed crash.
+  A separate session on the same synthetic file saw read-only at ready
+  and EditDoc=false. The original session restarted with a new process,
+  new epoch and no previous marker. After EditDoc=true it pasted once,
+  gained one Undo, retained dirty across Save a Copy and stopped normally.
+  The independent reader exported the same single insertion, all four
+  cells were empty and the original hash was unchanged. No manual lock
+  changes. No claim about recovery across application exits.
+* E repeated the physical Tab, immediate Paste and save controls, including
+  the list case. All four saved and re-exported results matched the 25.8
+  control. Copy, table, lifecycle, paste recovery and Foundation test
+  totals were 4, 6, 16, 3 and 8 including setup and teardown. All passed
+  with no skips. Preserve the seven expected deadline or missing shutdown
+  acknowledgement warnings during injected faults, the Qt GuiPrivate
+  configure warning, earlier patch rejects and archive Git diagnostic.
+  All three Shared Core Smoke groups passed. Only private offscreen
+  sessions were used, no native IME. No full migration, release or GUI gate.
+
+Only libsofficeapp changed in the payload relative to C. D and E have
+identical runtime bytes and helper. The manifest alone cannot distinguish
+the two clients. Verify the profile overlay and linked client hashes too.
+Local evidence under `engine-loop-01/helper-01/`, SHA-256:
+
+```text
+libsofficeapp       6b42cfbc357054c8d275907f26a14bf68436b1c5a15123b89556ba1f324dc2cf
+manifest            4d4d6e107263f15b8ed9263ad2851f157345f808ebc3b8ed888b773059615329
+worker              a2aa3025447b9514b3ce388b9d8913e44253749338b43acd95d70eca20b1da4d
+audit-model.json    19584f3b84083646fe5dafc6e73396beca4abdda71dea8d5e6dcf7a826b94dfb
+audit-life-e.json   5fa533847759abf8f3284324fe86bf70841b7579ef072c030a27456ebb5a5d8e
+audit-e.json        2a448d466547ac558d8224fb977ec6267a8ea9f8baa21b3d35cfb9cf4c02a8a9
+helper-foundation-e/receipt 616791389b912141cac7b3260a8cecffc3f70e97e84e36f8f3e8da02fd1ce3f6
+helper-smoke-e/out/report.json 3c17931885ead97c4c387e7b840c2937cc96de66963bdbf5840b74c0e7109e0e
+
+ADDED_CORE_LOC: 3
+ADDED_MODERN_LOC: 52 experimental (22 reader, 4 worker, 26 session process owner), 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0 (avoids a delayed-input queue)
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

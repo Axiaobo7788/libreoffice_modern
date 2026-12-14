@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `082510e19f6a8aa4ade8076a6e5338518c72afd4`
-REMAINDER_AUDIT_SOURCE: `082510e19f6a8aa4ade8076a6e5338518c72afd4`
+CURRENT_CHECKPOINT_SOURCE: `11d35e0a118d0817854cee023ff9c862657c2594`
+REMAINDER_AUDIT_SOURCE: `11d35e0a118d0817854cee023ff9c862657c2594`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-4 / ACTIVE — 文档首次就绪的模型只读保护，dependency pull-forward，实验分支`
-NEXT_READY: `READY — 只扩展固定版本 Kit 的当前文档查询，直接对照 XStorable 使用的原生模型状态。先拒绝只读误写，再验证可写首次粘贴、跨文档重置与保存。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 Linux SVP 与 M1-3 隔离 helper SEALED。082510e 的 ODT 表格、DOCX 另存与副本、Shared Core Smoke 通过。首次文件只读检查失败。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-5 / ACTIVE — Writer 字数统计快照，验证移除 JSDialog 后的只读查询边界`
+NEXT_READY: `READY — 对照既有 Word Count 的文档与选区计数，先验证 26.8 文档属性能否覆盖这两组实时语义，再决定是否扩展 Writer Kit 查询。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2、M1-3、M1-4 限定范围 SEALED。11d35e0 首次只读拒绝、跨会话锁、重启写入与独立重开、表格、另存和 Shared Core Smoke 通过。旧对照假成功及 D 重启失败保留。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -38,22 +38,23 @@ CI_STATUS: `SUCCESS`
 - Modern 并行回归：保存通知内替换文档，曾使 A 的粘贴进入 B 的正文。正文与光标相同的另一文档也曾被替换首字母。902c4a3 与 c5baeaf 在派发前检查原文档，八条路径均保留 B 的正文与 clean 状态。未证明日常 GUI 可触发，未进入 main。见 `.local/m1-26.8.3-differential/engine-loop-01/` 的 negative-01、session-audit.json、switch-01、second-audit.json、replace-switch-01、third-audit.json 和 smoke-03。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
-- M1-3 的 DOCX 首次失败见 helper-smoke-b。只增三库及注册后原用例通过，见 audit-c.json。首次粘贴误报能影响普通打开路径，优先于 JSDialog 适配与抽象回执。原 SDK 的“介质”检查实际读模型。对照 helper-access-check-b 三次打开，首次模型权限没有随事件循环恢复。
+- M1-4 见[模型与重启对照](../runtime-contract.md#m1-4-model-access-and-crash-recovery)。首次只读问题与同会话重启已在独立候选 E 闭合。未覆盖实时解锁或跨应用崩溃恢复。旧候选 D 的重启失败、C 的假阳性和 helper-smoke-b 的 DOCX 失败均保留。
+- 重新排序：写入顺序、首次编辑权限与丢失的原生对话框通道是迁移的三个主要风险。前两项已有判别对照，继续枚举同类时序样本不会改变投产决定。WORDCOUNT-001 同时有 Tools 与状态栏入口、25.8 真实词数基线和独立只读样例，可以验证去除原生控件树解析的成本。先于更高风险的可写对话框。未恢复 Classic 功能扩张。
 
-### Phase 2 Architecture Batch — M1-4 / initial model read-only veto
+### Phase 2 Architecture Batch — M1-5 / Writer count snapshot
 
 ```text
-ROOT_CAUSE: Kit reports only the load flag before EditDoc. Ready can expose Paste on a read-only model.
-HYPOTHESIS: A document-bound model veto can block the first false success without losing initial writable input.
-CURRENT_WORKAROUNDS: Wait for a later callback, drop early input or traverse Desktop and dispatch listeners in an SDK probe.
-TARGET_PRIMITIVE: A model read-only snapshot on the existing document query, separate from the load flag and live view permission.
-EXPECTED_USER_VALUE: Opening a locked file cannot advertise a first paste that will silently disappear.
-EXPECTED_WORKAROUND_DELETION: Avoid new frontend timers, shortcut queues and process-global document lookup.
-NON_GOALS: No grant to edit, live unlock policy, general receipts, source migration, or production change.
-UPSTREAM_TOUCH_SURFACE: One additive field in desktop/source/lib/init.cxx at the pinned M1-2 base. Preserve existing success semantics.
-EXPECTED_REBASE_RISK: Small Kit serializer change. Recheck model authority and field types on every base update.
-SUCCESS_CRITERIA: Reject missing or ambiguous evidence. Verify locked, writable and locked opens, clean originals, history, copy XML, reopen and existing input/save paths.
-ROLLBACK_CONDITION: Retain the M1-3 pair separately. Reject on identity drift, lost first writable input or persistence mismatch.
+ROOT_CAUSE: The 26.8 adapter refuses Word Count without JSDialog. Modern currently reads native widget identifiers.
+HYPOTHESIS: Writer can expose document and selection statistics for the requesting view without opening a dialog.
+CURRENT_WORKAROUNDS: Parse a native dialog tree, track a hidden window and wait for close acknowledgements.
+TARGET_PRIMITIVE: A synchronous read-only count snapshot for one Writer document and view, without a raw dispatch.
+EXPECTED_USER_VALUE: Preserve the existing Tools and status-bar count workflow during migration.
+EXPECTED_WORKAROUND_DELETION: Avoid hidden dialog lifetime, text parsing and command timing for snapshot counts.
+NON_GOALS: No replacement UI, live subscriptions, guessed labels, new generic protocol or production switch.
+UPSTREAM_TOUCH_SURFACE: Prefer an existing query. If insufficient, one Writer Kit query on the pinned M1-4 tree.
+EXPECTED_REBASE_RISK: Recheck view ownership and Writer statistics against the official dialog on every rebase.
+SUCCESS_CRITERIA: Demonstrate authoritative selection and document counts on edit and read-only controls, history neutrality and document binding. Keep unverified fields unavailable.
+ROLLBACK_CONDITION: Reject inconsistent counts, wrong-view results or edit side effects. Keep E and the 25.8 path intact.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
