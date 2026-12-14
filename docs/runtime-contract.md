@@ -674,6 +674,62 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-11 Tiled annotations
+
+**Bounded, experimental.** Source `ab22111`. N already passed the
+comment contract, fault and Classic interaction checks. Its screenshots
+showed the author and date painted over the comment. The Kit path in
+`sw/source/core/view/viewsh.cxx` configures a twip map. Writer's
+`SwPostItMgr::PaintTile` and `SwAnnotationWin::PaintTile` retain this map
+for the recursive widget draw. VCL was adding child offsets in pixels
+directly to the logical position. [0007](../engine/patches/26.8.3.1/README.md#0007--child-offsets-in-tiled-annotation-painting)
+converts a size rather than a point so the tile origin is applied once.
+Only tiled painting with tiled annotations in twips uses this conversion.
+No new frontend state, hiding of notes or zoom change. The first build
+missed the map unit definition. A reverse and reapply on a separate
+copy matched both source digests. The staging comparison also detected
+an empty build-created ctest directory. Only the manifest pin differs
+in the staged client sources and only VCL among the 218 runtime files.
+The O manifest checker rejects N.
+
+Mouse and keyboard captures both failed the separation check on N at
+DPR 1 and 2. All four passed on O. In the 75-pixel-high note, the last
+dark text row moved from offset 13 to 68. In the 147-pixel case it moved
+from 34 to 141. Direct inspection confirmed visible text, author, date
+and anchor. Retain the separate absolute-position **FAIL**: at DPR 2
+the menu case's page and note shifted right one physical pixel together.
+All gaps stayed three pixels. In the page-relative body comparison
+126 pixels differed near the caret/anchor, with unchanged text bounds.
+No pixel identity claim, general DPI or desktop acceptance.
+
+Both N and O passed Writer comment contracts (8/8), faults (4/4),
+Classic review at each DPR (5/5). Includes the ODT author, text and
+range oracle for collapsed and selected text, history, deletion, reload,
+readonly navigation and stale guards. O also passed rendering 16/16
+and faults 4/4, the M1-10 suites, three smoke groups, selected history,
+cell and typing exports with reload. Qt totals include setup/cleanup.
+Retain the helper shutdown warnings on injected comment, count and
+transfer failures. See `engine-loop-01/comments-01/` for paired
+measurements, page comparison, build logs and audits. The private
+offscreen receipts and PNGs remain under `helper-01/`. Host bus not
+observed. Production unchanged.
+
+```text
+manifest O       323c958505a06a95cccca6281df060a3a86004033ce0f25f7d2368b63b15fe5c
+worker O         3730a290e2a534e879588664c6cd85c56e9ee584c48c99db6720ea74ace696b3
+VCL O            8128a690a4bf2fb6827d670be868c07a826ada215df1f30f84b73efb249f8f90
+audit N          9cb16be37334351ec10b9c7ccf3124b54b2af7a67a0051046891fc7b21a6f466
+audit O          ab689cf015f7f7a66545f6004f5cc33beea4595d447146aeca1be798de1706fe
+page.json        cdac118a446c42daa5309f6d58a23b718f5433944141f19b02ecb207232143bf
+ADDED_CORE_LOC: 12
+ADDED_MODERN_LOC: 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
