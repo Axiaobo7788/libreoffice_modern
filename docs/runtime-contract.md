@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `7365c8438f2d080cc2ba456ffa33a9761d1eba5bbfe8ee96c81afa0c2a71e082`.
+`differential-index.json` has SHA-256 `ed43ebe44746c076c08385fde2f3afba11a427e89a0e886e67b667020a893e31`.
+The previous `differential-index.before-receipt-history.json` has SHA-256 `7365c8438f2d080cc2ba456ffa33a9761d1eba5bbfe8ee96c81afa0c2a71e082`.
 The previous `differential-index.before-rapid-history.json` has SHA-256 `83e1b495bba8a7944d95f60f10dab91899161feb8c50d02d8e386270aa8184da`.
 The previous `differential-index.before-rapid-effects.json` has SHA-256 `54d0968a039bf6eec3b7688cda2ffce69fe0323086f67eb1b5fc429463b41c06`.
 The previous `differential-index.before-rapid-storage.json` has SHA-256 `e7b334322223ee2acf1915b96d06103a78f229335afcb427eaaf3c4b157f7daa`.
@@ -987,6 +988,20 @@ These controls required prior independent confirmation of A1. They did not authe
 **Undo after two rapid pastes.** In `rapidHistory` (119), the original session and the carry variant matched all twelve XML and reload checks. Two Undos restored the blank cells and two Redos restored both values. Only the carry variant stayed dirty even after storing the blank diagnostic copy (exit 1). Neither the history counts nor these four cell values establish whole-document equality in general.
 
 In `rapidWitness` (120), ten more reopens matched. A private comparison reused the proof control from `save-14` with **only** the hash-checked readback helper in 117. Rejected B1 did not lose A1 protection. Undo to the initial fixture became clean. A successful explicit Save permitted close. The existing paste signal itself cannot distinguish a generic acceptance from a verified empty-to-exact change. A pinned helper at launch is not a per-operation receipt. Do not deploy either comparison.
+
+The three isolated receipt waves (121–123) carried a typed readback ID over
+the experiment socket only after an observed empty-to-exact change in each
+controlled cell. With dependent storage interception, two normal controls
+stored both edits. Two rejected targets, two late effects and three pairs
+without usable positive evidence (older helper, previous ID, string ID)
+refused the first store. Original and separate forensic copy were each
+reopened, 18 projections. In a separate build without that interceptor,
+ordinary close at the second reply stayed protected on acceptance and
+rejection. Two Undos reached a clean blank table and two Redos restored both
+values. Ten more independent reopens matched. Initial build failures and
+compiler warnings remain archived. This is a dependency pull-forward,
+limited to this input and positive proof. A measured cell change cannot
+identify which physical key caused navigation.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
