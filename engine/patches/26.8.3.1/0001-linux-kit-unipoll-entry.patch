@@ -1,0 +1,23 @@
+--- a/vcl/source/app/svmain.cxx
++++ b/vcl/source/app/svmain.cxx
+@@ -39,2 +39,3 @@
+ #include <vcl/QueueInfo.hxx>
++#include <vcl/lok.hxx>
+ #include <vcl/svapp.hxx>
+@@ -196,4 +197,16 @@
+     if ( IsVCLInit() )
++    {
++#if defined LINUX && !defined ANDROID
++        // Kit initializes VCL before runLoop registers the client's poll callback.
++        // This is the first application main, not a nested platform entry.
++        if (pSVData->mpApp && comphelper::LibreOfficeKit::isActive()
++            && vcl::lok::isUnipoll() && Application::IsMainThread()
++            && pSVData->mpPollClosure && !pSVData->maAppData.mbInAppMain
++            && !pSVData->maAppData.mbInAppExecute && !pSVData->maAppData.mbAppQuit
++            && !pSVData->mbDeInit)
++            return GetSalInstance()->SVMainRun();
++#endif
+         return EXIT_SUCCESS;
++    }
+
+ #if !defined(_WIN32) && !defined(SYSTEM_OPENSSL)
