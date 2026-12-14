@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `0641e9454c384f35f57ba49a0c3efe54335c44553b3f74c09df7063286a62908`.
+`differential-index.json` has SHA-256 `e783946c25e1ea84979480533f122e055b43f1c59cb84dddeca7839621b152f0`.
+The previous `differential-index.before-table-cross.json` has SHA-256 `0641e9454c384f35f57ba49a0c3efe54335c44553b3f74c09df7063286a62908`.
 The previous `differential-index.before-savepoint.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
 The previous `differential-index.before-history-menu.json` has SHA-256
 `f73359dd8bc43a564956dc95f2858932a1d9f0983b26211219c21e823289ddff`.
@@ -784,6 +785,37 @@ can extend that action in place.
 can reach the same mark with different content. Neither a mark, a history
 fingerprint nor ModifiedStatus can release an unresolved edit or authorize
 silent discard. Preserve the existing session protection.
+
+**Table and direction controls at `5b15e6c` (local groups 68–77).** The signed
+25 build reached all four fault injections (20 warnings). The original 26
+helper reached only insertion. The guarded 26 overlay remains diagnostic only. The four ordinary 25 suites recorded 23 passing Qt rows
+including setup/cleanup and 56 warnings. All 89 paired ODTs matched the
+guarded 26 projection for cells, paragraphs, links, body order and in-table
+soft page breaks. Only one pair had identical content XML. Preserve the
+initial parser rejection on a row boundary. Of 19 opposite-version re-exports,
+both threaded wrong writes still had both strings in A1. The 25 unipoll
+control retained B1. See `faultBaseline`, `tableBaseline` and `crossRelease`.
+
+**UPSTREAM_CHANGED.** The unmodified [direction workflow](../tests/writer/WriterParagraphListsTests.cpp#L298-L382)
+failed on 25 at disabled state and trigger (305/322), on 26 at right alignment
+(326). Keep three warnings and both failures. In a separate stock table probe,
+enabling only CTLFont in a fresh 25 profile changed refusal to success.
+[25 dispatch](https://github.com/LibreOffice/core/blob/8ca8d55c161d602844f5428fa4b58097424e324e/sw/source/uibase/shells/txtattr.cxx#L387-L420)
+conditionally adjusts alignment. [26 dispatch](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/shells/txtattr.cxx#L392-L404)
+sets direction and disables automatic direction. Do not synthesize a second
+command or infer a visual alignment from an ODF token.
+
+In `directionNative` both readers received the same unmodified 25 exports.
+Paste Latin-first text into an empty RTL A1 or Hebrew into an empty LTR A1.
+25 retained the requested direction. 26 reversed both. Undo restored direction,
+Redo and fresh reload retained the reversal. All four arms had correct cell
+text despite eight false Undo/Redo results. 26 serialized end/start as
+right/left even on Undo. In `directionControls` the 26 explicit
+`style:writing-mode-automatic="false"` prevented reversal. Removing only that
+flag reproduced it. A real 25 re-export also dropped the flag
+(`directionRoundtrip`). The [text import path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/filter/ascii/parasc.cxx#L504-L510)
+calls [automatic inference](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/doc/DocumentContentOperationsManager.cxx#L3836-L3888)
+with no layout. This compatibility risk is independent of Tab ordering.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

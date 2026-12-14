@@ -18,12 +18,12 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3ae15c1156d437bb874758031cd88bc551a005b2`
-REMAINDER_AUDIT_SOURCE: `3ae15c1156d437bb874758031cd88bc551a005b2`
+CURRENT_CHECKPOINT_SOURCE: `5b15e6cdf76151e7a41a9b3b610a7b97db26d4db`
+REMAINDER_AUDIT_SOURCE: `5b15e6cdf76151e7a41a9b3b610a7b97db26d4db`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 使用签名版 25.8 原始 helper 与同组四项表格故障测试，对照 26.8 原始 helper 和隔离保护实验。分别核对表格准备、故障注入与恢复，禁止将提前失败计为恢复通过。`
-VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — Both releases false clean after grouped typing across Save. Session protected close. Identical history across edits. 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 在同一份现有双段落样本上，核对两版原生方向命令、对齐、撤销和重开。沿用原方向文件断言，区分配置禁用与实际格式差分。随后回到 M1 输入顺序和生命周期门禁。`
+VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — 25 table controls reached all four faults. 89 paired structural projections agree. Direction workflow failed on both. 26 reversed explicit 25 direction on opposite paste. Both releases false clean after grouped typing across Save. Session protected close. Identical history across edits. 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -40,6 +40,7 @@ CI_STATUS: `SUCCESS`
 - 签名 25.8.3.2 正式包已独立核验，只用于私有临时对照。25 原表格用例通过并保留两条警告。两版的直接 threaded 输入均可漏存，原会话 25 unipoll 与 26 threaded 的立即粘贴分别写入 B1、A1。两版均可丢失插表历史后的焦点通知。见 `releaseDifferential / releaseSession / releaseFirstPoll / releaseTableHistory`。不将某次正确写入当作按键完成保证。
 - 撤销对照见 [M1 差分](../runtime-contract.md#m1-stock-differential) 的 `releaseHistoryClean` 至 `historyArrival`，157 次独立重开。两版按键与扩展文本重做后仍保护关闭。5 次旧菜单请求撤销了 B1，2 次观察到新列表后旧请求被拒。编辑时失效保护只挡住旧版本，不能证明新版本内容新鲜。保留一次原生历史超时、条数与明细不一致、加载器警告和失败对照。证据仅限合成文档和会话接口，未验证 GUI 可达性。
 - `nativeHistory` 至 `dispatchBoundary` 新增 124 次独立重开。两版按键跨保存点合并，重做后内容 bc 与磁盘 b 不同却报告未修改。原会话因未确认编辑仍保护普通关闭，再次显式保存后重开为 bc。保留两次严格 XML 失败、输入次序反转、直接保存对照退出 1 和原始时间线。历史列表完全相同也可能已发生编辑，禁止用于放行保存或关闭。
+- `faultBaseline` 至 `directionNative` 见[差分记录](../runtime-contract.md#m1-stock-differential)。25.8 原始表格基线通过，26.8 原始 helper 仍有三项未进入故障注入。换版重开没有纠正已落盘的 A1 错写。独立的方向差分影响 25.8 原生生成的两个空段落，26.8 粘贴后方向翻转，撤销恢复，重做后重开仍翻转。单元格文字均正确。保留两个原会话测试失败及全部警告。
 - 下方为主线历史应用证据。本机仍缺 M0-T、Phase 1 冻结的两个 verification.json。新加载的签名包不替代当时封版环境。Dev f48bd21 仅限对照。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
