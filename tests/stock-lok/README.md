@@ -124,7 +124,7 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
-opening an office. The integration driver creates five separate inputs.
+opening an office. The integration driver starts with five blank tables.
 A detached Writer table cursor resolves the expected adjacent cell **before**
 posting the key. The test checks the fixture's B1 independently. A per-request
 UNO AsyncCallback marker can also return if no key was posted or two keys
@@ -142,6 +142,15 @@ issue paste B and preserve the document including any intervening edit.
 An indeterminate effect (11) fails even when the driver can save and inspect
 the result. No retry is safe. This cannot rule out an edit followed by its
 reversal, reentrant dispatch, or side effects elsewhere in an arbitrary document.
+
+Four further controls put `Keep B1 原文` in B1. A read before Tab binds
+the expected cell text. In the callback a detached range must have an empty
+prefix at the collapsed view cursor before paste, and exactly `B1 value`
+afterwards. The whole cell must also preserve the original suffix. A move
+by one character, a selection or a changed value with the cursor returned
+to the start must each refuse before dispatch. The oracle reopens the export
+in all four cases. This is limited to generated single-line plain text.
+The same text and caret can hide formatting changes or a move away and back.
 
 The separate reentry test registers an SDK modify listener before paste B.
 Both controls require notification on the VCL thread **inside** the paste
@@ -551,6 +560,17 @@ B1 applied, a dependent store reserved before either reply must still be
 refused by PairSave. Inspect the unchanged original and separate diagnostic
 copy after reopening. Keep the unmodified rapid and history probes as
 controls, including Undo to clean. Never inject into the normal helper.
+
+For the occupied 2×2 control only, apply [occupied-cell.diff](spike/occupied-cell.diff)
+after `cell-receipt.diff` in that directory and use the matching
+[GuardedPaste.hxx](spike/GuardedPaste.hxx). Generate the fixture with
+`generate(path, prefilled=True)`. Its SHA-256 is
+`af42125577084a0334829ec82dae546a0d447d51b712dead0cef759e0f1874fd`.
+The local `occupied-session-132` drivers are indexed separately. Do not
+replace the empty-table input of the unmodified session probe. The portable
+SDK controls above run without those local files. No reserved storage experiment is
+part of this control. The session must retain the original B1 through
+both Undos and both Redos. Restoring just A1 must leave B1 unmodified.
 
 ### Does the Undo list describe the edit?
 

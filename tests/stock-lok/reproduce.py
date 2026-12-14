@@ -19,7 +19,8 @@ PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "p
               "pair-cancel-next", "pair-expired", "pair-stale", "pair-move")
 NESTED_CASES = ("nested-ordered", "nested-omit", "nested-extra", "nested-move", "nested-early",
                 "nested-cancel", "nested-late")
-SDK_CASES = (*NESTED_CASES, "guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
+PREFILLED_CASES = ("prefilled", "shift", "select", "changed")
+SDK_CASES = (*PREFILLED_CASES, *NESTED_CASES, "guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 SAVEPOINT_CASES = ("savepoint-key", "savepoint-paste")
@@ -271,7 +272,9 @@ def key_observations(path, mode):
 
 
 def run(program, binary, output, mode="immediate", *, prefilled=False):
-    if prefilled and mode != "immediate":
+    if mode in PREFILLED_CASES:
+        prefilled = True
+    elif prefilled and mode != "immediate":
         raise ValueError("prefilled B1 is only defined for the immediate sequence")
     if sha(program / "libmergedlo.so") != "c26bba443113346b1116cae5db5eebe6552e29799f74bd5f8866b2e3cacfa5d7":
         raise ValueError("requires the pinned stock TDF Linux x86-64 merged library")

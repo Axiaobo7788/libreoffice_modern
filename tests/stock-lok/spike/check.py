@@ -15,8 +15,12 @@ def require(condition, why):
 
 def run(program, build, out, case, mode):
     ok = probe.run(program, build / 'guard', out / case, mode)
-    report = json.loads((out / case / 'result.json').read_text())
-    events = [line.split('\t', 4) for line in (out / case / f'{mode}.tsv').read_text().splitlines()]
+    verify(out / case, case, mode, ok)
+
+
+def verify(path, case, mode, ok):
+    report = json.loads((path / 'result.json').read_text())
+    events = [line.split('\t', 4) for line in (path / f'{mode}.tsv').read_text().splitlines()]
     cell_ids = [row[4] for row in events if row[3] == 'cursor.object']
     order = [row[3] for row in events if not row[3].startswith('callback.')]
     start = order.index('cursor.object')
@@ -24,13 +28,30 @@ def run(program, build, out, case, mode):
     require(report['observationComplete'] and report['reloadExit'] == 0, case + ': observation incomplete')
     check, = [row for row in events if row[3] == 'target.check']
     require(check[2] != events[0][2], 'guard unexpectedly ran on the caller')
-    if mode == 'guard':
+    if mode in probe.PREFILLED_CASES:
+        require(cell_ids == ['A1', 'B1'] and
+                [e[4] for e in events if e[3] == 'target.before'] == [probe.ORIGINAL_B1],
+                case + ': missing original cell or text')
+        if mode != 'prefilled':
+            require([e[4] for e in events if e[3] == 'fault.confirmed'] == [mode],
+                    case + ': precondition change missing')
+            require(not ok and report[mode + 'Exit'] == 10 and 'paste.B.issue' not in order,
+                    case + ': stale paste was not refused before dispatch')
+            require(order[start:end] == ['cursor.object', 'target.before', 'tab.issue', 'tab.posted', 'dispatch.ack',
+                                         'cursor.object', 'fault.confirmed', 'target.check',
+                                         'rejected.wrong.target', 'paragraph'], case + ': refusal ordering')
+            retained = 'Changed B1' if mode == 'changed' else probe.ORIGINAL_B1
+            require(all(report[k]['cells'] == [probe.EXPECTED[0], retained, '', '']
+                        for k in ('filled', 'reloaded')), case + ': B1 changed on refusal')
+            return
+    if mode in ('guard', 'prefilled'):
         issue, = [row for row in events if row[3] == 'paste.B.issue']
         native, = [row for row in events if row[3] == 'native.true']
         readback, = [row for row in events if row[3] == 'paste.B.readback']
         require(check[2] == issue[2] == native[2] == readback[2], 'guard and paste ran on different threads')
         require(ok and cell_ids == ['A1', 'B1'], case + ': failed to reach B1')
-        require(order[start:end] == ['cursor.object', 'tab.issue', 'tab.posted', 'dispatch.ack',
+        before = ['target.before'] if mode == 'prefilled' else []
+        require(order[start:end] == ['cursor.object', *before, 'tab.issue', 'tab.posted', 'dispatch.ack',
                                      'cursor.object', 'target.check', 'paste.B.issue',
                                      'native.true', 'paste.B.readback', 'paste.B.return', 'paragraph'],
                 case + ': paste ordering')
@@ -68,4 +89,6 @@ if __name__ == '__main__':
     for label, mode in [('forward', 'guard'), ('lost-key', 'omitted'), ('extra-key', 'extra'),
                         ('late-move', 'interposed'), ('same-cell-edit', 'occupied')]:
         run(program, build, out, label, mode)
-    print('Five SDK controls verified. No general completion guarantee.')
+    for mode in probe.PREFILLED_CASES:
+        run(program, build, out, mode, mode)
+    print('Five original and four prefilled SDK controls verified. No general completion guarantee.')

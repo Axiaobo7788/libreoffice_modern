@@ -201,6 +201,7 @@ int main(int argc, char **argv) {
     const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint || inPlace;
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
+    const bool prefilled = mode == "prefilled" || mode == "shift" || mode == "select" || mode == "changed";
     const bool witness = mode == "watch" || mode == "move";
     const bool cells = mode == "kit-cells" || mode == "uno-cells";
     const bool replace = mode == "cancel-replace" || mode == "written-replace";
@@ -211,7 +212,7 @@ int main(int argc, char **argv) {
                       mode == "pair-stale" || mode == "pair-expired" ||
                       mode == "pair-duplicate" || mode == "pair-replay" ||
                       mode == "pair-cancel-first" || mode == "pair-cancel-next";
-    if (!inPlace && !pair && !lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
+    if (!prefilled && !inPlace && !pair && !lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
@@ -430,6 +431,14 @@ int main(int argc, char **argv) {
         const auto expected = from.adjacent(false);
         if (expected != b || from.adjacent(true).is() || position().cell != a) finish(23);
         record("cursor.object", "A1");
+        std::string original;
+        if (prefilled) {
+            css::uno::Reference<css::text::XText> cell(expected, css::uno::UNO_QUERY_THROW);
+            const auto text = rtl::OUStringToOString(cell->getString(), RTL_TEXTENCODING_UTF8);
+            original.assign(text.getStr(), text.getLength());
+            if (original != "Keep B1 原文") finish(46);
+            record("target.before", original);
+        }
 #endif
         auto beforeTab = mark();
 #ifdef M1_SDK_GUARD
@@ -500,6 +509,24 @@ int main(int argc, char **argv) {
                 text->getString() != rtl::OUString::createFromAscii("occupied")) finish(29);
             record("fault.confirmed", "B1:occupied");
         }
+        if (prefilled && mode != "prefilled") {
+            if (to.cell != expected || !to.collapsed) finish(47);
+            css::uno::Reference<css::text::XTextViewCursorSupplier> supply(to.controller, css::uno::UNO_QUERY_THROW);
+            auto cursor = supply->getViewCursor();
+            css::uno::Reference<css::text::XText> text(expected, css::uno::UNO_QUERY_THROW);
+            if (mode == "changed") {
+                text->setString(rtl::OUString::createFromAscii("Changed B1"));
+                cursor->gotoRange(text->getStart(), false);
+                if (text->getString() != rtl::OUString::createFromAscii("Changed B1")) finish(48);
+            } else if (!cursor->goRight(1, mode == "select")) finish(49);
+            const auto after = position();
+            auto prefix = text->createTextCursorByRange(cursor->getStart());
+            prefix->gotoStart(true);
+            if (!after.sameTable(from) || after.cell != expected || after.collapsed != (mode != "select") ||
+                (mode == "shift" ? prefix->getString() != rtl::OUString::createFromAscii("K")
+                                 : !prefix->isCollapsed())) finish(50);
+            record("fault.confirmed", mode);
+        }
         // Bind the independently derived target, never the last observed cell.
         auto target = from;
         target.cell = expected;
@@ -517,7 +544,8 @@ int main(int argc, char **argv) {
         const auto outcome = lifetime
             ? stock_probe::CloseProbe::run(queue, d, view, target, argv[3], mime, second, sink,
                                            mode != "written-replace" && mode != "written-payload", reuse)
-            : Job::submit(queue, d, view, target, argv[3], mime, second, sink);
+            : Job::submit(queue, d, view, target, argv[3], mime, second, sink,
+                          Job::Shape::SingleLine, original);
         if (witness) {
             broadcast->removeModifyListener(listener);
             record("listener.removed");

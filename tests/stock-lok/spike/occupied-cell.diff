@@ -1,0 +1,32 @@
+--- a/LibreOfficeWorker.cpp
++++ b/LibreOfficeWorker.cpp
+@@ -8,4 +8,5 @@
+ struct TabTransit {
+   stock_probe::Position target;
++  std::string suffix;
+   int view = -1;
+   quint64 epoch = 0;
+@@ -13769,4 +13770,14 @@
+         before = position();
+         expectedCell = before.adjacent(bool(code & 0x1000));
++        if (expectedCell.is()) {
++          try {
++            css::uno::Reference<css::text::XText> text(expectedCell, css::uno::UNO_QUERY_THROW);
++            const auto prior = rtl::OUStringToOString(text->getString(), RTL_TEXTENCODING_UTF8);
++            transit.suffix.assign(prior.getStr(), prior.getLength());
++            measurement("tab.original.bytes", prior.getLength());
++          } catch (const css::uno::Exception &) {
++            expectedCell.clear();
++          }
++        }
+         measurement("tab.expected", expectedCell.is());
+         // Retain nesting for the next A11y delta. Never label the new paragraph
+@@ -13921,5 +13932,7 @@
+         ? Job::submit(tabQueue, d, transit.view, transit.target,
+                       QUrl::fromLocalFile(m_documentPath).toEncoded().constData(),
+-                      mime.constData(), bytes.toStdString(), nullptr, Job::Shape::UpToTwoParagraphs)
++                      mime.constData(), bytes.toStdString(), nullptr,
++                      transit.suffix.empty() ? Job::Shape::UpToTwoParagraphs : Job::Shape::SingleLine,
++                      transit.suffix)
+         : Job::Result::Rejected;
+     measurement("paste.target.checked", result != Job::Result::Rejected);
