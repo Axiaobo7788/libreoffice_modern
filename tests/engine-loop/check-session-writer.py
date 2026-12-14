@@ -15,16 +15,23 @@ WRITER = PAIR['WRITER']
 sha = PAIR['sha']
 
 
-def check_trace(log, edit, *, history=False, typing=False):
+def check_trace(log, edit, *, history=False, typing=False, menu=False):
     events = [json.loads(line) for line in log.read_text().splitlines() if line.startswith('{')]
     steps = ['opened'] + (['before Tab'] if edit else [])
-    if history or typing:
+    if history or typing or menu:
         steps = ['opened', 'undo', 'redo', 'before Tab']
         replies = [json.loads(line.removeprefix('receipt ')) for line in log.read_text().splitlines()
                    if line.startswith('receipt ')]
         assert [r['commandName'] for r in replies] == ['.uno:Undo', '.uno:Redo']
         assert all(r['success'] is True for r in replies)
-        if typing:
+        if menu:
+            steps = ['opened', 'menu opened', 'undo', 'redo']
+            assert [line for line in log.read_text().splitlines() if line.startswith('old accepted')] == [
+                'old accepted 0']
+            assert [(e['text'], e['undo'], e['redo']) for e in events[1:4]] == [
+                ('a', 1, 0), ('a', 1, 1), ('ab', 2, 0)]
+            assert all(e['dirty'] for e in events[1:4])
+        elif typing:
             steps = ['opened', 'owned', 'continued', 'undo', 'redo', 'close guarded']
             assert [e['text'] for e in events[1:6]] == ['b', 'bc', 'b', 'bc', 'bc']
             assert not events[1]['dirty'] and events[2]['dirty']
@@ -53,6 +60,8 @@ def private_session(description, name, *, restart_control=False, history_control
     parser.add_argument('sha256', help='Expected manifest digest compiled into helper')
     if history_control:
         group = parser.add_mutually_exclusive_group()
+        group.add_argument('--menu', action='store_true',
+                           help='Reject a displayed Undo entry after another key or paste')
         group.add_argument('--history', action='store_true',
                            help='Separate single-step history and immediate Tab/save differential')
         group.add_argument('--typing', action='store_true',
@@ -65,6 +74,8 @@ def private_session(description, name, *, restart_control=False, history_control
         name = 'model-restart'
     if history_control and args.history:
         name = 'session-history'
+    if history_control and args.menu:
+        name = 'session-menu'
     if history_control and args.typing:
         name = 'session-typing'
     smoke = runpy.run_path(str(ROOT / 'scripts/agent/run-core-smoke.py'))
@@ -100,6 +111,8 @@ def main():
     cases = {'plain': plain, 'list': [('B1 valueSeed', 2), empty]}
     if out.name == 'session-history':
         cases = {'history': plain}
+    elif out.name == 'session-menu':
+        cases = {kind: [('ab', 0), empty] for kind in ('menu-key', 'menu-paste')}
     elif out.name == 'session-typing':
         cases = {'typing': [('bc', 0), empty]}
     else:
@@ -147,7 +160,7 @@ def main():
             if suffix == 'typing':
                 assert report[key]['owned'] == [('b', 0)] + [empty] * 3
             check_trace(out / key / 'log', suffix != 'reopen', history=suffix == 'history',
-                        typing=suffix == 'typing')
+                        typing=suffix == 'typing', menu=suffix.startswith('menu-'))
 
 
 if __name__ == '__main__':

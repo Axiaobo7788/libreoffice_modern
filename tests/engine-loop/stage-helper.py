@@ -59,7 +59,11 @@ def main():
                         help='Verify the single text selection keyboard navigation patch')
     parser.add_argument('--typing-savepoint', action='store_true',
                         help='Verify the bounded Writer typing group change')
+    parser.add_argument('--history-input', action='store_true',
+                        help='Bind history responses to dispatched text input in the single-owner stage')
     args = parser.parse_args()
+    if args.history_input and not args.typing_savepoint:
+        parser.error('History input requires the pinned single-owner typing stage')
     if args.restart_profile and not args.model_build:
         parser.error('Restart differential requires the model veto')
     if args.count_library and not args.model_build:
@@ -108,7 +112,7 @@ def main():
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
     # Reuse the quarantined ABI checks and unsupported-dialog refusals. Keep
-    # Modern RuntimeConfig (unipoll), session, worker_main and IPC unchanged.
+    # Modern RuntimeConfig (unipoll). Only history-input changes the session and IPC.
     extract(src, ADAPTER, 'CMakeLists.txt', 'engine/lok26', 'engine/LokAdapter.h',
             'engine/LibreOfficeWorker.cpp', 'engine/LibreOfficeWorker.h',
             'tests/writer/WriterTableStructureTests.cpp')
@@ -127,6 +131,11 @@ def main():
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', patch], cwd=src, check=True)
     if args.restart_profile:
         assert PAIR['sha'](engine) == 'f940359155687f805f9ba65c6d558bacc74becc366ed72622d48a62f316b8aee'
+    if args.history_input:
+        menu = HERE / 'history-input.patch'
+        assert PAIR['sha'](menu) == '5eaaa4c3cc7bf2dbf75069177c123d095652e511d8b153de898624d9ecd6eae4'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', menu], cwd=src, check=True)
+        assert PAIR['sha'](engine) == '727e6639b42bf11babcdf7021a506e8409410dfe1a83175d60c7dea9e739bf7e'
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -154,6 +163,8 @@ def main():
         manifest['selection'] = selection
     if args.typing_savepoint:
         manifest['typing'] = typing
+    if args.history_input:
+        manifest['historyInput'] = PAIR['sha'](menu)
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -172,6 +183,8 @@ def main():
         identity['selection'] = selection
     if args.typing_savepoint:
         identity['typing'] = typing
+    if args.history_input:
+        identity['historyInput'] = PAIR['sha'](menu)
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

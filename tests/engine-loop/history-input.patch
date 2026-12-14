@@ -1,0 +1,133 @@
+--- a/engine/LibreOfficeWorker.h
++++ b/engine/LibreOfficeWorker.h
+@@ -480 +480,2 @@
+-                       QStringList undo, QStringList redo, QString error);
++                       QStringList undo, QStringList redo, QString error,
++                       quint64 afterInput);
+@@ -1211,0 +1213,2 @@
++  quint64 m_historyInput = 0;
++  void finishHistoryInput(quint64 intent);
+--- a/engine/LibreOfficeEngine.h
++++ b/engine/LibreOfficeEngine.h
+@@ -492 +492,2 @@
+-                       QStringList undo, QStringList redo, QString error);
++                       QStringList undo, QStringList redo, QString error,
++                       quint64 afterInput = 0);
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -4998,0 +4999 @@
++  m_historyInput = 0;
+@@ -5435,0 +5437,9 @@
++// Only the pinned single-owner Kit calls this after key or text paste
++// returns on the dispatch thread. This identifies the read boundary,
++// not a successful edit, a save receipt or a threaded Kit barrier.
++void LibreOfficeWorker::finishHistoryInput(quint64 intent) {
++  if (!intent || !m_document)
++    return;
++  m_historyInput = intent;
++  scheduleUndoRedoHistoryRefresh();
++}
+@@ -5461 +5471 @@
+-                       history.undo, history.redo, history.error);
++                       history.undo, history.redo, history.error, m_historyInput);
+@@ -13687,0 +13698 @@
++  const auto historyBoundary = qScopeGuard([this, intent] { finishHistoryInput(intent); });
+@@ -13732,2 +13742,0 @@
+-    if (intent)
+-      scheduleUndoRedoHistoryRefresh();
+@@ -13840,0 +13850 @@
++  const auto historyBoundary = qScopeGuard([this, intent] { finishHistoryInput(intent); });
+@@ -13855,2 +13864,0 @@
+-  if (accepted)
+-    scheduleUndoRedoHistoryRefresh();
+--- a/engine/worker_main.cpp
++++ b/engine/worker_main.cpp
+@@ -586 +586 @@
+-            const QStringList &redo, const QString &error) {
++            const QStringList &redo, const QString &error, quint64 afterInput) {
+@@ -588,0 +589 @@
++                {"afterInput", QVariant::fromValue(afterInput)},
+--- a/engine/LibreOfficeEngine.cpp
++++ b/engine/LibreOfficeEngine.cpp
+@@ -3046 +3046,2 @@
+-                         p.value("error").toString());
++                         p.value("error").toString(),
++                         p.value("afterInput").toULongLong());
+--- a/document/DocumentSession.h
++++ b/document/DocumentSession.h
+@@ -689 +689 @@
+-    return m_ready && m_undoRedoHistoryGeneration &&
++    return m_ready && m_undoRedoHistoryGeneration && !m_historyInputPending &&
+@@ -2440,0 +2441,3 @@
++  quint64 m_historyInput = 0;
++  bool m_historyInputPending = false;
++  void expectHistoryAfter(quint64 intent);
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -3447 +3447 @@
+-                 const QString &error) {
++                 const QString &error, quint64 afterInput) {
+@@ -3449 +3449 @@
+-                generation <= m_undoRedoHistoryGeneration)
++                afterInput != m_historyInput || generation <= m_undoRedoHistoryGeneration)
+@@ -3471,0 +3472 @@
++            m_historyInputPending = false;
+@@ -7689,0 +7691,2 @@
++  m_historyInput = 0;
++  m_historyInputPending = false;
+@@ -9353,0 +9357 @@
++  expectHistoryAfter(*input);
+@@ -9433,0 +9438 @@
++    expectHistoryAfter(*input);
+@@ -9464,0 +9470 @@
++  expectHistoryAfter(*input);
+@@ -9523,0 +9530 @@
++  expectHistoryAfter(*input);
+@@ -14490,0 +14498,9 @@
++// Record dispatch order, not numeric intent order. Direct observers can
++// submit another input while markEdited publishes a reservation.
++void DocumentSession::expectHistoryAfter(quint64 intent) {
++  if (!intent)
++    return;
++  m_historyInput = intent;
++  m_historyInputPending = true;
++  emit changed();
++}
+@@ -14493,0 +14510,2 @@
++  if (m_publishingEdit)
++    return false;
+--- a/tests/core/HistoryInvariantTests.cpp
++++ b/tests/core/HistoryInvariantTests.cpp
+@@ -53,0 +54,32 @@
++  void lateHistoryAfterNewerInput() {
++    auto config = lm::RuntimeConfig::discover();
++    config.profile = harness.workPath() + "/history-input-profile";
++    lm::DocumentSession owned(config);
++    using Access = lm::test::SessionTestAccess;
++    Access::ready(owned) = true;
++    Access::epoch(owned) = 17;
++    auto *engine = Access::engine(owned);
++    emit engine->undoRedoHistory(17, 4, {"Paste"}, {}, {});
++    QVERIFY(owned.undoRedoHistoryKnown());
++    owned.key(LOK_KEYEVENT_KEYINPUT, 'b', 513);
++    const auto first = Access::editGeneration(owned);
++    QVERIFY(first);
++    QVERIFY(!owned.undoRedoHistoryKnown());
++    owned.key(LOK_KEYEVENT_KEYINPUT, 'b', 513);
++    const auto second = Access::editGeneration(owned);
++    QVERIFY(second > first);
++    // Higher delivery generations, identical labels, different input.
++    emit engine->undoRedoHistory(17, 5, {"Paste"}, {}, {});
++    emit engine->undoRedoHistory(17, 6, {"Typing", "Paste"}, {}, {}, first);
++    emit engine->undoRedoHistory(16, 7, {"Typing", "Paste"}, {}, {}, second);
++    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(4));
++    QVERIFY(!owned.undoRedoHistoryKnown());
++    QVERIFY(!owned.applyUndoRedoHistory("edit.undo", 1, 17, 6));
++    QCOMPARE(Access::editGeneration(owned), second);
++    emit engine->undoRedoHistory(17, 8, {"Typing", "Paste"}, {}, {}, second);
++    QVERIFY(owned.undoRedoHistoryKnown());
++    emit engine->undoRedoHistory(17, 9, {"Paste"}, {}, {}, first);
++    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(8));
++    QCOMPARE(owned.undoHistory().size(), 2);
++    QVERIFY(owned.dirty());
++  }

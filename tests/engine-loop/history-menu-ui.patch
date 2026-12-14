@@ -1,0 +1,73 @@
+--- a/tests/ui/ClassicShellChromeUiTests.cpp
++++ b/tests/ui/ClassicShellChromeUiTests.cpp
+@@ -2334,0 +2335,70 @@
++  void selectedHistoryAfterInput() {
++    configure(0, 0, false, false, "en");
++    window->resize(1440, 900);
++    window->setProperty("designMode", false);
++    auto *popup = window->findChild<QObject *>("classicReferenceMenu");
++    auto *document = findItem("documentView");
++    QVERIFY(popup && document);
++    auto finish = qScopeGuard([&] {
++      if (QTest::currentTestFailed())
++        capture("menu-failure");
++      if (popup->property("visible").toBool())
++        QMetaObject::invokeMethod(popup, "close");
++      session->close(true);
++    });
++    session->createWriter(true);
++    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
++    QVERIFY(!session->readOnly());
++    session->paste("a");
++    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText() == "a" &&
++                             session->undoHistory().size() == 1, 10000);
++    auto *undo = findItem("classic-dropdown-.uno:Undo");
++    auto *redo = findItem("classic-dropdown-.uno:Redo");
++    QVERIFY(undo && redo);
++    QTRY_VERIFY(undo->isVisible() && undo->isEnabled());
++    pressRenderedButton(undo);
++    QPointer<QQuickItem> old;
++    QTRY_VERIFY(popup->property("visible").toBool() &&
++                (old = findItem("classic-menu-entry-edit.undo-history-0")) &&
++                old->isVisible() && old->isEnabled());
++    capture("menu-before");
++    // Dispatch a real competing edit while the user still has the old
++    // menu open. A disabled row or a dismissed popup is safe.
++    session->paste("b");
++    QTRY_VERIFY(!old || !old->isVisible() || !old->isEnabled());
++    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText() == "ab" &&
++                             session->undoHistory().size() == 2, 10000);
++    if (popup->property("visible").toBool()) {
++      QVERIFY(!old || !old->isVisible() || !old->isEnabled());
++      capture("menu-expired");
++      QTest::keyClick(window, Qt::Key_Escape);
++    }
++    QTRY_VERIFY(!popup->property("visible").toBool());
++    QTRY_VERIFY(undo->isEnabled());
++    pressRenderedButton(undo);
++    QQuickItem *row = nullptr;
++    QTRY_VERIFY(popup->property("visible").toBool() &&
++                (row = findItem("classic-menu-entry-edit.undo-history-0")) &&
++                row->isVisible() && row->isEnabled());
++    auto *a11y = QAccessible::queryAccessibleInterface(row);
++    QVERIFY(a11y && !a11y->state().disabled);
++    QCOMPARE(a11y->text(QAccessible::Name), session->undoHistory().first());
++    capture("menu-fresh");
++    pressRenderedButton(row);
++    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText() == "a" &&
++                             session->redoHistory().size() == 1, 10000);
++    QTRY_VERIFY(document->hasActiveFocus());
++    QTRY_VERIFY(redo->isEnabled());
++    redo->forceActiveFocus();
++    QTest::keyClick(window, Qt::Key_Return);
++    QTRY_VERIFY(popup->property("visible").toBool() &&
++                (row = findItem("classic-menu-entry-edit.redo-history-0")) &&
++                row->isVisible() && row->isEnabled());
++    QTest::keyClick(window, Qt::Key_Return);
++    QTRY_VERIFY_WITH_TIMEOUT(session->surroundingText() == "ab" &&
++                             session->redoHistory().isEmpty(), 10000);
++    QTRY_VERIFY(document->hasActiveFocus());
++    QVERIFY(session->dirty());
++    capture("menu-redone");
++    QVERIFY(warnings.isEmpty());
++  }

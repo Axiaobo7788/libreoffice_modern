@@ -17,7 +17,8 @@ int main(int argc, char **argv) {
         || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY"))
         return 2;
     const QByteArray mode(argv[1]);
-    if (mode != "plain" && mode != "list" && mode != "history"
+    const bool menu = mode == "menu-key" || mode == "menu-paste";
+    if (!menu && mode != "plain" && mode != "list" && mode != "history"
         && mode != "typing" && mode != "reopen") return 2;
     QGuiApplication app(argc, argv);
     QElapsedTimer clock;
@@ -48,7 +49,7 @@ int main(int argc, char **argv) {
                           {"pending", session.savePending()}, {"error", session.error()}};
         if (session.ready())
             event["version"] = QJsonDocument::fromJson(session.runtimeVersion().toUtf8()).object();
-        if (mode == "typing") {
+        if (menu || mode == "typing") {
             event["text"] = session.surroundingText();
             event["undo"] = session.undoHistory().size();
             event["redo"] = session.redoHistory().size();
@@ -102,7 +103,49 @@ int main(int argc, char **argv) {
                     || reply["success"] != QJsonValue(true)) return 16;
             }
         }
-        if (mode == "typing") {
+        if (menu) {
+            session.paste(QStringLiteral("a"));
+            auto matches = [&](QString text, int undo, int redo) {
+                return session.undoRedoHistoryKnown() && session.documentEpoch() == epoch
+                    && session.undoHistory().size() == undo && session.redoHistory().size() == redo
+                    && session.surroundingText() == text && session.dirty();
+            };
+            if (!QTest::qWaitFor([&] { return matches("a", 1, 0); }, 10000)) return 30;
+            const auto old = session.undoRedoHistoryGeneration();
+            state("menu opened");
+            if (mode == "menu-key") {
+                session.key(LOK_KEYEVENT_KEYINPUT, 'b', 513);
+                session.key(LOK_KEYEVENT_KEYUP, 'b', 513);
+            } else {
+                session.paste(QStringLiteral("b"));
+            }
+            // A displayed selection races a newer input. No event pumping
+            // or state reads between dispatching the edit and choosing it.
+            const bool accepted = session.applyUndoRedoHistory("edit.undo", 1, epoch, old);
+            std::printf("old accepted %d\n", int(accepted));
+            if (accepted) {
+                if (!QTest::qWaitFor([&] { return !history.empty(); }, 10000)) return 31;
+                state("stale dispatch");
+                // Retain the resulting document and a fresh reload even on failure.
+            } else {
+                if (session.error().isEmpty() || !QTest::qWaitFor([&] {
+                        return matches("ab", 2, 0) && session.undoRedoHistoryGeneration() > old;
+                    }, 10000)) return 32;
+                if (!history.empty()) return 33;
+                for (bool redo : {false, true}) {
+                    const auto gen = session.undoRedoHistoryGeneration();
+                    if (!session.applyUndoRedoHistory(redo ? "edit.redo" : "edit.undo", 1, epoch, gen))
+                        return 34;
+                    if (!QTest::qWaitFor([&] {
+                            return history.size() == 1 + int(redo)
+                                && session.undoRedoHistoryGeneration() > gen
+                                && (redo ? matches("ab", 2, 0) : matches("a", 1, 1));
+                        }, 10000)) return 35;
+                    state(redo ? "redo" : "undo");
+                    std::printf("receipt %s\n", QJsonDocument(history.last()).toJson(QJsonDocument::Compact).constData());
+                }
+            }
+        } else if (mode == "typing") {
             if (QFile::exists("owned.odt")) return 18;
             auto key = [&](int character, int code) {
                 session.key(LOK_KEYEVENT_KEYINPUT, character, code);
@@ -172,6 +215,7 @@ int main(int argc, char **argv) {
     }
     state("stopped");
     if ((mode == "history" || mode == "typing") && history.size() != 2) return 17;
+    if (menu && history.size() != 2) return 36;
     if (replies != expected) return 27;
     return 0;
 }

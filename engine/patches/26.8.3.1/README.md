@@ -504,3 +504,56 @@ launcher above with `"$t/check-session-writer.py" "$typing" "$typing_pin" --typi
 The frontend may still protect close after Undo. To roll back, use 0005
 or reverse with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch6"`,
 compare the three original files and rebuild Library_sw.
+
+### Modern input boundary for history lists
+
+Use the same Kit binary as 0006. Only the disposable Modern client and
+helper change. Preserve the previous helper and rebuild its roundtrip
+driver against its matching backend with the current probe source.
+
+```bash
+menu="$h/menu"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$menu" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$typing_sha" --history-result --selected-tab \
+  --typing-savepoint --history-input
+```
+
+Check the new manifest pin, then build the isolated client and worker
+together as above, including `history-invariant-tests`. Run the private
+offscreen launcher with the following payloads in separate evidence
+roots. Do not run the programs on the host desktop.
+
+```bash
+# Negative control. Both exports and their reopens must be retained on failure.
+"$t/check-session-writer.py" "$typing" "$typing_pin" --menu
+"$t/check-session-writer.py" "$menu" "$menu_pin" --menu
+"$menu/build/history-invariant-tests" lateHistoryAfterNewerInput undoRedoHistoryCatalogueGuards
+```
+
+Paste a, capture the menu, dispatch b by key or paste and choose the old
+entry without a client event-loop turn. Require rejection, a usable new
+list, Undo to a and Redo to ab, then verify all cells in the saved ODT
+and a fresh reopen. The synthetic late delivery case exercises matching
+labels and overlapping inputs separately. Only the single-owner path
+may use this association. The value describes when the list was read,
+not whether a change succeeded. This overlay never clears dirty, never
+orders arbitrary commands, and does not apply to threaded Kit. Roll
+back by selecting the matching 0006-only client, worker and runtime.
+
+For a real toolbar check, apply only the test slot overlay to the
+disposable menu source. The same live Writer QML, menus and input
+handlers run at both scale factors.
+
+```bash
+patch -d "$menu/src" -p1 --batch --forward --fuzz=0 < "$t/history-menu-ui.patch"
+cmake --build "$menu/build" -j2 --target classic-shell-chrome-ui-tests
+```
+
+Use the same authorized offscreen launcher with
+`"$menu/build/classic-shell-chrome-ui-tests" selectedHistoryAfterInput`
+as payload, setting `QT_SCALE_FACTOR` and `LM_EXPECTED_DPR` to 1 then 2
+in separate runs. Only the owned window is captured. The test supplies
+the intervening paste through the session. It exercises the actual
+dropdown, enabled state, accessible name, mouse, keyboard and document
+focus. This is an integration test, not a source-blind UX review.
