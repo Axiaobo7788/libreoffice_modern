@@ -123,6 +123,101 @@ class SessionLifecycleTests : public QObject {
 private slots:
   void initTestCase() { QVERIFY(harness.isValid()); }
   void cleanup() { resetSession(); owned.clear(); }
+  void saveCannotOvertakePublishingEdit_data() {
+    QTest::addColumn<QString>("operation");
+    for (auto name : {"save", "saveAs", "copy"})
+      QTest::newRow(name) << QString::fromLatin1(name);
+  }
+  void saveCannotOvertakePublishingEdit() {
+    QFETCH(QString, operation);
+    open("mixed script formatting.odt");
+    QFile original(owned);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const auto originalBytes = original.readAll();
+    original.close();
+    const auto source = session->documentUrl();
+    const auto epoch = session->documentEpoch();
+    const auto target = QUrl::fromLocalFile(harness.workPath() + "/early-" + operation + ".odt");
+    const auto text = QStringLiteral("An edit must precede its save.");
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QVERIFY(!session->dirty());
+    QVERIFY(!QFileInfo::exists(target.toLocalFile()));
+
+    QSignalSpy saved(session, &lm::DocumentSession::saved);
+    QSignalSpy copies(session, &lm::DocumentSession::savedCopy);
+    QSignalSpy guarded(session, &lm::DocumentSession::protectedAction);
+    bool attempted = false, pending = false, retried = false;
+    {
+      QObject observer;
+      const auto retry = [&](bool success) {
+        if (!success && !retried) {
+          retried = true;
+          session->save(); // Must not recursively signal another failure.
+        }
+      };
+      connect(session, &lm::DocumentSession::saved, &observer, retry);
+      connect(session, &lm::DocumentSession::savedCopy, &observer, retry);
+      connect(session, &lm::DocumentSession::changed, &observer, [&] {
+        if (attempted || !session->dirty())
+          return;
+        attempted = true;
+        if (operation == "copy")
+          session->saveCopy(target, epoch);
+        else if (operation == "saveAs")
+          session->saveAs(target, "odt", epoch);
+        else
+          session->save();
+        pending = session->savePending() || session->copyPending();
+        session->close();
+      });
+      session->paste(text);
+    }
+    barrier();
+    QVERIFY(attempted);
+    QVERIFY(!pending);
+    QVERIFY(retried);
+    QCOMPARE(guarded.size(), 1);
+    QCOMPARE(guarded.first()[0].toString(), QStringLiteral("close"));
+    QCOMPARE(saved.size(), operation == "copy" ? 0 : 1);
+    QCOMPARE(copies.size(), operation == "copy" ? 1 : 0);
+    if (operation == "copy") {
+      QVERIFY(!copies.first()[0].toBool());
+      QCOMPARE(copies.first()[1].toUrl(), target);
+    } else {
+      QVERIFY(!saved.first()[0].toBool());
+    }
+    QVERIFY(session->dirty() && session->ready());
+    QVERIFY(!session->savePending() && !session->copyPending());
+    QCOMPARE(session->documentEpoch(), epoch);
+    QCOMPARE(session->documentUrl(), source);
+    QVERIFY(!QFileInfo::exists(target.toLocalFile()));
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    QCOMPARE(original.readAll(), originalBytes);
+    original.close();
+
+    // The same edit must be saveable after publication, with no lost text.
+    saved.clear();
+    session->saveAs(target, "odt", epoch);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.first()[0].toBool() && !session->dirty());
+    const auto evidence = formattingEvidenceDir();
+    if (!evidence.isEmpty()) {
+      QVERIFY(QDir().mkpath(evidence));
+      QVERIFY(QFile::copy(target.toLocalFile(), evidence + "/after-" + operation + ".odt"));
+    }
+    session->open(target);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->documentEpoch() != epoch);
+    QCOMPARE(session->documentUrl(), target);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QSignalSpy selected(session, &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(), text);
+    QVERIFY(!session->dirty());
+  }
   void saveCopyReceiptFencesIdentityAndReentrantTargets() {
     openInSession(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));

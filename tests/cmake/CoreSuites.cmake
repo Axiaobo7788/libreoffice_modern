@@ -86,6 +86,7 @@ lm_register_ctest(
   NAME core-session-lifecycle-contract
   TARGET session-lifecycle-tests
   CASES
+    saveCannotOvertakePublishingEdit
     saveCopyReceiptFencesIdentityAndReentrantTargets
     documentStatusStateIsBoundedAndDocumentLocal
     documentPropertiesRequestIsContextBoundAndSingleFlight

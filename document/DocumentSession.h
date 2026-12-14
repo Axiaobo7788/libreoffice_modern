@@ -2162,6 +2162,9 @@ private:
   void pumpTiles();
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
+  bool rejectSaveDuringEditPublication(const QUrl *copyTarget = nullptr);
+  bool m_publishingEdit = false;
+  bool m_reportingEarlySave = false;
   bool pastePngClipboard(quint64 expectedEpoch, bool useWriterDefaultAnchor);
   bool fontSizeStepAvailable(bool increase) const;
   bool stepFontSize(bool increase, quint64 expectedEpoch,

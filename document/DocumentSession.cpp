@@ -35,6 +35,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
+#include <QScopedValueRollback>
 #include <QSet>
 #include <QTimer>
 #include <algorithm>
@@ -8095,6 +8096,9 @@ quint64 DocumentSession::markEdited() {
   m_dirty = true;
   if (!savePending())
     m_lifecycle = Editing;
+  // The caller dispatches this generation only after markEdited returns.
+  // Direct observers must not save an older snapshot as this generation.
+  QScopedValueRollback<bool> publishing(m_publishingEdit, true);
   emit changed();
   return intent;
 }
@@ -14841,6 +14845,20 @@ bool DocumentSession::insertDocument(const QUrl &url,
       });
   return true;
 }
+bool DocumentSession::rejectSaveDuringEditPublication(const QUrl *copyTarget) {
+  if (!m_publishingEdit)
+    return false;
+  // A direct failure observer may itself try to save. Keep the original
+  // refusal single-shot, without another changed() or any request mutation.
+  if (!m_reportingEarlySave) {
+    QScopedValueRollback<bool> reporting(m_reportingEarlySave, true);
+    if (copyTarget)
+      emit savedCopy(false, *copyTarget);
+    else
+      emit saved(false);
+  }
+  return true;
+}
 void DocumentSession::saveCopy(const QUrl &url, quint64 expectedEpoch) {
   saveCopyWithFormat(url, QStringLiteral("odt"), expectedEpoch);
 }
@@ -14856,6 +14874,8 @@ void DocumentSession::saveCopyWithFormat(const QUrl &url,
   // the request already in flight.
   if (copyPending() || savePending() || exportPending() ||
       literalReplacePending())
+    return;
+  if (rejectSaveDuringEditPublication(&url))
     return;
   if (exclusiveDocumentOperationPending()) {
     const auto problem = tableDistributeRowsPending()
@@ -15204,6 +15224,8 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
   if (savePending() || copyPending() || exportPending() ||
       literalReplacePending())
     return; // Do not interrupt another request's confirmation.
+  if (rejectSaveDuringEditPublication())
+    return;
   if (imageResizePending()) {
     m_imageResizeError = m_error =
         tr("Wait for image resizing to finish before saving");
@@ -15372,6 +15394,8 @@ void DocumentSession::saveAs(const QUrl &url, const QString &format, quint64 exp
 void DocumentSession::save(const QUrl &url) {
   if (savePending() || copyPending() || exportPending() ||
       literalReplacePending())
+    return;
+  if (rejectSaveDuringEditPublication())
     return;
   if (imageResizePending()) {
     m_imageResizeError = m_error =
