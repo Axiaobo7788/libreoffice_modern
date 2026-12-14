@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `66ecda5d83c263b35197b28a6d5f4467a839077f16a9e68cac3077a418ea8a41`.
+`differential-index.json` has SHA-256 `ec3faed868c94f85781f22872b2d48201c4138e544b987d171573701486b77f6`.
+The previous `differential-index.before-preinit-loop.json` has SHA-256 `13d2942379578a4420ba053e9483c0d9a1d3d3d000de1337d5170cf5ce7bfff9`.
+The previous `differential-index.before-stock-return.json` has SHA-256 `66ecda5d83c263b35197b28a6d5f4467a839077f16a9e68cac3077a418ea8a41`.
 The previous `differential-index.before-prefix-proof.json` has SHA-256 `c2dfdae8643b796085a59990b498c1dce640e7e0bf515ba5899a50e9887318c5`.
 The previous `differential-index.before-return-proof.json` has SHA-256 `9fefc2ba78eda0230e6af04278dc6592937b181886dd51f0a507ca0a359945e4`.
 The previous `differential-index.before-return-undo.json` has SHA-256 `bc22a5a41967fa7a77fcc68a53e065c5dc9a82b00e203eab718cb337a9982705`.
@@ -1101,6 +1103,28 @@ The initial compile error and Qt header warning are retained. Only fresh
 paste-only sessions with contiguous IDs starting at 1 are in scope. No
 physical key receipt, general clean point, cross-thread atomicity guarantee
 or production change follows.
+
+**Reverse stock reproduction (140, `37a9f99`).**
+The [two-file diagnostic](../tests/stock-lok/README.md#shifttab-back-to-a1-without-a-frontend)
+confirmed B1 at offset 8 before both direct Shift+Tab trials. In trial 1,
+paste returned true 777 µs after key issue. The edited B1 and A1 focus
+callbacks arrived at 9,607 and 9,622 µs respectively. Save succeeded.
+B1 contained `B1 valueR:Keep B1 原文`. In trial 3 the A1 notification
+preceded the return from posting the key pair and A1 became `R:A1 中文`.
+Both observed controls matched. The two forward controls, with and without
+seed text, persisted a wrong A1. All six independent reopens matched their
+first XML. All 16 altered setup traces were rejected. These timings do not
+establish causality or a safe wait. No Qt, SDK or helper was linked.
+
+**Two-stage startup (141).** Insert only the public `lok_preinit` before
+`lok_init_2` in the existing loop control. Both release builds printed
+`Init vcl` and returned 0 at the preliminary stage. Full initialization
+then supplied the pinned BuildId. Main and worker reached one poll each on
+25.8.3.2 and no polls or wakes on 26.8.3.1. The
+[preload](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8323-L8329)
+and [second initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8368-L8415)
+both reach VCL initialization with unipoll. Same process, no fork,
+no document and no change to the stock engine.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
