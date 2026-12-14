@@ -4508,9 +4508,16 @@ LmApplicationWindow {
         }
         function submit() {
             if (!documentPropertiesSave.enabled) return
+            // Writer displays a comma-space list even when the user types
+            // commas alone. Keep untouched metadata and the exact readback check.
+            const original = data.keywords || ""
+            const input = documentPropertiesKeywords.text
+            const keywords = input === original ? original : input.split(",")
+                .map(part => part.replace(/^[ \t]+|[ \t]+$/g, ""))
+                .filter(part => part.length > 0).join(", ")
             if (documentPropertiesTitle.text === (data.title || "")
                     && documentPropertiesSubject.text === (data.subject || "")
-                    && documentPropertiesKeywords.text === (data.keywords || "")
+                    && keywords === original
                     && documentPropertiesComments.text ===
                        (data.comments || "")) {
                 close()
@@ -4520,7 +4527,7 @@ LmApplicationWindow {
             waiting = documentSession.updateDocumentProperties(
                 documentPropertiesTitle.text,
                 documentPropertiesSubject.text,
-                documentPropertiesKeywords.text,
+                keywords,
                 documentPropertiesComments.text,
                 requestEpoch, requestContextGeneration,
                 preparationTicket)

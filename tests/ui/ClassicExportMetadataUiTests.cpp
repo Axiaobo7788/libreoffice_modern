@@ -1451,6 +1451,59 @@ private slots:
     QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
             !session->recoveryRequired());
 
+    // A comma separates entries even when the user types no space.
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentPropertiesAvailable(), 10000);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 10000);
+    QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QTRY_VERIFY(title->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTest::keyClick(window, Qt::Key_Tab);
+    QTRY_VERIFY(keywords->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+    for (auto key : {Qt::Key_A, Qt::Key_Comma, Qt::Key_B, Qt::Key_Comma, Qt::Key_A})
+      QTest::keyClick(window, key);
+    QCOMPARE(keywords->property("text").toString(), QString("a,b,a"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 2, 10000);
+    QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
+    QCOMPARE(updated.last()[3].toMap().value("keywords").toString(), QString("a, b, a"));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QSignalSpy saved(session, &lm::DocumentSession::saved);
+    QTest::keyClick(window, Qt::Key_S, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    QProcess oracle;
+    oracle.start(QStringLiteral(LM_PYTHON_EXECUTABLE),
+                 {QStringLiteral(LM_TEST_SCRIPTS "/verify_document_properties.py"),
+                  source, QStringLiteral("Qt Classic metadata UI\n中文说明"),
+                  QStringLiteral("[\"a\", \"b\", \"a\"]"),
+                  "--title", QStringLiteral("Example title 中文"),
+                  "--subject", QStringLiteral("Example subject")});
+    QVERIFY(oracle.waitForFinished(10000));
+    QVERIFY2(oracle.exitStatus() == QProcess::NormalExit && oracle.exitCode() == 0,
+             oracle.readAllStandardError().constData());
+
+    // Separator spacing alone must not start a second metadata edit.
+    QTRY_VERIFY_WITH_TIMEOUT(session->documentPropertiesAvailable(), 10000);
+    entry = openEntry();
+    QVERIFY(entry && entry->isEnabled());
+    pressRenderedButton(entry);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 3, 10000);
+    QVERIFY2(prepared.last()[4].toBool(), qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(keywords->property("text").toString(), QString("a, b, a"));
+    keywords->setProperty("text", QStringLiteral("a, b,a"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(updated.size(), 2);
+    QVERIFY(!session->documentPropertiesPending() && !session->dirty());
+
     QVERIFY(QFile::copy(source, readonly));
     QVERIFY(QFile::setPermissions(
         readonly, QFileDevice::ReadOwner | QFileDevice::ReadGroup |
@@ -1467,10 +1520,11 @@ private slots:
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE_WITH_TIMEOUT(triggered.size(), keyboardTriggerCount + 1,
                               10000);
-    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 4, 10000);
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
     QTRY_VERIFY(dialog->property("visible").toBool());
+    QCOMPARE(keywords->property("text").toString(), QString("a, b, a"));
     QTRY_VERIFY(close->hasActiveFocus());
     QVERIFY(!title->isEnabled() && !subject->isEnabled() &&
             !keywords->isEnabled() && !comments->isEnabled() &&
