@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `f73359dd8bc43a564956dc95f2858932a1d9f0983b26211219c21e823289ddff`.
+`differential-index.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
+The previous `differential-index.before-history-menu.json` has SHA-256
+`f73359dd8bc43a564956dc95f2858932a1d9f0983b26211219c21e823289ddff`.
 The preceding `differential-index.before-release-history.json` has SHA-256
 `0df627b859d93ee893126bfc9f091bf93fda2758174f07a40437902e60b8dcc7`.
 The preceding `differential-index.before-signed-control.json` has SHA-256 `dc06ca425f48674653b790a04911b8a0baad19f35012ae9d9e6581603c95a5ac`.
@@ -732,6 +734,31 @@ Local index entries `releaseDifferential` and `releaseSession` at `1865803`
 cover 25 and 16 fresh process re-exports respectively. `releaseFirstPoll`
 and `releaseTableHistory` at `fd43c43` retain the startup and insertion
 evidence, including the failed controls. No historical PASS was transferred.
+
+**History admission (M1 dependency pull-forward).** Local groups 50–52 at
+`980c3d7` and 53–57 at `5b688d9` keep original exits, helper hashes,
+commands and 157 independent re-exports. Each used generated documents and
+a private bus and profile. These are session/API experiments. The
+[menu](../qml/components/LmClassicChrome.qml) also checks epoch and generation
+after close. Reachability through ordinary GUI gestures is unverified.
+
+| Index key | Fresh re-exports | Observation |
+| --- | ---: | --- |
+| releaseHistoryClean | 18 | On both versions Undo and Redo restored expected cells. Paste returned clean. After key and extended text, modified was false but unresolved intents 2 and 3 still protected close. |
+| releaseUndo | 28 | Seven complete shortcut controls produced correct files despite 14 false command results. The eighth, 26 key-after, saw native B1 text and no usable list. It exited 3 before Undo. |
+| historySplit | 12 | Reading before the edit yielded one count and one action. Delivering between reads yielded one count and two actions. Both observations failed. Three diagnostic re-reads recovered. |
+| historyRefresh | 16 | Without injection, key and extended text each exposed one action before two. Four cases and seven Foundation functions completed. Preserve nine libcurl warnings. |
+| historyReplay | 20 | Four [typed menu cases](../tests/stock-lok/README.md#does-the-undo-list-describe-the-edit) preserved A1 and cycled B1. An original transient count mismatch and a successful nested Copy missing the edit remain failures. |
+| historyToken | 26 | Five immediate requests used the old one-step entry after B1 input. They removed B1, not the A1 paste displayed before typing. Two delayed controls rejected the old generation. |
+| historyReserve | 29 | Invalidate at edit reservation. All seven old requests refused and both new menu controls worked. One 26 key list remained stale until deadline. One count mismatch preceded a corrected list. |
+| historyArrival | 8 | An injected early snapshot advanced generation 5 to 6. After B1 contained b, the list still named Paste. Selecting it undid typing. A second read at generation 7 correctly showed typing. |
+
+[Kit handles the four queries separately](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6700-L6753).
+A newer response number establishes neither the edit that produced the list
+nor the action that a positional Undo will remove. An extra focus-triggered
+read may improve the display. It cannot admit a mutation or release Save.
+Retain the failed offline checks for the duration inferred from the last signal
+and the transient count mismatch. Neither is a permission to replay input.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
