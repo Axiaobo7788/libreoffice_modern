@@ -8,10 +8,12 @@ import runpy
 import shutil
 import subprocess
 import tarfile
+from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MODERN = '8aea6811f74a9c3451a689ef7e6a87c20a5c1d46'
+KEYWORDS = '5e4dbc2337fb26ae24430c7546624830e0e1ecab'
 ADAPTER = '3faa1a8c4057b8809344ec7639169b7936656d57'
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
@@ -23,6 +25,37 @@ def extract(dst, commit, *paths):
     blob = subprocess.check_output(['git', 'archive', commit, '--', *paths], cwd=ROOT)
     with tarfile.open(fileobj=io.BytesIO(blob)) as archive:
         archive.extractall(dst, filter='data')
+
+
+def writer_exports(build, runtime, files, meta, digest):
+    """Pin both export filters and Writer HTML's Forms dependency together."""
+    libraries = ('libpdffilterlo.so', 'libwpftwriterlo.so',
+                 'libwriterperfectlo.so', 'libwpg-0.3-lo.so.3', 'libfrmlo.so')
+    components = ('filter/source/pdf/pdffilter.component',
+                  'writerperfect/source/writer/wpftwriter.component', 'forms/util/frm.component')
+    paths = ['instdir/program/' + name for name in libraries]
+    paths += ['workdir/ComponentTarget/' + name for name in components]
+    assert all((build / path).resolve(strict=True).is_relative_to(build) for path in paths)
+    extra = {path: PAIR['sha'](build / path) for path in paths}
+    assert hashlib.sha256(json.dumps(extra, sort_keys=True).encode()).hexdigest() == digest
+    for name in libraries:
+        rel = 'program/' + name
+        assert rel not in files
+        shutil.copyfile(build / 'instdir' / rel, runtime / rel)
+        files[rel] = extra['instdir/' + rel]
+
+    # Preserve the original registry in the new stage, outside its runtime.
+    registry = 'program/services/services.rdb'
+    assert PAIR['sha'](runtime / registry) == meta['candidate'][registry]
+    (runtime / registry).rename(runtime.parent / 'before-exports.rdb')
+    packed = STAGE['services'](build, runtime / 'program', runtime.parent)
+    assert packed == meta['components'] | {k: v for k, v in extra.items() if k.endswith('.component')}
+    files[registry] = PAIR['sha'](runtime / registry)
+    required = {'com.sun.star.comp.PDF.PDFFilter', 'com.sun.star.comp.Writer.EPUBExportFilter'}
+    tree = ET.parse(runtime / registry)
+    assert required <= {item.attrib['name'] for item in tree.iterfind('.//{*}implementation')}
+    assert tree.find('.//{*}service[@name="com.sun.star.form.Forms"]') is not None
+    return dict(inputs=digest, registry=files[registry])
 
 
 def model_layer(args, meta):
@@ -45,12 +78,11 @@ def model_layer(args, meta):
 
 def count_labels(pristine, dest):
     """Extract stock English UI resources only from the reviewed 26.8.3.1 input."""
-    from xml.etree import ElementTree
     base = Path(pristine).resolve(strict=True)
     ui = base / 'sw/uiconfig/swriter/ui/wordcount.ui'
     digest = PAIR['sha'](ui)
     assert digest == '8e6ab36af4a24b6c90a97654e4619ce8b4d9a2752e04e438782cd8796cf2c952'
-    tree = ElementTree.parse(ui)
+    tree = ET.parse(ui)
     ids = {'title': 'WordCountDialog', 'selectionLabel': 'label9', 'documentLabel': 'label10',
            'wordsLabel': 'label1', 'charactersIncludingSpacesLabel': 'label2',
            'charactersExcludingSpacesLabel': 'label3', 'cjkLabel': 'cjkcharsft',
@@ -95,7 +127,11 @@ def main():
                         help='Use the reviewed tiled comment coordinate fix in the count stage')
     parser.add_argument('--properties', action='store_true',
                         help='Use the bounded live Writer properties stage after 0007')
+    parser.add_argument('--writer-exports', metavar='EXPORT_INPUTS_SHA256',
+                        help='Add the pinned PDF, EPUB and HTML dependencies and tested keyword editor')
     args = parser.parse_args()
+    if args.writer_exports is not None and (not args.properties or not args.writer_exports):
+        parser.error('Writer exports requires the properties stage and a digest')
     if args.properties and not args.annotation_vcl:
         parser.error('Properties requires the annotation stage')
     if args.annotation_vcl is not None and (not args.annotation_vcl or not args.count_consumer):
@@ -161,6 +197,8 @@ def main():
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
+    if args.writer_exports:
+        extract(src, KEYWORDS, 'qml/Main.qml', 'tests/ui/ClassicExportMetadataUiTests.cpp')
     # Reuse the quarantined ABI checks and unsupported-dialog refusals. Keep
     # Modern RuntimeConfig (unipoll). Only history-input changes the session and IPC.
     extract(src, ADAPTER, 'CMakeLists.txt', 'engine/lok26', 'engine/LokAdapter.h',
@@ -239,6 +277,8 @@ def main():
         if args.annotation_vcl:
             shutil.copyfile(vcl, runtime / PAIR['VCL'])
             files[PAIR['VCL']] = annotation['library']
+        if args.writer_exports:
+            exports = writer_exports(build, runtime, files, meta, args.writer_exports)
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -259,6 +299,8 @@ def main():
         manifest['annotation'] = annotation
     if args.properties:
         manifest['properties'] = properties
+    if args.writer_exports:
+        manifest['writerExports'] = exports
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -285,6 +327,8 @@ def main():
         identity['annotation'] = annotation
     if args.properties:
         identity['properties'] = properties
+    if args.writer_exports:
+        identity.update(writerExports=exports, editor=KEYWORDS)
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

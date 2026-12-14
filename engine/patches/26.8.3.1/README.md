@@ -684,3 +684,57 @@ Never replay the write from its boolean command result. To roll back,
 restore the previous matching pair or reverse only 0008 with
 `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$p8"`, verify
 `sw/source/uibase/uno/loktxdoc.cxx` matches 0003 and rebuild Library_sw.
+
+### Writer export components after 0008
+
+No additional Core patch. Starting from the verified properties build,
+build the two official filter targets and the Forms service required by
+Writer HTML, then pin the eight new files as a set.
+Use the same archive, configuration and headless build. The paths below
+describe the Linux subset with system libepubgen and a bundled libwpg.
+Do not substitute libraries from a desktop installation.
+
+```bash
+make -C "$candidate" -f Makefile.gbuild -j2 Library_pdffilter Library_wpftwriter Library_frm
+export_sha=$(python3 -B - "$candidate" <<'PY'
+from pathlib import Path
+from hashlib import sha256
+import json, sys
+base = Path(sys.argv[1])
+paths = [
+    'instdir/program/libpdffilterlo.so',
+    'instdir/program/libwpftwriterlo.so',
+    'instdir/program/libwriterperfectlo.so',
+    'instdir/program/libwpg-0.3-lo.so.3',
+    'instdir/program/libfrmlo.so',
+    'workdir/ComponentTarget/filter/source/pdf/pdffilter.component',
+    'workdir/ComponentTarget/writerperfect/source/writer/wpftwriter.component',
+    'workdir/ComponentTarget/forms/util/frm.component',
+]
+files = {name: sha256((base / name).read_bytes()).hexdigest() for name in paths}
+print(sha256(json.dumps(files, sort_keys=True).encode()).hexdigest())
+PY
+)
+exports="$h/writer-exports"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$exports" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$properties_sha" --history-result --selected-tab \
+  --typing-savepoint --history-input --count-consumer --annotation-vcl "$vcl_sha" \
+  --properties --writer-exports "$export_sha"
+```
+
+Before running, compare the new inventory with the properties package.
+Require exactly five added libraries and a rebuilt office component
+registry. Keep the control registry unchanged. The upstream component
+packer must retain the original entries and add only pdffilter, frm and
+wpftwriter. The latter also registers import services. This does not
+qualify those formats or their distribution dependencies. Use the worker
+compiled with the new manifest pin. Only this stage picks up the editor
+and expanded metadata test from `5e4dbc2`. Check the UI and its test
+sources against that commit independently of the older Modern base.
+
+Use the private launcher and generated fixtures for the PDF contract,
+EPUB and HTML identity/history, bypass cases, separate timeout/crash cases,
+the Classic export/metadata group and PDF page and fault cases. Inspect
+the exported contents. File existence alone is insufficient. Roll back
+by selecting the complete 0008 pair. Never combine helpers and runtimes.
