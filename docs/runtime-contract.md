@@ -78,6 +78,46 @@ three groups. The local `engine-loop-01/session-audit.json` binds each run to it
 input diff, binary hashes and isolated logs. Keep the libcurl version, language
 allowlist and injected helper shutdown warnings. No full product gate or promotion.
 
+**Document replacement during input (`902c4a3`).** In a controlled direct
+observer, saving while publishing an edit reported failure. Its listener
+explicitly discarded A and opened B. The original paste then picked up B's
+epoch. A real Select All of B returned `OLD-DOCUMENT-ONLYAlpha formatting sample.`
+on the first line. This demonstrates a wrong-document edit in memory. No
+claim about disk corruption or normal GUI reachability follows from this test.
+The session now retains the original input epoch through context invalidation
+and edit publication. A closed or replaced document cancels dispatch. Zero
+intent remains valid for navigation. This check covers synchronous reentry,
+not asynchronous completion of earlier Writer operations.
+
+With the same 25.8.3.2 control, B retained its exact original text and stayed
+clean for direct, clipboard and plain paste, key, composition, cut and bold.
+The plain-text API also returned refusal. The three save scenarios above again
+matched the XML and reopened text. Across protocol, history, rendering,
+session lifecycle, copy and Foundation controls, 87 Qt Test entries passed
+including setup and teardown, with no skips. All three Shared Core Smoke
+groups passed separately. Keep `switch-01` (failure), `switch-02`, `smoke-02`,
+and `second-audit.json` under `engine-loop-01`. Audit SHA-256
+`9faf9457ce0f94a149e276f4ff15718e8e5671c294b26456995a74f28525d5f1`.
+The same loader, language and deliberate helper shutdown diagnostics remain.
+
+**Public Kit reference (`29ac037`).** The [isolated document control](../engine/patches/26.8.3.1/README.md#public-kit-document-control)
+checked TDF 25.8.3.2, BuildId `8ca8d55c161d602844f5428fa4b58097424e324e`.
+On the caller thread, one poll issued physical Tab, paste and immediate
+Save As. In the plain case the B1 notification arrived after saving. Both
+the original and the fresh-process re-export had A1 `A1 中文` and B1
+`B1 value`. At the start of a numbered paragraph, both files contained
+`B1 valueSeed` in A1 at depth two, with B1 empty. A2 and B2 stayed empty.
+Keep `writer-t25-01` as a failed first validator. It expected bare `Seed`
+in accessibility text. The historical list control and the exact saved
+trace instead show `1. Seed`, position and list prefix length both 3.
+The immutable trace was rechecked separately before running the tracked
+control. `public-loop-control-01` results SHA-256
+`940f8ebcd3f7e69519c175dcf687bc1e72f29e2af9c963e6124e2c1b0c09c01a`.
+Use a separate source and binary identity for 26.8.3.1. The SVP-only
+configuration without database connectivity linked VCL but failed at
+svxcore with unresolved dbtools and OSQLParser references. Keep that
+negative build. Restore upstream database connectivity for the Kit build.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

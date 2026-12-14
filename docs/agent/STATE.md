@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `16dd326d22cd4c6ea7a72ccbe6c932efbd5ad464`
-REMAINDER_AUDIT_SOURCE: `16dd326d22cd4c6ea7a72ccbe6c932efbd5ad464`
+CURRENT_CHECKPOINT_SOURCE: `29ac037f816e896ee2d4849b4dd3d7291eff77e1`
+REMAINDER_AUDIT_SOURCE: `29ac037f816e896ee2d4849b4dd3d7291eff77e1`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M1-2 / ACTIVE — Linux Kit 单线程事件循环与 Modern 保存顺序回归，实验分支隔离`
-NEXT_READY: `READY — 构建同源的独立 sofficeapp / Kit 服务环境，验证公开 runLoop 首次轮询、停止和 threaded 对照，再做真实表格、列表、保存与独立重开。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。bbb9324 与 16dd326 已验证自建 VCL 主线程和工作线程的入口与退出，尚未验证完整 Kit。f4a31e5 的 25.8 隔离保存、ODT、重开和 Shared Core Smoke 通过。完整应用门禁、实验分支 hosted CI NOT RUN。`
+NEXT_READY: `READY — 完成启用 dbtools 的同源 Kit 构建。先比较原版与候选的公开 runLoop 首次轮询、退出与 threaded 对照，再用已校准的表格及列表检查保存与独立重开。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 已验证配对 VCL 入口及 29ac037 的 25.8.3.2 公共 Kit 对照。902c4a3 的跨文档保护、隔离保存与 Shared Core Smoke 通过。26.8 候选的完整 Kit、完整应用门禁、实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -34,7 +34,8 @@ CI_STATUS: `SUCCESS`
 - 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证见 `engine-loop-01/vcl-pair-01/receipt`。仅候选库有首次 poll，已排除缺少桥导致的启动失败，保留原版探针 SIGSEGV 和第一次增量编译超时。Kit 必须独立验证，禁止混装发行库。
-- 选择顺序：先恢复原生按键路径，避免维护目标推断和事件泵。Modern 侧已独立保护编辑发布通知内的 Save / Save As / copy，尚未进入 main。隔离证据在 `.local/m1-26.8.3-differential/engine-loop-01/`，含 session-audit.json、smoke-01 和原始失败 negative-01。仅当单线程路径实测不可行或仍缺所需语义时，再考虑最小操作回执。保留旧版失败与全部 PARKED 边界。
+- 25.8 真实 Kit 基准已校准。普通表格换格，编号段落留在 A1 且加深一级，均验证同轮保存和新进程重开。保留首版前缀判据失败 writer-t25-01、正式对照 public-loop-control-01 和关闭数据库支持时的 Kit 链接失败。见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。只有单线程路径失败或语义不足时再评估操作回执。
+- Modern 并行回归：保存通知内替换文档，曾使 A 的粘贴进入 B 的正文。902c4a3 在派发前检查原文档，七条路径均保留 B 的正文与 clean 状态。未证明日常 GUI 可触发，未进入 main。见 `.local/m1-26.8.3-differential/engine-loop-01/` 的 negative-01、session-audit.json、switch-01、second-audit.json、smoke-02。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
 ### Phase 2 Architecture Batch — M1-2 / Linux Kit unipoll lifecycle
