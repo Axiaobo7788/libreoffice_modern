@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `1cad438efc86e145881a52bbe2fc7373adef41f5907523db482f653bb8098f28`.
+`differential-index.json` has SHA-256 `bec9257cb30b96b8900cc5c8595c009d8d5885b8713589da9933a24d2300bf69`.
+The previous `differential-index.before-pump.json` has SHA-256 `1cad438efc86e145881a52bbe2fc7373adef41f5907523db482f653bb8098f28`.
 The previous `differential-index.before-lifetime.json` has SHA-256 `8912aa5d2a304a5c765de6e712ca96efce13a7180fa92cfdd1da7d4c6c3a0677`.
 The previous `differential-index.before-claim.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
 The previous `differential-index.before-intent.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
@@ -356,6 +357,33 @@ the replay notes and SHA-256 manifest. The final four SDK suites checked
 12 cases with fresh-process re-export. Retain six native rejections
 (10), one uncertain effect (11), both earlier control failures and the
 held-reference exit. This establishes no physical key receipt.
+
+**M1 event pumping and payload ownership.** The local
+`stockOrdering.eventPump` entry points to `reschedule-09/{results.json,
+reproduction.md,SHA256SUMS}`. Ten SDK controls on `fc0756d` posted physical
+Tab within a VCL turn. All saved cells agreed with live reads and fresh
+process re-exports. Seven missed the target or requested text. Each arm
+ran once, so these are counterexamples only.
+
+| Action before direct Kit paste | Tab alone | Tab then a queued extra move |
+| --- | --- | --- |
+| No event processing | A1 | A1 |
+| XReschedule | B1 | A2 |
+| XToolkitExperimental.processEventsToIdle | B1 | A2 |
+
+All six direct pastes returned true. Both pumps ran the deliberately
+queued B1 → A2 navigation inside the call. The [toolkit methods](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/toolkit/source/awt/vclxtoolkit.cxx#L2429-L2466)
+process other events and provide no operation identity.
+
+The four command controls staged `B1 value` on the isolated Kit clipboard.
+[Threaded Kit](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L5331-L5338)
+requests async dispatch. A [result listener](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L5529-L5536)
+[forces synchronous Sfx dispatch](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L628-L657).
+Both notifying `.uno:Paste` calls wrote to A1 inline and reported success.
+Without notification the ordinary sample wrote B1. Replacing the payload
+after command return but before leaving the turn persisted `second packet`
+in B1 instead. All four cursors settled on B1. A deferred paste must retain
+its own request bytes. This still leaves physical key completion unresolved.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
