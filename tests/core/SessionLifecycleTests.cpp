@@ -220,12 +220,14 @@ private slots:
   }
   void replacingDocumentDuringEditPublicationCannotRedirectInput_data() {
     QTest::addColumn<QString>("route");
-    for (const char *name : {"paste", "clipboard", "plain", "key", "composition", "cut", "bold"})
+    for (const char *name : {"paste", "clipboard", "plain", "key", "composition",
+                             "cut", "bold", "replacement"})
       QTest::newRow(name) << QString::fromLatin1(name);
   }
   void replacingDocumentDuringEditPublicationCannotRedirectInput() {
     QFETCH(QString, route);
-    open("mixed script formatting.odt", route);
+    const bool replacingText = route == "replacement";
+    open(replacingText ? "formatting validation.odt" : "mixed script formatting.odt", route);
     const auto epoch = session->documentEpoch();
     const auto next = harness.workPath() + "/replacement-" + route + ".odt";
     const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
@@ -236,6 +238,14 @@ private slots:
       QGuiApplication::clipboard()->setText(marker);
     if (route == "plain")
       QTRY_VERIFY(session->plainTextPasteAvailable());
+    if (replacingText) {
+      // Identical paragraphs and cursor offsets in different documents.
+      QTRY_VERIFY(session->textContextValid());
+      QCOMPARE(session->surroundingText(), QStringLiteral("Alpha formatting sample."));
+      QCOMPARE(session->cursorPosition(), 0);
+    }
+    QSignalSpy rejected(session, &lm::DocumentSession::replacementRejected);
+    bool accepted = false;
     bool attempted = false, replaced = false;
     {
       QObject observer;
@@ -265,6 +275,8 @@ private slots:
         session->copy(true);
       else if (route == "bold")
         session->command(".uno:Bold");
+      else if (replacingText)
+        accepted = session->replaceTextContext("Alpha formatting sample.", 0, 0, 1, marker);
       else
         QFAIL("Unknown edit route");
     }
@@ -280,6 +292,9 @@ private slots:
     QTRY_VERIFY(!selected.isEmpty());
     QCOMPARE(selected.last()[0].toString(),
              QStringLiteral("Alpha formatting sample.\nBeta formatting sample."));
+    QVERIFY(!accepted);
+    if (replacingText)
+      QCOMPARE(rejected.size(), 1);
     QVERIFY(!session->dirty());
   }
   void saveCopyReceiptFencesIdentityAndReentrantTargets() {

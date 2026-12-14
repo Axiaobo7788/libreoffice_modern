@@ -8232,16 +8232,16 @@ void DocumentSession::finishFontSizeStep(bool applied, const QString &error,
 bool DocumentSession::replaceTextContext(const QString &expectedText,
                                          int expectedCursor, int from,
                                          int length, const QString &commit) {
-  if (!m_ready || m_readOnly || exclusiveDocumentOperationPending() ||
-      literalReplacePending() || !textContextValid() ||
-      expectedText != m_contextText ||
-      expectedCursor != m_contextCursor) {
+  const bool valid = m_ready && !m_readOnly && !exclusiveDocumentOperationPending() &&
+                     !literalReplacePending() && textContextValid() &&
+                     expectedText == m_contextText && expectedCursor == m_contextCursor;
+  const auto input = valid ? reserveInput(m_epoch, true) : std::nullopt;
+  if (!input) {
     emit replacementRejected(
         "Current document context is unavailable or stale");
     return false;
   }
-  const auto intent = markEdited();
-  QMetaObject::invokeMethod(m_engine, [=, this] {
+  QMetaObject::invokeMethod(m_engine, [=, this, intent = *input] {
     m_engine->replaceTextContext(expectedText, expectedCursor, from, length,
                                  commit, intent);
   });
