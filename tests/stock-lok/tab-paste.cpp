@@ -114,8 +114,9 @@ int main(int argc, char **argv) {
     stock_probe::QueueFence queue;
 #else
     const bool tail = mode == "tail-key" || mode == "tail-text";
+    const bool history = mode == "history-repeat" || mode == "history-control";
     if (mode != "immediate" && mode != "double-immediate" && mode != "reload"
-        && !keyControl && !saveInput && !tail) return 2;
+        && !keyControl && !saveInput && !tail && !history) return 2;
 #endif
     events.reserve(256);
     record("start", mode);
@@ -214,6 +215,41 @@ int main(int argc, char **argv) {
                ? "A2" : "other");
         paragraph(d);
 #else
+    } else if (history) {
+        const auto start = mark();
+        auto key = [&](int ch, int code) {
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, ch, code);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, ch, code);
+        };
+        record("tab.issue");
+        key(0, 1282);
+        record("tab.posted");
+        if (!observed(start, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "col")) finish(40);
+        paragraph(d);
+        auto read = [&](const char *id) {
+            char *raw = api->getCommandValues(d, id);
+            if (!raw) finish(41);
+            std::string data(raw);
+            free(raw);
+            record(id, data);
+            return data;
+        };
+        auto sample = [&](int n, char ch, const std::string &expected) {
+            const auto before = mark();
+            record("typing", std::to_string(n));
+            for (int i = 0; i < n; ++i) key(ch, ch == 'b' ? 513 : 514);
+            if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED, expected.c_str()))
+                record("observation.deadline");
+            paragraph(d);
+            return std::vector<std::string>{read(".uno:UndoCount"), read(".uno:Undo"),
+                                            read(".uno:RedoCount"), read(".uno:Redo")};
+        };
+        const std::string prefix(64, 'b');
+        const char last = mode == "history-repeat" ? 'b' : 'c';
+        const auto one = sample(64, 'b', prefix);
+        const auto two = sample(1, last, prefix + last);
+        // Compare before TSV formatting. Always preserve and reopen the file.
+        record("history.comparison", one == two ? "identical" : "different");
     } else if (saveInput || tail) {
         const auto before = mark();
         record("tab.issue");

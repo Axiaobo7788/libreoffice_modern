@@ -22,11 +22,16 @@ SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "mo
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 SAVE_CASES = ("save-key", "save-text")
 TAIL_CASES = ("tail-key", "tail-text")
+HISTORY_CASES = ("history-repeat", "history-control")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
 
 class UncertainEffect(RuntimeError):
     """The operation may have modified the model. Do not replay it."""
+
+
+class UnexpectedMarkup(ValueError):
+    """The strict plain-text oracle cannot interpret a generated paragraph."""
 
 
 def sha(path):
@@ -77,6 +82,9 @@ def inspect(path, *, two_in_a2=False):
                     or any(p.tag != TEXT + "p" or len(p) or "\n" in (p.text or "") for p in cell)
                     or any(cell.get(TABLE + key, "1") != "1" for key in
                            ("number-columns-repeated", "number-columns-spanned", "number-rows-spanned"))):
+                if (len(cell) == 1 and cell[0].tag == TEXT + "p" and len(cell[0])
+                        and all(x.tag == TEXT + "span" and not len(x) for x in cell[0])):
+                    raise UnexpectedMarkup("unexpected markup in plain text test")
                 raise ValueError("unexpected markup in plain text test")
             result.append("\n".join(p.text or "" for p in cell))
     return {"cells": result, "odt": sha(path), "xml": hashlib.sha256(raw).hexdigest()}
@@ -117,6 +125,39 @@ def tail_observations(path, wanted):
                 caretMatches=after["content"] == wanted and int(after["position"]) == len(wanted))
 
 
+def history_observations(path, wanted):
+    """Check the actual edit separately from its history fingerprint."""
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    names = [r[3] for r in rows]
+    query = [".uno:UndoCount", ".uno:Undo", ".uno:RedoCount", ".uno:Redo"]
+    sample = ["typing", "paragraph", *query]
+    phases = ["tab.issue", "tab.posted", "paragraph", *sample, *sample,
+              "history.comparison", "save.issue", "save.return", "closed"]
+    if [k for k in names[names.index("tab.issue"):] if k in phases] != phases:
+        raise ValueError("incomplete history trace")
+    cells = [json.loads(r[4]) for r in rows[names.index("tab.issue"):names.index("typing")]
+             if r[3] == "callback.67"]
+    if (not cells or (int(cells[-1]["row"]), int(cells[-1]["col"])) != (0, 1)
+            or cells[-1]["paragraph"]["content"] != ""):
+        raise ValueError("missing B1 context")
+    after = [json.loads(r[4]) for r in rows[names.index("tab.issue"):] if r[3] == "paragraph"]
+    text = ["", wanted[:-1], wanted]
+    if [(p["content"], int(p["position"])) for p in after] != [(s, len(s)) for s in text]:
+        raise ValueError("unexpected grouped text or cursor")
+    for i, name in enumerate(names):
+        if name != query[0]:
+            continue
+        count, undo, redo_count, redo = [r[4] for r in rows[i:i+4]]
+        actions = json.loads(undo)["actions"]
+        if (int(count) != 2 or not isinstance(actions, list) or len(actions) != 2
+                or int(redo_count) != 0 or json.loads(redo)["actions"] not in ("", [])):
+            raise ValueError("missing or inconsistent grouped history")
+    result = rows[names.index("history.comparison")][4]
+    if result not in ("different", "identical"):
+        raise ValueError("missing history comparison")
+    return result == "different"
+
+
 def key_observations(path, mode):
     rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
     tab, = [i for i, row in enumerate(rows) if row[3] == "tab.issue"]
@@ -155,6 +196,17 @@ def run(program, binary, output, mode="immediate"):
               "input": {"odt": sha(source_odt)} if keys else inspect(source_odt)}
     if not keys and report["input"]["cells"] != [""] * 4:
         raise ValueError("expected an empty table")
+
+    def capture(name, *, two_in_a2=False):
+        path = output / (name + ".odt")
+        try:
+            report[name] = inspect(path, two_in_a2=two_in_a2)
+        except UnexpectedMarkup as exc:
+            # Preserve the strict failure, but still export this generated ODT
+            # in a new process. Never issue the original input a second time.
+            report[name] = {"odt": sha(path), "xml": sha(path.with_suffix(".xml")),
+                            "inspectionError": str(exc)}
+
     steps = [(mode, "input", "filled"), ("reload", "filled", "reloaded")]
     if mode in SAVE_CASES:
         steps.append(("reload", "copy", "copy-reloaded"))
@@ -188,15 +240,22 @@ def run(program, binary, output, mode="immediate"):
             if sha(source) != report[src]["odt"]:
                 raise RuntimeError("input changed")
             shutil.copyfile(target, output / (dst + ".odt"))
-            report[dst] = inspect(output / (dst + ".odt"), two_in_a2=mode == "pair-paragraphs")
+            capture(dst, two_in_a2=mode == "pair-paragraphs")
             if kind in SAVE_CASES:
                 shutil.copyfile(root / "output.odt.copy.odt", output / "copy.odt")
-                report["copy"] = inspect(output / "copy.odt")
+                capture("copy")
             if kind in REPLACE_CASES:
                 if sha(root / "input.odt.replacement.odt") != report["input"]["odt"]:
                     raise RuntimeError("replacement input changed")
                 shutil.copyfile(root / "output.odt.replacement.odt", output / "replacement.odt")
-                report["replacement"] = inspect(output / "replacement.odt")
+                capture("replacement")
+    if any(isinstance(v, dict) and "inspectionError" in v for v in report.values()):
+        report["matches"] = False
+        with (output / "result.json").open("x") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+        if report[mode + "Exit"] == 11:
+            raise UncertainEffect("uncertain effect, do not retry")
+        raise UnexpectedMarkup("unexpected markup in plain text test, retained reload evidence")
     trace = output / (mode + ".tsv")
     if keys:
         report.update(key_observations(trace, mode))
@@ -207,6 +266,9 @@ def run(program, binary, output, mode="immediate"):
         wanted = [EXPECTED[0], "b-paste" if mode == "tail-key" else "B1 value-paste", "", ""]
         report.update(tail_observations(trace, wanted[1]))
         report["observationComplete"] &= report["emptyB1Observed"] and report["caretMatches"]
+    if mode in HISTORY_CASES:
+        wanted = [EXPECTED[0], "b" * 64 + ("b" if mode == "history-repeat" else "c"), "", ""]
+        report["historyDistinguishesEdit"] = history_observations(trace, wanted[1])
     if mode == "double-immediate" or mode in PAIR_CASES:
         wanted = [EXPECTED[0], EXPECTED[1], "A2 value", ""]
     if mode == "pair-paragraphs":
@@ -221,12 +283,13 @@ def run(program, binary, output, mode="immediate"):
     print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)
     if report[mode + "Exit"] == 11:
         raise UncertainEffect("uncertain effect, do not retry")
-    return (report["matches"] and report["observationComplete"]
+    return (report["matches"] and report["observationComplete"] and report.get("historyDistinguishesEdit", True)
             and report[mode + "Exit"] == report["reloadExit"] == 0)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in SAVE_CASES + TAIL_CASES):
-        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [save-key|save-text|tail-key|tail-text]")
+    modes = SAVE_CASES + TAIL_CASES + HISTORY_CASES
+    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in modes):
+        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [" + "|".join(modes) + "]")
     mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
     sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:4]), mode=mode) else 1)

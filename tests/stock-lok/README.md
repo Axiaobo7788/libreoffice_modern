@@ -468,3 +468,28 @@ The extra read can repair a stale list or a split count/detail pair. An
 unrelated focus callback could consume it and a missing callback cannot
 trigger it. Never use this signal to release a queued edit or Save, clear
 dirty, or authorize a request from an old list.
+
+### Does the complete Kit history fingerprint identify an edit?
+
+Use the plain C API executable from the first section. Run once per fresh
+directory. Both cases observe B1 in the generated table, type 64 identical
+letters and read the caret, text, Undo and Redo counts and both raw action
+lists. They then type one more letter, read again and save. The executable
+compares all four strings before formatting the trace.
+
+```sh
+python3 -B reproduce.py "$program" "$work/probe" "$work/repeated" history-repeat
+python3 -B reproduce.py "$program" "$work/probe" "$work/control" history-control
+```
+
+On the pinned build, another b gave identical history data (exit 1).
+A c changed the label (exit 0). Check `matches` for file contents and
+`historyDistinguishesEdit` separately. Both exports and independent reopens
+retained 65 characters. The failure is in using history as an edit detector.
+Grouping consecutive typing is normal Writer behavior. This probe never
+uses a history event as a key receipt.
+
+If a generated paragraph contains a simple text span, the plain-text check
+still fails. The driver preserves the failed inspection and SHA-256 values
+and obtains a separate reload export before reporting that failure.
+It never repeats the original edit.
