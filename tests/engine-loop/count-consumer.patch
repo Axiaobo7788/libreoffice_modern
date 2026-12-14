@@ -1,0 +1,81 @@
+--- a/engine/writer/statistics/WordCountState.h
++++ b/engine/writer/statistics/WordCountState.h
+@@ -35,0 +36 @@
++  int snapshotView = -1;
+--- a/engine/writer/statistics/WordCountState.cpp
++++ b/engine/writer/statistics/WordCountState.cpp
+@@ -87,0 +88 @@
++  snapshotView = -1;
+--- a/engine/LibreOfficeWorker.h
++++ b/engine/LibreOfficeWorker.h
+@@ -836,0 +837 @@
++  void scheduleCountSnapshot();
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -1,0 +2 @@
++#include "KitWordCount.h"
+@@ -2440,0 +2442,5 @@
++  // Invalidate only. Read the current view outside the callback and
++  // coalesce changes while the modeless consumer is actually open.
++  if (type == LOK_CALLBACK_TEXT_SELECTION || type == LOK_CALLBACK_A11Y_FOCUS_CHANGED ||
++      type == LOK_CALLBACK_COMMENT || type == LOK_CALLBACK_UNO_COMMAND_RESULT)
++    c->engine->scheduleCountSnapshot();
+@@ -5442,0 +5449,3 @@
++  // A successful paste can leave the tile and selection streams silent.
++  // Re-read from Writer after this input, without inferring its outcome.
++  scheduleCountSnapshot();
+@@ -11321,0 +11331,32 @@
++void LibreOfficeWorker::scheduleCountSnapshot() {
++  auto &state = *m_wordCount;
++  if (!state.ticket || state.phase != WordCountWorkerState::Phase::Live ||
++      state.snapshotView < 0 || state.finishQueued)
++    return;
++  state.finishQueued = true;
++  enqueue([this, ticket = state.ticket, epoch = m_epoch] {
++    auto &live = *m_wordCount;
++    if (epoch != m_epoch || live.ticket != ticket ||
++        live.phase != WordCountWorkerState::Phase::Live)
++      return;
++    const int undo = historyCount(false);
++    const int redo = historyCount(true);
++    const auto next = kitCountSnapshot(m_document.get(), live.snapshotView);
++    if (epoch != m_epoch || live.ticket != ticket ||
++        live.phase != WordCountWorkerState::Phase::Live)
++      return;
++    live.finishQueued = false;
++    if (undo < 0 || redo < 0 || undo != historyCount(false) || redo != historyCount(true)) {
++      emit failed(epoch, "Writer statistics lost the read-only history boundary");
++      return;
++    }
++    if (next.isEmpty()) {
++      finishLiveWordCount("Writer count snapshot lost its view");
++      return;
++    }
++    if (live.data != next) {
++      live.data = next;
++      emit wordCountLiveResult(epoch, ticket, next, {});
++    }
++  });
++}
+@@ -11330,2 +11371 @@
+-      m_wordCount->ticket || bookmarkNavigationConflictPending() ||
+-      !lokSupportsJsDialog(m_document.get())) {
++      m_wordCount->ticket || bookmarkNavigationConflictPending()) {
+@@ -11346,0 +11387,9 @@
++  if (!lokSupportsJsDialog(m_document.get())) {
++    state.snapshotView = m_document->pClass->getView(m_document.get());
++    const auto snapshot = kitCountSnapshot(m_document.get(), state.snapshotView);
++    if (epoch != m_epoch || ticket != state.ticket)
++      return;
++    state.data = snapshot;
++    finishWordCount(snapshot.isEmpty() ? QStringLiteral("Invalid Writer count snapshot") : QString());
++    return;
++  }
+@@ -11452,0 +11502,4 @@
++  if (state.snapshotView >= 0) {
++    finishLiveWordCount({});
++    return;
++  }
+@@ -11476 +11529 @@
+-      (live || (state.responseSent && state.dialogClosed)) &&
++      (state.snapshotView >= 0 || live || (state.responseSent && state.dialogClosed)) &&

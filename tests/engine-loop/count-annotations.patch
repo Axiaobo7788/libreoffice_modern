@@ -1,0 +1,25 @@
+--- a/tests/core/SessionLifecycleTests.cpp
++++ b/tests/core/SessionLifecycleTests.cpp
+@@ -584,0 +585,22 @@
++  }
++  void kitCountIncludesResolvedAnnotations() {
++    const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
++    for (bool locked : {false, true}) {
++      openInSession(fixtures.filePath(locked ? "readonly comment navigation.odt"
++                                             : "comment navigation.odt"));
++      barrier();
++      QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
++      QCOMPARE(session->readOnly(), locked);
++      const auto epoch = session->documentEpoch();
++      const auto context = session->textContextGeneration();
++      QSignalSpy result(session, &lm::DocumentSession::wordCountFinished);
++      QVERIFY(session->requestWordCount(epoch, context));
++      QTRY_COMPARE_WITH_TIMEOUT(result.size(), 1, 10000);
++      QVERIFY2(result.first()[4].toBool(), qPrintable(result.first()[5].toString()));
++      // Three office:annotation elements, including one resolved range.
++      QCOMPARE(result.first()[3].toMap().value("comments").toString(), QString("3"));
++      QCOMPARE(session->documentEpoch(), epoch);
++      QCOMPARE(session->textContextGeneration(), context);
++      QVERIFY(!session->dirty() && !session->recoveryRequired());
++      QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
++    }

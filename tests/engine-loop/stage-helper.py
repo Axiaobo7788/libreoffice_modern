@@ -42,6 +42,33 @@ def model_layer(args, meta):
                          overlay=sha(HERE / 'model-access.patch'), reader=sha(HERE / 'KitModelAccess.h'))
 
 
+def count_labels(pristine, dest):
+    """Extract stock English UI resources only from the reviewed 26.8.3.1 input."""
+    from xml.etree import ElementTree
+    base = Path(pristine).resolve(strict=True)
+    ui = base / 'sw/uiconfig/swriter/ui/wordcount.ui'
+    digest = PAIR['sha'](ui)
+    assert digest == '8e6ab36af4a24b6c90a97654e4619ce8b4d9a2752e04e438782cd8796cf2c952'
+    tree = ElementTree.parse(ui)
+    ids = {'title': 'WordCountDialog', 'selectionLabel': 'label9', 'documentLabel': 'label10',
+           'wordsLabel': 'label1', 'charactersIncludingSpacesLabel': 'label2',
+           'charactersExcludingSpacesLabel': 'label3', 'cjkLabel': 'cjkcharsft',
+           'standardizedPagesLabel': 'standardizedpages', 'commentsLabel': 'lbComments',
+           'closeLabel': 'close'}
+    with dest.open('x') as out:
+        print('#pragma once\n#include <QVariantMap>\nnamespace lm {', file=out)
+        print('inline QVariantMap kitCountLabels() { return {', file=out)
+        for key, item in ids.items():
+            prop = 'title' if key == 'title' else 'label'
+            path = f'.//object[@id="{item}"]/property[@name="{prop}"]'
+            label = tree.findtext(path)
+            assert label and label.isascii() and len(label) <= 512
+            value = label.removeprefix('_') if item == 'close' else label
+            print('    {"' + key + '", QStringLiteral(' + json.dumps(value) + ')},', file=out)
+        print('}; }\n}', file=out)
+    return {'ui': digest, 'labels': PAIR['sha'](dest)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pair', type=Path)
@@ -61,7 +88,11 @@ def main():
                         help='Verify the bounded Writer typing group change')
     parser.add_argument('--history-input', action='store_true',
                         help='Bind history responses to dispatched text input in the single-owner stage')
+    parser.add_argument('--count-consumer', action='store_true',
+                        help='Read pinned Writer statistics without a JSDialog')
     args = parser.parse_args()
+    if args.count_consumer and not args.history_input:
+        parser.error('Count consumer requires the reviewed history client')
     if args.history_input and not args.typing_savepoint:
         parser.error('History input requires the pinned single-owner typing stage')
     if args.restart_profile and not args.model_build:
@@ -136,6 +167,19 @@ def main():
         assert PAIR['sha'](menu) == '5eaaa4c3cc7bf2dbf75069177c123d095652e511d8b153de898624d9ecd6eae4'
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', menu], cwd=src, check=True)
         assert PAIR['sha'](engine) == '727e6639b42bf11babcdf7021a506e8409410dfe1a83175d60c7dea9e739bf7e'
+    if args.count_consumer:
+        counts_patch = HERE / 'count-consumer.patch'
+        reader = HERE / 'KitWordCount.h'
+        assert PAIR['sha'](counts_patch) == '322cb49584a2651e854164eb65b499f322e6649fbcb64d93e20a7689978f507e'
+        assert PAIR['sha'](reader) == 'eb45197919af403c09a06fdd9a044564357c9024b97ba7b36da87435b81a0a56'
+        view = count_labels(args.model_build[0], src / 'engine/KitCountLabels.h')
+        view.update(patch=PAIR['sha'](counts_patch), reader=PAIR['sha'](reader))
+        annotations = HERE / 'count-annotations.patch'
+        assert PAIR['sha'](annotations) == '93813d896bd7d969380609cfedcd7848bbf2962d891fc1822618de86e5e28ecb'
+        view['annotationTest'] = PAIR['sha'](annotations)
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', annotations], cwd=src, check=True)
+        shutil.copyfile(reader, src / 'engine/KitWordCount.h')
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', counts_patch], cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -151,6 +195,17 @@ def main():
         if args.count_library:
             shutil.copyfile(writer, runtime / WRITER)
             files[WRITER] = counts['library']
+        if args.count_consumer:
+            # Writer constructs SwAnnotationWin even on the headless Kit path.
+            # Match UIConfig_swriter's resource path without changing the control.
+            ui = Path(args.model_build[0]) / 'sw/uiconfig/swriter/ui/annotation.ui'
+            rel = 'share/config/soffice.cfg/modules/swriter/ui/annotation.ui'
+            digest = PAIR['sha'](ui)
+            assert digest == '39d73bbff406d94bbf1f3dfab5b841749a8e448da79e99892cc9f03abe6280e5'
+            assert rel not in files
+            (runtime / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ui, runtime / rel)
+            files[rel] = digest
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -165,6 +220,8 @@ def main():
         manifest['typing'] = typing
     if args.history_input:
         manifest['historyInput'] = PAIR['sha'](menu)
+    if args.count_consumer:
+        manifest['countConsumer'] = view
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -185,6 +242,8 @@ def main():
         identity['typing'] = typing
     if args.history_input:
         identity['historyInput'] = PAIR['sha'](menu)
+    if args.count_consumer:
+        identity['countConsumer'] = view
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

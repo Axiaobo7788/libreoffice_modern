@@ -557,3 +557,42 @@ in separate runs. Only the owned window is captured. The test supplies
 the intervening paste through the session. It exercises the actual
 dropdown, enabled state, accessible name, mouse, keyboard and document
 focus. This is an integration test, not a source-blind UX review.
+
+### Word Count on the pinned single-owner client
+
+Use the same six patches and the same two libraries as the history
+client. Stage the consumer in a new directory. The adapter takes the
+English labels from Writer's pinned `wordcount.ui`. A document containing
+annotations also needs Writer's `annotation.ui` at load time. Both inputs
+are digest-checked. The prior pair remains the negative control.
+
+```bash
+counts="$h/word-count"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$counts" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$typing_sha" --history-result --selected-tab \
+  --typing-savepoint --history-input --count-consumer
+g++ -std=c++20 -fPIC -Wall -Wextra -Werror \
+  -I"$counts/src/engine/lok26" -I"$counts/src/engine" -I"$t" \
+  "$t/check-count-consumer.cxx" $(pkg-config --cflags --libs Qt6Core) \
+  -o "$counts/check-count"
+"$counts/check-count"
+```
+
+Configure the isolated client as above. Build `lm-lok-worker`,
+`session-lifecycle-tests` and `classic-export-metadata-ui-tests`. Bind
+the launcher to this staged manifest and the controlled fixture directory.
+Run these payloads under separate owned offscreen sessions, the second
+at both DPRs. The annotation case uses both generated navigation fixtures,
+each with three comments including one resolved range.
+
+```text
+session-lifecycle-tests kitCountIncludesResolvedAnnotations wordCountRequestIsReadOnlyContextBoundAndSingleFlight liveWordCountSchemaAndSessionRejectStaleUpdates wordCountMutationReceiptQuarantinesAndLateSuccessIsIgnored wordCountHelperExitClearsPendingAndReopenRestoresFeature
+classic-export-metadata-ui-tests classicWordCountWorkflow classicLiveWordCountFollowsEditingAndReopen
+```
+
+This slice assumes the controlled en-US profile with standardized pages
+off. A notification can invalidate the displayed snapshot. Only a fresh
+Writer query for the same live view can supply its replacement. Do not
+use count changes as edit receipts. Roll back by selecting the previous
+matched history client, runtime and worker together.
