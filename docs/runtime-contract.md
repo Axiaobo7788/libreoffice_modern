@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `146ba256722bd65cbdc9ac42579bbb0dda2c839cde6622f10c9c9c7c4d5b74f7`.
+`differential-index.json` has SHA-256 `dc06ca425f48674653b790a04911b8a0baad19f35012ae9d9e6581603c95a5ac`.
+The preceding `differential-index.before-publication.json` has SHA-256
+`146ba256722bd65cbdc9ac42579bbb0dda2c839cde6622f10c9c9c7c4d5b74f7`.
 The preceding `differential-index.before-long-table.json` has SHA-256
 `016194369f6a86f43430604572b00152f30f8afddcf925499803963c98fd3c75`.
 Previous snapshots `differential-index.before-input-tail.json` and
@@ -650,6 +652,44 @@ the baseline content.xml byte for byte, and Redo and reopening matched the
 applied XML. Three resource shutdown warnings during fault injection and the
 loader warnings remain in the logs. These nine table groups across three
 runs used an experimental helper and do not clear the earlier failures.
+
+**Does typed input return to the clean boundary?** In `tailHistory`, all
+16 history moves and 21 saved snapshots agreed with fresh exports by cell.
+Typing was a separate step. The two successful paired saves remained dirty
+after Redo back to the saved state. The refused pair remained dirty at
+Undo depth zero. All three children exited 3. Core reported clean while
+the session still protected unresolved intents. An earlier rejected
+sample showed only one history item at copy time, this one showed two.
+Never clear the protection on text equality alone.
+
+**Is polling optional?** In `ownerPump`, two unsupported diagnostics tried
+loading before entering the 26.8 loop and after its zero-poll return. Both
+terminated with SIGSEGV after the load marker, before any reported edit or
+file. The SDK XReschedule method was deprecated and the experiment never
+established a working pump. No claim about a supported Kit call order or
+the precise crash site follows. Do not use either path.
+
+**Can a save overtake unpublished input?** These are injected synchronous
+observers on a disposable Modern session. They isolate a separate risk
+from the stock threaded Tab failure. In [markEdited](../document/DocumentSession.cpp)
+the generation is reserved and changed emitted before the caller queues
+its edit. An observer can queue Save with the new generation first.
+A subsequent successful receipt can clear dirty for that generation.
+There is no evidence that an ordinary production GUI gesture requests a
+save from inside this signal.
+
+| M1 local index | Observation |
+| --- | --- |
+| `saveReentry` | After two confirmed pastes, all four nested saves omitted the final key or extended text, including two immediate closes. Three controls were correct. |
+| `sessionReentry` | Original 3faa1a8 session and worker, empty A1, no Tab. Six nested saves reported success with empty A1 after reload. Three accepted immediate close. In three open sessions later copies contained the input. All three ordinary saves had the text. |
+| `intentPublication` | Temporary refusal inside that signal blocked six saves and six closes without creating destinations. Three ordinary saves kept the text. Ordinary key and extended input still showed late dirty. |
+| `copyPublication` | Three nested Save a Copy controls produced empty A1. Six nested requests with the [isolated overlay](../tests/stock-lok/README.md#can-save-run-before-an-edit-enters-the-helper-queue) were denied. Three ordinary controls and all twelve independent later saves retained input. |
+| `replaySave` | At `5e69867` the portable driver retained one wrong nested save (exit 1), three refusals, two ordinary copies and six correct later saves. |
+
+Preserve the initial offline reader error. An already confirmed edit makes
+dirtyStateUnknown false even when a new edit is being published. The
+single-session guard is a diagnostic only. It does not supply a receipt
+for a key, cover arbitrary reentrancy or protect production documents.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

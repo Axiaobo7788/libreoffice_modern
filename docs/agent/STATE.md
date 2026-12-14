@@ -18,23 +18,24 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `2a68237bd32571b9cfb52001dfe96ff1ea66ad3e`
-REMAINDER_AUDIT_SOURCE: `2a68237bd32571b9cfb52001dfe96ff1ea66ad3e`
+CURRENT_CHECKPOINT_SOURCE: `5e6986767fe6a89a09839294f829ec8443101a7c`
+REMAINDER_AUDIT_SOURCE: `5e6986767fe6a89a09839294f829ec8443101a7c`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 核对双回执实验里普通按键或组合文本与紧随的粘贴各自能否撤销和重做。对照已保存和拒绝保存两条路径，逐步核验修改状态、ODT 和重开内容。`
-VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 核验 TDF 25.8.3.2 正式归档和固定构建身份，隔离对照原始 Tab、轮询和输入保存语义。若无法取得同版运行时，继续收窄 26.8 已入队操作与保存回执的边界。`
+VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 25 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
+- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 28 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
 - **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`。
 - 双请求实验已定位重入时第二笔越过第一笔读回、单靠保存成功掩盖第二笔拒绝、失败回调内可无提示关闭。见 `pastePair / pairSession / pairSave`。最后一组仅在空白格真实读回、两笔有序回执和一笔保存下保护成功。未证明通用 Tab 因果、跨视图或丢失回执后的恢复。旧的视图剪贴板覆盖、事件泵额外导航、取消后读取与轮询失败仍保留在同一索引。
 - 新对照见 [M1 差分](../runtime-contract.md#m1-stock-differential)。预填 A2 后旧实验仍会掩盖第二笔拒绝，双回执保护了 B1 和 A2 原文。25.8 Dev 轮询超时与空回调上下文有关。26.8 使用有效上下文仍在加载前返回。两个版本的 threaded 对照均持久写错，不能据此推论 25.8 正式应用。
 - 本轮 stock 直接粘贴写错 A1，三种排队输入保存后漏存，稍后副本存在。原实验 helper 也把粘贴写到 A1 开头，但按键和文本已保存，之后收到修改通知。SDK 仅验证单个后继回调内核对写入再保存。保留原三次执行被拒后的测试崩溃、字符对话框失败和表格准备失败。见[运行时差分](../runtime-contract.md#m1-stock-differential)。
 - 隔离双段落保护覆盖原表格回归，两个 4×2 连续填表样本均通过。新风险是到达空白 B1 后同格的输入与粘贴仍可反序。实验核对前缀与段末光标，双回执阻止两次拒绝后的保存，但尚无按键完成凭据。见 `inputTail / tailSave / tableLong`。
+- 本轮新增独立风险。原始实验会话从编辑通知同步保存，六次成功回执均漏存输入，三次还允许关闭。副本三次漏存。仅实验保护拒绝该窗口内的请求，随后独立保存正确。未证明生产 GUI 有此入口。另有三次历史清洁状态不一致，两次非契约轮询加载崩溃。见 `tailHistory / ownerPump / sessionReentry / copyPublication / replaySave`。
 - RESUME WHEN：磁盘和内存压力已缓解，交换空间曾仅余 4 MiB，继续限制为串行小样本。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
