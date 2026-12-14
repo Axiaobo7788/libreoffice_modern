@@ -358,3 +358,26 @@ re-exports agreed with their own inputs. The two cases above also produced
 matching snapshots in another run. These are order-sensitive observations.
 The probes do not turn input into paste, require any fixed delay, or infer
 the state of a production frontend.
+
+## Can paste overtake typing after the move?
+
+The plain probe has two more independent arms. Use fresh output directories.
+
+```sh
+python3 -B reproduce.py "$program" "$work/probe" "$work/typed" tail-key
+python3 -B reproduce.py "$program" "$work/probe" "$work/committed" tail-text
+```
+
+Require a B1 focus event and an empty paragraph before issuing the input.
+Post the ordinary key or Kit text input and immediately paste `-paste`.
+No query or event pump separates the edits. Both orders can end observation.
+Only `b-paste` or `B1 value-paste`, respectively, with the caret at the
+end and matching saved and reopened cells can pass. The JSON distinguishes
+the observed starting cell, current paragraph and file comparisons.
+No keyboard or input method service is involved.
+
+In a separate SDK scheduling experiment, both calls in the same VCL turn
+produced reversed text. On the owner thread, extended text also reversed
+in one sample. The plain probes also produced correctly ordered files.
+Keep each sample, including mixed results. The starting observation
+cannot identify which key caused a move or acknowledge either edit.

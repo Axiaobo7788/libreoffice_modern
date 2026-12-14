@@ -21,6 +21,7 @@ SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "mo
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 SAVE_CASES = ("save-key", "save-text")
+TAIL_CASES = ("tail-key", "tail-text")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
 
@@ -94,6 +95,26 @@ def check_trace(path):
             or paragraph["content"] != EXPECTED[0] or int(paragraph["position"]) != len(EXPECTED[0])):
         raise ValueError("unconfirmed starting position")
     return not any(row[3] == "observation.deadline" for row in events)
+
+
+def tail_observations(path, wanted):
+    """The generated case requires an observed empty B1 before posting either edit."""
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    names = [r[3] for r in rows]
+    phases = ("tab.issue", "input.issue", "input.posted", "paste.tail.issue",
+              "paste.tail.return", "save.issue", "save.return", "closed")
+    if [k for k in names if k in phases] != list(phases):
+        raise ValueError("missing or out-of-order input trace")
+    setup = rows[names.index("tab.issue"):names.index("input.issue")]
+    cell = [json.loads(row[4]) for row in setup if row[3] == "callback.67"][-1]
+    before, = [json.loads(row[4]) for row in setup if row[3] == "paragraph"]
+    after, = [json.loads(row[4]) for row in rows[names.index("paste.tail.return"):]
+              if row[3] == "paragraph"]
+    confirmed = ((int(cell["row"]), int(cell["col"])) == (0, 1)
+                 and cell["paragraph"]["content"] == before["content"] == ""
+                 and int(before["position"]) == 0)
+    return dict(emptyB1Observed=confirmed, afterInput=after["content"],
+                caretMatches=after["content"] == wanted and int(after["position"]) == len(wanted))
 
 
 def key_observations(path, mode):
@@ -182,6 +203,10 @@ def run(program, binary, output, mode="immediate"):
     else:
         report["observationComplete"] = check_trace(trace)
     wanted = [EXPECTED[0], "b", "", ""] if keys or mode == "save-key" else EXPECTED
+    if mode in TAIL_CASES:
+        wanted = [EXPECTED[0], "b-paste" if mode == "tail-key" else "B1 value-paste", "", ""]
+        report.update(tail_observations(trace, wanted[1]))
+        report["observationComplete"] &= report["emptyB1Observed"] and report["caretMatches"]
     if mode == "double-immediate" or mode in PAIR_CASES:
         wanted = [EXPECTED[0], EXPECTED[1], "A2 value", ""]
     if mode == "pair-paragraphs":
@@ -201,7 +226,7 @@ def run(program, binary, output, mode="immediate"):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in SAVE_CASES):
-        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [save-key|save-text]")
+    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in SAVE_CASES + TAIL_CASES):
+        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [save-key|save-text|tail-key|tail-text]")
     mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
     sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:4]), mode=mode) else 1)

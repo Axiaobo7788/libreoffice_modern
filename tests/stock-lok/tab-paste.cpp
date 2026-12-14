@@ -71,12 +71,13 @@ size_t mark() {
     std::lock_guard guard(lock);
     return events.size();
 }
-bool observed(size_t start, int kind, const char *value) {
+bool observed(size_t start, int kind, const char *value, const char *alternative = nullptr) {
     auto key = "callback." + std::to_string(kind);
     std::unique_lock guard(lock);
     return changed.wait_for(guard, seconds(5), [&] {
         for (size_t i = start; i < events.size(); ++i)
-            if (events[i].name == key && events[i].detail.find(value) != std::string::npos)
+            if (events[i].name == key && (events[i].detail.find(value) != std::string::npos ||
+                (alternative && events[i].detail.find(alternative) != std::string::npos)))
                 return true;
         return false;
     });
@@ -112,8 +113,9 @@ int main(int argc, char **argv) {
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
+    const bool tail = mode == "tail-key" || mode == "tail-text";
     if (mode != "immediate" && mode != "double-immediate" && mode != "reload"
-        && !keyControl && !saveInput) return 2;
+        && !keyControl && !saveInput && !tail) return 2;
 #endif
     events.reserve(256);
     record("start", mode);
@@ -212,13 +214,21 @@ int main(int argc, char **argv) {
                ? "A2" : "other");
         paragraph(d);
 #else
-    } else if (saveInput) {
+    } else if (saveInput || tail) {
         const auto before = mark();
         record("tab.issue");
         api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
         api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
         record("tab.posted");
-        if (mode == "save-key") {
+        // Separate navigation setup from the ordering of the next two edits.
+        // The driver checks the actual row, column and paragraph in this trace.
+        if (tail) {
+            if (!observed(before, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "col")) finish(40);
+            paragraph(d);
+            record("input.issue");
+        }
+        const bool key = mode == "save-key" || mode == "tail-key";
+        if (key) {
             api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 'b', 513);
             api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 'b', 513);
         } else {
@@ -226,13 +236,24 @@ int main(int argc, char **argv) {
             api->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT_END, "");
         }
         record("input.posted");
-        // Preserve this file even when a later copy has the expected text.
-        record("save.issue");
-        accepted = api->saveAs(d, argv[4], "odt", "TakeOwnership");
-        record("save.return", accepted ? "true" : "false");
-        if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED,
-                      mode == "save-key" ? "\"b\"" : second))
-            record("observation.deadline");
+        if (tail) {
+            constexpr char suffix[] = "-paste";
+            record("paste.tail.issue");
+            accepted = api->paste(d, mime, suffix, sizeof(suffix) - 1);
+            record("paste.tail.return", accepted ? "true" : "false");
+            // Either order ends observation. Only the requested order passes the ODT oracle.
+            const std::string prefix = key ? "b" : second;
+            if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED,
+                          (prefix + suffix).c_str(), (suffix + prefix).c_str()))
+                record("observation.deadline");
+        } else {
+            // Preserve this file even when a later copy has the expected text.
+            record("save.issue");
+            accepted = api->saveAs(d, argv[4], "odt", "TakeOwnership");
+            record("save.return", accepted ? "true" : "false");
+            if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED, key ? "\"b\"" : second))
+                record("observation.deadline");
+        }
         paragraph(d);
 #endif
     } else if (mode != "reload") {
