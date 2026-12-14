@@ -524,6 +524,36 @@ private slots:
     QVERIFY(notice->property("text").toString().contains("Unsaved edits"));
     capture("classic-generic-pdf-export-confirmed-unsaved");
 
+    // The export receipt and Writer's status updates are independent. Type
+    // before waiting for counts or selectors, without refocusing the view.
+    QVERIFY(document->hasActiveFocus());
+    const auto exportedBytes = bytes(target);
+    QTest::keyClick(window, Qt::Key_X);
+    QTRY_COMPARE(session->surroundingText(), QStringLiteral("Second linex"));
+    QTRY_COMPARE(session->cursorPosition(), 12);
+    QCOMPARE(session->anchorPosition(), session->cursorPosition());
+    auto *family = findItem("classic-reference-.uno:CharFontName");
+    auto *size = findItem("classic-reference-.uno:FontHeight");
+    auto *style = findItem("fontSelectorEditor-writer.paragraphStyle");
+    QVERIFY(family && size && style);
+    QTRY_VERIFY(family->isEnabled() && size->isEnabled() && style->isEnabled());
+    QTRY_COMPARE(family->property("editText").toString(), QString("Liberation Serif"));
+    QTRY_COMPARE(size->property("editText").toString(), QString("12 pt"));
+    QTRY_COMPARE(style->property("text").toString(), QString("LMBodyA"));
+    QTRY_COMPARE_WITH_TIMEOUT(session->wordCountStatus(),
+                              QString("7 words, 33 characters"), 10000);
+    auto *detail = findItem("statusBarDetail");
+    QVERIFY(detail);
+    auto *status = QAccessible::queryAccessibleInterface(detail);
+    QVERIFY(status);
+    QTRY_COMPARE(status->text(QAccessible::Name), session->wordCountStatus());
+    QVERIFY(document->hasActiveFocus() && session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(session->documentUrl(), url);
+    QCOMPARE(saved.size(), 0);
+    QCOMPARE(bytes(source), original);
+    QCOMPARE(bytes(target), exportedBytes);
+    capture("classic-generic-export-resumed-edit");
+
     configure(0, 0, false, false, "zh");
     openPicker();
     QTRY_COMPARE(picker->property("title").toString(),
