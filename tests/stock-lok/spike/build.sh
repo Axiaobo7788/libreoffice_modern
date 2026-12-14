@@ -7,7 +7,7 @@ program=$(realpath -e "$2")
 sdk=$(realpath -e "$3")
 mkdir -m700 -- "$4"
 out=$(realpath -e "$4")
-types='com.sun.star.frame.DispatchHelper;com.sun.star.frame.DispatchResultEvent;com.sun.star.frame.DispatchResultState;com.sun.star.frame.Desktop;com.sun.star.frame.XModel;com.sun.star.text.XTextViewCursorSupplier;com.sun.star.text.XTextTable;com.sun.star.beans.XPropertySet;com.sun.star.awt.AsyncCallback;com.sun.star.util.XModifyBroadcaster;com.sun.star.awt.XCallback;com.sun.star.lang.XComponent;com.sun.star.lang.XTypeProvider;com.sun.star.uno.XWeak;com.sun.star.uno.XAggregation;com.sun.star.uno.XComponentContext;com.sun.star.uno.DeploymentException;com.sun.star.uno.XCurrentContext'
+types='com.sun.star.document.XDocumentEventBroadcaster;com.sun.star.document.XDocumentEventListener;com.sun.star.util.XModifiable;com.sun.star.frame.DispatchHelper;com.sun.star.frame.DispatchResultEvent;com.sun.star.frame.DispatchResultState;com.sun.star.frame.Desktop;com.sun.star.frame.XModel;com.sun.star.text.XTextViewCursorSupplier;com.sun.star.text.XTextTable;com.sun.star.beans.XPropertySet;com.sun.star.awt.AsyncCallback;com.sun.star.util.XModifyBroadcaster;com.sun.star.awt.XCallback;com.sun.star.lang.XComponent;com.sun.star.lang.XTypeProvider;com.sun.star.uno.XWeak;com.sun.star.uno.XAggregation;com.sun.star.uno.XComponentContext;com.sun.star.uno.DeploymentException;com.sun.star.uno.XCurrentContext'
 LD_LIBRARY_PATH="$program" "$sdk/bin/cppumaker" -Gc -O"$out/uno" "-T$types" "$program/types.rdb" "$program/types/offapi.rdb"
 common=(-std=c++17 -pthread -Wall -Wextra -O1 -I"$core/include")
 uno=(-DLINUX -DUNX -DGCC -DCPPU_ENV=gcc3 -I"$out/uno" -I"$sdk/include")

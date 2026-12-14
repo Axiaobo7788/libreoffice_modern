@@ -553,3 +553,35 @@ in A1 despite a clean notification. Both controls keep the original target
 and payload assertions and exit nonzero on mismatch. A clean event cannot
 identify an edit, and Ctrl+V does not reserve the caller's packet. Do not
 replay a failed arm to obtain a matching export.
+
+### Can a guarded Kit paste enter during a notifying Save?
+
+Use the optional [SDK build](#optional-sdk-experiment-excluded-from-the-stock-build)
+and a fresh private output directory. This is an instrumented schedule for the
+pinned threaded runtime. It uses a real posted Tab, a queued GuardedPaste and
+the document's own save events. There is no desktop shortcut or system
+clipboard. Keep the same private offscreen authorization as above.
+
+```sh
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/nested" --timeout 150 --suite-name m1-nested-save \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-nested-save.py "$program" "$base/build"
+```
+
+Inspect `nested/<mode>/result.json`, the TSV, both ODTs and their independent
+re-exports. A refused Save leaves the working file byte-identical to the
+empty seed. The later copy intentionally preserves any in-memory edit.
+
+| Mode | Evidence required |
+| --- | --- |
+| nested-ordered | Confirm the write, drain its references and recheck the view, model, table, collapsed B1, both texts and dirty state before Save. Require both texts on disk and reload. |
+| nested-omit / nested-extra | Omit or double Tab. Require no B1 paste and no Save. Only the forensic copy contains A1 text. |
+| nested-move | Move again after confirmed paste. Withhold Save and preserve uncertainty. The copy must still contain both values. |
+| nested-early | Start Save in the submission turn before draining the edit. Keep the same requirement for both saved texts. |
+
+The last case returned true from Kit paste **inside** OnSave to OnSaveDone.
+The notifying Save reported success and the document reported clean, but B1
+was empty in all four files. This remains a failing case (probe exit 11,
+driver exit 1). Inspect the original artifacts even when the driver fails.
+The ordered control shows a bounded dependency on this edit. It cannot
+attribute a physical Tab, authorize replay or justify a runtime switch.

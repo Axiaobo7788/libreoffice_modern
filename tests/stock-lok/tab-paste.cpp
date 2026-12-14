@@ -15,6 +15,7 @@
 #include "spike/CellDispatch.hxx"
 #include "spike/CloseProbe.hxx"
 #include "spike/PairProbe.hxx"
+#include "spike/NestedSave.hxx"
 #endif
 
 using namespace std::chrono;
@@ -189,9 +190,14 @@ int main(int argc, char **argv) {
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
     const bool savepoint = mode == "savepoint-key" || mode == "savepoint-paste";
-    const bool queued = mode == "queue-keys" || mode == "queue-notify" || mode == "queue-silent" ||
+#ifndef M1_SDK_GUARD
+    const bool inPlace = mode == "queue-keys" || mode == "queue-notify" || mode == "queue-silent" ||
                         mode == "queue-replace" || mode == "queue-omit" || mode == "queue-observe";
-    const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint || queued;
+#else
+    const bool inPlace = mode == "nested-early" || mode == "nested-ordered" || mode == "nested-omit" ||
+                        mode == "nested-extra" || mode == "nested-move";
+#endif
+    const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint || inPlace;
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
@@ -204,7 +210,7 @@ int main(int argc, char **argv) {
                       mode == "pair-stale" || mode == "pair-expired" ||
                       mode == "pair-duplicate" || mode == "pair-replay" ||
                       mode == "pair-cancel-first" || mode == "pair-cancel-next";
-    if (!pair && !lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
+    if (!inPlace && !pair && !lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
@@ -222,7 +228,7 @@ int main(int argc, char **argv) {
     if (!info || !strstr(info, build)) finish(4);
     office->pClass->freeError(info);
     // The driver pre-populates the new output only for an in-place Save.
-    auto *d = office->pClass->documentLoad(office, queued ? argv[4] : argv[3]);
+    auto *d = office->pClass->documentLoad(office, inPlace ? argv[4] : argv[3]);
     if (!d || !d->pClass || d->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) finish(5);
     auto *api = d->pClass;
     api->registerCallback(d, callback, nullptr);
@@ -241,7 +247,7 @@ int main(int argc, char **argv) {
             if (!api->paste(d, mime, first, strlen(first))) finish(7);
             record("paste.A.return", "true");
             if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
-                || (queued && !observed(beforeA, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=true"))
+                || (inPlace && !observed(beforeA, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=true"))
                 || paragraph(d).find(first) == std::string::npos) finish(8);
         }
     }
@@ -285,6 +291,19 @@ int main(int argc, char **argv) {
             record("cell.deadline");
         paragraph(d);
 #ifdef M1_SDK_GUARD
+    } else if (inPlace) {
+        if (!queue.start()) finish(19);
+        const auto before = mark();
+        const auto result = stock_probe::NestedSave::run(queue, d, argv[4], mode, mime, first,
+            second, record, [](const char *event) { record(event); });
+        accepted = result == stock_probe::GuardedPaste::Result::Confirmed;
+        uncertain = result == stock_probe::GuardedPaste::Result::Uncertain;
+        if (mode == "nested-early" || accepted) {
+            if (!observed(before, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:Save") ||
+                !observed(before, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=false"))
+                record("observation.deadline");
+        }
+        paragraph(d);
     } else if (pair) {
         const int view = api->getView(d);
         if (view < 0 || api->getViewsCount(d) != 1 || !queue.start()) finish(19);
@@ -314,7 +333,7 @@ int main(int argc, char **argv) {
                ? "A2" : "other");
         paragraph(d);
 #else
-    } else if (queued) {
+    } else if (inPlace) {
         queuedSave(d, mode);
     } else if (savepoint) {
         editAcrossSave(d, argv[4], mode == "savepoint-paste");

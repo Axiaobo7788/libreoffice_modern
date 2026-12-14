@@ -17,12 +17,14 @@ REPLACE_CASES = ("cancel-replace", "written-replace")
 PAYLOAD_CASES = ("cancel-payload", "written-payload")
 PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "pair-replay", "pair-cancel-first",
               "pair-cancel-next", "pair-expired", "pair-stale", "pair-move")
-SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
+NESTED_CASES = ("nested-ordered", "nested-omit", "nested-extra", "nested-move", "nested-early")
+SDK_CASES = (*NESTED_CASES, "guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 SAVEPOINT_CASES = ("savepoint-key", "savepoint-paste")
 QUEUE_CASES = ("queue-keys", "queue-notify", "queue-silent", "queue-replace", "queue-omit", "queue-observe")
-SAVE_CASES = ("save-key", "save-text", *SAVEPOINT_CASES, *QUEUE_CASES)
+PLAIN_SAVE_CASES = ("save-key", "save-text", *SAVEPOINT_CASES, *QUEUE_CASES)
+SAVE_CASES = PLAIN_SAVE_CASES + NESTED_CASES
 TAIL_CASES = ("tail-key", "tail-text")
 HISTORY_CASES = ("history-repeat", "history-control")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
@@ -301,13 +303,13 @@ def run(program, binary, output, mode="immediate"):
                 env[var] = str(root / var)
             source, target = root / "input.odt", root / "output.odt"
             shutil.copyfile(output / (src + ".odt"), source)
-            if kind in QUEUE_CASES:
+            if kind in QUEUE_CASES or kind in NESTED_CASES:
                 # Save targets a disposable clone. The seed and both independent
                 # reload inputs retain the original immutability checks.
                 with source.open("rb") as f, target.open("xb") as work:
                     shutil.copyfileobj(f, work)
                 if sha(target) != report["input"]["odt"]:
-                    raise ValueError("unexpected queue input")
+                    raise ValueError("unexpected in-place Save input")
             if kind in REPLACE_CASES:
                 generate(root / "input.odt.replacement.odt")
             args = [binary, program, (root / "profile").as_uri(), source.as_uri(), target.as_uri(), kind]
@@ -381,7 +383,7 @@ def run(program, binary, output, mode="immediate"):
 
 
 if __name__ == "__main__":
-    modes = SAVE_CASES + TAIL_CASES + HISTORY_CASES
+    modes = PLAIN_SAVE_CASES + TAIL_CASES + HISTORY_CASES
     if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in modes):
         sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [" + "|".join(modes) + "]")
     mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
