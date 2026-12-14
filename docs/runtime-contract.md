@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `bc22a5a41967fa7a77fcc68a53e065c5dc9a82b00e203eab718cb337a9982705`.
+`differential-index.json` has SHA-256 `c2dfdae8643b796085a59990b498c1dce640e7e0bf515ba5899a50e9887318c5`.
+The previous `differential-index.before-return-proof.json` has SHA-256 `9fefc2ba78eda0230e6af04278dc6592937b181886dd51f0a507ca0a359945e4`.
+The previous `differential-index.before-return-undo.json` has SHA-256 `bc22a5a41967fa7a77fcc68a53e065c5dc9a82b00e203eab718cb337a9982705`.
 The previous `differential-index.before-occupied-session.json` has SHA-256 `7cf46a193b7300a775e2ea3aa648e4fe89955d8f75a2b57932cb4b9e4d9fdace`.
 The previous `differential-index.before-occupied-stock.json` has SHA-256 `0fe0a7048fcb952fb8dbad6a5f9cdb8a6949c2538362bf3835fec260c8f2cee4`.
 The previous `differential-index.before-typed-history.json` has SHA-256 `ed43ebe44746c076c08385fde2f3afba11a427e89a0e886e67b667020a893e31`.
@@ -1047,6 +1049,34 @@ Ten helper reopens, no reserved storage experiment. The initial SDK
 compiler failure, local build-script failures and language warnings are
 retained. Plain-text equality cannot establish formatting identity,
 physical key causality, or absence of intervening edits.
+
+**Returning to occupied A1 (133–134, experimental checkout `8ef04f9`).**
+The [schedules](../tests/stock-lok/README.md#does-a-return-to-a1-consume-the-right-paste)
+use generated ODTs and a session driver, not a GUI gesture. After a
+confirmed B1 insertion, Shift+Tab immediately followed by paste left
+A1 as `A1 中文` and B1 as `B1 valueR:Keep B1 原文` with the original
+26.8.3.1 helper. In the burst, A1 contained `R:A1 中文B1 value` and
+B1 kept its seed. Both reported success and survived a later copy and
+fresh reloads. The observed control, 25 unipoll and guarded 26 kept
+`R:A1 中文` and `B1 valueKeep B1 原文`. In the independent history
+probe the original 26 Redo restored the wrong B1. All three rejected
+stale epoch and generation and showed the same Undo counts 3 → 2 → 3
+and dirty false → true → false. 18 plus 12 fresh reopens.
+
+**A refused third edit (135–136, M1 dependency pull-forward).**
+On the same guarded helper, the occupied-cell experiment explicitly
+refused a multi-paragraph third paste before execution. Without a storage
+check, Save and Copy still produced files containing only the first two
+writes and cleared the error. Save allowed ordinary close. At `281272f`
+a separate IPC-side control required the third correlated readback.
+Both attempted destinations stayed absent after refusal. Error feedback
+was present at storage failure, before the separate forensic export.
+Ordinary close was protected. The single-line controls saved all three
+edits. Group 135 has four reopens. Group 136 has eight (two untouched
+originals, two destinations and four forensic copies). Check the indexed
+`returnRefusal` and `returnStorage` drivers and receipts. Both compiler
+and runtime warnings remain local. No app, runtime or Core change.
+A fixed count cannot identify a real session's last intended edit.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
