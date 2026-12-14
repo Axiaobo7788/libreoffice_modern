@@ -8102,6 +8102,16 @@ quint64 DocumentSession::markEdited() {
   emit changed();
   return intent;
 }
+std::optional<quint64> DocumentSession::reserveInput(quint64 epoch, bool mutating) {
+  // Context invalidation and edit publication both notify direct observers.
+  // Either can synchronously close or replace the originating document.
+  if (epoch != m_epoch || !m_ready)
+    return std::nullopt;
+  const quint64 intent = mutating ? markEdited() : 0;
+  if (epoch != m_epoch || !m_ready)
+    return std::nullopt;
+  return intent; // Zero is a valid non-editing input.
+}
 bool DocumentSession::fontSizeStepAvailable(bool increase) const {
   if (!m_ready || !m_nativeEditStateKnown || m_readOnly || m_viewReadOnly ||
       m_recoveryRequired || m_fontSizeStepBlocked || fontSizeStepPending() ||
@@ -8518,6 +8528,7 @@ void DocumentSession::invalidateSortPreparation(const QString &reason) {
   emit sortSelectionPrepared(epoch, generation, ticket, mode, false, reason);
 }
 void DocumentSession::command(const QString &uno, const QByteArray &args) {
+  const auto inputEpoch = m_epoch;
   if (!isWellFormedUnoCommand(uno, args))
     return;
   if (imageResizePending()) {
@@ -8878,6 +8889,8 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
     return;
   }
   invalidateFindMatch();
+  if (inputEpoch != m_epoch)
+    return;
   if (lowered == ".uno:showtrackedchanges") {
     m_trackedChangesVisibilityError = m_error =
         "Use the typed tracked-change visibility API";
@@ -9308,16 +9321,18 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   const bool trackedCommentHistory =
       (lowered == ".uno:undo" || lowered == ".uno:redo") &&
       m_validatedHistoryBoundary && m_unconfirmedEdits.isEmpty();
-  const quint64 intent =
-      semantics == ReadOnly || semantics == Navigation || trackedCommentHistory
-          ? 0 : markEdited();
-  QMetaObject::invokeMethod(m_engine, [this, uno, args, intent] {
+  const auto input = reserveInput(inputEpoch, semantics != ReadOnly &&
+                                 semantics != Navigation && !trackedCommentHistory);
+  if (!input)
+    return;
+  QMetaObject::invokeMethod(m_engine, [this, uno, args, intent = *input] {
     m_engine->command(uno, args, intent);
   });
 }
 void DocumentSession::key(int type, int character, int code, quint64 navigationTicket) {
   if (!m_ready || exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  const auto epoch = m_epoch;
   invalidateFindMatch();
   if (type == LOK_KEYEVENT_KEYINPUT)
     invalidateBookmarkNavigationSelection();
@@ -9329,18 +9344,17 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
   if (navigationTicket && (type != LOK_KEYEVENT_KEYINPUT || character || base < 1024 || base > 1031 || (code & 0xc000))) return;
   if (m_readOnly && (character || base == 1280 || base == 1283 || base == 1286))
     return;
-  const quint64 intent =
-      type == LOK_KEYEVENT_KEYINPUT &&
-              (character || base == 1280 || base == 1283 || base == 1286)
-          ? markEdited()
-          : 0;
-  const auto epoch = m_epoch;
-  QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent, navigationTicket, epoch] {
+  const auto input = reserveInput(epoch, type == LOK_KEYEVENT_KEYINPUT &&
+                                  (character || base == 1280 || base == 1283 || base == 1286));
+  if (!input)
+    return;
+  QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent = *input, navigationTicket, epoch] {
     m_engine->key(type, character, code, intent, navigationTicket, epoch);
   });
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
+  const auto epoch = m_epoch;
   const bool continuingFormatPaintbrush =
       m_formatPaintbrushMouseIntent &&
       type != LOK_MOUSEEVENT_MOUSEBUTTONDOWN;
@@ -9356,14 +9370,16 @@ void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
   quint64 intent = m_formatPaintbrushMouseIntent;
   if (m_ready && !m_readOnly && m_formatPaintbrushActive &&
       type == LOK_MOUSEEVENT_MOUSEBUTTONDOWN && (buttons & 1)) {
-    intent = markEdited();
+    const auto input = reserveInput(epoch, true);
+    if (!input)
+      return;
+    intent = *input;
     m_formatPaintbrushMouseIntent = intent;
     m_formatPaintbrushError.clear();
     m_error.clear();
     emit changed();
   }
-  const auto epoch = m_epoch;
-  if (m_ready)
+  if (m_ready && epoch == m_epoch)
     QMetaObject::invokeMethod(m_engine, [=, this] {
       m_engine->mouse(type, p.x(), p.y(), count, buttons, modifiers,
                       intent ? epoch : 0, intent);
@@ -9374,10 +9390,12 @@ bool DocumentSession::requestPointerMenu(QPoint twips, quint64 ticket) {
       literalReplacePending() || m_formatPaintbrushActive || formatPaintbrushPending() ||
       !QRect(QPoint(), m_size).contains(twips))
     return false;
+  const auto epoch = m_epoch;
   invalidateFindMatch();
   invalidateGraphicContext();
   invalidateBookmarkNavigationSelection();
-  const auto epoch = m_epoch;
+  if (!m_ready || epoch != m_epoch)
+    return false;
   QMetaObject::invokeMethod(m_engine, [this, twips, epoch, ticket] {
     m_engine->requestPointerMenu(twips, epoch, ticket);
   });
@@ -9386,13 +9404,14 @@ bool DocumentSession::requestPointerMenu(QPoint twips, quint64 ticket) {
 void DocumentSession::composition(int type, const QString &text) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  const auto epoch = m_epoch;
   invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly) {
-    if (!text.isEmpty()) {
+    if (!text.isEmpty())
       invalidateBookmarkNavigationSelection();
-      markEdited();
-    }
+    if (!reserveInput(epoch, !text.isEmpty()))
+      return;
     QMetaObject::invokeMethod(
         m_engine, [this, type, text] { m_engine->composition(type, text); });
   }
@@ -9400,13 +9419,15 @@ void DocumentSession::composition(int type, const QString &text) {
 void DocumentSession::paste(const QString &text) {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  const auto epoch = m_epoch;
   invalidateFindMatch();
   invalidateGraphicContext();
   if (m_ready && !m_readOnly && !text.isEmpty()) {
     invalidateBookmarkNavigationSelection();
-    const auto intent = markEdited();
-    const auto epoch = m_epoch;
-    QMetaObject::invokeMethod(m_engine, [this, text, epoch, intent] {
+    const auto input = reserveInput(epoch, true);
+    if (!input)
+      return;
+    QMetaObject::invokeMethod(m_engine, [this, text, epoch, intent = *input] {
       m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8", epoch,
                       intent);
     });
@@ -9415,10 +9436,11 @@ void DocumentSession::paste(const QString &text) {
 void DocumentSession::pasteClipboard() {
   if (exclusiveDocumentOperationPending() || literalReplacePending())
     return;
+  const auto epoch = m_epoch;
   const auto *current = QGuiApplication::clipboard()->mimeData();
   if (current && current->hasFormat("image/png") &&
       !current->hasText() && !current->hasHtml()) {
-    pastePngClipboard(m_epoch, false);
+    pastePngClipboard(epoch, false);
     return;
   }
   invalidateFindMatch();
@@ -9433,10 +9455,11 @@ void DocumentSession::pasteClipboard() {
   if (bytes.isEmpty())
     return;
   invalidateBookmarkNavigationSelection();
-  const auto intent = markEdited();
-  const auto epoch = m_epoch;
+  const auto input = reserveInput(epoch, true);
+  if (!input)
+    return;
   QMetaObject::invokeMethod(
-      m_engine, [this, bytes, mime, epoch, intent] {
+      m_engine, [this, bytes, mime, epoch, intent = *input] {
         m_engine->paste(bytes, mime, epoch, intent);
       });
 }
@@ -9469,11 +9492,11 @@ bool DocumentSession::pastePngClipboard(quint64 expectedEpoch, bool useWriterDef
   }
   invalidateFindMatch();
   invalidateGraphicContext();
-  const auto intent = markEdited();
-  if (expectedEpoch != m_epoch)
+  const auto input = reserveInput(expectedEpoch, true);
+  if (!input)
     return false;
   QMetaObject::invokeMethod(m_engine, [this, png, paragraph, cursor, caret,
-                                       expectedEpoch, intent, useWriterDefaultAnchor] {
+                                       expectedEpoch, intent = *input, useWriterDefaultAnchor] {
     m_engine->pasteImage(png, paragraph, cursor, caret, expectedEpoch, intent,
                          useWriterDefaultAnchor);
   });
@@ -9492,8 +9515,10 @@ bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
   invalidateFindMatch();
   invalidateGraphicContext();
   invalidateBookmarkNavigationSelection();
-  const auto intent = markEdited();
-  QMetaObject::invokeMethod(m_engine, [this, bytes, expectedEpoch, intent] {
+  const auto input = reserveInput(expectedEpoch, true);
+  if (!input)
+    return false;
+  QMetaObject::invokeMethod(m_engine, [this, bytes, expectedEpoch, intent = *input] {
     m_engine->paste(bytes, "text/plain;charset=utf-8", expectedEpoch, intent);
   });
   return true;
@@ -9533,14 +9558,17 @@ void DocumentSession::copy(bool cut) {
     });
     return;
   }
+  const auto epoch = m_epoch;
   cancelImageCopy();
   if (cut) invalidateFindMatch();
   if (cut) invalidateGraphicContext();
   if (cut) invalidateBookmarkNavigationSelection();
   if (m_ready && (!cut || !m_readOnly)) {
-    const auto intent = cut ? markEdited() : 0;
+    const auto input = reserveInput(epoch, cut);
+    if (!input)
+      return;
     QMetaObject::invokeMethod(
-        m_engine, [this, cut, intent] { m_engine->copy(cut, intent); });
+        m_engine, [this, cut, intent = *input] { m_engine->copy(cut, intent); });
   }
 }
 QString DocumentSession::insertionUnavailableReason(quint64 expectedEpoch) const {

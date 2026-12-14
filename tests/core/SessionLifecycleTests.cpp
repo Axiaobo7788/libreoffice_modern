@@ -218,6 +218,70 @@ private slots:
     QCOMPARE(selected.last()[0].toString(), text);
     QVERIFY(!session->dirty());
   }
+  void replacingDocumentDuringEditPublicationCannotRedirectInput_data() {
+    QTest::addColumn<QString>("route");
+    for (const char *name : {"paste", "clipboard", "plain", "key", "composition", "cut", "bold"})
+      QTest::newRow(name) << QString::fromLatin1(name);
+  }
+  void replacingDocumentDuringEditPublicationCannotRedirectInput() {
+    QFETCH(QString, route);
+    open("mixed script formatting.odt", route);
+    const auto epoch = session->documentEpoch();
+    const auto next = harness.workPath() + "/replacement-" + route + ".odt";
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    QVERIFY(QFile::copy(fixture.filePath("formatting validation.odt"), next));
+    const auto destination = QUrl::fromLocalFile(next);
+    const auto marker = QStringLiteral("OLD-DOCUMENT-ONLY");
+    if (route == "clipboard" || route == "plain")
+      QGuiApplication::clipboard()->setText(marker);
+    if (route == "plain")
+      QTRY_VERIFY(session->plainTextPasteAvailable());
+    bool attempted = false, replaced = false;
+    {
+      QObject observer;
+      connect(session, &lm::DocumentSession::changed, &observer, [&] {
+        if (!attempted && session->dirty()) {
+          attempted = true;
+          session->save();
+        }
+      });
+      connect(session, &lm::DocumentSession::saved, &observer, [&](bool success) {
+        if (!success && !replaced) {
+          replaced = true;
+          session->open(destination, true);
+        }
+      });
+      if (route == "paste")
+        session->paste(marker);
+      else if (route == "clipboard")
+        session->pasteClipboard();
+      else if (route == "plain")
+        QVERIFY(!session->pastePlainClipboard(epoch));
+      else if (route == "key")
+        session->key(LOK_KEYEVENT_KEYINPUT, 'X', 0);
+      else if (route == "composition")
+        session->composition(LOK_EXT_TEXTINPUT, marker);
+      else if (route == "cut")
+        session->copy(true);
+      else if (route == "bold")
+        session->command(".uno:Bold");
+      else
+        QFAIL("Unknown edit route");
+    }
+    QVERIFY(attempted && replaced);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->documentEpoch() != epoch);
+    QCOMPARE(session->documentUrl(), destination);
+    barrier();
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QSignalSpy selected(session, &lm::DocumentSession::selectionReady);
+    session->requestSelection();
+    QTRY_VERIFY(!selected.isEmpty());
+    QCOMPARE(selected.last()[0].toString(),
+             QStringLiteral("Alpha formatting sample.\nBeta formatting sample."));
+    QVERIFY(!session->dirty());
+  }
   void saveCopyReceiptFencesIdentityAndReentrantTargets() {
     openInSession(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));

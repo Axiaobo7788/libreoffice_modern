@@ -30,6 +30,7 @@
 #include <QThread>
 #include <QUrl>
 #include <memory>
+#include <optional>
 class DesignLabTests;
 class LogicHardeningTests;
 class QTimer;
@@ -2162,6 +2163,7 @@ private:
   void pumpTiles();
   bool m_tilePumpScheduled = false;
   quint64 markEdited();
+  std::optional<quint64> reserveInput(quint64 epoch, bool mutating);
   bool rejectSaveDuringEditPublication(const QUrl *copyTarget = nullptr);
   bool m_publishingEdit = false;
   bool m_reportingEarlySave = false;

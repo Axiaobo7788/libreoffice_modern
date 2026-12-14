@@ -87,6 +87,7 @@ lm_register_ctest(
   TARGET session-lifecycle-tests
   CASES
     saveCannotOvertakePublishingEdit
+    replacingDocumentDuringEditPublicationCannotRedirectInput
     saveCopyReceiptFencesIdentityAndReentrantTargets
     documentStatusStateIsBoundedAndDocumentLocal
     documentPropertiesRequestIsContextBoundAndSingleFlight
