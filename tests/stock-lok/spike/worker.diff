@@ -140,7 +140,7 @@
 +    const auto result = m_epoch == transit.epoch
 +        ? Job::submit(tabQueue, d, transit.view, transit.target,
 +                      QUrl::fromLocalFile(m_documentPath).toEncoded().constData(),
-+                      mime.constData(), bytes.toStdString())
++                      mime.constData(), bytes.toStdString(), nullptr, Job::Shape::UpToTwoParagraphs)
 +        : Job::Result::Rejected;
 +    measurement("paste.target.checked", result != Job::Result::Rejected);
 +    if (result == Job::Result::Rejected) {

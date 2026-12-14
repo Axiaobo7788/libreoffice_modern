@@ -15,7 +15,7 @@ TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
 REPLACE_CASES = ("cancel-replace", "written-replace")
 PAYLOAD_CASES = ("cancel-payload", "written-payload")
-PAIR_CASES = ("pair-owner", "pair-turn", "pair-duplicate", "pair-replay", "pair-cancel-first",
+PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "pair-replay", "pair-cancel-first",
               "pair-cancel-next", "pair-expired", "pair-stale", "pair-move")
 SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
@@ -52,7 +52,7 @@ def generate(path, *, with_table=True):
             z.writestr(ZipInfo(name), value)
 
 
-def inspect(path):
+def inspect(path, *, two_in_a2=False):
     with ZipFile(path) as z:
         if z.testzip() or z.namelist().count("content.xml") != 1:
             raise ValueError("bad ODT")
@@ -70,12 +70,14 @@ def inspect(path):
         if len(cells) != 2 or len(row) != 2:
             raise ValueError("expected two physical cells")
         for cell in cells:
-            paragraph, = cell
-            if (paragraph.tag != TEXT + "p" or len(paragraph)
+            # Preserve a refused write for reload. Only physical paragraphs may yield LF.
+            limit = 2 if two_in_a2 and len(result) == 2 else 1
+            if (not 1 <= len(cell) <= limit
+                    or any(p.tag != TEXT + "p" or len(p) or "\n" in (p.text or "") for p in cell)
                     or any(cell.get(TABLE + key, "1") != "1" for key in
                            ("number-columns-repeated", "number-columns-spanned", "number-rows-spanned"))):
                 raise ValueError("unexpected markup in plain text test")
-            result.append(paragraph.text or "")
+            result.append("\n".join(p.text or "" for p in cell))
     return {"cells": result, "odt": sha(path), "xml": hashlib.sha256(raw).hexdigest()}
 
 
@@ -165,7 +167,7 @@ def run(program, binary, output, mode="immediate"):
             if sha(source) != report[src]["odt"]:
                 raise RuntimeError("input changed")
             shutil.copyfile(target, output / (dst + ".odt"))
-            report[dst] = inspect(output / (dst + ".odt"))
+            report[dst] = inspect(output / (dst + ".odt"), two_in_a2=mode == "pair-paragraphs")
             if kind in SAVE_CASES:
                 shutil.copyfile(root / "output.odt.copy.odt", output / "copy.odt")
                 report["copy"] = inspect(output / "copy.odt")
@@ -182,6 +184,8 @@ def run(program, binary, output, mode="immediate"):
     wanted = [EXPECTED[0], "b", "", ""] if keys or mode == "save-key" else EXPECTED
     if mode == "double-immediate" or mode in PAIR_CASES:
         wanted = [EXPECTED[0], EXPECTED[1], "A2 value", ""]
+    if mode == "pair-paragraphs":
+        wanted[2] = "A2 first\nA2 second"
     snapshots = ["filled", "reloaded"]
     if mode in SAVE_CASES:
         snapshots.extend(["copy", "copy-reloaded"])

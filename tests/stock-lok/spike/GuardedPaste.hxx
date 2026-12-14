@@ -16,6 +16,14 @@ namespace stock_probe {
 class GuardedPaste final : public cppu::WeakImplHelper1<css::awt::XCallback> {
 public:
     enum class Result { Rejected, Confirmed, Uncertain };
+    enum class Shape { SingleLine, UpToTwoParagraphs };
+    static constexpr bool admits(std::string_view s, Shape shape) {
+        if (s.empty() || s.find_first_of("\r\t\0", 0, 3) != std::string_view::npos) return false;
+        const auto lf = s.find('\n');
+        return lf == std::string_view::npos ||
+               (shape == Shape::UpToTwoParagraphs && lf > 0 && lf + 1 < s.size() &&
+                s.find('\n', lf + 1) == std::string_view::npos);
+    }
     using Trace = void (*)(const char *);
     class Pending {
         std::shared_ptr<QueuedPaste> claim;
@@ -66,17 +74,18 @@ private:
     const Position expected;
     const css::uno::Reference<css::uno::XComponentContext> context;
     const std::string source, mime, bytes;
+    const Shape shape;
     const Trace trace;
     std::atomic<bool> entered{false};
     std::promise<Result> done;
 
     GuardedPaste(QueueFence &queue, LibreOfficeKitDocument *d, int v, const Position &target,
                  const char *url, const char *type, std::string data, Trace sink,
-                 std::chrono::steady_clock::time_point expires)
+                 std::chrono::steady_clock::time_point expires, Shape input)
         : ticket(queue.reserve()), drainDeadline(std::chrono::steady_clock::now() + std::chrono::seconds(3)),
           deadline(std::min(drainDeadline, expires)),
           doc(d), view(v), expected(target), context(queue.ctx()), source(url),
-          mime(type), bytes(std::move(data)), trace(sink) {}
+          mime(type), bytes(std::move(data)), shape(input), trace(sink) {}
 
     bool onTarget() const {
         auto *api = doc->pClass;
@@ -87,10 +96,8 @@ private:
     }
 
     Result apply() {
-        // The only admitted workflow is single-line plain text into a known blank cell.
         // Same cell identity alone would allow appending to an intervening edit.
-        if (mime != "text/plain;charset=utf-8" || bytes.empty() ||
-            bytes.find_first_of("\r\n\t\0", 0, 4) != std::string::npos || !onTarget())
+        if (mime != "text/plain;charset=utf-8" || !admits(bytes, shape) || !onTarget())
             return Result::Rejected;
         css::uno::Reference<css::text::XText> text(expected.cell, css::uno::UNO_QUERY);
         if (!text.is() || !text->getString().isEmpty() ||
@@ -136,8 +143,9 @@ public:
                                        const Position &target, const char *url, const char *type,
                                        std::string data, Trace sink, Post post,
                                        std::chrono::steady_clock::time_point expires =
-                                           std::chrono::steady_clock::time_point::max()) {
-        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink, expires);
+                                           std::chrono::steady_clock::time_point::max(),
+                                       Shape shape = Shape::SingleLine) {
+        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink, expires, shape);
         css::uno::Reference<css::awt::XCallback> keep(op);
         Pending pending(*op);
         if (!d || !target.cell.is() || !op->ticket) {
@@ -152,12 +160,12 @@ public:
 
     static Result submit(QueueFence &queue, LibreOfficeKitDocument *d, int view,
                          const Position &target, const char *url, const char *type,
-                         std::string data, Trace sink = nullptr) {
+                         std::string data, Trace sink = nullptr, Shape shape = Shape::SingleLine) {
         try {
             return enqueue(queue, d, view, target, url, type, std::move(data), sink,
                            [&](const auto &callback, const auto &id, const auto &) {
                                queue.requestQueue()->addCallback(callback, id);
-                           }).drain();
+                           }, std::chrono::steady_clock::time_point::max(), shape).drain();
         } catch (...) { std::_Exit(79); }
     }
 };

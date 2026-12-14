@@ -115,7 +115,8 @@ public:
         auto one = Job::enqueue(q, doc, view, target, url, mime, buffer, bLog, first->current.capture());
         buffer.assign(a2);
         auto two = Job::enqueue(q, doc, view, after, url, mime, buffer, aLog, next->current.capture(),
-                                mode == "pair-expired" ? Clock::now() : Clock::time_point::max());
+                                mode == "pair-expired" ? Clock::now() : Clock::time_point::max(),
+                                mode == "pair-paragraphs" ? Job::Shape::UpToTwoParagraphs : Job::Shape::SingleLine);
         buffer.assign("reused");
         if (!first->ticket || !next->ticket || next->current.number() <= first->current.number())
             std::_Exit(91);

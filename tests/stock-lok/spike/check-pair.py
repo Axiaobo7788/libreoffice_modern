@@ -34,6 +34,11 @@ def check_case(program, build, root, mode):
     require(report['observationComplete'] and report['reloadExit'] == 0, mode + ': incomplete')
     expected = [probe.EXPECTED[0], probe.EXPECTED[1] if written[0] else '',
                 'A2 value' if written[1] else '', '']
+    if mode == 'pair-paragraphs':
+        expected[2] = 'A2 first\nA2 second'
+        current = [json.loads(r[4]) for r in rows if r[3] == 'paragraph'][-1]
+        require(current['content'] == 'A2 second' and int(current['position']) == 9,
+                mode + ': native paragraph after write')
     for phase in ('filled', 'reloaded'):
         require(report[phase]['cells'] == expected, mode + ': ' + phase)
     require([r[4] for r in rows if r[3] == 'cursor.object'] == ['A1', 'A2'], mode + ': cursor')

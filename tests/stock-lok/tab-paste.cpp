@@ -104,6 +104,7 @@ int main(int argc, char **argv) {
     const bool reuse = mode == "cancel-payload" || mode == "written-payload";
     const bool lifetime = replace || reuse || mode == "cancel-close";
     const bool pair = mode == "pair-move" || mode == "pair-owner" || mode == "pair-turn" ||
+                      mode == "pair-paragraphs" ||
                       mode == "pair-stale" || mode == "pair-expired" ||
                       mode == "pair-duplicate" || mode == "pair-replay" ||
                       mode == "pair-cancel-first" || mode == "pair-cancel-next";
@@ -199,7 +200,7 @@ int main(int argc, char **argv) {
             changes->addModifyListener(witnessMove);
         }
         auto result = stock_probe::PairProbe::run(queue, d, view, start, argv[3], mime,
-            second, third, mode, record,
+            second, mode == "pair-paragraphs" ? "A2 first\nA2 second" : third, mode, record,
             [](const char *e) { record(std::string("B1.") + e); },
             [](const char *e) { record(std::string("A2.") + e); });
         if (witnessMove.is()) changes->removeModifyListener(witnessMove);

@@ -114,8 +114,11 @@ UNO AsyncCallback marker can also return if no key was posted or two keys
 were posted. Only the same model, controller, view, table and expected
 collapsed XCell allow the paste. The fourth control moves again between the first observation and the final check.
 The fifth writes `occupied` at B1 without changing the target cell. An identity-only
-guard appended the second paste to that edit. The experiment now admits only
-single-line UTF-8 plain text into a blank text cell in this controlled layout.
+guard appended the second paste to that edit. By default the experiment
+admits only single-line UTF-8 plain text into a blank cell in this layout.
+The disposable table helper and the second request in `pair-paragraphs`
+also admit one LF between two nonempty lines. CR, tab, NUL, empty lines
+and a third paragraph are refused. No application target links the probe.
 The final object check, blank check, paste and native text readback share one
 VCL callback. All four injected faults must return rejection code 10, never
 issue paste B and preserve the document including any intervening edit.
@@ -165,7 +168,9 @@ patch -F0 --batch -o "$base/LibreOfficeWorker.cpp" "$base/original.cpp" < tests/
 sha256sum "$base/LibreOfficeWorker.cpp"
 ```
 
-Expect `ebff8eeb807832ec4df887e4032aa74cb604d88cf7887e330bc5692024013a46`.
+Expect `87b7bcfc336fa3b99fd7415612c267ebbd6b7d110347b7bb2609f5e1e2aa06d5`.
+The single-line overlay at `e661417` produced
+`ebff8eeb807832ec4df887e4032aa74cb604d88cf7887e330bc5692024013a46`.
 Use the original experimental worker compile and link arguments with this
 translation unit, the spike and original engine include directories, and the
 SDK flags and libraries in `build.sh`. Keep the resulting helper out of the
@@ -207,7 +212,7 @@ actions even if they return to the same cell. The local `intent-06`
 supplement exercises two explicit SDK moves, a document change, a
 mismatched delivery, expiry and duplicate consumption. It does not cover
 unobserved moves, delayed callbacks after submission or end-to-end key
-acknowledgement. The older helper overlay above remains unchanged.
+acknowledgement. The helper overlay above does not implement this permit.
 
 At the next boundary, give the queued VCL callback and its caller the
 same fresh `QueuedPaste` instance. Only a successful `cancel()` rules
@@ -256,7 +261,15 @@ VCL, then the next step checks the expected source cell again. An uncertain
 first effect withholds both the next key and the next write. The owner must
 still drain captured references before closing.
 
-`check-pair.py` exercises owner and VCL posting, duplicate job and whole-turn
+`check-pair.py` also sends the table workflow's two paragraphs to A2 after
+writing B1. The readback must match the entire A2 payload. The native
+current paragraph must be `A2 second` with the caret at its end. Saved
+and independently reloaded ODTs must contain separate `text:p` elements
+for `A2 first` and `A2 second`. Neither a single paragraph containing
+a literal LF nor an inline break meets this condition. The paragraph
+query does not certify delivery of a particular focus callback.
+
+Other arms exercise owner and VCL posting, duplicate job and whole-turn
 delivery, cancellation of either write, an expired paste deadline, a stale
 ticket and a nested cursor move. It verifies native event order and both
 exports. Cancellation and expiry apply to the write. They do not undo a
