@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `223fb8f756ce8871254541443a7b08a74189e5d82a9d4b4b6992d018a5d030e1`.
+`differential-index.json` has SHA-256 `b7d21d72757771b0f675f43e019151c1bb14432a56a216f155b9b1bac9fe75b3`.
+The previous `differential-index.before-same-file.json` has SHA-256 `bc8af4de428f603606577eec653e755100b13910422b0b79d69f26485595ad9e`.
+The previous `differential-index.before-storage-window.json` has SHA-256 `714f56458ecd0ca09648085f914d14bec5ac877fdf9b19c5954d18164070d614`.
+The previous `differential-index.before-direct-nested.json` has SHA-256 `223fb8f756ce8871254541443a7b08a74189e5d82a9d4b4b6992d018a5d030e1`.
 The previous `differential-index.before-paste-disabled.json` has SHA-256 `86f830f2235b0a5f57a6712a35a045344c0cb785da870b53c215a2b2744f3de0`.
 The previous `differential-index.before-accelerator-gate.json` has SHA-256 `34cdcda764a5f80172a5c7dfb04acc3932f18bb2f3c2907db909260187f47024`.
 The previous `differential-index.before-queued-save.json` has SHA-256 `e783946c25e1ea84979480533f122e055b43f1c59cb84dddeca7839621b152f0`.
@@ -885,6 +888,51 @@ in both nested cases. The [save guard](https://github.com/LibreOffice/core/blob/
 [Bound dispatch checks this lock](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L689-L702).
 These observations fit that path. They do not directly measure the private
 lock bit. Neither checking status earlier nor retrying a failed paste is safe.
+
+**A true paste result with no write (M1 dependency pull-forward).** Groups
+90–92 include a [runnable SDK comparison](../tests/stock-lok/README.md#can-a-guarded-kit-paste-enter-during-a-notifying-save)
+at `1cc5646`. The first instrumented case checked the real collapsed B1
+before calling Kit. Its value stayed empty after a true return. The tracked
+case logged OnSave at 15, paste at 17, true at 18, OnSaveDone at 23, clean
+at 27, Save success at 28 and an unknown edit effect at 30. Both files
+and both fresh exports had empty B1. [Kit returns the dispatch outcome](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6206).
+[The unnotified dispatch path returns true after calling dispatch](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/comphelper/source/misc/dispatchcommand.cxx#L47-L65).
+Keep all three failing runs. Ordering Save after confirmed readback, release
+and revalidation kept B1. Omitted Tab, extra Tab and a move after readback
+withheld Save. The last copy still had both edits. All 24 adjacent SDK
+controls passed. Ten traces with a required event removed were rejected.
+
+**Storage and location.** Groups 93–95 used Kit
+[storeAsURL and storeToURL](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L3899-L3902)
+on disposable clones. Group 95 retained GuardedPaste unchanged. Its three
+ordered arms included both edits. All early stores returned true before
+the queued target check. Both saved and later files agreed with their
+fresh re-exports. Keep the unused-variable diagnostic build warning.
+
+| Early operation | First B1 | Later copy B1 | Model after delivery |
+| --- | --- | --- | --- |
+| TakeOwnership, same URL | empty | B1 value | clean at store return, then dirty |
+| TakeOwnership, new URL | empty | empty | clean, old target rejected before paste |
+| Save a Copy | empty | B1 value | dirty throughout |
+
+In group 94 the new URL resolved the same model, controller, table and
+collapsed B1 despite failed lookup with the old URL. No permission to
+retarget the pending paste follows. These three storage cases differ from
+the nested notifying Save above. All six groups 90–95 together checked
+84 new reopens, including 24 neighboring controls.
+
+**Session control.** Groups 96–97 exercised the original version-matched
+backends and helpers, then changed only the 26 worker to the two-paragraph
+diagnostic from group 31. No desktop GUI. Of twelve original sessions, the
+26 immediate paste followed by ordinary Save to the current URL wrote
+`A1 中文B1 value` to A1. B1 was blank. The session accepted Save, reported
+clean and stopped without protection. The first file, later copy and both
+reopens agreed. All six 25 controls and the other five 26 controls matched
+their documents. The two overlay runs retained both texts. All Copy-first
+runs kept dirty and blocked ordinary close. Preserve the failed original
+run, initial reader path error, Qt QBitArray and language warnings.
+28 fresh reopens. No failure rate, GUI reachability or general ordering
+guarantee follows.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
