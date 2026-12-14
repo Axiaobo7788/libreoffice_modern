@@ -1,0 +1,13 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -37 +37,2 @@
+-#include "RuntimeManifest.h"
++#include "RuntimeManifest.h"
++#include "KitModelAccess.h"
+@@ -4741 +4742,2 @@
+-  if (!readOnlyObject.contains("success")) {
++  const auto initialAccess = initialReadOnly(readOnlyObject);
++  if (!initialAccess) {
+@@ -4746 +4748 @@
+-  const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
++  const bool readOnly = *initialAccess;

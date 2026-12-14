@@ -1,5 +1,6 @@
 // Pure Qt Core validation of the experimental manifest. Never loads Kit.
 #include <QString>
+#include "KitModelAccess.h"
 #include "engine/RuntimeManifest.h"
 #include <QFile>
 #include <QJsonDocument>
@@ -39,5 +40,22 @@ int main(int argc, char **argv) {
         changed[key] = "foreign";
         if (valid(changed)) return 11;
     }
-    std::puts("Verified manifest required, pin, inventory and four version fields");
+    for (bool load : {false, true}) {
+        for (bool model : {false, true}) {
+            QJsonObject flags{{"commandName", ".uno:ReadOnly"},
+                              {"success", load ? "true" : "false"},
+                              {"modelReadOnly", model ? "true" : "false"}};
+            if (lm::initialReadOnly(flags) != (load || model)) return 12;
+            for (const auto &key : flags.keys()) {
+                auto invalid = flags;
+                invalid.remove(key);
+                if (lm::initialReadOnly(invalid)) return 13;
+                for (auto v : {QJsonValue(), QJsonValue(false), QJsonValue("unknown")}) {
+                    invalid[key] = v;
+                    if (lm::initialReadOnly(invalid)) return 14;
+                }
+            }
+        }
+    }
+    std::puts("Verified manifest, version, load and model vetoes and malformed replies");
 }

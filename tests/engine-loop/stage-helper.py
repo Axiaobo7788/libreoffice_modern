@@ -15,6 +15,7 @@ MODERN = '8aea6811f74a9c3451a689ef7e6a87c20a5c1d46'
 ADAPTER = '3faa1a8c4057b8809344ec7639169b7936656d57'
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
+OFFICE = 'program/libsofficeapp.so'
 
 
 def extract(dst, commit, *paths):
@@ -23,12 +24,33 @@ def extract(dst, commit, *paths):
         archive.extractall(dst, filter='data')
 
 
+def model_layer(args, meta):
+    pristine, build, digest = args
+    build = Path(build).resolve(strict=True)
+    sha = PAIR['sha']
+    library = build / 'instdir' / OFFICE
+    assert sha(build / 'config_host.mk') == meta['config']
+    assert library.resolve(strict=True).is_relative_to(build)
+    assert sha(library) == digest != meta['candidate'][OFFICE]
+    STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True)
+    patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
+    assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
+    return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
+                         overlay=sha(HERE / 'model-access.patch'), reader=sha(HERE / 'KitModelAccess.h'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pair', type=Path)
     parser.add_argument('sha256', help='Reviewed pair digest from the document gate')
     parser.add_argument('out', type=Path)
+    parser.add_argument('--model-build', nargs=3, metavar=('PRISTINE', 'GBUILD', 'LIB_SHA256'),
+                        help='Add only the independently built model snapshot to the verified pair')
+    parser.add_argument('--restart-profile', action='store_true',
+                        help='Keep a session-owned installation URL across a confirmed helper crash')
     args = parser.parse_args()
+    if args.restart_profile and not args.model_build:
+        parser.error('Restart differential requires the model veto')
     out = args.out.resolve()
     local = ROOT / '.local'
     if (not __debug__ or local.is_symlink() or not out.is_relative_to(local)
@@ -38,6 +60,8 @@ def main():
     meta = PAIR['check_pair'](pair, args.sha256)
     PAIR['require_writer'](pair / 'candidate', docx=True)
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
+    if args.model_build:
+        library, layer = model_layer(args.model_build, meta)
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -47,7 +71,20 @@ def main():
             'engine/LibreOfficeWorker.cpp', 'engine/LibreOfficeWorker.h',
             'tests/writer/WriterTableStructureTests.cpp')
     overlay = HERE / 'helper-overlay.patch'
-    subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', overlay], cwd=src, check=True)
+    overlays = [overlay]
+    if args.model_build:
+        overlays.append(HERE / 'model-access.patch')
+        shutil.copyfile(HERE / 'KitModelAccess.h', src / 'engine/KitModelAccess.h')
+    if args.restart_profile:
+        engine = src / 'engine/LibreOfficeEngine.cpp'
+        assert PAIR['sha'](engine) == '1d685dd63a67ff1d1cd566d423a054ec9d3589526d907be160b493ff67eadd08'
+        profile = HERE / 'owned-profile.patch'
+        assert PAIR['sha'](profile) == 'efbe68a58b154cf36c054dfed5f0204e092815851cd8857fd4569c73e5205a4d'
+        overlays.append(profile)
+    for patch in overlays:
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', patch], cwd=src, check=True)
+    if args.restart_profile:
+        assert PAIR['sha'](engine) == 'f940359155687f805f9ba65c6d558bacc74becc366ed72622d48a62f316b8aee'
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -56,9 +93,16 @@ def main():
         assert PAIR['sha'](lok / file['path']) == file['sha256']
     shutil.copytree(pair / 'candidate', runtime)
     assert PAIR['inventory'](runtime) == meta['candidate']
+    files = meta['candidate'].copy()
+    if args.model_build:
+        shutil.copyfile(library, runtime / OFFICE)
+        files[OFFICE] = layer['library']
+        assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
-                    files=[dict(path=p, sha256=d) for p, d in sorted(meta['candidate'].items())])
+                    files=[dict(path=p, sha256=d) for p, d in sorted(files.items())])
+    if args.model_build:
+        manifest['model'] = layer
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -67,6 +111,10 @@ def main():
         f.write(f'inline constexpr char kitManifestPin[] = "{pin}";\n')
     identity = dict(modern=MODERN, adapter=ADAPTER, pair=args.sha256, manifest=pin,
                     overlay=PAIR['sha'](overlay), stage=PAIR['sha'](Path(__file__)))
+    if args.model_build:
+        identity['model'] = layer
+    if args.restart_profile:
+        identity['profileOverlay'] = PAIR['sha'](profile)
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

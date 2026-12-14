@@ -17,9 +17,12 @@ sha = PAIR['sha']
 # Sorted 26.8.3.1 core archive paths with file digests or verbatim symlink targets.
 TREE = 'cc6ddb42975f2bebe835e5e894567daa9c63ecbeb17e49b37197d69e875f7c1a'
 PATCHED = 'ed904b2bcd1fc7108d147dc083a6627d88cec746b9c31e0a66c927ab4c8bdaae'
+MODEL = Path('desktop/source/lib/init.cxx')
+MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
+MODEL_PATCHED = '08c4c2dde6747522bb467b91fe513ba5fb7d35428d832461aa0d432496543f6a'
 
 
-def verify_sources(base, source):
+def verify_sources(base, source, *, model=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -38,7 +41,10 @@ def verify_sources(base, source):
         if original != actual:
             changed.append((rel, original, actual))
     assert fingerprint.hexdigest() == TREE, 'Unexpected pristine archive tree'
-    assert changed == [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)], 'Unexpected Core source delta'
+    expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
+    if model:
+        expected.insert(0, (MODEL, MODEL_BASE, MODEL_PATCHED))
+    assert changed == expected, 'Unexpected Core source delta'
 
 
 def services(source, program, output):

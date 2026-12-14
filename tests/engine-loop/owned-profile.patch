@@ -1,0 +1,39 @@
+--- a/engine/LibreOfficeEngine.cpp
++++ b/engine/LibreOfficeEngine.cpp
+@@ -559,3 +559,8 @@
+-  m_profile =
+-      std::make_unique<QTemporaryDir>(m_config.profile + "/helper-XXXXXX");
+-  if (!m_profile->isValid()) {
++  // A crashed peer can leave a Writer lock tied to its installation URL.
++  // Never borrow a parent, another session's URL or any old profile data.
++  if (!m_profile)
++    m_profile = std::make_unique<QTemporaryDir>(m_config.profile + "/helper-XXXXXX");
++  if (!m_profile->isValid() || QFileInfo(m_profile->path()).isSymLink() ||
++      !QDir(m_profile->path()).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot |
++                                      QDir::Hidden | QDir::System) ||
++      !QDir(m_profile->path()).mkdir("installation")) {
+@@ -611 +616 @@
+-  env.insert("LM_LO_PROFILE", m_profile->path());
++  env.insert("LM_LO_PROFILE", m_profile->filePath("installation"));
+@@ -761,0 +767,3 @@
++  const bool crashed = !m_stopped && m_process &&
++      m_process->state() == QProcess::NotRunning &&
++      m_process->exitStatus() == QProcess::CrashExit;
+@@ -772,3 +780,14 @@
+-  // Only the unique directory owned by this helper is removed, after its
+-  // process has stopped. Never delete an arbitrary configured parent/profile.
+-  m_profile.reset();
++  // Retire the dead child's installation inside this session's private
++  // directory. Only its empty namespace can survive an abnormal exit.
++  bool retired = false;
++  if (crashed && m_profile && m_profile->isValid() &&
++      !QFileInfo(m_profile->path()).isSymLink()) {
++    const QFileInfo previous(m_profile->filePath("installation"));
++    if (previous.isDir() && !previous.isSymLink()) {
++      QTemporaryDir disposal(m_profile->filePath("retired-XXXXXX"));
++      retired = disposal.isValid() &&
++          QDir().rename(previous.filePath(), disposal.filePath("old"));
++    }
++  }
++  if (!retired)
++    m_profile.reset();

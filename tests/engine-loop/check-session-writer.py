@@ -32,11 +32,16 @@ def check_trace(log, edit):
     assert not (replied['dirty'] or replied['pending'] or replied['unknown'])
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def private_session(description, name, *, restart_control=False):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('stage', type=Path)
     parser.add_argument('sha256', help='Expected manifest digest compiled into helper')
+    if restart_control:
+        parser.add_argument('--restart', action='store_true',
+                            help='Run the separate crash and lock ownership control')
     args = parser.parse_args()
+    if restart_control and args.restart:
+        name = 'model-restart'
     smoke = runpy.run_path(str(ROOT / 'scripts/agent/run-core-smoke.py'))
     receipt = smoke['require_owned_gui_isolation'](parser)
     stage = args.stage.resolve(strict=True)
@@ -44,20 +49,25 @@ def main():
             or os.getenv('WAYLAND_DISPLAY') or not stage.is_relative_to(ROOT / '.local')
             or Path(tempfile.gettempdir()).resolve() != Path(receipt['ownedRoot']) / 'tmp'):
         parser.error('Use the isolated offscreen harness with private staging and active assertions')
-    out = Path(os.environ['LM_TEST_EVIDENCE']).resolve(strict=True) / 'session-writer'
+    out = Path(os.environ['LM_TEST_EVIDENCE']).resolve(strict=True) / name
     assert out.is_relative_to(ROOT / '.local')
     out.mkdir(mode=0o700)
     runtime = stage / 'runtime'
     assert sha(runtime / 'manifest.json') == args.sha256
     identity = json.loads((stage / 'identity.json').read_bytes())
     assert identity['manifest'] == args.sha256
+    env = dict(os.environ, LM_LO_RUNTIME=str(runtime), LM_RUNTIME_REQUIRE_MANIFEST='1')
+    return stage, identity, out, env, smoke['owned_command']
+
+
+def main():
+    stage, identity, out, env, command = private_session(__doc__, 'session-writer')
     binaries = [stage / 'build' / name for name in ('roundtrip', 'lm-lok-worker')]
     hashes = {f.name: sha(f) for f in binaries}
     inputs = dict(stage=identity, binaries=hashes, driver=sha(Path(__file__)),
                   source=sha(HERE / 'session-writer.cxx'))
     with (out / 'inputs.json').open('x') as f:
         json.dump(inputs, f, indent=2)
-    env = dict(os.environ, LM_LO_RUNTIME=str(runtime), LM_RUNTIME_REQUIRE_MANIFEST='1')
     seed = out / 'plain.odt'
     runpy.run_path(str(HERE.parent / 'stock-lok/reproduce.py'))['generate'](seed)
     WRITER['fixture'](seed, out / 'list.odt')
@@ -74,7 +84,7 @@ def main():
                 shutil.copyfile(sample, src)
                 env['LM_LO_PROFILE'] = str(Path(tmp) / 'profile')
                 with (dest / 'log').open('xb') as log:
-                    rc = subprocess.run(smoke['owned_command'](binaries[0], [mode]),
+                    rc = subprocess.run(command(binaries[0], [mode]),
                                         cwd=tmp, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
                 assert sha(src) == sha(sample) == original
                 if (Path(tmp) / 'result.odt').is_file():
@@ -89,7 +99,8 @@ def main():
             sample = target
     with (out / 'results.json').open('x') as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
-    assert hashes == {f.name: sha(f) for f in binaries} and sha(runtime / 'manifest.json') == args.sha256
+    assert hashes == {f.name: sha(f) for f in binaries}
+    assert sha(stage / 'runtime/manifest.json') == identity['manifest']
     empty = ('', 0)
     for kind, first in [('plain', [('A1 中文', 0), ('B1 value', 0)]),
                         ('list', [('B1 valueSeed', 2), empty])]:

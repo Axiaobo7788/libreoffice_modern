@@ -1,0 +1,8 @@
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -6252 +6252,4 @@ static char* getDocReadOnly(LibreOfficeKitDocument* pThis)
+-    aTree.put("success", pObjectShell->IsLoadReadonly());
++    aTree.put("success", pObjectShell->IsLoadReadonly());
++    // Report the current model state separately from the load flag.
++    // A writable model alone does not grant a view permission to edit.
++    aTree.put("modelReadOnly", pObjectShell->IsReadOnly());

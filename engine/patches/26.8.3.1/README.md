@@ -1,6 +1,6 @@
-# Linux Kit entry experiment
+# Isolated Linux Kit experiments
 
-Isolated M1-2 candidate only. The application build, runtime manifest and
+The production application build, production runtime manifest and
 stock reproducer do not consume this directory. Use the official
 `libreoffice-26.8.3.1` core archive, commit
 `861effc5289d539f15c4c18d1ba8579ffd78728b`, archive SHA-256
@@ -255,3 +255,85 @@ Compare their ODF results with the direct Kit controls. Run the existing
 table-insertion and Shared Core Smoke cases in isolation as separate
 checks. Record the archive identities and binary hashes beside runner
 reports, which otherwise identify only the enclosing checkout.
+
+## Initial model access
+
+Start with the reviewed M1-3 pair including Word filters. Preserve the
+pair, helper and unchanged archive. Apply [0002](0002-kit-model-readonly.patch)
+only to the disposable gbuild tree already carrying 0001. This exposes
+the object shell check used by XStorable without enumerating desktop
+components. The existing load flag stays separate. A false model flag
+does not promise access to every view, selection or protected range.
+
+```bash
+set -eu
+entry=desktop/source/lib/init.cxx
+cmp "$upstream/$entry" "$candidate/$entry"
+patch2="$PWD/engine/patches/26.8.3.1/0002-kit-model-readonly.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$patch2"
+make -C "$candidate" -f Makefile.gbuild -j3 Library_sofficeapp
+sha256sum "$candidate/instdir/program/libsofficeapp.so"
+```
+
+Review the build record and set `office_sha` to that digest. The helper
+stager verifies both upstream source deltas and builds on the immutable
+pair. The only library replaced on top of 0001 is libsofficeapp.
+
+```bash
+a="$h/model"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$a" \
+  --model-build "$upstream" "$candidate" "$office_sha"
+```
+
+Repeat the helper recipe starting at `src="$a/src"` with the new printed
+manifest digest. Recreate the compiler arguments for **each** stage.
+Build and run the following probe separately on both helpers with the
+same owned offscreen authorization as above.
+
+```bash
+"${cc[@]}" "$t/model-open.cxx" "$b/liblm_backend.a" \
+  $(pkg-config --cflags --libs Qt6Test Qt6Quick Qt6Network) -o "$b/model-open"
+python3 -B scripts/test/run-isolated-gui-tests.py --offscreen \
+  --human-authorized-active-host --owned-base "$h/runs" --timeout 300 \
+  --suite-name engine-model-open -- /usr/bin/python3 -B \
+  "$t/check-model-open.py" "$a" "$manifest_pin"
+```
+
+Run as an unprivileged user. Check the first-ready registry results on
+locked, writable, locked and new documents, then the four copies and four
+fresh exports. Preserve the failure on the earlier package even when its
+XML is correct. The copied worker vetoes edits for the open epoch if
+either native flag is true. Live unlock is outside this contract.
+For rollback, use the saved M1-3 pair and its own matching helper.
+Reverse 0002 with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch2"`
+and compare the source to the original before rebuilding. Never reuse a
+manifest across variants.
+
+### Crash recovery control (Linux only)
+
+Stage another fresh directory with the **same** model build command plus
+`--restart-profile`. Compare the two runtime directories byte for byte.
+The extra [client overlay](../../../tests/engine-loop/owned-profile.patch)
+only changes the copied LibreOfficeEngine. The runtime pin stays identical,
+so also compare `profileOverlay` in identity.json and record client hashes.
+Rebuild the previous targets, probes and `session-lifecycle-tests` there,
+including the normal model-open probe without a fault.
+
+```bash
+"${cc[@]}" "$t/model-restart.cxx" "$b/liblm_backend.a" \
+  $(pkg-config --cflags --libs Qt6Test Qt6Quick Qt6Network) -o "$b/model-restart"
+python3 -B scripts/test/run-isolated-gui-tests.py --offscreen \
+  --human-authorized-active-host --owned-base "$h/runs" --timeout 300 \
+  --suite-name engine-model-restart -- /usr/bin/python3 -B \
+  "$t/check-model-open.py" "$a" "$manifest_pin" --restart
+```
+
+Requires Linux pidfd support. Interrupt only the probe's own live helper.
+The original session owns the installation URL, never the contents of
+a dead child's configuration. Only on confirmed abnormal exit, retire
+the installation inside the unique temporary root before creating an
+empty replacement. Never transfer the URL to a second session or remove
+a document lock. Writer itself decides whether a lock is stale. Verify
+denial in a separate session, EditDoc, fresh configuration, one paste,
+history, Save a Copy, clean shutdown, original hash and independent
+reopen. Discard this build to roll back the client change independently.
