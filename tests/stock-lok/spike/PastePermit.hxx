@@ -55,6 +55,7 @@ class QueuedPaste {
 public:
     bool cancel() { return claim(State::Cancelled); }
     bool start() { return claim(State::Started); }
+    bool cancelled() const { return state.load() == State::Cancelled; }
 
 private:
     enum class State { Pending, Cancelled, Started };

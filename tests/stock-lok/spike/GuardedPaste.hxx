@@ -1,9 +1,11 @@
 #pragma once
+#include "PastePermit.hxx"
 #include "Position.hxx"
 #include "QueueFence.hxx"
 #include <com/sun/star/text/XText.hpp>
 #include <atomic>
 #include <future>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -14,7 +16,42 @@ class GuardedPaste final : public cppu::WeakImplHelper1<css::awt::XCallback> {
 public:
     enum class Result { Rejected, Confirmed, Uncertain };
     using Trace = void (*)(const char *);
+    class Pending {
+        std::shared_ptr<QueuedPaste> claim;
+        std::future<Result> outcome;
+        std::future<void> released;
+        std::chrono::steady_clock::time_point deadline;
+
+    public:
+        explicit Pending(GuardedPaste &op)
+            : claim(op.claim), outcome(op.done.get_future()),
+              released(op.release.signal.get_future()), deadline(op.deadline) {}
+        Pending(Pending &&) = default;
+        ~Pending() {
+            if (released.valid()) std::_Exit(78); // Owner dropped an undrained probe.
+        }
+        bool cancel() { return claim->cancel(); }
+        bool hasOutcome() const { return outcome.wait_until(deadline) == std::future_status::ready; }
+        bool holdsReferences() const {
+            return released.wait_for(std::chrono::seconds(0)) == std::future_status::timeout;
+        }
+
+        // Owner thread only. Never block the VCL callback on its own release.
+        Result drain() {
+            if (!hasOutcome() || released.wait_until(deadline) != std::future_status::ready)
+                std::_Exit(78); // Disposable probe only, no early document teardown.
+            released.get();
+            return outcome.get();
+        }
+    };
 private:
+    // Declared first so all captured UNO references have been released before
+    // the owner is allowed to close. notify() returning a result is too early.
+    struct Release {
+        std::promise<void> signal;
+        ~Release() { signal.set_value(); }
+    } release;
+    const std::shared_ptr<QueuedPaste> claim = std::make_shared<QueuedPaste>();
     const sal_Int64 ticket;
     const std::chrono::steady_clock::time_point deadline;
     LibreOfficeKitDocument *const doc;
@@ -50,6 +87,7 @@ private:
         if (!text.is() || !text->getString().isEmpty() ||
             std::chrono::steady_clock::now() >= deadline)
             return Result::Rejected;
+        if (!claim->start()) return Result::Rejected;
         if (trace) trace("paste.B.issue");
         const bool dispatched = doc->pClass->paste(doc, mime.c_str(), bytes.data(), bytes.size());
         if (trace) trace(dispatched ? "native.true" : "native.false");
@@ -66,6 +104,11 @@ public:
     void SAL_CALL notify(const css::uno::Any &payload) override {
         if (entered.exchange(true)) return;
         sal_Int64 id = 0;
+        if (claim->cancelled()) {
+            if (trace) trace("cancel.before-access");
+            done.set_value(Result::Rejected);
+            return;
+        }
         if (trace) trace("target.check");
         if (!(payload >>= id) || id != ticket || std::chrono::steady_clock::now() >= deadline) {
             done.set_value(Result::Rejected);
@@ -78,20 +121,31 @@ public:
         }
     }
 
+    template<class Post>
+    [[nodiscard]] static Pending enqueue(QueueFence &queue, LibreOfficeKitDocument *d, int view,
+                                       const Position &target, const char *url, const char *type,
+                                       std::string data, Trace sink, Post post) {
+        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink);
+        css::uno::Reference<css::awt::XCallback> keep(op);
+        Pending pending(*op);
+        if (!d || !target.cell.is() || !op->ticket) {
+            op->done.set_value(Result::Rejected);
+            return pending;
+        }
+        try {
+            post(keep, css::uno::Any(op->ticket), op->claim);
+        } catch (...) { std::_Exit(79); }
+        return pending;
+    }
+
     static Result submit(QueueFence &queue, LibreOfficeKitDocument *d, int view,
                          const Position &target, const char *url, const char *type,
                          std::string data, Trace sink = nullptr) {
-        if (!d || !target.cell.is()) return Result::Rejected;
-        auto *op = new GuardedPaste(queue, d, view, target, url, type, std::move(data), sink);
-        css::uno::Reference<css::awt::XCallback> keep(op);
-        if (!op->ticket) return Result::Rejected;
-        auto result = op->done.get_future();
         try {
-            queue.requestQueue()->addCallback(keep, css::uno::Any(op->ticket));
-            // No process may release a borrowed LOK document while a callback can still use it.
-            // This fail-stop is only for disposable probes. It is not an editor recovery policy.
-            if (result.wait_until(op->deadline) != std::future_status::ready) std::_Exit(78);
-            return result.get();
+            return enqueue(queue, d, view, target, url, type, std::move(data), sink,
+                           [&](const auto &callback, const auto &id, const auto &) {
+                               queue.requestQueue()->addCallback(callback, id);
+                           }).drain();
         } catch (...) { std::_Exit(79); }
     }
 };

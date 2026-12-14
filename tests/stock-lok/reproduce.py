@@ -13,7 +13,9 @@ from zipfile import ZipFile, ZipInfo
 TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
 TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
 MIME = "application/vnd.oasis.opendocument.text"
-SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move", "kit-cells", "uno-cells")
+REPLACE_CASES = ("cancel-replace", "written-replace")
+SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
+             "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
@@ -141,6 +143,8 @@ def run(program, binary, output, mode="immediate"):
                 env[var] = str(root / var)
             source, target = root / "input.odt", root / "output.odt"
             shutil.copyfile(output / (src + ".odt"), source)
+            if kind in REPLACE_CASES:
+                generate(root / "input.odt.replacement.odt")
             args = [binary, program, (root / "profile").as_uri(), source.as_uri(), target.as_uri(), kind]
             with (output / (kind + ".tsv")).open("xb") as log, (output / (kind + ".stderr")).open("xb") as err:
                 proc = subprocess.run(args, env=env, cwd=root, timeout=45, stdout=log, stderr=err)
@@ -154,6 +158,11 @@ def run(program, binary, output, mode="immediate"):
                 raise RuntimeError("input changed")
             shutil.copyfile(target, output / (dst + ".odt"))
             report[dst] = inspect(output / (dst + ".odt"))
+            if kind in REPLACE_CASES:
+                if sha(root / "input.odt.replacement.odt") != report["input"]["odt"]:
+                    raise RuntimeError("replacement input changed")
+                shutil.copyfile(root / "output.odt.replacement.odt", output / "replacement.odt")
+                report["replacement"] = inspect(output / "replacement.odt")
     trace = output / (mode + ".tsv")
     if keys:
         report.update(key_observations(trace, mode))

@@ -13,6 +13,7 @@
 #include "spike/GuardedPaste.hxx"
 #include "spike/ModifyWitness.hxx"
 #include "spike/CellDispatch.hxx"
+#include "spike/CloseProbe.hxx"
 #endif
 
 using namespace std::chrono;
@@ -96,7 +97,9 @@ int main(int argc, char **argv) {
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
     const bool cells = mode == "kit-cells" || mode == "uno-cells";
-    if (!witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
+    const bool replace = mode == "cancel-replace" || mode == "written-replace";
+    const bool lifetime = replace || mode == "cancel-close";
+    if (!lifetime && !witness && !cells && mode != "guard" && mode != "omitted" && mode != "extra" &&
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
@@ -266,7 +269,10 @@ int main(int argc, char **argv) {
             record("listener.added");
         }
         using Job = stock_probe::GuardedPaste;
-        const auto outcome = Job::submit(queue, d, view, target, argv[3], mime, second, sink);
+        const auto outcome = lifetime
+            ? stock_probe::CloseProbe::run(queue, d, view, target, argv[3], mime, second, sink,
+                                           mode != "written-replace")
+            : Job::submit(queue, d, view, target, argv[3], mime, second, sink);
         if (witness) {
             broadcast->removeModifyListener(listener);
             record("listener.removed");
@@ -275,7 +281,8 @@ int main(int argc, char **argv) {
         }
         accepted = outcome == Job::Result::Confirmed;
         uncertain = outcome == Job::Result::Uncertain;
-        if (outcome == Job::Result::Rejected) record("rejected.wrong.target");
+        if (outcome == Job::Result::Rejected)
+            record(lifetime ? "rejected.cancelled" : "rejected.wrong.target");
         else if (uncertain) record("paste.B.uncertain");
         else record("paste.B.return", "true");
 #else
@@ -304,6 +311,21 @@ int main(int argc, char **argv) {
     record("save.return", saved ? "true" : "false");
     api->registerCallback(d, nullptr, nullptr);
     api->destroy(d);
+#ifdef M1_SDK_GUARD
+    if (lifetime) record("document.destroyed");
+    if (replace) {
+        const auto source = std::string(argv[3]) + ".replacement.odt";
+        auto *next = office->pClass->documentLoad(office, source.c_str());
+        if (!next || !next->pClass || next->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) finish(86);
+        record("replacement.open");
+        next->pClass->initializeForRendering(next, "{}");
+        if (!queue.synchronize()) finish(87);
+        const auto output = std::string(argv[4]) + ".replacement.odt";
+        if (!next->pClass->saveAs(next, output.c_str(), "odt", "TakeOwnership")) finish(88);
+        record("replacement.saved");
+        next->pClass->destroy(next);
+    }
+#endif
     office->pClass->destroy(office);
 #ifdef M1_SDK_GUARD
     // Both document destruction and lo_destroy still need the Desktop service.

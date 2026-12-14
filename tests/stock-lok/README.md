@@ -98,6 +98,9 @@ python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-ac
 python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
   --owned-base "$base/isolated" --timeout 180 --suite-name m1-cell-dispatch \
   -- /usr/bin/python3 -B tests/stock-lok/spike/check-cell-dispatch.py "$program" "$base/build"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen --human-authorized-active-host \
+  --owned-base "$base/isolated" --timeout 180 --suite-name m1-lifetime \
+  -- /usr/bin/python3 -B tests/stock-lok/spike/check-lifetime.py "$program" "$base/build"
 ```
 
 The build checks stale, malformed, duplicate, expired and late replies without
@@ -210,3 +213,20 @@ must await effect evidence or retain uncertainty. There is no reset.
 A cancelled job can still receive a callback. Its captured document
 must remain valid until the callback is drained. The `claim-07` stock
 controls do not authorize early teardown or claim a Tab completion.
+
+## Closing with a pending callback
+
+`check-lifetime.py` uses a real Tab with an observed B1 precondition.
+It cancels a queued paste before delivery, with a duplicate callback,
+then closes or replaces the document. A third case requests replacement
+after confirmed paste. The caller holds an extra callback reference
+through a queue marker. Even though the outcome is available, the
+document must stay alive. Only after releasing that reference and
+draining the operation does the probe save and close. Replacement opens
+a second generated ODT on the same office and checks its export is blank.
+
+Cancellation before callback entry bypasses all target reads. A racing
+cancellation after entry does not stop an in-progress read. The owner
+always waits for reference release. A missing release or abandoned
+pending operation terminates the disposable process (78). This does
+not define an editor recovery policy or acknowledge the key itself.
