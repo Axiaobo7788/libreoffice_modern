@@ -18,16 +18,58 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `6b66815c9194111352bb756663b04375b747b077`
-REMAINDER_AUDIT_SOURCE: `6b66815c9194111352bb756663b04375b747b077`
-ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
-CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — M1 单回合顺序对照。用 reschedule-09 的单次 VCL 回调，核验 SDK 确认可写后立即粘贴能否越过已提交的 Tab。保留原 A1/B1 文件与重开断言。禁止把权限确认当成按键完成、固定等待或产品投产。`
-VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — 155–160 showed that a URL, file hash and view number cannot carry permission across restarts. Worker rejection still allowed transient dirty. Open-time medium veto plus fresh view permission preserved first plain-text registry paste on two writable opens and withheld three locked ones. No ordering guarantee. Isolated clipboard guard withheld early intents, including on writable files. SDK view and model evidence distinguished permissions before delayed Kit status, nine fresh reopens in 151–154. Not a key receipt. Readonly counterexample: both release helpers acknowledged early Paste without a durable edit. The writable controls inserted once. All eight new reopens checked (146, 150). Both release helpers delivered delayed initial tracking status. Eight synthetic edits survived independent reopen. Four switches matched the new document through its first notification. Stock Shift+Tab reproduced wrong-target persistence without Qt or SDK. Preinit still reached no poll on release 26.8.3.1. No supported general barrier established. Early storage during edit publication lost the final input on immediate close. A bounded paste-only prefix control protected both storage kinds and admitted complete inputs (23 reopens in 137–139). Return to A1 persisted a wrong B1 edit even through Redo. The three-intent probe refused both partial stores. 42 independent reopens (133–136), including two untouched seeds. Prepopulated B1 reproduced persistent wrong placement without Qt. The SDK insertion-point control and isolated helper preserved text in a bounded table. 61 reopens in 128–132. No physical-key completion contract. Two injected contradictory replies allowed unprotected close in cfaddc8. Corrected experiment kept both unresolved and withheld dependent writes. 30 reopens including controls. No general Tab receipt. Two fixture readbacks correlated across IPC. 28 new reopens. Unproven acceptance blocked dependent storage. Conflicting negative fields were open at cfaddc8. Rapid B1 rejection lost protection after actual A1. An unresolved marker overprotected after Undo. Controlled readback kept both boundaries. No general operation receipt. Late paste erased two storage errors. Isolated session retained them. Typed storage controls refused four dependent sends. No general Tab receipt. Worker saveAs bypasses frame interception. Two dependent saves refused in the receipt experiment only. Save notification can revoke pending paste but cannot veto partial storage. Original nested-early still fails. Four copy admission controls distinguish refused input. Save before edit retained dirty in six cases. Copy-first 25 stopped at exit 3. 26 original session persisted wrong A1 via same-file Save and stopped clean. SDK direct paste returned true during notifying Save but wrote nothing. Ordered fixture retained B1. Unrelated equal paste passed a one-shot dispatch witness. Nested Paste was disabled, with FAILURE in the separate notifying probe. Both command variants delivered Paste inside Save and missed B1. Older reader shifted 26 RTL. 25 table controls reached all four faults. 89 paired structural projections agree. Direction workflow failed on both. 26 reversed explicit 25 direction on opposite paste. Both releases false clean after grouped typing across Save. Session protected close. Identical history across edits. 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+CURRENT_CHECKPOINT_SOURCE: `74b22ee10286cdc648558646c113d99afafba3e2`
+REMAINDER_AUDIT_SOURCE: `74b22ee10286cdc648558646c113d99afafba3e2`
+ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M1-2 / ACTIVE — 恢复 Linux Kit 单线程事件循环，限独立 Core 验证`
+NEXT_READY: `READY — 对照固定上游与一处 VCL 入口修复，先证明首次 poll、退出和非重入，再验证 Tab、列表、保存与独立重开。构建等待期间处理 Modern 的重入保存保护。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED. 161–163 的 18 份产物已由独立进程重开，错格仍为 FAIL。M1-2 仅完成构建配置。完整应用及迁移门禁 NOT RUN。实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
+最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
+
 ### Current Remainder Audit
+
+- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接仍因独立探针相对应用基线的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
+- M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
+- 选择顺序：先恢复原生按键路径，避免维护目标推断和事件泵。独立的 Modern 任务优先保护编辑发布期间请求的 Save / close（inline-close-139）。仅当单线程路径实测不可行或仍缺所需语义时，再考虑最小操作回执。保留旧版失败与全部 PARKED 边界。
+- PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
+
+### Phase 2 Architecture Batch — M1-2 / Linux Kit unipoll lifecycle
+
+```text
+ROOT_CAUSE: The pinned Kit initializes VCL, then runLoop reaches an already-initialized fast return before the first poll.
+HYPOTHESIS: A pre-initialized Linux Kit with a live poll client can enter the existing Sal main path exactly once.
+CURRENT_WORKAROUNDS: Threaded fallback and quarantined fence, SDK cursor and clipboard transaction experiments.
+TARGET_PRIMITIVE: Restore runLoop entry on its owning thread while excluding recursive and teardown entry.
+EXPECTED_USER_VALUE: Writer handles Tab in context before dependent paste and save.
+EXPECTED_WORKAROUND_DELETION: Avoid shipping queued-cell prediction, nested pumps and keyboard-to-command substitution.
+NON_GOALS: No Writer, layout, filters, format, public ABI or production runtime changes. No general receipt claim.
+UPSTREAM_TOUCH_SURFACE: Class A candidate, vcl/source/app/svmain.cxx at 861effc5289d539f15c4c18d1ba8579ffd78728b.
+EXPECTED_REBASE_RISK: Localized Linux entry check. Startup and shutdown are high risk. Preserve existing nested entry handling.
+SUCCESS_CRITERIA: Matched pristine and patched builds, caller-thread poll and exit, desktop/threaded independence, synthetic table and list input, immediate save and fresh-process XML. Promotion remains separate.
+ROLLBACK_CONDITION: On recursive entry, crash, hang or semantic drift isolate the build, drop the candidate from consideration and retain the pristine baseline.
+```
+<!-- LM_CURRENT_STATE_END -->
+
+## M1-1 历史检查点与尚未解除的边界
+
+否定结论 SEALED，范围限原版执行路径，不代表 M1 DONE。实验分支相对本地 main 至 `74b22ee` 的统计（测试目录新增 5,059 行，含 README 862 行，未接入产品）：
+
+```text
+ADDED_CORE_LOC=0
+ADDED_MODERN_LOC=0 (production only, 4197 probe and fixture lines separate)
+REMOVED_MODERN_WORKAROUND_LOC=0
+REMOVED_DUPLICATE_TEST_LOC=0
+PRIVATE_ENGINE_PATCHES_ADDED=0
+PRIVATE_ENGINE_PATCHES_REMOVED=0
+UPSTREAMABLE_PATCHES=0
+```
+
+以下记录的「当前」和「下一步」仅适用于各自原始检查点。未解除的负证据继续有效。
+
+历史验证摘要（至 160）：`M1 PARTIAL / BLOCKED — 155–160 showed that a URL, file hash and view number cannot carry permission across restarts. Worker rejection still allowed transient dirty. Open-time medium veto plus fresh view permission preserved first plain-text registry paste on two writable opens and withheld three locked ones. No ordering guarantee. Isolated clipboard guard withheld early intents, including on writable files. SDK view and model evidence distinguished permissions before delayed Kit status, nine fresh reopens in 151–154. Not a key receipt. Readonly counterexample: both release helpers acknowledged early Paste without a durable edit. The writable controls inserted once. All eight new reopens checked (146, 150). Both release helpers delivered delayed initial tracking status. Eight synthetic edits survived independent reopen. Four switches matched the new document through its first notification. Stock Shift+Tab reproduced wrong-target persistence without Qt or SDK. Preinit still reached no poll on release 26.8.3.1. No supported general barrier established. Early storage during edit publication lost the final input on immediate close. A bounded paste-only prefix control protected both storage kinds and admitted complete inputs (23 reopens in 137–139). Return to A1 persisted a wrong B1 edit even through Redo. The three-intent probe refused both partial stores. 42 independent reopens (133–136), including two untouched seeds. Prepopulated B1 reproduced persistent wrong placement without Qt. The SDK insertion-point control and isolated helper preserved text in a bounded table. 61 reopens in 128–132. No physical-key completion contract. Two injected contradictory replies allowed unprotected close in cfaddc8. Corrected experiment kept both unresolved and withheld dependent writes. 30 reopens including controls. No general Tab receipt. Two fixture readbacks correlated across IPC. 28 new reopens. Unproven acceptance blocked dependent storage. Conflicting negative fields were open at cfaddc8. Rapid B1 rejection lost protection after actual A1. An unresolved marker overprotected after Undo. Controlled readback kept both boundaries. No general operation receipt. Late paste erased two storage errors. Isolated session retained them. Typed storage controls refused four dependent sends. No general Tab receipt. Worker saveAs bypasses frame interception. Two dependent saves refused in the receipt experiment only. Save notification can revoke pending paste but cannot veto partial storage. Original nested-early still fails. Four copy admission controls distinguish refused input. Save before edit retained dirty in six cases. Copy-first 25 stopped at exit 3. 26 original session persisted wrong A1 via same-file Save and stopped clean. SDK direct paste returned true during notifying Save but wrote nothing. Ordered fixture retained B1. Unrelated equal paste passed a one-shot dispatch witness. Nested Paste was disabled, with FAILURE in the separate notifying probe. Both command variants delivered Paste inside Save and missed B1. Older reader shifted 26 RTL. 25 table controls reached all four faults. 89 paired structural projections agree. Direction workflow failed on both. 26 reversed explicit 25 direction on opposite paste. Both releases false clean after grouped typing across Save. Session protected close. Identical history across edits. 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 
 - 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 42 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
 - **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`。
@@ -61,14 +103,12 @@ CI_STATUS: `SUCCESS`
 - 155–160 的同路径重开、进程重启和两组不变的 Registry 客户端确认，授权只对当前打开有效。仅在 helper 处拒绝仍短暂变脏。`6b66815` 在打开时先检查介质，三次只读均未派发，两次可写首笔各落盘一次。只覆盖单视图、本地合成文档和纯文本，尚未证明 Tab 顺序。
 - 下方为主线历史应用证据。本机仍缺 M0-T、Phase 1 冻结的两个 verification.json。新加载的签名包不替代当时封版环境。Dev f48bd21 仅限对照。
 
-最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
-
 说明：历史 Phase 1 产品语义冻结应用 source 仍为 `464d640a4007e86604b440c15937f2b5f89df818`；`464d640a..33aa49c` 为纯测试架构重构与治理同步（生产头文件仅增 8 行零 ABI `friend struct ::lm::test::{SessionTestAccess,EngineTestAccess};` 声明），无产品行为或运行时变更。
 
 最新验证记录：`.local/m0t-equivalence/verification.json`。
 前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
 
-### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE，投产 HUMAN，原始契约）
+### M1 原始 stock 对照契约（历史，未达到投产标准）
 
 ```text
 ROOT_CAUSE:
@@ -791,7 +831,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
   文档。Undo 移动了原生历史项，但独立 ODF 检查确认已导入样式仍存在。入口保持禁用。尝试与结果保存于同目录
   `official-load-styles-preflight` 和 `native-load-style-undo`。**RESUME WHEN** 固定运行时有可复核的 Undo／Redo
   及保存后重开契约可保证导入状态完整恢复。
-<!-- LM_CURRENT_STATE_END -->
+
 
 ## 仓库、架构与远端身份
 

@@ -12,6 +12,21 @@ The Human has approved continuous autonomous execution for **Phase 2 — LibreOf
 
 Within the approved Phase 2 direction, a bounded additive Engine/API architecture change is not automatically RED merely because it changes architecture. RED/Human authority remains required for the explicit irreversible/high-risk boundaries below, including Writer layout semantic change, architectural replacement of protected filters/models, persistent private document-format metadata, removal of public UNO/SFX/VCL compatibility surfaces, breaking a stable Engine Protocol v1+, new host/session/Fcitx privilege, history rewrite, destructive unknown cleanup, new external repository/ownership actions not already authorized, or other irreversible repository actions.
 
+### Decision value and convergence
+
+Before another experiment, name the decision it could change. It must separate viable
+designs, test a candidate contract, challenge a material conclusion, change quarantine
+or close an implementation blocker. Once counterexamples rule out the necessary
+guarantee, seal the negative result with its scope and resumption condition. Keep the
+smallest discriminating regressions and move to implementation. Reopen that question
+only with a changed premise. A negative decision never counts as migration success.
+
+Compare bounded Core changes against the *total* cost of downstream workarounds.
+Require a user workflow, semantic invariants, exact upstream base, narrow touch surface,
+rebase cost, independent regression oracle and rollback. Keep the pristine control
+separate. No-patch controls bind their stated experiment. Keep safe Modern workflow and
+regression work moving independently of Engine gates, preserving the frozen corpus.
+
 ## Recovery and execution mode
 
 An agent MUST recover Git, worktree, STATE, ROADMAP, evidence, and current runtime facts before implementation. Once repository health is understood, the agent MUST return to the Active Milestone. Governance and recovery are gates, not a replacement product Milestone.
@@ -211,11 +226,11 @@ Human-like black-box UX review is a Product Batch/important GUI Milestone valida
 
 The autonomous session MAY return control only when one of these conditions is true:
 
-1. a genuine Human gate is reached (per the RED/Human boundaries in `## Phase 2 active authority`; do NOT invent a Human gate merely because an architecture decision is difficult, and do NOT re-request authority the Human has already granted);
+1. a genuine Human decision blocks all remaining authorized work. Gate the specific promotion, release or irreversible action. Continue independent investigation, isolated implementation, validation and safe product work;
 2. repository state is unsafe or unknown and cannot be resolved read-only, or continuing would amplify a systemic data-safety or correctness risk;
 3. required external evidence or environment is unavailable and no independent `READY` work remains;
 4. every meaningful candidate is `PARKED` / `HUMAN` / `DEVICE` / `EXTERNAL` (or multiple reasonable paths produced no new evidence or product value and alternatives are exhausted);
 5. the Human explicitly directs stop, pause, or only-this-task; or
-6. session, context, tool, machine, or time resources reached a real boundary.
+6. session, context, tool, machine, or time resources reached a real boundary after safe recovery. Check ownership, active users and reproducibility first. Reclaim only disposable, regenerable artifacts. Preserve unique evidence, user work and protected baselines. Never clear `.local/` wholesale.
 
 Before Final, the agent MUST run a remainder audit across the whole authorized direction. If high-value READY work remains, execution continues. At a resource recovery boundary, the agent MUST preserve valid changes, leave a recoverable worktree, update STATE with exact HEAD, CI terminal state, latest validated source, Active Milestone, next READY, PARKED/DEFERRED resume conditions, and validation PASS/NOT RUN. It MUST say `resource recovery boundary — autonomous development remains enabled` and MUST NOT claim a background agent continues running.

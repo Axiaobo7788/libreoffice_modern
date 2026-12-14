@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `33e162cbf91c6809bc2486148eff0b8e7d453e38dc3a88d46fdbc4437d42dd25`.
+`differential-index.json` has SHA-256 `ddde27bb7037e335a6e293449cdf4d66056fe6d86b0580bcb035c31e7d3d53d3`.
+The previous `differential-index.before-permission-order.json` has SHA-256 `33e162cbf91c6809bc2486148eff0b8e7d453e38dc3a88d46fdbc4437d42dd25`.
 The previous `differential-index.before-permission-path.json` has SHA-256 `6927a791545fe3801515ae4cb08e96ad8e38931840627402dc47221944e4ba05`.
 The previous `differential-index.before-permission-restart.json` has SHA-256 `3e0d0fc517fa20e0f6e5acd0a79a7244acc8ebb8e12e46ae19c42bffea5da5da`.
 The previous `differential-index.before-permission-authority.json` has SHA-256 `0d1d04ed5521260a99de59f7ffc3533e87df5c6f01d0f52ca661b599c4443f52`.
@@ -1219,6 +1220,36 @@ once with one Undo entry before saving. All five copies matched XML and
 independent re-exports. This probes single-view local ODT and plain text
 via the registry. Shortcut input, live unlock and Save As transitions were
 not tested here. A positive permission check cannot acknowledge navigation.
+
+**Stock execution decision (161–163, `74b22ee`).** The stock control remains
+unmodified. Stop adding ordering samples without a changed contract. The
+following synthetic checks discriminate between three implementation choices.
+
+- `permissionOrder` combined the real view check with the earlier VCL turn.
+  All three checks and paste returns were positive. The direct write went
+  to A1, rescheduling reached B1, and rescheduling with an intervening
+  movement wrote A2. Preserve both failed exports, the initial private
+  bus startup failure before probe execution and the deprecation warning.
+- `permissionFence` retained five pre-write refusals. The owner revoked the
+  claim on a view lock request even though the SDK still reported writable.
+  No edit was attempted on that path. Real queued Tab and deliberately
+  omitted Tab followed by independent navigation yielded identical
+  confirmations and identical content XML. An effect check cannot identify
+  which input ran.
+- `tabListContext` compared a posted Tab with explicit next-cell navigation,
+  each followed by a posted q. Release 25 unipoll and 26 threaded agreed in
+  all four pairs of scenarios. On a plain paragraph both actions reached
+  B1. At the beginning of a numbered paragraph, Tab deepened the list and
+  produced qSeed in A1. Explicit navigation left the original list level
+  and inserted q into B1. Each of eight saves was inspected again after a
+  fresh process exported it. This excludes replacing a key with navigation
+  even when a navigation result is available. See the pinned
+  [Writer key handler](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/docvw/edtwin.cxx#L2146-L2192).
+
+The negative decision concerns the tested stock integration. Keep 25.8 in
+production. Investigate restoring the existing main-thread Kit loop in an
+isolated build before designing a separate receipt API. Test callback entry
+and teardown first. A correct first poll alone does not validate editing.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
