@@ -88,9 +88,57 @@ static int returnCell(stock_probe::ReturnSave::Storage kind) {
     return 0;
 }
 
+static int sessionPrefix(stock_probe::PrefixSave::Storage kind) {
+    using Prefix = stock_probe::PrefixSave;
+    using A = Prefix::Action;
+    const auto now = Prefix::Clock::now();
+    const auto end = now + std::chrono::seconds(1);
+    for (unsigned length : {1, 2, 3, 4, 129}) {
+        Prefix save(42);
+        for (unsigned id = 1; id <= length; ++id) {
+            if (!save.issue(42, id)) return 23;
+            if (id < length) save.receipt(42, id, true);
+        }
+        if (!save.reserve(42, kind, 1, end, length)) return 24;
+        save.receipt(43, length, true);
+        if (save.take(42, kind, 1, now) != A::None) return 25;
+        save.receipt(42, length, true);
+        if (save.take(42, kind, 1, now) != A::Send) return 26;
+    }
+    // An early save sees two fully confirmed pastes but the session has
+    // already announced a third. A stale or absent bound is unsafe too.
+    for (unsigned through : {0, 1, 3}) {
+        Prefix save(42);
+        for (int id : {1, 2}) {
+            if (!save.issue(42, id)) return 27;
+            save.receipt(42, id, true);
+        }
+        if (!save.reserve(42, kind, 1, end, through) ||
+            save.take(42, kind, 1, now) != A::Refuse) return 28;
+        save.receipt(42, 3, true);
+        if (save.take(42, kind, 1, end) != A::None) return 29;
+    }
+    enum Fault { Gap, Replay, Missing, Rejected, Reordered, LateEdit };
+    for (auto mode : {Gap, Replay, Missing, Rejected, Reordered, LateEdit}) {
+        Prefix save(42);
+        if (!save.issue(42, 1)) return 30;
+        if (mode == Gap && save.issue(42, 3)) return 31;
+        if (!save.issue(42, 2) || !save.reserve(42, kind, 1, end, 2)) return 32;
+        if (mode == Reordered) save.receipt(42, 2, true);
+        save.receipt(42, 1, true);
+        if (mode == Replay) save.receipt(42, 1, true);
+        if (mode == LateEdit && save.issue(42, 3)) return 33;
+        if (mode != Missing) save.receipt(42, 2, mode != Rejected);
+        if (save.take(42, kind, 1, mode == Missing ? end : now) != A::Refuse) return 34;
+    }
+    return 0;
+}
+
 int main() {
     for (auto kind : {Storage::Current, Storage::Copy})
         if (int result = exercise(kind)) return result;
     for (auto kind : {stock_probe::ReturnSave::Storage::Current, stock_probe::ReturnSave::Storage::Copy})
         if (int result = returnCell(kind)) return result;
+    for (auto kind : {stock_probe::PrefixSave::Storage::Current, stock_probe::PrefixSave::Storage::Copy})
+        if (int result = sessionPrefix(kind)) return result;
 }

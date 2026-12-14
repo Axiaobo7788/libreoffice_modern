@@ -602,6 +602,31 @@ seed separately and never count it as a successful destination. See
 for the local drivers and limitations. This fixed-length check cannot
 infer arbitrary batch boundaries or acknowledge a physical key.
 
+### Can the session announce more edits than the IPC owner has seen?
+
+Keep the generated occupied-cell input. Trigger one storage request from
+the synchronous session change notification for the third intent, before
+the caller queues that paste. In a separate process request ordinary close
+inside the first storage reply. Retain the first file even if close succeeds
+and a forensic copy is no longer possible. This is a session reentrancy
+probe, with no claim that an ordinary GUI gesture invokes the callback.
+
+The isolated `PrefixSave` variant uses one fresh paste-only epoch. Capture
+the session edit generation *before* publishing Save or Save a Copy, carry
+it with that request to the IPC owner and supply it as the final argument
+to `reserve`. Never derive this value from the last paste received by the
+IPC owner. Register the actual intents with `issue`, and feed `receipt`
+only the matching worker readback decision. Keep the same one-shot
+`take` semantics as the pair control. If storage overtook an announced
+edit, refuse storage immediately and still forward the edit exactly once.
+Keep ordinary close protected during this refusal and after late input.
+
+This experiment requires consecutive IDs starting at 1. Gaps, unexpected
+native changes and other edit types cannot be inferred from a count.
+The indexed local drivers at `prefix-baseline-137`, `inline-close-139`
+and `prefix-proof-138` compare two and three writes, refused third paste,
+and early storage. The header has no application target or Core patch.
+
 ### Does the Undo list describe the edit?
 
 Use the session driver above with `history-key-menu`, `history-text-menu`
