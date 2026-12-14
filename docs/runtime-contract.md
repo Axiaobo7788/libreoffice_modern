@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `8912aa5d2a304a5c765de6e712ca96efce13a7180fa92cfdd1da7d4c6c3a0677`.
+`differential-index.json` has SHA-256 `1cad438efc86e145881a52bbe2fc7373adef41f5907523db482f653bb8098f28`.
+The previous `differential-index.before-lifetime.json` has SHA-256 `8912aa5d2a304a5c765de6e712ca96efce13a7180fa92cfdd1da7d4c6c3a0677`.
 The previous `differential-index.before-claim.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
 The previous `differential-index.before-intent.json` has SHA-256 `d221975c2a3c6a16bf92ed204492f0d0c232e233ad792cc1161695937d094416`.
 The previous `differential-index.before-defer.json` has SHA-256 `fc0fac3e7f2566bc6768f3cc3264d05725862c0913e7ed84c5e57e3b6fee4b04`.
@@ -332,6 +333,29 @@ This scopes the no-dispatch guarantee to a winning cancellation. A loss
 alone cannot prove mutation. All callbacks drained before destruction.
 The controls never released a live document early. There is no general
 lifetime guarantee, key acknowledgement or production change.
+
+**Cancelled jobs and document lifetime (2026-12-14).** The previous
+diagnostic entered target lookup after winning cancellation. In the
+instrumented single callback, cancel won at event 16 and document access
+and position read followed at 19 and 20. The duplicate control also read
+the old position. Both withheld paste. The document was kept alive.
+
+The [SDK close controls](../tests/stock-lok/spike/check-lifetime.py) at
+`fc0756d` exercise the pinned [callback lifetime](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/toolkit/source/awt/asynccallback.cxx#L83-L113).
+A retained callback keeps its captured model and cell references after
+the result and a queue marker. The owner waits for their release before
+save, destroy and replacement. Instrumentation counted zero target reads
+in the two pre-entry cancellations and two in the written control.
+Cancellation during an active read still requires draining. Both
+replacement exports were blank. With release deliberately withheld,
+the disposable child exited 78 before explicit document destruction.
+This is a diagnostic stop, not editor recovery.
+
+`stockOrdering.pasteLifetime` points to `lifetime-08/verified.json`,
+the replay notes and SHA-256 manifest. The final four SDK suites checked
+12 cases with fresh-process re-export. Retain six native rejections
+(10), one uncertain effect (11), both earlier control failures and the
+held-reference exit. This establishes no physical key receipt.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

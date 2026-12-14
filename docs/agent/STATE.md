@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-13**。
+状态日期：**2026-12-14**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -18,19 +18,19 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0ae77d9985e293dcc0b5ee17cf914f9ae54d9f3a`
-REMAINDER_AUDIT_SOURCE: `0ae77d9985e293dcc0b5ee17cf914f9ae54d9f3a`
+CURRENT_CHECKPOINT_SOURCE: `fc0756d41f6203a90add31053b8e6458008ab3e3`
+REMAINDER_AUDIT_SOURCE: `fc0756d41f6203a90add31053b8e6458008ab3e3`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 对已取消但仍在 VCL 队列中的回调验证文档寿命。仅用隔离生成 ODT，先验证取消后回调不再访问文档，再对照关闭或替换请求与队列排空，禁止提前释放和不确定写入重放。仍须独立解决 Core 原按键回执。`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — queuedClaim 8 saved/reopened controls incl. 4 rejected (exit 10). Two prior groups of 7 helper cases, old permit failed request substitution. No key receipt. 11/20 deferredPaste launchers nonzero. Earlier overlay table 6/6, Foundation 12/12, fault 6/6, insertion history focus FAIL (12). Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 仅合成 ODT。定点核验固定版本 SDK 事件处理能否给出 Tab 顺序保障，设置无事件泵与队列中插入无关动作的对照。不能把队列排空当成原按键回执。`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — pasteLifetime four final SDK suites, 12 cases with fresh re-export including 6 rejected and 1 uncertain. Extra retention exited 78. No key receipt. Earlier overlay table 6/6, Foundation 12/12, fault 6/6, insertion history focus FAIL (12). Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 17 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
-- **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`，最新诊断 `queuedClaim`。已知干扰可在提交前撤销。入队后仅在取消先取得执行权时确认无写入，不能据此提前释放文档。
+- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 19 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
+- **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`，最新诊断 `pasteLifetime`。旧回调已取消仍读取文档。新 SDK 试验在回调进入前取消时不再读目标，关闭或替换仍须等待对象引用释放。
 - RESUME WHEN：磁盘和内存压力已缓解，交换空间曾仅余 4 MiB，继续限制为串行小样本。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
