@@ -368,6 +368,57 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-5 Writer count snapshot
+
+**SEALED for the count query at 60d4680. Combined check FAIL on Undo.**
+The 25.8 Tools and status-bar workflow (WORDCOUNT-001) reads a native
+dialog unavailable in the 26.8 adapter. The pinned office structure
+request opens a file separately. Document properties cannot include the
+live selection. [0003](../engine/patches/26.8.3.1/README.md#0003--writer-count-snapshot)
+adds a view-checked query in sw/source/uibase/uno/loktxdoc.cxx only.
+The earlier E control had no such query. Build G changes only libswlo
+and the test manifest. No dispatch, ABI slot, product UI or live polling.
+
+* The first build F used GetUpdatedDocStat as in the desktop dialog.
+  The saved document retained 5 words but its Asian count dropped from
+  2 to 0 on reopen. The [ODF statistics mapping](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/filter/xml/xmlmeta.cxx#L85-L130)
+  omits that count. Preserve this result and the first Qt include failure.
+* G uses Writer's existing selection and text node counters without
+  setting document properties. It read 2 words before editing, then
+  5 words / 17 characters / 15 excluding spaces / 2 Asian. The partial
+  selection was 3 / 9 / 7 / 2. An independent load matched the edit.
+  With a locked second document open, the inactive handle returned
+  an empty object. The active selection stayed at 3 / 14 / 12 / 0.
+  Selection, access flags and both history depths were unchanged across
+  every query. Only zero comments tested. No performance, live window,
+  localization or full Writer feature claim.
+* The command receipt stayed negative even though Undo took history from
+  1/0 to 0/1 and the two independent XML exports changed from the edited
+  paragraphs to Start and End. Control, edit and reopen exited 0, Undo
+  exited 4. The driver still fails. Do not replay or infer command
+  success from counts. Earlier releaseUndo / replayBoundary evidence
+  already refutes the general receipt assumption. Fix the lost native
+  result rather than sampling more timing variants.
+
+Local `engine-loop-01/count-01/` SHA-256. G is the pinned predecessor for
+the next differential. The test has a dedicated SVP thread, generated
+ODTs, fresh roots, disabled bus and Qt Core JSON only.
+
+```text
+libswlo                    ccdfdba0d635a4d70825bbd5d2e4a9456ebbd7668695dd7c1965172b4643526b
+manifest                   386f60d7340e7a44488a351e44e44cc1792970701cdc21ef8bcd97d059cab379
+results-01/report.json      9b3efc1966b6cabf8b284dd0b7c3b600e813107e4a6df31d9eb4e86d73ec86dc
+results-02/report.json      b3f5d1f4c4411a0b5906e2e3a7f368f4e4194e3ac94cf8a46f61ca54fb1d0c05
+results-03/report.json      5a2f1350bd2be92238a6bbad5295ec3d082c6be4733e5bc8f0c52a753fa234e4
+ADDED_CORE_LOC: 43 (one replaced line)
+ADDED_MODERN_LOC: 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0 (no UI integration yet)
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

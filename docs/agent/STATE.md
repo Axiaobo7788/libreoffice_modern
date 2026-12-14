@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `11d35e0a118d0817854cee023ff9c862657c2594`
-REMAINDER_AUDIT_SOURCE: `11d35e0a118d0817854cee023ff9c862657c2594`
+CURRENT_CHECKPOINT_SOURCE: `60d46802feec1124806b2c713b39d260d2065125`
+REMAINDER_AUDIT_SOURCE: `60d46802feec1124806b2c713b39d260d2065125`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-5 / ACTIVE — Writer 字数统计快照，验证移除 JSDialog 后的只读查询边界`
-NEXT_READY: `READY — 对照既有 Word Count 的文档与选区计数，先验证 26.8 文档属性能否覆盖这两组实时语义，再决定是否扩展 Writer Kit 查询。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2、M1-3、M1-4 限定范围 SEALED。11d35e0 首次只读拒绝、跨会话锁、重启写入与独立重开、表格、另存和 Shared Core Smoke 通过。旧对照假成功及 D 重启失败保留。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-6 / ACTIVE — Writer 单步撤销与重做结果，M4 最小依赖前拉`
+NEXT_READY: `READY — 传递原生 UndoManager 的实际执行结果，复用 M1-5 失败探针并验证重做、空历史与失败边界。禁止根据回执重放。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-5 限定结论 SEALED。11d35e0 候选 E 的 Shared Core Smoke 通过。60d4680 的选区、文档、重开和跨视图查询通过，Undo 回执失败，组合检查 FAIL。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -39,22 +39,23 @@ CI_STATUS: `SUCCESS`
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
 - M1-4 见[模型与重启对照](../runtime-contract.md#m1-4-model-access-and-crash-recovery)。首次只读问题与同会话重启已在独立候选 E 闭合。未覆盖实时解锁或跨应用崩溃恢复。旧候选 D 的重启失败、C 的假阳性和 helper-smoke-b 的 DOCX 失败均保留。
-- 重新排序：写入顺序、首次编辑权限与丢失的原生对话框通道是迁移的三个主要风险。前两项已有判别对照，继续枚举同类时序样本不会改变投产决定。WORDCOUNT-001 同时有 Tools 与状态栏入口、25.8 真实词数基线和独立只读样例，可以验证去除原生控件树解析的成本。先于更高风险的可写对话框。未恢复 Classic 功能扩张。
+- M1-5 见[计数快照](../runtime-contract.md#m1-5-writer-count-snapshot)。候选 G 已修正 ODT 重开后中文计数归零。只验证了手动查询，不能声称已恢复字数统计窗口。原生标签、非空批注和实时更新留到消费层验证。
+- Remainder：输入顺序、历史操作回执、JSDialog 迁移仍是三项主要风险。G 的 Undo 回报失败但文件已撤销，重复操作可能撤销上一笔。底层已有布尔执行结果，优先于继续枚举 race 或恢复整个对话框。M1-6 仅核验普通 Writer 单步路径，禁止提前通用化。
 
-### Phase 2 Architecture Batch — M1-5 / Writer count snapshot
+### Phase 2 Architecture Batch — M1-6 / Writer history result
 
 ```text
-ROOT_CAUSE: The 26.8 adapter refuses Word Count without JSDialog. Modern currently reads native widget identifiers.
-HYPOTHESIS: Writer can expose document and selection statistics for the requesting view without opening a dialog.
-CURRENT_WORKAROUNDS: Parse a native dialog tree, track a hidden window and wait for close acknowledgements.
-TARGET_PRIMITIVE: A synchronous read-only count snapshot for one Writer document and view, without a raw dispatch.
-EXPECTED_USER_VALUE: Preserve the existing Tools and status-bar count workflow during migration.
-EXPECTED_WORKAROUND_DELETION: Avoid hidden dialog lifetime, text parsing and command timing for snapshot counts.
-NON_GOALS: No replacement UI, live subscriptions, guessed labels, new generic protocol or production switch.
-UPSTREAM_TOUCH_SURFACE: Prefer an existing query. If insufficient, one Writer Kit query on the pinned M1-4 tree.
-EXPECTED_REBASE_RISK: Recheck view ownership and Writer statistics against the official dialog on every rebase.
-SUCCESS_CRITERIA: Demonstrate authoritative selection and document counts on edit and read-only controls, history neutrality and document binding. Keep unverified fields unavailable.
-ROLLBACK_CONDITION: Reject inconsistent counts, wrong-view results or edit side effects. Keep E and the 25.8 path intact.
+ROOT_CAUSE: Writer discards the UndoManager result before Sfx dispatch replies. An edit can be undone despite failure.
+HYPOTHESIS: Returning the synchronous native result through the existing Writer shell path can disambiguate single steps.
+CURRENT_WORKAROUNDS: Compare native history depths, dirty notifications and persisted samples despite contradictory receipts.
+TARGET_PRIMITIVE: Report a completed ordinary single-step Writer undo or redo to Kit only on native success.
+EXPECTED_USER_VALUE: Avoid telling a user to repeat an operation that already changed their document.
+EXPECTED_WORKAROUND_DELETION: Avoid additional polling, replay logic or generic listeners in Modern.
+NON_GOALS: No global dispatch rewrite, history engine changes, repair semantics, multi-action guarantee or promotion.
+UPSTREAM_TOUCH_SURFACE: Pinned G plus Writer edit and UI shells only. Preserve the existing public entry points.
+EXPECTED_REBASE_RISK: Moderate. Recheck exception, no-op, view and conflict handling plus shell cleanup at each update.
+SUCCESS_CRITERIA: Original strict count probe and saved XML agree. Verify Redo and empty history with no invented successes.
+ROLLBACK_CONDITION: Keep G separately. Reject false success, altered history, changed files or lifetime regressions.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
