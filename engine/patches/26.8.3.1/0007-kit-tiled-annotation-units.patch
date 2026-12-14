@@ -1,0 +1,17 @@
+--- a/vcl/source/app/salvtables.cxx
++++ b/vcl/source/app/salvtables.cxx
+@@ -55,0 +56 @@
++#include <tools/mapunit.hxx>
+@@ -1424 +1425,11 @@
+-        aPos += Point(nDeltaX, nDeltaY);
++        // Writer paints tiled annotations in twips. The child offset is a
++        // pixel distance, so convert a size without adding the tile origin.
++        if (comphelper::LibreOfficeKit::isTiledPainting()
++            && comphelper::LibreOfficeKit::isTiledAnnotations()
++            && rOutput.GetMapMode().GetMapUnit() == MapUnit::MapTwip)
++        {
++            const Size aDelta(rOutput.PixelToLogic(Size(nDeltaX, nDeltaY)));
++            aPos += Point(aDelta.Width(), aDelta.Height());
++        }
++        else
++            aPos += Point(nDeltaX, nDeltaY);

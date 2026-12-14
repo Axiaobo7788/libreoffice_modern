@@ -596,3 +596,44 @@ off. A notification can invalidate the displayed snapshot. Only a fresh
 Writer query for the same live view can supply its replacement. Do not
 use count changes as edit receipts. Roll back by selecting the previous
 matched history client, runtime and worker together.
+
+### 0007 — child offsets in tiled annotation painting
+
+Preserve the six-patch count stage as a control. On the separate
+experimental gbuild tree, apply the single VCL change and record the
+digest of the rebuilt library. Keep the upstream tree untouched.
+
+```bash
+p7="$PWD/engine/patches/26.8.3.1/0007-kit-tiled-annotation-units.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p7"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_vcl
+vcl_sha=$(sha256sum "$candidate/instdir/program/libvcllo.so" | cut -d' ' -f1)
+tiles="$h/annotation-tiles"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$tiles" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$typing_sha" --history-result --selected-tab \
+  --typing-savepoint --history-input --count-consumer --annotation-vcl "$vcl_sha"
+```
+
+Compare runtime inventory against the count control. Only
+`program/libvcllo.so` may differ besides the manifest. Build the
+corresponding worker, `writer-review-tests`, `classic-review-ui-tests`
+and `rendering-invalidation-tests` with the matching manifest pin.
+Keep the existing review contract and fault cases, including the ODT
+oracle, and exercise navigation, mouse and keyboard in the private
+offscreen launcher. For each pair and DPR run the UI payload
+`classic-review-ui-tests classicNavigatorCommentWorkflow classicCommentWorkflow`.
+Pass the resulting owned design evidence directory to the geometry
+check (Python with Pillow).
+
+```bash
+python3 -B "$t/check-annotation-tiles.py" "$design" "$dpr"
+```
+
+This fixture checks separation of text within the first author's
+coloured annotation, independently of the exact page position. Inspect
+the actual PNGs for glyphs, metadata and anchor lines. Retain the
+control's failures. Roll back with the previous matched runtime and
+helper. To rebuild the previous library, reverse only 0007 with
+`patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$p7"`, compare
+`vcl/source/app/salvtables.cxx` against pristine, then rebuild VCL.

@@ -35,7 +35,8 @@ def model_layer(args, meta):
     assert sha(library) == digest != meta['candidate'][OFFICE]
     STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True,
                             counts=bool(args.count_library), history=args.history_result,
-                            selected_tab=args.selected_tab, savepoint=args.typing_savepoint)
+                            selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
+                            annotation=bool(args.annotation_vcl))
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -90,7 +91,11 @@ def main():
                         help='Bind history responses to dispatched text input in the single-owner stage')
     parser.add_argument('--count-consumer', action='store_true',
                         help='Read pinned Writer statistics without a JSDialog')
+    parser.add_argument('--annotation-vcl', metavar='VCL_SHA256',
+                        help='Use the reviewed tiled comment coordinate fix in the count stage')
     args = parser.parse_args()
+    if args.annotation_vcl is not None and (not args.annotation_vcl or not args.count_consumer):
+        parser.error('Annotation rendering requires the count stage and a VCL digest')
     if args.count_consumer and not args.history_input:
         parser.error('Count consumer requires the reviewed history client')
     if args.history_input and not args.typing_savepoint:
@@ -116,6 +121,15 @@ def main():
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
     if args.model_build:
         library, layer = model_layer(args, meta)
+    if args.annotation_vcl:
+        build = Path(args.model_build[1]).resolve(strict=True)
+        vcl = build / 'instdir' / PAIR['VCL']
+        patch = ROOT / 'engine/patches/26.8.3.1/0007-kit-tiled-annotation-units.patch'
+        assert PAIR['sha'](patch) == '969cfb292dd976a2fd1dc085c6a92e5af25500bc8fc61d0ef9dd7c18657ec319'
+        assert vcl.resolve(strict=True).is_relative_to(build)
+        assert PAIR['sha'](vcl) == args.annotation_vcl != meta['candidate'][PAIR['VCL']]
+        annotation = dict(library=args.annotation_vcl, patch=PAIR['sha'](patch),
+                          source=STAGE['ANNOTATION'][2])
     if args.count_library:
         build = Path(args.model_build[1]).resolve(strict=True)
         writer = build / 'instdir' / WRITER
@@ -206,6 +220,9 @@ def main():
             (runtime / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ui, runtime / rel)
             files[rel] = digest
+        if args.annotation_vcl:
+            shutil.copyfile(vcl, runtime / PAIR['VCL'])
+            files[PAIR['VCL']] = annotation['library']
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -222,6 +239,8 @@ def main():
         manifest['historyInput'] = PAIR['sha'](menu)
     if args.count_consumer:
         manifest['countConsumer'] = view
+    if args.annotation_vcl:
+        manifest['annotation'] = annotation
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -244,6 +263,8 @@ def main():
         identity['historyInput'] = PAIR['sha'](menu)
     if args.count_consumer:
         identity['countConsumer'] = view
+    if args.annotation_vcl:
+        identity['annotation'] = annotation
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

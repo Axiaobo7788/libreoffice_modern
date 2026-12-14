@@ -62,8 +62,13 @@ SAVEPOINT = (
 )
 
 
+ANNOTATION = (Path('vcl/source/app/salvtables.cxx'),
+              'd1be6ca42a0db63f40cc4fcafe4d145a4606a263bf24d3dd15aaf6426d9e5d5f',
+              '6bb36b92505935f28296568f40237cffdcac33a9df42b73280e0189aa4c19c24')
+
+
 def verify_sources(base, source, *, model=False, counts=False, history=False,
-                   selected_tab=False, savepoint=False):
+                   selected_tab=False, savepoint=False, annotation=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -97,6 +102,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if savepoint:
         assert selected_tab
         expected.extend(SAVEPOINT)
+    if annotation:
+        assert savepoint
+        expected.append(ANNOTATION)
     assert changed == sorted(expected), 'Unexpected Core source delta'
 
 
