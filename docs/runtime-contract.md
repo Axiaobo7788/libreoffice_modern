@@ -790,6 +790,56 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-13 Writer export components
+
+Bounded assembly SEALED / PARTIAL at `2deb901`. P and Q use the same
+Kit code. P cannot produce PDF or EPUB from the two-paragraph control.
+Q adds the official filters. Both outputs preserve Start and End, but
+HTML throws a missing com.sun.star.form.Forms exception even on plain
+text. R also includes Library_frm. The [rebuild](../engine/patches/26.8.3.1/README.md#writer-export-components-after-0008)
+retains all 47 component entries, adds three and binds five libraries.
+No changes to Writer filters, application format handling or production.
+Rollback selects the entire earlier stage and matching worker.
+
+R passed the export/import cases 9/9, fault cases 7/7 including HTML
+after recovery (11 shutdown warnings retained), and PDF 4/5 in targeted
+private offscreen runs. Eight Classic cases across three invocations
+passed at each DPR 1 and 2, with 88 PNGs total. Shared Core Smoke,
+schema, domain state and table history, typing and menu save/reopens
+passed. These checks do not qualify native desktop or a release.
+
+Keep the original PDF failure. The 25.8 control passed 5/5. In Q and R
+only 75 DPI downsampling produces an extra decoded PPM. pdfimages lists
+one RGB image and one 59 by 40 soft mask, not a second picture. Each
+mask byte decoded as 255. See PDFWriterImpl::writeBitmapObject in the
+pinned vcl/source/pdf/pdfwriter_impl.cxx. Do not remove the mask in Core
+or count the failed test as passed. Qt 6.11.2 QTRY_LOOP_IMPL stops waiting
+once currentTestResolved is true. The follow-on readonly assertion also
+failed. A diagnostic Q build preserving the image failure independently
+waited for the readonly state and export reply. Both arrived and the
+lossless pixels and source bytes matched. Both Kits also reported the two
+locked models readonly before and after direct exports. This is bounded
+evidence, not a general permission proof.
+
+Local evidence under engine-loop-01/export-01 includes the missing-service
+traces, initial staging and inventory errors, build logs, image observer
+and independent decoder. See helper-01/helper-exports-{q,r}-* receipts.
+Retain the diagnostic run separately from the unmodified test binary.
+
+```text
+R export inputs  6b9f2e07253d6b0e9182526652869c9175532dc69ed6d5f920b238dd2aaf21d5
+R manifest       ca8e15652d9f87508128d631689b5ad9a533ba34ef56780db18477c42631f05d
+R worker         e99a7d41d7da39b2925d046cdf37cef39d3aad472070d7117b1d6ea65a694378
+export audit     61f037c0d3ff56f0111591b994804bb9660a1f2e2acf24f9253357e528deff37
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 0 product, 46 experimental staging
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
