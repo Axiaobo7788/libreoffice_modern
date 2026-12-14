@@ -258,6 +258,48 @@ import failure before the client started, Qt QBitArray warning and
 `helper-access-check-b/audit.json`
 `805a00ff4c29f5701141cdf6b3d42ee9ab9594d47104de87629fee10304b039b`.
 
+**M1-3 SEALED for the isolated helper.** At `3498e5e` the DOCX check
+rejected the old assembly and the seven incomplete combinations of the
+three registrations with synthetic library presence. The real build
+added libmswordlo, libsw_writerfilterlo and libooxlo plus their registry
+entries. All other files, including Writer, were byte-identical to the
+ODT control. Keep the archive build's absent Git metadata diagnostic.
+The new 47-component pair SHA-256 is
+`042f28c362deaf38b6fef3c3541b3c03941e018b999c5b9222adde9d1f366ff3`.
+All six load controls passed. Only the patched unipoll entered the poll.
+Fresh staging matched the source used for the incremental build. Both
+manifest objects rebuilt. The new helper rejected the old manifest.
+
+Under `082510e`, manifest
+`b679364e64b9fe2eed856eb9e8a43e6d4226d3d9d39d497dbc18685c92e10113`,
+helper `9a846b65702065643e059a1276e79f631fcfa28fa5613c033fab2b3dd27a1706`.
+Four public Kit worker results and four Modern session results matched
+the 25.8 control. All four insertion cases, both copy controls, Save As
+and three Shared Core Smoke groups passed without skips. This includes
+the original DOCX failure path, independent ODF/OOXML file checks and
+reopened formatting. Isolation and cleanup receipts were checked.
+`helper-01/audit-c.json` SHA-256
+`fb5f55b7c1c40ec9aa34ce1192301ff6a968542cde831c8a756b4fbff26c50c2`.
+Keep the existing worker queue for this slice. No general transaction,
+permissions, other desktop platforms or promotion claim. The 395 added
+lines under tests/engine-loop are isolated probes and assembly tooling.
+
+```text
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 0
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
+**Permission terminology correction.** The earlier SDK probe called its
+check “medium”. At the pinned revision [XStorable::isReadonly](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/doc/sfxbasemodel.cxx#L1634-L1639)
+uses the object shell's [IsReadOnly](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/doc/objmisc.cxx#L444-L447).
+That model state differs from IsReadOnlyMedium, IsLoadReadonly, and a
+particular view's edit permission. Preserve the original observations.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

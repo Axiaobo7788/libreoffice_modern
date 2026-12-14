@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3498e5e9eae5435769943aa7df56531fc74a4543`
-REMAINDER_AUDIT_SOURCE: `3498e5e9eae5435769943aa7df56531fc74a4543`
+CURRENT_CHECKPOINT_SOURCE: `082510e19f6a8aa4ade8076a6e5338518c72afd4`
+REMAINDER_AUDIT_SOURCE: `082510e19f6a8aa4ade8076a6e5338518c72afd4`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-3 / ACTIVE — 受控 26.8 Kit 经 Modern helper 的文档往返，实验分支隔离`
-NEXT_READY: `READY — 补齐官方 DOCX 组件并重新绑定实验包，验证旧失败、独立 OOXML 检查与表格保存。随后优先解决只读介质刚打开时粘贴误报成功。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED，M1-2 Linux SVP SEALED。5d6de7f 的 Modern helper 通过表格插入、ODT 保存重开、跨文档保护与重启检查。实验包 Shared Core Smoke 在 DOCX 保存失败。3498e5e 的装配拒绝检查通过。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-4 / ACTIVE — 文档首次就绪的模型只读保护，dependency pull-forward，实验分支`
+NEXT_READY: `READY — 只扩展固定版本 Kit 的当前文档查询，直接对照 XStorable 使用的原生模型状态。先拒绝只读误写，再验证可写首次粘贴、跨文档重置与保存。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 Linux SVP 与 M1-3 隔离 helper SEALED。082510e 的 ODT 表格、DOCX 另存与副本、Shared Core Smoke 通过。首次文件只读检查失败。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -38,20 +38,22 @@ CI_STATUS: `SUCCESS`
 - Modern 并行回归：保存通知内替换文档，曾使 A 的粘贴进入 B 的正文。正文与光标相同的另一文档也曾被替换首字母。902c4a3 与 c5baeaf 在派发前检查原文档，八条路径均保留 B 的正文与 clean 状态。未证明日常 GUI 可触发，未进入 main。见 `.local/m1-26.8.3-differential/engine-loop-01/` 的 negative-01、session-audit.json、switch-01、second-audit.json、replace-switch-01、third-audit.json 和 smoke-03。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
-### Phase 2 Architecture Batch — M1-3 / Modern helper differential
+- M1-3 的 DOCX 首次失败见 helper-smoke-b。只增三库及注册后原用例通过，见 audit-c.json。首次粘贴误报能影响普通打开路径，优先于 JSDialog 适配与抽象回执。原 SDK 的“介质”检查实际读模型。对照 helper-access-check-b 三次打开，首次模型权限没有随事件循环恢复。
+
+### Phase 2 Architecture Batch — M1-4 / initial model read-only veto
 
 ```text
-ROOT_CAUSE: Public Kit success omits Modern's distinct ABI, queue, callbacks and helper lifetime.
-HYPOTHESIS: The existing isolated worker can retain unipoll on the tested candidate without cell prediction.
-CURRENT_WORKAROUNDS: Quarantined threaded adapter and per-operation target checks.
-TARGET_PRIMITIVE: Experimental helper bound to one attested 26.8.3.1 headless pair and matching headers.
-EXPECTED_USER_VALUE: Physical Tab and immediate paste survive save and reopen through the actual product path.
-EXPECTED_WORKAROUND_DELETION: Avoid shipping the threaded fallback, guessed waits or a separate paste queue.
-NON_GOALS: No production runtime switch, dialog emulation, new Writer behavior or general receipts.
-UPSTREAM_TOUCH_SURFACE: Reuse M1-2 entry patch only. No new Core changes planned.
-EXPECTED_REBASE_RISK: Experimental ABI boundary and service selection. Preserve all 25.8 loader checks.
-SUCCESS_CRITERIA: Reject mismatched inputs, validate real isolated helper startup and ordinary table editing with independent ODT, reopen and shutdown evidence. Keep unsupported paths explicit.
-ROLLBACK_CONDITION: Isolate any failed build, refuse ambiguous ABI, preserve negative evidence and keep 25.8 production.
+ROOT_CAUSE: Kit reports only the load flag before EditDoc. Ready can expose Paste on a read-only model.
+HYPOTHESIS: A document-bound model veto can block the first false success without losing initial writable input.
+CURRENT_WORKAROUNDS: Wait for a later callback, drop early input or traverse Desktop and dispatch listeners in an SDK probe.
+TARGET_PRIMITIVE: A model read-only snapshot on the existing document query, separate from the load flag and live view permission.
+EXPECTED_USER_VALUE: Opening a locked file cannot advertise a first paste that will silently disappear.
+EXPECTED_WORKAROUND_DELETION: Avoid new frontend timers, shortcut queues and process-global document lookup.
+NON_GOALS: No grant to edit, live unlock policy, general receipts, source migration, or production change.
+UPSTREAM_TOUCH_SURFACE: One additive field in desktop/source/lib/init.cxx at the pinned M1-2 base. Preserve existing success semantics.
+EXPECTED_REBASE_RISK: Small Kit serializer change. Recheck model authority and field types on every base update.
+SUCCESS_CRITERIA: Reject missing or ambiguous evidence. Verify locked, writable and locked opens, clean originals, history, copy XML, reopen and existing input/save paths.
+ROLLBACK_CONDITION: Retain the M1-3 pair separately. Reject on identity drift, lost first writable input or persistence mismatch.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
