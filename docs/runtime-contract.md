@@ -419,6 +419,55 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-6 Writer history result
+
+Experimental source `2c0e386` on the same 26.8.3.1 base. Rollback and
+[reproduction](../engine/patches/26.8.3.1/README.md#0004--single-step-writer-history-result)
+use separate G and H stages. No new public ABI. The Writer edit shell
+discarded the synchronous UndoManager boolean. Sfx can treat a return
+item itself as success. Patch 0004 returns an item only on ordinary
+single-step Kit success, preserving the conflict branch and void callers.
+
+* Same probe and input, empty Undo/Redo then real Undo/Redo. G returned
+  false four times (exit 4). H returned false, false, true, true.
+  Read-only Undo stayed negative. Both exported XML pairs matched
+  byte for byte and an independent reopen matched Redo. The original
+  count differential now passes on H. No general replay permission.
+* H changed only the Writer library and manifest. Mixed G/H client
+  verification was refused. Two-step Modern history, invariants,
+  save-copy, lifecycle and table checks passed (38 Qt results including
+  setup/cleanup). Four plain/list exports matched 25.8. Shared Core
+  Smoke passed three groups. Test-owned offscreen only. No full gate.
+* **Separate P0, FAIL**. Modern typed single-step G stopped on the false
+  receipt. H completed both commands, restored A1, then physical Tab
+  and one paste persisted A1 = `A1 中文B1 value`, B1 = `B1 value` across
+  reopen. Direct Kit on G, H and 25.8.3.2 reproduced both writes.
+  Redo selected offsets 0–5. Tab extended that mark to column 1.
+  Neither the 0004 result change nor IPC is necessary for this defect.
+  Do not promote or use personal documents.
+
+Under the existing `engine-loop-01/` evidence root, see
+`history-01/{control-01,candidate-01,original-01}/report.json`,
+`history-01/tab-01/{direct,inspect}/`, `helper-01/helper-step-{g,h}/receipt`
+and `helper-01/audit-h.json`. Preserve the failed processes and XML.
+
+```text
+Writer H       e7ea13e898424d8849fd2c70ade523a5511b6a387024687a9d97a3462264166e
+manifest H     2a1f8b3404dcaf630dd0143f8ef4dc568efd569a284318a3145ea86ff0a78990
+history G      f8ba91e5886980c478693a303c47737c132e82303ce01b715385adefa79551a0
+history H      115d9690a1e24f31be2e5affee0a11db9ab688d8aa7722d1e6f1f9f6cdb3a211
+typed steps H  dbb65062c8392d567cdeee427a190f49687becde6c8a228f6a0e8f42a584f63d
+direct three   a3c6e8b620571022b2fe17dfc8badd8cad02ce50fab515346914e19847880fce
+audit H        beedb797468df5ef2390debcde602078f84aa9c6fd2eda10703c26d7b96ed142
+ADDED_CORE_LOC: 40
+ADDED_MODERN_LOC: 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `60d46802feec1124806b2c713b39d260d2065125`
-REMAINDER_AUDIT_SOURCE: `60d46802feec1124806b2c713b39d260d2065125`
+CURRENT_CHECKPOINT_SOURCE: `2c0e386a1ba186f30eefe87c8016028017a82888`
+REMAINDER_AUDIT_SOURCE: `2c0e386a1ba186f30eefe87c8016028017a82888`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-6 / ACTIVE — Writer 单步撤销与重做结果，M4 最小依赖前拉`
-NEXT_READY: `READY — 传递原生 UndoManager 的实际执行结果，复用 M1-5 失败探针并验证重做、空历史与失败边界。禁止根据回执重放。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-5 限定结论 SEALED。11d35e0 候选 E 的 Shared Core Smoke 通过。60d4680 的选区、文档、重开和跨视图查询通过，Undo 回执失败，组合检查 FAIL。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-7 / ACTIVE — Writer 单格文本选中后 Tab 换格的写入目标`
+NEXT_READY: `READY — 在隔离 Kit 键盘路径验证普通文本选区成功换格后不再跨格，失败保持原选择，不改变末格行数。用重做后立即 Tab、粘贴、保存和重开验收。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-6 限定结论 SEALED。2c0e386 候选 H 的单步回执及 Shared Core Smoke 通过，重做后 Tab 双写 FAIL。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -40,22 +40,23 @@ CI_STATUS: `SUCCESS`
 
 - M1-4 见[模型与重启对照](../runtime-contract.md#m1-4-model-access-and-crash-recovery)。首次只读问题与同会话重启已在独立候选 E 闭合。未覆盖实时解锁或跨应用崩溃恢复。旧候选 D 的重启失败、C 的假阳性和 helper-smoke-b 的 DOCX 失败均保留。
 - M1-5 见[计数快照](../runtime-contract.md#m1-5-writer-count-snapshot)。候选 G 已修正 ODT 重开后中文计数归零。只验证了手动查询，不能声称已恢复字数统计窗口。原生标签、非空批注和实时更新留到消费层验证。
-- Remainder：输入顺序、历史操作回执、JSDialog 迁移仍是三项主要风险。G 的 Undo 回报失败但文件已撤销，重复操作可能撤销上一笔。底层已有布尔执行结果，优先于继续枚举 race 或恢复整个对话框。M1-6 仅核验普通 Writer 单步路径，禁止提前通用化。
+- M1-6 的[单步回执与跨格失败](../runtime-contract.md#m1-6-writer-history-result)分开判定。H 的回复与实际 Undo、Redo 一致。两版 Kit 均把重做恢复的 A1 选区延长到 B1，一次粘贴写入两格并持久化。25.8 受控对照同样失败，未改动该基线。
+- Remainder：持久双写优先于历史目录身份和原生窗口替代。直接 Kit 与 Modern 已足够排除纯客户端重复派发，停止枚举。当前不推断其他选区、历史修复或任意异步命令已安全。
 
-### Phase 2 Architecture Batch — M1-6 / Writer history result
+### Phase 2 Architecture Batch — M1-7 / Selected text and physical table navigation
 
 ```text
-ROOT_CAUSE: Writer discards the UndoManager result before Sfx dispatch replies. An edit can be undone despite failure.
-HYPOTHESIS: Returning the synchronous native result through the existing Writer shell path can disambiguate single steps.
-CURRENT_WORKAROUNDS: Compare native history depths, dirty notifications and persisted samples despite contradictory receipts.
-TARGET_PRIMITIVE: Report a completed ordinary single-step Writer undo or redo to Kit only on native success.
-EXPECTED_USER_VALUE: Avoid telling a user to repeat an operation that already changed their document.
-EXPECTED_WORKAROUND_DELETION: Avoid additional polling, replay logic or generic listeners in Modern.
-NON_GOALS: No global dispatch rewrite, history engine changes, repair semantics, multi-action guarantee or promotion.
-UPSTREAM_TOUCH_SURFACE: Pinned G plus Writer edit and UI shells only. Preserve the existing public entry points.
-EXPECTED_REBASE_RISK: Moderate. Recheck exception, no-op, view and conflict handling plus shell cleanup at each update.
-SUCCESS_CRITERIA: Original strict count probe and saved XML agree. Verify Redo and empty history with no invented successes.
-ROLLBACK_CONDITION: Keep G separately. Reject false success, altered history, changed files or lifetime regressions.
+ROOT_CAUSE: Redo restores a text mark. Keyboard navigation moves its point into another cell and Writer pastes into both.
+HYPOTHESIS: Collapse an ordinary single-cell selection on successful Kit keyboard travel only.
+CURRENT_WORKAROUNDS: The frontend cannot distinguish an intended multi-cell paste by checking the focused cell.
+TARGET_PRIMITIVE: Writer-owned Tab and Shift+Tab target the adjacent cell without carrying a single text range.
+EXPECTED_USER_VALUE: Preserve the restored cell when entering the next value.
+EXPECTED_WORKAROUND_DELETION: Avoid per-command selection resets or delay in QML, worker or IPC.
+NON_GOALS: No change to intentional table selection, lists, filters, global cursor APIs or production.
+UPSTREAM_TOUCH_SURFACE: Pinned H plus Writer keyboard dispatch only.
+EXPECTED_REBASE_RISK: Moderate. Preserve selection modes and failed travel, especially the last cell.
+SUCCESS_CRITERIA: One destination in saved and independently reopened XML. Control ordinary Tab, list, reverse and failed travel.
+ROLLBACK_CONDITION: Reject any cross-cell write, lost failure selection or row insertion. Keep H intact.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
