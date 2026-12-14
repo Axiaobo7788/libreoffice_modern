@@ -55,7 +55,10 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `0bfb99617803ad13006961e0bbcb34720ee3917bedf916d40783e03ad7d7b112`.
+`differential-index.json` has SHA-256 `60c79f217f7ce073bae613db8aad56c90a0c30c53a1a46a21e9f5ed9b5120cfd`.
+The previous `differential-index.before-image-wave.json` has SHA-256
+`116f7f36ba9e3fd7ca524f27676977163a7047d13ae5c32b5a1e70e78a3890e6`.
+The previous `differential-index.before-save-order.json` has SHA-256 `0bfb99617803ad13006961e0bbcb34720ee3917bedf916d40783e03ad7d7b112`.
 The previous `differential-index.before-loop-edit.json` has SHA-256 `a59267b96444b7634a61fdcf174210d66a85f349633e8d77612fc951a0f79337`.
 The previous `differential-index.before-dialog.json` has SHA-256 `3539f900d72a8d600ef0ca81188fc5c70e20b2e91ab338a43132f85e8e81fca9`.
 The previous `differential-index.before-history.json` has SHA-256 `6ca742881bc35d6ebd5b2eaf4532cb2f461730118074a03931a37b142f44a77b`.
@@ -505,6 +508,74 @@ copied body and cell text survived independent reload. This does not exercise
 23 full UI workflows. Retain the QBitArray warning and both indexer errors.
 These five directories each contain replay instructions, a verification
 script, verified records and SHA256SUMS under the existing local index.
+
+**Does Save cover the submitted input?** `stockOrdering.saveOrdering`
+uses the [same Save As semantics as the worker](../engine/LibreOfficeWorker.cpp)
+on synthetic ODTs. Kit [calls storeAsURL under the Solar mutex](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L3678-L3905).
+[Extended text](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L4855-L4883)
+and physical input can still be queued. Each row is one fixed arm. Every
+first save returned true and all twelve files matched their own new-process
+re-export by cell. The later copy used storeToURL.
+
+| Input after Tab | Immediate ODT | Copy after observation |
+| --- | --- | --- |
+| Kit paste | appended to A1 | appended to A1 |
+| Notifying or silent paste dispatch | in B1 | in B1 |
+| Ordinary b, extended text or Kit Ctrl+V | B1 empty | expected content in B1 |
+
+In `sessionInput` the original experimental helper started on a clean
+prefilled A1. Direct paste **prepended** the text to A1 and emitted a clean
+save. Key and extended text both persisted in the first file and copy, yet
+both sessions became dirty again after the save acknowledgement. The
+observed-before-save control stayed clean. Both synchronous stop controls
+persisted the text. Ten independent reloads verified these snapshots. This
+is a wrong-target helper counterexample and a stock missing-input
+counterexample. It does not prove lost keystrokes in the product UI.
+
+The [reusable CLI](../tests/stock-lok/README.md#does-an-immediate-save-include-queued-input)
+at `d5ee9e7` recorded three matching plain samples in `stockSaveProbe`,
+with five single and nine paired SDK controls. Preserve the earlier failures.
+In `saveTurn` both same-VCL-turn saves had empty B1 and XModifiable false
+at return. After the turn B1 was populated and XModifiable true. Two
+successor-turn saves checked the same view, model, controller, table, cell,
+actual input and modified flag together before saving. Both worked. Four
+deliberate omissions refused the dependent save. Omitting Tab had already
+placed the input in A1. **Refusing Save cannot undo a wrong edit.** All
+twelve snapshots matched their fresh re-exports. Preserve the first reload
+driver error, the unknown first child exit and the hash-verified original
+files used by the resumed checker. This is an experimental effect check
+on a particular fixture. It supplies no general key identity.
+
+**Selected M1 worker differentials.** `workerSubset` records three initial
+permission failures on the non-executable experimental helper, followed by
+SIGSEGV in all three test harnesses after failed open. Quarantine permissions
+remain unchanged. Using private verified copies, spacing passed 4/4,
+redlines 5/5 including accept/reject, character effects 3/4 (Qt totals
+include setup and cleanup). Shadow and outline snapshots changed through
+Undo/Redo, but dialog preparation failed at the unavailable character format
+guard. Retain that failed assertion, the QBitArray build warning and the
+libcurl version warnings. Prebuilt executable hashes are recorded separately
+from application source identity. These are targeted tests, not a clean build.
+
+`formatTextDifferential` compares Dev f48bd21 and stock 861effc on a writable
+whole selection. The actual paragraph styles in 40 ODTs showed single and
+double underline, small caps, overline and control Shadowed through toggle,
+Undo, Redo and toggle off. Both builds emitted both Shadowed states. The
+other four lacked dedicated callbacks and gave null command values.
+All ten history results per build said false despite the ODF changes.
+The 115% line spacing ODT also retained its value without a dedicated
+callback. See the [pinned Kit subscriptions](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L1165-L1211).
+Classification UNCHANGED for these sampled state gaps only. Mixed and
+readonly toggle probes remain outside this comparison.
+
+`imageSubset` with the same quarantined worker passed anchors 5/5 and
+alignment 10/10 including left alignment. `tableFault` exited 3 (Qt totals
+3 pass including setup/cleanup, 3 fail). Only the insertion case reached its
+fault and passed. Structure, deletion and selection failed during Tab/paste
+setup before injection. Six incidents span the three failed functions.
+Keep the initial incident-count verification failure and libcurl warnings.
+No saved-cell conclusion follows from these setup assertions alone. Private
+virtual Wayland receipts confirm cleanup without Fcitx in both subsets.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
