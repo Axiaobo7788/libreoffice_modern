@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `2c0e386a1ba186f30eefe87c8016028017a82888`
-REMAINDER_AUDIT_SOURCE: `2c0e386a1ba186f30eefe87c8016028017a82888`
+CURRENT_CHECKPOINT_SOURCE: `de02164f870f5e24d2daad4b29ebb31f75146332`
+REMAINDER_AUDIT_SOURCE: `de02164f870f5e24d2daad4b29ebb31f75146332`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-7 / ACTIVE — Writer 单格文本选中后 Tab 换格的写入目标`
-NEXT_READY: `READY — 在隔离 Kit 键盘路径验证普通文本选区成功换格后不再跨格，失败保持原选择，不改变末格行数。用重做后立即 Tab、粘贴、保存和重开验收。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-6 限定结论 SEALED。2c0e386 候选 H 的单步回执及 Shared Core Smoke 通过，重做后 Tab 双写 FAIL。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-8 / ACTIVE — 按键连续输入跨越已保存版本的撤销边界`
+NEXT_READY: `READY — 对照 J 与保留 Writer 保存点的候选，验证输入 b、保存、输入 c、撤销、重做、另存与重开。区分拥有文件的保存和仅导出副本。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-7 限定结论 SEALED。de02164 候选 J 单格选区五项、Modern 历史换格、普通与列表、38 项 Qt 结果及 Shared Core Smoke 通过。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -41,22 +41,23 @@ CI_STATUS: `SUCCESS`
 - M1-4 见[模型与重启对照](../runtime-contract.md#m1-4-model-access-and-crash-recovery)。首次只读问题与同会话重启已在独立候选 E 闭合。未覆盖实时解锁或跨应用崩溃恢复。旧候选 D 的重启失败、C 的假阳性和 helper-smoke-b 的 DOCX 失败均保留。
 - M1-5 见[计数快照](../runtime-contract.md#m1-5-writer-count-snapshot)。候选 G 已修正 ODT 重开后中文计数归零。只验证了手动查询，不能声称已恢复字数统计窗口。原生标签、非空批注和实时更新留到消费层验证。
 - M1-6 的[单步回执与跨格失败](../runtime-contract.md#m1-6-writer-history-result)分开判定。H 的回复与实际 Undo、Redo 一致。两版 Kit 均把重做恢复的 A1 选区延长到 B1，一次粘贴写入两格并持久化。25.8 受控对照同样失败，未改动该基线。
-- Remainder：持久双写优先于历史目录身份和原生窗口替代。直接 Kit 与 Modern 已足够排除纯客户端重复派发，停止枚举。当前不推断其他选区、历史修复或任意异步命令已安全。
+- M1-7 [单格选区](../runtime-contract.md#m1-7-selected-cell-travel)。保留 H 的正反向及多段双写、I 的多段双写和首个多段探针超时。J 仅在受控 Kit 路径修复，未更改 25.8 发布包。原生桌面、多重和保护选区未验收。
+- Remainder：已有保存点误判 clean 的跨版本证据影响关闭保护，优先于历史菜单迟到与缺失的对话框。下一个决策是能否让原生分组尊重已保存版本，保留 Modern 未确认编辑保护，不再枚举回调。
 
-### Phase 2 Architecture Batch — M1-7 / Selected text and physical table navigation
+### Phase 2 Architecture Batch — M1-8 / Writer typing across a savepoint
 
 ```text
-ROOT_CAUSE: Redo restores a text mark. Keyboard navigation moves its point into another cell and Writer pastes into both.
-HYPOTHESIS: Collapse an ordinary single-cell selection on successful Kit keyboard travel only.
-CURRENT_WORKAROUNDS: The frontend cannot distinguish an intended multi-cell paste by checking the focused cell.
-TARGET_PRIMITIVE: Writer-owned Tab and Shift+Tab target the adjacent cell without carrying a single text range.
-EXPECTED_USER_VALUE: Preserve the restored cell when entering the next value.
-EXPECTED_WORKAROUND_DELETION: Avoid per-command selection resets or delay in QML, worker or IPC.
-NON_GOALS: No change to intentional table selection, lists, filters, global cursor APIs or production.
-UPSTREAM_TOUCH_SURFACE: Pinned H plus Writer keyboard dispatch only.
-EXPECTED_REBASE_RISK: Moderate. Preserve selection modes and failed travel, especially the last cell.
-SUCCESS_CRITERIA: One destination in saved and independently reopened XML. Control ordinary Tab, list, reverse and failed travel.
-ROLLBACK_CONDITION: Reject any cross-cell write, lost failure selection or row insertion. Keep H intact.
+ROOT_CAUSE: An insert can extend the very action that marks the saved state. Redo may then call changed text clean.
+HYPOTHESIS: Excluding the marked action from Kit typing coalescence preserves Undo to disk and dirty Redo.
+CURRENT_WORKAROUNDS: Modern retains unresolved intents despite native clean signals. History counts cannot identify the saved text.
+TARGET_PRIMITIVE: Native Writer preserves the last owned savepoint as an undo boundary during adjacent typing.
+EXPECTED_USER_VALUE: Undo restores the saved text and Redo cannot silently discard unsaved typing.
+EXPECTED_WORKAROUND_DELETION: Avoid frontend history fingerprints, injected breaks or resave loops.
+NON_GOALS: No release, broad history rewrite, change to close guards or general operation receipts.
+UPSTREAM_TOUCH_SURFACE: J plus the internal Writer save-mark and typing grouping check only.
+EXPECTED_REBASE_RISK: Moderate. Keep ordinary grouping, independent copy and RSID handling intact.
+SUCCESS_CRITERIA: Compare J and candidate using native counts, clean status, saved XML and independent reloads. Preserve ordinary typing groups.
+ROLLBACK_CONDITION: Reject false clean, broken ordinary grouping or changes to the owned file without Save. Return to J.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

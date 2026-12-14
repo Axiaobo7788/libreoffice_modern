@@ -468,6 +468,55 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-7 Selected cell travel
+
+At `de02164` the [isolated Kit patch](../engine/patches/26.8.3.1/README.md#0005--keyboard-cell-travel-with-a-selected-text-range)
+changes only Writer keyboard travel in `sw/source/uibase/docvw/edtwin.cxx`.
+The point moved while the mark remained in the source cell. On ordinary
+selected text within one native table box, preserve the selection on
+Writer's cursor stack, travel without the mark, forbid row append as
+before and restore the stack on failure. Ordinary unselected input,
+numbered indentation and explicit table selection keep their routes.
+No Qt selection inference or pre-paste timing workaround.
+
+One binary, same five generated cases, one export and one fresh reload
+per case. H wrote both cells forward, backward and with two paragraphs.
+I compared text nodes and still duplicated the multi-paragraph paste.
+J compares table box start nodes. Only the destination changed in all
+three move cases. At the first and last cell the selection survived
+failed travel and all files stayed 2×2. The first multi-paragraph probe
+timed out waiting only for focus. The observed cell event carried the
+new paragraph. Keep that trace and require the selected range, command
+results, untouched source, XML and independent load, not a callback alone.
+
+The actual Modern single-step history list → Tab → paste → save path on
+J and its independent reload produced identical content XML with A1
+`A1 中文`, B1 `B1 value`. The original plain and list cases also passed
+directly and via Modern. Single-step receipts, counts, adjacent Qt tests
+(38 results including setup/cleanup), and three private Shared Core Smoke
+groups passed. No desktop, full application, protected range or multi-view
+claim. Keep 25.8 unchanged, including its known failure.
+
+Local evidence under `engine-loop-01/selection-01/` (failed initial
+candidate and timeout), `selection-02/` and `helper-01/helper-step-j/receipt`.
+
+```text
+Writer J       c0219d3a00a9cef9e0a50cc4b796cf707a79629f6021d24a66c6478686a5189c
+manifest J     e2a17cca592a12d54d7bb99e64604cd26e1aee3bd2d4434fe4db8602414bdc9a
+control-01     9d6dec81a708e564beaaad48393070a15a04fd5a5600c45e44d324366576d50f
+first-control  200275fae9a0613ea8929e5f2ecd5bbd46fd3c55f140983832e0c95d5d04dd51
+selection-01   ebfc4c1f52d233c0e0b8a17e9fc3a0f6d5475f3208d26734887b530ffcd8db60
+typed steps J  5de80655e2409c5d3c668a0efc7d90e5960a2fb9377fdc4cc4f04da5edd1d566
+audit J        9b3507758abd1e0bd1821f06ee8c784cb8ab519aa5e9b4fa33781f694fe5154e
+ADDED_CORE_LOC: 33
+ADDED_MODERN_LOC: 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
