@@ -57,7 +57,40 @@ static int exercise(Storage kind) {
     return 0;
 }
 
+static int returnCell(stock_probe::ReturnSave::Storage kind) {
+    using Trip = stock_probe::ReturnSave;
+    using A = Trip::Action;
+    const auto other = kind == Trip::Storage::Current ? Trip::Storage::Copy : Trip::Storage::Current;
+    const auto now = Trip::Clock::now();
+    const auto end = now + std::chrono::seconds(1);
+    enum Case { Before, After, Missing, Rejected, Replay, Reordered, Extra, Expired };
+    for (auto mode : {Before, After, Missing, Rejected, Replay, Reordered, Extra, Expired}) {
+        Trip trip(42);
+        if (!trip.issue(42, 7) || !trip.issue(42, 12)) return 16;
+        trip.receipt(42, 7, true);
+        if (mode != Reordered) trip.receipt(42, 12, true);
+        if (trip.reserve(42, kind, 1, end) || !trip.issue(42, 19)) return 17;
+        if (mode == Before) trip.receipt(42, 19, true);
+        if (!trip.reserve(42, kind, 1, end)) return 18;
+        trip.receipt(41, 19, true);
+        if (mode != Before && trip.take(42, kind, 1, now) != A::None) return 19;
+        if (mode == Replay) trip.receipt(42, 12, true);
+        if (mode == Extra && trip.issue(42, 25)) return 20;
+        if (mode != Before && mode != Missing) trip.receipt(42, 19, mode != Rejected);
+        if (mode == Reordered) trip.receipt(42, 12, true);
+        const auto at = mode == Expired || mode == Missing ? end : now;
+        const auto expected = mode == Before || mode == After ? A::Send : A::Refuse;
+        if (trip.take(42, other, 1, at) != A::None ||
+            trip.take(42, kind, 1, at) != expected) return 21;
+        trip.receipt(42, 19, true);
+        if (trip.take(42, kind, 1, end) != A::None) return 22;
+    }
+    return 0;
+}
+
 int main() {
     for (auto kind : {Storage::Current, Storage::Copy})
         if (int result = exercise(kind)) return result;
+    for (auto kind : {stock_probe::ReturnSave::Storage::Current, stock_probe::ReturnSave::Storage::Copy})
+        if (int result = returnCell(kind)) return result;
 }

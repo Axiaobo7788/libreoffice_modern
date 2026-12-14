@@ -305,7 +305,9 @@ general editor policy for concurrent operations.
 ## Save immediately after the pair
 
 The disposable [PairSave](spike/PairSave.hxx) control only decides whether
-one Save or Save a Copy may be sent. Its owner registers the two actual paste intents in
+one Save or Save a Copy may be sent. Choose the route before issuing input.
+`PairSave` covers A1 and B1. `ReturnSave` also requires the third paste
+on the return to A1. Its owner registers the actual paste intents in
 one epoch, consumes final receipts from the ordered helper channel and calls
 `take` on reservation, receipt or deadline. Pass the same storage kind and
 request ID to `reserve` and `take`. The two operations have separate counters.
@@ -571,6 +573,34 @@ replace the empty-table input of the unmodified session probe. The portable
 SDK controls above run without those local files. No reserved storage experiment is
 part of this control. The session must retain the original B1 through
 both Undos and both Redos. Restoring just A1 must leave B1 unmodified.
+
+### Does a return to A1 consume the right paste?
+
+Use the occupied B1 seed above with the isolated session probe. After A1
+contains `A1 中文`, send Tab, paste `B1 value`, send Shift+Tab, paste `R:`
+and request Save immediately. Compare three schedules separately.
+
+1. Observe both moves at offset zero with no selection, and verify the B1
+   insertion before returning.
+2. Verify the same B1 insertion but paste immediately after Shift+Tab.
+3. Send all four operations after A1 with no intermediate observation.
+
+In every case require `R:A1 中文` and `B1 valueKeep B1 原文` in the
+first ODT, a later copy and their independent reopens. Undo must remove
+only `R:`. Redo must restore it to A1. A caret back in A1, three Undo
+entries and a clean saved document can coexist with the wrong contents.
+
+For the **experimental helper only**, compare the last schedule with and
+without the three-receipt storage check. Substitute `R:\nsecond\nthird`
+for the last paste as a negative control. The occupied-cell experiment
+rejects multiple paragraphs before calling paste. Require refusal of the
+dependent Save or Save a Copy, no destination, an observable error and a
+protected ordinary close. Export a separate forensic copy only after the
+terminal result. It must preserve the first two writes. Reopen the original
+seed separately and never count it as a successful destination. See
+[groups 133–136](../../docs/runtime-contract.md#m1-stock-differential)
+for the local drivers and limitations. This fixed-length check cannot
+infer arbitrary batch boundaries or acknowledge a physical key.
 
 ### Does the Undo list describe the edit?
 

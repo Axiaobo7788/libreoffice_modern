@@ -2,12 +2,16 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace stock_probe {
-// One disposable epoch, two serial helper writes, one dependent storage request.
+// Fix the expected writes before the first paste. A confirmed forward pair
+// cannot authorize storage of a round trip that also edits the return cell.
 // Only the IPC owner calls these methods. No callback, disk or Qt state here.
-class PairSave {
+template <std::size_t Writes>
+class TableSave {
+    static_assert(Writes == 2 || Writes == 3);
 public:
     using Id = std::uint64_t;
     using Clock = std::chrono::steady_clock;
@@ -15,7 +19,7 @@ public:
     // Save and Save a Copy allocate request numbers independently.
     enum class Storage { Unknown, Current, Copy };
 
-    explicit PairSave(Id epoch) : document(epoch) {}
+    explicit TableSave(Id epoch) : document(epoch) {}
 
     bool issue(Id epoch, Id intent) {
         if (!document || document != epoch || !intent || request || issued == ids.size()
@@ -59,9 +63,12 @@ public:
 private:
     Id document, request = 0;
     Storage operation = Storage::Unknown;
-    std::array<Id, 2> ids{};
+    std::array<Id, Writes> ids{};
     std::size_t issued = 0, received = 0;
     bool failed = false, finished = false;
     Clock::time_point deadline{};
 };
+
+using PairSave = TableSave<2>;
+using ReturnSave = TableSave<3>;
 }
