@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `34cdcda764a5f80172a5c7dfb04acc3932f18bb2f3c2907db909260187f47024`.
+`differential-index.json` has SHA-256 `223fb8f756ce8871254541443a7b08a74189e5d82a9d4b4b6992d018a5d030e1`.
+The previous `differential-index.before-paste-disabled.json` has SHA-256 `86f830f2235b0a5f57a6712a35a045344c0cb785da870b53c215a2b2744f3de0`.
+The previous `differential-index.before-accelerator-gate.json` has SHA-256 `34cdcda764a5f80172a5c7dfb04acc3932f18bb2f3c2907db909260187f47024`.
 The previous `differential-index.before-queued-save.json` has SHA-256 `e783946c25e1ea84979480533f122e055b43f1c59cb84dddeca7839621b152f0`.
 The previous `differential-index.before-table-cross.json` has SHA-256 `0641e9454c384f35f57ba49a0c3efe54335c44553b3f74c09df7063286a62908`.
 The previous `differential-index.before-savepoint.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
@@ -859,6 +861,30 @@ B1 empty before Paste ran. All four readback guards withheld Save including
 one valid pending paste. A later copy still contained that edit. Neither
 dispatcher return nor one queue turn establishes the effect or key identity.
 Do not replay, close on clean alone or substitute Ctrl+S for an edit receipt.
+
+**Attribution and nested delivery (dependency pull-forward).** Groups 87–89
+used the isolated 26 SDK harness at `398e3ac` and 26 new process/profile
+re-exports. All three aggregate exits were 1. The one-shot observer reserved
+a ticket before input and checked the same view, model, controller, table,
+collapsed B1, both strings and dirty state after dispatch. It withheld Save
+for omitted Tab, absent paste, replaced packet, duplicate paste and stale
+request. The separate forensic copy retained any effects, including combined
+A1 after missing Tab. In `checked-other` the original Ctrl+V was never issued.
+A different turn injected the same shortcut and packet at event 19. The
+observer accepted that dispatch at 34 and saved a correct B1. Matching
+content and a unique forwarded dispatch do not prove original key delivery.
+
+In group 88 an initial [Paste status](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L803-L844)
+at delivery was disabled inside both command saves, enabled before the
+key-initiated save. The probe detached the listener before forwarding.
+Group 89 separately used XNotifyingDispatch, which can change synchrony.
+It got Paste FAILURE twice inside Save and SUCCESS before Save. All three
+groups 86, 88 and 89 agreed by cell across those arms, including empty B1
+in both nested cases. The [save guard](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/doc/objstor.cxx#L1363-L1393)
+[locks frame dispatch during storage](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/doc/objstor.cxx#L1748-L1755).
+[Bound dispatch checks this lock](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L689-L702).
+These observations fit that path. They do not directly measure the private
+lock bit. Neither checking status earlier nor retrying a failed paste is safe.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
