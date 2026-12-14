@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `bc913362051413090d4bd548f9fd134a78a8d215b9bb71064aceddcac77f86da`.
+`differential-index.json` has SHA-256 `3e0d0fc517fa20e0f6e5acd0a79a7244acc8ebb8e12e46ae19c42bffea5da5da`.
+The previous `differential-index.before-permission-authority.json` has SHA-256 `0d1d04ed5521260a99de59f7ffc3533e87df5c6f01d0f52ca661b599c4443f52`.
+The previous `differential-index.before-permission-switch.json` has SHA-256 `bc913362051413090d4bd548f9fd134a78a8d215b9bb71064aceddcac77f86da`.
 The previous `differential-index.before-permission-observer.json` has SHA-256 `c68aae6739c41484857a5641b4265a31fd2610e0346e28c5eada6c4c8799bc50`.
 The previous `differential-index.before-recording-switch.json` has SHA-256 `ec3faed868c94f85781f22872b2d48201c4138e544b987d171573701486b77f6`.
 The previous `differential-index.before-preinit-loop.json` has SHA-256 `13d2942379578a4420ba053e9483c0d9a1d3d3d000de1337d5170cf5ce7bfff9`.
@@ -1172,6 +1174,35 @@ cases. The locked cases failed the admission expectation (exit 1).
 No modification of the locked input was detected. Classification
 `UNCHANGED` between release controls for this false-positive reply.
 Keep recording, write permission and proof of actual edit distinct.
+
+**Clipboard admission (151–152, `2c7d7cc`, dependency pull-forward).**
+The [isolated overlay](../tests/stock-lok/README.md#read-only-view-and-clipboard-admission)
+used two clean backend builds and the original helpers. It denied clipboard
+commands and consumed Ctrl+V and Ctrl+Shift+V before EditDoc, inside its
+initial notification and under confirmed read-only. Early writable input
+was consumed too. Only a distinct later Ctrl+V inserted text. Switching
+writable → locked → writable on one worker per version refused prior-epoch
+plain paste and admitted a single unformatted paste in epoch 3. Six new
+process exports matched the first XML. No production patch, user feedback
+or automatic replay. The probe used an offscreen registry, not a window.
+
+**Early authority (153–154).** A separate 26.8.3.1 SDK observation
+required one model at the expected URL and one view. On identical
+recording-on clones, XStorable reported the medium permission before
+the first Kit EditDoc event in all four cases. The two short-lived frame
+listeners received a status inside addStatusListener. With read-only
+permissions, the frame reported EditDoc false and recording disabled
+while Kit later reported both false. The file still had recording on.
+
+In three further controlled A1 trials the SDK probe required a writable
+model and exactly one positive current-frame EditDoc response. A missing
+listener and a read-only file each withheld paste. On the writable path
+one paste created one insertion. Save completed before Kit EditDoc on
+all three paths. In each case the extracted XML, the native catalogue and
+a separate process re-export agreed. This is single-view evidence only.
+No guarantee of synchronous delivery, enduring permission, physical key
+completion, or generic ordered edits follows. Preserve the SDK compile
+diagnostics and the Qt QBitArray warning.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
