@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `ec3faed868c94f85781f22872b2d48201c4138e544b987d171573701486b77f6`.
+`differential-index.json` has SHA-256 `c68aae6739c41484857a5641b4265a31fd2610e0346e28c5eada6c4c8799bc50`.
+The previous `differential-index.before-recording-switch.json` has SHA-256 `ec3faed868c94f85781f22872b2d48201c4138e544b987d171573701486b77f6`.
 The previous `differential-index.before-preinit-loop.json` has SHA-256 `13d2942379578a4420ba053e9483c0d9a1d3d3d000de1337d5170cf5ce7bfff9`.
 The previous `differential-index.before-stock-return.json` has SHA-256 `66ecda5d83c263b35197b28a6d5f4467a839077f16a9e68cac3077a418ea8a41`.
 The previous `differential-index.before-prefix-proof.json` has SHA-256 `c2dfdae8643b796085a59990b498c1dce640e7e0bf515ba5899a50e9887318c5`.
@@ -1125,6 +1126,24 @@ then supplied the pinned BuildId. Main and worker reached one poll each on
 and [second initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8368-L8415)
 both reach VCL initialization with unipoll. Same process, no fork,
 no document and no change to the stock engine.
+
+**Recording status (142–145, source `736d2d3`).** Subscribe before
+render initialization on both stock releases. Empty change lists occurred
+with recording both on and off. In eight controlled edits the native flag
+preceded the edit, with a single optional toggle after initial observation.
+Only enabled cases produced an insertion covering `Review 42` in A1.
+Native counts, ODF change IDs and ranges agreed on save and fresh export
+in eight new processes. Disabling recording retained an existing insertion.
+Idle controls also received the initial flag before any query or edit.
+
+The original 25 unipoll and 26 threaded helpers in separate private sessions
+each reported off, on, off, on across four epochs. First values arrived
+1,203–1,229 ms after ready. In a second run, switching before delivery
+in both directions yielded the new document's first value on both builds.
+Checks cover the observation interval only. Missing state is unknown.
+Neither elapsed time nor the redline catalogue indicates permission to toggle.
+These local probes leave the Phase 1 UI frozen and its earlier missing
+notifications on record. Compiler warnings remain in the build logs.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
