@@ -7,6 +7,7 @@ import re
 import runpy
 import subprocess
 import tempfile
+from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -41,6 +42,22 @@ def check_pair(path, pin):
         root = path / name
         assert not root.is_symlink() and inventory(root) == pair[name]
     return pair
+
+
+def require_writer(root):
+    # SVP still constructs the scrollbar on load and an info bar on idle.
+    # A bootstrap-only pair can enter runLoop and then abort in either builder.
+    for ui in ('svt/ui/scrollbars.ui', 'sfx/ui/infobar.ui'):
+        ET.parse(root / 'share/config/soffice.cfg' / ui)
+    registry = ET.parse(root / 'program/services/services.rdb')
+    services = {s.attrib['name'] for component in registry.getroot()
+                if (root / 'program' / component.attrib['uri'].split('/')[-1]).is_file()
+                for s in component.findall('.//{*}service')}
+    required = {'com.sun.star.' + service for service in (
+        'text.TextDocument', 'comp.Writer.XMLOasisImporter', 'comp.Writer.XMLOasisExporter',
+        'embed.FileSystemStorageFactory', 'rdf.URI', 'security.DocumentDigitalSignatures')}
+    if required - services:
+        raise ValueError(f'Missing Writer services: {sorted(required - services)}')
 
 
 def lifecycle(program, probe, output, role, candidate):
@@ -105,6 +122,9 @@ def main():
     out.mkdir(mode=0o700)
     path, probes = args.pair.resolve(strict=True), args.probes.resolve(strict=True)
     pair = check_pair(path, args.sha256)
+    if not args.entry_only:
+        # check_pair already proved all files other than VCL identical.
+        require_writer(path / 'candidate')
     names = ['poll', 'threaded'] if args.entry_only else ['poll', 'threaded', 'writer']
     assert all((probes / name).is_file() for name in names)
     inputs = dict(pair=args.sha256, probes={name: sha(probes / name) for name in names})

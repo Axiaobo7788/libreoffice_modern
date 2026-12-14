@@ -156,7 +156,8 @@ g=(make -C "$s" -f Makefile.gbuild -j3)
   Package_extras_autotextuser Package_extras_gallmytheme Library_deployment \
   Library_log Library_ucpexpand1 Library_ucpext Library_ucptdoc1
 # Omit only for the separate --entry-only control.
-"${g[@]}" Library_sw Library_swd Library_swui Library_i18nsearch
+"${g[@]}" Library_sw Library_swd Library_swui Library_i18nsearch \
+  UIConfig_svt UIConfig_sfx Library_fsstorage Library_unordf Library_xmlsecurity
 d=$(mktemp -d "$PWD/.local/kit-pair.XXXXXXXX")
 python3 -B tests/engine-loop/stage-kit-pair.py "$upstream" "$s" "$original_vcl" "$d/pair"
 cc=(g++ -std=c++17 -pthread -O1 -Wall -Wextra -Werror -I"$s/include")
@@ -185,4 +186,9 @@ startup and destruction plus the first and last poll on two caller threads.
 A stock return without a poll is expected negative evidence, never a Kit
 success. If upstream fixes that path, review the patch for removal. The
 default also requires actual Writer content and fresh-process reopen.
+SVP loads the scrollbar resource when creating the view and can build an
+info bar after the first dispatch. A successful bootstrap or load alone
+does not exercise both paths. The document gate checks those resources
+and the Writer, storage, RDF and signature service registrations before
+starting a child. This is a minimum for these two fixtures only.
 Keep these directories private and out of packages and published evidence.
