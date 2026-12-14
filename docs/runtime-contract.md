@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `c68aae6739c41484857a5641b4265a31fd2610e0346e28c5eada6c4c8799bc50`.
+`differential-index.json` has SHA-256 `bc913362051413090d4bd548f9fd134a78a8d215b9bb71064aceddcac77f86da`.
+The previous `differential-index.before-permission-observer.json` has SHA-256 `c68aae6739c41484857a5641b4265a31fd2610e0346e28c5eada6c4c8799bc50`.
 The previous `differential-index.before-recording-switch.json` has SHA-256 `ec3faed868c94f85781f22872b2d48201c4138e544b987d171573701486b77f6`.
 The previous `differential-index.before-preinit-loop.json` has SHA-256 `13d2942379578a4420ba053e9483c0d9a1d3d3d000de1337d5170cf5ce7bfff9`.
 The previous `differential-index.before-stock-return.json` has SHA-256 `66ecda5d83c263b35197b28a6d5f4467a839077f16a9e68cac3077a418ea8a41`.
@@ -1144,6 +1145,33 @@ Checks cover the observation interval only. Missing state is unknown.
 Neither elapsed time nor the redline catalogue indicates permission to toggle.
 These local probes leave the Phase 1 UI frozen and its earlier missing
 notifications on record. Compiler warnings remain in the build logs.
+
+**First edit and read-only counterexample (146–150, `d2f46a2`).**
+In four stock threaded trials, the confirmed A1 edit and Save finished
+before the first recording callback. Only enabled files contained an
+insertion, verified again in four fresh processes. This is the writable
+control. Preserve the initial private bus startup failure (125, no child).
+
+The first owner-read-only clone on 25.8 failed the immediate read-only
+precondition (exit 3, 26 not started). A separate observation on both
+original helpers kept that early check, continued, and failed on both
+(exit 1). All eight sessions initially exposed Paste and Paste Unformatted.
+[ReadOnly](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6244-L6255)
+reports the load flag. View permission arrived as EditDoc=false
+612–636 ms after ready. All eight recording flags were false even though
+four underlying files had recording on. [IsActivePayload](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/control/unoctitm.cxx#L945-L951)
+defaults to false when no Boolean is extracted. These traces cannot
+distinguish that case from an explicit false.
+
+The real registry dispatched a single early text Paste in each session.
+Both helpers acknowledged it on a read-only clone, transiently dirty,
+then clean with no Undo entry. On the matched Save a Copy comparison
+the same positive reply on writable clones produced an insertion and
+one Undo entry. XML and independent fresh exports agreed in all four
+cases. The locked cases failed the admission expectation (exit 1).
+No modification of the locked input was detected. Classification
+`UNCHANGED` between release controls for this false-positive reply.
+Keep recording, write permission and proof of actual edit distinct.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
