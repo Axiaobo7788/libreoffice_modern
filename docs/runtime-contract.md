@@ -870,6 +870,66 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-15 Writer formatting differential
+
+**Bounded step fix, advanced dialog still PARTIAL.** On both the 25.8
+control and R, moving Right three times through “Alpha” kept the 12 pt
+state at generation 1 while text advanced through 2–4. Both size steps
+disabled. R also lost Shrink after saving 999.9 pt (generation 2/3).
+The normal toolbar matrix alone passed on both. Direct tests including
+setup/teardown scored 10/10 and 9/10 respectively. Keep the separate
+Character dialog failures on both (unsupported tab contract on 25.8,
+no JSDialog transport on R). Revisit with an authoritative property
+contract or a matching control, not a positional ABI substitution.
+
+At `84bb7fd` apply [0009](../engine/patches/26.8.3.1/0009-writer-font-height.patch)
+with zero fuzz on R and rebuild Library_sw. Use the R staging command
+with the new libswlo SHA below and append `--font-height`. This opt-in
+stage S reads the existing Writer dispatcher slot on the owning view.
+[The consumer](../tests/engine-loop/height-consumer.patch) only revalidates
+a matching native size in this generation. Unknown, mixed, wrong-view
+or absent responses cannot renew it. Neither the query nor the key
+barrier completes an edit. Roll back to R without changing main.
+
+* Direct Kit verified two writable views, inactive handle refusal,
+  mixed and locked cases with unchanged selections and history. Of the
+  223 bundled files only libswlo changed. The paired source and overlay
+  are checked by the staging tools. Retain the tarball Git warning
+  and interrupted build (143), followed by a two-job continuation.
+* S passed the same eight Writer tests plus `fontSizeAfterCaretMotion`
+  (11/11), including stale generations, mixed scripts, limits, undo
+  and saved formatting. Four Classic cases passed at DPR 1 and 2 (6/6
+  each). In a separate menu check at both scales, Right ×3, mouse Grow,
+  Undo, keyboard Shrink, focus, Accessible and mixed refusal passed.
+  Shared Core Smoke, targeted protocol/domain and the selected table,
+  savepoint and history menu controls passed. No full promotion gate.
+* The initial collapsed-caret probe expected an existing word to grow
+  and failed on an empty selector immediately after reopen. The ODT
+  retained its 12 pt paragraph. In Writer's FN_GROW_FONT_SIZE path the
+  range is the actual PaM. Only the newly typed b in Alpbha or the
+  selected Alp in Alpha gained a 14 pt span. Both saved XMLs retained
+  the rest at 12 and the next paragraph at 18. Reopened notifications
+  confirmed the ranges, but a rapid traverse still observed stale values
+  between changes. Preserve the preflight fixture-name error and the
+  earlier negative samples. The transient selector needs a distinct check.
+
+Local immutable results under `engine-loop-01/format-01/height/`:
+
+```text
+libswlo 1863f363fb49fcf414f2d1c4299e49371447d038484a873ddda876d7d075e4fa
+manifest 98eebff69afdcd64b587897ae7e43c578f3cf06e1ce3726b360f7a62b8dfc93e
+owner-proof.json 280815229f1bd1bdca8eabae39c2030a6a0a734c49ea3ede458358bc08a19f18
+audit.json 777aa5cfcfa8ede0f7f827ca0a705a119f96aa2a09bf3d3d163f621c4f6f0cb6
+files.json cb87c3ceaffd8e84de78ec5eab52e5be4f9d0c140748626844a4bbd2af582124
+ADDED_CORE_LOC: 29
+ADDED_MODERN_LOC: 26 isolated consumer, 33 test, 26 staging
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0 reviewed
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
