@@ -1,0 +1,79 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -2,0 +3 @@
++#include "KitDocumentProperties.h"
+@@ -11818,2 +11819 @@
+-      bookmarkNavigationConflictPending() ||
+-      !lokSupportsJsDialog(m_document.get())) {
++      bookmarkNavigationConflictPending()) {
+@@ -11848,2 +11848 @@
+-      bookmarkNavigationConflictPending() ||
+-      !lokSupportsJsDialog(m_document.get())) {
++      bookmarkNavigationConflictPending()) {
+@@ -11855,4 +11854,2 @@
+-  const auto readOnly =
+-      QJsonDocument::fromJson(QByteArray(raw ? raw : ""))
+-          .object()
+-          .value("success");
++  const auto access = initialReadOnly(
++      QJsonDocument::fromJson(QByteArray(raw ? raw : "")).object());
+@@ -11860,2 +11857 @@
+-  if (readOnly != QJsonValue(false) &&
+-      readOnly != QJsonValue(QStringLiteral("false"))) {
++  if (!access || *access) {
+@@ -11909,6 +11905,32 @@
+-  m_documentPropertiesWindowId = 0;
+-  m_documentPropertiesData.clear();
+-  m_documentPropertiesResponseSent = m_documentPropertiesDialogClosed =
+-      m_documentPropertiesFinishQueued = false;
+-  m_document->pClass->postUnoCommand(
+-      m_document.get(), ".uno:SetDocumentProperties", nullptr, true);
++  auto *doc = m_document.get();
++  const auto view = doc->pClass->getView(doc);
++  const auto before = kitPropertySnapshot(doc, view);
++  if (before.isEmpty() || (m_documentPropertiesIntent &&
++      before != m_documentPropertiesExpected)) {
++    finishDocumentProperties("Document Properties snapshot unavailable or stale");
++    return;
++  }
++  m_documentPropertiesData = before;
++  if (m_documentPropertiesIntent) {
++    const auto args = kitPropertyEdits(before, m_documentPropertiesValues);
++    if (args.isEmpty()) {
++      finishDocumentProperties("Document Properties cannot round-trip the proposed values");
++      return;
++    }
++    const auto intent = m_documentPropertiesIntent;
++    const auto epoch = m_epoch;
++    m_documentPropertiesMutationStarted = true;
++    // Single-writer unipoll only. This void command reports false even
++    // after writing. Require the exact postcondition in the same view.
++    doc->pClass->postUnoCommand(doc, ".uno:TransformDocumentStructure",
++                                args.constData(), false);
++    if (epoch != m_epoch || m_document.get() != doc || m_documentPropertiesIntent != intent)
++      return;
++    m_documentPropertiesReadingBack = true;
++    m_documentPropertiesData = kitPropertySnapshot(doc, view);
++    if (m_documentPropertiesData != m_documentPropertiesValues) {
++      finishDocumentProperties("Document Properties write could not be verified");
++      return;
++    }
++  }
++  finishDocumentProperties();
+@@ -11942,3 +11964 @@
+-  const bool dialogComplete = m_document &&
+-      m_documentPropertiesResponseSent && m_documentPropertiesDialogClosed &&
+-      data.size() == 4;
++  const bool snapshotComplete = m_document && validDocumentProperties(data);
+@@ -11946 +11966 @@
+-      failure.isEmpty() && dialogComplete && historyUnchanged &&
++      failure.isEmpty() && snapshotComplete && historyUnchanged &&
+@@ -11949 +11969 @@
+-      (!mutationStarted || (failure.isEmpty() && dialogComplete &&
++      (!mutationStarted || (failure.isEmpty() && snapshotComplete &&
+@@ -11951 +11971 @@
+-  const bool readComplete = ticket && failure.isEmpty() && dialogComplete &&
++  const bool readComplete = ticket && failure.isEmpty() && snapshotComplete &&
+@@ -11962 +11982 @@
+-        "LibreOffice did not confirm the Document Properties dialog lifecycle";
++        "LibreOffice did not confirm the Document Properties snapshot";

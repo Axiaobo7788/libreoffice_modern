@@ -36,7 +36,7 @@ def model_layer(args, meta):
     STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True,
                             counts=bool(args.count_library), history=args.history_result,
                             selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
-                            annotation=bool(args.annotation_vcl))
+                            annotation=bool(args.annotation_vcl), properties=args.properties)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -93,7 +93,11 @@ def main():
                         help='Read pinned Writer statistics without a JSDialog')
     parser.add_argument('--annotation-vcl', metavar='VCL_SHA256',
                         help='Use the reviewed tiled comment coordinate fix in the count stage')
+    parser.add_argument('--properties', action='store_true',
+                        help='Use the bounded live Writer properties stage after 0007')
     args = parser.parse_args()
+    if args.properties and not args.annotation_vcl:
+        parser.error('Properties requires the annotation stage')
     if args.annotation_vcl is not None and (not args.annotation_vcl or not args.count_consumer):
         parser.error('Annotation rendering requires the count stage and a VCL digest')
     if args.count_consumer and not args.history_input:
@@ -137,7 +141,8 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['COUNTS_PATCHED'], library=args.count_library,
+        counts = dict(source=STAGE['PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
+                      library=args.count_library,
                       patch=PAIR['sha'](patch))
         if args.history_result:
             history = ROOT / 'engine/patches/26.8.3.1/0004-writer-history-result.patch'
@@ -194,6 +199,17 @@ def main():
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', annotations], cwd=src, check=True)
         shutil.copyfile(reader, src / 'engine/KitWordCount.h')
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', counts_patch], cwd=src, check=True)
+    if args.properties:
+        core = ROOT / 'engine/patches/26.8.3.1/0008-writer-properties-snapshot.patch'
+        header = HERE / 'KitDocumentProperties.h'
+        client = HERE / 'properties-consumer.patch'
+        properties = dict(core=PAIR['sha'](core), reader=PAIR['sha'](header), client=PAIR['sha'](client))
+        assert properties == dict(
+            core='caaecc20757f823a5ae5090c431a9790b4e5f31da6655664d312caf97abe8312',
+            reader='3929e70839896f2a90349fe5431e857e541340e0ee0ab12c2cee3a476c52340c',
+            client='87c8e2e59520260f824330fe2d4070b804b652e2f9618ecc34af45502503ba8b')
+        shutil.copyfile(header, src / 'engine/KitDocumentProperties.h')
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client], cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -241,6 +257,8 @@ def main():
         manifest['countConsumer'] = view
     if args.annotation_vcl:
         manifest['annotation'] = annotation
+    if args.properties:
+        manifest['properties'] = properties
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -265,6 +283,8 @@ def main():
         identity['countConsumer'] = view
     if args.annotation_vcl:
         identity['annotation'] = annotation
+    if args.properties:
+        identity['properties'] = properties
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

@@ -22,6 +22,7 @@ MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
 MODEL_PATCHED = '08c4c2dde6747522bb467b91fe513ba5fb7d35428d832461aa0d432496543f6a'
 COUNTS = Path('sw/source/uibase/uno/loktxdoc.cxx')
 COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
+PROPERTIES_PATCHED = '97ecbe66340081a23a8daeecca7c09d6b0669eec28518fd0a52ece9ed68d5c69'
 COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
 
 
@@ -68,7 +69,7 @@ ANNOTATION = (Path('vcl/source/app/salvtables.cxx'),
 
 
 def verify_sources(base, source, *, model=False, counts=False, history=False,
-                   selected_tab=False, savepoint=False, annotation=False):
+                   selected_tab=False, savepoint=False, annotation=False, properties=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -90,9 +91,12 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
         expected.insert(0, (MODEL, MODEL_BASE, MODEL_PATCHED))
+    if properties:
+        assert annotation
     if counts:
         assert model
-        expected.insert(1, (COUNTS, COUNTS_BASE, COUNTS_PATCHED))
+        expected.insert(1, (COUNTS, COUNTS_BASE,
+                            PROPERTIES_PATCHED if properties else COUNTS_PATCHED))
     if history:
         assert counts
         expected.extend(HISTORY)

@@ -1,0 +1,35 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1140 +1140,2 @@
+-            u"Bookmark",       u"Field",         u"Layout", u"WriterWordCount" };
++            u"Bookmark",       u"Field",         u"Layout", u"WriterWordCount",
++            u"WriterDocumentProperties" };
+@@ -1190,0 +1192,28 @@
++
++    if (rCommand == ".uno:WriterDocumentProperties"sv)
++    {
++        // A live view needs only the editable description fields. Do not
++        // reopen the saved file or expose the full document structure.
++        auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++        if (!pView || !m_pDocShell || pView->GetDocShell() != m_pDocShell)
++            return;
++        const int nView = SfxLokHelper::getView(*pView);
++        const auto xProperties = m_pDocShell->GetBaseModel()->getDocumentProperties();
++        if (!xProperties.is())
++            return;
++        const OUString aTitle = xProperties->getTitle();
++        const OUString aSubject = xProperties->getSubject();
++        const OUString aDescription = xProperties->getDescription();
++        const auto aKeywords = xProperties->getKeywords();
++        if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
++            return;
++
++        rJsonWriter.put("viewId", nView);
++        rJsonWriter.put("Title", aTitle);
++        rJsonWriter.put("Subject", aSubject);
++        rJsonWriter.put("Description", aDescription);
++        auto aNode = rJsonWriter.startArray("Keywords");
++        for (const auto& rKeyword : aKeywords)
++            rJsonWriter.putSimpleValue(rKeyword);
++        return;
++    }

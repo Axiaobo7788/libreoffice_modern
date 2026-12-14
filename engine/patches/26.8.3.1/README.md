@@ -637,3 +637,50 @@ control's failures. Roll back with the previous matched runtime and
 helper. To rebuild the previous library, reverse only 0007 with
 `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$p7"`, compare
 `vcl/source/app/salvtables.cxx` against pristine, then rebuild VCL.
+
+### 0008 — live Writer description fields
+
+Apply on the independent 0007 work tree (including 0003). File > Properties
+needs the open model even with unsaved changes. The file-extraction API
+cannot provide it. The Writer test in `sw/qa/uibase/shells/shells.cxx`
+calls an internal method. Kit filters that method in
+`desktop/source/lib/init.cxx` before it reaches Writer. Forward a dedicated
+four-field query only. Do not enable unrestricted structure export.
+
+```bash
+p8="$PWD/engine/patches/26.8.3.1/0008-writer-properties-snapshot.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p8"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+properties_sha=$(sha256sum "$candidate/instdir/program/libswlo.so" | cut -d' ' -f1)
+props="$h/description"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$props" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$properties_sha" --history-result --selected-tab \
+  --typing-savepoint --history-input --count-consumer --annotation-vcl "$vcl_sha" --properties
+g++ -std=c++20 -O1 -Wall -Wextra -Werror -fPIC \
+  -I"$props/src" -I"$props/src/engine/lok26" "$t/check-properties-consumer.cxx" \
+  $(pkg-config --cflags --libs Qt6Core) -o "$props/check-fields"
+"$props/check-fields"
+```
+
+Compare the runtime inventory with 0007. Only the Writer library and
+manifest may change. Build the staged worker with its own generated pin.
+In the private offscreen launcher use the existing controlled fixtures
+and these payloads (run the UI once per DPR, 1 then 2).
+
+```text
+writer-structure-links-toc-contract-tests documentPropertiesWorkflow
+writer-structure-links-toc-fault-tests documentPropertiesCrashRecovery
+session-lifecycle-tests documentPropertiesRequestIsContextBoundAndSingleFlight
+classic-export-metadata-ui-tests classicDocumentPropertiesWorkflow
+```
+
+Also run the non-GUI protocol schema case
+`documentPropertiesProtocolSchemaValidation`. Require the contract's
+independent metadata XML check and readonly reopening. A before/after
+history change or mismatched postcondition cannot confirm an edit.
+Only use the synchronous transform in this pinned single-owner loop.
+Never replay the write from its boolean command result. To roll back,
+restore the previous matching pair or reverse only 0008 with
+`patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$p8"`, verify
+`sw/source/uibase/uno/loktxdoc.cxx` matches 0003 and rebuild Library_sw.
