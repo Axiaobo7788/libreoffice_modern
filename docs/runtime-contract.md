@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `e783946c25e1ea84979480533f122e055b43f1c59cb84dddeca7839621b152f0`.
+`differential-index.json` has SHA-256 `34cdcda764a5f80172a5c7dfb04acc3932f18bb2f3c2907db909260187f47024`.
+The previous `differential-index.before-queued-save.json` has SHA-256 `e783946c25e1ea84979480533f122e055b43f1c59cb84dddeca7839621b152f0`.
 The previous `differential-index.before-table-cross.json` has SHA-256 `0641e9454c384f35f57ba49a0c3efe54335c44553b3f74c09df7063286a62908`.
 The previous `differential-index.before-savepoint.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
 The previous `differential-index.before-history-menu.json` has SHA-256
@@ -816,6 +817,48 @@ flag reproduced it. A real 25 re-export also dropped the flag
 (`directionRoundtrip`). The [text import path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/filter/ascii/parasc.cxx#L504-L510)
 calls [automatic inference](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/doc/DocumentContentOperationsManager.cxx#L3836-L3888)
 with no layout. This compatibility risk is independent of Tab ordering.
+
+**Reader-dependent layout.** Groups 78–80 at `12a126c` used the original
+two-paragraph alignment fixture. The [unchanged file oracle](../tests/verify_paragraph_direction.py)
+passed on CTL-enabled 25 and failed on 26 after RTL, Redo and reopen.
+26 stored the requested directions without direct alignment. All five
+caret rectangles matched. [Writer tests absolute and relative alignment
+separately](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/shells/txtattr.cxx#L584-L646).
+Across eight PDF exports, the second RTL line spanned 286.000–555.044 pt
+except when 25 read the 26 file (56.700–325.744 pt). Both LTR pairs and
+the untouched paragraph matched within each reader. All four outputs
+resaved by 25 retained the original 26-reader line measurements on return
+to 26. Preserve the first PDF probe build failure. No screen fidelity claim.
+
+**Queued paste during Save (dependency pull-forward).** Groups 81–86
+used disposable documents, Kit-local packets and 91 fresh ODT re-exports.
+The [plain C API cases](../tests/stock-lok/README.md#does-putting-paste-and-save-on-the-keyboard-queue-preserve-the-edit)
+at `d81b232` and the earlier two-release comparison at `12a126c`
+retain both matching and missing B1 results. One notifying Save reported
+success despite blank B1 in the working file and copy. A separate silent
+Save had the same omission. Both releases also persisted a later replacement
+packet. Keep the 12 rejected trace variants and the ordinary key missed
+by the first save but present in the subsequent copy.
+
+Three isolated SDK schedules at `d81b232` posted Tab and Ctrl+V from one
+VCL turn. First observe cells, then add a forwarding Paste observer, then
+document events. Each schedule reproduced the same eight file projections.
+The [threaded accelerator](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/svtools/source/misc/acceleratorexecute.cxx#L206-L227)
+[queues another dispatch](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/svtools/source/misc/acceleratorexecute.cxx#L495-L515).
+The following sequence numbers belong to separate `acceleratorSave` traces.
+
+| Save input | OnSave | Paste enter → return | OnSaveDone | B1 on disk and in later copy |
+| --- | ---: | ---: | ---: | --- |
+| Ctrl+S | 37 | 33 → 34 | 42 | B1 value |
+| notifying command | 17 | 19 → 20 | 25 | empty |
+| silent command | 26 | 34 → 35 | 40 | empty |
+
+Both nested deliveries occurred on the save thread. The exact internal
+reason for no write remains open. A single successor callback also observed
+B1 empty before Paste ran. All four readback guards withheld Save including
+one valid pending paste. A later copy still contained that edit. Neither
+dispatcher return nor one queue turn establishes the effect or key identity.
+Do not replay, close on clean alone or substitute Ctrl+S for an edit receipt.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
