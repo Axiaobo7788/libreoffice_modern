@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `e902909e4e1b3410435004814e91885b648c9f5f`
-REMAINDER_AUDIT_SOURCE: `e902909e4e1b3410435004814e91885b648c9f5f`
+CURRENT_CHECKPOINT_SOURCE: `abd4fa22b0e5672918567c050b1df923eda45dd7`
+REMAINDER_AUDIT_SOURCE: `abd4fa22b0e5672918567c050b1df923eda45dd7`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-10 / ACTIVE — 用 Writer 原生统计恢复 Modern 字数统计入口`
-NEXT_READY: `READY — 验证 L 当前入口被拒绝的路径，用 0003 的视图快照连接既有统计窗口。核对官方字段与标签、历史不变、只读、实时选择和关闭重开。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-9 限定结论 SEALED。e902909 实验客户端 L 历史菜单两组 ODT、DPR 1/2、相邻 53 项 Qt 结果及 Shared Core Smoke 通过。保留故障测试警告。完整应用门禁及实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-11 / ACTIVE — 带批注的 Writer 文档可用性`
+NEXT_READY: `READY — 在 N 的同一份运行时上验证现有批注创建、定位、只读及保存重开。以实际导航、原文件和 ODT 内容判定，区分装配、命令与状态问题。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-10 限定结论 SEALED。abd4fa2 实验客户端 N 字数统计、批注加载、DPR 1/2、相邻历史与 Shared Core Smoke 通过。保留退出警告及 M 的实时失败。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -44,22 +44,23 @@ CI_STATUS: `SUCCESS`
 - M1-7 [单格选区](../runtime-contract.md#m1-7-selected-cell-travel)。保留 H 的正反向及多段双写、I 的多段双写和首个多段探针超时。J 仅在受控 Kit 路径修复，未更改 25.8 发布包。原生桌面、多重和保护选区未验收。
 - M1-8 [保存点](../runtime-contract.md#m1-8-writer-typing-savepoints)。J 的撤销清空 A1，重做错误报告 clean。K 的普通连续按键不再合并进已保存动作。保留首编译错误，Modern 撤销回磁盘版本仍可能要求确认。覆盖写、删除与多人场景 DEFERRED，出现相应工作流证据时恢复。
 - M1-9 [历史菜单](../runtime-contract.md#m1-9-history-input-boundary)。K 接受过期操作并丢弃刚输入的 b。L 仅验证单写者普通按键与文本粘贴边界，真实列表、迟到拒绝与文件结果一致。普通 Undo、多人、组合输入和任意异步命令没有获得新的完成语义。
-- Remainder：保存、选区换格与过期历史已有可回归的限定方案。优先恢复两个可见入口共用的字数统计，复用 M1-5。其他对话框与保存点外的未确认编辑保护仍是独立缺口。此时对旧路径反复计时或增加通用事务层收益较低。
+- M1-10 [字数统计](../runtime-contract.md#m1-10-writer-count-consumer)。L 无入口结果，M 的实时窗口漏报，旧包打不开含批注文档。N 复用 0003，接回工具菜单与状态栏。只验收受控 en-US 配置。大文档性能、其他语言和自定义标准页 DEFERRED，恢复条件为相应产品配置或工作负载。
+- Remainder：统计与菜单的合成工作流已通过，批注从无法加载变成可读，仍需验证编辑和保存。先验证这一实际文档路径，随后按文档风险排序。其余依赖原生对话框的能力、未确认编辑与完整发行装配仍有缺口。
 
-### Phase 2 Architecture Batch — M1-10 / Writer count consumer
+### Phase 2 Architecture Batch — M1-11 / Annotated Writer documents
 
 ```text
-ROOT_CAUSE: The 26 adapter cannot supply the native JSDialog required by Tools and status-bar Word Count. A verified query has no client.
-HYPOTHESIS: A view-bound Writer snapshot and pinned official presentation metadata can serve the existing session without opening native windows.
-CURRENT_WORKAROUNDS: Extracting window labels, tracking a dialog lifetime and reassembling partial UI updates for read-only counts.
-TARGET_PRIMITIVE: Bounded Modern consumption of the 0003 snapshot with context, history and failure guards.
-EXPECTED_USER_VALUE: Open Word Count from the existing UI and distinguish document totals from the current selection.
-EXPECTED_WORKAROUND_DELETION: Avoid a second native dialog controller and duplicate counting in Qt.
-NON_GOALS: No new UI, polling, general dialog replacement, UI translation fork or production promotion.
-UPSTREAM_TOUCH_SURFACE: Start with the existing pinned Kit. Keep presentation in the product and counting in Writer.
-EXPECTED_REBASE_RISK: Localized to the experimental adapter and matching official resources.
-SUCCESS_CRITERIA: Actual session, native snapshot, selection, readonly and saved content agree. Count live updates and close separately.
-ROLLBACK_CONDITION: Reject stale views, invented metrics, history or dirty changes, or an orphan live subscription. Return to L.
+ROOT_CAUSE: The minimal Kit package could not open even one annotation. Loading and counting do not prove editing.
+HYPOTHESIS: The packaged official resource and existing Writer review APIs suffice for ordinary comments.
+CURRENT_WORKAROUNDS: Unannotated fixtures alone cannot show a lost note, wrong range or read-only violation.
+TARGET_PRIMITIVE: Reuse the existing review flow on the matched N pair. Require verified annotation identity and persistence.
+EXPECTED_USER_VALUE: Open a reviewed document, find notes, add one and preserve it across save and reopen.
+EXPECTED_WORKAROUND_DELETION: Avoid Qt reconstruction of comment text, geometry and lifecycle.
+NON_GOALS: No review redesign, new redline features, general UI resource import or promotion.
+UPSTREAM_TOUCH_SURFACE: Start with the unchanged six-patch Kit and pinned annotation resource.
+EXPECTED_REBASE_RISK: Low for package validation. Reassess only on an evidenced boundary defect.
+SUCCESS_CRITERIA: Existing review, navigation, readonly, fault and UI checks agree with controlled saved documents.
+ROLLBACK_CONDITION: Preserve any missing note or unsafe mutation and keep the candidate quarantined.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

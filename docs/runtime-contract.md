@@ -618,6 +618,62 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-10 Writer count consumer
+
+**Bounded, experimental.** Source `abd4fa2`. [Build the staged client](../engine/patches/26.8.3.1/README.md#word-count-on-the-pinned-single-owner-client)
+on the same six patches and matched Modern inputs as L. L rejected the
+request without JSDialog. M opened the window but displayed zero after
+pasting ten characters. The accepted paste was followed by state, text
+focus and cursor callbacks (8, 62, 1), without a tile or selection event.
+The first trace flag produced no helper details. An isolated numeric
+trace confirmed no refresh was scheduled. Preserve both failures.
+
+N invalidates the visible count at dispatch return and on selection,
+focus, comment or command notifications. It coalesces queued work by
+live ticket and rechecks epoch, Writer view and history. The current
+snapshot alone supplies values. Reuse the existing close and recovery
+paths. Labels come from the pinned English Writer resource. Custom page
+lengths, other locales, large-file latency and general operation receipts
+are outside this result.
+
+A second failure preceded the count request. Writer could open the
+generated document with annotations removed. A single annotation added
+to a blank sample made load return an empty reference. Staging only
+`sw/uiconfig/swriter/ui/annotation.ui` at the official UIConfig path
+restored all three documents (1, 3 and 3 notes). N retains all 217 L
+runtime file hashes and adds this one resource. No Core change.
+An earlier standalone parser build omitted the unstable Kit header flag.
+The first local audit used a mistranscribed worker digest. The binary,
+both DPR input receipts, session tests and smoke agree byte for byte.
+
+In `engine-loop-01/stats-01/`, retain the probe diagnostics and
+`resource.json`. Under `n/`, the edit, Undo and reload traces agree
+with three unzipped ODT outputs and the mixed-script selection checks.
+Under `helper-01/`, see `helper-stats-{baseline,m,n}`, the M diagnostic
+runs and `helper-stats-ui-n-{1,2}`. Session tests 7/7 (including setup
+and cleanup), schema and domain 3/3 each, both UI runs 4/4 each.
+The live dialog showed 2 words, 10 characters, 9 excluding spaces for
+the document and then its selection. Save, Undo/Redo text, close, reopen,
+document switch and readonly passed. Eight PNGs per DPR. Retain both
+shutdown acknowledgement warnings in the injected helper exit test.
+The three smoke groups and selected history, cell and typing roundtrips
+passed. This is controlled integration evidence, with no promotion.
+
+```text
+manifest N       95c55b34dcdc64f7a4558d1aad0a2b08fe4444f8e11001897d8b250167b540ee
+worker N         3872b8a55004e1a0f9ea065b0b7deac3609d02e1914fe984335356996c2c6b92
+resource.json    118fc428e9dc4c211c4a62d5b176cfe76886c3f7174171abde2f198fac05a123
+n/native.json    f392caafd1963b9d8f66a32a84d75eece8cd80ec63849a101f73dcffaddd4995
+n/audit.json     6384cd958e68ebc01cb22948b5f911a1d30966515a278f28c58ed76514203987
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 120 experimental adapter and overlay (excludes generated labels)
+REMOVED_MODERN_WORKAROUND_LOC: 0 production
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
