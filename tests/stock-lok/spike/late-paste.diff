@@ -1,0 +1,11 @@
+--- a/DocumentSession.cpp
++++ b/DocumentSession.cpp
+@@ -6670,7 +6670,7 @@
+               // The established text acknowledgement and verified image
+               // history let a following Undo trust native ModifiedStatus=false.
+               m_validatedHistoryBoundary = true;
+-              m_error.clear();
++              // This late receipt cannot acknowledge a later storage operation.
+             } else {
+               m_error = error == "image-paste-context"
+                   ? tr("Place the text cursor in the body of a writable document before pasting an image.")

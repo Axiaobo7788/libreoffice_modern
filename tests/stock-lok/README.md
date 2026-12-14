@@ -300,6 +300,27 @@ itself. A successful write to the first cell must remain protected even
 before Writer reports the document modified. This experiment permits no
 third edit, second save or generalization to unrelated paste results.
 
+### Late confirmation after refused storage
+
+Apply [late-paste.diff](spike/late-paste.diff) only to a disposable copy of
+`3faa1a8:document/DocumentSession.cpp`, using the separate session-object
+build described below. Keep the application and Kit unchanged. This control
+tests whether accepting an earlier paste can erase a later storage failure.
+It does not specify how long all application errors should remain visible.
+
+1. After the worker confirms the B1 change, hold only that reply at the
+   experimental IPC receiver. Let the dependent Save or Save a Copy expire.
+2. Require one matching failure, no storage send and no change to the seed.
+   Deliver the held reply once, after the refusal. Confirm the paste intent
+   cleared, the same failure remains, the document is dirty and stop is blocked.
+3. Make a separate forensic export and independently reopen both files.
+   The original must remain empty. The export must contain both values.
+   For a refused copy, check absence of its destination again after export.
+
+The [M1 differential](../../docs/runtime-contract.md#m1-stock-differential)
+keeps the unmodified failures and the changed control. An outer nonzero
+exit alone cannot distinguish a refusal from an interrupted experiment.
+
 ## Separate startup report for upstream review
 
 **SVP returns from unipoll before polling a valid client on Linux.** This
