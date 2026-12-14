@@ -930,6 +930,51 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0 reviewed
 ```
 
+## M1-16 Writer size state at range boundaries
+
+At `6d681a7` stage T uses the S invocation with the updated
+[consumer](../tests/engine-loop/height-consumer.patch). All 223
+runtime file hashes match S. The only new live behavior is in the
+isolated DocumentSession. A changed text generation with a uniform
+active-view size can update the selector before the coalesced status
+arrives. It does not resolve a pending step or provide a write receipt.
+An unobserved or mixed previous value still requires native status.
+
+* Compile the same `fontSizeAtSavedRunBoundary` test with S and T.
+  S shows 14 instead of 12 on leaving Alp. T passes in both directions.
+  The saved ODT contains exactly one 14 pt span for Alp, with 12 pt
+  surrounding text and an unchanged 18 pt second paragraph. In two
+  controlled traversals, the previous selector or step state was stale
+  at positions 4–8 on S. All 16 observations match the corresponding
+  native reads on T. This is not a guarantee about every late callback.
+* T passed 12/12 in the direct formatting subset and 6/6 at each DPR
+  in the Classic subset, including setup/teardown. Smoke, targeted
+  protocol/domain checks and the M1-15 history controls passed.
+* **FAIL retained** on `formattingCrashAndRestart` for both S and T.
+  The stopped child cannot acknowledge shutdown. Pending command
+  rejection, disabled controls and recovery protection ran. On explicit
+  discard/reopen the old test expects EditDoc=false even for the same
+  session. Both candidates report true following M1-4's owned profile
+  change. Assertions after that mismatch were not reached. T's separate
+  `check-model-open.py --restart` proved a foreign session cannot edit,
+  the original owner can recover, and the resulting copy contains one
+  insertion. Keep the failure for profile-policy reconciliation before
+  promotion. Do not delete a lock or weaken the historical assertion.
+
+Return to S with the consumer and assembly script from `84bb7fd`.
+
+```text
+manifest e3d562100763cf103047ac2faa311cb7d395cad8b4acf9e06c1295139731b70d
+engine-loop-01/size-state-01/audit.json 67f75971681bec50263be03238264e708a50c4ee1d8a382f9ea80ae41d034f3c
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 16 isolated consumer, 44 test
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

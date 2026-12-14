@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `84bb7fd9d4044c09cac5ac01b5c9b9c50941efc6`
-REMAINDER_AUDIT_SOURCE: `84bb7fd9d4044c09cac5ac01b5c9b9c50941efc6`
+CURRENT_CHECKPOINT_SOURCE: `6d681a78b98c8939ce29307dc9ac9e0bf2f11d09`
+REMAINDER_AUDIT_SOURCE: `6d681a78b98c8939ce29307dc9ac9e0bf2f11d09`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-16 / ACTIVE — 重开后跨字号边界的控件状态`
-NEXT_READY: `READY — 用已保存的单字与三字选区核对真实光标、原生字号和控件值。若 S 的同代读取足够，复用它更新当前值，命令回执仍独立。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-13、15 SEALED / PARTIAL。84bb7fd 的 S 字号专项 11/11、两档菜单与 Shared Core Smoke 通过。高级字符窗口两版失败。完整应用强门禁及实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-17 / ACTIVE — 既有段落控件与持久化语义`
+NEXT_READY: `READY — 核验两版行距、对齐、段距及只读行为，用文件核对 115% 和混合段落，不通过排除法推断状态。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-13、15 SEALED / PARTIAL。6d681a7 的 T 字号 12/12、Classic 两档、Shared Core Smoke 通过。两版实验包的格式重启断言仍 FAIL。完整强门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -50,22 +50,23 @@ CI_STATUS: `SUCCESS`
 - M1-13 [导出组件](../runtime-contract.md#m1-13-writer-export-components)。P 缺少 PDF / EPUB，Q 缺少 Forms，R 补齐。75 DPI 额外不透明蒙版引发原图像数量断言失败，后续只读等待被 Qt Test 短路。保留原断言。DEFERRED 至可独立区分图像与蒙版并保留 25.8 对照的跨版本验收。
 - M1-14 [导出后编辑](../runtime-contract.md#m1-14-editing-after-export)。两版回执时显示零字，正文仍有焦点。立即键入后文本、控件、字数与无障碍名称收敛。保留 25.8 测试副本缺失 libxml 的启动失败。
 - M1-15 [字号](../runtime-contract.md#m1-15-writer-formatting-differential) 限定封存。0009 以真实 Writer 视图重新确认字号。保留无选区保存误判、原生状态滞后、首次构建中断与高级字符窗口失败。
-- Remainder：先消除已观察的字号显示滞后，再评估段落工作流。高级字符窗口 PARKED，25.8 缺匹配标签契约，26.8 缺旧传输。RESUME WHEN 有可信语义读写或匹配对照。PDF 蒙版、完整差分和投产门禁仍在。
+- M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突 PARKED，保留原故障和独立外部锁验证。RESUME WHEN 收敛正式 profile 恢复契约，禁止放宽原断言。
+- Remainder：先核验段落直接控件。高级字符窗口 PARKED，恢复需要匹配 25.8 标签契约和 26.8 语义读写。PDF 蒙版、锁恢复、完整差分及投产门禁仍在。
 
-### Phase 2 Architecture Batch — M1-16 / Writer size state at range boundaries
+### Phase 2 Architecture Batch — M1-17 / Writer paragraph controls
 
 ```text
-ROOT_CAUSE: The size selector still consumes change-only status independently of the text-context snapshot.
-HYPOTHESIS: Writer's existing per-view read can update the selector at a real context transition without forging edit acknowledgements.
-CURRENT_WORKAROUNDS: A command barrier alone cannot establish which size belongs to the caret. The step controls require matching generations.
-TARGET_PRIMITIVE: Evaluate the S snapshot for same-document text context and keep the separate command-result path.
-EXPECTED_USER_VALUE: Moving across a saved size boundary should not display an actionable old size.
-EXPECTED_WORKAROUND_DELETION: Avoid a delayed UI refresh or a second, independently inferred selection state.
-NON_GOALS: No general receipt framework, new formatting features or replacement dialog backend.
-UPSTREAM_TOUCH_SURFACE: Reuse 0009. Limit changes to the isolated consumer unless a concrete state discrepancy is proven.
-EXPECTED_REBASE_RISK: Callback-only formatting changes and mixed or unavailable states must retain their existing meaning.
-SUCCESS_CRITERIA: Check the actual caret and selector on both sides of a saved range, native edits, stale requests, history and adjacent text.
-ROLLBACK_CONDITION: Revert to S for any mismatched value, false completion, unexpected write or added history.
+ROOT_CAUSE: A failed dialog transport need not prevent direct paragraph formatting. The 1.15 state was missing on 25.8.
+HYPOTHESIS: Existing presets and paragraph controls can preserve Writer output without restoring the removed dialog ABI.
+CURRENT_WORKAROUNDS: Command-specific availability and the older dialog bridge have different acceptance boundaries.
+TARGET_PRIMITIVE: Compare existing controls and persisted ODF first. Require new evidence before adding an Engine dependency.
+EXPECTED_USER_VALUE: Change spacing and alignment, undo or reopen, and still see the actual paragraph settings.
+EXPECTED_WORKAROUND_DELETION: Avoid inferring 115 percent from three unchecked buttons and avoid generic dialog replay.
+NON_GOALS: No new presets, raw dispatch, dialog rebuild or 26.8 promotion.
+UPSTREAM_TOUCH_SURFACE: No planned edit. Compare pinned Writer behavior and native status.
+EXPECTED_REBASE_RISK: Missing subscriptions, mixed selections and read-only state can differ across builds.
+SUCCESS_CRITERIA: Classify real state, read-only refusal, history and document bytes across 25.8 and the current candidate.
+ROLLBACK_CONDITION: Quarantine any target or persistence mismatch and retain both input and output.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
