@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `8aea6811f74a9c3451a689ef7e6a87c20a5c1d46`
-REMAINDER_AUDIT_SOURCE: `8aea6811f74a9c3451a689ef7e6a87c20a5c1d46`
+CURRENT_CHECKPOINT_SOURCE: `3498e5e9eae5435769943aa7df56531fc74a4543`
+REMAINDER_AUDIT_SOURCE: `3498e5e9eae5435769943aa7df56531fc74a4543`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M1-3 / ACTIVE — 受控 26.8 Kit 经 Modern helper 的文档往返，实验分支隔离`
-NEXT_READY: `READY — 复用 3faa1a8 的匹配头文件和 ABI 边界，为 8aea681 的隔离副本构建仅绑定已验证候选文件清单的 helper，先验证拒绝不匹配的运行时，再走真实文档路径。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 Linux SVP SEALED，8aea681 公开 Kit 主线程与工作线程两版 16 份 ODT 结果一致。c5baeaf 的跨文档、保存保护、合成输入和 Shared Core Smoke 通过。26.8 的 Modern 集成、完整应用门禁与实验分支 hosted CI NOT RUN。`
+NEXT_READY: `READY — 补齐官方 DOCX 组件并重新绑定实验包，验证旧失败、独立 OOXML 检查与表格保存。随后优先解决只读介质刚打开时粘贴误报成功。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED，M1-2 Linux SVP SEALED。5d6de7f 的 Modern helper 通过表格插入、ODT 保存重开、跨文档保护与重启检查。实验包 Shared Core Smoke 在 DOCX 保存失败。3498e5e 的装配拒绝检查通过。完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -34,7 +34,7 @@ CI_STATUS: `SUCCESS`
 - 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
-- 25.8 真实 Kit 基准与候选均按段落语境区分换格和列表缩进，独立进程重开相符。保留旧前缀判据失败与数据库禁用链接失败。优先验证实际 helper 的 ABI、调度与保存边界。它能决定是否沿用现有进程隔离。通用回执和更多同类竞态暂缓，JSDialog 能力不能由本切片推断。
+- 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
 - Modern 并行回归：保存通知内替换文档，曾使 A 的粘贴进入 B 的正文。正文与光标相同的另一文档也曾被替换首字母。902c4a3 与 c5baeaf 在派发前检查原文档，八条路径均保留 B 的正文与 clean 状态。未证明日常 GUI 可触发，未进入 main。见 `.local/m1-26.8.3-differential/engine-loop-01/` 的 negative-01、session-audit.json、switch-01、second-audit.json、replace-switch-01、third-audit.json 和 smoke-03。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 

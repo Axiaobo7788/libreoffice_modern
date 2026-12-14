@@ -208,6 +208,56 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-3 Modern helper differential
+
+The [isolated helper](../engine/patches/26.8.3.1/README.md#isolated-modern-helper)
+uses Modern `8aea681` (including `c5baeaf`), the ABI adapter and matching
+headers from `3faa1a8`, and the M1-2 unipoll candidate. It retains the
+product session, IPC, worker queue and first-poll load. Removed JSDialog
+calls remain unavailable. Never substitute a tarball's empty BuildId for
+the pinned source, header, manifest and binary identities.
+
+**ODT control.** With the 214-file pair above the compiled manifest pin was
+`fa2e379b98e8429508bb1e9e1a2522ebfbc86c6b51fb3c7c5b59815e9f9e8516`.
+Both builds produced the same helper and session probe bytes. Build B
+(`5d6de7f`) retained a header constant needed to compile Foundation.
+Missing, substituted and incomplete manifests, altered versionrc, and
+missing or incorrect values for all four version fields were rejected.
+Keep the initial GCC diagnostics and the first run without a usable event
+trace. Only the explicitly traced run counts for session lifecycle.
+
+Physical Tab, paste and Save As were submitted without pumping events
+between them. In four fresh client/helper processes, both original ODTs
+and both reopen exports matched the 25.8 worker control in all four cells,
+including list depth. Each save had one positive reply in its original
+epoch, clean state, close and acknowledged stop. All four existing table
+insertion cases passed. The three edit-publication save cases also matched
+the exact saved paragraph. Eight document-switch cases, copy receipts,
+embedded read-only and unformatted-paste recovery passed. Keep the missing
+shutdown acknowledgement on deliberate helper termination. Local evidence
+under `engine-loop-01/helper-01/` includes `audit-b.json` SHA-256
+`86dc3109ef6875ff40d95aa9bac3d7a6cee5724aa504782a0a27123ddd919aa5`
+and `audit-life-b.json`
+`e6e4b7186c44a63c80d9a75d6ccff6f4ad1dedc6ebca4cdc4e6c544db11401ec`.
+
+**Two independent limits.** In `helper-smoke-b`, Shared Core Smoke
+passed Foundation, saved and reopened the ODT, then failed at
+`ValidationTests.cpp:1890` on DOCX save. The last UI group did not run.
+The test assembly lacked WriterFilter, DocxExport and FormatDetector.
+The ODT-only pair remains a valid direct Kit control. Helper staging now
+checks the registered implementations and their libraries before building.
+
+For initial file permissions the unchanged group 160 client was relinked
+against build B. The same synthetic bytes opened owner-read-only, writable,
+then owner-read-only in one helper. All three registry Paste calls issued
+intents, dirtied the session and returned positive receipts. After EditDoc,
+only the writable epoch had an Undo entry and one marker in its Save a Copy
+XML. Both locked copies had none. The originals were unchanged. Unipoll
+therefore does not establish write access at ready. Retain the launcher
+import failure before the client started, Qt QBitArray warning and
+`helper-access-check-b/audit.json`
+`805a00ff4c29f5701141cdf6b3d42ee9ab9594d47104de87629fee10304b039b`.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
