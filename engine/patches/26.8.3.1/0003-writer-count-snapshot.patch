@@ -1,0 +1,49 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -39,0 +40,3 @@
++#include <docstat.hxx>
++#include <view.hxx>
++#include <PostItMgr.hxx>
+@@ -1137 +1140 @@
+-            u"Bookmark",       u"Field",         u"Layout" };
++            u"Bookmark",       u"Field",         u"Layout", u"WriterWordCount" };
+@@ -1187,0 +1191,39 @@
++
++    if (rCommand == ".uno:WriterWordCount"sv)
++    {
++        // Document properties cannot describe the active selection. Only
++        // count the current view if it belongs to the requested document.
++        auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++        if (!pView || !m_pDocShell || pView->GetDocShell() != m_pDocShell)
++            return;
++        const int nView = SfxLokHelper::getView(*pView);
++        SwWrtShell& rShell = pView->GetWrtShell();
++        SwDocStat aSelection;
++        rShell.CountWords(aSelection);
++        // Imported document statistics omit Asian words. Use the same text
++        // node counter as DocumentStatisticsManager without writing properties
++        // or updating document fields on a read-only request.
++        SwDocStat aDoc;
++        auto& rNodes = m_pDocShell->GetDoc()->GetNodes();
++        for (SwNodeOffset i = rNodes.Count(); i > SwNodeOffset(0);)
++        {
++            if (const auto* pText = rNodes[--i]->GetTextNode())
++                pText->CountWords(aDoc, 0, pText->GetText().getLength());
++        }
++        if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
++            return;
++
++        rJsonWriter.put("viewId", nView);
++        auto putCounts = [&](std::string_view name, const SwDocStat& rStat) {
++            auto node = rJsonWriter.startNode(name);
++            rJsonWriter.put("words", rStat.nWord);
++            rJsonWriter.put("characters", rStat.nChar);
++            rJsonWriter.put("charactersNoSpaces", rStat.nCharExcludingSpaces);
++            rJsonWriter.put("asianWords", rStat.nAsianWord);
++        };
++        putCounts("document", aDoc);
++        putCounts("selection", aSelection);
++        if (auto* pManager = rShell.GetPostItMgr())
++            rJsonWriter.put("comments", pManager->end() - pManager->begin());
++        return;
++    }

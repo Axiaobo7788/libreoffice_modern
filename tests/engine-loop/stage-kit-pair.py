@@ -20,9 +20,12 @@ PATCHED = 'ed904b2bcd1fc7108d147dc083a6627d88cec746b9c31e0a66c927ab4c8bdaae'
 MODEL = Path('desktop/source/lib/init.cxx')
 MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
 MODEL_PATCHED = '08c4c2dde6747522bb467b91fe513ba5fb7d35428d832461aa0d432496543f6a'
+COUNTS = Path('sw/source/uibase/uno/loktxdoc.cxx')
+COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
+COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
 
 
-def verify_sources(base, source, *, model=False):
+def verify_sources(base, source, *, model=False, counts=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -44,6 +47,9 @@ def verify_sources(base, source, *, model=False):
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
         expected.insert(0, (MODEL, MODEL_BASE, MODEL_PATCHED))
+    if counts:
+        assert model
+        expected.insert(1, (COUNTS, COUNTS_BASE, COUNTS_PATCHED))
     assert changed == expected, 'Unexpected Core source delta'
 
 

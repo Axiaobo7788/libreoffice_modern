@@ -16,6 +16,7 @@ ADAPTER = '3faa1a8c4057b8809344ec7639169b7936656d57'
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
 OFFICE = 'program/libsofficeapp.so'
+WRITER = 'program/libswlo.so'
 
 
 def extract(dst, commit, *paths):
@@ -24,7 +25,7 @@ def extract(dst, commit, *paths):
         archive.extractall(dst, filter='data')
 
 
-def model_layer(args, meta):
+def model_layer(args, meta, counts):
     pristine, build, digest = args
     build = Path(build).resolve(strict=True)
     sha = PAIR['sha']
@@ -32,7 +33,7 @@ def model_layer(args, meta):
     assert sha(build / 'config_host.mk') == meta['config']
     assert library.resolve(strict=True).is_relative_to(build)
     assert sha(library) == digest != meta['candidate'][OFFICE]
-    STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True)
+    STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True, counts=counts)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -48,9 +49,13 @@ def main():
                         help='Add only the independently built model snapshot to the verified pair')
     parser.add_argument('--restart-profile', action='store_true',
                         help='Keep a session-owned installation URL across a confirmed helper crash')
+    parser.add_argument('--count-library', metavar='LIBSW_SHA256',
+                        help='Add the reviewed Writer count snapshot to the model build')
     args = parser.parse_args()
     if args.restart_profile and not args.model_build:
         parser.error('Restart differential requires the model veto')
+    if args.count_library and not args.model_build:
+        parser.error('Count differential requires the model build')
     out = args.out.resolve()
     local = ROOT / '.local'
     if (not __debug__ or local.is_symlink() or not out.is_relative_to(local)
@@ -61,7 +66,16 @@ def main():
     PAIR['require_writer'](pair / 'candidate', docx=True)
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
     if args.model_build:
-        library, layer = model_layer(args.model_build, meta)
+        library, layer = model_layer(args.model_build, meta, bool(args.count_library))
+    if args.count_library:
+        build = Path(args.model_build[1]).resolve(strict=True)
+        writer = build / 'instdir' / WRITER
+        assert writer.resolve(strict=True).is_relative_to(build)
+        assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
+        patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
+        assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
+        counts = dict(source=STAGE['COUNTS_PATCHED'], library=args.count_library,
+                      patch=PAIR['sha'](patch))
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -97,12 +111,17 @@ def main():
     if args.model_build:
         shutil.copyfile(library, runtime / OFFICE)
         files[OFFICE] = layer['library']
+        if args.count_library:
+            shutil.copyfile(writer, runtime / WRITER)
+            files[WRITER] = counts['library']
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
                     files=[dict(path=p, sha256=d) for p, d in sorted(files.items())])
     if args.model_build:
         manifest['model'] = layer
+    if args.count_library:
+        manifest['counts'] = counts
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -115,6 +134,8 @@ def main():
         identity['model'] = layer
     if args.restart_profile:
         identity['profileOverlay'] = PAIR['sha'](profile)
+    if args.count_library:
+        identity['counts'] = counts
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

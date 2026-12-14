@@ -337,3 +337,44 @@ a document lock. Writer itself decides whether a lock is stale. Verify
 denial in a separate session, EditDoc, fresh configuration, one paste,
 history, Save a Copy, clean shutdown, original hash and independent
 reopen. Discard this build to roll back the client change independently.
+
+### 0003 — Writer count snapshot
+
+After 0001 and 0002, keep the model stage as the immutable control.
+Use a fresh candidate output. No application changes or deployment.
+`.uno:WriterWordCount` is a new Kit **query**, never a dispatch.
+Only accept a matching active view and all required numeric groups.
+The operation walks Writer text nodes on demand. Do not poll it.
+
+```bash
+patch3="$PWD/engine/patches/26.8.3.1/0003-writer-count-snapshot.patch"
+patch -d "$candidate" -p1 --batch --fuzz=0 < "$patch3"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+sha256sum "$candidate/instdir/program/libswlo.so"
+```
+
+Set `sw_sha` to the reviewed digest. Use the same model library and
+restart-profile setting as the control. Set `count_pin` to the new
+printed digest after comparing manifests.
+
+```bash
+c="$h/count"
+python3 -B "$t/stage-helper.py" "$d/pair" "$pin" "$c" \
+  --model-build "$upstream" "$candidate" "$office_sha" --restart-profile \
+  --count-library "$sw_sha"
+g++ -std=c++20 -O1 -Wall -Wextra -Werror -fPIC -pthread \
+  -I"$c/src/engine/lok26" "$t/kit-count.cxx" \
+  $(pkg-config --cflags --libs Qt6Core) -ldl -o "$c/probe"
+python3 -B "$t/check-kit-count.py" "$a" "$manifest_pin" \
+  "$c" "$count_pin" "$c/probe" "$c/results"
+```
+
+This is a direct Kit SVP probe with Qt Core JSON only. Each process
+gets a separate temporary home, profile and disabled session bus.
+Compare the independent reload, the partial selection, two open
+documents, locked selection and XML before and after Undo. Keep all
+evidence if the final receipt assertion fails. The 0003-only differential
+exposes a false Undo result even when the exported text is correct.
+Never repeat a mutation on this signal. To roll back, use the old
+stage or reverse 0003 with `patch -d "$candidate" -p1 -R --batch --fuzz=0 < "$patch3"`,
+verify the original source digest and rebuild Library_sw.
