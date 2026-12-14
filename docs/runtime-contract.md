@@ -55,7 +55,9 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `bec9257cb30b96b8900cc5c8595c009d8d5885b8713589da9933a24d2300bf69`.
+`differential-index.json` has SHA-256 `a6aea9952fb3a3951bd0a2e2b0831404cb7a153aae2646fa41ac7866d727a60a`.
+The previous `differential-index.before-loop.json` has SHA-256 `50e4d4169f7454e447aaeab977914ee4e83e2c7f3cf91c5e02c5421fb9fe1df6`.
+The previous `differential-index.before-payload.json` has SHA-256 `bec9257cb30b96b8900cc5c8595c009d8d5885b8713589da9933a24d2300bf69`.
 The previous `differential-index.before-pump.json` has SHA-256 `1cad438efc86e145881a52bbe2fc7373adef41f5907523db482f653bb8098f28`.
 The previous `differential-index.before-lifetime.json` has SHA-256 `8912aa5d2a304a5c765de6e712ca96efce13a7180fa92cfdd1da7d4c6c3a0677`.
 The previous `differential-index.before-claim.json` has SHA-256 `44145dc51003f5e4b683271ba9ff4a139839755aa61fe00b48f13f671b734b86`.
@@ -384,6 +386,30 @@ Without notification the ordinary sample wrote B1. Replacing the payload
 after command return but before leaving the turn persisted `second packet`
 in B1 instead. All four cursors settled on B1. A deferred paste must retain
 its own request bytes. This still leaves physical key completion unresolved.
+
+**Request-owned bytes.** At `a2b0862`, the [two additional lifetime cases](../tests/stock-lok/spike/check-lifetime.py)
+reused the caller buffer and read back a different per-view Kit payload
+between enqueue and delivery. Cancellation kept B1 empty and the newer
+payload available. The guarded write preserved `B1 value` through reload,
+but [direct Kit paste](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6180-L6207)
+also overwrote the newer view clipboard. Do not assume subsequent operations
+can safely read shared paste data. `stockOrdering.pastePayload` links
+`payload-10/verified.json` and replay instructions. Four suites checked 14
+fresh re-exports, including seven deliberate rejections and one uncertain
+write. Preserve the earlier isolation pre-exec failure (125, no child).
+
+**Qt-free runLoop control.** See `stockOrdering.standaloneLoop` and
+`unipoll-11/{loop.cpp,results.json,reproduction.md,SHA256SUMS}`. The
+[public loop contract](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/include/LibreOfficeKit/LibreOfficeKit.hxx#L1118-L1134)
+expects polling until exit. The probe requested exit on its first poll.
+Stock 26.8.3.1 [entered the loop](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L7736-L7756)
+and returned before polling in all eight no-document cases. They covered
+process main and worker threads, compact fonts on/off and separate worker
+controls for profile creation, VCL window suppression and private bus
+availability. No host bus or Fcitx was used. The matching-header 25.8
+Dev control timed out after 20 s before first poll or return in all eight
+cases. Preserve the earlier Qt probe's single poll. These startup results
+leave that discrepancy open and provide no matched TDF 25.8 baseline.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
