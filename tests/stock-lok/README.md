@@ -64,6 +64,31 @@ in A1, with B1 unchanged. Runs 2 and 3 matched. All four second paste
 calls reported success regardless of actual destination.
 This small sample establishes neither a rate nor a completion barrier.
 
+### Shift+Tab back to A1 without a frontend
+
+Use the same non-SDK binary. Choose a new directory per invocation.
+
+```sh
+python3 reproduce.py "$program" "$work/probe" "$work/back-1" return-direct
+python3 reproduce.py "$program" "$work/probe" "$work/back-2" return-observed
+```
+
+Both arms establish B1 from the native cell callback, paragraph and
+collapsed caret. Paste `B1 value` before `Keep B1 原文` and confirm
+the resulting text and offset 8. Post Shift+Tab down/up and immediately
+paste `R:`. Only the observation control waits for the return cell event
+and reads A1 before pasting. Require `returnSetup`, `observationComplete`
+and matching cells on disk and after independent reload.
+
+The first direct trial left A1 at `A1 中文` and B1 at
+`B1 valueR:Keep B1 原文`. Paste returned true before the callback
+showing the edited B1 and the subsequent A1 focus notification. In the
+second direct trial the A1 notification arrived before both key calls
+had returned. This trial and both observation controls produced
+`R:A1 中文` and `B1 valueKeep B1 原文`. Callback timestamps describe
+observation order. They cannot establish the instant of Core mutation
+or identify which physical key caused a transition.
+
 ## Question for upstream
 
 [Writer](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/uibase/uno/unotxdoc.cxx#L4009-L4013)

@@ -218,7 +218,8 @@ int main(int argc, char **argv) {
 #else
     const bool tail = mode == "tail-key" || mode == "tail-text";
     const bool history = mode == "history-repeat" || mode == "history-control";
-    if (mode != "immediate" && mode != "double-immediate" && mode != "reload"
+    const bool returning = mode == "return-direct" || mode == "return-observed";
+    if (!returning && mode != "immediate" && mode != "double-immediate" && mode != "reload"
         && !keyControl && !saveInput && !tail && !history) return 2;
 #endif
     events.reserve(256);
@@ -559,6 +560,12 @@ int main(int argc, char **argv) {
         else if (uncertain) record("paste.B.uncertain");
         else record("paste.B.return", "true");
 #else
+        if (returning) {
+            // Establish the same occupied B1 in both arms. The driver checks
+            // the cell coordinates, paragraph, caret and selection from JSON.
+            if (!observed(beforeTab, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, "Keep B1 原文")
+                || paragraph(d).find("Keep B1 原文") == std::string::npos) finish(46);
+        }
         record("paste.B.issue");
         accepted = api->paste(d, mime, second, strlen(second));
         record("paste.B.return", accepted ? "true" : "false");
@@ -579,6 +586,27 @@ int main(int argc, char **argv) {
                 record("observation.deadline");
         }
         paragraph(d);
+#ifndef M1_SDK_GUARD
+        if (returning && accepted) {
+            const auto start = mark();
+            record("back.issue");
+            constexpr int shiftTab = 1282 | 0x1000;
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, shiftTab);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, shiftTab);
+            record("back.posted");
+            if (mode == "return-observed") {
+                if (!observed(start, LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED, first))
+                    record("observation.deadline");
+                paragraph(d);
+            }
+            record("paste.return.issue");
+            accepted = api->paste(d, mime, "R:", 2);
+            record("paste.return.result", accepted ? "true" : "false");
+            if (accepted && !observed(start, LOK_CALLBACK_A11Y_FOCUS_CHANGED, "R:"))
+                record("observation.deadline");
+            paragraph(d);
+        }
+#endif
 #ifdef M1_SDK_GUARD
         if (cells && accepted) {
             moveCell(false, "A1");

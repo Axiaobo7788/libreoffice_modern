@@ -20,6 +20,7 @@ PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "p
 NESTED_CASES = ("nested-ordered", "nested-omit", "nested-extra", "nested-move", "nested-early",
                 "nested-cancel", "nested-late")
 PREFILLED_CASES = ("prefilled", "shift", "select", "changed")
+RETURN_CASES = ("return-direct", "return-observed")
 SDK_CASES = (*PREFILLED_CASES, *NESTED_CASES, "guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
@@ -115,6 +116,39 @@ def check_trace(path):
             or paragraph["content"] != EXPECTED[0] or int(paragraph["position"]) != len(EXPECTED[0])):
         raise ValueError("unconfirmed starting position")
     return not any(row[3] == "observation.deadline" for row in events)
+
+
+def check_return_setup(path, mode):
+    """Validate the starting position independently of the return paste outcome."""
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    order = ["tab.issue", "tab.posted", "paste.B.issue", "paste.B.return",
+             "back.issue", "back.posted", "paste.return.issue", "paste.return.result",
+             "save.issue", "save.return"]
+    steps = [row for row in rows if row[3] in order]
+    if ([row[3] for row in steps] != order or len({row[2] for row in steps}) != 1
+            or any(steps[i][4] != "true" for i in (3, 7, 9))):
+        return False
+    at = {row[3]: i for i, row in enumerate(rows) if row[3] in order}
+
+    def position(start, end, col, text, offset):
+        window = rows[at[start]+1:at[end]]
+        cells = [json.loads(row[4]) for row in window if row[3] == "callback.67"]
+        reads = [json.loads(row[4]) for row in window if row[3] == "paragraph"]
+        return (len(cells) == 1 and (int(cells[0]["row"]), int(cells[0]["col"])) == (0, col)
+                and len(reads) == 1 and reads[0]["content"] == text
+                and (int(reads[0]["position"]), int(reads[0]["start"]), int(reads[0]["end"])) == (offset, -1, -1))
+
+    if not position("tab.issue", "paste.B.issue", 1, ORIGINAL_B1, 0):
+        return False
+    inserted = rows[at["paste.B.issue"]+1:at["back.issue"]]
+    reads = [json.loads(row[4]) for row in inserted if row[3] == "paragraph"]
+    if (any(row[3] == "callback.67" for row in inserted) or len(reads) != 1
+            or reads[0]["content"] != EXPECTED[1] + ORIGINAL_B1
+            or (int(reads[0]["position"]), int(reads[0]["start"]), int(reads[0]["end"])) != (8, -1, -1)):
+        return False
+    if mode == "return-observed":
+        return position("back.issue", "paste.return.issue", 0, EXPECTED[0], 0)
+    return not any(row[3] == "paragraph" for row in rows[at["back.issue"]+1:at["paste.return.issue"]])
 
 
 def queue_observations(path, mode):
@@ -272,7 +306,7 @@ def key_observations(path, mode):
 
 
 def run(program, binary, output, mode="immediate", *, prefilled=False):
-    if mode in PREFILLED_CASES:
+    if mode in PREFILLED_CASES or mode in RETURN_CASES:
         prefilled = True
     elif prefilled and mode != "immediate":
         raise ValueError("prefilled B1 is only defined for the immediate sequence")
@@ -368,6 +402,11 @@ def run(program, binary, output, mode="immediate", *, prefilled=False):
         # The unmodified 25.8.3.2 helper reached B1 at offset 0, with no selection.
         wanted = [EXPECTED[0], EXPECTED[1] + ORIGINAL_B1, "", ""]
         report["expectedCells"] = wanted
+    if mode in RETURN_CASES:
+        report["returnSetup"] = check_return_setup(trace, mode)
+        report["observationComplete"] &= report["returnSetup"]
+        wanted = ["R:" + EXPECTED[0], EXPECTED[1] + ORIGINAL_B1, "", ""]
+        report["expectedCells"] = wanted
     if mode in TAIL_CASES:
         wanted = [EXPECTED[0], "b-paste" if mode == "tail-key" else "B1 value-paste", "", ""]
         report.update(tail_observations(trace, wanted[1]))
@@ -399,7 +438,7 @@ def run(program, binary, output, mode="immediate", *, prefilled=False):
 
 
 if __name__ == "__main__":
-    modes = PLAIN_SAVE_CASES + TAIL_CASES + HISTORY_CASES + ("--prefilled-b1",)
+    modes = PLAIN_SAVE_CASES + TAIL_CASES + HISTORY_CASES + RETURN_CASES + ("--prefilled-b1",)
     if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in modes):
         sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [" + "|".join(modes) + "]")
     mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
