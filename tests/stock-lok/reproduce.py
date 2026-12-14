@@ -17,7 +17,8 @@ REPLACE_CASES = ("cancel-replace", "written-replace")
 PAYLOAD_CASES = ("cancel-payload", "written-payload")
 PAIR_CASES = ("pair-owner", "pair-turn", "pair-paragraphs", "pair-duplicate", "pair-replay", "pair-cancel-first",
               "pair-cancel-next", "pair-expired", "pair-stale", "pair-move")
-NESTED_CASES = ("nested-ordered", "nested-omit", "nested-extra", "nested-move", "nested-early")
+NESTED_CASES = ("nested-ordered", "nested-omit", "nested-extra", "nested-move", "nested-early",
+                "nested-cancel", "nested-late")
 SDK_CASES = (*NESTED_CASES, "guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")

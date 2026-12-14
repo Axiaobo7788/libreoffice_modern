@@ -195,7 +195,8 @@ int main(int argc, char **argv) {
                         mode == "queue-replace" || mode == "queue-omit" || mode == "queue-observe";
 #else
     const bool inPlace = mode == "nested-early" || mode == "nested-ordered" || mode == "nested-omit" ||
-                        mode == "nested-extra" || mode == "nested-move";
+                        mode == "nested-extra" || mode == "nested-move" ||
+                        mode == "nested-cancel" || mode == "nested-late";
 #endif
     const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint || inPlace;
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
@@ -298,7 +299,7 @@ int main(int argc, char **argv) {
             second, record, [](const char *event) { record(event); });
         accepted = result == stock_probe::GuardedPaste::Result::Confirmed;
         uncertain = result == stock_probe::GuardedPaste::Result::Uncertain;
-        if (mode == "nested-early" || accepted) {
+        if (mode == "nested-early" || mode == "nested-cancel" || accepted) {
             if (!observed(before, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:Save") ||
                 !observed(before, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=false"))
                 record("observation.deadline");

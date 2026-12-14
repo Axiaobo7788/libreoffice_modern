@@ -14,11 +14,20 @@ class NestedSave final : public cppu::WeakImplHelper1<css::awt::XCallback> {
     using Result = Job::Result;
     class Events final : public cppu::WeakImplHelper1<css::document::XDocumentEventListener> {
         const Log log;
+        const sal_Int64 ticket;
+        // Own only this claim, never the callback or its document references.
+        const std::shared_ptr<QueuedPaste> cancelOnSave;
     public:
-        explicit Events(Log sink) : log(sink) {}
+        Events(Log sink, sal_Int64 id, std::shared_ptr<QueuedPaste> claim)
+            : log(sink), ticket(id), cancelOnSave(std::move(claim)) {}
         void SAL_CALL documentEventOccured(const css::document::DocumentEvent &event) override {
             auto s = rtl::OUStringToOString(event.EventName, RTL_TEXTENCODING_UTF8);
             log("file.event", std::string(s.getStr(), s.getLength()));
+            if (cancelOnSave && event.EventName == rtl::OUString::createFromAscii("OnSave")) {
+                // A notification can invalidate a pending edit. It cannot veto
+                // the save, and losing this race says nothing about the write.
+                log(cancelOnSave->cancel() ? "cancel.won" : "cancel.lost", std::to_string(ticket));
+            }
         }
         void SAL_CALL disposing(const css::lang::EventObject &) override { log("file.disposed", {}); }
     };
@@ -64,7 +73,7 @@ public:
         if (!target.cell.is() || target.cell != start.table->getCellByName(
                 rtl::OUString::createFromAscii("B1"))) std::_Exit(84);
         css::uno::Reference<css::document::XDocumentEventBroadcaster> files(start.model, css::uno::UNO_QUERY_THROW);
-        css::uno::Reference<css::document::XDocumentEventListener> events(new Events(log));
+        css::uno::Reference<css::document::XDocumentEventListener> events;
         css::uno::Reference<css::util::XModifiable> model(start.model, css::uno::UNO_QUERY_THROW);
         auto valid = [=](const Position &where, const std::string &expected) {
             const auto here = Position::read(ctx, source.c_str());
@@ -86,18 +95,20 @@ public:
             api->postKeyEvent(doc, LOK_KEYEVENT_KEYINPUT, 0, 1282);
             api->postKeyEvent(doc, LOK_KEYEVENT_KEYUP, 0, 1282);
         };
-        const bool overlap = mode == "nested-early";
+        const bool overlap = mode == "nested-early" || mode == "nested-cancel";
+        const bool watch = mode == "nested-cancel" || mode == "nested-late";
         const auto queue = q.requestQueue();
         auto pending = Job::enqueue(q, doc, view, target, source.c_str(), mime, b, trace,
-            [&](const auto &job, const auto &id, const auto &) {
+            [&](const auto &job, const auto &id, const auto &claim) {
+                sal_Int64 n = 0;
+                if (!(id >>= n) || n <= 0) std::_Exit(86);
+                events.set(new Events(log, n, watch ? claim : nullptr));
                 turn(q, [=] {
                     files->addDocumentEventListener(events);
                     if (!valid(start, "")) std::_Exit(85);
                     if (mode == "nested-omit") log("tab.deliberately.omitted", {});
                     else { log("tab.issue", {}); tab(); }
                     if (mode == "nested-extra") { log("tab.extra", {}); tab(); }
-                    sal_Int64 n = 0;
-                    if (!(id >>= n) || n <= 0) std::_Exit(86);
                     log("edit.queue", std::to_string(n));
                     queue->addCallback(job, id);
                     if (overlap) save();
@@ -120,6 +131,7 @@ public:
         if (!saved) log("save.withheld", {});
         turn(q, [=] { files->removeDocumentEventListener(events); return true; });
         if (!q.synchronize()) std::_Exit(87);
+        if (mode == "nested-cancel" && effect == Result::Rejected) return effect;
         if (saved) return effect == Result::Confirmed ? effect : Result::Uncertain;
         return effect == Result::Rejected ? effect : Result::Uncertain;
     }

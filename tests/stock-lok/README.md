@@ -578,10 +578,20 @@ empty seed. The later copy intentionally preserves any in-memory edit.
 | nested-omit / nested-extra | Omit or double Tab. Require no B1 paste and no Save. Only the forensic copy contains A1 text. |
 | nested-move | Move again after confirmed paste. Withhold Save and preserve uncertainty. The copy must still contain both values. |
 | nested-early | Start Save in the submission turn before draining the edit. Keep the same requirement for both saved texts. |
+| nested-cancel | Same early Save, but let OnSave cancel the pending edit by its one-shot claim. Require a rejection before target access, no paste call and only A1 in all four files. |
+| nested-late | Let OnSave attempt cancellation after verified write and drain. Require a lost cancellation, the original readback and both texts in all four files. |
 
-The last case returned true from Kit paste **inside** OnSave to OnSaveDone.
+The nested-early case returned true from Kit paste **inside** OnSave to OnSaveDone.
 The notifying Save reported success and the document reported clean, but B1
 was empty in all four files. This remains a failing case (probe exit 11,
 driver exit 1). Inspect the original artifacts even when the driver fails.
 The ordered control shows a bounded dependency on this edit. It cannot
 attribute a physical Tab, authorize replay or justify a runtime switch.
+
+The two cancellation controls use the same document broadcaster and check
+the edit ticket. A won cancellation means no dispatch for that job. The
+native Save can still succeed with A1 alone, so the probe must report the
+edit rejected (exit 10, no content match). A lost cancellation alone
+cannot establish a write. The late case requires independent readback and
+both reopens. This experiment covers same-URL Save only. It does not veto
+storage, identify who requested Save or make delivery reliable.
