@@ -279,9 +279,11 @@ general editor policy for concurrent operations.
 ## Save immediately after the pair
 
 The disposable [PairSave](spike/PairSave.hxx) control only decides whether
-one Save may be sent. Its owner registers the two actual paste intents in
+one Save or Save a Copy may be sent. Its owner registers the two actual paste intents in
 one epoch, consumes final receipts from the ordered helper channel and calls
-`take` on reservation, receipt or deadline. An expired, missing or replayed
+`take` on reservation, receipt or deadline. Pass the same storage kind and
+request ID to `reserve` and `take`. The two operations have separate counters.
+A lookup for the other operation cannot consume even a refusal. An expired, missing or replayed
 receipt never grants permission. The deadline can only refuse a write.
 The helper must have checked the actual change in each expected cell.
 A positive Kit return alone cannot supply this evidence.

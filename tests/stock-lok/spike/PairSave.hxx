@@ -5,13 +5,15 @@
 #include <cstdint>
 
 namespace stock_probe {
-// One disposable epoch, two serial helper writes, one dependent Save.
+// One disposable epoch, two serial helper writes, one dependent storage request.
 // Only the IPC owner calls these methods. No callback, disk or Qt state here.
 class PairSave {
 public:
     using Id = std::uint64_t;
     using Clock = std::chrono::steady_clock;
     enum class Action { None, Send, Refuse };
+    // Save and Save a Copy allocate request numbers independently.
+    enum class Storage { Unknown, Current, Copy };
 
     explicit PairSave(Id epoch) : document(epoch) {}
 
@@ -36,16 +38,18 @@ public:
         ++received;
     }
 
-    bool reserve(Id epoch, Id save, Clock::time_point until) {
-        if (!save || request || epoch != document || !document || issued != ids.size())
+    bool reserve(Id epoch, Storage kind, Id save, Clock::time_point until) {
+        if ((kind != Storage::Current && kind != Storage::Copy) || !save || request
+            || epoch != document || !document || issued != ids.size())
             return false;
+        operation = kind;
         request = save;
         deadline = until;
         return true;
     }
 
-    Action take(Id epoch, Id save, Clock::time_point now) {
-        if (!request || finished || epoch != document || save != request)
+    Action take(Id epoch, Storage kind, Id save, Clock::time_point now) {
+        if (!request || finished || epoch != document || kind != operation || save != request)
             return Action::None;
         if (!failed && now < deadline && received < issued) return Action::None;
         finished = true;
@@ -54,6 +58,7 @@ public:
 
 private:
     Id document, request = 0;
+    Storage operation = Storage::Unknown;
     std::array<Id, 2> ids{};
     std::size_t issued = 0, received = 0;
     bool failed = false, finished = false;
