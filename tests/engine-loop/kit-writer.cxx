@@ -9,6 +9,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unistd.h>
 
 namespace {
@@ -21,7 +22,7 @@ struct Loop {
     LibreOfficeKit *kit = nullptr;
     LibreOfficeKitDocument *doc = nullptr;
     enum { Load, Jump, Text, Close, Done } phase = Load;
-    bool listed = false, reopen = false, active = false;
+    bool listed = false, reopen = false, active = false, worker = false;
     int owner = 0;
     std::mutex mutex;
     std::condition_variable changed;
@@ -81,6 +82,10 @@ int advance() {
         doc = loop.doc;
     }
     if (loop.phase == Loop::Close) {
+        if (loop.worker) {
+            doc->pClass->registerCallback(doc, nullptr, nullptr);
+            log("detached");
+        }
         doc->pClass->destroy(doc);
         loop.doc = nullptr;
         loop.phase = Loop::Done;
@@ -132,20 +137,10 @@ void wake(void *ctx) {
     if (ctx != &loop) std::_Exit(16);
     loop.changed.notify_all();
 }
-}
 
-int main(int argc, char **) {
-    for (const char *name : {"PROGRAM", "PROFILE", "INPUT", "OUTPUT", "MODE", "TMPDIR",
-                             "SAL_USE_VCLPLUGIN", "SAL_LOK_OPTIONS"})
-        if (!std::getenv(name)) return 2;
-    if (argc != 1 || std::strcmp(std::getenv("SAL_USE_VCLPLUGIN"), "svp")
-        || std::strcmp(std::getenv("SAL_LOK_OPTIONS"), "unipoll")) return 2;
-    const std::string mode = std::getenv("MODE");
-    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
-    loop.listed = mode == "list";
-    loop.reopen = mode == "reopen";
+void run(const std::string &mode) {
     loop.owner = gettid();
-    std::setbuf(stdout, nullptr);
+    if (loop.worker == (getpid() == loop.owner)) std::_Exit(17);
     log("start", mode);
     auto *kit = loop.kit = lok_init_2(std::getenv("PROGRAM"), std::getenv("PROFILE"));
     if (!kit || kit->pClass->nSize != sizeof(LibreOfficeKitClass) || !kit->pClass->runLoop)
@@ -156,5 +151,34 @@ int main(int argc, char **) {
     kit->pClass->freeError(info);
     kit->pClass->runLoop(kit, pollOnce, wake, &loop);
     log("returned");
-    std::_Exit(loop.phase == Loop::Done ? 0 : 5);
+    if (loop.phase != Loop::Done || loop.doc) std::_Exit(5);
+    if (loop.worker) {
+        // Mirror LibreOfficeWorker::shutdown after its final poll, on the
+        // initializing thread. The callback context lives through join.
+        kit->pClass->destroy(kit);
+        loop.kit = nullptr;
+        log("destroyed");
+    }
+}
+}
+
+int main(int argc, char **argv) {
+    for (const char *name : {"PROGRAM", "PROFILE", "INPUT", "OUTPUT", "MODE", "TMPDIR",
+                             "SAL_USE_VCLPLUGIN", "SAL_LOK_OPTIONS"})
+        if (!std::getenv(name)) return 2;
+    loop.worker = argc == 2 && !std::strcmp(argv[1], "--worker");
+    if ((argc != 1 && !loop.worker) || std::strcmp(std::getenv("SAL_USE_VCLPLUGIN"), "svp")
+        || std::strcmp(std::getenv("SAL_LOK_OPTIONS"), "unipoll")) return 2;
+    const std::string mode = std::getenv("MODE");
+    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
+    loop.listed = mode == "list";
+    loop.reopen = mode == "reopen";
+    std::setbuf(stdout, nullptr);
+    if (!loop.worker) {
+        run(mode);
+        std::_Exit(0);
+    }
+    std::thread(run, mode).join();
+    log("joined");
+    return 0;
 }

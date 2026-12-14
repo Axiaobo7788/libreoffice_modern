@@ -109,7 +109,10 @@ def main():
     parser.add_argument('sha256')
     parser.add_argument('probes', type=Path, help='Matching poll, threaded and writer executables')
     parser.add_argument('--entry-only', action='store_true', help='No Writer correctness claim')
+    parser.add_argument('--worker', action='store_true', help='Run Writer with dedicated caller teardown')
     args = parser.parse_args()
+    if args.worker and args.entry_only:
+        parser.error('--worker requires the Writer gate')
     if not __debug__:
         parser.error('Verification needs active assertions')
     smoke = runpy.run_path(str(ROOT / 'scripts/agent/run-core-smoke.py'))
@@ -141,7 +144,7 @@ def main():
         assert 'program/libswlo.so' in pair['candidate']
         fixtures = runpy.run_path(str(HERE.parent / 'stock-lok/reproduce.py'))
         WRITER['run'](path / 'candidate/program', probes / 'writer', versions[0]['BuildId'],
-                      out, None, sha, fixtures['generate'])
+                      out, None, sha, fixtures['generate'], args.worker)
         for trace in out.glob('*/trace.tsv'):
             version, = [json.loads(line.split('\t', 4)[4]) for line in trace.read_text().splitlines()
                         if '\tversion\t' in line]

@@ -192,3 +192,11 @@ does not exercise both paths. The document gate checks those resources
 and the Writer, storage, RDF and signature service registrations before
 starting a child. This is a minimum for these two fixtures only.
 Keep these directories private and out of packages and published evidence.
+
+Run both document commands again with fresh output roots and `--worker`
+on the respective Python checker. Use a new launcher output directory
+without replacing the original logs. This adds a dedicated Kit thread,
+callback detachment before document close, Office destruction after
+runLoop returns, and an observed join on the process main thread. The
+default control deliberately exits after runLoop without touching Kit
+again. Neither path exercises Qt event dispatch or the helper protocol.

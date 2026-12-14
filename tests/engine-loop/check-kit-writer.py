@@ -63,7 +63,7 @@ def cells(path):
     return values
 
 
-def trace(path, mode, version):
+def trace(path, mode, version, worker=False):
     rows = [s.split('\t', 4) for s in path.read_text().splitlines()]
     assert all(int(e[0]) == i for i, e in enumerate(rows, 1))
     assert all(int(a[1]) <= int(b[1]) for a, b in zip(rows, rows[1:]))
@@ -71,6 +71,11 @@ def trace(path, mode, version):
         value, = [e[-1] for e in rows if e[3] == name]
         return value
     assert event("start") == mode and json.loads(event("version"))['BuildId'] == version
+    if worker:
+        assert rows[-1][3] == 'joined' and rows[-1][2] != rows[0][2]
+        rows = rows[:-1]
+        # No new document callback after detachment.
+        assert [e[3] for e in rows[-4:]] == ['detached', 'closed', 'returned', 'destroyed']
     steps = [e[3] for e in rows if e[3] not in ('focus', 'cell', 'jumpResult')]
     assert all(e[2] == rows[0][2] for e in rows if e[3] in steps)
     edit = []
@@ -90,10 +95,11 @@ def trace(path, mode, version):
             assert context['paragraph']['content'] == '' and int(context['paragraph']['position']) == 0
             assert before['content'] == 'A1 中文' and int(before['position']) == 5
         edit = ['jump', 'poll'] + (['poll'] if mode == 'plain' else []) + ['before', 'tab', 'paste']
-    assert steps == ['start', 'version', 'poll'] + edit + ['save', 'saved', 'poll', 'closed', 'returned']
+    ending = ['detached', 'closed', 'returned', 'destroyed'] if worker else ['closed', 'returned']
+    assert steps == ['start', 'version', 'poll'] + edit + ['save', 'saved', 'poll'] + ending
 
 
-def run(program, binary, version, out, shim, sha, generate):
+def run(program, binary, version, out, shim, sha, generate, worker=False):
     seed = out / 'plain.odt'
     generate(seed)
     fixture(seed, out / 'list.odt')
@@ -129,7 +135,8 @@ def run(program, binary, version, out, shim, sha, generate):
                     (root / key).mkdir(mode=0o700)
                     env[key] = str(root / key)
                 with (d / 'trace.tsv').open('xb') as log, (d / 'run.err').open('xb') as err:
-                    rc = subprocess.run([exe], cwd=root, env=env, timeout=35,
+                    command = [exe, '--worker'] if worker else [exe]
+                    rc = subprocess.run(command, cwd=root, env=env, timeout=35,
                                         stdout=log, stderr=err).returncode
                 assert sha(doc) == sha(sample) == original
             info = dict(exit=rc, trace=sha(d / 'trace.tsv'), input=original, binary=sha(binary))
@@ -148,7 +155,7 @@ def run(program, binary, version, out, shim, sha, generate):
         for mode in (kind, 'reopen'):
             key = kind + '-' + mode
             assert report[key]['exit'] == 0 and report[key]['cells'] == expected, key
-            trace(out / key / 'trace.tsv', mode, version)
+            trace(out / key / 'trace.tsv', mode, version, worker)
 
 
 def main():
@@ -156,6 +163,7 @@ def main():
     parser.add_argument('program', type=Path, help='Pinned TDF 25.8.3.2 control program directory')
     parser.add_argument('binary', type=Path, help='Probe built with matching headers')
     parser.add_argument('--libxml2', type=Path, help='Optional private control loader dependency')
+    parser.add_argument('--worker', action='store_true', help='Dedicated caller with Office teardown and join')
     args = parser.parse_args()
     if not __debug__:
         parser.error('Verification needs active assertions')
@@ -181,7 +189,7 @@ def main():
         parser.error('Unexpected control loader dependency')
     out.mkdir(mode=0o700)
     run(program, args.binary.resolve(strict=True), version, out, args.libxml2, sha,
-        fixture_source['generate'])
+        fixture_source['generate'], args.worker)
 
 
 if __name__ == '__main__':
