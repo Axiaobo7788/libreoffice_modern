@@ -36,7 +36,7 @@ def main():
         parser.error('Use active assertions and a fresh private directory below .local')
     pair = args.pair.resolve(strict=True)
     meta = PAIR['check_pair'](pair, args.sha256)
-    PAIR['require_writer'](pair / 'candidate')
+    PAIR['require_writer'](pair / 'candidate', docx=True)
     assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'

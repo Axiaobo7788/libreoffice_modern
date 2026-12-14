@@ -158,6 +158,9 @@ g=(make -C "$s" -f Makefile.gbuild -j3)
 # Omit only for the separate --entry-only control.
 "${g[@]}" Library_sw Library_swd Library_swui Library_i18nsearch \
   UIConfig_svt UIConfig_sfx Library_fsstorage Library_unordf Library_xmlsecurity
+# Include before staging for the Modern helper (Shared Core Smoke saves
+# and reopens DOCX). The direct Kit ODT-only control does not require it.
+"${g[@]}" Library_msword Library_sw_writerfilter
 d=$(mktemp -d "$PWD/.local/kit-pair.XXXXXXXX")
 python3 -B tests/engine-loop/stage-kit-pair.py "$upstream" "$s" "$original_vcl" "$d/pair"
 cc=(g++ -std=c++17 -pthread -O1 -Wall -Wextra -Werror -I"$s/include")
@@ -222,7 +225,8 @@ src="$a/src"
 b="$a/build"
 cmake -S "$src" -B "$b" -G Ninja -DLM_STOCK_LOK26=ON \
   -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG'
-cmake --build "$b" -j2 --target writer-table-structure-tests
+cmake --build "$b" -j2 --target writer-table-structure-tests \
+  foundation-tests validation-tests classic-character-styles-ui-tests
 cc=(g++ -std=c++20 -Wall -Wextra -Werror -O1 -DNDEBUG -fPIC \
     -DLM_STOCK_LOK26=1 -I"$src" -I"$src/engine/lok26")
 "${cc[@]}" "$t/check-helper-pin.cxx" "$b/liblm_backend.a" \

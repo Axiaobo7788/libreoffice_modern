@@ -44,20 +44,30 @@ def check_pair(path, pin):
     return pair
 
 
-def require_writer(root):
+def require_writer(root, *, docx=False):
     # SVP still constructs the scrollbar on load and an info bar on idle.
     # A bootstrap-only pair can enter runLoop and then abort in either builder.
     for ui in ('svt/ui/scrollbars.ui', 'sfx/ui/infobar.ui'):
         ET.parse(root / 'share/config/soffice.cfg' / ui)
     registry = ET.parse(root / 'program/services/services.rdb')
-    services = {s.attrib['name'] for component in registry.getroot()
-                if (root / 'program' / component.attrib['uri'].split('/')[-1]).is_file()
-                for s in component.findall('.//{*}service')}
+    components = [c for c in registry.getroot()
+                  if (root / 'program' / c.attrib['uri'].split('/')[-1]).is_file()]
+    services = {s.attrib['name'] for c in components for s in c.findall('.//{*}service')}
     required = {'com.sun.star.' + service for service in (
         'text.TextDocument', 'comp.Writer.XMLOasisImporter', 'comp.Writer.XMLOasisExporter',
         'embed.FileSystemStorageFactory', 'rdf.URI', 'security.DocumentDigitalSignatures')}
     if required - services:
         raise ValueError(f'Missing Writer services: {sorted(required - services)}')
+    if docx:
+        # The 26.8 Word filter and detector advertise generic services.
+        # Check the implementation names used by the filter registration
+        # and WriterFilter::filter, not any document.ImportFilter.
+        implementations = {i.attrib['name'] for c in components
+                           for i in c.findall('./{*}implementation')}
+        missing = {'com.sun.star.comp.' + name for name in
+                   ('oox.FormatDetector', 'Writer.WriterFilter', 'Writer.DocxExport')} - implementations
+        if missing:
+            raise ValueError(f'Missing DOCX implementations: {sorted(missing)}')
 
 
 def lifecycle(program, probe, output, role, candidate):
