@@ -35,7 +35,8 @@ def run(runtime, probe, worker, plain, case):
     operation, action, order = case.split("-")
     value = {"key": "z", "text": "Z", "paste": "paste"}[action]
     history = (operation, order) == ("history", "menu")
-    if not history and (operation not in ("copy", "save") or order not in ("normal", "nested")):
+    rapid = operation == "rapid" and action == "paste" and order in ("accept", "reject")
+    if not history and not rapid and (operation not in ("copy", "save") or order not in ("normal", "nested")):
         raise ValueError("unknown scenario")
     manifest = Path(os.environ["LM_GUI_TEST_ISOLATION_MANIFEST"]).resolve(strict=True)
     proof = json.loads(manifest.read_bytes())
@@ -76,6 +77,8 @@ def run(runtime, probe, worker, plain, case):
             expected = [value, "", "", ""]
             if history:
                 expected = ["A1 中文", value if name in ("later", "redo") else "", "", ""]
+            if rapid:
+                expected = ["A1 中文", "B1 value" if order == "accept" else "", "", ""]
             valid &= saved["cells"] == fresh["cells"] == expected
     report["valid"] = bool(valid)
     with (out / "result.json").open("x") as stream:

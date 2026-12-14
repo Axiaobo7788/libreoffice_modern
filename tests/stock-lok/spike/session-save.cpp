@@ -1,5 +1,7 @@
 // Disposable 3faa1a8 session probe. No application build target, real clipboard or user file.
+#include <QBitArray>
 #include "document/DocumentSession.h"
+#include "engine/LibreOfficeEngine.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QCryptographicHash>
 #include <QDir>
@@ -14,6 +16,15 @@
 #include <stdexcept>
 
 using Session = lm::DocumentSession;
+
+namespace lm::test {
+struct SessionTestAccess {
+    static LibreOfficeEngine *engine(const Session &s) { return s.m_engine; }
+    static bool cell(const Session &s, int column) {
+        return s.m_tableContextValid && s.m_tableRow == 0 && s.m_tableColumn == column;
+    }
+};
+}
 
 static void require(bool ok, const char *step) {
     if (!ok) throw std::runtime_error(step);
@@ -56,7 +67,9 @@ int main(int argc, char **argv) try {
     const auto mode = qgetenv("LM_SAVE_PROBE").split('-');
     if (mode.size() != 3 || !QList<QByteArray>{"paste", "key", "text"}.contains(mode[1])) return 81;
     const bool history = mode[0] == "history" && mode[2] == "menu";
-    if (!history && (!QList<QByteArray>{"save", "copy"}.contains(mode[0]) ||
+    const bool rapid = mode[0] == "rapid" && mode[1] == "paste" &&
+                       (mode[2] == "accept" || mode[2] == "reject");
+    if (!history && !rapid && (!QList<QByteArray>{"save", "copy"}.contains(mode[0]) ||
                      !QList<QByteArray>{"normal", "nested"}.contains(mode[2]))) return 81;
     const bool copy = mode[0] == "copy", nested = mode[2] == "nested";
     const QString value = mode[1] == "key" ? "z" : mode[1] == "text" ? "Z" : "paste";
@@ -107,6 +120,63 @@ int main(int argc, char **argv) try {
 
     const auto first = QUrl::fromLocalFile(tmp.filePath("first.odt"));
     const auto later = QUrl::fromLocalFile(tmp.filePath("later.odt"));
+    if (rapid) {
+        // No Save in flight, no storage interception. Try ordinary close at
+        // the first point where the session has processed the second reply.
+        using View = lm::test::SessionTestAccess;
+        const bool accept = mode[2] == "accept";
+        require(View::cell(s, 0), "initial A1");
+        int replies = 0;
+        bool ordered = true;
+        QObject observer;
+        QObject::connect(View::engine(s), &lm::LibreOfficeEngine::pasteResult, &observer,
+            [&](quint64 e, quint64 id, bool ok, const QString &error, bool unknown) {
+                ++replies;
+                ordered &= e == epoch && id == quint64(replies) && !unknown &&
+                           ok == (id == 1 || accept) &&
+                           (ok ? error.isEmpty() : error == "Experimental target unconfirmed");
+                trace(ok ? "paste-accepted" : "paste-rejected");
+                if (replies == 2 && ordered) {
+                    s.stop();
+                    trace("inline-close");
+                }
+            });
+        trace("initial");
+        s.paste(QStringLiteral("A1 中文"));
+        s.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        s.key(LOK_KEYEVENT_KEYUP, 0, 1282);
+        s.paste(accept ? QStringLiteral("B1 value") : QStringLiteral("one\ntwo\nthree"));
+        trace("issued");
+        require(!replies && s.dirty(), "both requests submitted before delivery");
+        require(QTest::qWaitFor([&]{ return replies >= 2; }, 15000) && replies == 2 && ordered,
+                "two ordered results");
+        require(closeGuard.size() == 1 && s.ready() && s.dirty() && s.documentEpoch() == epoch &&
+                s.engineProcessId() == pid && s.documentUrl() == original && !s.recoveryRequired(),
+                "first edit protected on second reply");
+        require(QTest::qWaitFor([&]{
+            return View::cell(s, 1) && s.surroundingText() == (accept ? "B1 value" : "") &&
+                   s.undoRedoHistoryKnown() && s.undoHistory().size() == (accept ? 2 : 1);
+        }, 10000), "B1 and edit count");
+        s.saveCopy(first, epoch);
+        require(QTest::qWaitFor([&]{ return !copies.isEmpty(); }, 32000) &&
+                copies.size() == 1 && copies.first()[0].toBool() && copies.first()[1].toUrl() == first &&
+                saved.isEmpty() && s.dirty() && s.documentUrl() == original, "copy retains dirty");
+        trace("copy");
+        s.save(later);
+        require(QTest::qWaitFor([&]{ return !saved.isEmpty(); }, 32000) &&
+                saved.size() == 1 && saved.first()[0].toBool() && s.documentUrl() == later &&
+                s.documentEpoch() == epoch && s.engineProcessId() == pid && !s.dirty() &&
+                replies == 2 && !s.recoveryRequired(), "explicit save establishes baseline");
+        trace("saved");
+        require(QFile::copy(original.toLocalFile(), out.filePath("original.odt")) &&
+                QFile::copy(first.toLocalFile(), out.filePath("first.odt")) &&
+                QFile::copy(later.toLocalFile(), out.filePath("later.odt")), "snapshots");
+        s.stop();
+        require(QTest::qWaitFor([&]{ return s.lifecycle() == Session::Stopped; }, 10000) &&
+                closeGuard.size() == 1, "clean stop without discard");
+        trace("stopped");
+        return 0;
+    }
     if (history) {
         // A second edit can change the stack without changing Undo availability.
         auto counts = [&](int undo, int redo) {

@@ -469,6 +469,38 @@ The thread-local flag models only this single-session synchronous interval.
 It cannot order already queued Kit events, confirm composition, distinguish
 two sessions on a thread or certify that an arbitrary save is safe.
 
+### Does rejecting B1 discard an earlier A1 edit?
+
+Use `rapid-paste-accept` and `rapid-paste-reject` with the same isolated
+session driver. Both use the **table experiment worker** built with
+[worker.diff](spike/worker.diff), not the normal helper. The first case
+enters one line in B1. The second presents three lines to the two-paragraph
+guard to produce a real rejection. The rejection is specific to this probe.
+Neither case waits between the first paste, Tab and the second paste.
+
+For a stricter worker, apply [first-cell.diff](spike/first-cell.diff)
+to the output of `worker.diff` before compiling. This restricts the first
+paste to the blank A1 in this generated table and requires a readback.
+Never use this fixture-specific worker for other documents.
+
+Compare the original session with this alternative to the publication
+experiment. Start with fresh files, keeping the original engine object.
+
+```sh
+git show 3faa1a8:document/DocumentSession.cpp > "$base/plain-session.cpp"
+patch -F0 --batch -o "$base/late.cpp" "$base/plain-session.cpp" tests/stock-lok/spike/late-paste.diff
+patch -F0 --batch -o "$base/carry.cpp" "$base/late.cpp" tests/stock-lok/spike/rapid-paste.diff
+```
+
+The probe requests ordinary close from the second paste result. No Save
+is pending and there is no storage interceptor. An unprotected close
+advances the epoch and fails the probe before export. The alternative
+retains unresolved earlier input without claiming the paste changed the
+document. On either outcome, close must be protected, Save a Copy must
+retain dirty, and an explicit Save must permit clean close. Each snapshot
+and its fresh re-export must preserve A1. B1 must be empty on rejection.
+This control does not prove Undo-to-clean or general physical Tab completion.
+
 ### Does the Undo list describe the edit?
 
 Use the session driver above with `history-key-menu`, `history-text-menu`

@@ -1,0 +1,13 @@
+--- a/DocumentSession.cpp
++++ b/DocumentSession.cpp
+@@ -6667,6 +6667,10 @@
+             }
+             m_unconfirmedEdits.remove(intent);
+             if (accepted) {
++              // Controlled rapid-paste comparison. A prior acceptance does not
++              // prove an effect but its pending successor may still be rejected.
++              if (intent < m_editGeneration && !m_confirmedDirty)
++                m_unconfirmedEdits.insert(0);
+               // The established text acknowledgement and verified image
+               // history let a following Undo trust native ModifiedStatus=false.
+               m_validatedHistoryBoundary = true;

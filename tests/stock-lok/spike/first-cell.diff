@@ -1,0 +1,28 @@
+--- a/LibreOfficeWorker.cpp
++++ b/LibreOfficeWorker.cpp
+@@ -13938,5 +13938,24 @@
+     accepted = result == Job::Result::Confirmed;
+   } else {
+-    accepted = d && d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
++    // Disposable generated pair only. No generic accepted-only first receipt.
++    using Job = stock_probe::GuardedPaste;
++    const auto url = QUrl::fromLocalFile(m_documentPath).toEncoded();
++    const auto start = stock_probe::Position::read(tabQueue.ctx(), url.constData());
++    auto result = Job::Result::Rejected;
++    try {
++      if (intent == 1 && d && start.collapsed && start.table.is() && start.cell.is() &&
++          start.table->getCellByName(rtl::OUString::createFromAscii("A1")) == start.cell)
++        result = Job::submit(tabQueue, d, d->pClass->getView(d), start, url.constData(),
++                             mime.constData(), bytes.toStdString());
++    } catch (const css::uno::Exception &) {
++      result = Job::Result::Uncertain;
++    }
++    if (result == Job::Result::Uncertain) {
++      emit failed(m_epoch, "Experimental first paste effect unknown");
++      shutdown();
++      return;
++    }
++    accepted = result == Job::Result::Confirmed;
++    measurement(accepted ? "first.readback.confirmed" : "first.refused", intent);
+   }
+   const QString error = accepted ? QString()
