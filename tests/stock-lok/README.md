@@ -389,6 +389,31 @@ that later proves writable. No input is queued or replayed. This exposes a
 usability cost and leaves the physical-key ordering problem open. The probe
 does not exercise drag and drop, IME, every editing path or a production UI.
 
+### Early medium and permission control
+
+Use a separate disposable export of `3faa1a8` with the 26.8 SDK. Apply
+[view-access.diff](spike/view-access.diff) alone with `patch -p1 -F0 --batch`.
+Add the directory of [ViewAccess.hxx](spike/ViewAccess.hxx) to the worker
+include path. Use the SDK flags and libraries in [build.sh](spike/build.sh),
+including generated headers for Desktop, XModel, XStorable, XDispatchProvider,
+XStatusListener and URLTransformer. Relink the helper with the replaced
+worker object. On the test machine the system linker search path needed
+`-Wl,-rpath-link,/usr/lib` before the staged program path for Qt's libcurl.
+
+Use the same isolated offscreen launcher and unchanged registry client as
+the first control above. Trigger plain-text Paste once at first ready.
+Repeat on locked, writable and locked clones in one session. Require no
+intent, transient dirty state or Undo entry on either locked open. Require
+one insertion, receipt and Undo entry in the writable epoch. Check each
+Save a Copy against XML and a fresh export. Verify the originals separately.
+
+The medium veto lasts for that open. At paste the probe also requires one
+matching model, one current view and a synchronous positive EditDoc status.
+It declines new untitled documents and ambiguous contexts. No permission
+is reused across opens. Unlock, Save As, rich content and shortcut handling
+are outside this control. Write access does not identify the target cell
+or acknowledge preceding input.
+
 ### Late confirmation after refused storage
 
 Apply [late-paste.diff](spike/late-paste.diff) only to a disposable copy of

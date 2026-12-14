@@ -1,0 +1,36 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -1,2 +1,4 @@
++#include "ViewAccess.hxx"
+ #include "LibreOfficeWorker.h"
++static thread_local stock_probe::access::Access clipboardAccess;
+ #include "writer/SaveCopyFormat.h"
+@@ -1179,2 +1181,3 @@
+   m_office.reset();
++  clipboardAccess.stop();
+   m_contexts.clear();
+@@ -4758,3 +4761,8 @@
+   }
+-  const bool readOnly = readOnlyObject.value("success").toVariant().toBool();
++  // Single-view, existing synthetic ODTs only. A locked medium vetoes
++  // writes for this entire open, even before EditDoc arrives.
++  const bool readOnly = readOnlyObject.value("success").toVariant().toBool() ||
++      createWriter || d->pClass->getViewsCount(d) != 1 ||
++      !clipboardAccess.writable(source.constData(),
++                                stock_probe::access::Access::Check::Medium);
+   m_documentReadOnly = readOnly;
+@@ -13858,3 +13866,13 @@
+   auto *d = m_document.get();
+-  const bool accepted = d &&
++  const auto epoch = m_epoch;
++  const int view = d ? d->pClass->getView(d) : -1;
++  const auto source = QUrl::fromLocalFile(m_documentPath).toEncoded();
++  const bool permitted = d && intent && view >= 0 && !m_documentReadOnly &&
++      !m_documentPath.isEmpty() && mime == "text/plain;charset=utf-8" &&
++      d->pClass->getViewsCount(d) == 1 &&
++      clipboardAccess.writable(source.constData(),
++                               stock_probe::access::Access::Check::CurrentView) &&
++      m_epoch == epoch && m_document.get() == d && d->pClass->getView(d) == view &&
++      d->pClass->getViewsCount(d) == 1;
++  const bool accepted = permitted &&
+       d->pClass->paste(d, mime.constData(), bytes.constData(), bytes.size());
