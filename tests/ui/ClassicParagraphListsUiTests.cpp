@@ -1380,10 +1380,9 @@ private slots:
     window->setProperty("designMode", false);
     window->setProperty("scaleMode", false);
     window->setProperty("inspectorOpen", false);
-    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
-                             .dir().filePath("formatting validation.odt");
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
     const auto owned = temporary.path() + "/Sidebar line spacing.odt";
-    QVERIFY(QFile::copy(fixture, owned));
+    QVERIFY(QFile::copy(fixtureDir.filePath("formatting validation.odt"), owned));
     auto *menu = window->findChild<QObject *>("classicReferenceMenu");
     auto *document = findItem("documentView");
     QVERIFY(menu && document);
@@ -1462,7 +1461,8 @@ private slots:
 
     pressRenderedButton(anchor);
     QTRY_VERIFY(menu->property("opened").toBool());
-    session->open(QUrl::fromLocalFile(fixture), true);
+    // discardChanges does not force read-only mode. Use Writer's LoadReadonly setting.
+    session->open(QUrl::fromLocalFile(fixtureDir.filePath("readonly formatting.odt")), true);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
     QTRY_VERIFY(!menu->property("visible").toBool() && !session->dirty());
     window->setProperty("inspectorOpen", true);
