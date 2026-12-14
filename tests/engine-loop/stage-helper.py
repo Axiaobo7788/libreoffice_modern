@@ -260,7 +260,7 @@ def main():
         height = dict(core=PAIR['sha'](core), client=PAIR['sha'](client))
         assert height == dict(
             core='d08bf1776cf25b31439f0ef50669c453e332b57509aaa1b6fa8b3a80bc0d3f4a',
-            client='48e6a8df53e435fbd24bad31ee73577bb42678c094ef74fc731fc66ae3ee5727')
+            client='62a7bcc2804b5039b3e9824219f333b1c57888a6561924f87c11988f77c7b671')
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client], cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
