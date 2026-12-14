@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `ab221117ee59a626bef266e4266e0f2fed3edd29`
-REMAINDER_AUDIT_SOURCE: `ab221117ee59a626bef266e4266e0f2fed3edd29`
+CURRENT_CHECKPOINT_SOURCE: `5e4dbc2337fb26ae24430c7546624830e0e1ecab`
+REMAINDER_AUDIT_SOURCE: `5e4dbc2337fb26ae24430c7546624830e0e1ecab`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-12 / ACTIVE — File > Properties 原生读回与元数据保护`
-NEXT_READY: `READY — 对照固定版 ExtractDocumentStructure 的 docprops 过滤器，用受控文件验证四个现有字段、关键字顺序、只读与历史。先证明能安全读回，再决定是否可以复用已有受限写入。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-11 限定结论 SEALED。ab22111 实验包 O 批注、DPR 1/2、渲染、故障、字数统计与 Shared Core Smoke 通过。保留 1 px 差异和退出警告。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-13 / ACTIVE — 已有 Writer 导出工作流与官方组件装配`
+NEXT_READY: `READY — 对照 25.8 与 P 的六项导出及属性流程。先在受控构建补齐官方 PDF 与 EPUB 过滤组件，验证输出文件与源文档，再决定是否需要任何 Engine 修改。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-12 限定结论 SEALED。b748f25 属性适配，5e4dbc2 用户输入。两个版本属性 DPR 1/2、两组 Shared Core Smoke 通过。DPR 1 导出与属性组 25.8 为 8/8，P 为 6/8，PDF 和 EPUB 失败。完整应用强门禁及实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -31,7 +31,7 @@ CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
+- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针、关键词输入与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -46,22 +46,23 @@ CI_STATUS: `SUCCESS`
 - M1-9 [历史菜单](../runtime-contract.md#m1-9-history-input-boundary)。K 接受过期操作并丢弃刚输入的 b。L 仅验证单写者普通按键与文本粘贴边界，真实列表、迟到拒绝与文件结果一致。普通 Undo、多人、组合输入和任意异步命令没有获得新的完成语义。
 - M1-10 [字数统计](../runtime-contract.md#m1-10-writer-count-consumer)。L 无入口结果，M 的实时窗口漏报，旧包打不开含批注文档。N 复用 0003，接回工具菜单与状态栏。只验收受控 en-US 配置。大文档性能、其他语言和自定义标准页 DEFERRED，恢复条件为相应产品配置或工作负载。
 - M1-11 [批注绘制](../runtime-contract.md#m1-11-tiled-annotations)。N 的批注功能断言全过，实际 PNG 重叠。O 修复 twip 换算，文字分层和批注保存验证通过。DPR 2 菜单场景的页面与框同移 1 物理像素，绝对坐标检查失败。DEFERRED，若影响锚点相对位置、正文或点击则恢复。
-- Remainder：M1 已恢复计数和批注阅读，优先解决缺少原生对话框造成的文档属性读写阻断，保留范围外字段。其次为格式对话框及装配完整性。现有结论不构成全量差分或投产许可。
+- M1-12 [文档属性](../runtime-contract.md#m1-12-writer-document-properties)。O 菜单读取失败。P 复用既有同步写入并验证四字段，保留 false 回执却已落盘的反例。两个版本都拒绝过无空格逗号，修复后 XML、只读与仅间距变化通过。含逗号的单个原生关键字在 P 拒绝展平，DEFERRED 至可逆编辑器。
+- Remainder：5e4dbc2 的实际导出工作流暴露两项阻断。先处理 PDF / EPUB，再处理依赖原生窗口的常用格式操作。完整版本差分、授权投产与实验分支 CI 仍欠缺。现有对照足够否决继续枚举 threaded race。高价值下一步是区分官方组件缺失与执行契约变化。
 
-### Phase 2 Architecture Batch — M1-12 / Writer document properties
+### Phase 2 Architecture Batch — M1-13 / Writer export components
 
 ```text
-ROOT_CAUSE: The old Description workflow relies on native window contents before and after edits. The adapter refuses both calls.
-HYPOTHESIS: The pinned filtered document structure query can supply the four fields without a dialog or a new Core patch.
-CURRENT_WORKAROUNDS: Track native controls, close the window and reopen it to read metadata.
-TARGET_PRIMITIVE: View-bound readback of exactly Title, Subject, Keywords and Description for the existing typed workflow.
-EXPECTED_USER_VALUE: Inspect metadata and safely retain existing guarded editing where proven.
-EXPECTED_WORKAROUND_DELETION: Replace native window scraping and avoid editing hidden properties.
-NON_GOALS: No unrestricted metadata writer, new fields, personal files, general command bridge or promotion.
-UPSTREAM_TOUCH_SURFACE: Start with the existing public query on O. Add no Core code for data it already returns faithfully.
-EXPECTED_REBASE_RISK: Localized to the pinned adapter, keyword representation and a verified readback.
-SUCCESS_CRITERIA: Native view, readonly, history and save/reopen agree with the ODF oracle. Reject stale or lossy changes.
-ROLLBACK_CONDITION: Any unverified write, side effect or ambiguous identity keeps mutation unavailable. Revert to O.
+ROOT_CAUSE: P fails PDF and EPUB export where 25.8 succeeds. The subset lacks both filter libraries.
+HYPOTHESIS: Restoring pinned upstream components and registrations recovers these workflows without changing document semantics.
+CURRENT_WORKAROUNDS: The isolated subset lacks an export path. No fallback to another process or engine.
+TARGET_PRIMITIVE: Manifest-bound filter availability for the current Writer export routes.
+EXPECTED_USER_VALUE: Export PDF and EPUB while preserving the source, unsaved changes and editable identity.
+EXPECTED_WORKAROUND_DELETION: Avoid per-format frontend substitutions and false acceptance from file creation alone.
+NON_GOALS: No new UI, new formats, alternate engine, filter rewrites or production changes.
+UPSTREAM_TOUCH_SURFACE: Start with stock gbuild targets and test-only staging. Require evidence for any further change.
+EXPECTED_REBASE_RISK: Library and service dependencies change between releases.
+SUCCESS_CRITERIA: Existing Classic export cases, independent output oracles, readonly and identity checks agree on the matched candidate.
+ROLLBACK_CONDITION: Reject unbound files, unintended writes or a wrong format. Keep P and its failures.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

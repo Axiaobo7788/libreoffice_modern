@@ -730,6 +730,66 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-12 Writer document properties
+
+**SEALED / bounded, 2026-12-15.** Package O failed at File > Properties.
+The Writer test for the filtered structure query calls the model directly.
+On the pinned Kit the live query returned no data on blank, populated
+and read-only ODTs. Reopening a file would miss unsaved changes.
+[0008](../engine/patches/26.8.3.1/README.md#0008--live-writer-description-fields)
+adds a view-bound read of only Title, Subject, Description and ordered
+Keywords. The file-wide and custom-property queries are not substitutes.
+Only the Writer library changed across 218 runtime files. The P manifest
+verifier rejected O. Reverse and reapply reproduced both source hashes.
+
+The control transform returned false with a void result **after writing**
+all four fields to the model. Saving showed the requested data in meta.xml.
+Keep the failed control (exit 4). In P, use the existing Writer
+DataJson transform in the single-owner unipoll loop only. Request
+SynchronMode, URI-encode the JSON once, and send changed fields only.
+The worker requires two writable flags, the original snapshot, a matching
+view, the exact resulting values and unchanged native history. The session
+still checks epoch, preparation, intent and generation. Never replay a
+failed result. This does not prove atomic rollback or a general receipt.
+
+Source b748f25 passed seven direct controls including independent reopens,
+literal %32, Unicode, duplicate keywords, clear, preservation of custom
+data and body, readonly and a foreign handle. The experimental parser
+rejects ambiguous keyword arrays. Retain the initial GCC header-order
+failure and the helper shutdown warning on injected failure. Worker
+contract, fault, lifecycle, protocol and original Classic DPR 1/2 passed.
+The cell, typing and two menu controls matched the reopened ODTs.
+
+With the P worker and the same editor used on 25.8, typing a,b,a failed
+before 5e4dbc2 on both versions. The 25.8 dialog returned formatted
+separators and P declined a noncanonical request. Now only edited
+keyword text is formatted before the no-op comparison and submission.
+Both versions passed DPR 1/2 including exact XML, no-op, Ctrl+S, focus
+and readonly reopen. The 26 comparison links the P libraries with the
+updated Classic case and a harness loading the checkout QML. The frozen
+P staging snapshot alone predates this editor change. Both smoke groups
+passed all three executables. Preserve the 25 loader and language warnings.
+The final six-case family including setup and cleanup was 8/8 on the
+25.8 test copy and **6/8 on P**. EPUB and generic PDF failed export.
+See `engine-loop-01/properties-01/` and its `commas/` and `p/` audits.
+The first 25 audit looked for per-file hashes. Its receipts recorded
+the exact base and hashed diff, verified byte-for-byte against Git.
+
+```text
+P manifest       9bfe48bae71032fc9e59532abac40c9c355b5a04c9c6f22f9636a79aa076e9f4
+P worker         242ba22e5baae3d7b727a8e5b481da9ab3115fe4fdbf554de7a764c3857fc6a6
+P Writer         1aa4bdb16b59c1a0a1fa0efc85f3035204d13c14863858d6661842aef1a5c60f
+P audit          2447f14a81c96ec502db86a279ed9c3c97d7e41cb04d9758221319745f328ccb
+input audit      32d43ee0b6a1a4c564e27ab60cf440f1d82185c4833e668c814bc9877ef74e6f
+ADDED_CORE_LOC: 30
+ADDED_MODERN_LOC: 9 product QML, experimental staging counted separately
+REMOVED_MODERN_WORKAROUND_LOC: 0 production, staged client bypasses the dialog
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

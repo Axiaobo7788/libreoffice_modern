@@ -4350,6 +4350,10 @@ Title/Subject 写入与 pixel parity 为 **PARTIAL / PARKED / NOT RUN**，本 v1
 不足两项负证据。完整原生页签和主观视觉继续 PARTIAL，例行复核延期。
 证据 `.local/document-metadata-title-visible-preflight/exact-metadata/verification.json`。
 
+实验分支 5e4dbc2 复核现有入口。手键 `a,b,a` 后保存，25.8.3.2 测试副本与 26.8 P 的
+ODT 均保留顺序和重复项。仅调整分隔空格不产生编辑。见[差分证据](../runtime-contract.md#m1-12-writer-document-properties)。
+未扩大属性页范围，未替换 Phase 1 验收。
+
 ### Direct EPUB export — bounded v1（2026-10-19）
 
 产品 source `6adbeb24800f4927706184bff41960978f142c17` 将官方 File > Export As > EPUB
