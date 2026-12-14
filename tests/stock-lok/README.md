@@ -319,6 +319,23 @@ thread, one fresh process and profile per case. On the pinned binary both
 return with zero polls and zero wakeups (exit 1). A timeout or ABI mismatch
 is a separate failure. Do not continue editing after loop return.
 
+For a positive control, compile the same C++ file against the matching
+25.8 headers and use the [TDF 25.8.3.2 release](https://downloadarchive.documentfoundation.org/libreoffice/old/25.8.3.2/deb/x86_64/LibreOffice_25.8.3.2_Linux_x86-64_deb.tar.gz.mirrorlist).
+Its `libxml2.so.2` dependency must be available to the isolated process.
+The harness does not inherit the caller's library path.
+
+```sh
+g++ -std=c++17 -Wall -Wextra -Werror -O1 -pthread -I"$core25/include" unipoll.cpp -ldl -o "$work/loop25"
+python3 -B check-unipoll.py --control-25 "$program25" "$work/loop25" "$work/control"
+```
+
+Each mode checks its own merged Core hash and BuildId. Success also
+requires a live version record, the expected process/thread relationship,
+first poll on the caller and a positive final poll count. With release
+`8ca8d55c` both calls reached one poll and returned after requesting exit.
+With `861effc5` neither caller reached its first poll. This comparison
+requires no table input, command dispatch or document loading.
+
 [The public contract](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/include/LibreOfficeKit/LibreOfficeKit.hxx#L1118-L1134)
 expects a running loop. The [unipoll initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8396-L8405)
 initializes VCL. [runLoop](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L7737-L7754)
