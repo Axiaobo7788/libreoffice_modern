@@ -91,6 +91,57 @@ std::string paragraph(LibreOfficeKitDocument *d) {
 }
 
 #ifndef M1_SDK_GUARD
+// Only the generated working copy receives Save. All keys and clipboard data
+// belong to this Kit view. No system keyboard shortcuts or desktop clipboard.
+void queuedSave(LibreOfficeKitDocument *d, const std::string &mode) {
+    auto *api = d->pClass;
+    auto setPacket = [&](const char *text) {
+        const char *types[] = {mime}, *values[] = {text};
+        const size_t sizes[] = {strlen(text)};
+        if (!api->setClipboard(d, 1, types, sizes, values)) finish(44);
+        record("kit.clipboard", text);
+    };
+    auto key = [&](int code) {
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, code);
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, code);
+    };
+    // offapi awt/Key.idl and include/vcl/keycodes.hxx on the pinned build.
+    constexpr int ctrl = 0x2000, tab = 1282, v = 533, s = 530;
+    setPacket(second);
+    const auto start = mark();
+    if (mode == "queue-omit") {
+        record("tab.deliberately.omitted");
+    } else {
+        record("tab.issue");
+        key(tab);
+        record("tab.posted");
+    }
+    record("paste.issue", "Ctrl+V");
+    key(ctrl | v);
+    record("paste.posted");
+    if (mode == "queue-replace") setPacket("other packet");
+    if (mode == "queue-observe") {
+        if (!observed(start, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second))
+            record("observation.deadline", "before-save");
+        paragraph(d);
+    }
+    const bool notify = mode == "queue-notify" || mode == "queue-observe";
+    const auto save = mark();
+    record("save.issue", notify ? "notify" : mode == "queue-silent" ? "silent" : "Ctrl+S");
+    if (notify || mode == "queue-silent") api->postUnoCommand(d, ".uno:Save", nullptr, notify);
+    else key(ctrl | s);
+    record("save.posted");
+    // These are observations only. Do not replay, issue a rescue Save or
+    // treat a clean event as proof that the queued edit was included.
+    if (notify && !observed(save, LOK_CALLBACK_UNO_COMMAND_RESULT, ".uno:Save"))
+        record("observation.deadline", "result");
+    if (!observed(save, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=false"))
+        record("observation.deadline", "clean");
+    if (!observed(start, LOK_CALLBACK_A11Y_FOCUS_CHANGED, second, "other packet"))
+        record("observation.deadline", "text");
+    paragraph(d);
+}
+
 // A separate savepoint control in A1. No Tab, SDK, intermediate Copy or helper.
 void editAcrossSave(LibreOfficeKitDocument *d, const char *path, bool pasteLast) {
     auto *api = d->pClass;
@@ -138,7 +189,9 @@ int main(int argc, char **argv) {
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
     const bool savepoint = mode == "savepoint-key" || mode == "savepoint-paste";
-    const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint;
+    const bool queued = mode == "queue-keys" || mode == "queue-notify" || mode == "queue-silent" ||
+                        mode == "queue-replace" || mode == "queue-omit" || mode == "queue-observe";
+    const bool saveInput = mode == "save-key" || mode == "save-text" || savepoint || queued;
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
@@ -168,7 +221,8 @@ int main(int argc, char **argv) {
     record("version", info ? info : "");
     if (!info || !strstr(info, build)) finish(4);
     office->pClass->freeError(info);
-    auto *d = office->pClass->documentLoad(office, argv[3]);
+    // The driver pre-populates the new output only for an in-place Save.
+    auto *d = office->pClass->documentLoad(office, queued ? argv[4] : argv[3]);
     if (!d || !d->pClass || d->pClass->nSize != sizeof(LibreOfficeKitDocumentClass)) finish(5);
     auto *api = d->pClass;
     api->registerCallback(d, callback, nullptr);
@@ -187,6 +241,7 @@ int main(int argc, char **argv) {
             if (!api->paste(d, mime, first, strlen(first))) finish(7);
             record("paste.A.return", "true");
             if (!observed(beforeA, LOK_CALLBACK_A11Y_FOCUS_CHANGED, first)
+                || (queued && !observed(beforeA, LOK_CALLBACK_STATE_CHANGED, ".uno:ModifiedStatus=true"))
                 || paragraph(d).find(first) == std::string::npos) finish(8);
         }
     }
@@ -259,6 +314,8 @@ int main(int argc, char **argv) {
                ? "A2" : "other");
         paragraph(d);
 #else
+    } else if (queued) {
+        queuedSave(d, mode);
     } else if (savepoint) {
         editAcrossSave(d, argv[4], mode == "savepoint-paste");
     } else if (history) {

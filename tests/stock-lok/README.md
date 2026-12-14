@@ -517,3 +517,39 @@ reported modified (exit 0). Both command results had success false in
 both runs despite actual changes. A clean notification alone cannot
 authorize discarding the document. This probe does not attempt a close
 through the application or establish loss of a user's file.
+
+### Does putting paste and save on the keyboard queue preserve the edit?
+
+Use the same plain C API probe, new directories and generated 2×2 document.
+The driver opens a separate writable clone. It never uses the host keyboard,
+system clipboard or an existing user file. All keys go to the Kit document
+and the UTF-8 packet goes to the [Kit view clipboard](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L6146-L6180).
+
+After observing A1 text and modified state, post Tab, then Ctrl+V. Compare
+Ctrl+S with notifying and silent Save. Only the observe arm waits for text
+before notifying Save. The replace control changes the packet immediately
+after posting Ctrl+V. The omit control deliberately withholds Tab.
+
+```sh
+status=0
+for mode in queue-keys queue-notify queue-observe queue-silent queue-replace queue-omit
+do
+  python3 -B reproduce.py "$program" "$work/probe" "$work/$mode" "$mode" || status=1
+done
+exit "$status"
+```
+
+Each arm preserves the working file after close and a later exported copy.
+Each gets its own fresh process and profile for re-export. Inspect
+`filled`, `reloaded`, `copy`, `copy-reloaded`, `saveResults`, `afterTabCells`,
+`paragraphs`, `deadlines` and the original TSV. A timeout is a failed
+observation. The copy never overwrites the working file.
+
+On the pinned build one silent Save left B1 blank in all four files after
+reporting clean. Another standalone control saw a successful notifying
+Save with the same omission. Other notifying and silent samples retained
+B1. Replacement saved `other packet` in B1 and omission saved both strings
+in A1 despite a clean notification. Both controls keep the original target
+and payload assertions and exit nonzero on mismatch. A clean event cannot
+identify an edit, and Ctrl+V does not reserve the caller's packet. Do not
+replay a failed arm to obtain a matching export.

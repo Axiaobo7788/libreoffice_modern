@@ -21,7 +21,8 @@ SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "mo
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
 SAVEPOINT_CASES = ("savepoint-key", "savepoint-paste")
-SAVE_CASES = ("save-key", "save-text", *SAVEPOINT_CASES)
+QUEUE_CASES = ("queue-keys", "queue-notify", "queue-silent", "queue-replace", "queue-omit", "queue-observe")
+SAVE_CASES = ("save-key", "save-text", *SAVEPOINT_CASES, *QUEUE_CASES)
 TAIL_CASES = ("tail-key", "tail-text")
 HISTORY_CASES = ("history-repeat", "history-control")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
@@ -104,6 +105,46 @@ def check_trace(path):
             or paragraph["content"] != EXPECTED[0] or int(paragraph["position"]) != len(EXPECTED[0])):
         raise ValueError("unconfirmed starting position")
     return not any(row[3] == "observation.deadline" for row in events)
+
+
+def queue_observations(path, mode):
+    """Keep location, effect, notification and persistence separately observable."""
+    rows = [line.split("\t", 4) for line in path.read_text().splitlines()]
+    names = [r[3] for r in rows]
+    omitted = mode == "queue-omit"
+    notify = mode in ("queue-notify", "queue-observe")
+    order = ["paragraph", "kit.clipboard"]
+    order.extend(["tab.deliberately.omitted"] if omitted else ["tab.issue", "tab.posted"])
+    order.extend(["paste.issue", "paste.posted"])
+    if mode == "queue-replace":
+        order.append("kit.clipboard")
+    if mode == "queue-observe":
+        order.append("paragraph")
+    order.extend(["save.issue", "save.posted", "paragraph", "copy.issue", "copy.return", "closed"])
+    wanted = "notify" if notify else "silent" if mode == "queue-silent" else "Ctrl+S"
+    if ([x for x in names if x in order or x.startswith("tab.")] != order
+            or rows[names.index("save.issue")][4] != wanted
+            or rows[names.index("paste.issue")][4] != "Ctrl+V"
+            or rows[names.index("copy.return")][4] != "true"):
+        raise ValueError("invalid queued input trace")
+    packets = [r[4] for r in rows if r[3] == "kit.clipboard"]
+    if packets != [EXPECTED[1]] + (["other packet"] if mode == "queue-replace" else []):
+        raise ValueError("invalid Kit clipboard sequence")
+    tail = rows[names.index("kit.clipboard"):names.index("copy.issue")]
+    save = rows[names.index("save.issue"):names.index("copy.issue")]
+    commands = [json.loads(r[4]) for r in save if r[3] == "callback.16"]
+    cells = [json.loads(r[4]) for r in tail if r[3] == "callback.67"]
+    positions = [[int(c["row"]), int(c["col"])] for c in cells]
+    texts = [json.loads(r[4]) for r in tail if r[3] == "paragraph"]
+    at_end = [(p["content"], int(p["position"])) for p in texts]
+    result_ok = (len(commands) == 1 and commands[0]["commandName"] == ".uno:Save"
+                 and commands[0]["success"] is True) if notify else not commands
+    effect = at_end == [(EXPECTED[1], len(EXPECTED[1]))] * (2 if mode == "queue-observe" else 1)
+    clean = any(r[3:] == ["callback.8", ".uno:ModifiedStatus=false"] for r in save)
+    deadlines = [r[4] for r in tail if r[3] == "observation.deadline"]
+    return dict(saveResults=commands, afterTabCells=positions, paragraphs=texts, cleanObserved=clean,
+                deadlines=deadlines, observationsMatch=not omitted and not deadlines and clean
+                and result_ok and positions == [[0, 1]] and effect)
 
 
 def tail_observations(path, wanted):
@@ -260,6 +301,13 @@ def run(program, binary, output, mode="immediate"):
                 env[var] = str(root / var)
             source, target = root / "input.odt", root / "output.odt"
             shutil.copyfile(output / (src + ".odt"), source)
+            if kind in QUEUE_CASES:
+                # Save targets a disposable clone. The seed and both independent
+                # reload inputs retain the original immutability checks.
+                with source.open("rb") as f, target.open("xb") as work:
+                    shutil.copyfileobj(f, work)
+                if sha(target) != report["input"]["odt"]:
+                    raise ValueError("unexpected queue input")
             if kind in REPLACE_CASES:
                 generate(root / "input.odt.replacement.odt")
             args = [binary, program, (root / "profile").as_uri(), source.as_uri(), target.as_uri(), kind]
@@ -298,6 +346,9 @@ def run(program, binary, output, mode="immediate"):
         report.update(key_observations(trace, mode))
     else:
         report["observationComplete"] = check_trace(trace)
+    if mode in QUEUE_CASES:
+        report.update(queue_observations(trace, mode))
+        report["observationComplete"] &= report["observationsMatch"]
     wanted = [EXPECTED[0], "b", "", ""] if keys or mode == "save-key" else EXPECTED
     if mode in TAIL_CASES:
         wanted = [EXPECTED[0], "b-paste" if mode == "tail-key" else "B1 value-paste", "", ""]
