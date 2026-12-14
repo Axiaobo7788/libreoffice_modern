@@ -20,6 +20,7 @@ PAIR_CASES = ("pair-owner", "pair-turn", "pair-duplicate", "pair-replay", "pair-
 SDK_CASES = ("guard", "omitted", "extra", "interposed", "occupied", "watch", "move",
              "kit-cells", "uno-cells", "cancel-close", *REPLACE_CASES, *PAYLOAD_CASES, *PAIR_CASES)
 KEY_CASES = ("keys", "history-keys", "exit-keys")
+SAVE_CASES = ("save-key", "save-text")
 EXPECTED = ["A1 中文", "B1 value", "", ""]
 
 
@@ -131,7 +132,10 @@ def run(program, binary, output, mode="immediate"):
               "input": {"odt": sha(source_odt)} if keys else inspect(source_odt)}
     if not keys and report["input"]["cells"] != [""] * 4:
         raise ValueError("expected an empty table")
-    for kind, src, dst in [(mode, "input", "filled"), ("reload", "filled", "reloaded")]:
+    steps = [(mode, "input", "filled"), ("reload", "filled", "reloaded")]
+    if mode in SAVE_CASES:
+        steps.append(("reload", "copy", "copy-reloaded"))
+    for kind, src, dst in steps:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", SAL_USE_VCLPLUGIN="svp",
@@ -149,9 +153,10 @@ def run(program, binary, output, mode="immediate"):
             if kind in REPLACE_CASES:
                 generate(root / "input.odt.replacement.odt")
             args = [binary, program, (root / "profile").as_uri(), source.as_uri(), target.as_uri(), kind]
-            with (output / (kind + ".tsv")).open("xb") as log, (output / (kind + ".stderr")).open("xb") as err:
+            label = "copy-reload" if src == "copy" else kind
+            with (output / (label + ".tsv")).open("xb") as log, (output / (label + ".stderr")).open("xb") as err:
                 proc = subprocess.run(args, env=env, cwd=root, timeout=45, stdout=log, stderr=err)
-            report[kind + "Exit"] = proc.returncode
+            report[label + "Exit"] = proc.returncode
             # Preserve the export and reload after a rejected or uncertain SDK write.
             # Neither status satisfies the success condition below.
             sdk_write = kind in SDK_CASES
@@ -161,6 +166,9 @@ def run(program, binary, output, mode="immediate"):
                 raise RuntimeError("input changed")
             shutil.copyfile(target, output / (dst + ".odt"))
             report[dst] = inspect(output / (dst + ".odt"))
+            if kind in SAVE_CASES:
+                shutil.copyfile(root / "output.odt.copy.odt", output / "copy.odt")
+                report["copy"] = inspect(output / "copy.odt")
             if kind in REPLACE_CASES:
                 if sha(root / "input.odt.replacement.odt") != report["input"]["odt"]:
                     raise RuntimeError("replacement input changed")
@@ -171,10 +179,14 @@ def run(program, binary, output, mode="immediate"):
         report.update(key_observations(trace, mode))
     else:
         report["observationComplete"] = check_trace(trace)
-    wanted = [EXPECTED[0], "b", "", ""] if keys else EXPECTED
+    wanted = [EXPECTED[0], "b", "", ""] if keys or mode == "save-key" else EXPECTED
     if mode == "double-immediate" or mode in PAIR_CASES:
         wanted = [EXPECTED[0], EXPECTED[1], "A2 value", ""]
-    report["matches"] = all(report[k]["cells"] == wanted for k in ("filled", "reloaded"))
+    snapshots = ["filled", "reloaded"]
+    if mode in SAVE_CASES:
+        snapshots.extend(["copy", "copy-reloaded"])
+        report["changedAfterSave"] = report["filled"]["cells"] != report["copy"]["cells"]
+    report["matches"] = all(report[k]["cells"] == wanted for k in snapshots)
     with (output / "result.json").open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(output.name, report["filled"]["cells"], report["reloaded"]["cells"], flush=True)
@@ -185,6 +197,7 @@ def run(program, binary, output, mode="immediate"):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR")
-    sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:])) else 1)
+    if len(sys.argv) != 4 and not (len(sys.argv) == 5 and sys.argv[4] in SAVE_CASES):
+        sys.exit("usage: reproduce.py PROGRAM_DIR PROBE_BINARY NEW_OUTPUT_DIR [save-key|save-text]")
+    mode = sys.argv[4] if len(sys.argv) == 5 else "immediate"
+    sys.exit(0 if run(*(Path(arg).resolve() for arg in sys.argv[1:4]), mode=mode) else 1)

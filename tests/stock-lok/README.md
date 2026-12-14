@@ -318,3 +318,30 @@ for validation because [SVP checks the closure before calling poll](https://gith
 Please confirm the intended entry point for a pre-initialized Kit and
 cover the first poll in a headless startup regression. This report is
 unsent and does not assert that the threaded input race has the same cause.
+
+## Does an immediate Save include queued input?
+
+With the same plain binary and private environment as above, use fresh
+output directories for these additional stock-only cases.
+
+```sh
+python3 -B reproduce.py "$program" "$work/probe" "$work/b-key" save-key
+python3 -B reproduce.py "$program" "$work/probe" "$work/b-text" save-text
+```
+
+Both enter A1 and post Tab, followed by either a single `b` key or
+`B1 value` via Kit extended text input. No desktop input method is involved.
+Immediately call `saveAs(..., "odt", "TakeOwnership")`. Preserve that file
+as `filled.odt`. Only then observe the text callback or a deadline and
+export `copy.odt` without taking ownership. Reopen each file in a fresh
+process and inspect all four 2×2 cell arrays. Any unexpected cell or
+observation deadline fails the case. Compare the original save with its
+own reload even when the later copy has the expected text. A late callback
+does not by itself establish that a write missed the saved file.
+
+In a separate six-arm stock comparison the first files lacked the key
+and extended text, while both later copies contained them. All four
+re-exports agreed with their own inputs. The two cases above also produced
+matching snapshots in another run. These are order-sensitive observations.
+The probes do not turn input into paste, require any fixed delay, or infer
+the state of a production frontend.

@@ -95,6 +95,7 @@ int main(int argc, char **argv) {
     if (argc != 6 || !getenv("TMPDIR") || !getenv("SAL_USE_VCLPLUGIN")
         || strcmp(getenv("SAL_USE_VCLPLUGIN"), "svp") != 0) return 2;
     const std::string mode = argv[5];
+    const bool saveInput = mode == "save-key" || mode == "save-text";
     const bool keyControl = mode == "keys" || mode == "history-keys" || mode == "exit-keys";
 #ifdef M1_SDK_GUARD
     const bool witness = mode == "watch" || mode == "move";
@@ -110,7 +111,8 @@ int main(int argc, char **argv) {
         mode != "interposed" && mode != "occupied" && mode != "reload") return 2;
     stock_probe::QueueFence queue;
 #else
-    if (mode != "immediate" && mode != "double-immediate" && mode != "reload" && !keyControl) return 2;
+    if (mode != "immediate" && mode != "double-immediate" && mode != "reload"
+        && !keyControl && !saveInput) return 2;
 #endif
     events.reserve(256);
     record("start", mode);
@@ -207,6 +209,29 @@ int main(int argc, char **argv) {
         record("cursor.object", end.sameTable(start) && end.collapsed &&
                end.cell == start.table->getCellByName(rtl::OUString::createFromAscii("A2"))
                ? "A2" : "other");
+        paragraph(d);
+#else
+    } else if (saveInput) {
+        const auto before = mark();
+        record("tab.issue");
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 0, 1282);
+        record("tab.posted");
+        if (mode == "save-key") {
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYINPUT, 'b', 513);
+            api->postKeyEvent(d, LOK_KEYEVENT_KEYUP, 'b', 513);
+        } else {
+            api->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT, second);
+            api->postWindowExtTextInputEvent(d, 0, LOK_EXT_TEXTINPUT_END, "");
+        }
+        record("input.posted");
+        // Preserve this file even when a later copy has the expected text.
+        record("save.issue");
+        accepted = api->saveAs(d, argv[4], "odt", "TakeOwnership");
+        record("save.return", accepted ? "true" : "false");
+        if (!observed(before, LOK_CALLBACK_A11Y_FOCUS_CHANGED,
+                      mode == "save-key" ? "\"b\"" : second))
+            record("observation.deadline");
         paragraph(d);
 #endif
     } else if (mode != "reload") {
@@ -355,9 +380,10 @@ int main(int argc, char **argv) {
         }
 #endif
     }
-    record("save.issue");
-    bool saved = api->saveAs(d, argv[4], "odt", "TakeOwnership");
-    record("save.return", saved ? "true" : "false");
+    const std::string target = std::string(argv[4]) + (saveInput ? ".copy.odt" : "");
+    record(saveInput ? "copy.issue" : "save.issue");
+    bool saved = api->saveAs(d, target.c_str(), "odt", saveInput ? nullptr : "TakeOwnership");
+    record(saveInput ? "copy.return" : "save.return", saved ? "true" : "false");
     api->registerCallback(d, nullptr, nullptr);
     api->destroy(d);
 #ifdef M1_SDK_GUARD
