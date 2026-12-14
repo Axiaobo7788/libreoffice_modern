@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `c2dfdae8643b796085a59990b498c1dce640e7e0bf515ba5899a50e9887318c5`.
+`differential-index.json` has SHA-256 `66ecda5d83c263b35197b28a6d5f4467a839077f16a9e68cac3077a418ea8a41`.
+The previous `differential-index.before-prefix-proof.json` has SHA-256 `c2dfdae8643b796085a59990b498c1dce640e7e0bf515ba5899a50e9887318c5`.
 The previous `differential-index.before-return-proof.json` has SHA-256 `9fefc2ba78eda0230e6af04278dc6592937b181886dd51f0a507ca0a359945e4`.
 The previous `differential-index.before-return-undo.json` has SHA-256 `bc22a5a41967fa7a77fcc68a53e065c5dc9a82b00e203eab718cb337a9982705`.
 The previous `differential-index.before-occupied-session.json` has SHA-256 `7cf46a193b7300a775e2ea3aa648e4fe89955d8f75a2b57932cb4b9e4d9fdace`.
@@ -1077,6 +1078,29 @@ originals, two destinations and four forensic copies). Check the indexed
 `returnRefusal` and `returnStorage` drivers and receipts. Both compiler
 and runtime warnings remain local. No app, runtime or Core change.
 A fixed count cannot identify a real session's last intended edit.
+
+**Storage during edit publication (137–139, M1 dependency pull-forward).**
+At `ea2f057` the disposable session emitted changed for intent 3 before
+queueing that paste. Save and Copy requested from this callback both
+reported success with only two edits on disk. The later forensic files
+contained all three. On a separate ordinary close *inside* Save success,
+the session advanced from epoch 1 to 2 without protection before the late
+positive receipt. The saved file still lacked the third edit on reload.
+This probe exited 2 without a later file. Copy retained protection.
+Seven fresh reopens total. This is a synchronous session observer, not
+evidence of a particular GUI gesture or of a new Core defect.
+
+At `1a7efb8` a [bounded paste prefix](../tests/stock-lok/README.md#can-the-session-announce-more-edits-than-the-ipc-owner-has-seen)
+bound each request to the edit generation captured before publishing storage.
+The IPC owner refused when intent 3 had not arrived, still forwarded it
+once and retained close protection even inside the refusal callback. It
+also refused an explicitly rejected third paste. One binary admitted
+two and three confirmed pastes under both storage kinds. Group 138 has
+16 independent reopens (four seeds, four destinations, eight later copies).
+The initial compile error and Qt header warning are retained. Only fresh
+paste-only sessions with contiguous IDs starting at 1 are in scope. No
+physical key receipt, general clean point, cross-thread atomicity guarantee
+or production change follows.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
