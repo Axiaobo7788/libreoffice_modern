@@ -69,7 +69,8 @@ def model_layer(args, meta):
     STAGE['verify_sources'](Path(pristine).resolve(strict=True), build, model=True,
                             counts=bool(args.count_library), history=args.history_result,
                             selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
-                            annotation=bool(args.annotation_vcl), properties=args.properties)
+                            annotation=bool(args.annotation_vcl), properties=args.properties,
+                            height=args.font_height)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -129,7 +130,11 @@ def main():
                         help='Use the bounded live Writer properties stage after 0007')
     parser.add_argument('--writer-exports', metavar='EXPORT_INPUTS_SHA256',
                         help='Add the pinned PDF, EPUB and HTML dependencies and tested keyword editor')
+    parser.add_argument('--font-height', action='store_true',
+                        help='Recheck the current Writer font size on text context changes')
     args = parser.parse_args()
+    if args.font_height and not args.writer_exports:
+        parser.error('Font height requires the pinned Writer export stage')
     if args.writer_exports is not None and (not args.properties or not args.writer_exports):
         parser.error('Writer exports requires the properties stage and a digest')
     if args.properties and not args.annotation_vcl:
@@ -177,7 +182,8 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
+        counts = dict(source=STAGE['HEIGHT_PATCHED' if args.font_height else
+                                   'PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
                       library=args.count_library,
                       patch=PAIR['sha'](patch))
         if args.history_result:
@@ -248,6 +254,14 @@ def main():
             client='87c8e2e59520260f824330fe2d4070b804b652e2f9618ecc34af45502503ba8b')
         shutil.copyfile(header, src / 'engine/KitDocumentProperties.h')
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client], cwd=src, check=True)
+    if args.font_height:
+        core = ROOT / 'engine/patches/26.8.3.1/0009-writer-font-height.patch'
+        client = HERE / 'height-consumer.patch'
+        height = dict(core=PAIR['sha'](core), client=PAIR['sha'](client))
+        assert height == dict(
+            core='d08bf1776cf25b31439f0ef50669c453e332b57509aaa1b6fa8b3a80bc0d3f4a',
+            client='48e6a8df53e435fbd24bad31ee73577bb42678c094ef74fc731fc66ae3ee5727')
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client], cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -301,6 +315,8 @@ def main():
         manifest['properties'] = properties
     if args.writer_exports:
         manifest['writerExports'] = exports
+    if args.font_height:
+        manifest['fontHeight'] = height
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -329,6 +345,8 @@ def main():
         identity['properties'] = properties
     if args.writer_exports:
         identity.update(writerExports=exports, editor=KEYWORDS)
+    if args.font_height:
+        identity['fontHeight'] = height
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

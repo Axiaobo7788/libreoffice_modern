@@ -1,0 +1,71 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -4824,0 +4825,13 @@
++  // The paragraph and the Writer slot must be read on the same Kit turn.
++  object.remove("fontHeightTwips");
++  if (selectionType == LOK_SELTYPE_NONE || selectionType == LOK_SELTYPE_TEXT) {
++    const int view = d->pClass->getView(d);
++    const auto height = QJsonDocument::fromJson(
++        commandCatalogue(d, ".uno:WriterFontHeight")).object();
++    const int twips = height.value("twips").toInt(-1);
++    if (view >= 0 && d->pClass->getView(d) == view &&
++        height.value("viewId").toInt(-1) == view &&
++        height.value("schema").toInt(-1) == 1 && height.size() == 3 &&
++        twips > 0 && twips <= 200000)
++      object.insert("fontHeightTwips", twips);
++  }
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -6916,0 +6917,2 @@
++            const bool couldGrow = increaseFontSizeAvailable();
++            const bool couldShrink = decreaseFontSizeAvailable();
+@@ -6992,0 +6995,8 @@
++            // Reconfirm an unchanged native value for this generation only.
++            // A snapshot is not a command result or a step completion.
++            const int height = object.value("fontHeightTwips").toInt(-1);
++            m_fontHeightContextGeneration =
++                m_contextValid && height > 0 && height <= 200000 &&
++                m_fontHeightKnown && m_fontHeightPoints > 0 &&
++                std::abs(height / 20.0 - m_fontHeightPoints) < 0.025
++                    ? m_textContextGeneration : 0;
+@@ -7021 +7031,3 @@
+-            if (wasAvailable != imageInsertionAvailable() ||
++            if (couldGrow != increaseFontSizeAvailable() ||
++                couldShrink != decreaseFontSizeAvailable() ||
++                wasAvailable != imageInsertionAvailable() ||
+--- a/tests/writer/WriterCharacterStylesTests.cpp
++++ b/tests/writer/WriterCharacterStylesTests.cpp
+@@ -1393,0 +1394,33 @@
++  void fontSizeAfterCaretMotion() {
++    open();
++    auto *size = commands->get("writer.fontSize");
++    auto *grow = commands->get("writer.increaseFontSize");
++    auto *shrink = commands->get("writer.decreaseFontSize");
++    QVERIFY(size && grow && shrink);
++    QTRY_COMPARE(size->value, QString("12"));
++    QTRY_COMPARE(session->cursorPosition(), 0);
++    QTRY_VERIFY(grow->enabled && shrink->enabled);
++    for (int i = 1; i <= 3; ++i) {
++      const auto before = session->textContextGeneration();
++      key(1027); // Right inside Alpha
++      barrier();
++      QTRY_COMPARE(session->cursorPosition(), i);
++      QVERIFY(session->textContextGeneration() > before);
++      QVERIFY(!session->increaseFontSize(session->documentEpoch(), before));
++      QTRY_VERIFY(grow->enabled && shrink->enabled);
++      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
++    }
++    QSignalSpy done(session, &lm::DocumentSession::fontSizeStepFinished);
++    QVERIFY(commands->trigger(grow->id));
++    QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 10000);
++    QVERIFY2(done.last()[4].toBool(), qPrintable(done.last()[5].toString()));
++    QTRY_COMPARE(size->value, QString("14"));
++    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
++    QVERIFY(commands->trigger("edit.undo"));
++    barrier();
++    QTRY_COMPARE(size->value, QString("12"));
++    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
++    QVERIFY(commands->trigger("edit.selectAll"));
++    barrier();
++    QTRY_VERIFY(size->indeterminate && !grow->enabled && !shrink->enabled);
++  }

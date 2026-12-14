@@ -1,0 +1,35 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -34,0 +35,5 @@
++#include <sfx2/dispatch.hxx>
++#include <sfx2/viewfrm.hxx>
++#include <editeng/editids.hrc>
++#include <com/sun/star/frame/status/FontHeight.hpp>
++#include <cmath>
+@@ -1141 +1146 @@
+-            u"WriterDocumentProperties" };
++            u"WriterDocumentProperties", u"WriterFontHeight" };
+@@ -1191,0 +1197,23 @@
++
++    if (rCommand == ".uno:WriterFontHeight"sv)
++    {
++        // Status listeners only report changes. Query the active Writer
++        // slot again when a caret moves within a run of the same size.
++        auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++        if (!pView || !m_pDocShell || pView->GetDocShell() != m_pDocShell)
++            return;
++        const int nView = SfxLokHelper::getView(*pView);
++        auto* pDispatcher = pView->GetViewFrame().GetDispatcher();
++        if (!pDispatcher || nView < 0)
++            return;
++        css::uno::Any aState;
++        pDispatcher->QueryState(SID_ATTR_CHAR_FONTHEIGHT, aState);
++        css::frame::status::FontHeight aHeight;
++        if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView
++            || !(aState >>= aHeight) || !(aHeight.Height > 0 && aHeight.Height <= 10000))
++            return; // No uniform height for a mixed or unavailable selection.
++        rJsonWriter.put("schema", 1);
++        rJsonWriter.put("viewId", nView);
++        rJsonWriter.put("twips", static_cast<sal_Int32>(std::lround(20.0 * aHeight.Height)));
++        return;
++    }
