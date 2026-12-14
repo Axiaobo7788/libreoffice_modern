@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d31f4df3c0b9f7862c8233cd6047fd2354466a69`
-REMAINDER_AUDIT_SOURCE: `d31f4df3c0b9f7862c8233cd6047fd2354466a69`
+CURRENT_CHECKPOINT_SOURCE: `38968f74ea24c5d4dc45ecaa8139ce1aa6a947d3`
+REMAINDER_AUDIT_SOURCE: `38968f74ea24c5d4dc45ecaa8139ce1aa6a947d3`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-18 / ACTIVE — 跨版本显式段落对齐`
-NEXT_READY: `READY — 仅对照用户明确选择物理对齐的情况，确认两版重开后的位置。禁止自动补写。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-17 SEALED / PARTIAL。d31f4df 的 U 界面两档各 7/7、Smoke 通过，直接段落各 7/8，跨版本隐式 RTL 失败。完整强门禁和实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-19 / ACTIVE — 旧文档明确写入的书写方向`
+NEXT_READY: `READY — 复用历史 25.8 生成的双向表格，检查 U 的实际首次粘贴及保存历史。只有仍丢失明确方向才开受控兼容切片。`
+VALIDATION_STATUS: `38968f7 复用 d31f4df 的 U。显式侧对齐两版各 4/4。M1-17 方向与隐式 RTL 失败保留。完整强门禁和实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -52,22 +52,23 @@ CI_STATUS: `SUCCESS`
 - M1-15 [字号](../runtime-contract.md#m1-15-writer-formatting-differential) 限定封存。0009 以真实 Writer 视图重新确认字号。保留无选区保存误判、原生状态滞后、首次构建中断与高级字符窗口失败。
 - M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突 PARKED，保留原故障和独立外部锁验证。RESUME WHEN 收敛正式 profile 恢复契约，禁止放宽原断言。
 - M1-17 [段落投影](../runtime-contract.md#m1-17-writer-paragraph-controls) 0010 恢复逻辑段首的物理侧状态。两版各 12 个文件符合各自存储契约。U 的 RTL 文档在 25 靠左，方向 XML 断言仍失败。
-- Remainder：仅用显式选择区分文档意图和旧版读取差异。未解决 RTL 互读、PDF 蒙版和重启锁策略。高级字符对话框需要可靠原生命令契约。
+- M1-18 [显式侧对齐](../runtime-contract.md#m1-18-explicit-paragraph-alignment-across-readers) 两版读取一致。隐式 RTL 差异 PARKED，RESUME WHEN 有可保留逻辑样式且兼容旧读取器的上游契约。
+- Remainder：优先保护 25.8 表格中显式方向，禁止用额外编辑覆盖用户意图。保留 PDF、重启锁、高级字符对话框和完整差分缺口。
 
-### Phase 2 Architecture Batch — M1-18 / Explicit paragraph alignment across readers
+### Phase 2 Architecture Batch — M1-19 / Legacy paragraph direction
 
 ```text
-ROOT_CAUSE: 25.8 reads implicit 26.8 RTL alignment at the left edge. Changing a status flag cannot change layout.
-HYPOTHESIS: The existing explicit physical-side action may preserve both-reader layout without a filter change.
-CURRENT_WORKAROUNDS: No automatic extra alignment dispatch is allowed.
-TARGET_PRIMITIVE: Compare user-selected absolute sides with implicit paragraph start in actual saves and both readers.
-EXPECTED_USER_VALUE: Know whether documents shared with the production reader preserve the requested side.
-EXPECTED_WORKAROUND_DELETION: Avoid a second hidden edit, stale direction inference and rewrites of stored ODF.
-NON_GOALS: No silent conversion of relative styles, compatibility mode, new command or baseline switch.
-UPSTREAM_TOUCH_SURFACE: No change planned. Check the pinned export and old-generator import paths.
-EXPECTED_REBASE_RISK: Absolute and logical alignment are intentionally distinct in 26.8.
-SUCCESS_CRITERIA: Inspect text, direction, alignment and reader output, and distinguish an explicit action from a default.
-ROLLBACK_CONDITION: Any real placement mismatch remains a promotion blocker. Keep the two reader results separate.
+ROOT_CAUSE: A paragraph with explicit writing mode from Writer 25.8 can reverse on first paste in 26.8.
+HYPOTHESIS: Preserve manual direction at the import boundary for identified legacy Writer input, without overriding automatic direction in modern files.
+CURRENT_WORKAROUNDS: A second user edit or XML rewriting is not a safe substitute for the original direction.
+TARGET_PRIMITIVE: A version-scoped import default only if the isolated reader reproduces the loss and distinguishes explicit intent.
+EXPECTED_USER_VALUE: Pasting into the first empty table cell keeps its chosen direction, including through history and reopen.
+EXPECTED_WORKAROUND_DELETION: Avoid direction replay after paste and frontend knowledge of Writer internals.
+NON_GOALS: No broad filter edits, layout changes, new settings, production patch or automatic physical alignment.
+UPSTREAM_TOUCH_SURFACE: First compare the pinned Kit with historical 25 file controls. At most one local compatibility rule if justified.
+EXPECTED_REBASE_RISK: Unknown producers and modern auto-direction must not inherit this rule. Keep the unmodified reader.
+SUCCESS_CRITERIA: Exact A1 and neighbor text, direction, undo, redo and reopen, with a control retaining automatic behavior.
+ROLLBACK_CONDITION: Any unintended change to modern, inherited or competing explicit values excludes the patch from promotion.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

@@ -1033,6 +1033,36 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0 pending physical versus logical status policy
 ```
 
+## M1-18 Explicit paragraph alignment across readers
+
+At `38968f7` the U runtime and executable pins from M1-17 were unchanged.
+A separate Classic UI probe copied the exact two direction saves, opened
+each in U and pressed the already checked physical side button once.
+One Registry event and a real undoable edit preceded Ctrl+S and reopen.
+The two original paragraphs were unchanged. Only the first acquired
+direct right or left alignment with its existing writing mode. Both U
+and the unchanged 25.8 reader probe passed 4/4, including setup and
+teardown. The latter retained two runtime warnings. The 25.8 screenshot
+now places the RTL paragraph on the right.
+
+This discriminates a user-chosen absolute side from the implicit style.
+Do not add a second edit to the direction operation. It would create
+history, freeze a relative style and change the document. The implicit
+case is still a **cross-version failure**. Keep both observations.
+
+Local: `engine-loop-01/side-01/audit.json`
+(`97578d2a9f4b6a1af0432ff03c1f3fa22cbf29a7e14836bb839529121fab6483`).
+
+```text
+ADDED_CORE_LOC: 0
+ADDED_MODERN_LOC: 0 tracked, local cross-reader controls only
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 0
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
