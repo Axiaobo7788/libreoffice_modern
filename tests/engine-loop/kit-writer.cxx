@@ -1,0 +1,160 @@
+// Public Kit only. One owned process per generated ODT, including each reopen.
+#define LOK_USE_UNSTABLE_API
+#include <LibreOfficeKit/LibreOfficeKitInit.h>
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <unistd.h>
+
+namespace {
+using namespace std::chrono;
+constexpr char mime[] = "text/plain;charset=utf-8";
+constexpr char first[] = "A1 中文";
+constexpr char second[] = "B1 value";
+
+struct Loop {
+    LibreOfficeKit *kit = nullptr;
+    LibreOfficeKitDocument *doc = nullptr;
+    enum { Load, Jump, Text, Close, Done } phase = Load;
+    bool listed = false, reopen = false, active = false;
+    int owner = 0;
+    std::mutex mutex;
+    std::condition_variable changed;
+    unsigned sequence = 0;
+    bool jumped = false, cell = false, typed = false;
+} loop;
+
+void log(const char *event, std::string data = {}) {
+    for (char &c : data)
+        if (c == '\n' || c == '\t' || c == '\r') c = ' ';
+    std::lock_guard guard(loop.mutex);
+    const auto ns = duration_cast<nanoseconds>(steady_clock::now().time_since_epoch());
+    std::printf("%u\t%lld\t%d\t%s\t%s\n", ++loop.sequence, static_cast<long long>(ns.count()),
+                gettid(), event, data.c_str());
+}
+
+void callback(int kind, const char *payload, void *context) {
+    if (context != &loop) std::_Exit(10);
+    const std::string data = payload ? payload : "";
+    if (kind == LOK_CALLBACK_UNO_COMMAND_RESULT && data.find(".uno:JumpToNextTable") != data.npos) {
+        log("jumpResult", data);
+        std::lock_guard guard(loop.mutex);
+        loop.jumped = true;
+    } else if (kind == LOK_CALLBACK_A11Y_FOCUSED_CELL_CHANGED) {
+        log("cell", data);
+        std::lock_guard guard(loop.mutex);
+        loop.cell = true;
+    } else if (kind == LOK_CALLBACK_A11Y_FOCUS_CHANGED) {
+        log("focus", data);
+        std::lock_guard guard(loop.mutex);
+        if (data.find(first) != data.npos) loop.typed = true;
+    }
+}
+
+bool ready() {
+    std::lock_guard guard(loop.mutex);
+    if (loop.phase == Loop::Jump) return loop.jumped && loop.cell;
+    return loop.phase != Loop::Text || loop.typed;
+}
+
+int advance() {
+    auto *doc = loop.doc;
+    if (loop.phase == Loop::Load) {
+        loop.doc = loop.kit->pClass->documentLoad(loop.kit, std::getenv("INPUT"));
+        if (!loop.doc || loop.doc->pClass->nSize != sizeof(LibreOfficeKitDocumentClass))
+            std::_Exit(11);
+        auto *api = loop.doc->pClass;
+        api->registerCallback(loop.doc, callback, &loop);
+        api->setAccessibilityState(loop.doc, api->getView(loop.doc), true);
+        api->initializeForRendering(loop.doc, "{}");
+        if (!loop.reopen) {
+            loop.phase = Loop::Jump;
+            log("jump");
+            api->postUnoCommand(loop.doc, ".uno:JumpToNextTable", nullptr, true);
+            return 1;
+        }
+        doc = loop.doc;
+    }
+    if (loop.phase == Loop::Close) {
+        doc->pClass->destroy(doc);
+        loop.doc = nullptr;
+        loop.phase = Loop::Done;
+        log("closed");
+        return -1;
+    }
+    auto *api = doc->pClass;
+    if (loop.phase == Loop::Jump && !loop.listed) {
+        loop.phase = Loop::Text;
+        if (!api->paste(doc, mime, first, std::strlen(first))) std::_Exit(12);
+        return 1;
+    }
+    if (!loop.reopen) {
+        char *text = api->getA11yFocusedParagraph(doc);
+        log("before", text ? text : "");
+        std::free(text);
+        // No pump, observer query or wait between physical Tab, paste and save.
+        log("tab");
+        api->postKeyEvent(doc, LOK_KEYEVENT_KEYINPUT, 0, 1282);
+        api->postKeyEvent(doc, LOK_KEYEVENT_KEYUP, 0, 1282);
+        log("paste");
+        if (!api->paste(doc, mime, second, std::strlen(second))) std::_Exit(13);
+    }
+    log("save");
+    if (!api->saveAs(doc, std::getenv("OUTPUT"), "odt", "TakeOwnership")) std::_Exit(14);
+    log("saved");
+    loop.phase = Loop::Close;
+    return 1;
+}
+
+int pollOnce(void *ctx, int timeoutUs) {
+    if (ctx != &loop || gettid() != loop.owner) std::_Exit(15);
+    if (loop.active) return 0; // Never issue another operation from a nested pump.
+    if (loop.phase == Loop::Done) return -1;
+    if (!ready()) {
+        if (timeoutUs) {
+            std::unique_lock guard(loop.mutex);
+            loop.changed.wait_for(guard, microseconds(timeoutUs > 0 ? timeoutUs : 20000));
+        }
+        return 0;
+    }
+    loop.active = true;
+    log("poll");
+    const int rc = advance();
+    loop.active = false;
+    return rc;
+}
+void wake(void *ctx) {
+    if (ctx != &loop) std::_Exit(16);
+    loop.changed.notify_all();
+}
+}
+
+int main(int argc, char **) {
+    for (const char *name : {"PROGRAM", "PROFILE", "INPUT", "OUTPUT", "MODE", "TMPDIR",
+                             "SAL_USE_VCLPLUGIN", "SAL_LOK_OPTIONS"})
+        if (!std::getenv(name)) return 2;
+    if (argc != 1 || std::strcmp(std::getenv("SAL_USE_VCLPLUGIN"), "svp")
+        || std::strcmp(std::getenv("SAL_LOK_OPTIONS"), "unipoll")) return 2;
+    const std::string mode = std::getenv("MODE");
+    if (mode != "plain" && mode != "list" && mode != "reopen") return 2;
+    loop.listed = mode == "list";
+    loop.reopen = mode == "reopen";
+    loop.owner = gettid();
+    std::setbuf(stdout, nullptr);
+    log("start", mode);
+    auto *kit = loop.kit = lok_init_2(std::getenv("PROGRAM"), std::getenv("PROFILE"));
+    if (!kit || kit->pClass->nSize != sizeof(LibreOfficeKitClass) || !kit->pClass->runLoop)
+        std::_Exit(3);
+    char *info = kit->pClass->getVersionInfo(kit);
+    if (!info) std::_Exit(4);
+    log("version", info);
+    kit->pClass->freeError(info);
+    kit->pClass->runLoop(kit, pollOnce, wake, &loop);
+    log("returned");
+    std::_Exit(loop.phase == Loop::Done ? 0 : 5);
+}

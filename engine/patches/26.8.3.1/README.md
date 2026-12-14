@@ -91,3 +91,41 @@ polls reproduce the blocker. The candidate must enter on its caller,
 reject nested entry and stay stopped after a negative poll. Inactive Kit,
 missing poll and null closure must retain the original early return.
 Desktop startup, public Kit runLoop and Writer are separate gates.
+
+## Public Kit document control
+
+The [Writer probe](../../../tests/engine-loop/kit-writer.cxx) uses only the
+public Kit ABI. Its [runner](../../../tests/engine-loop/check-kit-writer.py)
+pins the TDF Linux 25.8.3.2 control, generates its own inputs and checks four
+processes. Keep the experiment outside the product installation. An older
+libxml2 SONAME, if required, belongs in the test directory only. Use the
+verified copy from the control and leave the host loader configuration alone.
+
+From the checkout, with `program` set to the control's program directory
+and an existing private offscreen authorization:
+
+```bash
+set -eu
+d=$(mktemp -d "$PWD/.local/kit-writer.XXXXXXXX")
+link=()
+loader=()
+if [[ -n ${control_xml2:-} ]]; then
+  link=(-Wl,--no-as-needed "$control_xml2" '-Wl,-rpath,$ORIGIN/lib')
+  loader=(--libxml2 "$control_xml2")
+fi
+g++ -std=c++17 -Wall -Wextra -Werror -O1 -pthread -Iengine/lok25 \
+  tests/engine-loop/kit-writer.cxx -ldl "${link[@]}" -o "$d/probe"
+python3 -B scripts/test/run-isolated-gui-tests.py --offscreen \
+  --human-authorized-active-host --owned-base "$d/runs" --timeout 190 \
+  --suite-name kit-writer-control -- /usr/bin/python3 -B \
+  "$PWD/tests/engine-loop/check-kit-writer.py" "$program" "$d/probe" "${loader[@]}"
+```
+
+The setup must reach A1. Plain input begins after the first paste. Numbered
+input begins at the first editable position following the generated prefix.
+In both cases one outer poll issues physical Tab, paste and Save As without
+waiting for a cell callback. Inspect the saved ODF and an independent
+re-export of each file. Only the plain case may write B1. The list case
+must retain text in A1 and increase its list depth. A callback on its own
+cannot satisfy these checks. The reference binary identity check must stay
+intact when testing a separately attested experimental build.
