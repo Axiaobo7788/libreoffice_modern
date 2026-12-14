@@ -150,6 +150,64 @@ packages and services yielded `pair-entry-04` and the tracked
 `check-entry-04` comparison. Retain tarball Git and SQL parser diagnostics.
 This subset does not load Writer or test desktop startup.
 
+**Writer pair and teardown (M1-2 SEALED for Linux SVP).** The same Kit
+entry patch sufficed for physical Tab in the two 25.8 controls above.
+No new Writer API, location estimate or callback barrier was needed.
+At the pinned source, `SwXTextDocument::postKeyEvent` enters
+`SfxLokHelper::postKeyEventAsync`. Its `postEventAsync` calls
+`LOKPostAsyncEvent` inline for unipoll and posts a VCL user event otherwise.
+This is an execution path for valid live views, not a general receipt
+for dropped keys, asynchronous commands, nested edits or callbacks.
+
+Retain these assembly failures under `engine-loop-01`. The first two
+builds could not load either fixture. In `check-writer-01` the plain
+case exited 11 and the list case crashed (SIGSEGV), both before Tab.
+The unpatched threaded control failed to load too. Its exception stacks
+identified SwScrollbar reading missing `svt/ui/scrollbars.ui`, then
+ModuleUIConfigurationManager requesting FileSystemStorageFactory.
+Adding UIConfig_svt alone still gave empty references. With fsstorage,
+unordf and xmlsecurity all six opens succeeded, but `check-writer-03`
+failed after the jump and before input. SfxInfoBarWindow builds
+`sfx/ui/infobar.ui` on idle even without a display. Keep `pair-open-01..04`,
+the load and edit diagnostic stacks, and upstream UIConfig warnings
+(svt 6, sfx 7). The storage group changed together. Individual necessity
+of every service was not isolated. The gate now rejects incomplete pairs.
+
+Adding UIConfig_sfx yielded the 44-component, 214-file pair with only
+VCL different. SHA-256 `552c5296466d4c79a1840698fd8ab3ee8e50a91c4805d65d16334d6d3b323a90`.
+At `9e78cf4`, `check-writer-04` completed both scenarios. The plain trace
+recorded Tab, paste, Save As, saved and B1 notification at 11–15.
+The two new exports and their independent reopens matched the four
+release control documents. Local `kit3/load-audit.json` SHA-256
+`800058769eb25d5f30199c259a70fcc7961688a6a33658042224dfe92ca44184`.
+
+At `8aea681`, `matched-control-{main,worker}-01` on 25.8 and
+`check-writer-{main,worker}-01` on 26.8 matched all 16 ODT results.
+Each worker detached callbacks, closed its document, returned from
+runLoop and destroyed Office on its caller, then joined on a different
+thread. Removing any of those five events failed the trace checker.
+Keep the 25.8 language diagnostic. No 26.8 stderr. Local
+`kit4/review.json` SHA-256
+`16bc39a0bd501a048864d1146c532d5d31011c92f129f4872949ab81f4acf28b`.
+Private offscreen ownership and cleanup checked. Inactive Kit, recursion
+and threaded controls are scoped evidence. Actual graphical desktop,
+Modern helper on that pair and full migration regression were NOT RUN.
+
+Metrics from `eca88fe..8aea681` (application code separate from the
+1,136 lines of isolated probes, test wiring and session regressions).
+The 38 application deletions were edits to existing paths. No deployed
+workaround was removed. One local upstream candidate, no submission.
+
+```text
+ADDED_CORE_LOC: 13
+ADDED_MODERN_LOC: 95
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

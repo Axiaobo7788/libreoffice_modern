@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `0e5d05255c8d1a7805dee4f31aff4aa585d1d3e9`
-REMAINDER_AUDIT_SOURCE: `0e5d05255c8d1a7805dee4f31aff4aa585d1d3e9`
+CURRENT_CHECKPOINT_SOURCE: `8aea6811f74a9c3451a689ef7e6a87c20a5c1d46`
+REMAINDER_AUDIT_SOURCE: `8aea6811f74a9c3451a689ef7e6a87c20a5c1d46`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-2 / ACTIVE — Linux Kit 单线程事件循环与 Modern 保存顺序回归，实验分支隔离`
-NEXT_READY: `READY — 为 26.8 自建 Kit 加入同源 Writer 模块，在新配对上用 29ac037 的校验器验证实体 Tab 后同轮粘贴、保存与独立重开，覆盖普通和编号段落。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 的 26.8 自建 Kit 入口与退出已在 0e5d052 验证，25.8.3.2 真实文档对照通过。c5baeaf 的跨文档保护、隔离保存、合成输入和 Shared Core Smoke 通过。26.8 候选的文档语义、完整应用门禁、实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-3 / ACTIVE — 受控 26.8 Kit 经 Modern helper 的文档往返，实验分支隔离`
+NEXT_READY: `READY — 复用 3faa1a8 的匹配头文件和 ABI 边界，为 8aea681 的隔离副本构建仅绑定已验证候选文件清单的 helper，先验证拒绝不匹配的运行时，再走真实文档路径。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 Linux SVP SEALED，8aea681 公开 Kit 主线程与工作线程两版 16 份 ODT 结果一致。c5baeaf 的跨文档、保存保护、合成输入和 Shared Core Smoke 通过。26.8 的 Modern 集成、完整应用门禁与实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -33,25 +33,25 @@ CI_STATUS: `SUCCESS`
 
 - 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
-- VCL 入口局部验证见 `engine-loop-01/vcl-pair-01/receipt`。仅候选库有首次 poll，已排除缺少桥导致的启动失败，保留原版探针 SIGSEGV 和第一次增量编译超时。公开 Kit 配对见 check-entry-04：106 个文件仅 VCL 不同，原版在主线程和独立线程均未轮询，候选各一次，两版 threaded 均可销毁。启动对照不代表文档正确性。
-- 25.8 真实 Kit 基准已校准。普通表格换格，编号段落留在 A1 且加深一级，均验证同轮保存和新进程重开。保留首版前缀判据失败 writer-t25-01、正式对照 public-loop-control-01 和关闭数据库支持时的 Kit 链接失败。见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。只有单线程路径失败或语义不足时再评估操作回执。
+- VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
+- 25.8 真实 Kit 基准与候选均按段落语境区分换格和列表缩进，独立进程重开相符。保留旧前缀判据失败与数据库禁用链接失败。优先验证实际 helper 的 ABI、调度与保存边界。它能决定是否沿用现有进程隔离。通用回执和更多同类竞态暂缓，JSDialog 能力不能由本切片推断。
 - Modern 并行回归：保存通知内替换文档，曾使 A 的粘贴进入 B 的正文。正文与光标相同的另一文档也曾被替换首字母。902c4a3 与 c5baeaf 在派发前检查原文档，八条路径均保留 B 的正文与 clean 状态。未证明日常 GUI 可触发，未进入 main。见 `.local/m1-26.8.3-differential/engine-loop-01/` 的 negative-01、session-audit.json、switch-01、second-audit.json、replace-switch-01、third-audit.json 和 smoke-03。
 - PARKED — 原版 threaded 投产。已排除定时、目标、状态、权限、显式换格与队列回调作为通用按键回执。RESUME WHEN 新版本或新契约提供可验的执行顺序。投产仍需完整差分、所需 CI 和 Human。常规 REVIEW_DEFERRED，边界二审 REVIEW_PENDING，未在宿主桌面开启审查。
 
-### Phase 2 Architecture Batch — M1-2 / Linux Kit unipoll lifecycle
+### Phase 2 Architecture Batch — M1-3 / Modern helper differential
 
 ```text
-ROOT_CAUSE: The pinned Kit initializes VCL, then runLoop reaches an already-initialized fast return before the first poll.
-HYPOTHESIS: A pre-initialized Linux Kit with a live poll client can enter the existing Sal main path exactly once.
-CURRENT_WORKAROUNDS: Threaded fallback and quarantined fence, SDK cursor and clipboard transaction experiments.
-TARGET_PRIMITIVE: Restore runLoop entry on its owning thread while excluding recursive and teardown entry.
-EXPECTED_USER_VALUE: Writer handles Tab in context before dependent paste and save.
-EXPECTED_WORKAROUND_DELETION: Avoid shipping queued-cell prediction, nested pumps and keyboard-to-command substitution.
-NON_GOALS: No Writer, layout, filters, format, public ABI or production runtime changes. No general receipt claim.
-UPSTREAM_TOUCH_SURFACE: Class A candidate, vcl/source/app/svmain.cxx at 861effc5289d539f15c4c18d1ba8579ffd78728b.
-EXPECTED_REBASE_RISK: Localized Linux entry check. Startup and shutdown are high risk. Preserve existing nested entry handling.
-SUCCESS_CRITERIA: Matched pristine and patched builds, caller-thread poll and exit, desktop/threaded independence, synthetic table and list input, immediate save and fresh-process XML. Promotion remains separate.
-ROLLBACK_CONDITION: On recursive entry, crash, hang or semantic drift isolate the build, drop the candidate from consideration and retain the pristine baseline.
+ROOT_CAUSE: Public Kit success omits Modern's distinct ABI, queue, callbacks and helper lifetime.
+HYPOTHESIS: The existing isolated worker can retain unipoll on the tested candidate without cell prediction.
+CURRENT_WORKAROUNDS: Quarantined threaded adapter and per-operation target checks.
+TARGET_PRIMITIVE: Experimental helper bound to one attested 26.8.3.1 headless pair and matching headers.
+EXPECTED_USER_VALUE: Physical Tab and immediate paste survive save and reopen through the actual product path.
+EXPECTED_WORKAROUND_DELETION: Avoid shipping the threaded fallback, guessed waits or a separate paste queue.
+NON_GOALS: No production runtime switch, dialog emulation, new Writer behavior or general receipts.
+UPSTREAM_TOUCH_SURFACE: Reuse M1-2 entry patch only. No new Core changes planned.
+EXPECTED_REBASE_RISK: Experimental ABI boundary and service selection. Preserve all 25.8 loader checks.
+SUCCESS_CRITERIA: Reject mismatched inputs, validate real isolated helper startup and ordinary table editing with independent ODT, reopen and shutdown evidence. Keep unsupported paths explicit.
+ROLLBACK_CONDITION: Isolate any failed build, refuse ambiguous ABI, preserve negative evidence and keep 25.8 production.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
