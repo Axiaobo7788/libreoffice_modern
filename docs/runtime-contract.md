@@ -42,7 +42,7 @@ arguments and the same OpenCL policy. It deliberately does not assert teardown.
 
 ## M1 stock differential
 
-**Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-13.** Experiment `3faa1a8` includes the
+**Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
 staging tools from `6746c8e`. Main retains the 25.8 helper and packaging contract.
 Do not promote, package or open personal files in this experimental build.
 
@@ -55,7 +55,13 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `60c79f217f7ce073bae613db8aad56c90a0c30c53a1a46a21e9f5ed9b5120cfd`.
+`differential-index.json` has SHA-256 `146ba256722bd65cbdc9ac42579bbb0dda2c839cde6622f10c9c9c7c4d5b74f7`.
+The preceding `differential-index.before-long-table.json` has SHA-256
+`016194369f6a86f43430604572b00152f30f8afddcf925499803963c98fd3c75`.
+Previous snapshots `differential-index.before-input-tail.json` and
+`differential-index.before-paragraphs.json` have SHA-256
+`05b39747315d1daf2073a3612da9b782d2f0c8d7417abfac147f4a02317c1295` and
+`60c79f217f7ce073bae613db8aad56c90a0c30c53a1a46a21e9f5ed9b5120cfd`.
 The previous `differential-index.before-image-wave.json` has SHA-256
 `116f7f36ba9e3fd7ca524f27676977163a7047d13ae5c32b5a1e70e78a3890e6`.
 The previous `differential-index.before-save-order.json` has SHA-256 `0bfb99617803ad13006961e0bbcb34720ee3917bedf916d40783e03ad7d7b112`.
@@ -576,6 +582,74 @@ setup before injection. Six incidents span the three failed functions.
 Keep the initial incident-count verification failure and libcurl warnings.
 No saved-cell conclusion follows from these setup assertions alone. Private
 virtual Wayland receipts confirm cleanup without Fcitx in both subsets.
+
+**How far does the guarded table probe get?** `paragraphAdmission`
+confirmed two physical paragraphs in B1, four adversarial refusals and
+the old single-line refusal. All six exports survived independent reload.
+The focus-only wait timed out on the successful write. Callback 67 carried
+the last paragraph while 62 did not. Keep the timeout. At `1fa932a` the
+[paired probe](../tests/stock-lok/README.md#two-successive-tab-and-paste-requests)
+checked B1 then two actual A2 paragraphs, current paragraph and caret.
+`pairParagraphs` verified 24 SDK outcomes including 11 pre-dispatch
+rejections and two uncertain effects. Preserve the initial missing Kit
+declaration build failure. Only disposable probes accept the additional LF.
+
+`paragraphHelper` and `paragraphFault` used a preflight and the tracked
+experimental overlay respectively. Both reached all four original fault
+functions (Qt 6/6 with setup and cleanup). Each recorded 27 transitions,
+eight confirmed pastes and four shutdown acknowledgement warnings.
+These results do not replace the original three setup failures.
+`tableOrders` checked 23 functional rows (structure 8, delete 7, select 4,
+insert 4) on the latter helper. Of 89 retained ODTs, 75 were five snapshots
+each for 15 structure/delete rows. Per-cell paragraph sequences agreed for
+baseline vs Undo and applied vs Redo vs reopen. Keep libcurl warnings.
+
+**Can a paste overtake text within one cell?** `inputTail` started each of
+12 SDK cases at a verified empty B1, eliminating initial Tab drift from
+this comparison. After posting a key or Kit extended text, immediately paste
+`-paste`. Both same-turn calls and the owner-thread extended input returned
+true with only the suffix present. After the queue advanced the suffix
+preceded the input. A1 remained intact. The owner-thread key was ordered.
+All 24 snapshots matched fresh exports. The diagnostic exited 1.
+
+Two successor callbacks checked the original model, controller, table, view,
+whole prefix and [collapsed end position](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/unocore/unotext.cxx#L966-L984)
+before writing. Four missing-input or moved-caret controls withheld the
+paste. Two controls deliberately ignoring the moved caret wrote at the
+start despite matching text and returned uncertain. At `2a68237` both
+[plain tail probes](../tests/stock-lok/README.md#can-paste-overtake-typing-after-the-move)
+and both save controls matched in `plainTail`. The immediate Tab arm
+again persisted combined A1 and empty B1 (exit 1). All 15 adjacent SDK
+cases met their separate contracts. No timing fix or key receipt follows.
+
+In `sessionTail` the original `3faa1a8` worker ordered four samples.
+The empty-only table overlay rejected both tails following extended input.
+Even after observing the prefix, Save reported success with just the prefix
+on disk. Ordinary key input clears the old guard, so two ordered key samples
+supply no protection proof. `prefixCheck` used the same caller and a local
+overlay permitting a single prefix after blank arrival. Four saved edits
+and their copies matched eight fresh exports. Both immediate saves were
+followed by dirty notifications. Retain the QBitArray build warning.
+
+`tailSave` reused the earlier two-ticket probe with actual B1 and A2
+pastes separated by a second Tab and a key or extended input. Two rejected
+tails withheld Save, created no destination, protected immediate close and
+preserved B1 plus the A2 prefix in diagnostic copies. Four confirmed pairs
+saved the expected result. All ten exports matched independent reopens.
+These are single-view, generated-document tests. No general typing,
+composition, cancellation or save contract has been established. The
+prefix and paired-save overlays remain outside the product.
+
+The same private helper completed the other four table groups in
+`tableLong` (12 test rows excluding setup and teardown). Two of the four
+split-table cases filled native 4×2 tables without a wait between Tab and
+paste. All 14 transitions had corresponding checks and readbacks. Those
+documents lived in temporary storage. In the separate split-cell workflow,
+all 15 retained ODTs matched the original oracle hashes. Each Undo restored
+the baseline content.xml byte for byte, and Redo and reopening matched the
+applied XML. Three resource shutdown warnings during fault injection and the
+loader warnings remain in the logs. These nine table groups across three
+runs used an experimental helper and do not clear the earlier failures.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined
