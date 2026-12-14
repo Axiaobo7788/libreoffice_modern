@@ -355,6 +355,40 @@ itself. A successful write to the first cell must remain protected even
 before Writer reports the document modified. This experiment permits no
 third edit, second save or generalization to unrelated paste results.
 
+### Read-only view and clipboard admission
+
+Keep this diagnostic separate from the ordered paste overlay. Use a fresh
+source export of `3faa1a8` only. Apply [paste-access.diff](spike/paste-access.diff)
+from that copy's root with `patch -p1 -F0 --batch`. Build `lm_backend` there
+with `LM_STOCK_LOK26` OFF for 25 and ON for 26. Link the matching library,
+headers and definitions in each session probe. Keep the two original
+helper executables unmodified. Never apply the diff to a working checkout.
+
+Use the isolated offscreen launcher, a privately owned plain-text clipboard
+and generated table seeds. File permissions apply only to disposable clones.
+Connect the session and real registry before opening a document. Log the
+epoch, native EditDoc state, paste receipts, dirty and Undo depth.
+
+1. Without the overlay, compare owner-read-only and writable clones. On first
+   ready, trigger `edit.paste` once. After initial permission and recording
+   notifications, Save a Copy, stop, inspect XML and re-export in a new process.
+   Compare the actual insertion against the positive receipt on both builds.
+2. With the overlay, require [pasteWithheld](spike/PasteAdmission.hxx) at
+   first ready while permission is unknown, inside the first EditDoc signal
+   before the session applies it, and after confirmed read-only. Check zero
+   receipts and an unchanged copy on the locked path. On the writable path
+   dispatch a **new** Ctrl+V once permission is known. Require one receipt,
+   one Undo entry, one insertion in both exports and a protected stop.
+3. On one worker open writable, locked, then writable clones. At each ready
+   repeat the unknown-state checks, then refuse plain paste for the prior
+   epoch. Trigger Paste Unformatted once on the third document and verify
+   that only the third epoch produced a receipt and an insertion.
+
+The guard consumes the shortcut while access is unknown, even on a document
+that later proves writable. No input is queued or replayed. This exposes a
+usability cost and leaves the physical-key ordering problem open. The probe
+does not exercise drag and drop, IME, every editing path or a production UI.
+
 ### Late confirmation after refused storage
 
 Apply [late-paste.diff](spike/late-paste.diff) only to a disposable copy of

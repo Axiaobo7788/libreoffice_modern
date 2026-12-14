@@ -1,0 +1,73 @@
+--- a/document/DocumentSession.h
++++ b/document/DocumentSession.h
+@@ -1660,6 +1660,10 @@
+   }
+   Q_INVOKABLE bool pasteImageClipboard(quint64 expectedEpoch);
++  bool clipboardWriteAllowed() const {
++    // LoadReadonly alone cannot establish write access to the current view.
++    return m_ready && m_nativeEditStateKnown && !m_readOnly && !m_recoveryRequired;
++  }
+   bool plainTextPasteAvailable() const {
+-    return m_ready && !m_readOnly && !m_recoveryRequired &&
++    return clipboardWriteAllowed() &&
+            !literalReplacePending() && !exclusiveDocumentOperationPending() &&
+            !savePending() && !exportPending() && textContextValid();
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -9410,5 +9410,6 @@
+ }
+ void DocumentSession::pasteClipboard() {
+-  if (exclusiveDocumentOperationPending() || literalReplacePending())
++  if (!clipboardWriteAllowed() || exclusiveDocumentOperationPending() ||
++      literalReplacePending())
+     return;
+   const auto *current = QGuiApplication::clipboard()->mimeData();
+@@ -9421,5 +9422,5 @@
+   invalidateGraphicContext();
+   const auto *data = QGuiApplication::clipboard()->mimeData();
+-  if (!data || !m_ready || m_readOnly)
++  if (!data || !clipboardWriteAllowed())
+     return;
+   const QByteArray mime = data->hasHtml()
+--- a/commands/CommandRegistry.cpp
++++ b/commands/CommandRegistry.cpp
+@@ -251,4 +251,6 @@
+     m_lastReadOnly = m_session->readOnly();
+     for (auto *c : m_commands) {
++      if (c->id == "edit.paste")
++        continue; // Refreshed on the native permission transition as well.
+       if (c->id == "writer.tableSelectTable" && !m_session->ready()) {
+         if (c->stateObserved || !c->value.isEmpty()) {
+@@ -408,4 +410,14 @@
+ }
+ void CommandRegistry::refreshValueAvailability() {
++  if (auto *paste = get("edit.paste")) {
++    const bool reset = !m_session->ready() && !paste->value.isEmpty();
++    const bool enabled = m_session->clipboardWriteAllowed() && paste->value != "disabled";
++    if (reset || paste->enabled != enabled) {
++      if (reset)
++        paste->value.clear();
++      paste->enabled = enabled;
++      emit paste->stateChanged();
++    }
++  }
+   if (auto *action = get("edit.pasteUnformatted")) {
+     const auto *mime = QGuiApplication::clipboard()->mimeData();
+@@ -1502,4 +1514,9 @@
+       }
+       c->value = value;
++      if (c->id == "edit.paste") {
++        c->enabled = m_session->clipboardWriteAllowed() && value != "disabled";
++        emit c->stateChanged();
++        continue;
++      }
+       if (value == "disabled")
+         c->enabled = false;
+@@ -1538,4 +1555,7 @@
+   if (!c || !m_session->ready())
+     return false;
++  if ((id == "edit.paste" || id == "edit.pasteSpecial" ||
++       id == "edit.pasteUnformatted") && !m_session->clipboardWriteAllowed())
++    return true;
+   // Reset has an authoritative EnabledPayload contract. Consume an unavailable
+   // shortcut without falling through to raw LOK input or inventing availability.
