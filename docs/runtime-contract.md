@@ -55,7 +55,12 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `c64b665709f02c978fa6b1030b1368d15e64344e2ad28c3797484e5892b16039`.
+`differential-index.json` has SHA-256 `0bfb99617803ad13006961e0bbcb34720ee3917bedf916d40783e03ad7d7b112`.
+The previous `differential-index.before-loop-edit.json` has SHA-256 `a59267b96444b7634a61fdcf174210d66a85f349633e8d77612fc951a0f79337`.
+The previous `differential-index.before-dialog.json` has SHA-256 `3539f900d72a8d600ef0ca81188fc5c70e20b2e91ab338a43132f85e8e81fca9`.
+The previous `differential-index.before-history.json` has SHA-256 `6ca742881bc35d6ebd5b2eaf4532cb2f461730118074a03931a37b142f44a77b`.
+The previous `differential-index.before-closure.json` has SHA-256 `af0eacd9c6d0b5f3b2e584f929202cd7f3c70a99c173b7e556246f5ee5a3720f`.
+The previous `differential-index.before-occupied.json` has SHA-256 `c64b665709f02c978fa6b1030b1368d15e64344e2ad28c3797484e5892b16039`.
 The previous `differential-index.before-save.json` has SHA-256 `acf7a098820856500e68c54e3a582bcd16cbc6d91b2da3b9991ce72e30576bc9`.
 The previous `differential-index.before-session.json` has SHA-256 `8b9a1a6a2ec1bc6f3060d84ed2f39014f25a2493eec5278649c582ab5dfa668e`.
 The previous `differential-index.before-sequence.json` has SHA-256 `a6aea9952fb3a3951bd0a2e2b0831404cb7a153aae2646fa41ac7866d727a60a`.
@@ -85,7 +90,7 @@ a libcurl version warning from libproxy. No release qualification.
 | Classification | Evidence and boundary |
 | --- | --- |
 | ENVIRONMENT_BOUND | The sealed TDF 25.8 oracle and local M0-T index were unavailable. Dev f48bd21 gave one poll and 6/6 selected Foundation results on the earlier comparison build. Python 3.14 exposed a pre-existing symlink-loop check failure. The isolated tooling passed 26 cases with strict resolution. Main still has the old check. |
-| UPSTREAM_CHANGED | Office/document sizes changed from 208/640 to 216/632. Accessibility slots moved from 560/568/576 to 552/560/568. JSDialog disappeared. The candidate guards all 15 paths, including eight previously unguarded dispatches. Only the typed Word Count refusal was exercised end to end. |
+| UPSTREAM_CHANGED | Office/document sizes changed from 208/640 to 216/632. Accessibility slots moved from 560/568/576 to 552/560/568. JSDialog disappeared. The candidate guards all 15 paths, including eight previously unguarded dispatches. The initial end-to-end check covered only Word Count. See the separate IPC refusal probe below. |
 | NEW_BLOCKER | Stock unipoll returned with zero polls. The isolated debugger saw InitVCL before ImplSVMain and no ImplSVMainRun. Compare [initialization](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/desktop/source/lib/init.cxx#L8396-L8405) with the [already-initialized return](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/source/app/svmain.cxx#L189-L200). |
 | PARTIAL experiment | The threaded probe saw 17 callbacks off the owner thread. The worker queued owned copies and checked epoch on receipt. The early development build rendered the controlled ODT in `writer-first.png`. No final-build visual claim. Embedded Math requires the original poll teardown barrier and was guarded. |
 | PARTIAL recovery | Undo/Redo first failed with unknown graphic selection. Immediate registration observed native EMPTY while 3/100 ms delays missed it. Earlier subscription preserved the unknown-state guard. An intermediate Word Count test expected the worker error at the session layer. Final checks cover both messages. Isolated offscreen `contract_final` 12/12 and `fault_final` 6/6 include setup/cleanup. Timing independence remains unproven. |
@@ -453,6 +458,53 @@ owner's narrow two-receipt policy. The three local directories retain
 `verified.json`, replay instructions and `SHA256SUMS`. Keep all five
 exit-3 observations, the initial generator failure and QBitArray warning.
 No application or Core patch was installed.
+
+**Occupied target and history.** On the same disposable overlay, two
+ordinary requests targeted a table with A2 already containing `Keep A2 原文`.
+The guard rejected the second write without an injected fault. The earlier
+proxy reported save success anyway. The paired probe withheld that save and
+protected the confirmed B1 edit against immediate close. In `occupied-15`
+and `history-17` fresh exports kept the original A2. The accepted pair
+traversed native undo depths 2 → 1 → 0 → 1 → 2 with dirty false only at the
+saved depth. The partial pair traversed 1 → 0 → 1 with dirty false only at
+zero. All eight Save a Copy snapshots matched fresh-process XML by cell.
+No support for editing nonempty targets is implied.
+
+**Loop entry correction and cross-mode control.** The old test passed a
+null client context. [SVP requires a live closure](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/vcl/headless/svpinst.cxx#L473-L483).
+In `closure-16`, changing just the context on the same worker let Dev
+f48bd21 poll. TDF 26.8.3.1 still returned before polling on both threads.
+The [standalone probe](../tests/stock-lok/README.md#separate-startup-report-for-upstream-review)
+at `3548bd9` uses a live context. [caa4036](https://github.com/LibreOffice/core/commit/caa4036188edddc071a428f53a8d858d8fab3585)
+is an ancestor of the candidate. The early return matches the traced
+startup sequence. Neither a binary bisect nor an upstream filing was made.
+
+`stockOrdering.loopEdit` links `loop-edit-19`. One generated input, one
+C++ source, matching headers per build, four predeclared arms, exit 1.
+Each output was loaded and exported again in a new process and profile.
+
+| Runtime | Threaded XML and re-export | Unipoll XML and re-export |
+| --- | --- | --- |
+| Dev 25.8 f48bd21 | Both strings in A1 | A1 and B1 correct |
+| TDF 26.8.3.1 861effc | Both strings in A1 | Returned before load, no file |
+
+For 26.8 threaded, relative to Tab submission, both key calls returned
+at 0.037 ms, paste returned true at 1.355 ms and B1 was reported at
+19.688 ms. The earlier paragraph callback contained both strings.
+[The pinned key path](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sfx2/source/view/lokhelper.cxx#L1273-L1291)
+delivers directly in unipoll and posts a user event otherwise. The Dev
+control establishes neither TDF 25.8 equivalence nor universal ordering.
+No threshold or delay is a completion test.
+
+**Candidate IPC refusals.** `typedDialogRefusals` links `dialog-18`.
+The original `3faa1a8` experimental helper returned 23 correlated
+asynchronous refusals including 15 unchanged edit notifications and
+eight read queries. Only eight errors explicitly cited unsupported runtime
+capability. Others can reject context earlier. Original input bytes,
+copied body and cell text survived independent reload. This does not exercise
+23 full UI workflows. Retain the QBitArray warning and both indexer errors.
+These five directories each contain replay instructions, a verification
+script, verified records and SHA256SUMS under the existing local index.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

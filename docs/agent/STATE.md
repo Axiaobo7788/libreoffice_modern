@@ -18,20 +18,21 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `c8456d534f7e188ec87d110fa648fb3166a16283`
-REMAINDER_AUDIT_SOURCE: `c8456d534f7e188ec87d110fa648fb3166a16283`
+CURRENT_CHECKPOINT_SOURCE: `3548bd905bc2cbfcac4ff8b9a38e97de3d3ad937`
+REMAINDER_AUDIT_SOURCE: `3548bd905bc2cbfcac4ff8b9a38e97de3d3ad937`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 在合成 2×2 ODT 预填 A2，正常传递两笔回执。验证第二笔因目标已有文本而拒绝时，B1、A2 原文、保存和关闭保护能否同时成立。禁止重放未确认写入。`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — pastePair 23 SDK cases, pairSession 7 controls, pairSave 15 probes incl. 5 exits 3. Final experimental 3 saves reopened and 4 refusals guarded. Earlier payload 14, unipoll zero polls ×8 vs Dev timeout ×8, eventPump 7/10 mismatches, lifetime exit 78, overlay table 6/6, Foundation 12/12, fault 6/6, insertion history focus FAIL (12). Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 在隔离 stock 26.8 对比 Tab 后排队的纯文本输入、异步粘贴与立即保存。核对保存文件、队列处理后副本及各自重开，区分内容漏存和错格。不得把文本输入当成通用粘贴。`
+VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 23 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
+- 上述 CI 只属于远端 main 的记录。实验分支 `codex/m1-stock-lok-reproducer` 的 hosted CI、完整 M1 分波均 NOT RUN。主线保留 25.8.3.2，旧实验基底 `3faa1a8` 与本轮 overlay 均禁止打包或打开个人文件。实验分支完整 handoff BLOCKED，新增 `tests/stock-lok/` 的 25 个独立文件触发应用差异保护。静态检查通过，Git 核实相对 `33aa49c` 无其他非文档差异。保留原检查与历史应用身份。
 - **DOCUMENT CORRECTNESS = HUMAN（仅投产），M1 PRODUCTION PROMOTION = BLOCKED**。原 helper 与无 Qt stock LOK 各自四次中三次写错 A1，重开仍错。插表历史焦点通知另有 FAIL。单视图空白格复核能拒绝四种干扰，重入后已写入也可能无法确认，禁止重放。两处断开均保护未保存状态。SDK 显式导航保留布尔值，但 VCL 回调内同步粘贴可越过物理 Tab。成功可写错，失败也可已写入。分轮排队的两组对照落入 B1，但省略 Tab 后独立移动到 B1 也能得到相同确认与 XML，XKeyHandler 没收到原键。见[运行时差分](../runtime-contract.md#m1-stock-differential)和本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `stockOrdering`。
 - 双请求实验已定位重入时第二笔越过第一笔读回、单靠保存成功掩盖第二笔拒绝、失败回调内可无提示关闭。见 `pastePair / pairSession / pairSave`。最后一组仅在空白格真实读回、两笔有序回执和一笔保存下保护成功。未证明通用 Tab 因果、跨视图或丢失回执后的恢复。旧的视图剪贴板覆盖、事件泵额外导航、取消后读取与轮询失败仍保留在同一索引。
+- 新对照见 [M1 差分](../runtime-contract.md#m1-stock-differential)。预填 A2 后旧实验仍会掩盖第二笔拒绝，双回执保护了 B1 和 A2 原文。25.8 Dev 轮询超时与空回调上下文有关。26.8 使用有效上下文仍在加载前返回。两个版本的 threaded 对照均持久写错，不能据此推论 25.8 正式应用。
 - RESUME WHEN：磁盘和内存压力已缓解，交换空间曾仅余 4 MiB，继续限制为串行小样本。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
 
