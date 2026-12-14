@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `de02164f870f5e24d2daad4b29ebb31f75146332`
-REMAINDER_AUDIT_SOURCE: `de02164f870f5e24d2daad4b29ebb31f75146332`
+CURRENT_CHECKPOINT_SOURCE: `7b1d18b7dd7a4944e6031e31f5af3491312ab6ef`
+REMAINDER_AUDIT_SOURCE: `7b1d18b7dd7a4944e6031e31f5af3491312ab6ef`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-8 / ACTIVE — 按键连续输入跨越已保存版本的撤销边界`
-NEXT_READY: `READY — 对照 J 与保留 Writer 保存点的候选，验证输入 b、保存、输入 c、撤销、重做、另存与重开。区分拥有文件的保存和仅导出副本。`
-VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-7 限定结论 SEALED。de02164 候选 J 单格选区五项、Modern 历史换格、普通与列表、38 项 Qt 结果及 Shared Core Smoke 通过。完整应用门禁与实验分支 hosted CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-9 / ACTIVE — 历史列表必须指向用户实际选择的编辑版本`
+NEXT_READY: `READY — 在 K 单写者 helper 对照当前与过期的撤销菜单。先为选定历史项建立可验证的输入边界，拒绝已知过期的选择，保留普通 Undo 与新的有效请求。`
+VALIDATION_STATUS: `M1-1 NEGATIVE SEALED。M1-2 至 M1-8 限定结论 SEALED。7b1d18b 实验包 K 的保存点对照、Modern 另存重开、49 项相邻 Qt 结果和 Shared Core Smoke 通过。崩溃与超时警告保留。完整应用门禁及实验分支 hosted CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -42,22 +42,23 @@ CI_STATUS: `SUCCESS`
 - M1-5 见[计数快照](../runtime-contract.md#m1-5-writer-count-snapshot)。候选 G 已修正 ODT 重开后中文计数归零。只验证了手动查询，不能声称已恢复字数统计窗口。原生标签、非空批注和实时更新留到消费层验证。
 - M1-6 的[单步回执与跨格失败](../runtime-contract.md#m1-6-writer-history-result)分开判定。H 的回复与实际 Undo、Redo 一致。两版 Kit 均把重做恢复的 A1 选区延长到 B1，一次粘贴写入两格并持久化。25.8 受控对照同样失败，未改动该基线。
 - M1-7 [单格选区](../runtime-contract.md#m1-7-selected-cell-travel)。保留 H 的正反向及多段双写、I 的多段双写和首个多段探针超时。J 仅在受控 Kit 路径修复，未更改 25.8 发布包。原生桌面、多重和保护选区未验收。
-- Remainder：已有保存点误判 clean 的跨版本证据影响关闭保护，优先于历史菜单迟到与缺失的对话框。下一个决策是能否让原生分组尊重已保存版本，保留 Modern 未确认编辑保护，不再枚举回调。
+- M1-8 [保存点](../runtime-contract.md#m1-8-writer-typing-savepoints)。J 的撤销清空 A1，重做错误报告 clean。K 的普通连续按键不再合并进已保存动作。保留首编译错误，Modern 撤销回磁盘版本仍可能要求确认。覆盖写、删除与多人场景 DEFERRED，出现相应工作流证据时恢复。
+- Remainder：用户展开的历史列表可能显示粘贴却撤销输入（historyArrival）。相同列表和递增接收代次均不能证明目标，单步成功也不证明用户选中的动作正确。优先阻止可证的过期操作，其次是未确认编辑的关闭保护及对话框可用性。保留原保护，不继续枚举相同顺序故障。
 
-### Phase 2 Architecture Batch — M1-8 / Writer typing across a savepoint
+### Phase 2 Architecture Batch — M1-9 / Writer history selection
 
 ```text
-ROOT_CAUSE: An insert can extend the very action that marks the saved state. Redo may then call changed text clean.
-HYPOTHESIS: Excluding the marked action from Kit typing coalescence preserves Undo to disk and dirty Redo.
-CURRENT_WORKAROUNDS: Modern retains unresolved intents despite native clean signals. History counts cannot identify the saved text.
-TARGET_PRIMITIVE: Native Writer preserves the last owned savepoint as an undo boundary during adjacent typing.
-EXPECTED_USER_VALUE: Undo restores the saved text and Redo cannot silently discard unsaved typing.
-EXPECTED_WORKAROUND_DELETION: Avoid frontend history fingerprints, injected breaks or resave loops.
-NON_GOALS: No release, broad history rewrite, change to close guards or general operation receipts.
-UPSTREAM_TOUCH_SURFACE: J plus the internal Writer save-mark and typing grouping check only.
-EXPECTED_REBASE_RISK: Moderate. Keep ordinary grouping, independent copy and RSID handling intact.
-SUCCESS_CRITERIA: Compare J and candidate using native counts, clean status, saved XML and independent reloads. Preserve ordinary typing groups.
-ROLLBACK_CONDITION: Reject false clean, broken ordinary grouping or changes to the owned file without Save. Return to J.
+ROOT_CAUSE: A menu delivery generation identifies an observation, not the edits that preceded it. Selecting an old entry can undo newer text.
+HYPOTHESIS: In the single-owner candidate, tying a list to the edit boundary that produced it allows stale selections to be refused before mutation.
+CURRENT_WORKAROUNDS: History count queries, label comparisons and refresh on unrelated callbacks cannot establish the selected target.
+TARGET_PRIMITIVE: A per-document precondition for consuming a displayed history list, including superseded input.
+EXPECTED_USER_VALUE: Choosing Paste in a list cannot silently undo subsequent typing in the controlled workflow.
+EXPECTED_WORKAROUND_DELETION: Avoid label hashing, extra callback waits and frontend polling.
+NON_GOALS: No change to generic keyboard Undo, multi-view semantics, release or a general transaction framework.
+UPSTREAM_TOUCH_SURFACE: First isolate the ordering guarantee already present in K. No new Core change unless the owning executor cannot enforce it.
+EXPECTED_REBASE_RISK: Bounded to the selected-history path. Preserve wire compatibility and all existing epoch and readonly guards.
+SUCCESS_CRITERIA: Stale selection refused without mutation, current Undo and Redo accepted, independent saved/reopened XML agrees. Preserve the earlier failure.
+ROLLBACK_CONDITION: Reject an implementation that admits stale targets, strands a valid list, weakens close protection or changes ordinary Undo. Return to K.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

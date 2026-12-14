@@ -517,6 +517,55 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate
 ```
 
+## M1-8 Writer typing savepoints
+
+Bounded experimental result at `7b1d18b7dd7a4944e6031e31f5af3491312ab6ef` on the same 26.8.3.1 base.
+[0006 and replay](../engine/patches/26.8.3.1/README.md) changes the
+ordinary Kit insertion grouping candidate only. The saved action is
+still readable by RSID handling. No change to desktop grouping, filters
+or the frontend close guard. Keep the initial compile failure in
+`engine-loop-01/savepoint-01/compile-01.log`.
+
+In a fresh 2×2 document type b, save with ownership, type c, Undo, Redo.
+J's Undo returned empty and Redo reported clean for bc with b on disk.
+K returned b, then modified bc. Two subsequent keys cd still undid
+together. The non-owning copy control correctly had no save boundary
+and paste stayed a separate action. The same strict probe failed J for
+key and group, passed K for all four paths and checked all four cells in
+each of 12 exports and 12 independent reopens per package. Native
+`wasModified` is the flag **before** dispatch. A separate read-only
+command sampled the post-Redo state. No callback used as an input fence.
+
+Both Modern clients protected close after Redo. J failed the Undo text
+oracle. K retained a conservative unknown edit after Undo, confirmed
+dirty after Redo and wrote bc to a new file while preserving owned b.
+Reopen agreed. Keep the protection. No overwrite, deletion, nested
+group, multi-view or general clean-state claim. The ordinary and list
+differentials, selected-cell travel, counts, empty/locked history and
+three Shared Core Smoke groups passed. 49 related Qt results include
+setup and cleanup. Missing shutdown acknowledgements and deadline
+warnings occurred in deliberate crash/stall cases. Receipts under
+`engine-loop-01/helper-01/` show no private Fcitx and owned cleanup.
+The 25.8 baseline and promotion gate are unchanged.
+
+```text
+Writer K        23c6cf35ffd7b9e3c516ba3a8eba3ec5bd893e1e40ce20a91dc274b6f922f517
+manifest K      002d41ca674e4a88feb43fd475b50647b7bf12c76d36a8b1828f7a2b8fa27150
+worker K        5401a5ce0757022ef372ba3cae7a5fd364bf7fd0b044cb1cf9d430889b68becc
+control J       080e7455dfe42c0205414ebcad6da9734715e8a496f345637ee4b333d3f77430
+candidate K     25b1b38d8792b1c793aa7d6a4de312c72573c0e83879865577dc7dd965318d70
+typed J         419f447121228e89e48cd062d23e71930c493aeada5dc7d563b89ec8b2b90405
+typed K         9fdaac3de26547909f41ca7b81447943b3aa55d63ff0633b013e27881db303d3
+audit K         0a68743809251ac2d9e1b8347cbdb77d0f9e308f895fd694bed99468e7f08428
+ADDED_CORE_LOC: 12
+ADDED_MODERN_LOC: 0 production
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
