@@ -55,7 +55,8 @@ BuildId agreed. Tracking observations only were `libreoffice-26-8` at `a6d4a5108
 and master at `00068ba390a07c8bdd2765d34564dc274e01a996`.
 
 Ignored evidence lives under `.local/m1-26.8.3-differential/`. The index
-`differential-index.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
+`differential-index.json` has SHA-256 `0641e9454c384f35f57ba49a0c3efe54335c44553b3f74c09df7063286a62908`.
+The previous `differential-index.before-savepoint.json` has SHA-256 `eb7c87c53203508252cde67795b10662007b5620614953dd5a03aaf7df542c2f`.
 The previous `differential-index.before-history-menu.json` has SHA-256
 `f73359dd8bc43a564956dc95f2858932a1d9f0983b26211219c21e823289ddff`.
 The preceding `differential-index.before-release-history.json` has SHA-256
@@ -759,6 +760,30 @@ nor the action that a positional Undo will remove. An extra focus-triggered
 read may improve the display. It cannot admit a mutation or release Save.
 Retain the failed offline checks for the duration inferred from the last signal
 and the transient count mismatch. Neither is a permission to replay input.
+
+**Typing across an owned savepoint (M1, generated tables only).**
+Groups 58–67 add 124 independent re-exports. See the standalone
+[history](../tests/stock-lok/README.md#does-the-complete-kit-history-fingerprint-identify-an-edit)
+and [savepoint](../tests/stock-lok/README.md#does-undo-preserve-the-last-saved-version-across-grouped-typing)
+cases. No Core changes. Both release builds reproduced the clean-state error.
+This result is separate from the wrong-cell write after Tab.
+
+| Local groups | Fresh exports | Evidence |
+| --- | ---: | --- |
+| nativeHistory, mergedSnapshot, plainSnapshot, strictReload | 36 | A second grouped key produced no new undo action. Typing a 65th b left both counts and both full Kit history lists identical. Changing that character to c changed a label. Preserve both strict span failures, exit 91, wrong A1 in the immediate case and B1 `-pasteb` instead of `b-paste` in tail-key. Independent rich reads confirmed the persisted ordering. The injected span remained a failed inspection after reload. |
+| ownershipBoundary, plainBoundary | 28 | SDK B1 observation and plain A1 control. After saving b, typing c, Undo and Redo, Writer reported clean with bc while the owned file contained b. Undo went to empty. Pasting c separately restored b on Undo and reported modified on Redo. A non-owning copy never established the clean point. |
+| sessionBoundary, groupedUndo | 34 | Original session and matching helper per release. Unresolved edit intents kept ordinary close protected even on a false clean signal. Explicit resave persisted bc and allowed clean stop. Preserve the failed keyboard cases. No GUI reachability or loss of a user file established. |
+| replayBoundary | 10 | Stock 26 C API reproduced false clean without Qt, Tab or intermediate exports. Both Undo and Redo reported false despite changes. Paste control passed. The new immediate sample wrote B1, omitted Tab refused. Seven malformed variants rejected by the tightened trace reader on the archived traces. |
+| dispatchBoundary | 16 | Both releases using plain `.uno:Save` on a generated working copy. A second explicit unconditional Save persisted bc even when wasModified was false. All four drivers exited 1. In the two paste controls, the original single-save oracle included the second Save’s clean notification. Independent checks split the trace at the second request and preserved the original failures. |
+
+On the 26 pin, [ResetModified](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/doc/DocumentStateManager.cxx#L1833-L1842)
+[marks the top undo action](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/undo/docundo.cxx#L221-L228).
+[Contiguous typing](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/doc/DocumentContentOperationsManager.cxx#L2914-L2984)
+can extend that action in place.
+[Redo](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/undo/docundo.cxx#L730-L743)
+can reach the same mark with different content. Neither a mark, a history
+fingerprint nor ModifiedStatus can release an unresolved edit or authorize
+silent discard. Preserve the existing session protection.
 
 Full split waves, historical PARKED matrix, native IME, final DPR evidence and
 M1 sign-off remain NOT RUN. Interim delta against `f20e06f` for the quarantined

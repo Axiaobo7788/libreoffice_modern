@@ -18,12 +18,12 @@ Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `5b688d9938f222901e95697722e05a5dbb1d36cc`
-REMAINDER_AUDIT_SOURCE: `5b688d9938f222901e95697722e05a5dbb1d36cc`
+CURRENT_CHECKPOINT_SOURCE: `3ae15c1156d437bb874758031cd88bc551a005b2`
+REMAINDER_AUDIT_SOURCE: `3ae15c1156d437bb874758031cd88bc551a005b2`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
 CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE — isolated stock 26.8.3.1 ordering investigation, promotion BLOCKED`
-NEXT_READY: `READY — 独立 stock SDK 对照。用真实 B1 按键、连续输入、粘贴和撤销重做检查原生历史监听能否区分过期快照与当前操作。验证合并输入、漏报与注销，禁止把历史通知当作 Tab 回执。`
-VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+NEXT_READY: `READY — 使用签名版 25.8 原始 helper 与同组四项表格故障测试，对照 26.8 原始 helper 和隔离保护实验。分别核对表格准备、故障注入与恢复，禁止将提前失败计为恢复通过。`
+VALIDATION_STATUS: `M1 PARTIAL / BLOCKED — Both releases false clean after grouped typing across Save. Session protected close. Identical history across edits. 5 stale menu requests accepted. Earlier invalidation rejected them but a later stale snapshot still misdirected Undo. Both threaded releases wrong. 25 unipoll reached both callers, 26 neither. Original helper immediate paste wrong on 26. Insertion focus deadline also on 25 with correct files. Prior nested save/copy omitted input, diagnostic refusal only, history clean-state mismatch x3, owner-pump SIGSEGV x2. Earlier SDK same-cell reversal, prefix probe 4 saved + 2 refused, nine experimental table groups passed. Prior stock saves omitted queued input, effects 3/4, image 5/5 + 10/10, table fault 3 PASS 3 FAIL before injection incl setup/cleanup. Prior loopEdit exit 1, both threaded controls wrong on reload, 26.8 unipoll zero polls, Dev unipoll correct. Occupied A2 protected in paired probe, eight history exports checked, 23 IPC refusals (8 explicit unsupported). Earlier pairSave 5 exits 3, eventPump 7/10 mismatches, lifetime exit 78, insertion history focus FAIL. Production 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -39,6 +39,7 @@ CI_STATUS: `SUCCESS`
 - RESUME WHEN：磁盘和内存压力已缓解，交换空间曾仅余 4 MiB，继续限制为串行小样本。顺序与对象寿命、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测未闭合。仅在可验证且无 timing workaround 的契约和差分达标后提请 Human 决定投产。M2 未启动。Classic 冻结，常规复核 REVIEW_DEFERRED。
 - 签名 25.8.3.2 正式包已独立核验，只用于私有临时对照。25 原表格用例通过并保留两条警告。两版的直接 threaded 输入均可漏存，原会话 25 unipoll 与 26 threaded 的立即粘贴分别写入 B1、A1。两版均可丢失插表历史后的焦点通知。见 `releaseDifferential / releaseSession / releaseFirstPoll / releaseTableHistory`。不将某次正确写入当作按键完成保证。
 - 撤销对照见 [M1 差分](../runtime-contract.md#m1-stock-differential) 的 `releaseHistoryClean` 至 `historyArrival`，157 次独立重开。两版按键与扩展文本重做后仍保护关闭。5 次旧菜单请求撤销了 B1，2 次观察到新列表后旧请求被拒。编辑时失效保护只挡住旧版本，不能证明新版本内容新鲜。保留一次原生历史超时、条数与明细不一致、加载器警告和失败对照。证据仅限合成文档和会话接口，未验证 GUI 可达性。
+- `nativeHistory` 至 `dispatchBoundary` 新增 124 次独立重开。两版按键跨保存点合并，重做后内容 bc 与磁盘 b 不同却报告未修改。原会话因未确认编辑仍保护普通关闭，再次显式保存后重开为 bc。保留两次严格 XML 失败、输入次序反转、直接保存对照退出 1 和原始时间线。历史列表完全相同也可能已发生编辑，禁止用于放行保存或关闭。
 - 下方为主线历史应用证据。本机仍缺 M0-T、Phase 1 冻结的两个 verification.json。新加载的签名包不替代当时封版环境。Dev f48bd21 仅限对照。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
