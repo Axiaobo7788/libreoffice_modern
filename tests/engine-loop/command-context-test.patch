@@ -1,0 +1,36 @@
+--- a/tests/core/SessionLifecycleTests.cpp
++++ b/tests/core/SessionLifecycleTests.cpp
+@@ -732 +732 @@
+-    key(1028 | 0x2000); // Ctrl+End.
++    key(1028 | 0x2000); // Ctrl+Home (css::awt::Key::HOME).
+@@ -787 +787,8 @@
+-    key(1028 | 0x2000); // Ctrl+End.
++    key(1028 | 0x2000); // Ctrl+Home (css::awt::Key::HOME).
++    // Snapshot on the signal itself. Returning from the event pump can
++    // deliver a later context change and hide an out-of-order projection.
++    QString observed;
++    QObject observer;
++    connect(session, &lm::DocumentSession::selectionReady, &observer,
++            [&](const QString &) { observed = session->surroundingText(); });
++    const auto original = session->surroundingText();
+@@ -791,0 +799,2 @@
++    QCOMPARE(afterEdit, QStringLiteral("R") + original);
++    QCOMPARE(observed, afterEdit);
+@@ -804,0 +814 @@
++    QCOMPARE(observed, original);
+@@ -808,0 +819 @@
++    QCOMPARE(observed, afterEdit);
+@@ -900,0 +912,9 @@
++    QString paragraphAtReply;
++    bool validAtReply = false;
++    QObject observer;
++    connect(session, &lm::DocumentSession::selectionReady, &observer,
++            [&](const QString &text) {
++              paragraphAtReply = session->surroundingText();
++              validAtReply = session->textSelectionValid() &&
++                  text.contains("Alpha") && text.contains("Beta");
++            });
+@@ -902,0 +923 @@
++    QVERIFY(validAtReply);
+@@ -905,0 +927 @@
++    QCOMPARE(paragraphAtReply, plain);

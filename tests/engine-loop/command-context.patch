@@ -1,0 +1,20 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -5998 +5998 @@
+-  if (auto *d = m_document.get())
++  if (auto *d = m_document.get()) {
+@@ -6005,0 +6006,9 @@
++    // In the pinned unipoll stage these notified Writer slots dispatch
++    // synchronously. Read the actual projection before the next operation
++    // can observe the new selection with the previous paragraph. This read
++    // does not acknowledge a mutation or override a table focus veto.
++    if (d == m_document.get() &&
++        (lowered == ".uno:undo" || lowered == ".uno:redo" ||
++         lowered == ".uno:selectall"))
++      refreshTextContext();
++  }
+@@ -13949,0 +13959,4 @@
++  // Plain paste can also leave the accessibility callback queued.
++  // Publish the actual paragraph, never synthesize it from input bytes.
++  if (accepted && d == m_document.get() && mime == "text/plain;charset=utf-8")
++    refreshTextContext();

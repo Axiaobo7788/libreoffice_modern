@@ -141,7 +141,11 @@ def main():
                         help='Preserve Writer 25.8 direction on import in the pinned experimental Kit')
     parser.add_argument('--clean-restart', action='store_true',
                         help='Retain a crashed helper namespace only for clean recovery')
+    parser.add_argument('--command-context', action='store_true',
+                        help='Publish the post-dispatch Writer selection and text on the same turn')
     args = parser.parse_args()
+    if args.command_context and not args.clean_restart:
+        parser.error('Command context requires the pinned clean restart stage')
     if args.clean_restart and not (args.restart_profile and args.font_height):
         parser.error('Clean recovery requires the owned profile and pinned formatting client')
     if args.legacy_direction is not None and (not args.legacy_direction or not args.physical_alignment):
@@ -292,6 +296,19 @@ def main():
         assert PAIR['sha'](engine) == 'eea8a63412e33b1e439ae10b6ded5580713498df13edb9d6f7bbda83f4242008'
         assert PAIR['sha'](src / 'document/DocumentSession.cpp') == '3f71df9afe0dc32ff67b5bfc349545a6688396bdc634d809758cc5e81958c144'
         assert PAIR['sha'](src / 'tests/writer/WriterCharacterStylesTests.cpp') == '344ea814068c9b8102c21db37d7b66863484f0409c3e9121b1c69eaeb11cf430'
+    if args.command_context:
+        context = HERE / 'command-context.patch'
+        worker = src / 'engine/LibreOfficeWorker.cpp'
+        assert PAIR['sha'](context) == '0770922ddb30fc87f1dacc22a37aca8844cd37a48b4361d53a37f1b137435deb'
+        assert PAIR['sha'](worker) == '3746fac74683b973405605b929872dd19929f39d36c8b25223d66bb85daa6f60'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', context], cwd=src, check=True)
+        assert PAIR['sha'](worker) == 'd8ccf60fcf51afbf71df7b9a10866c37c2f283690b6ad3238ca8f89bda013e66'
+        check = HERE / 'command-context-test.patch'
+        test_source = src / 'tests/core/SessionLifecycleTests.cpp'
+        assert PAIR['sha'](check) == '53c01c15329fa284ffcdcc3ccbeb888c83c4e7723d3d5ffb611dd2ff7b9835d2'
+        assert PAIR['sha'](test_source) == '33e10f6e0c27527a9d08efdd76b3b8f12beb49253fcf5ce4059a96438b4fa5e7'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', check], cwd=src, check=True)
+        assert PAIR['sha'](test_source) == '9c3f85c5e75c89316f404e3816a134c8c90467c3eb61895c01cb4308024d4d38'
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -378,6 +395,9 @@ def main():
         identity.update(cleanRestart=PAIR['sha'](restart), restartTest=RESTART_TEST)
     if args.count_library:
         identity['counts'] = counts
+    if args.command_context:
+        identity.update(commandContext=PAIR['sha'](context), worker=PAIR['sha'](worker),
+                        contextTest=PAIR['sha'](check))
     if args.selected_tab:
         identity['selection'] = selection
     if args.typing_savepoint:
