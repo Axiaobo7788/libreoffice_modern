@@ -1155,6 +1155,14 @@ Private Linux offscreen checks passed the 24 lifecycle cases including strengthe
 
 ADDED_CORE_LOC 1 · ADDED_MODERN_LOC 29 (staging) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 1 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 1 (candidate only).
 
+## M1-23 Compiled Writer
+
+At f162f01 the real executable and helper built from the M1-22 stage with Qt 6.11.2. Use a new build directory, Ninja, Release (-O1 -DNDEBUG), LM_STOCK_LOK26=ON and BUILD_TESTING=OFF. Build libreoffice-modern and lm-lok-worker. Use the staged identity.json and runtime alongside build/. Run [the compiled check](../tests/engine-loop/check-compiled-writer.py) with this stage and its manifest digest inside the authorized private offscreen launcher at both scales. This runs main.cpp without Design Lab. Qt comes from the development system. A Qt mapping log on a build without a lib directory is not package validation.
+
+Manifest SHA256 `8f3eedca084927c34fdcdb4d0820924e8e169ce5a3bfe07a8d6c1d00ae821ee1` pins the 223-file Kit. Both runs mapped its Writer library, opened blank and prefilled ODT documents and showed Start, Keep B1 原文 and End. Changing only the copy of the manifest rejected it with exit 2 and no frame. The first diagnostic assertion failed with empty logs. Forcing Qt diagnostics to the owned stderr restored the exact error and reproduced identical DPR 1 images. Each valid run emitted 86 null language binding errors. The first 2560 × 1640 table frame missed the lower page. Keep these failures in `engine-loop-01/app-01/audit.json`, 56 files, SHA256 `516681092ed362fa9e1c35f8fc75eb40b6bbb60f360757e49ffbcc23e5b82a95`. Admission only. No complete-view, desktop, distribution or promotion claim.
+
+ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 96 (test) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

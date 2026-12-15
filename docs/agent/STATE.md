@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `1208c7acb898f8f94c925210021e4407bf1fbb3f`
-REMAINDER_AUDIT_SOURCE: `1208c7acb898f8f94c925210021e4407bf1fbb3f`
+CURRENT_CHECKPOINT_SOURCE: `f162f016916ac1a9ec24d72419bcbb9057ae3036`
+REMAINDER_AUDIT_SOURCE: `f162f016916ac1a9ec24d72419bcbb9057ae3036`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-23 / ACTIVE — 26.8 实际应用与 helper 配套验证`
-NEXT_READY: `READY — 从 0012 阶段清洁编译应用和 worker，用真实入口检查启动、受控 ODT、错误运行时拒绝与 profile 隔离。`
-VALIDATION_STATUS: `1208c7a 的 26.8.3.1 实验包通过生命周期契约 24/24、状态栏 DPR 1/2、自定义页样式及 Shared Core Smoke。实验 CI 和完整强门禁 NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-24 / ACTIVE — 26.8 编译版退出与完整视口`
+NEXT_READY: `READY — 保持 Kit 不变，解决编译版退出时语言对象提前销毁与高 DPI 首帧缺块，并验证原始拒绝路径。`
+VALIDATION_STATUS: `f162f01 的 26.8.3.1 实际应用及配套 helper 通过清洁构建、启动与清单拒绝。保留退出错误和 DPR 2 不完整首帧。完整强门禁、实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -57,22 +57,23 @@ CI_STATUS: `SUCCESS`
 - M1-20 [重启权限](../runtime-contract.md#m1-20-restart-permission) Y 保留干净重启，显式丢弃未保存修改后原文件保持锁定，副本可编辑。页样式名称和高级字符对话框在 X 同样失败。高级字符对话框 PARKED，RESUME WHEN 能核验原生对话框回执。
 - M1-21 [同轮正文](../runtime-contract.md#m1-21-writer-selection-and-history-snapshots) 撤销、重做、全选与普通文本粘贴对齐了选区回复前的正文。旧 Y 保存的重做结果正确，另保留诊断副本在文档关闭后写出失败的记录。
 - M1-22 [页样式](../runtime-contract.md#m1-22-writer-page-style-status) Kit 只启用现有状态订阅，同一会话先后显示 FolioA、只读 FolioB 和默认值，原件哈希不变。
-- Remainder：实验 helper、会话和 QML 已联测，仍需验证真实可执行程序与构建选项。独立缺口为 PDF 蒙版、隐式 RTL 和高级对话框。未授权投产。
+- M1-23 [编译版](../runtime-contract.md#m1-23-compiled-writer) 两档均显示合成 ODT 文字。原始空日志失败、每次 86 条绑定错误和 DPR 2 下半页未绘制均留存。
+- Remainder：优先修复真实应用退出与采证路径，再处理高级字符对话框。PDF 蒙版与隐式 RTL 仍独立。未授权投产。
 
-### Phase 2 Architecture Batch — M1-23 / Modern executable on the 26.8 candidate
+### Phase 2 Architecture Batch — M1-24 / Compiled Writer lifetime and capture
 
 ```text
-ROOT_CAUSE: Successful isolated helper tests cannot prove that a fresh Modern executable loads the matching 26.8 ABI, packaged UI and candidate runtime together.
-HYPOTHESIS: A clean, opt-in build of the existing app and helper should render synthetic Writer content through the pinned Kit and reject a mismatched runtime.
-CURRENT_WORKAROUNDS: Separately linked probes and per-suite clients demonstrate narrow behavior. They are not a verified app build.
-TARGET_PRIMITIVE: Exercise the existing compiled main entry, default startup and explicit document smoke with an owned environment and exact Kit manifest.
-EXPECTED_USER_VALUE: Verify the real application surface on the current development engine and prevent accidental 25.8/26.8 mixing.
-EXPECTED_WORKAROUND_DELETION: Avoid treating a test executable, fixture screenshot or desktop installation as the candidate app.
-NON_GOALS: No promotion, distribution, system fallback, host desktop, new UI, general launcher or automatic engine switch.
-UPSTREAM_TOUCH_SURFACE: No new delta. Use the pinned stage through 0012.
-EXPECTED_REBASE_RISK: Build options, copied resource paths and app/helper pin mismatch. A successful splash alone is insufficient.
-SUCCESS_CRITERIA: Clean compiled targets, blank and controlled ODT frames with real content, runtime mismatch rejected, unchanged inputs and private cleanup.
-ROLLBACK_CONDITION: Fail closed on bad identity, wrong content, profile aliasing or unsafe fallback. Preserve results and the 25.8 product baseline.
+ROOT_CAUSE: The compiled app destroys a QML context property before its consumers. Its smoke path captures the first tile batch even if other visible tiles are missing.
+HYPOTHESIS: Keep the language controller alive through engine teardown and require a fully populated visible view for smoke output.
+CURRENT_WORKAROUNDS: The Classic harness already orders destruction. A successful first tile and different PNG hashes do not prove full page coverage.
+TARGET_PRIMITIVE: Use existing Qt lifetime ownership and observable view tile state in the real app. Keep the existing bounded timeout.
+EXPECTED_USER_VALUE: Eliminate real QML exit errors and provide trustworthy candidate frames on high DPI.
+EXPECTED_WORKAROUND_DELETION: Avoid timing delays and test-only masking of incomplete output.
+NON_GOALS: No Writer semantics, new Kit changes, scheduling or cache redesign, release package or system fallback.
+UPSTREAM_TOUCH_SURFACE: None. Hold the 0012 Kit and helper constant.
+EXPECTED_REBASE_RISK: Low in the app entry. Keep smoke-only checks out of the normal render loop.
+SUCCESS_CRITERIA: No null locale errors, two full synthetic document views at both scales, intact input and Kit hashes, incompatible pin still rejected.
+ROLLBACK_CONDITION: Revert the bounded app delta if it hides an error, impedes normal startup or changes document contents. Preserve the first-frame evidence.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
