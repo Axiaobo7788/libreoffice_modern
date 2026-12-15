@@ -1163,6 +1163,18 @@ Manifest SHA256 `8f3eedca084927c34fdcdb4d0820924e8e169ce5a3bfe07a8d6c1d00ae821ee
 
 ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 96 (test) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
 
+## M1-24 Compiled Writer lifetime and capture
+
+At 992a514 the language controller outlives QML teardown. The queued smoke capture requires all visible tiles, with no scheduled refresh or in-flight batch. Normal render scheduling, Writer behavior and the timeout are unchanged. M1-23 and M1-24 used the identical 26.8.3.1 candidate (patches 0001–0012), manifest and worker (SHA256 `df798b160dcb4b1a9bc2fd17251999e0e1b60ac472783f249a29436b786b3f10`). The new app digest is `1b5e8f70095ffca305ae163895cc48487e6bf2b9ee1ff18328a222104e539aff`.
+
+Reproduce on a fresh private copy of the M1-22 stage. Take only main.cpp and document/ModernDocumentView.h from 992a514 over the staged app, then follow M1-23. With testing enabled in the private copy, also apply [about-runtime.patch](../tests/engine-loop/about-runtime.patch) with zero fuzz to the shell test and run experimentalKitAboutDialog on the generated readonly fixture. The existing classicAboutDialogWorkflow keeps the 25.8 BuildId and version assertions. Roll back by omitting these three staged file changes. No Kit or production switch.
+
+* Real app, private offscreen DPR 1 and 2. All six new and table launches (including Chinese UI) mapped the pinned Writer library without QML diagnostics, compared with 86 null bindings per original launch. The sampled blank lower page was white at both scales, previously grey (184) at DPR 2. The English DPR 1 images matched the originals byte for byte. Both negative launches still rejected the modified manifest without loading Writer. Tile coverage does not imply all command states have arrived.
+* Separate Classic QML integration at both scales. The Help menu showed **LibreOfficeDev 26.8.3.1** in About with the matching accessible name. The source archive returns an empty BuildId, so no artificial ID is displayed. After closing the document, a cached identity remained diagnostic only. Both no-document languages, focus, readonly, history and file bytes passed.
+* Shared Core Smoke 3/3, targeted CTest 7/7 including fixtures, protocol, history, rendering and lifecycle normal/fault. Retain four helper shutdown warnings in forced loss tests and the Qt GuiPrivate configure warning. Handoff tests 91/91, planner 16/16. The planner flags shared paths as high risk. This is scoped experimental evidence only. Full CTest, physical desktop, complete DPR, package relocation and hosted experimental CI NOT RUN. Local `engine-loop-01/app-02/audit.json` records 287 files, SHA256 `eb523855f3c4046b0c81f1d7c483f0582a4cdeeea431141c5cb5d2d7f6f38c32`.
+
+ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 130 (30 app, 100 test/overlay) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

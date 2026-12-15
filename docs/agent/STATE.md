@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `f162f016916ac1a9ec24d72419bcbb9057ae3036`
-REMAINDER_AUDIT_SOURCE: `f162f016916ac1a9ec24d72419bcbb9057ae3036`
+CURRENT_CHECKPOINT_SOURCE: `992a5145cca001ed9b42bb798b88dc2e6a295d51`
+REMAINDER_AUDIT_SOURCE: `992a5145cca001ed9b42bb798b88dc2e6a295d51`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-24 / ACTIVE — 26.8 编译版退出与完整视口`
-NEXT_READY: `READY — 保持 Kit 不变，解决编译版退出时语言对象提前销毁与高 DPI 首帧缺块，并验证原始拒绝路径。`
-VALIDATION_STATUS: `f162f01 的 26.8.3.1 实际应用及配套 helper 通过清洁构建、启动与清单拒绝。保留退出错误和 DPR 2 不完整首帧。完整强门禁、实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-25 / ACTIVE — Writer 高级字符格式的原生选区状态`
+NEXT_READY: `READY — 从现有「格式 → 字符」在 26.8 无法准备的入口出发，对比同一选区的原生字符状态与 ODT。先验证读取及拒绝边界，不扩大对话框协议。`
+VALIDATION_STATUS: `992a514 的 26.8.3.1 候选在私有离屏下通过中英文启动、清单拒绝、关于窗口 DPR 1/2、7 项专项 CTest 与 Shared Core Smoke。保留 4 条故障注入警告。完整强门禁、实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -58,22 +58,23 @@ CI_STATUS: `SUCCESS`
 - M1-21 [同轮正文](../runtime-contract.md#m1-21-writer-selection-and-history-snapshots) 撤销、重做、全选与普通文本粘贴对齐了选区回复前的正文。旧 Y 保存的重做结果正确，另保留诊断副本在文档关闭后写出失败的记录。
 - M1-22 [页样式](../runtime-contract.md#m1-22-writer-page-style-status) Kit 只启用现有状态订阅，同一会话先后显示 FolioA、只读 FolioB 和默认值，原件哈希不变。
 - M1-23 [编译版](../runtime-contract.md#m1-23-compiled-writer) 两档均显示合成 ODT 文字。原始空日志失败、每次 86 条绑定错误和 DPR 2 下半页未绘制均留存。
-- Remainder：优先修复真实应用退出与采证路径，再处理高级字符对话框。PDF 蒙版与隐式 RTL 仍独立。未授权投产。
+- M1-24 [应用退出与版本](../runtime-contract.md#m1-24-compiled-writer-lifetime-and-capture) 编译版退出错误已消失，DPR 2 下方页面恢复。只读文档对应的运行时名称由会话报告，关于窗口显示 LibreOfficeDev 26.8.3.1。无文档不显示缓存值。
+- Remainder：正文渲染与运行时身份已有实际编译版证据。高级字符对话框的旧通道仍 PARKED，独立的只读状态验证可做。另有 PDF 蒙版、隐式 RTL 与分发验证缺口。投产仍需完整强验证及 Human。
 
-### Phase 2 Architecture Batch — M1-24 / Compiled Writer lifetime and capture
+### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot
 
 ```text
-ROOT_CAUSE: The compiled app destroys a QML context property before its consumers. Its smoke path captures the first tile batch even if other visible tiles are missing.
-HYPOTHESIS: Keep the language controller alive through engine teardown and require a fully populated visible view for smoke output.
-CURRENT_WORKAROUNDS: The Classic harness already orders destruction. A successful first tile and different PNG hashes do not prove full page coverage.
-TARGET_PRIMITIVE: Use existing Qt lifetime ownership and observable view tile state in the real app. Keep the existing bounded timeout.
-EXPECTED_USER_VALUE: Eliminate real QML exit errors and provide trustworthy candidate frames on high DPI.
-EXPECTED_WORKAROUND_DELETION: Avoid timing delays and test-only masking of incomplete output.
-NON_GOALS: No Writer semantics, new Kit changes, scheduling or cache redesign, release package or system fallback.
-UPSTREAM_TOUCH_SURFACE: None. Hold the 0012 Kit and helper constant.
-EXPECTED_REBASE_RISK: Low in the app entry. Keep smoke-only checks out of the normal render loop.
-SUCCESS_CRITERIA: No null locale errors, two full synthetic document views at both scales, intact input and Kit hashes, incompatible pin still rejected.
-ROLLBACK_CONDITION: Revert the bounded app delta if it hides an error, impedes normal startup or changes document contents. Preserve the first-frame evidence.
+ROOT_CAUSE: The existing Writer Character action requests a native dialog. Kit 26.8 lacks the JSDialog channel required by that implementation.
+HYPOTHESIS: A read-only snapshot of an existing uniform Writer selection can expose authoritative character state without opening a VCL dialog.
+CURRENT_WORKAROUNDS: Legacy preparation opens a dialog, parses tab IDs and waits for callbacks. The 26.8 adapter currently rejects the request.
+TARGET_PRIMITIVE: Compare one real selection's typed native character values to saved Writer content and the existing dialog contract before exposing an action.
+EXPECTED_USER_VALUE: Make the existing Format > Character workflow trustworthy on 26.8 and avoid an enabled action that cannot prepare.
+EXPECTED_WORKAROUND_DELETION: Remove reliance on dialog layout for the verified state subset. Leave unsupported edits unavailable.
+NON_GOALS: No generic UNO bridge, fake BuildId, JSDialog ABI graft, broad command scan or assumption that a state query permits a write.
+UPSTREAM_TOUCH_SURFACE: Start with the pinned candidate and native state. Only a proven exposure gap justifies a new localized Kit change.
+EXPECTED_REBASE_RISK: Mixed scripts, range ambiguity and stale view selection. Preserve readonly and mixed-state refusal.
+SUCCESS_CRITERIA: Verify typed values or precise unavailable state for controlled uniform, mixed, readonly and stale selections. Opening the workflow must not affect content or history.
+ROLLBACK_CONDITION: Keep the unsupported path closed on context aliasing, unverifiable state or unexpected history. No production switch.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
