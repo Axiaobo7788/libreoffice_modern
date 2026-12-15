@@ -62,6 +62,15 @@ public:
   int preeditCursorPosition() const { return m_preeditCursor; }
   bool preeditCursorVisible() const { return m_preeditCursorVisible; }
   int visibleTileCount() const { return m_tiles.size(); }
+  bool visibleTilesReady() const {
+    if (m_refreshScheduled || m_tiles.isEmpty() || !m_session ||
+        !m_session->ready() || m_session->pendingTileCount() != 0)
+      return false;
+    for (const auto &tile : m_tiles)
+      if (tile.image.isNull())
+        return false;
+    return true;
+  }
   void setZoom(qreal zoom);
   void setScrollY(qreal y);
   void setScrollX(qreal x);

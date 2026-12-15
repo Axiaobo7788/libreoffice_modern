@@ -7,10 +7,21 @@ import struct
 import subprocess
 import tempfile
 
+from PIL import Image, ImageChops
+
 HERE = Path(__file__).resolve().parent
 SESSION = runpy.run_path(str(HERE / 'check-session-writer.py'))
 sha = SESSION['sha']
 inventory = SESSION['PAIR']['inventory']
+
+
+def check_page(frame):
+    # Both controlled one-page documents have an empty, white lower body.
+    # An early DPR 2 capture showed only grey workspace below the first batch.
+    with Image.open(frame) as image:
+        w, h = image.size
+        region = image.crop((w // 4, h * 2 // 3, w * 3 // 4, h * 4 // 5))
+        assert region.convert('RGB').getextrema() == ((255, 255),) * 3, frame.name
 
 
 def main():
@@ -39,12 +50,13 @@ def main():
     generate = HERE.parent / 'stock-lok/reproduce.py'
     runpy.run_path(str(generate))['generate'](seed, prefilled=True)
     inputs = [app, worker, source / 'main.cpp', source / 'qml/Main.qml',
+              source / 'document/ModernDocumentView.h',
               source / 'engine/RuntimeManifest.cpp', generate, seed, Path(__file__)]
     before = {f.name: sha(f) for f in inputs}
     report = dict(stage=identity, files=before, cases={})
     with (out / 'inputs.json').open('x') as f:
         json.dump(report, f, indent=2)
-    for case in ('new', 'table', 'wrong-pin'):
+    for case in ('new', 'table', 'table-zh', 'wrong-pin'):
         frame = out / (case + '.png')
         log = out / (case + '.log')
         with tempfile.TemporaryDirectory() as tmp:
@@ -66,6 +78,11 @@ def main():
             # stream even on platforms with a non-console message handler.
             local = dict(env, LM_LO_PROFILE=str(work / 'profile'), LM_LO_RUNTIME=str(root),
                          QT_FORCE_STDERR_LOGGING='1')
+            if case == 'table-zh':
+                settings = work / 'config/LibreOfficeModern/ArchitectureLab.conf'
+                settings.parent.mkdir(parents=True)
+                settings.write_text('[interface]\nlocale=zh_CN\n')
+                local['XDG_CONFIG_HOME'] = str(work / 'config')
             with log.open('xb') as stream:
                 result = subprocess.run(command(app, args), cwd=work, env=local,
                                         stdout=stream, stderr=subprocess.STDOUT, timeout=50)
@@ -83,13 +100,25 @@ def main():
         json.dump(report, f, indent=2)
     assert inventory(runtime) == expected
     assert before == {f.name: sha(f) for f in inputs}
-    new, table, bad = report['cases'].values()
-    assert new['exit'] == table['exit'] == 0
-    assert new['size'] == table['size'] and min(new['size']) > 0
+    new, table, chinese, bad = report['cases'].values()
+    assert new['exit'] == table['exit'] == chinese['exit'] == 0
+    assert new['size'] == table['size'] == chinese['size'] and min(new['size']) > 0
     assert new['png'] != table['png']
     assert bad['exit'] == 2 and 'png' not in bad
     assert b'Experimental Kit manifest pin mismatch' in (out / 'wrong-pin.log').read_bytes()
-    print('Compiled startup and admission only. Inspect both frames for content.')
+    assert b'Validated LO mappings:' not in (out / 'wrong-pin.log').read_bytes()
+    for case in ('new', 'table', 'table-zh'):
+        log = (out / (case + '.log')).read_text()
+        assert str(runtime / 'program/libswlo.so') in log
+        assert 'TypeError:' not in log and 'qrc:/' not in log, case
+        check_page(out / (case + '.png'))
+    # Same input, distinct chrome. A blinking caret alone cannot qualify.
+    assert table['png'] != chinese['png']
+    with Image.open(out / 'table.png') as en, Image.open(out / 'table-zh.png') as zh:
+        menu = (0, 0, en.width // 2, en.height // 32)
+        assert ImageChops.difference(en.crop(menu).convert('RGB'),
+                                     zh.crop(menu).convert('RGB')).getbbox()
+    print('Compiled startup, admission and page coverage. Inspect labels and text separately.')
 
 
 if __name__ == '__main__':

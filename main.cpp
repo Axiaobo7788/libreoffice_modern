@@ -7,12 +7,14 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSet>
 #include <QTimer>
+#include <memory>
 namespace {
 QString classicDesktopStyleHint() {
   const auto platform = QGuiApplication::platformName();
@@ -107,11 +109,13 @@ int main(int argc, char **argv) {
                        recentDocuments.recordDocument(session.documentUrl(),
                                                       session.readOnly());
                    });
+  // Context properties must outlive the QML bindings, including on exit.
+  std::unique_ptr<lm::UiLanguageController> uiLanguage;
   QQmlApplicationEngine engine;
-  lm::UiLanguageController uiLanguage(&engine);
-  uiLanguage.restorePreference();
+  uiLanguage = std::make_unique<lm::UiLanguageController>(&engine);
+  uiLanguage->restorePreference();
   auto *context = engine.rootContext();
-  context->setContextProperty("uiLanguage", &uiLanguage);
+  context->setContextProperty("uiLanguage", uiLanguage.get());
   context->setContextProperty("documentSession", &session);
   context->setContextProperty("commandRegistry", &commands);
   context->setContextProperty("commandSearchModel", &search);
@@ -152,19 +156,24 @@ int main(int argc, char **argv) {
       }
     });
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    const bool fixture = parser.isSet("design-lab");
+    const QPointer<lm::ModernDocumentView> view =
+        rootObject->findChild<lm::ModernDocumentView *>("documentView");
     auto captured = std::make_shared<bool>(false);
     QObject::connect(
-        window, &QQuickWindow::frameSwapped, &app,
-        [&, window, captured, output] {
-          if (*captured ||
-              (!parser.isSet("design-lab") && session.firstTileMs() < 0))
+        window, &QQuickWindow::frameSwapped, window,
+        [&app, &session, window, captured, output, fixture, view] {
+          if (*captured)
+            return;
+          // A single batch may cover only the top of a high-DPI page.
+          if (!fixture && (session.firstTileMs() < 0 || !view ||
+                           !view->visibleTilesReady()))
             return;
           *captured = true;
-          QTimer::singleShot(0, &app, [&, window, output] {
-            const auto frame = window->grabWindow();
-            app.exit(!frame.isNull() && frame.save(output) ? 0 : 3);
-          });
-        });
+          const auto frame = window->grabWindow();
+          app.exit(!frame.isNull() && frame.save(output) ? 0 : 3);
+        },
+        Qt::QueuedConnection);
     QTimer::singleShot(30000, &app, [&] { app.exit(4); });
   }
   if (!documents.isEmpty()) {

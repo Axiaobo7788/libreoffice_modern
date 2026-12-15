@@ -1,0 +1,66 @@
+--- a/tests/ui/ClassicShellChromeUiTests.cpp
++++ b/tests/ui/ClassicShellChromeUiTests.cpp
+@@ -2049,3 +2049,7 @@
+   }
+-  void classicAboutDialogWorkflow() {
++  void classicAboutDialogWorkflow() { checkAboutIdentity(false); }
++  void experimentalKitAboutDialog() { checkAboutIdentity(true); }
++
++private:
++  void checkAboutIdentity(bool experimental) {
+     const bool previousDevelopmentTools =
+@@ -2223,18 +2227,34 @@
+     QTRY_VERIFY(engineText->isVisible());
+-    QTRY_VERIFY(engineBuild->isVisible());
+-    QVERIFY(engineText->property("text").toString().contains("25.8.3.2"));
+-    QVERIFY(!engineText->property("text").toString().contains('{'));
+-    const auto runtimeBuildId =
+-        QJsonDocument::fromJson(session->runtimeVersion().toUtf8())
+-            .object()
+-            .value(QStringLiteral("BuildId"))
+-            .toString();
+-    QVERIFY2(lm::RuntimeManifest::isValidatedBuild(runtimeBuildId),
+-             qPrintable(runtimeBuildId));
+-    QVERIFY(engineBuild->property("text").toString().startsWith(
+-        runtimeBuildId.left(7)));
+-    QVERIFY(engineBuild->property("text").toString().endsWith("..."));
+-    auto *buildAccessible = QAccessible::queryAccessibleInterface(engineBuild);
+-    QVERIFY(buildAccessible);
+-    QVERIFY(buildAccessible->text(QAccessible::Name).contains(runtimeBuildId));
++    if (experimental) {
++      const auto raw = QJsonDocument::fromJson(session->runtimeVersion().toUtf8()).object();
++      QCOMPARE(raw.value("ProductName"), QJsonValue("LibreOfficeDev"));
++      QCOMPARE(raw.value("ProductVersion"), QJsonValue("26.8"));
++      QCOMPARE(raw.value("ProductExtension"), QJsonValue(".3.1"));
++      QCOMPARE(raw.value("BuildId"), QJsonValue(""));
++      QCOMPARE(engineText->property("text").toString(),
++               QStringLiteral("LibreOfficeDev 26.8.3.1"));
++      QVERIFY(!engineBuild->isVisible());
++      QVERIFY(engineBuild->property("text").toString().isEmpty());
++      auto *name = QAccessible::queryAccessibleInterface(engineText);
++      QVERIFY(name);
++      QCOMPARE(name->text(QAccessible::Name),
++               QStringLiteral("Writer engine: LibreOfficeDev 26.8.3.1"));
++    } else {
++      QTRY_VERIFY(engineBuild->isVisible());
++      QVERIFY(engineText->property("text").toString().contains("25.8.3.2"));
++      QVERIFY(!engineText->property("text").toString().contains('{'));
++      const auto runtimeBuildId =
++          QJsonDocument::fromJson(session->runtimeVersion().toUtf8())
++              .object()
++              .value(QStringLiteral("BuildId"))
++              .toString();
++      QVERIFY2(lm::RuntimeManifest::isValidatedBuild(runtimeBuildId),
++               qPrintable(runtimeBuildId));
++      QVERIFY(engineBuild->property("text").toString().startsWith(
++          runtimeBuildId.left(7)));
++      QVERIFY(engineBuild->property("text").toString().endsWith("..."));
++      auto *buildAccessible = QAccessible::queryAccessibleInterface(engineBuild);
++      QVERIFY(buildAccessible);
++      QVERIFY(buildAccessible->text(QAccessible::Name).contains(runtimeBuildId));
++    }
+     QCOMPARE(dialog->property("writerRuntimeVersion").toString(),
+@@ -2259,2 +2279,3 @@
+   }
++private slots:
+   void classicKeyboardAndAccessibility() {
