@@ -30,12 +30,16 @@ def inspect(path):
 def main():
     stage, identity, out, env, command = SESSION['private_session'](
         __doc__, 'model-open', restart_control=True)
-    restart = out.name == 'model-restart'
+    discard = out.name == 'model-discard'
+    restart = discard or out.name == 'model-restart'
+    client_name = 'model-restart' if restart else out.name
     if restart:
         assert identity['profileOverlay'] == sha(HERE / 'owned-profile.patch')
+        if 'cleanRestart' in identity:
+            assert identity['cleanRestart'] == sha(HERE / 'clean-restart.patch')
     client, reader, worker = [stage / 'build' / name for name in
-                              (out.name, 'roundtrip', 'lm-lok-worker')]
-    files = [client, reader, worker, HERE / (out.name + '.cxx'), Path(__file__),
+                              (client_name, 'roundtrip', 'lm-lok-worker')]
+    files = [client, reader, worker, HERE / (client_name + '.cxx'), Path(__file__),
              HERE / 'check-session-writer.py', stage / 'runtime/manifest.json']
     hashes = {f.name: sha(f) for f in files}
     seed = out / 'seed.odt'
@@ -50,7 +54,8 @@ def main():
             f.chmod(0o600 if i == 1 else 0o400)
         env['LM_LO_PROFILE'] = str(root / 'profile')
         with (out / 'log').open('xb') as log:
-            rc = subprocess.run(command(client, []), cwd=root, env=env, stdout=log,
+            rc = subprocess.run(command(client, ['--discard'] if discard else []),
+                                cwd=root, env=env, stdout=log,
                                 stderr=subprocess.STDOUT).returncode
         report.update(exit=rc, log=sha(out / 'log'))
         for f in root.glob('copy*.odt'):
@@ -77,6 +82,7 @@ def main():
     with (out / 'results.json').open('x') as f:
         json.dump(report, f, indent=2)
     assert hashes == {f.name: sha(f) for f in files}
+    assert rc == 0, f'First-edit contract failed ({rc}), inspect the trace'
     cases = [1] if restart else [0, 1, 2, 3]
     for i, item in zip(cases, report['copies'], strict=True):
         assert item['name'] == f'copy{i}.odt' and item['exit'] == 0
@@ -86,7 +92,6 @@ def main():
             expected = ['Initial paste'] if i == 3 else [
                 'Initial pasteStart' if i == 1 else 'Start', 'End']
             assert export['paragraphs'] == expected
-    assert rc == 0, f'First-edit contract failed ({rc}), inspect the trace'
 
 
 if __name__ == '__main__':

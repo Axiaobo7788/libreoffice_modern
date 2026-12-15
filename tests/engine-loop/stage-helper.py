@@ -15,6 +15,7 @@ ROOT = HERE.parents[1]
 MODERN = '8aea6811f74a9c3451a689ef7e6a87c20a5c1d46'
 KEYWORDS = '5e4dbc2337fb26ae24430c7546624830e0e1ecab'
 PARAGRAPH_TEST = '1d6668271dd9a330945f71ee659695bb3c13f2a4'
+RESTART_TEST = '789a9e9820600b4db0775a0cca07fbb604ca1fc7'
 ADAPTER = '3faa1a8c4057b8809344ec7639169b7936656d57'
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
@@ -138,7 +139,11 @@ def main():
                         help='Report the displayed side for logical Writer alignment in Kit')
     parser.add_argument('--legacy-direction', metavar='XO_SHA256',
                         help='Preserve Writer 25.8 direction on import in the pinned experimental Kit')
+    parser.add_argument('--clean-restart', action='store_true',
+                        help='Retain a crashed helper namespace only for clean recovery')
     args = parser.parse_args()
+    if args.clean_restart and not (args.restart_profile and args.font_height):
+        parser.error('Clean recovery requires the owned profile and pinned formatting client')
     if args.legacy_direction is not None and (not args.legacy_direction or not args.physical_alignment):
         parser.error('Legacy direction requires the physical alignment stage and an XO digest')
     if args.physical_alignment and not args.font_height:
@@ -213,6 +218,8 @@ def main():
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
+    if args.clean_restart:
+        extract(src, RESTART_TEST, 'tests/writer/WriterCharacterStylesTests.cpp')
     if args.physical_alignment:
         patch = ROOT / 'engine/patches/26.8.3.1/0010-writer-kit-alignment.patch'
         assert PAIR['sha'](patch) == '9b9490353a0a3db705f3c4e6c74b7898d603e3d2a1493789f6a9fddcdf2d2878'
@@ -221,7 +228,7 @@ def main():
     if args.writer_exports:
         extract(src, KEYWORDS, 'qml/Main.qml', 'tests/ui/ClassicExportMetadataUiTests.cpp')
     # Reuse the quarantined ABI checks and unsupported-dialog refusals. Keep
-    # Modern RuntimeConfig (unipoll). Only history-input changes the session and IPC.
+    # Modern RuntimeConfig (unipoll). Recovery policy stays on the client side.
     extract(src, ADAPTER, 'CMakeLists.txt', 'engine/lok26', 'engine/LokAdapter.h',
             'engine/LibreOfficeWorker.cpp', 'engine/LibreOfficeWorker.h',
             'tests/writer/WriterTableStructureTests.cpp')
@@ -277,6 +284,14 @@ def main():
             core='d08bf1776cf25b31439f0ef50669c453e332b57509aaa1b6fa8b3a80bc0d3f4a',
             client='62a7bcc2804b5039b3e9824219f333b1c57888a6561924f87c11988f77c7b671')
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client], cwd=src, check=True)
+    if args.clean_restart:
+        restart = HERE / 'clean-restart.patch'
+        assert PAIR['sha'](restart) == 'fa8f7edc5bd5c1853062b95d2f62618b3c3692ba0243ba8aae9d735ad5f2c9d5'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', restart], cwd=src, check=True)
+        assert PAIR['sha'](src / 'engine/LibreOfficeEngine.h') == '57709167dfd49abb164f4b87168afd05ba0843e2419f93e8a272bf2e1425eb23'
+        assert PAIR['sha'](engine) == 'eea8a63412e33b1e439ae10b6ded5580713498df13edb9d6f7bbda83f4242008'
+        assert PAIR['sha'](src / 'document/DocumentSession.cpp') == '3f71df9afe0dc32ff67b5bfc349545a6688396bdc634d809758cc5e81958c144'
+        assert PAIR['sha'](src / 'tests/writer/WriterCharacterStylesTests.cpp') == '344ea814068c9b8102c21db37d7b66863484f0409c3e9121b1c69eaeb11cf430'
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -359,6 +374,8 @@ def main():
         identity['model'] = layer
     if args.restart_profile:
         identity['profileOverlay'] = PAIR['sha'](profile)
+    if args.clean_restart:
+        identity.update(cleanRestart=PAIR['sha'](restart), restartTest=RESTART_TEST)
     if args.count_library:
         identity['counts'] = counts
     if args.selected_tab:

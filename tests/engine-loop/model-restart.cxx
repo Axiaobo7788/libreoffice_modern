@@ -18,7 +18,7 @@ extern "C" {
 using lm::DocumentSession;
 
 static bool openModel(DocumentSession &doc, lm::CommandRegistry &commands,
-                      const QUrl &input, bool locked) {
+                      const QUrl &input, bool locked, bool discard = false) {
     QObject observer;
     QString edit;
     bool first = false, bad = false;
@@ -36,7 +36,7 @@ static bool openModel(DocumentSession &doc, lm::CommandRegistry &commands,
         bad |= doc.readOnly() != locked || doc.dirty()
             || (locked && commands.get("edit.paste")->enabled);
     });
-    doc.open(input);
+    doc.open(input, discard);
     if (!QTest::qWaitFor([&] {
             return doc.ready() && !edit.isEmpty() && doc.undoRedoHistoryKnown();
         }, 30000)) return false;
@@ -56,7 +56,8 @@ static bool stopped(DocumentSession &doc) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 1 || qgetenv("QT_QPA_PLATFORM") != "offscreen"
+    const bool discard = argc == 2 && QByteArray(argv[1]) == "--discard";
+    if ((!discard && argc != 1) || qgetenv("QT_QPA_PLATFORM") != "offscreen"
         || qEnvironmentVariableIsEmpty("LM_GUI_TEST_ISOLATION_MANIFEST")
         || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY")
         || qgetenv("LM_RUNTIME_REQUIRE_MANIFEST") != "1") return 2;
@@ -85,6 +86,13 @@ int main(int argc, char **argv) {
     const auto epoch = owner.documentEpoch();
     const auto pid = owner.engineProcessId();
     if (pid <= 0) return 7;
+    if (discard) {
+        owner.paste(QStringLiteral("Unsaved edit"));
+        if (!QTest::qWaitFor([&] {
+                return owner.surroundingText() == "Unsaved editStart" && owner.dirty()
+                    && !owner.dirtyStateUnknown() && owner.undoHistory().size() == 1;
+            }, 12000)) return 14;
+    }
     const int child = pidfd_open(pid, 0);
     if (child < 0) return 8;
     // A pidfd pins the target even if the helper exits during the check.
@@ -97,7 +105,8 @@ int main(int argc, char **argv) {
     if (!sent || !QTest::qWaitFor([&] {
             return !owner.ready() && !commands.get("edit.paste")->enabled
                 && !owner.error().isEmpty();
-        }, 10000) || owner.dirty() || !QFileInfo::exists(".~lock.input1.odt#")) return 9;
+        }, 10000) || owner.dirty() != discard || owner.recoveryRequired() != discard
+        || !QFileInfo::exists(".~lock.input1.odt#")) return 9;
     std::puts("owner lost, lock present");
     {
         DocumentSession other(config);
@@ -107,10 +116,28 @@ int main(int argc, char **argv) {
             || roots() != original || !QFileInfo::exists(".~lock.input1.odt#")) return 10;
         std::puts("foreign session denied");
     }
-    if (!openModel(owner, commands, input, false) || roots() != original
-        || !QFileInfo(install).isDir() || marker.exists() || owner.documentEpoch() <= epoch
-        || owner.engineProcessId() <= 0 || owner.engineProcessId() == pid) return 11;
-    std::puts("new process, same namespace, old marker absent");
+    auto editable = input;
+    if (discard) {
+        int guards = 0;
+        QObject observer;
+        QObject::connect(&owner, &DocumentSession::protectedAction, &observer,
+                         [&](QString action, QUrl url) { guards += action == "open" && url == input; });
+        owner.open(input);
+        if (guards != 1 || !owner.dirty() || !owner.recoveryRequired() || owner.ready()) return 15;
+        if (!openModel(owner, commands, input, true, true) || roots().size() != 1
+            || roots() == original || QFileInfo::exists(install) || commands.trigger("edit.paste")
+            || owner.dirty() || !QFileInfo::exists(".~lock.input1.odt#")) return 16;
+        std::puts("discard protected, original locked, new namespace");
+        editable = QUrl::fromLocalFile(cwd.filePath("fresh.odt"));
+        if (!QFile::copy(input.toLocalFile(), editable.toLocalFile())
+            || !openModel(owner, commands, editable, false)) return 17;
+    } else {
+        if (!openModel(owner, commands, input, false) || roots() != original
+            || !QFileInfo(install).isDir() || marker.exists()) return 11;
+        std::puts("new process, same namespace, old marker absent");
+    }
+    if (owner.documentEpoch() <= epoch || owner.engineProcessId() <= 0
+        || owner.engineProcessId() == pid) return 11;
     if (!commands.trigger("edit.paste") || !QTest::qWaitFor([&] {
             return owner.surroundingText().startsWith("Initial paste") && owner.dirty()
                 && owner.undoHistory().size() == 1;
@@ -124,9 +151,10 @@ int main(int argc, char **argv) {
     });
     owner.saveCopy(target, owner.documentEpoch());
     if (!QTest::qWaitFor([&] { return copies; }, 30000) || !copied || copies != 1
-        || !owner.dirty() || owner.readOnly() || owner.documentUrl() != input
+        || !owner.dirty() || owner.readOnly() || owner.documentUrl() != editable
         || owner.undoHistory().size() != 1 || !stopped(owner) || !roots().isEmpty()
-        || QFileInfo::exists(".~lock.input1.odt#")) return 13;
+        || QFileInfo::exists(".~lock.input1.odt#") != discard
+        || QFileInfo::exists(".~lock.fresh.odt#")) return 13;
     std::puts("copy acknowledged, clean shutdown");
     return 0;
 }

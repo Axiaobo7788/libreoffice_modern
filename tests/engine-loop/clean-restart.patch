@@ -1,0 +1,27 @@
+--- a/engine/LibreOfficeEngine.h
++++ b/engine/LibreOfficeEngine.h
+@@ -60 +60 @@
+-  void shutdown();
++  void shutdown(bool cleanRestart = false);
+--- a/engine/LibreOfficeEngine.cpp
++++ b/engine/LibreOfficeEngine.cpp
+@@ -737 +737 @@
+-void LibreOfficeEngine::shutdown() {
++void LibreOfficeEngine::shutdown(bool cleanRestart) {
+@@ -783 +783 @@
+-  if (crashed && m_profile && m_profile->isValid() &&
++  if (cleanRestart && crashed && m_profile && m_profile->isValid() &&
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -7513 +7513 @@
+-                            Qt::BlockingQueuedConnection);
++                            Qt::BlockingQueuedConnection, false);
+@@ -7666,0 +7667,4 @@
++  // Discard permits reading the on-disk version, not reclaiming its lock
++  // after uncertain edits. Capture the decision before reset clears it.
++  const bool cleanRestart = m_lifecycle == Crashed && !m_dirty &&
++      !m_recoveryRequired && !savePending() && !copyPending() && !exportPending();
+@@ -7670 +7674,2 @@
+-  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown);
++  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown,
++                            Qt::AutoConnection, cleanRestart);

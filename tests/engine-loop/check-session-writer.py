@@ -67,11 +67,16 @@ def private_session(description, name, *, restart_control=False, history_control
         group.add_argument('--typing', action='store_true',
                            help='Check the saved version, continued typing, history and close guard')
     if restart_control:
-        parser.add_argument('--restart', action='store_true',
-                            help='Run the separate crash and lock ownership control')
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument('--restart', action='store_true',
+                           help='Run the separate clean crash and lock ownership control')
+        group.add_argument('--discard', action='store_true',
+                           help='Discard an unsaved edit after helper loss and edit a fresh copy')
     args = parser.parse_args()
     if restart_control and args.restart:
         name = 'model-restart'
+    if restart_control and args.discard:
+        name = 'model-discard'
     if history_control and args.history:
         name = 'session-history'
     if history_control and args.menu:
