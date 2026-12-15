@@ -2622,6 +2622,7 @@ private slots:
                                     session->textContextGeneration()));
     QVERIFY(session->textCasePending() && session->dirty());
     QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
                              10000);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
@@ -2658,6 +2659,7 @@ private slots:
         session->textContextGeneration()));
     QVERIFY(session->specialCharacterPending() && session->dirty());
     QVERIFY(::kill(pid, SIGKILL) == 0);
+    resume.dismiss();
     QTRY_VERIFY_WITH_TIMEOUT(!session->ready() && session->recoveryRequired(),
                              10000);
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
