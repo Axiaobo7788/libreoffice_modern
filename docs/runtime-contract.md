@@ -1063,6 +1063,66 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0
 ```
 
+## M1-19 Writer legacy paragraph direction
+
+In the private Kit, pasting Latin text into an empty RTL cell, or Hebrew
+into an LTR cell, could reverse the direction explicitly saved by Writer
+25.8.3.2. This was **not** the stock wrong-cell failure. Text and the
+three empty neighbours survived. The ASCII importer calls
+[AutoSetParagraphDirections](https://github.com/LibreOffice/core/blob/861effc5289d539f15c4c18d1ba8579ffd78728b/sw/source/core/doc/DocumentContentOperationsManager.cxx#L3836).
+The older files specify a direct writing mode but no automatic flag.
+
+Candidate X adds only [0011](../engine/patches/26.8.3.1/0011-writer-legacy-direction.patch)
+over U. On the paragraph auto-style path in XMLPropStyleContext, only Kit
+Writer documents identified by the importer as LO_258 with direct LR_TB
+or RL_TB and **no** WritingModeAutomatic get false. No post-edit replay,
+text inference or layout change. This is a compatibility decision for the
+25.8 producer class, not proof of intent in arbitrary third-party files.
+Class A candidate pending upstream policy review. Roll back by using U's
+original manifest and helper. Clean forward and reverse application verified.
+
+* Two original controlled Writer 25.8.3.2 ODTs from direction-stock-76,
+  each checked after Paste, Undo, Redo and independent reopen of Redo.
+  U and V kept the direction only on Undo (2/8). V ran after an early
+  return for paragraphs without frame width. W passed 8/8 but changed
+  defaults in styles.xml and **failed both inherited-style controls**.
+  W used Release -O3, U/V/X used -O1. Reject the generic property mapper.
+* X passed 8/8 with no new automatic flags in styles.xml. The
+  [reproducible synthetic differential](../tests/engine-loop/check-legacy-direction.py)
+  passed 20/20 including the 12 original synthetic inputs and two
+  inherited directions. Both explicit flag values, 26.8, missing metadata,
+  missing direction and named styles matched U. Run the session-writer.cxx
+  probe as build/direction-probe in an isolated helper stage, with the X
+  manifest SHA and --legacy-direction after --physical-alignment at staging.
+  The commands check actual history results and dirty state. Separate
+  sessions save each prefix so the observation does not move the savepoint.
+* **FAIL retained** for literal alignment identity across readers (0/8).
+  The independent 25.8 reload saved end/start instead of X's right/left.
+  A separate comparison to the original 25.8 control found exact direction,
+  alignment and automatic attributes in all eight 25.8 re-exports. Cell
+  contents matched X in all eight. No claim of pixel identity or a fix
+  for M1-17 implicit alignment.
+* X schema 4/4, domain 3/3, Shared Core Smoke and Tab/history, typing,
+  menu and save/reopen controls passed. No native IME or full release gate.
+  Preserve the initial probe receipt-count failure, build diagnostics
+  (archive Git version, make jobserver and Qt private API) and failed
+  wrappers separately. Only libxolo.so differs among 223 runtime files.
+  Manifest and probe identities are required, not the archive's blank BuildId.
+
+```text
+base 861effc5289d539f15c4c18d1ba8579ffd78728b
+X 63ce2b08e1f7d678a6b538b4ec9c5e91bcf7757838a44fc157f46d064d8aa826
+libxolo.so 7e15332d9503daa34c201903cd3bb243725d718c1a1157212d9bdcc9955aeccb
+engine-loop-01/legacy-01/audit.json 8e71c51d82bd02dd6b2561ac6d91c818a7f14d22bd3e2c7e29bab65aafe75e1e
+ADDED_CORE_LOC: 38
+ADDED_MODERN_LOC: 0 product, 192 staging and tests
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0 pending policy review
+```
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

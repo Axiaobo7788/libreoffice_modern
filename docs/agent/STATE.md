@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `38968f74ea24c5d4dc45ecaa8139ce1aa6a947d3`
-REMAINDER_AUDIT_SOURCE: `38968f74ea24c5d4dc45ecaa8139ce1aa6a947d3`
+CURRENT_CHECKPOINT_SOURCE: `3dc168dad88e0032d4f032812b5e2de02a3c86a2`
+REMAINDER_AUDIT_SOURCE: `3dc168dad88e0032d4f032812b5e2de02a3c86a2`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-19 / ACTIVE — 旧文档明确写入的书写方向`
-NEXT_READY: `READY — 复用历史 25.8 生成的双向表格，检查 U 的实际首次粘贴及保存历史。只有仍丢失明确方向才开受控兼容切片。`
-VALIDATION_STATUS: `38968f7 复用 d31f4df 的 U。显式侧对齐两版各 4/4。M1-17 方向与隐式 RTL 失败保留。完整强门禁和实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-20 / ACTIVE — 异常退出后原文档锁与编辑权限`
+NEXT_READY: `READY — 区分未修改重启和有未确认编辑的显式丢弃。先核对锁、文件、原断言与互斥用例，只在实验 session 边界验证。`
+VALIDATION_STATUS: `3dc168d 的 X 在旧表格上 8/8，含继承对照 20/20，Shared Core Smoke 通过。25 对齐原始拼写与 26 不同 0/8，回写同原版 8/8。完整强门禁与实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -50,25 +50,26 @@ CI_STATUS: `SUCCESS`
 - M1-13 [导出组件](../runtime-contract.md#m1-13-writer-export-components)。P 缺少 PDF / EPUB，Q 缺少 Forms，R 补齐。75 DPI 额外不透明蒙版引发原图像数量断言失败，后续只读等待被 Qt Test 短路。保留原断言。DEFERRED 至可独立区分图像与蒙版并保留 25.8 对照的跨版本验收。
 - M1-14 [导出后编辑](../runtime-contract.md#m1-14-editing-after-export)。两版回执时显示零字，正文仍有焦点。立即键入后文本、控件、字数与无障碍名称收敛。保留 25.8 测试副本缺失 libxml 的启动失败。
 - M1-15 [字号](../runtime-contract.md#m1-15-writer-formatting-differential) 限定封存。0009 以真实 Writer 视图重新确认字号。保留无选区保存误判、原生状态滞后、首次构建中断与高级字符窗口失败。
-- M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突 PARKED，保留原故障和独立外部锁验证。RESUME WHEN 收敛正式 profile 恢复契约，禁止放宽原断言。
+- M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突曾 PARKED，已转 M1-20 对比未修改与未确认编辑。保留原故障、外部锁验证与全部断言。
 - M1-17 [段落投影](../runtime-contract.md#m1-17-writer-paragraph-controls) 0010 恢复逻辑段首的物理侧状态。两版各 12 个文件符合各自存储契约。U 的 RTL 文档在 25 靠左，方向 XML 断言仍失败。
 - M1-18 [显式侧对齐](../runtime-contract.md#m1-18-explicit-paragraph-alignment-across-readers) 两版读取一致。隐式 RTL 差异 PARKED，RESUME WHEN 有可保留逻辑样式且兼容旧读取器的上游契约。
-- Remainder：优先保护 25.8 表格中显式方向，禁止用额外编辑覆盖用户意图。保留 PDF、重启锁、高级字符对话框和完整差分缺口。
+- M1-19 [旧版直接方向](../runtime-contract.md#m1-19-writer-legacy-paragraph-direction) X 保留显式方向，排除改变默认值及命名样式的 W。仅限受控 Kit。
+- Remainder：M1-16 的两种重启存在新的可区分前提。干净会话和未确认编辑都复用了相同安装路径。优先保护编辑权限与用户原件，保留 PDF、隐式 RTL、高级字符对话框和完整差分缺口。
 
-### Phase 2 Architecture Batch — M1-19 / Legacy paragraph direction
+### Phase 2 Architecture Batch — M1-20 / Writer restart after uncertain edits
 
 ```text
-ROOT_CAUSE: A paragraph with explicit writing mode from Writer 25.8 can reverse on first paste in 26.8.
-HYPOTHESIS: Preserve manual direction at the import boundary for identified legacy Writer input, without overriding automatic direction in modern files.
-CURRENT_WORKAROUNDS: A second user edit or XML rewriting is not a safe substitute for the original direction.
-TARGET_PRIMITIVE: A version-scoped import default only if the isolated reader reproduces the loss and distinguishes explicit intent.
-EXPECTED_USER_VALUE: Pasting into the first empty table cell keeps its chosen direction, including through history and reopen.
-EXPECTED_WORKAROUND_DELETION: Avoid direction replay after paste and frontend knowledge of Writer internals.
-NON_GOALS: No broad filter edits, layout changes, new settings, production patch or automatic physical alignment.
-UPSTREAM_TOUCH_SURFACE: First compare the pinned Kit with historical 25 file controls. At most one local compatibility rule if justified.
-EXPECTED_REBASE_RISK: Unknown producers and modern auto-direction must not inherit this rule. Keep the unmodified reader.
-SUCCESS_CRITERIA: Exact A1 and neighbor text, direction, undo, redo and reopen, with a control retaining automatic behavior.
-ROLLBACK_CONDITION: Any unintended change to modern, inherited or competing explicit values excludes the patch from promotion.
+ROOT_CAUSE: Session URL retention after a helper crash treats a clean restart and a failed pending edit as equivalent.
+HYPOTHESIS: Permit clean same-session recovery while giving an uncertain discard a fresh identity, preserving Writer's read-only lock decision.
+CURRENT_WORKAROUNDS: Core load flags can misreport access. Reusing every installation URL restores editability even after an uncertain edit.
+TARGET_PRIMITIVE: A single session-to-helper shutdown decision based on pre-reset recovery state, outside the production build.
+EXPECTED_USER_VALUE: Explicit discard of lost edits cannot silently re-enable writes on the locked original. A fresh recovery copy remains usable.
+EXPECTED_WORKAROUND_DELETION: Avoid per-command lock overrides, deletion of document locks and delayed EditDoc heuristics.
+NON_GOALS: No autosave, forced unlocking, recovery of lost input, broad protocol changes or replacement of file identity.
+UPSTREAM_TOUCH_SURFACE: None. Reuse the pinned model veto and the isolated helper profile overlay.
+EXPECTED_REBASE_RISK: Order of reset and asynchronous shutdown. Keep evidence for clean and unclean restart and the external owner.
+SUCCESS_CRITERIA: Original formatting fault contract and clean restart controls, a foreign session refused, unchanged disk contents and a usable copy.
+ROLLBACK_CONDITION: Any aliasing, false permission, changed source bytes or lost recovery warning rejects the candidate. Keep X and the complete failure evidence.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
