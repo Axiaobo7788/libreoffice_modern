@@ -3,11 +3,13 @@
 Status: **Implemented with limitations**. The release architecture locates a
 bundled runtime, but this host-built experiment is not a clean CI release.
 
+Phase 2 development uses the isolated 26.8.3.1 Kit with its matching headers and manifest. The following identity applies to the production baseline only.
+
 ## Identity and ABI
 
 `RuntimeConfig` is the locator; `RuntimeManifest` checks schema, CPU architecture,
 Core build ID, relative paths, SHA256 and actual Linux loaded-library paths.
-The helper is pinned to LibreOffice **25.8.3.2**, source tag
+The production helper on main is pinned to LibreOffice **25.8.3.2**, source tag
 `libreoffice-25.8.3.2`, accepting the two validated builds with identical
 `engine/lok25` headers and zero C++/LOK/Writer source delta: the official
 signed release build `8ca8d55c161d602844f5428fa4b58097424e324e`
@@ -1122,6 +1124,16 @@ PRIVATE_ENGINE_PATCHES_ADDED: 1
 PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0 pending policy review
 ```
+
+## M1-20 Restart permission
+
+Y uses the same 26.8.3.1 Kit and worker as X. On X, the original formatting crash test failed on edit access. A synthetic dirty discard also reopened the locked original editable (client exit 16, the first runner then hit strict zip with no output). A clean restart alone passed. The test guard at 789a9e9 disarms the resume action after killing the owned helper. It changes no assertion.
+
+At 8848411 the staged client adds `--clean-restart` on top of `--restart-profile` and the font stage. The session samples clean, crashed and no pending save/copy/export before reset. The engine also checks actual process loss. Only then may it reuse its empty installation namespace. No old profile contents, forced unlock, worker ABI change or extra Core patch. Roll back by omitting the option. The synthetic `check-model-open.py --restart` and `--discard` checks both deny a second session. After loss of a confirmed edit the normal open is guarded, explicit discard starts a fresh namespace with read-only original, and a copy is editable. Both positive cases have one Undo, unchanged inputs and matching saved and independently reopened text and cells.
+
+Private offscreen Y passed clean/dirty controls, the original formatting restart case, lifecycle faults 5/5, Foundation 8/8, history/typing/menu checks, schema 4/4, domain 3/3 and Shared Core Smoke. Retain shutdown warnings, formatting 10/11 and lifecycle 21/24. X reproduces missing advanced dialog, page style and Redo mismatch. Select All failed only in Y's combined run. Do not attribute all four to recovery. No full strong gate or hosted experimental CI. The original smoke report records the precommit tree and working patch. Replay matched 783 source and 224 runtime files, excluding a generated empty build directory. See `.local/m1-26.8.3-differential/engine-loop-01/recovery-02/audit.json` (196 files, SHA256 `ef9ebb16d28765bd9a91bcc340117f8401c970b79e0776d6d0188582cb310c87`).
+
+ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 102 (including probes, test guards and overlay text) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
 
 ## M1 stock differential
 

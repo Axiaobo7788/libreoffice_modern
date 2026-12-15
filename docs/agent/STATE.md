@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `3dc168dad88e0032d4f032812b5e2de02a3c86a2`
-REMAINDER_AUDIT_SOURCE: `3dc168dad88e0032d4f032812b5e2de02a3c86a2`
+CURRENT_CHECKPOINT_SOURCE: `884841183295ba939c773df119e50a1080170bb7`
+REMAINDER_AUDIT_SOURCE: `884841183295ba939c773df119e50a1080170bb7`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-20 / ACTIVE — 异常退出后原文档锁与编辑权限`
-NEXT_READY: `READY — 区分未修改重启和有未确认编辑的显式丢弃。先核对锁、文件、原断言与互斥用例，只在实验 session 边界验证。`
-VALIDATION_STATUS: `3dc168d 的 X 在旧表格上 8/8，含继承对照 20/20，Shared Core Smoke 通过。25 对齐原始拼写与 26 不同 0/8，回写同原版 8/8。完整强门禁与实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-21 / ACTIVE — 全选与重做后的正文可见性`
+NEXT_READY: `READY — 以 26.8.3.1 的 Y 分离重做及全选后的状态报告和 ODF 实体，核对 Home / End 键值与原始用例。`
+VALIDATION_STATUS: `8848411 的 Y 通过两种重启、锁互斥、故障组 5/5、保护 8/8、Shared Core Smoke。格式故障 10/11，生命周期 21/24。完整强门禁与实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -31,7 +31,7 @@ CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，正式版本保留 25.8.3.2。完整交接因探针、关键词输入与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
+- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，实验运行时为 26.8.3.1，main 保留 25.8.3.2。完整交接因探针、关键词输入与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -50,26 +50,27 @@ CI_STATUS: `SUCCESS`
 - M1-13 [导出组件](../runtime-contract.md#m1-13-writer-export-components)。P 缺少 PDF / EPUB，Q 缺少 Forms，R 补齐。75 DPI 额外不透明蒙版引发原图像数量断言失败，后续只读等待被 Qt Test 短路。保留原断言。DEFERRED 至可独立区分图像与蒙版并保留 25.8 对照的跨版本验收。
 - M1-14 [导出后编辑](../runtime-contract.md#m1-14-editing-after-export)。两版回执时显示零字，正文仍有焦点。立即键入后文本、控件、字数与无障碍名称收敛。保留 25.8 测试副本缺失 libxml 的启动失败。
 - M1-15 [字号](../runtime-contract.md#m1-15-writer-formatting-differential) 限定封存。0009 以真实 Writer 视图重新确认字号。保留无选区保存误判、原生状态滞后、首次构建中断与高级字符窗口失败。
-- M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突曾 PARKED，已转 M1-20 对比未修改与未确认编辑。保留原故障、外部锁验证与全部断言。
+- M1-16 [字号跨界](../runtime-contract.md#m1-16-writer-size-state-at-range-boundaries) T 与 S 的运行时文件一致，16 个观测点与原生值匹配。同一会话重启预期冲突曾 PARKED，在 M1-20 按未修改与未确认编辑分离。保留原故障、外部锁验证与全部断言。
 - M1-17 [段落投影](../runtime-contract.md#m1-17-writer-paragraph-controls) 0010 恢复逻辑段首的物理侧状态。两版各 12 个文件符合各自存储契约。U 的 RTL 文档在 25 靠左，方向 XML 断言仍失败。
 - M1-18 [显式侧对齐](../runtime-contract.md#m1-18-explicit-paragraph-alignment-across-readers) 两版读取一致。隐式 RTL 差异 PARKED，RESUME WHEN 有可保留逻辑样式且兼容旧读取器的上游契约。
 - M1-19 [旧版直接方向](../runtime-contract.md#m1-19-writer-legacy-paragraph-direction) X 保留显式方向，排除改变默认值及命名样式的 W。仅限受控 Kit。
-- Remainder：M1-16 的两种重启存在新的可区分前提。干净会话和未确认编辑都复用了相同安装路径。优先保护编辑权限与用户原件，保留 PDF、隐式 RTL、高级字符对话框和完整差分缺口。
+- M1-20 [重启权限](../runtime-contract.md#m1-20-restart-permission) Y 保留干净重启，显式丢弃未保存修改后原文件保持锁定，副本可编辑。页样式名称和高级字符对话框在 X 同样失败，PARKED，RESUME WHEN 能核验原生页样式状态或对话框回执。
+- Remainder：重做后的正文不一致在 X/Y 均出现，全选状态只在本次 Y 的组合运行失败。优先核验数据与选区；保留 PDF、隐式 RTL 和完整差分缺口。
 
-### Phase 2 Architecture Batch — M1-20 / Writer restart after uncertain edits
+### Phase 2 Architecture Batch — M1-21 / Writer selection and history snapshots
 
 ```text
-ROOT_CAUSE: Session URL retention after a helper crash treats a clean restart and a failed pending edit as equivalent.
-HYPOTHESIS: Permit clean same-session recovery while giving an uncertain discard a fresh identity, preserving Writer's read-only lock decision.
-CURRENT_WORKAROUNDS: Core load flags can misreport access. Reusing every installation URL restores editability even after an uncertain edit.
-TARGET_PRIMITIVE: A single session-to-helper shutdown decision based on pre-reset recovery state, outside the production build.
-EXPECTED_USER_VALUE: Explicit discard of lost edits cannot silently re-enable writes on the locked original. A fresh recovery copy remains usable.
-EXPECTED_WORKAROUND_DELETION: Avoid per-command lock overrides, deletion of document locks and delayed EditDoc heuristics.
-NON_GOALS: No autosave, forced unlocking, recovery of lost input, broad protocol changes or replacement of file identity.
-UPSTREAM_TOUCH_SURFACE: None. Reuse the pinned model veto and the isolated helper profile overlay.
-EXPECTED_REBASE_RISK: Order of reset and asynchronous shutdown. Keep evidence for clean and unclean restart and the external owner.
-SUCCESS_CRITERIA: Original formatting fault contract and clean restart controls, a foreign session refused, unchanged disk contents and a usable copy.
-ROLLBACK_CONDITION: Any aliasing, false permission, changed source bytes or lost recovery warning rejects the candidate. Keep X and the complete failure evidence.
+ROOT_CAUSE: The text read after Redo disagrees with the edit on both X and Y. Select All can have a selection reply but no valid selection in the session.
+HYPOTHESIS: The selection barrier and the paragraph projection have different completion points. Distinguish stale display from persisted content before choosing a fix.
+CURRENT_WORKAROUNDS: Tests use selectionReady as a barrier for other kinds of state. One test labels the Home key as End.
+TARGET_PRIMITIVE: A bounded, authoritative post-action observation for existing Writer selection and history commands, only if needed.
+EXPECTED_USER_VALUE: Selected text can be replaced and edits can be undone and redone without overwriting unrelated content or showing stale text.
+EXPECTED_WORKAROUND_DELETION: Avoid timing waits and treating unrelated replies as state receipts.
+NON_GOALS: No generic transaction service, custom undo manager, simulated selection, or speculative command scan.
+UPSTREAM_TOUCH_SURFACE: Start at the existing 26.8.3.1 helper and saved ODF oracle. Only change Core if the model proves it necessary.
+EXPECTED_REBASE_RISK: Preserve lifecycle guards and command identities. Isolate probes from the frozen corpus.
+SUCCESS_CRITERIA: Verify paragraph identity, persisted text, selection state and Undo/Redo on synthetic documents against the actual intended key sequence.
+ROLLBACK_CONDITION: Reject any workaround that changes the edited document, depends on time or weakens failure evidence.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
