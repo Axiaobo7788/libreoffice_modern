@@ -71,7 +71,8 @@ def model_layer(args, meta):
                             counts=bool(args.count_library), history=args.history_result,
                             selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
                             annotation=bool(args.annotation_vcl), properties=args.properties,
-                            height=args.font_height, alignment=args.physical_alignment)
+                            height=args.font_height, alignment=args.physical_alignment,
+                            legacy_direction=bool(args.legacy_direction))
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -135,7 +136,11 @@ def main():
                         help='Recheck the current Writer font size on text context changes')
     parser.add_argument('--physical-alignment', action='store_true',
                         help='Report the displayed side for logical Writer alignment in Kit')
+    parser.add_argument('--legacy-direction', metavar='XO_SHA256',
+                        help='Preserve Writer 25.8 direction on import in the pinned experimental Kit')
     args = parser.parse_args()
+    if args.legacy_direction is not None and (not args.legacy_direction or not args.physical_alignment):
+        parser.error('Legacy direction requires the physical alignment stage and an XO digest')
     if args.physical_alignment and not args.font_height:
         parser.error('Physical alignment requires the pinned Writer height stage')
     if args.font_height and not args.writer_exports:
@@ -303,6 +308,17 @@ def main():
             files[PAIR['VCL']] = annotation['library']
         if args.writer_exports:
             exports = writer_exports(build, runtime, files, meta, args.writer_exports)
+        if args.legacy_direction:
+            patch = ROOT / 'engine/patches/26.8.3.1/0011-writer-legacy-direction.patch'
+            assert PAIR['sha'](patch) == 'e18697d93f8f371c3b3f42e9074672d1726510498a9da0844b5401fb87079bff'
+            rel = 'program/libxolo.so'
+            lib = build / 'instdir' / rel
+            assert lib.resolve(strict=True).is_relative_to(build)
+            assert PAIR['sha'](lib) == args.legacy_direction != files[rel]
+            direction = dict(core=PAIR['sha'](patch), source=STAGE['LEGACY_DIRECTION'][2],
+                             library=args.legacy_direction)
+            shutil.copyfile(lib, runtime / rel)
+            files[rel] = direction['library']
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -329,6 +345,8 @@ def main():
         manifest['fontHeight'] = height
     if args.physical_alignment:
         manifest['physicalAlignment'] = alignment
+    if args.legacy_direction:
+        manifest['legacyDirection'] = direction
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -361,6 +379,8 @@ def main():
         identity['fontHeight'] = height
     if args.physical_alignment:
         identity.update(physicalAlignment=alignment, paragraphTest=PARAGRAPH_TEST)
+    if args.legacy_direction:
+        identity['legacyDirection'] = direction
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

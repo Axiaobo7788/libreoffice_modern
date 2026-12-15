@@ -17,8 +17,16 @@ int main(int argc, char **argv) {
         || qEnvironmentVariableIsSet("DISPLAY") || qEnvironmentVariableIsSet("WAYLAND_DISPLAY"))
         return 2;
     const QByteArray mode(argv[1]);
+    // In separate fresh sessions persist each prefix of the direction edit.
+    // Saving between the steps would move the undo savepoint under test.
+    const auto parts = mode.split('-');
+    const bool direction = parts.size() == 3 && parts[0] == "direction"
+        && (parts[1] == "ltr" || parts[1] == "rtl")
+        && (parts[2] == "paste" || parts[2] == "undo" || parts[2] == "redo");
+    const QString first = direction && parts[1] == "ltr" ? QStringLiteral("שלום")
+                                                         : QStringLiteral("A1 中文");
     const bool menu = mode == "menu-key" || mode == "menu-paste";
-    if (!menu && mode != "plain" && mode != "list" && mode != "history"
+    if (!direction && !menu && mode != "plain" && mode != "list" && mode != "history"
         && mode != "typing" && mode != "reopen") return 2;
     QGuiApplication app(argc, argv);
     QElapsedTimer clock;
@@ -49,7 +57,7 @@ int main(int argc, char **argv) {
                           {"pending", session.savePending()}, {"error", session.error()}};
         if (session.ready())
             event["version"] = QJsonDocument::fromJson(session.runtimeVersion().toUtf8()).object();
-        if (menu || mode == "typing") {
+        if (direction || menu || mode == "typing") {
             event["text"] = session.surroundingText();
             event["undo"] = session.undoHistory().size();
             event["redo"] = session.redoHistory().size();
@@ -70,24 +78,26 @@ int main(int argc, char **argv) {
         session.command(".uno:JumpToNextTable");
         if (!QTest::qWaitFor([&] { return jumped; }, 10000)) return 6;
         if (session.dirty()) return 7;
-        if (mode == "plain" || mode == "history") {
-            session.paste(QStringLiteral("A1 中文"));
+        if (direction || mode == "plain" || mode == "history") {
+            session.paste(first);
             if (!QTest::qWaitFor([&] {
-                    return session.surroundingText() == QStringLiteral("A1 中文");
+                    return session.surroundingText() == first;
                 }, 10000)) return 8;
         }
         // Exercise the actual one-step catalogue command (typed argument)
         // separately from the no-argument Kit path. Never replay a failure.
-        if (mode == "history") {
+        if (direction || mode == "history") {
             auto matches = [&](bool edited) {
                 return session.undoRedoHistoryKnown() && session.documentEpoch() == epoch
                     && session.undoHistory().size() == int(edited)
                     && session.redoHistory().size() == int(!edited)
                     && session.dirty() == edited
-                    && session.surroundingText() == (edited ? QStringLiteral("A1 中文") : QString());
+                    && session.surroundingText() == (edited ? first : QString());
             };
             if (!QTest::qWaitFor([&] { return matches(true); }, 10000)) return 13;
+            if (direction) state("pasted");
             for (bool redo : {false, true}) {
+                if (direction && (parts[2] == "paste" || (redo && parts[2] == "undo"))) break;
                 auto generation = session.undoRedoHistoryGeneration();
                 if (!session.applyUndoRedoHistory(redo ? "edit.redo" : "edit.undo", 1, epoch, generation))
                     return 14;
@@ -185,7 +195,7 @@ int main(int argc, char **argv) {
             if (protectedActions != 1 || !session.ready() || !session.dirty()
                 || session.documentEpoch() != epoch || session.engineProcessId() != helper) return 26;
             state("close guarded");
-        } else {
+        } else if (!direction) {
             state("before Tab");
             session.key(LOK_KEYEVENT_KEYINPUT, 0, 1282);
             session.key(LOK_KEYEVENT_KEYUP, 0, 1282);
@@ -214,6 +224,8 @@ int main(int argc, char **argv) {
         return 12;
     }
     state("stopped");
+    if (direction && history.size() != (parts[2] == "redo" ? 2 : parts[2] == "undo" ? 1 : 0))
+        return 28;
     if ((mode == "history" || mode == "typing") && history.size() != 2) return 17;
     if (menu && history.size() != 2) return 36;
     if (replies != expected) return 27;

@@ -72,11 +72,14 @@ ANNOTATION = (Path('vcl/source/app/salvtables.cxx'),
 ALIGNMENT = (Path('sw/source/uibase/shells/txtattr.cxx'),
              'ec8c17da7f11771edeef213a666c92fff5fcc0b4ff4ffc3a4e30f852bcbf2a3b',
              'f745b224a134bd2bef5801a58a79785397976c561a06863d4ea0f7be9a3bc714')
+LEGACY_DIRECTION = (Path('xmloff/source/style/prstylei.cxx'),
+                    '8e60edff91887d7ae1e781c428ece54026cd977f8aa1ac53ad8363a8d1627b51',
+                    'a089300db2144a8b93b4003a013a5bae9155b26c9aaf0e8ff12a17687c2b57cd')
 
 
 def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
-                   height=False, alignment=False):
+                   height=False, alignment=False, legacy_direction=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -103,6 +106,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if alignment:
         assert height
         expected.append(ALIGNMENT)
+    if legacy_direction:
+        assert alignment
+        expected.append(LEGACY_DIRECTION)
     if properties:
         assert annotation
     if counts:

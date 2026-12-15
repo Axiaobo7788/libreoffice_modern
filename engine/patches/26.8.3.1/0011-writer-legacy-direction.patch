@@ -1,0 +1,45 @@
+--- a/xmloff/source/style/prstylei.cxx
++++ b/xmloff/source/style/prstylei.cxx
+@@ -21,0 +22,5 @@
++#include <comphelper/lok.hxx>
++#include <com/sun/star/text/WritingMode2.hpp>
++#include <com/sun/star/text/XTextDocument.hpp>
++#include <xmlprop.hxx>
++
+@@ -254,0 +260,25 @@
++// Writer 25.8 stored direct paragraph direction without the automatic
++// flag. In Kit preserve that choice on first input. Do not apply this to
++// defaults or named styles, which would also affect inheriting paragraphs.
++static bool preserveLegacyDirection(const SvXMLImport& rImport,
++                                    const Sequence<PropertyValue>& rValues)
++{
++    if (!comphelper::LibreOfficeKit::isActive()
++        || rImport.getGeneratorVersion() != SvXMLImport::LO_258)
++        return false;
++
++    bool bHorizontal = false;
++    for (const auto& rValue : rValues)
++    {
++        if (rValue.Name == PROP_WritingModeAutomatic)
++            return false;
++        if (rValue.Name == PROP_WritingMode)
++        {
++            sal_Int16 nMode;
++            bHorizontal = (rValue.Value >>= nMode)
++                && (nMode == text::WritingMode2::LR_TB || nMode == text::WritingMode2::RL_TB);
++        }
++    }
++    return bHorizontal && Reference<text::XTextDocument>(rImport.GetModel(), UNO_QUERY).is();
++}
++
+@@ -306 +336,2 @@
+-                    aValues.realloc( nLen + 2 );
++                    const bool bManual = preserveLegacyDirection(GetImport(), aValues);
++                    aValues.realloc(nLen + 2 + int(bManual));
+@@ -307,0 +339,6 @@
++                    if (bManual)
++                    {
++                        pProps->Name = PROP_WritingModeAutomatic;
++                        pProps->Value <<= false;
++                        ++pProps;
++                    }
