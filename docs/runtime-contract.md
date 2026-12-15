@@ -1145,6 +1145,16 @@ The strengthened SessionLifecycleTests snapshot the paragraph and selection insi
 
 ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 76 (includes overlay metadata and assertions) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
 
+## M1-22 Writer page style status
+
+Z2 reported word and page counts but no page style. Its Classic status test failed before the first name. Writer's FN_STAT_TEMPLATE in sw/source/uibase/uiview/view2.cxx supplies GetCurPageStyle. The 26.8.3.1 Kit table in sfx2/source/control/unoctitm.cxx has a string payload for PageStyleName but does not subscribe. The initialization loop in desktop/source/lib/init.cxx skips the slot. StatusPageStyle is a separate Calc slot.
+
+At 1208c7a patch 0012 changes one initialization flag. Rebuild Library_sfx and pass `--page-style-status <libsfxlo.so SHA256>` after the command-context and legacy-direction options. The sole runtime binary delta is program/libsfxlo.so (`dc10758c81cd2eb11ceffa6ccbfe48d103c5b0c51c6fcd5c8dcd11e9c5ca58d0`). The Kit manifest and helper pin changed accordingly. Reverse 0012, rebuild and omit the flag to return to Z2. No change to Writer model, page layout, document filters or frontend. The gbuild source archive emitted the existing non-Git diagnostic. Exact source hashes, not that diagnostic, identify the build.
+
+Private Linux offscreen checks passed the 24 lifecycle cases including strengthened projection assertions, Shared Core Smoke and classicStatusBarUsesNativeDocumentState at both DPRs. The latter also exercises layout, save, readonly, language and accessibility. A separate same-helper control opened synthetic FolioA, readonly FolioB and Default Page Style in sequence with distinct epochs, empty history, no dirty transition observed and unchanged files. No physical display, full gate or hosted experimental CI claim. See `engine-loop-01/status-01/audit.json`, 113 files including 16 PNGs, SHA256 `39b39dc0b24741e880dfab5ace6a91fcfb3628934ef4218a4b4a1d3255f9a275`. The first link selection and probe header compilation failures remain there.
+
+ADDED_CORE_LOC 1 · ADDED_MODERN_LOC 29 (staging) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 1 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 1 (candidate only).
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
