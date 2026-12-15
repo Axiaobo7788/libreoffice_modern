@@ -73,7 +73,8 @@ def model_layer(args, meta):
                             selected_tab=args.selected_tab, savepoint=args.typing_savepoint,
                             annotation=bool(args.annotation_vcl), properties=args.properties,
                             height=args.font_height, alignment=args.physical_alignment,
-                            legacy_direction=bool(args.legacy_direction))
+                            legacy_direction=bool(args.legacy_direction),
+                            page_style=bool(args.page_style_status))
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -143,7 +144,12 @@ def main():
                         help='Retain a crashed helper namespace only for clean recovery')
     parser.add_argument('--command-context', action='store_true',
                         help='Publish the post-dispatch Writer selection and text on the same turn')
+    parser.add_argument('--page-style-status', metavar='SFX_SHA256',
+                        help='Subscribe to native Writer page style status in the pinned Kit')
     args = parser.parse_args()
+    if args.page_style_status is not None and (
+            not args.page_style_status or not args.legacy_direction or not args.command_context):
+        parser.error('Page style status requires a digest and the command-context/legacy-direction stage')
     if args.command_context and not args.clean_restart:
         parser.error('Command context requires the pinned clean restart stage')
     if args.clean_restart and not (args.restart_profile and args.font_height):
@@ -351,6 +357,17 @@ def main():
                              library=args.legacy_direction)
             shutil.copyfile(lib, runtime / rel)
             files[rel] = direction['library']
+        if args.page_style_status:
+            patch = ROOT / 'engine/patches/26.8.3.1/0012-kit-page-style-status.patch'
+            assert PAIR['sha'](patch) == '9905d47e67689d86461198a2006d18fd4e063b8c9c9f7871b330d42f81c6ae41'
+            rel = 'program/libsfxlo.so'
+            lib = build / 'instdir' / rel
+            assert lib.resolve(strict=True).is_relative_to(build)
+            assert PAIR['sha'](lib) == args.page_style_status != files[rel]
+            status = dict(core=PAIR['sha'](patch), source=STAGE['PAGE_STYLE'][2],
+                          library=args.page_style_status)
+            shutil.copyfile(lib, runtime / rel)
+            files[rel] = status['library']
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -379,6 +396,8 @@ def main():
         manifest['physicalAlignment'] = alignment
     if args.legacy_direction:
         manifest['legacyDirection'] = direction
+    if args.page_style_status:
+        manifest['pageStyleStatus'] = status
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -418,6 +437,8 @@ def main():
         identity.update(physicalAlignment=alignment, paragraphTest=PARAGRAPH_TEST)
     if args.legacy_direction:
         identity['legacyDirection'] = direction
+    if args.page_style_status:
+        identity['pageStyleStatus'] = status
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

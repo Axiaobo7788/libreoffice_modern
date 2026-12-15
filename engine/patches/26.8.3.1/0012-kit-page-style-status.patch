@@ -1,0 +1,9 @@
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1403,5 +1403,5 @@
+         { u"StatusPageStyle", { PayloadType::StringPayload, true } },
+         { u"StateWordCount", { PayloadType::StringPayload, true } },
+-        { u"PageStyleName", { PayloadType::StringPayload, false } },
++        { u"PageStyleName", { PayloadType::StringPayload, true } },
+         { u"PageStatus", { PayloadType::StringPayload, true } },
+         { u"LayoutStatus", { PayloadType::StringPayload, true } },
