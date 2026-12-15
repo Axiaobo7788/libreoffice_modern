@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `884841183295ba939c773df119e50a1080170bb7`
-REMAINDER_AUDIT_SOURCE: `884841183295ba939c773df119e50a1080170bb7`
+CURRENT_CHECKPOINT_SOURCE: `ee452de50cb6968d3dc359559348a9d0d2d24496`
+REMAINDER_AUDIT_SOURCE: `ee452de50cb6968d3dc359559348a9d0d2d24496`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-21 / ACTIVE — 全选与重做后的正文可见性`
-NEXT_READY: `READY — 以 26.8.3.1 的 Y 分离重做及全选后的状态报告和 ODF 实体，核对 Home / End 键值与原始用例。`
-VALIDATION_STATUS: `8848411 的 Y 通过两种重启、锁互斥、故障组 5/5、保护 8/8、Shared Core Smoke。格式故障 10/11，生命周期 21/24。完整强门禁与实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-22 / ACTIVE — 恢复 Writer 页样式状态栏`
+NEXT_READY: `READY — 验证 Kit 未订阅 PageStyleName 是否直接导致真实文档的状态栏空白。用 Z2 作对照，只试现有字符串状态，不在前端伪造默认值。`
+VALIDATION_STATUS: `ee452de 的 26.8.3.1 Z2 即时读数 4/4、历史与重开、段落/字号 DPR1+2 和 Shared Core Smoke 通过。生命周期 23/24，页样式状态缺失。实验 CI 和完整强门禁 NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -54,23 +54,24 @@ CI_STATUS: `SUCCESS`
 - M1-17 [段落投影](../runtime-contract.md#m1-17-writer-paragraph-controls) 0010 恢复逻辑段首的物理侧状态。两版各 12 个文件符合各自存储契约。U 的 RTL 文档在 25 靠左，方向 XML 断言仍失败。
 - M1-18 [显式侧对齐](../runtime-contract.md#m1-18-explicit-paragraph-alignment-across-readers) 两版读取一致。隐式 RTL 差异 PARKED，RESUME WHEN 有可保留逻辑样式且兼容旧读取器的上游契约。
 - M1-19 [旧版直接方向](../runtime-contract.md#m1-19-writer-legacy-paragraph-direction) X 保留显式方向，排除改变默认值及命名样式的 W。仅限受控 Kit。
-- M1-20 [重启权限](../runtime-contract.md#m1-20-restart-permission) Y 保留干净重启，显式丢弃未保存修改后原文件保持锁定，副本可编辑。页样式名称和高级字符对话框在 X 同样失败，PARKED，RESUME WHEN 能核验原生页样式状态或对话框回执。
-- Remainder：重做后的正文不一致在 X/Y 均出现，全选状态只在本次 Y 的组合运行失败。优先核验数据与选区；保留 PDF、隐式 RTL 和完整差分缺口。
+- M1-20 [重启权限](../runtime-contract.md#m1-20-restart-permission) Y 保留干净重启，显式丢弃未保存修改后原文件保持锁定，副本可编辑。页样式名称和高级字符对话框在 X 同样失败。高级字符对话框 PARKED，RESUME WHEN 能核验原生对话框回执。
+- M1-21 [同轮正文](../runtime-contract.md#m1-21-writer-selection-and-history-snapshots) 撤销、重做、全选与普通文本粘贴对齐了选区回复前的正文。旧 Y 保存的重做结果正确，另保留诊断副本在文档关闭后写出失败的记录。
+- Remainder：发现 Kit 注册表未订阅 Writer 已提供的页样式名，恢复条件满足，进入 M1-22。剩余 PDF、隐式 RTL、对话框及全量差分独立评估。
 
-### Phase 2 Architecture Batch — M1-21 / Writer selection and history snapshots
+### Phase 2 Architecture Batch — M1-22 / Writer page style status
 
 ```text
-ROOT_CAUSE: The text read after Redo disagrees with the edit on both X and Y. Select All can have a selection reply but no valid selection in the session.
-HYPOTHESIS: The selection barrier and the paragraph projection have different completion points. Distinguish stale display from persisted content before choosing a fix.
-CURRENT_WORKAROUNDS: Tests use selectionReady as a barrier for other kinds of state. One test labels the Home key as End.
-TARGET_PRIMITIVE: A bounded, authoritative post-action observation for existing Writer selection and history commands, only if needed.
-EXPECTED_USER_VALUE: Selected text can be replaced and edits can be undone and redone without overwriting unrelated content or showing stale text.
-EXPECTED_WORKAROUND_DELETION: Avoid timing waits and treating unrelated replies as state receipts.
-NON_GOALS: No generic transaction service, custom undo manager, simulated selection, or speculative command scan.
-UPSTREAM_TOUCH_SURFACE: Start at the existing 26.8.3.1 helper and saved ODF oracle. Only change Core if the model proves it necessary.
-EXPECTED_REBASE_RISK: Preserve lifecycle guards and command identities. Isolate probes from the frozen corpus.
-SUCCESS_CRITERIA: Verify paragraph identity, persisted text, selection state and Undo/Redo on synthetic documents against the actual intended key sequence.
-ROLLBACK_CONDITION: Reject any workaround that changes the edited document, depends on time or weakens failure evidence.
+ROOT_CAUSE: Writer supplies FN_STAT_TEMPLATE, but the 26.8 Kit does not request initial PageStyleName status. X, Y and Z2 lack the visible Writer status on open.
+HYPOTHESIS: Register the existing string slot at Kit startup. Test the actual Writer value, document replacement, and read-only display without naming a style in the frontend.
+CURRENT_WORKAROUNDS: The Modern status bar deliberately leaves the official slot blank when there is no validated callback.
+TARGET_PRIMITIVE: Opt in to the existing Kit status subscription on the pinned experimental build.
+EXPECTED_USER_VALUE: Restore the page style in the existing Classic status bar without changing the document or style.
+EXPECTED_WORKAROUND_DELETION: Avoid guessed names, a polling path and a Modern-only second source.
+NON_GOALS: No style editing UI, new commands, layout changes or default runtime change.
+UPSTREAM_TOUCH_SURFACE: Candidate only. One Kit registration flag in sfx2/source/control/unoctitm.cxx at 861effc5289d539f15c4c18d1ba8579ffd78728b.
+EXPECTED_REBASE_RISK: Recheck slot presence, payload and any upstream change to the registration table.
+SUCCESS_CRITERIA: Existing lifecycle contract and native status UI with actual pages, word count, accessibility, readonly, reset and no unintended edits.
+ROLLBACK_CONDITION: Wrong document, fabricated value, startup regression or inability to reproduce cleanly rejects the stage. Restore Z2.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

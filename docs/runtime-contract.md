@@ -1135,6 +1135,16 @@ Private offscreen Y passed clean/dirty controls, the original formatting restart
 
 ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 102 (including probes, test guards and overlay text) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
 
+## M1-21 Writer selection and history snapshots
+
+In Y, selectionReady already returned R while the session still showed the previous paragraph. The failure-preserving ODT contained RAlpha and the untouched Beta paragraph. Select All returned both paragraphs before the session had a valid selection. These two failures concern observation order. They do not invalidate the stock threaded wrong-cell failure. The test used Ctrl+Home (1028 in offapi/com/sun/star/awt/Key.idl), despite its End comment. The key sequence did not change.
+
+At ee452de add `--command-context` to the clean-restart stage. In the 26.8.3.1 single-owner Kit the three notified Writer commands run through desktop/source/lib/init.cxx, comphelper/source/misc/dispatchcommand.cxx and sfx2/source/control/unoctitm.cxx (a real dispatch listener forces synchronous Sfx execution). The helper reads the current native context after Undo, Redo and Select All, retaining the existing table veto. No change to selection queries, frontend, protocols, or Core. Z fixed those observations but exposed stale text immediately after plain paste. Z2 reads that context too, without treating paste acceptance as semantic proof. Omit the stage to roll back. No general claim about other commands or threaded execution.
+
+The strengthened SessionLifecycleTests snapshot the paragraph and selection inside the signal. The identical client failed both cases on Y, then passed both on Z2 (4/4 including setup). The original client now passes 23/24 instead of 21/24. PageStyleName remains missing. The unformatted paste oracle checked application, Undo, Redo, reopen and readonly. The extra diagnostic copy on Z ran after the test closed the read-only document and failed. Preserve that failure separately. The four table/history workflows, two Classic interactions at DPR 1/2 and Shared Core Smoke passed in private offscreen sessions. No native IME or full strong gate. Local index `engine-loop-01/selection-history-01/audit.json` (213 files, SHA256 `04d124bb868236ec37749cca1bb3657dd340772dd87d1353464f929b9dbb3e9c`).
+
+ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 76 (includes overlay metadata and assertions) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the
