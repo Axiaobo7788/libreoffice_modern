@@ -25,6 +25,7 @@ COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
 HEIGHT_PATCHED = 'df965de677d09139abf9b142109d2b866ab29d0f0987470f5e0627dac1785e82'
 PROPERTIES_PATCHED = '97ecbe66340081a23a8daeecca7c09d6b0669eec28518fd0a52ece9ed68d5c69'
 COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
+CHARACTER_STATE_PATCHED = '4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3076b79ddad2'
 
 
 HISTORY = (
@@ -82,7 +83,8 @@ LEGACY_DIRECTION = (Path('xmloff/source/style/prstylei.cxx'),
 
 def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
-                   height=False, alignment=False, legacy_direction=False, page_style=False):
+                   height=False, alignment=False, legacy_direction=False, page_style=False,
+                   character_state=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -112,6 +114,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if page_style:
         assert legacy_direction
         expected.append(PAGE_STYLE)
+    if character_state:
+        assert page_style
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -120,6 +124,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            CHARACTER_STATE_PATCHED if character_state else
                             HEIGHT_PATCHED if height else
                             PROPERTIES_PATCHED if properties else COUNTS_PATCHED))
     if history:

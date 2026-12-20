@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import runpy
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
 OFFICE = 'program/libsofficeapp.so'
 WRITER = 'program/libswlo.so'
+XMLSEC = 'program/libxsec_xmlsec.so'
 
 
 def extract(dst, commit, *paths):
@@ -74,7 +76,8 @@ def model_layer(args, meta):
                             annotation=bool(args.annotation_vcl), properties=args.properties,
                             height=args.font_height, alignment=args.physical_alignment,
                             legacy_direction=bool(args.legacy_direction),
-                            page_style=bool(args.page_style_status))
+                            page_style=bool(args.page_style_status),
+                            character_state=args.character_state)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -146,7 +149,15 @@ def main():
                         help='Publish the post-dispatch Writer selection and text on the same turn')
     parser.add_argument('--page-style-status', metavar='SFX_SHA256',
                         help='Subscribe to native Writer page style status in the pinned Kit')
+    parser.add_argument('--character-state', action='store_true',
+                        help='Read merged Writer character state without opening a dialog')
+    parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
+                        help='Use the same-source XML security relink for the current system ABI')
     args = parser.parse_args()
+    if args.xmlsec_library and not args.character_state:
+        parser.error('The bounded XML security relink is only admitted by the character-state stage')
+    if args.character_state and (not args.page_style_status or not args.count_library):
+        parser.error('Character state requires the complete page-style Writer stage')
     if args.page_style_status is not None and (
             not args.page_style_status or not args.legacy_direction or not args.command_context):
         parser.error('Page style status requires a digest and the command-context/legacy-direction stage')
@@ -207,7 +218,8 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['HEIGHT_PATCHED' if args.font_height else
+        counts = dict(source=STAGE['CHARACTER_STATE_PATCHED' if args.character_state else
+                                   'HEIGHT_PATCHED' if args.font_height else
                                    'PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
                       library=args.count_library,
                       patch=PAIR['sha'](patch))
@@ -225,6 +237,12 @@ def main():
         assert PAIR['sha'](patch) == '69cce32a7d6091b302600d605b6f89f8a4b7ab1c100c71782c774bc4b77a8691'
         typing = dict(patch=PAIR['sha'](patch),
                       sources={str(f): digest for f, _, digest in STAGE['SAVEPOINT']})
+    if args.character_state:
+        patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
+        assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
+        character_state = dict(core=PAIR['sha'](patch),
+                               source=STAGE['CHARACTER_STATE_PATCHED'],
+                               library=args.count_library)
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -368,6 +386,17 @@ def main():
                           library=args.page_style_status)
             shutil.copyfile(lib, runtime / rel)
             files[rel] = status['library']
+        if args.xmlsec_library:
+            lib = build / 'instdir' / XMLSEC
+            assert lib.resolve(strict=True).is_relative_to(build)
+            assert PAIR['sha'](lib) == args.xmlsec_library != files[XMLSEC]
+            dynamic = subprocess.check_output(['readelf', '-d', lib], text=True)
+            needed = sorted(re.findall(r'Shared library: \[([^]]+)\]', dynamic))
+            assert len([name for name in needed if re.fullmatch(r'libxmlsec1-nss\.so\.\d+', name)]) == 1
+            assert len([name for name in needed if re.fullmatch(r'libxmlsec1\.so\.\d+', name)]) == 1
+            xmlsec = dict(library=args.xmlsec_library, needed=needed)
+            shutil.copyfile(lib, runtime / XMLSEC)
+            files[XMLSEC] = xmlsec['library']
         assert PAIR['inventory'](runtime) == files
     manifest = dict(schema=1, architecture='x86_64', sourceCommit=meta['pristine'],
                     pair=args.sha256, headers=headers, experimental=True,
@@ -398,6 +427,10 @@ def main():
         manifest['legacyDirection'] = direction
     if args.page_style_status:
         manifest['pageStyleStatus'] = status
+    if args.character_state:
+        manifest['characterState'] = character_state
+    if args.xmlsec_library:
+        manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
     pin = hashlib.sha256(raw).hexdigest()
     with (runtime / 'manifest.json').open('xb') as f:
@@ -439,6 +472,10 @@ def main():
         identity['legacyDirection'] = direction
     if args.page_style_status:
         identity['pageStyleStatus'] = status
+    if args.character_state:
+        identity['characterState'] = character_state
+    if args.xmlsec_library:
+        identity['xmlSecurityRelink'] = xmlsec
     with (out / 'identity.json').open('x') as f:
         json.dump(identity, f, indent=2)
     print(pin)

@@ -1,0 +1,63 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -38,0 +39,4 @@
++#include <editeng/fontitem.hxx>
++#include <editeng/fhgtitem.hxx>
++#include <editeng/wghtitem.hxx>
++#include <editeng/postitem.hxx>
+@@ -1147 +1151 @@
+-            u"WriterDocumentProperties", u"WriterFontHeight" };
++            u"WriterDocumentProperties", u"WriterFontHeight", u"WriterCharacterState" };
+@@ -1220,0 +1225,52 @@
++    if (rCommand == ".uno:WriterCharacterState"sv)
++    {
++        // Read the same merged item set that initializes Writer's Character
++        // dialog, but do not create a VCL dialog or mutate the document.
++        auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++        SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
++        if (!pView || !pShell || pView->GetDocShell() != m_pDocShell
++            || &pShell->GetView() != pView)
++            return;
++        const int nView = SfxLokHelper::getView(*pView);
++        if (nView < 0)
++            return;
++
++        SfxItemSet aSet(SfxItemSet::makeFixedSfxItemSet<
++                        RES_CHRATR_BEGIN, RES_CHRATR_END - 1>(pView->GetPool()));
++        pShell->GetCurAttr(aSet);
++        if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
++            return;
++
++        rJsonWriter.put("schema", 1);
++        rJsonWriter.put("viewId", nView);
++        auto writeState = [&](std::string_view name, sal_uInt16 which, auto writeValue) {
++            auto node = rJsonWriter.startNode(name);
++            const SfxItemState state = aSet.GetItemState(which, false);
++            if (state >= SfxItemState::DEFAULT)
++            {
++                rJsonWriter.put("state", "uniform");
++                writeValue();
++            }
++            else if (state == SfxItemState::INVALID)
++                rJsonWriter.put("state", "mixed");
++            else
++                rJsonWriter.put("state", "unavailable");
++        };
++        writeState("fontName", RES_CHRATR_FONT, [&] {
++            rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONT).GetFamilyName());
++        });
++        writeState("fontHeightTwips", RES_CHRATR_FONTSIZE, [&] {
++            rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONTSIZE).GetHeight());
++        });
++        writeState("fontWeight", RES_CHRATR_WEIGHT, [&] {
++            const auto& item = aSet.Get(RES_CHRATR_WEIGHT);
++            rJsonWriter.put("value", static_cast<sal_Int32>(item.GetWeight()));
++            rJsonWriter.put("bold", item.GetBoolValue());
++        });
++        writeState("fontPosture", RES_CHRATR_POSTURE, [&] {
++            const auto& item = aSet.Get(RES_CHRATR_POSTURE);
++            rJsonWriter.put("value", static_cast<sal_Int32>(item.GetPosture()));
++            rJsonWriter.put("italic", item.GetBoolValue());
++        });
++        return;
++    }
