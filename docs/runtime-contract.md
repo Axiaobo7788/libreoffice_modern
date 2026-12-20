@@ -1175,6 +1175,51 @@ Reproduce on a fresh private copy of the M1-22 stage. Take only main.cpp and doc
 
 ADDED_CORE_LOC 0 · ADDED_MODERN_LOC 130 (30 app, 100 test/overlay) · REMOVED_MODERN_WORKAROUND_LOC 0 · REMOVED_DUPLICATE_TEST_LOC 0 · PRIVATE_ENGINE_PATCHES_ADDED 0 · PRIVATE_ENGINE_PATCHES_REMOVED 0 · UPSTREAMABLE_PATCHES 0.
 
+## M1-25 Writer character selection snapshot
+
+Patch 0013 adds the bounded public-Kit query `.uno:WriterCharacterState` to the pinned
+26.8.3.1 candidate. It reads the same merged `SwWrtShell::GetCurAttr` item set used to
+initialize Writer's Character dialog, but creates no dialog and performs no mutation. The
+query first proves that `SfxViewShell::Current()`, the document shell, Writer shell and Kit
+view identify the same current document, and repeats the current-view check after reading.
+An inactive document therefore returns an empty JSON object instead of another document's
+selection state.
+
+Schema 1 reports `fontName`, `fontHeightTwips`, `fontWeight` and `fontPosture` independently
+as `uniform`, `mixed` or `unavailable`; uniform weight/posture additionally report their
+boolean bold/italic meaning. This is an Engine boundary, not a frontend UNO contract. QML
+must not receive the command name or Writer item IDs, and the query does not authorize any
+write. Mixed scripts and unsupported item classes remain a consumer-side indeterminate state.
+
+The final source identity is patch `1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f`,
+patched `loktxdoc.cxx` `4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3076b79ddad2`,
+and `libswlo.so` `6fe1e638e6c6f3521e3b59812a9f420c335e0bbc42430bc754e6840c574098e8`.
+The clean staged manifest is `37e5c016428d5a6450afe87e0fe48772e6b53f35e165ddb9ce21cbd3a84af66f`.
+The public-Kit probe is `26a804781c93f56f628789a5164e20c9919adc09b1efb357f1f1007722a345d7`;
+its source is `25eaf85c904aad2207fca6e0f43202230a1cd22a98b28bfac47f684fbdb75896`
+and the checker is `4be4fc07ee6f74eea19179aae6a1943fd4768ddde6ecc5f6cd62e1e6c0b100ff`.
+
+The controlled ODT (`fbc8900f305b9e615f48c50608e17759346a26425f0f7330b40df804a119338b`)
+contains 12 pt Liberation Serif plus a 16 pt bold italic Liberation Sans span. Writable and
+readonly runs both observed the uniform caret state, all four mixed values after Select All,
+and a valid state on a second current document. Re-querying the old document returned `{}`.
+Both documents retained their exact input SHA and Undo/Redo remained `0/0`. The report SHA is
+`6697c2d0d3f05af5e1fdeeee14afb0674d3bce955bc18b4dd1117307fecc906d`;
+writable/readonly event streams are `4a77b6bbecac9d3e636803bc9e4475a4784341a88cd973e700484d07b00bebc0`
+and `f2e3c8fa7bd8a9d191177e99f844f1b2279be2f02d7f30b55e6e69965ab1b4ac`.
+The private offscreen launcher used an owned bus/profile and no compositor or Fcitx.
+
+The original M1-24 stage failed before the query after a host package update removed the
+`libxmlsec1*.so.10312` ABI required by its old `libxsec_xmlsec.so`. GDB located the exception
+in `SEInitializer` during `initializeForRendering`. The final stage therefore records one
+same-source relink of `libxsec_xmlsec.so` (`8c5f4d4d…`) and its exact `DT_NEEDED` list; it does
+not alter the immutable M1-24 runtime or copy arbitrary host libraries. This packaging-drift
+evidence is not a character-state semantic failure. Roll back by selecting the 0012 stage;
+the shared gbuild work tree was restored to the 0012 source and binary hashes after capture.
+
+Modern typed transport, epoch/context publication, helper-loss behavior and any visible
+Character consumer remain M1-26. Production promotion is still HUMAN / BLOCKED.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

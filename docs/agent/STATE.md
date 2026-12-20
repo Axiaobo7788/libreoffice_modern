@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `992a5145cca001ed9b42bb798b88dc2e6a295d51`
-REMAINDER_AUDIT_SOURCE: `992a5145cca001ed9b42bb798b88dc2e6a295d51`
+CURRENT_CHECKPOINT_SOURCE: `b3cad5a3d9434f44f2fcccfe3b81d392415dce74`
+REMAINDER_AUDIT_SOURCE: `b3cad5a3d9434f44f2fcccfe3b81d392415dce74`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-25 / ACTIVE — Writer 高级字符格式的原生选区状态`
-NEXT_READY: `READY — 从现有「格式 → 字符」在 26.8 无法准备的入口出发，对比同一选区的原生字符状态与 ODT。先验证读取及拒绝边界，不扩大对话框协议。`
-VALIDATION_STATUS: `992a514 的 26.8.3.1 候选在私有离屏下通过中英文启动、清单拒绝、关于窗口 DPR 1/2、7 项专项 CTest 与 Shared Core Smoke。保留 4 条故障注入警告。完整强门禁、实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-26 / ACTIVE — Writer character state 的 typed Modern consumer`
+NEXT_READY: `READY — 将已验证的 schema-1 character snapshot 接入 helper/session 的 typed 读取路径，先完成 epoch/view/context、mixed/unavailable、late result 与 helper restart 拒绝，再决定现有「格式 → 字符」可显示的最小子集。`
+VALIDATION_STATUS: `b3cad5a 在精确 26.8.3.1 source 上通过 patch-stack source guard、-Werror 公开 Kit 探针、私有 offscreen 可写/只读/混合选区/非当前文档差分。manifest 37e5c016…；输入 ODT 与另一文档 SHA 均不变，Undo/Redo 均 0。完整强门禁、产品 consumer、实验 CI NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -59,9 +59,10 @@ CI_STATUS: `SUCCESS`
 - M1-22 [页样式](../runtime-contract.md#m1-22-writer-page-style-status) Kit 只启用现有状态订阅，同一会话先后显示 FolioA、只读 FolioB 和默认值，原件哈希不变。
 - M1-23 [编译版](../runtime-contract.md#m1-23-compiled-writer) 两档均显示合成 ODT 文字。原始空日志失败、每次 86 条绑定错误和 DPR 2 下半页未绘制均留存。
 - M1-24 [应用退出与版本](../runtime-contract.md#m1-24-compiled-writer-lifetime-and-capture) 编译版退出错误已消失，DPR 2 下方页面恢复。只读文档对应的运行时名称由会话报告，关于窗口显示 LibreOfficeDev 26.8.3.1。无文档不显示缓存值。
-- Remainder：正文渲染与运行时身份已有实际编译版证据。高级字符对话框的旧通道仍 PARKED，独立的只读状态验证可做。另有 PDF 蒙版、隐式 RTL 与分发验证缺口。投产仍需完整强验证及 Human。
+- M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 已用与 Writer Character 对话框同源的 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态。uniform/mixed/readonly 均通过；第二文档成为 current view 后旧文档返回空 JSON；两文档 SHA 与 history 不变。这只是 Engine primitive，没有完成 Modern consumer 或字符修改。
+- Remainder：M1-26 应把该快照通过 typed helper/session 路径交给现有产品面，不向 QML 泄漏 `.uno` 或 Writer 内部 identity。mixed/unavailable、旧 epoch/view/context、late result 和 helper restart 必须 fail closed。另有 PDF 蒙版、隐式 RTL 与分发验证缺口。投产仍需完整强验证及 Human。
 
-### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot
+### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
 ```text
 ROOT_CAUSE: The existing Writer Character action requests a native dialog. Kit 26.8 lacks the JSDialog channel required by that implementation.
@@ -75,6 +76,39 @@ UPSTREAM_TOUCH_SURFACE: Start with the pinned candidate and native state. Only a
 EXPECTED_REBASE_RISK: Mixed scripts, range ambiguity and stale view selection. Preserve readonly and mixed-state refusal.
 SUCCESS_CRITERIA: Verify typed values or precise unavailable state for controlled uniform, mixed, readonly and stale selections. Opening the workflow must not affect content or history.
 ROLLBACK_CONDITION: Keep the unsupported path closed on context aliasing, unverifiable state or unexpected history. No production switch.
+```
+
+Evidence source `b3cad5a`: patch `1d52f418…`, patched `loktxdoc.cxx` `4099cec8…`,
+`libswlo.so` `6fe1e638…`, manifest `37e5c016…`, probe `26a80478…`, input
+`fbc8900f…` and report `6697c2d0…`. The private launcher used no compositor or Fcitx and
+never addressed the host bus. The system XML-security SONAME drift was isolated as one same-source
+relink (`libxsec_xmlsec.so` `8c5f4d4d…`) and recorded in the manifest; the immutable M1-24 runtime
+was not changed.
+
+```text
+ADDED_CORE_LOC: 55
+ADDED_MODERN_LOC: 0
+REMOVED_MODERN_WORKAROUND_LOC: 0
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 candidate, policy review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M1-26 / typed character-state consumer
+
+```text
+ROOT_CAUSE: M1-25 proves authoritative native character state, but it remains a raw experimental Kit query. Modern cannot consume it with epoch/view/context ownership.
+HYPOTHESIS: A bounded typed read request/result can carry schema-1 state through helper and session without exposing UNO or Writer item IDs to QML.
+CURRENT_WORKAROUNDS: The 25.8 path prepares a native dialog and parses its layout. The 26.8 adapter rejects that path, so the existing action cannot safely prepare.
+TARGET_PRIMITIVE: Typed CharacterState request/result with document epoch, view/context identity, mixed/unavailable values and stale/late rejection.
+EXPECTED_USER_VALUE: Let the existing Character workflow show only verified current values on 26.8 while keeping unsupported edits visibly unavailable.
+EXPECTED_WORKAROUND_DELETION: Delete the 26.8 dependency on native dialog preparation for the verified state subset; do not delete the 25.8 regression path yet.
+NON_GOALS: No generic UNO bridge, no complete Character dialog, no guessed mutation parameters, no production promotion and no QML knowledge of Sw/Sfx identities.
+UPSTREAM_TOUCH_SURFACE: Reuse patch 0013 only; no additional Core change unless typed-consumer evidence proves a missing semantic boundary.
+EXPECTED_REBASE_RISK: Low in Modern transport, moderate at the localized Kit query. Mixed scripts and document switches are the main semantic risks.
+SUCCESS_CRITERIA: Current uniform state reaches the product consumer; mixed/unavailable remains indeterminate; readonly is readable; stale epoch/view/context, late result and helper restart cannot publish another document's state.
+ROLLBACK_CONDITION: Keep the 26.8 Character action unavailable if state aliases across documents, requires timing, mutates history/content or cannot fail closed after helper loss.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

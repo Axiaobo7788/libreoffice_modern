@@ -738,3 +738,36 @@ EPUB and HTML identity/history, bypass cases, separate timeout/crash cases,
 the Classic export/metadata group and PDF page and fault cases. Inspect
 the exported contents. File existence alone is insufficient. Roll back
 by selecting the complete 0008 pair. Never combine helpers and runtimes.
+
+### 0013 — Writer character selection state
+
+Apply after the complete 0012 Writer stage. The existing Character dialog obtains its
+initial values from `SwWrtShell::GetCurAttr`, but the 26.8 Kit build has no usable JSDialog
+transport for that native dialog. Patch 0013 exposes only a read-only, current-view checked
+snapshot through `.uno:WriterCharacterState`. It does not open a dialog, dispatch a Writer
+mutation or add a generic item-set bridge.
+
+```bash
+p13="$PWD/engine/patches/26.8.3.1/0013-writer-character-state.patch"
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p13"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+character_sha=$(sha256sum "$candidate/instdir/program/libswlo.so" | cut -d' ' -f1)
+```
+
+Run `stage-helper.py` with the complete 0012 options plus `--character-state`. If a system
+XML-security SONAME update makes the old staged `libxsec_xmlsec.so` unloadable, rebuild only
+that same-source gbuild target and pass its exact digest with `--xmlsec-library`. The stage
+records the replacement's `DT_NEEDED` list and permits it only with this bounded stage; it
+must never copy an arbitrary host binary or alter the earlier immutable runtime.
+
+Compile `tests/engine-loop/kit-character-state.cxx` with `-Wall -Wextra -Werror` against the
+matching public headers. Run `check-character-state.py` inside the private offscreen launcher.
+Require exact uniform values, all four mixed values after Select All, readonly readability,
+an empty result from a no-longer-current document, zero history and unchanged SHA for both
+generated ODT files. Query success is not permission to mutate character formatting.
+
+The verified identities and results are in
+[the M1-25 runtime contract](../../../docs/runtime-contract.md#m1-25-writer-character-selection-snapshot).
+Roll back by reversing only 0013 with zero fuzz, rebuilding `Library_sw`, omitting
+`--character-state` and selecting the complete 0012 stage. The shared gbuild tree must be
+returned to its recorded 0012 source and binary identity after evidence capture.
