@@ -807,3 +807,34 @@ path. The verified details and preserved negative evidence are in the
 Rollback by selecting the 0013 stage, omitting all three M1-26 staging options and rebuilding
 the experimental client with the 0013 manifest pin. This does not restore Character JSDialog
 on 26.8 and does not promote the candidate runtime.
+
+### M2-1 — manifest-bound Engine capability admission
+
+The M1-27 Character transaction remains an experimental additive tail API. A matching C++
+layout and nominal LibreOffice version are not sufficient admission evidence. Stage the complete
+reviewed M1-27 runtime from a clean official 26.8.3.1 source archive and add
+`--engine-contract`. The stager then emits contract `org.libreoffice-modern.engine` version
+`0.1`, ABI `lok26-unstable-tail-v1`, and the exact `writer.character-state` and
+`writer.character-format-transaction` capabilities into the already pinned runtime manifest.
+It also generates compile-time pins for the contract identity and the reviewed patch, source and
+header digests. The reviewed binary-pair tree identity remains separate from the reproducible
+official source-tar tree identity; neither check may be weakened to make a used build tree pass.
+
+`engine-contract.patch` adds the bounded validator to the staged Modern client and
+`engine-contract-admission.patch` invokes it from `RuntimeManifest::verify()` before runtime
+hash admission and before `lok_init_2`. It cross-checks the two capability records against the
+manifest file/header inventory and the generated pins. This is a loader admission contract, not
+a second IPC protocol, a generic capability bag, a new Writer feature or a production promotion.
+
+Compile `tests/engine-loop/check-engine-contract.cxx` against the staged `lm_backend` and run it
+with the exact runtime followed by older partial/full M1 runtime roots. The checker never loads
+LibreOfficeKit. It requires the exact runtime to pass and rejects missing or foreign contract
+identity, duplicate/missing capabilities, wrong state/transaction source or patch, wrong header,
+each of the four bound runtime libraries, mutated header inventory, prior manifest pins and a
+foreign Kit ABI. The clean ignored `stage-03` evidence has manifest SHA-256
+`9ff880684b746d316d65fcb0ba388e5aba1eaa32dbab65bb276b77c7d7f64d48` and identity SHA-256
+`4dc9c1e313e7d0f88c3173f014d6f6f0f923a02b05f4eb3546dc0aa3c7d97bac`.
+
+Rollback by omitting `--engine-contract` and building the matching prior client/runtime pair.
+That rollback also removes admission to the additive 0013..0015 tail; it must not leave the tail
+call sites enabled against a nominally compatible stock or partially patched runtime.

@@ -23,6 +23,9 @@ STAGE = runpy.run_path(str(HERE / 'stage-kit-pair.py'))
 OFFICE = 'program/libsofficeapp.so'
 WRITER = 'program/libswlo.so'
 XMLSEC = 'program/libxsec_xmlsec.so'
+ENGINE_CONTRACT_ID = 'org.libreoffice-modern.engine'
+ENGINE_CONTRACT_VERSION = '0.1'
+ENGINE_CONTRACT_ABI = 'lok26-unstable-tail-v1'
 
 
 def extract(dst, commit, *paths):
@@ -164,6 +167,8 @@ def main():
                         help='Use the bounded atomic Writer character-format transaction')
     parser.add_argument('--character-transaction-consumer', action='store_true',
                         help='Stage the Modern basic Character dialog transaction consumer')
+    parser.add_argument('--engine-contract', action='store_true',
+                        help='Require the manifest-bound Engine RFC 0.1 capability contract')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
                         help='Use the same-source XML security relink for the current system ABI')
     args = parser.parse_args()
@@ -176,6 +181,8 @@ def main():
     if args.character_transaction_consumer and not (
             args.character_transaction and args.character_consumer):
         parser.error('Character transaction consumer requires the typed state consumer and Core transaction')
+    if args.engine_contract and not args.character_transaction_consumer:
+        parser.error('Engine contract requires the complete character transaction stage')
     if args.character_consumer and not (
             args.script_character_state and args.command_context and
             args.clean_restart and args.restart_profile and args.count_consumer and
@@ -224,7 +231,8 @@ def main():
     pair = args.pair.resolve(strict=True)
     meta = PAIR['check_pair'](pair, args.sha256)
     PAIR['require_writer'](pair / 'candidate', docx=True)
-    assert meta['tree'] == STAGE['TREE'] and meta['entry'] == STAGE['PATCHED']
+    assert (meta['tree'] == STAGE['REVIEWED_PAIR_TREE'] and
+            meta['entry'] == STAGE['PATCHED'])
     if args.model_build:
         library, layer = model_layer(args, meta)
     if args.annotation_vcl:
@@ -309,6 +317,9 @@ def main():
             'tests/writer/WriterTableStructureTests.cpp')
     overlay = HERE / 'helper-overlay.patch'
     overlays = [overlay]
+    if args.engine_contract:
+        overlays.extend((HERE / 'engine-contract.patch',
+                         HERE / 'engine-contract-admission.patch'))
     if args.model_build:
         overlays.append(HERE / 'model-access.patch')
         shutil.copyfile(HERE / 'KitModelAccess.h', src / 'engine/KitModelAccess.h')
@@ -522,6 +533,15 @@ def main():
         manifest['characterTransaction'] = character_transaction
     if args.character_transaction_consumer:
         manifest['characterTransactionConsumer'] = character_transaction_consumer
+    if args.engine_contract:
+        manifest['engineContract'] = dict(
+            schema=1, id=ENGINE_CONTRACT_ID, version=ENGINE_CONTRACT_VERSION,
+            abi=ENGINE_CONTRACT_ABI, baseSourceCommit=meta['pristine'],
+            capabilities=[
+                dict(id='writer.character-state', version=1,
+                     binding='characterState'),
+                dict(id='writer.character-format-transaction', version=1,
+                     binding='characterTransaction')])
     if args.xmlsec_library:
         manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
@@ -530,6 +550,16 @@ def main():
         f.write(raw)
     with (src / 'engine/KitPairPin.h').open('x') as f:
         f.write(f'inline constexpr char kitManifestPin[] = "{pin}";\n')
+        if args.engine_contract:
+            f.write(
+                f'inline constexpr char kitEngineContractId[] = "{ENGINE_CONTRACT_ID}";\n'
+                f'inline constexpr char kitEngineContractVersion[] = "{ENGINE_CONTRACT_VERSION}";\n'
+                f'inline constexpr char kitEngineContractAbi[] = "{ENGINE_CONTRACT_ABI}";\n'
+                f'inline constexpr char kitCharacterStatePatch[] = "{character_state["core"]}";\n'
+                f'inline constexpr char kitScriptCharacterStatePatch[] = "{character_state["scriptCore"]}";\n'
+                f'inline constexpr char kitCharacterStateSource[] = "{character_state["source"]}";\n'
+                f'inline constexpr char kitCharacterTransactionPatch[] = "{character_transaction["core"]}";\n'
+                f'inline constexpr char kitCharacterTransactionHeader[] = "{character_transaction["header"]}";\n')
     identity = dict(modern=MODERN, adapter=ADAPTER, pair=args.sha256, manifest=pin,
                     overlay=PAIR['sha'](overlay), stage=PAIR['sha'](Path(__file__)))
     if args.model_build:
@@ -573,6 +603,8 @@ def main():
         identity['characterTransaction'] = character_transaction
     if args.character_transaction_consumer:
         identity['characterTransactionConsumer'] = character_transaction_consumer
+    if args.engine_contract:
+        identity['engineContract'] = manifest['engineContract']
     if args.xmlsec_library:
         identity['xmlSecurityRelink'] = xmlsec
     with (out / 'identity.json').open('x') as f:

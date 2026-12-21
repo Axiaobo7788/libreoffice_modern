@@ -1,0 +1,131 @@
+--- a/engine/RuntimeManifest.h
++++ b/engine/RuntimeManifest.h
+@@ -10,6 +10,7 @@ public:
+   static constexpr auto validatedReleaseBuild =
+       "8ca8d55c161d602844f5428fa4b58097424e324e";
+   static bool isValidatedBuild(const QString &buildId);
++  static QString validateEngineContract(const QJsonObject &manifest);
+   static QString verify(const QString &root, bool required);
+   static QString validateLoadedLibraries(const QString &root,
+                                          QStringList *paths = nullptr);
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -13,6 +13,41 @@
+ #include <QSet>
+ #include <QSysInfo>
+ namespace lm {
++namespace {
++bool isSha256(const QString &value) {
++  if (value.size() != 64)
++    return false;
++  for (const auto c : value)
++    if (!c.isDigit() && (c < QLatin1Char('a') || c > QLatin1Char('f')))
++      return false;
++  return true;
++}
++QString fileDigest(const QJsonObject &manifest, const QString &path) {
++  QString result;
++  for (const auto &entry : manifest.value("files").toArray()) {
++    const auto item = entry.toObject();
++    if (item.value("path").toString() != path)
++      continue;
++    if (!result.isEmpty())
++      return {};
++    result = item.value("sha256").toString();
++  }
++  return isSha256(result) ? result : QString();
++}
++QString headerDigest(const QJsonObject &manifest, const QString &path) {
++  QString result;
++  for (const auto &entry :
++       manifest.value("headers").toObject().value("files").toArray()) {
++    const auto item = entry.toObject();
++    if (item.value("path").toString() != path)
++      continue;
++    if (!result.isEmpty())
++      return {};
++    result = item.value("sha256").toString();
++  }
++  return isSha256(result) ? result : QString();
++}
++} // namespace
+ bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
+   return buildId == QLatin1String(validatedBuild);
+ }
+@@ -28,6 +63,76 @@ QString RuntimeManifest::validateVersion(const QByteArray &version) {
+     return "Unexpected experimental Kit version";
+   return {};
+ }
++QString RuntimeManifest::validateEngineContract(const QJsonObject &manifest) {
++  const auto value = manifest.value("engineContract");
++  if (!value.isObject())
++    return "Engine contract is required";
++  const auto contract = value.toObject();
++  if (contract.value("schema").toInt() != 1 ||
++      contract.value("id").toString() != QLatin1String(kitEngineContractId) ||
++      contract.value("version").toString() !=
++          QLatin1String(kitEngineContractVersion) ||
++      contract.value("abi").toString() != QLatin1String(kitEngineContractAbi) ||
++      contract.value("baseSourceCommit").toString() !=
++          QLatin1String(validatedBuild))
++    return "Engine contract identity mismatch";
++
++  QHash<QString, QPair<int, QString>> capabilities;
++  const auto entries = contract.value("capabilities").toArray();
++  for (const auto &entry : entries) {
++    if (!entry.isObject())
++      return "Engine capability metadata is malformed";
++    const auto capability = entry.toObject();
++    const auto id = capability.value("id").toString();
++    const auto version = capability.value("version").toInt();
++    const auto binding = capability.value("binding").toString();
++    if (id.isEmpty() || version <= 0 || binding.isEmpty() ||
++        capabilities.contains(id))
++      return "Engine capability metadata is malformed";
++    capabilities.insert(id, {version, binding});
++  }
++  if (entries.size() != 2 || capabilities.size() != 2 ||
++      capabilities.value("writer.character-state") !=
++          qMakePair(1, QStringLiteral("characterState")) ||
++      capabilities.value("writer.character-format-transaction") !=
++          qMakePair(1, QStringLiteral("characterTransaction")))
++    return "Required Engine capabilities are missing or incompatible";
++
++  const auto state = manifest.value("characterState").toObject();
++  const auto transaction = manifest.value("characterTransaction").toObject();
++  const auto stateSource = state.value("source").toString();
++  const auto writerDigest = fileDigest(manifest, "program/libswlo.so");
++  if (state.isEmpty() || !isSha256(stateSource) || writerDigest.isEmpty() ||
++      stateSource != QLatin1String(kitCharacterStateSource) ||
++      state.value("core").toString() != QLatin1String(kitCharacterStatePatch) ||
++      state.value("scriptCore").toString() !=
++          QLatin1String(kitScriptCharacterStatePatch) ||
++      state.value("library").toString() != writerDigest)
++    return "Writer character-state capability binding mismatch";
++
++  const auto header = headerDigest(
++      manifest, "LibreOfficeKit/LibreOfficeKit.h");
++  const auto libraries = transaction.value("libraries").toObject();
++  const QHash<QString, QString> expectedLibraries{
++      {"office", fileDigest(manifest, "program/libsofficeapp.so")},
++      {"writer", writerDigest},
++      {"vcl", fileDigest(manifest, "program/libvcllo.so")},
++      {"sfx", fileDigest(manifest, "program/libsfxlo.so")}};
++  if (transaction.isEmpty() || header.isEmpty() ||
++      transaction.value("core").toString() !=
++          QLatin1String(kitCharacterTransactionPatch) ||
++      transaction.value("header").toString() !=
++          QLatin1String(kitCharacterTransactionHeader) ||
++      transaction.value("header").toString() != header ||
++      transaction.value("source").toString() != stateSource ||
++      libraries.size() != expectedLibraries.size())
++    return "Writer character-transaction capability binding mismatch";
++  for (auto it = expectedLibraries.cbegin(); it != expectedLibraries.cend();
++       ++it)
++    if (it.value().isEmpty() || libraries.value(it.key()).toString() != it.value())
++      return "Writer character-transaction capability binding mismatch";
++  return {};
++}
+ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
+   const QFileInfo manifestInfo(root + "/manifest.json");
+   if (manifestInfo.isSymLink())

@@ -1305,6 +1305,39 @@ parity, the full M1 differential gate, packaging/release and Human promotion rem
 PARTIAL / BLOCKED. The next batch must make this additive ABI/capability expectation explicitly
 manifest-bound before adding another primitive.
 
+## M2-1 manifest-bound Engine capability admission
+
+The experimental 26.8 client now admits the M1-26/27 additive tail only through the existing
+whole-runtime manifest. Contract `org.libreoffice-modern.engine` version `0.1`, ABI
+`lok26-unstable-tail-v1`, exact upstream base `861effc5289d539f15c4c18d1ba8579ffd78728b`, and the
+two version-1 capabilities `writer.character-state` / `writer.character-format-transaction` are
+part of the pinned JSON. Generated client constants additionally bind the reviewed state patch,
+script-aware patch, transaction patch, shared Core source and public Kit header. The validator
+cross-checks those fields against the manifest's exact `libsofficeapp`, `libsw`, `libvcl`, `libsfx`
+and header inventory before any native library is initialized. A stock, partial, stale or merely
+nominally compatible 26.8 runtime therefore cannot reach an additive tail call.
+
+The clean ignored stage is `engine-loop-01/engine-contract-01/stage-03`: manifest
+`9ff880684b746d316d65fcb0ba388e5aba1eaa32dbab65bb276b77c7d7f64d48`, identity
+`4dc9c1e313e7d0f88c3173f014d6f6f0f923a02b05f4eb3546dc0aa3c7d97bac`. Worker, backend,
+Foundation and Validation targets compile against it. The pure Qt admission checker accepted the
+exact runtime and rejected missing/foreign contract identity, malformed capability sets, every
+wrong source/patch/header/library binding, mutated header inventory, the M1-26 partial stage, the
+M1-27 pre-contract stage and a foreign ABI. It did not load LibreOfficeKit or exercise a Writer
+workflow. Existing M1-27 semantic evidence remains the workflow oracle; no historical PASS was
+relabelled as M2 evidence.
+
+The first check exposed that the Core source digest was only syntactically validated and mutually
+equal between capabilities. Although the whole-manifest pin still prevented a real altered file
+from loading, the bounded validator was not independently self-consistent. The final stage adds an
+exact generated source pin rather than weakening the negative test. A separate Python 3.14
+regression showed that non-strict `Path.resolve()` no longer reports a self-referential symlink;
+the runtime staging tool now resolves strictly, distinguishes an escaping link from a dangling
+core entry, and retains fail-closed cleanup. Both failures remain negative evidence.
+
+This batch adds no LibreOffice Core patch, Writer command, IPC schema, package or production
+runtime. Production Promotion and the full M1 differential gate remain HUMAN / BLOCKED.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

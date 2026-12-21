@@ -15,8 +15,11 @@ ENTRY = runpy.run_path(str(HERE / 'check-entry.py'))
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 sha = PAIR['sha']
 # Sorted 26.8.3.1 core archive paths with file digests or verbatim symlink targets.
-TREE = '2b2eb068ed3ddce0766d16665c5539405bc54553a1bf544bc574bd49b3cee6d4'
-TRANSACTION_TREE = '537dd36df5dcbe6852dd5a507d1bcbbfa5a97a8d246cb300e229a6bdc9d91c96'
+TREE = 'cc6ddb42975f2bebe835e5e894567daa9c63ecbeb17e49b37197d69e875f7c1a'
+# The already reviewed writer-07 runtime pair records the exact temporary
+# source-tree identity used when it was built. Keep that immutable pair pin
+# distinct from the reproducible pristine source-tar pin above.
+REVIEWED_PAIR_TREE = '2b2eb068ed3ddce0766d16665c5539405bc54553a1bf544bc574bd49b3cee6d4'
 PATCHED = 'ed904b2bcd1fc7108d147dc083a6627d88cec746b9c31e0a66c927ab4c8bdaae'
 MODEL = Path('desktop/source/lib/init.cxx')
 MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
@@ -126,8 +129,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         fingerprint.update(f'{rel}\0{original}\n'.encode())
         if original != actual:
             changed.append((rel, original, actual))
-    expected_tree = TRANSACTION_TREE if character_transaction else TREE
-    assert fingerprint.hexdigest() == expected_tree, 'Unexpected pristine archive tree'
+    assert fingerprint.hexdigest() == TREE, 'Unexpected pristine archive tree'
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
         expected.insert(0, (MODEL, MODEL_BASE,

@@ -1,0 +1,11 @@
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -154,5 +154,8 @@ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
+     return "Runtime manifest schema/architecture/validated Core commit "
+            "mismatch";
++  if (const auto error = validateEngineContract(o); !error.isEmpty())
++    return error;
++
+   // Hash once per immutable installation per process, before loading native
+   // code. Manifest changes invalidate this cache. Writable live-install changes
+   // are unsupported; staging verification checks the complete directory again.
