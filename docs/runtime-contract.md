@@ -1405,6 +1405,53 @@ This receipt is authoritative only for the existing Character basics transaction
 a generic operation receipt, physical-key/Tab completion proof or Production Promotion. The
 stock threaded-ordering negative evidence and Human promotion gate remain unchanged.
 
+## M5-1 current Writer field opaque identity
+
+Source `458186b` seals the bounded Stable Object Identity slice on exact LibreOffice
+26.8.3.1 / upstream `861effc5289d539f15c4c18d1ba8579ffd78728b`. Patch
+`engine/patches/26.8.3.1/0018-writer-current-field-identity.patch`
+(`ae612d966924f24fbeb1f9ba2ff40c6e6d8fb2f6ed1ca24457eedf0d32b4f413`) appends the unstable
+`getWriterCurrentFieldState` tail. Writer returns schema-1 `available`, `none` or `unavailable`;
+the available form contains view ID, an opaque decimal document-lifetime identity, bounded field
+type ID and authoritative readonly state. It intentionally exposes neither an address, visible
+text/value nor persistent ODF identity.
+
+The final admitted stage is
+`.local/m1-26.8.3-differential/engine-loop-01/engine-contract-01/stage-16-current-field-identity-normalized`
+with manifest `355059b135e7667a6e51438e839e62d0e5492ee5cdc37f6e7bfaf42398857faf` and identity
+`f317a0f5c347d459a736e61e287e6aa568eb2674680df2e5b79d3b66ca70ab9e`. Engine ABI
+`lok26-unstable-tail-v3` requires `writer.current-field-identity` v1 bound to
+`currentFieldIdentity`, and admission rejects missing, foreign or mismatched patch/source/header/
+office/writer/vcl identities before a tail call.
+
+Direct report `a05945db1156bcec0819338d6a8e2eb3f8a333d6369535b40f68a44bea43ad3b`
+uses two generated bookmark-reference fields. It proves same-field stability across repeated reads
+and cursor round-trip, distinct identities, explicit no-field, identity replacement after
+delete/Undo/Redo recreation, inactive-document unavailable state, active-document/view scope,
+process-restart scope and readonly observation. Reads preserve Undo/Redo counts and both controlled
+ODT hashes. Readonly Kit key navigation is rejected by this runtime, so that path verifies stable
+immutable identity rather than claiming the cursor moved.
+
+The normalized source builds the product, worker and selected Shared Core targets. Seven targeted
+CTest registrations pass. Test-owned offscreen Shared Core Smoke passes 11/11; report
+`ced1591f46c894b97369fe7c6de8b2928e2a6e8b64ea94aea7153a7e5abcce15` and launcher result
+`3f0279f325cadbcc2197d70b00af552be578c730bb4ee5735da6da9a8f2cee6c` show no compositor or
+Fcitx, no host-bus observation and no surviving owned process. The normalized full all-target build
+is NOT RUN; the preceding semantically identical build retained the known unrelated staged-header
+`LOK_CALLBACK_JSDIALOG` table-test compile gap.
+
+Negative evidence remains: the first prototype inserted a virtual before an existing slot and
+crashed from ABI displacement; two overlay attempts failed syntax/order admission; the tracked
+patch initially contained context whitespace and was regenerated as zero-context without changing
+applied Core sources; two stage invocations rejected mistyped `libxolo.so` hashes; the first
+standalone admission checker link used an incompatible PIE mode. None was retried into acceptance
+without correcting and revalidating the precise cause.
+
+M5 is read-only. It does not execute `.uno:UpdateSelectedField`, enable the Classic action or
+authorize Production Promotion. M6 must atomically validate the expected identity and perform the
+existing Writer update with an operation-local result/history/modified receipt; raw dispatch and
+text/value/caret matching remain prohibited.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

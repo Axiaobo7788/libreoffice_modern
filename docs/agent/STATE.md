@@ -18,22 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `ca10b6e936c4e0d2c4f75bc55249b345e128eaf8`
-REMAINDER_AUDIT_SOURCE: `ca10b6e936c4e0d2c4f75bc55249b345e128eaf8`
-ACTIVE_MILESTONE: `Phase 2 / M5 — Stable Object Identity slice，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M5-1 / CONTRACT — Current Writer field document-lifetime opaque identity snapshot`
-NEXT_READY: `READY — 以官方已可见但仍禁用的 Tools > Update > Update Selected Field 为用户驱动，只在精确 26.8.3.1 Engine Base 建立 current Writer field 的只读、document-lifetime opaque identity snapshot；验证 same/different/no-field、cursor round-trip、readonly、delete/Undo/Redo、document switch/restart 与 admission fail-closed。不得从可见文本、字段值、光标坐标或 UNO command 名猜 identity，也不得在本批提前执行 UpdateSelectedField mutation。`
-VALIDATION_STATUS: `ca10b6e 在精确 26.8.3.1 stage-10（manifest 868c51ad…，identity 24984b34…）完成 M4-1：writer.character-format-transaction v2 在同一 Core call / SolarMutex 内返回 Undo/Redo before/after，worker 删除该事务的跨边界 history sampling；direct transaction report 5121f9a3… PASS，targeted CTest 8/8 PASS，exact-source 隔离 Shared Core Smoke 11/11（report 965f013f…）PASS，runtime-tool 25/25、handoff 91/91、privacy 423 tracked text files PASS。首次 stage-07/08 patch hunk、stage-09 名称冲突、patch whitespace、错误 LM_LO_RUNTIME 根路径均保留为负证据；后者 fail closed 且私有 bus 已清理，修正为 runtime/ 后 exact rerun 通过。完整 M1 差分强门禁、实验分支 hosted CI 与 Production Promotion NOT RUN。`
-CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
-CI_STATUS: `SUCCESS`
+CURRENT_CHECKPOINT_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
+REMAINDER_AUDIT_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
+ACTIVE_MILESTONE: `Phase 2 / M6 — Dialog-free Semantic Operation slice，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M6-1 / CONTRACT — Identity-correlated Update Selected Field semantic operation`
+NEXT_READY: `READY — 以 M5-1 的 document-lifetime opaque field identity 为前置，在精确 26.8.3.1 Core 核实 Update Selected Field 的现有 Writer 语义，并设计最小 typed operation：同一 SolarMutex scope 内校验 expected identity、执行更新、返回 authoritative identity/result/history/modified receipt；先做 bounded Core preflight，不接回 Classic/QML，不建立通用对象事务框架。`
+VALIDATION_STATUS: `458186b 在精确 26.8.3.1 stage-16（manifest 355059b1…，identity f317a0f5…）封版 M5-1：writer.current-field-identity v1 提供 document-lifetime opaque identity、显式 available/none/unavailable、view/type/readonly 状态；writable/restart/readonly direct report a05945db… PASS，same/different/no-field、cursor round-trip、delete/Undo/Redo recreation、document switch、process restart、history/bytes invariant 均通过；exact admission 正负对 PASS，选定 product/worker/tests 构建成功，targeted CTest 7/7 PASS，隔离 Shared Core Smoke 11/11（report ced1591f…，launcher result 3f0279f3…）PASS，test inventory、privacy 424 tracked text files 与 patch reverse dry-run PASS。full all-target build 在规范化 stage NOT RUN；此前同语义 stage 保留既有 staged-header LOK_CALLBACK_JSDIALOG 编译缺口，不归因 M5。补丁空白规范化、两次错误 libxolo 哈希 fail-closed 与首次 PIE checker link 失败均保留为负证据。实验分支 hosted CI、完整 M1 差分强门禁及 Production Promotion NOT RUN。`
+CI_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
+CI_STATUS: `NOT RUN`
 
-最新验证应用 source：`ca10b6e936c4e0d2c4f75bc55249b345e128eaf8`
+最新验证应用 source：`458186b29efaac21b5fdf5328c737d6efe157560`
 
-该 source 已复用并重新通过 M1-26 state 与 M1-27 transaction 真实 Character workflow；其 Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
+该 source 复用 M1-26 state / M1-27 transaction，并新增只读字段身份原语；M6 mutation 尚未实现。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `ca10b6e`（本段记录时尚未 push/hosted CI），与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M4-1 已把 Character transaction 的历史边界收进 manifest-bound v2 receipt，并通过真实 transaction、exact-source targeted tests 与隔离 Shared Core Smoke；它没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `458186b`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M5-1 已把 current Writer field 的目标身份收进 manifest-bound v1 read snapshot，并通过 direct lifecycle probe、admission、exact-source targeted tests 与隔离 Shared Core Smoke；它没有执行字段更新、解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -64,7 +64,7 @@ CI_STATUS: `SUCCESS`
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
 - M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
-- Current remainder：M4-1 已封版；不再枚举 Character receipt 或 manifest 变体。M5-1 选择 current Writer field identity，因为正式 Classic 的 `Update Selected Field` 仍为可见 P1 blocker，现有 public LOK 不能区分 exact field；它比为已有唯一名称的 bookmark v1 再造 token 更能解锁用户能力。M5-1 只建立只读 opaque identity，mutation 留给后续 M6。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
+- Current remainder：M5-1 已封版；不再枚举字段地址、文本、值或坐标匹配。M6-1 只为正式 Classic `Update Selected Field` 建立 identity-correlated semantic operation，先核实现有 Writer 更新语义，再在同一 Core 临界区校验 expected identity 并返回 operation-local receipt；raw `.uno:UpdateSelectedField` 继续拒绝，Classic/QML consumer 留到 primitive 验证之后。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -279,13 +279,13 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 localized candidate; upstream policy review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M5-1 / Current Writer field opaque identity snapshot
+### Phase 2 Architecture Batch — M5-1 / Current Writer field opaque identity snapshot — SEALED
 
 ```text
 ROOT_CAUSE: The visible Update Selected Field entry is disabled because public LOK exposes neither authoritative current-field identity nor a safe way to prove that a later action still targets the same field.
 HYPOTHESIS: A document-lifetime opaque identity emitted by Writer Core for the current field can distinguish same, changed and absent targets without leaking Sw/Sfx implementation details or guessing from displayed text.
 CURRENT_WORKAROUNDS: Modern keeps Update Selected Field disabled; the negative preflight can only compare visible values/history after raw dispatch. Other object workflows use name, catalogue generation or geometry where their native contract permits it, but none proves current-field identity.
-TARGET_PRIMITIVE: A manifest-bound read-only current Writer field snapshot with opaque document-lifetime identity, bounded field kind/value metadata and explicit unavailable state.
+TARGET_PRIMITIVE: A manifest-bound read-only current Writer field snapshot with opaque document-lifetime identity, bounded field type metadata and explicit unavailable state. Field content/value is intentionally excluded.
 EXPECTED_USER_VALUE: Establish the trustworthy target prerequisite for the existing Classic Update Selected Field workflow and future field properties without enabling an unsafe mutation.
 EXPECTED_WORKAROUND_DELETION: Replace any proposed text/value/caret matching for this workflow with one authoritative identity; keep the existing raw command rejection until M6 supplies a correlated semantic operation.
 NON_GOALS: No UpdateSelectedField mutation, generic object registry, persistent UUID in ODF, field-dialog implementation, hyperlink identity, heading catalogue, QML knowledge of Sw/Sfx types or Production Promotion.
@@ -293,6 +293,49 @@ UPSTREAM_TOUCH_SURFACE: One localized unstable Kit tail and Writer read implemen
 EXPECTED_REBASE_RISK: Moderate around field lifetime and Undo recreation; identity is document-lifetime only and must fail closed after deletion, Undo/Redo recreation, document switch or helper restart.
 SUCCESS_CRITERIA: Same current field is stable across repeated reads and a cursor round-trip; distinct fields differ; no-field is explicit; readonly remains readable; deletion/Undo/Redo, switch/restart and malformed/old runtime cannot alias identity; reads do not alter history, dirty state or saved bytes.
 ROLLBACK_CONDITION: Keep the visible action disabled and remove the slice if identity depends on address disclosure, displayed text/coordinates, survives invalid lifetime boundaries, mutates the document or requires a broad Core registry.
+```
+
+Source `458186b` seals the slice on exact upstream `861effc5289d539f15c4c18d1ba8579ffd78728b`.
+Patch `0018-writer-current-field-identity.patch` is `ae612d96…`; final stage16 manifest is
+`355059b1…` and identity is `f317a0f5…`. Direct report `a05945db…` validates stable same-field
+reads, distinct fields, explicit no-field, cursor round-trip, readonly observation, deletion,
+Undo/Redo recreation, active-document switching and process restart while preserving history and
+both controlled ODT hashes. Runtime admission accepts only ABI v3 with the matching capability,
+patch, source, header and library identities and rejects missing/tampered pairs.
+
+Selected product/worker/Shared Core targets build against the final stage. Targeted CTest passed
+7/7. The test-owned offscreen Shared Core Smoke passed 11/11 with report `ced1591f…` and isolation
+result `3f0279f3…`; it started no compositor or Fcitx, never addressed the host bus and removed every
+owned process. Full all-target build is NOT RUN on the normalized stage; the preceding semantically
+identical build preserved the already-known staged-header `LOK_CALLBACK_JSDIALOG` compile gap in an
+unrelated table target. Negative evidence also retains the initial ABI-slot insertion crash, two
+overlay ordering/syntax failures, patch whitespace normalization, two fail-closed mistyped
+`libxolo.so` identities and the first PIE checker link failure.
+
+```text
+ADDED_CORE_LOC: 124
+ADDED_MODERN_LOC: 24 admission/ABI insertions in staged product overlays
+REMOVED_MODERN_WORKAROUND_LOC: 0; the unsafe raw action remains rejected until M6
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized unstable-tail/read-snapshot candidate; upstream review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M6-1 / Identity-correlated Update Selected Field — CONTRACT
+
+```text
+ROOT_CAUSE: The visible Classic Update Selected Field action remains disabled because a raw dispatch has neither an expected-target precondition nor authoritative operation-local result/history semantics.
+HYPOTHESIS: Writer Core can validate M5's expected document-lifetime field identity and perform the existing selected-field update in one SolarMutex scope, returning a typed result that distinguishes applied, unchanged, stale, absent and readonly outcomes.
+CURRENT_WORKAROUNDS: Modern rejects raw .uno:UpdateSelectedField in both session and helper. The old preflight could only compare visible value/history after dispatch and could not prove the target remained the same.
+TARGET_PRIMITIVE: A manifest-bound semantic operation for the current Writer field that accepts the expected opaque identity and returns authoritative target identity, outcome, history before/after and modified-state evidence from the same Core call.
+EXPECTED_USER_VALUE: Make the existing Tools > Update > Update Selected Field workflow safely usable without a dialog or target guessing.
+EXPECTED_WORKAROUND_DELETION: Delete the raw command rejection only after the typed Engine/helper/session consumer proves stale, readonly, lifecycle, Undo/Redo and save/reopen boundaries; add no text/value/caret heuristic.
+NON_GOALS: No generic object transaction framework, field-properties dialog, all-fields update, external-link refresh, persistent ODF UUID, generic UNO bridge, Classic redesign or Production Promotion.
+UPSTREAM_TOUCH_SURFACE: Begin with bounded source/runtime preflight of the existing Writer update implementation; if viable, add one localized unstable Kit tail plus manifest capability and the minimum Modern typed consumer.
+EXPECTED_REBASE_RISK: Moderate around field recreation, no-op updates, readonly/protected fields and history grouping. Identity remains document/process scoped and must fail closed across deletion, document switch or helper restart.
+SUCCESS_CRITERIA: Exact target updates deterministically; stale/absent/different/readonly targets reject without mutation; applied/unchanged outcomes and history/modified receipt match ODT save/reopen; Undo/Redo is one coherent user action; helper/session lifecycle and admission fail closed; the original Classic mouse/keyboard/focus/A11y entry becomes enabled only when authoritative state permits it.
+ROLLBACK_CONDITION: Keep the action disabled and remove the mutation slice if Core cannot bind validation and update atomically, if outcome requires timing/state heuristics, or if common fields cannot preserve deterministic history/save semantics.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
