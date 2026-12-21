@@ -25,7 +25,7 @@ WRITER = 'program/libswlo.so'
 XMLSEC = 'program/libxsec_xmlsec.so'
 ENGINE_CONTRACT_ID = 'org.libreoffice-modern.engine'
 ENGINE_CONTRACT_VERSION = '0.1'
-ENGINE_CONTRACT_ABI = 'lok26-unstable-tail-v1'
+ENGINE_CONTRACT_ABI = 'lok26-unstable-tail-v2'
 
 
 def extract(dst, commit, *paths):
@@ -82,11 +82,14 @@ def model_layer(args, meta):
                             page_style=bool(args.page_style_status),
                             character_state=args.character_state,
                             script_character_state=args.script_character_state,
-                            character_transaction=args.character_transaction)
+                            character_transaction=args.character_transaction,
+                            character_state_getter=args.character_state_getter)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch),
-                         source=STAGE['MODEL_CHARACTER_TRANSACTION_PATCHED'
+                         source=STAGE['MODEL_CHARACTER_STATE_GETTER_PATCHED'
+                                      if args.character_state_getter else
+                                      'MODEL_CHARACTER_TRANSACTION_PATCHED'
                                       if args.character_transaction else 'MODEL_PATCHED'],
                          library=digest,
                          overlay=sha(HERE / 'model-access.patch'), reader=sha(HERE / 'KitModelAccess.h'))
@@ -167,6 +170,8 @@ def main():
                         help='Use the bounded atomic Writer character-format transaction')
     parser.add_argument('--character-transaction-consumer', action='store_true',
                         help='Stage the Modern basic Character dialog transaction consumer')
+    parser.add_argument('--character-state-getter', action='store_true',
+                        help='Use the dedicated manifest-bound Writer character-state getter')
     parser.add_argument('--engine-contract', action='store_true',
                         help='Require the manifest-bound Engine RFC 0.1 capability contract')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
@@ -181,8 +186,11 @@ def main():
     if args.character_transaction_consumer and not (
             args.character_transaction and args.character_consumer):
         parser.error('Character transaction consumer requires the typed state consumer and Core transaction')
-    if args.engine_contract and not args.character_transaction_consumer:
-        parser.error('Engine contract requires the complete character transaction stage')
+    if args.character_state_getter and not (
+            args.character_transaction_consumer and args.engine_contract):
+        parser.error('Character-state getter requires the complete manifest-bound transaction stage')
+    if args.engine_contract and not args.character_state_getter:
+        parser.error('Engine contract requires the dedicated Writer character-state getter')
     if args.character_consumer and not (
             args.script_character_state and args.command_context and
             args.clean_restart and args.restart_profile and args.count_consumer and
@@ -253,6 +261,8 @@ def main():
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
         counts = dict(source=STAGE['SCRIPT_CHARACTER_STATE_PATCHED'
                                    if args.script_character_state and not args.character_transaction else
+                                   'CHARACTER_STATE_GETTER_PATCHED'
+                                   if args.character_state_getter else
                                    'CHARACTER_TRANSACTION_PATCHED'
                                    if args.character_transaction else
                                    'CHARACTER_STATE_PATCHED' if args.character_state else
@@ -278,7 +288,9 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
         assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
         character_state = dict(core=PAIR['sha'](patch),
-                               source=STAGE['CHARACTER_TRANSACTION_PATCHED'
+                               source=STAGE['CHARACTER_STATE_GETTER_PATCHED'
+                                            if args.character_state_getter else
+                                            'CHARACTER_TRANSACTION_PATCHED'
                                             if args.character_transaction else
                                             'SCRIPT_CHARACTER_STATE_PATCHED'
                                             if args.script_character_state else
@@ -294,10 +306,23 @@ def main():
         assert PAIR['sha'](patch) == '9fb3a528e4b89b5893dc1fe622995f2aa941fb935d609b02a4df4ba92ff8bf32'
         character_transaction = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CHARACTER_TRANSACTION_PATCHED'],
-            header='6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c',
+            source=STAGE['CHARACTER_STATE_GETTER_PATCHED'
+                         if args.character_state_getter else
+                         'CHARACTER_TRANSACTION_PATCHED'],
+            header=('4944bcf25cd220eceae04fdb1f982cdd05357aefd10c5f387733ccd00a561be4'
+                    if args.character_state_getter else
+                    '6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c'),
             libraries=dict(office=args.model_build[2], writer=args.count_library,
                            vcl=args.annotation_vcl, sfx=args.page_style_status))
+    if args.character_state_getter:
+        patch = ROOT / 'engine/patches/26.8.3.1/0016-writer-character-state-getter.patch'
+        assert PAIR['sha'](patch) == 'e32a6b2ad1189b44297560162a937bd2a598f5a3a6662ade2b06ed5bd8ab1238'
+        character_state_getter = dict(
+            core=PAIR['sha'](patch),
+            source=STAGE['CHARACTER_STATE_GETTER_PATCHED'],
+            header=character_transaction['header'],
+            libraries=dict(office=args.model_build[2], writer=args.count_library,
+                           vcl=args.annotation_vcl))
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -418,6 +443,13 @@ def main():
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', tests],
                        cwd=src, check=True)
         character_transaction_consumer['tests'] = PAIR['sha'](tests)
+    if args.character_state_getter:
+        client = HERE / 'character-state-getter-consumer.patch'
+        assert PAIR['sha'](client) == \
+            '59db5539c22b2a53bf34f3662355071c4e7e00d4b73881f11169742090273809'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client],
+                       cwd=src, check=True)
+        character_state_getter['consumer'] = PAIR['sha'](client)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -533,13 +565,15 @@ def main():
         manifest['characterTransaction'] = character_transaction
     if args.character_transaction_consumer:
         manifest['characterTransactionConsumer'] = character_transaction_consumer
+    if args.character_state_getter:
+        manifest['characterStateGetter'] = character_state_getter
     if args.engine_contract:
         manifest['engineContract'] = dict(
             schema=1, id=ENGINE_CONTRACT_ID, version=ENGINE_CONTRACT_VERSION,
             abi=ENGINE_CONTRACT_ABI, baseSourceCommit=meta['pristine'],
             capabilities=[
-                dict(id='writer.character-state', version=1,
-                     binding='characterState'),
+                dict(id='writer.character-state', version=2,
+                     binding='characterStateGetter'),
                 dict(id='writer.character-format-transaction', version=1,
                      binding='characterTransaction')])
     if args.xmlsec_library:
@@ -557,6 +591,7 @@ def main():
                 f'inline constexpr char kitEngineContractAbi[] = "{ENGINE_CONTRACT_ABI}";\n'
                 f'inline constexpr char kitCharacterStatePatch[] = "{character_state["core"]}";\n'
                 f'inline constexpr char kitScriptCharacterStatePatch[] = "{character_state["scriptCore"]}";\n'
+                f'inline constexpr char kitCharacterStateGetterPatch[] = "{character_state_getter["core"]}";\n'
                 f'inline constexpr char kitCharacterStateSource[] = "{character_state["source"]}";\n'
                 f'inline constexpr char kitCharacterTransactionPatch[] = "{character_transaction["core"]}";\n'
                 f'inline constexpr char kitCharacterTransactionHeader[] = "{character_transaction["header"]}";\n')
@@ -603,6 +638,8 @@ def main():
         identity['characterTransaction'] = character_transaction
     if args.character_transaction_consumer:
         identity['characterTransactionConsumer'] = character_transaction_consumer
+    if args.character_state_getter:
+        identity['characterStateGetter'] = character_state_getter
     if args.engine_contract:
         identity['engineContract'] = manifest['engineContract']
     if args.xmlsec_library:

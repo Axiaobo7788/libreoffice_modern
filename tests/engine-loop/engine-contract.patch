@@ -52,7 +52,7 @@
  bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
    return buildId == QLatin1String(validatedBuild);
  }
-@@ -28,6 +63,76 @@ QString RuntimeManifest::validateVersion(const QByteArray &version) {
+@@ -28,6 +63,95 @@ QString RuntimeManifest::validateVersion(const QByteArray &version) {
      return "Unexpected experimental Kit version";
    return {};
  }
@@ -86,12 +86,13 @@
 +  }
 +  if (entries.size() != 2 || capabilities.size() != 2 ||
 +      capabilities.value("writer.character-state") !=
-+          qMakePair(1, QStringLiteral("characterState")) ||
++          qMakePair(2, QStringLiteral("characterStateGetter")) ||
 +      capabilities.value("writer.character-format-transaction") !=
 +          qMakePair(1, QStringLiteral("characterTransaction")))
 +    return "Required Engine capabilities are missing or incompatible";
 +
 +  const auto state = manifest.value("characterState").toObject();
++  const auto getter = manifest.value("characterStateGetter").toObject();
 +  const auto transaction = manifest.value("characterTransaction").toObject();
 +  const auto stateSource = state.value("source").toString();
 +  const auto writerDigest = fileDigest(manifest, "program/libswlo.so");
@@ -105,6 +106,24 @@
 +
 +  const auto header = headerDigest(
 +      manifest, "LibreOfficeKit/LibreOfficeKit.h");
++  const auto getterLibraries = getter.value("libraries").toObject();
++  const QHash<QString, QString> expectedGetterLibraries{
++      {"office", fileDigest(manifest, "program/libsofficeapp.so")},
++      {"writer", writerDigest},
++      {"vcl", fileDigest(manifest, "program/libvcllo.so")}};
++  if (getter.isEmpty() || header.isEmpty() ||
++      getter.value("core").toString() !=
++          QLatin1String(kitCharacterStateGetterPatch) ||
++      getter.value("source").toString() != stateSource ||
++      getter.value("header").toString() != header ||
++      getterLibraries.size() != expectedGetterLibraries.size())
++    return "Writer character-state getter binding mismatch";
++  for (auto it = expectedGetterLibraries.cbegin();
++       it != expectedGetterLibraries.cend(); ++it)
++    if (it.value().isEmpty() ||
++        getterLibraries.value(it.key()).toString() != it.value())
++      return "Writer character-state getter binding mismatch";
++
 +  const auto libraries = transaction.value("libraries").toObject();
 +  const QHash<QString, QString> expectedLibraries{
 +      {"office", fileDigest(manifest, "program/libsofficeapp.so")},

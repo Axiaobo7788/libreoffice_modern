@@ -1,0 +1,62 @@
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -734,9 +734,11 @@
+   if (!document ||
+       !LIBREOFFICEKIT_DOCUMENT_HAS(document, applyWriterCharacterFormat) ||
+       !document->pClass->applyWriterCharacterFormat ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getWriterCharacterState) ||
++      !document->pClass->getWriterCharacterState ||
+       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView)) {
+     *error = QStringLiteral(
+-        "This Engine does not expose the Writer character transaction");
++        "This Engine does not expose the Writer character state/transaction");
+     return std::nullopt;
+   }
+   const int view = document->pClass->getView(document);
+@@ -744,8 +746,7 @@
+     *error = QStringLiteral("Writer character transaction has no active view");
+     return std::nullopt;
+   }
+-  char *raw = document->pClass->getCommandValues(
+-      document, ".uno:WriterCharacterState");
++  char *raw = document->pClass->getWriterCharacterState(document);
+   const QByteArray stateBytes(raw ? raw : "");
+   free(raw);
+   const auto snapshot = KitCharacterState::fromJson(stateBytes, view, error);
+@@ -12804,7 +12805,9 @@
+       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
+       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
+       !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition) ||
+-      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView)) {
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView) ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getWriterCharacterState) ||
++      !document->pClass->getWriterCharacterState) {
+     reject("Character selection state requires the current native text context");
+     return;
+   }
+@@ -12836,8 +12839,7 @@
+     reject("Character selection state could not establish native history");
+     return;
+   }
+-  char *raw = document->pClass->getCommandValues(
+-      document, ".uno:WriterCharacterState");
++  char *raw = document->pClass->getWriterCharacterState(document);
+   const auto bytes = QByteArray(raw ? raw : "");
+   free(raw);
+   QString error;
+--- a/engine/LokAdapter.h
++++ b/engine/LokAdapter.h
+@@ -7,10 +7,12 @@
+ namespace lm {
+ #ifdef LM_STOCK_LOK26
+ static_assert(sizeof(LibreOfficeKitClass) == 216);
+-static_assert(sizeof(LibreOfficeKitDocumentClass) == 640);
++static_assert(sizeof(LibreOfficeKitDocumentClass) == 648);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, setAccessibilityState) == 552);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yFocusedParagraph) == 560);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yCaretPosition) == 568);
++static_assert(offsetof(LibreOfficeKitDocumentClass, applyWriterCharacterFormat) == 632);
++static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterCharacterState) == 640);
+ inline constexpr bool lokSupportsJsDialog(const LibreOfficeKitDocument *) {
+   return false;
+ }

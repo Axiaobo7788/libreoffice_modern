@@ -40,6 +40,29 @@ QByteArray read(Doc* doc, const char* command)
     return value;
 }
 
+QByteArray readCharacterState(Doc* doc)
+{
+    if (!LIBREOFFICEKIT_DOCUMENT_HAS(doc, getWriterCharacterState)
+        || !doc->pClass->getWriterCharacterState)
+        std::_Exit(18);
+    char* raw = doc->pClass->getWriterCharacterState(doc);
+    if (!raw)
+        std::_Exit(19);
+    const QByteArray value(raw);
+    std::free(raw);
+    return value;
+}
+
+void verifyLegacyTunnelRemoved(Doc* doc)
+{
+    char* raw = doc->pClass->getCommandValues(doc, ".uno:WriterCharacterState");
+    if (raw)
+    {
+        std::free(raw);
+        std::_Exit(20);
+    }
+}
+
 int count(Doc* doc, const char* command)
 {
     bool ok = false;
@@ -54,8 +77,8 @@ void sample(Doc* doc, const char* label)
     const int beforeView = doc->pClass->getView(doc);
     const int undo = count(doc, ".uno:UndoCount");
     const int redo = count(doc, ".uno:RedoCount");
-    const QByteArray first = read(doc, ".uno:WriterCharacterState");
-    const QByteArray second = read(doc, ".uno:WriterCharacterState");
+    const QByteArray first = readCharacterState(doc);
+    const QByteArray second = readCharacterState(doc);
     const int afterView = doc->pClass->getView(doc);
     if (first != second || beforeView < 0 || afterView != beforeView
         || count(doc, ".uno:UndoCount") != undo || count(doc, ".uno:RedoCount") != redo)
@@ -99,6 +122,7 @@ void step()
         loop.doc = loop.kit->pClass->documentLoad(loop.kit, std::getenv("INPUT"));
         if (!loop.doc || loop.doc->pClass->nSize != sizeof(LibreOfficeKitDocumentClass))
             std::_Exit(9);
+        verifyLegacyTunnelRemoved(loop.doc);
         loop.doc->pClass->registerCallback(loop.doc, callback, loop.doc);
         loop.doc->pClass->initializeForRendering(loop.doc, "{}");
         loop.phase = Uniform;
@@ -131,8 +155,8 @@ void step()
         loop.other->pClass->initializeForRendering(loop.other, "{}");
         const int undo = count(loop.doc, ".uno:UndoCount");
         const int redo = count(loop.doc, ".uno:RedoCount");
-        const QByteArray first = read(loop.doc, ".uno:WriterCharacterState");
-        const QByteArray second = read(loop.doc, ".uno:WriterCharacterState");
+        const QByteArray first = readCharacterState(loop.doc);
+        const QByteArray second = readCharacterState(loop.doc);
         if (first != second || count(loop.doc, ".uno:UndoCount") != undo
             || count(loop.doc, ".uno:RedoCount") != redo)
             std::_Exit(17);

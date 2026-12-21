@@ -1,0 +1,260 @@
+--- a/include/LibreOfficeKit/LibreOfficeKit.h
++++ b/include/LibreOfficeKit/LibreOfficeKit.h
+@@ -580,6 +580,11 @@
+                                          int nBold,
+                                          int nItalic);
+
++    /** Returns the authoritative common Writer character properties for the
++        current view as JSON. The returned string must be released with
++        free(). */
++    char* (*getWriterCharacterState) (LibreOfficeKitDocument* pThis);
++
+ #endif // defined LOK_USE_UNSTABLE_API || defined LIBO_INTERNAL_ONLY
+ };
+
+--- a/include/LibreOfficeKit/LibreOfficeKit.hxx
++++ b/include/LibreOfficeKit/LibreOfficeKit.hxx
+@@ -354,6 +354,17 @@
+             mpDoc, pFontName, nFontHeightTwips, nBold, nItalic);
+     }
+
++    /** Return the authoritative common Writer character properties.
++     *
++     * @return a malloc-allocated JSON snapshot, or nullptr when unsupported.
++     */
++    char* getWriterCharacterState()
++    {
++        if (!LIBREOFFICEKIT_DOCUMENT_HAS(mpDoc, getWriterCharacterState))
++            return nullptr;
++        return mpDoc->pClass->getWriterCharacterState(mpDoc);
++    }
++
+     /**
+      * Sets the start or end of a text selection.
+      *
+--- a/include/vcl/ITiledRenderable.hxx
++++ b/include/vcl/ITiledRenderable.hxx
+@@ -429,6 +429,12 @@
+                                             sal_Int32 nItalic,
+                                             tools::JsonWriter& rJsonWriter);
+
++    /** Returns the authoritative common Writer character properties for the
++     * current view. Non-Writer implementations return an unsupported
++     * snapshot.
++     */
++    virtual void getWriterCharacterState(tools::JsonWriter& rJsonWriter);
++
+     /**
+      * Returns an opaque string reflecting the render state of a component
+      * eg. 'PD' - P for non-printing-characters, D for dark-mode.
+--- a/vcl/source/app/ITiledRenderable.cxx
++++ b/vcl/source/app/ITiledRenderable.cxx
+@@ -84,6 +84,12 @@
+     rJsonWriter.put("schema", 1);
+     rJsonWriter.put("status", "unsupported");
+ }
++
++void ITiledRenderable::getWriterCharacterState(tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("status", "unsupported");
++}
+ }
+
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+--- a/sw/inc/unotxdoc.hxx
++++ b/sw/inc/unotxdoc.hxx
+@@ -502,6 +502,9 @@
+                                     sal_Int32 nItalic,
+                                     tools::JsonWriter& rJsonWriter) override;
+
++    /// @see vcl::ITiledRenderable::getWriterCharacterState().
++    void getWriterCharacterState(tools::JsonWriter& rJsonWriter) override;
++
+     /// @see vcl::ITiledRenderable::getViewRenderState().
+     OString getViewRenderState(SfxViewShell* pViewShell = nullptr) override;
+
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1149,7 +1149,7 @@
+         = { u"TextFormFields", u"TextFormField", u"SetDocumentProperties",
+             u"Bookmarks",      u"Fields",        u"Sections",
+             u"Bookmark",       u"Field",         u"Layout", u"WriterWordCount",
+-            u"WriterDocumentProperties", u"WriterFontHeight", u"WriterCharacterState" };
++            u"WriterDocumentProperties", u"WriterFontHeight" };
+
+     return std::find(vForward.begin(), vForward.end(), rCommand) != vForward.end();
+ }
+@@ -1223,65 +1223,6 @@
+         rJsonWriter.put("twips", static_cast<sal_Int32>(std::lround(20.0 * aHeight.Height)));
+         return;
+     }
+-    if (rCommand == ".uno:WriterCharacterState"sv)
+-    {
+-        auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
+-        SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
+-        auto* pBaseShell = pView ? dynamic_cast<SwBaseShell*>(pView->GetCurShell()) : nullptr;
+-        if (!pView || !pShell || !pBaseShell || pView->GetDocShell() != m_pDocShell
+-            || &pShell->GetView() != pView)
+-            return;
+-        const int nView = SfxLokHelper::getView(*pView);
+-        if (nView < 0)
+-            return;
+-
+-        // Reuse the exact state method behind Writer's Formatting toolbar.
+-        // It resolves the active script (Latin/CJK/CTL) and preserves an
+-        // invalid item for a mixed selection. SfxBindings::QueryState cannot
+-        // be used here because its dispatcher path collapses that invalid
+-        // item to disabled, losing the mixed/unavailable distinction.
+-        SfxItemSet aSet(SfxItemSet::makeFixedSfxItemSet<
+-                        RES_CHRATR_FONT, RES_CHRATR_FONTSIZE,
+-                        RES_CHRATR_POSTURE, RES_CHRATR_POSTURE,
+-                        RES_CHRATR_WEIGHT, RES_CHRATR_WEIGHT>(pView->GetPool()));
+-        pBaseShell->GetTextFontCtrlState(aSet);
+-        if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
+-            return;
+-
+-        rJsonWriter.put("schema", 1);
+-        rJsonWriter.put("viewId", nView);
+-        auto writeState = [&](std::string_view name, sal_uInt16 which, auto writeValue) {
+-            auto node = rJsonWriter.startNode(name);
+-            const SfxItemState state = aSet.GetItemState(which, false);
+-            if (state >= SfxItemState::DEFAULT)
+-            {
+-                rJsonWriter.put("state", "uniform");
+-                writeValue();
+-            }
+-            else if (state == SfxItemState::INVALID)
+-                rJsonWriter.put("state", "mixed");
+-            else
+-                rJsonWriter.put("state", "unavailable");
+-        };
+-        writeState("fontName", RES_CHRATR_FONT, [&] {
+-            rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONT).GetFamilyName());
+-        });
+-        writeState("fontHeightTwips", RES_CHRATR_FONTSIZE, [&] {
+-            rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONTSIZE).GetHeight());
+-        });
+-        writeState("fontWeight", RES_CHRATR_WEIGHT, [&] {
+-            const auto& item = aSet.Get(RES_CHRATR_WEIGHT);
+-            rJsonWriter.put("value", static_cast<sal_Int32>(item.GetWeight()));
+-            rJsonWriter.put("bold", item.GetBoolValue());
+-        });
+-        writeState("fontPosture", RES_CHRATR_POSTURE, [&] {
+-            const auto& item = aSet.Get(RES_CHRATR_POSTURE);
+-            rJsonWriter.put("value", static_cast<sal_Int32>(item.GetPosture()));
+-            rJsonWriter.put("italic", item.GetBoolValue());
+-        });
+-        return;
+-    }
+-
+     if (rCommand == ".uno:WriterDocumentProperties"sv)
+     {
+         // A live view needs only the editable description fields. Do not
+@@ -1391,6 +1332,62 @@
+     }
+ }
+
++void SwXTextDocument::getWriterCharacterState(tools::JsonWriter& rJsonWriter)
++{
++    auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++    SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
++    auto* pBaseShell = pView ? dynamic_cast<SwBaseShell*>(pView->GetCurShell()) : nullptr;
++    if (!pView || !pShell || !pBaseShell || pView->GetDocShell() != m_pDocShell
++        || &pShell->GetView() != pView)
++        return;
++    const int nView = SfxLokHelper::getView(*pView);
++    if (nView < 0)
++        return;
++
++    // Reuse the exact state method behind Writer's Formatting toolbar. It
++    // resolves the active script and preserves invalid items for a mixed
++    // selection instead of collapsing them to disabled.
++    SfxItemSet aSet(SfxItemSet::makeFixedSfxItemSet<
++                    RES_CHRATR_FONT, RES_CHRATR_FONTSIZE,
++                    RES_CHRATR_POSTURE, RES_CHRATR_POSTURE,
++                    RES_CHRATR_WEIGHT, RES_CHRATR_WEIGHT>(pView->GetPool()));
++    pBaseShell->GetTextFontCtrlState(aSet);
++    if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
++        return;
++
++    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("viewId", nView);
++    auto writeState = [&](std::string_view name, sal_uInt16 which, auto writeValue) {
++        auto node = rJsonWriter.startNode(name);
++        const SfxItemState state = aSet.GetItemState(which, false);
++        if (state >= SfxItemState::DEFAULT)
++        {
++            rJsonWriter.put("state", "uniform");
++            writeValue();
++        }
++        else if (state == SfxItemState::INVALID)
++            rJsonWriter.put("state", "mixed");
++        else
++            rJsonWriter.put("state", "unavailable");
++    };
++    writeState("fontName", RES_CHRATR_FONT, [&] {
++        rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONT).GetFamilyName());
++    });
++    writeState("fontHeightTwips", RES_CHRATR_FONTSIZE, [&] {
++        rJsonWriter.put("value", aSet.Get(RES_CHRATR_FONTSIZE).GetHeight());
++    });
++    writeState("fontWeight", RES_CHRATR_WEIGHT, [&] {
++        const auto& item = aSet.Get(RES_CHRATR_WEIGHT);
++        rJsonWriter.put("value", static_cast<sal_Int32>(item.GetWeight()));
++        rJsonWriter.put("bold", item.GetBoolValue());
++    });
++    writeState("fontPosture", RES_CHRATR_POSTURE, [&] {
++        const auto& item = aSet.Get(RES_CHRATR_POSTURE);
++        rJsonWriter.put("value", static_cast<sal_Int32>(item.GetPosture()));
++        rJsonWriter.put("italic", item.GetBoolValue());
++    });
++}
++
+ void SwXTextDocument::applyWriterCharacterFormat(const OUString& rFontName,
+                                                  sal_Int32 nFontHeightTwips,
+                                                  sal_Int32 nBold,
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -1221,6 +1221,7 @@
+                                             int nFontHeightTwips,
+                                             int nBold,
+                                             int nItalic);
++static char* doc_getWriterCharacterState(LibreOfficeKitDocument* pThis);
+ static void doc_setClientZoom(LibreOfficeKitDocument* pThis,
+                                     int nTilePixelWidth,
+                                     int nTilePixelHeight,
+@@ -1541,6 +1542,7 @@
+         m_pDocumentClass->setViewOption = doc_setViewOption;
+         m_pDocumentClass->setColorPreviewState = doc_setColorPreviewState;
+         m_pDocumentClass->applyWriterCharacterFormat = doc_applyWriterCharacterFormat;
++        m_pDocumentClass->getWriterCharacterState = doc_getWriterCharacterState;
+
+         gDocumentClass = m_pDocumentClass;
+     }
+@@ -6948,6 +6950,25 @@
+     return convertOString(aJsonWriter.finishAndGetAsOString());
+ }
+
++static char* doc_getWriterCharacterState(LibreOfficeKitDocument* pThis)
++{
++    comphelper::ProfileZone aZone("doc_getWriterCharacterState");
++
++    SolarMutexGuard aGuard;
++    SetLastExceptionMsg();
++
++    ITiledRenderable* pDoc = getTiledRenderable(pThis);
++    if (!pDoc)
++    {
++        SetLastExceptionMsg(u"Document doesn't support tiled rendering"_ustr);
++        return nullptr;
++    }
++
++    tools::JsonWriter aJsonWriter;
++    pDoc->getWriterCharacterState(aJsonWriter);
++    return convertOString(aJsonWriter.finishAndGetAsOString());
++}
++
+ static void doc_setClientZoom(LibreOfficeKitDocument* pThis, int nTilePixelWidth, int nTilePixelHeight,
+         int nTileTwipWidth, int nTileTwipHeight)
+ {

@@ -82,6 +82,21 @@ int main(int argc, char **argv) {
   if (!denied(changed, "metadata is malformed"))
     return 9;
 
+  changed = original;
+  auto incompatibleCapability = contract;
+  capabilities = incompatibleCapability.value("capabilities").toArray();
+  for (qsizetype i = 0; i < capabilities.size(); ++i) {
+    auto capability = capabilities.at(i).toObject();
+    if (capability.value("id") == QJsonValue("writer.character-state")) {
+      capability["version"] = 1;
+      capabilities[i] = capability;
+    }
+  }
+  incompatibleCapability["capabilities"] = capabilities;
+  changed["engineContract"] = incompatibleCapability;
+  if (!denied(changed, "capabilities are missing or incompatible"))
+    return 16;
+
   for (const auto &key : {"core", "scriptCore", "library", "source"}) {
     changed = original;
     auto state = changed.value("characterState").toObject();
@@ -89,6 +104,29 @@ int main(int argc, char **argv) {
     changed["characterState"] = state;
     if (!denied(changed, "character-state capability binding mismatch"))
       return 10;
+  }
+
+  changed = original;
+  changed.remove("characterStateGetter");
+  if (!denied(changed, "character-state getter binding mismatch"))
+    return 17;
+  for (const auto &key : {"core", "source", "header"}) {
+    changed = original;
+    auto getter = changed.value("characterStateGetter").toObject();
+    getter[key] = QString(64, QLatin1Char('0'));
+    changed["characterStateGetter"] = getter;
+    if (!denied(changed, "character-state getter binding mismatch"))
+      return 18;
+  }
+  for (const auto &key : {"office", "writer", "vcl"}) {
+    changed = original;
+    auto getter = changed.value("characterStateGetter").toObject();
+    auto libraries = getter.value("libraries").toObject();
+    libraries[key] = QString(64, QLatin1Char('0'));
+    getter["libraries"] = libraries;
+    changed["characterStateGetter"] = getter;
+    if (!denied(changed, "character-state getter binding mismatch"))
+      return 19;
   }
 
   for (const auto &key : {"core", "header", "source"}) {
@@ -122,7 +160,7 @@ int main(int argc, char **argv) {
   }
   headers["files"] = headerFiles;
   changed["headers"] = headers;
-  if (!denied(changed, "character-transaction capability binding mismatch"))
+  if (!denied(changed, "character-state getter binding mismatch"))
     return 13;
 
   for (int i = 2; i < argc; ++i) {

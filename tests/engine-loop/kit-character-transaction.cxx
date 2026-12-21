@@ -43,6 +43,29 @@ QByteArray read(Doc* doc, const char* command)
     return value;
 }
 
+QByteArray readCharacterState(Doc* doc)
+{
+    if (!LIBREOFFICEKIT_DOCUMENT_HAS(doc, getWriterCharacterState)
+        || !doc->pClass->getWriterCharacterState)
+        std::_Exit(19);
+    char* raw = doc->pClass->getWriterCharacterState(doc);
+    if (!raw)
+        std::_Exit(20);
+    const QByteArray value(raw);
+    std::free(raw);
+    return value;
+}
+
+void verifyLegacyTunnelRemoved(Doc* doc)
+{
+    char* raw = doc->pClass->getCommandValues(doc, ".uno:WriterCharacterState");
+    if (raw)
+    {
+        std::free(raw);
+        std::_Exit(21);
+    }
+}
+
 int count(Doc* doc, const char* command)
 {
     bool ok = false;
@@ -56,7 +79,7 @@ QJsonObject state(Doc* doc)
 {
     QJsonParseError error;
     const QJsonDocument parsed = QJsonDocument::fromJson(
-        read(doc, ".uno:WriterCharacterState"), &error);
+        readCharacterState(doc), &error);
     if (error.error != QJsonParseError::NoError || !parsed.isObject())
         std::_Exit(5);
     return parsed.object();
@@ -132,6 +155,7 @@ void step()
         loop.doc = loop.kit->pClass->documentLoad(loop.kit, std::getenv("INPUT"));
         if (!loop.doc || !LIBREOFFICEKIT_DOCUMENT_HAS(loop.doc, applyWriterCharacterFormat))
             std::_Exit(12);
+        verifyLegacyTunnelRemoved(loop.doc);
         loop.doc->pClass->registerCallback(loop.doc, callback, loop.doc);
         loop.doc->pClass->initializeForRendering(loop.doc, "{}");
         dispatch(Select, ".uno:SelectAll");

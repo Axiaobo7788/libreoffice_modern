@@ -25,6 +25,7 @@ MODEL = Path('desktop/source/lib/init.cxx')
 MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
 MODEL_PATCHED = '08c4c2dde6747522bb467b91fe513ba5fb7d35428d832461aa0d432496543f6a'
 MODEL_CHARACTER_TRANSACTION_PATCHED = '7b66722a2571e955add97f5648b459ece6e1642079daaf9f59a236be1eef7693'
+MODEL_CHARACTER_STATE_GETTER_PATCHED = '7950787a62dbe08131e65ca0c9c7e5c60abc66e2f5891873a2eb9dfa83b15ee2'
 COUNTS = Path('sw/source/uibase/uno/loktxdoc.cxx')
 COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
 HEIGHT_PATCHED = 'df965de677d09139abf9b142109d2b866ab29d0f0987470f5e0627dac1785e82'
@@ -33,6 +34,7 @@ COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc1
 CHARACTER_STATE_PATCHED = '4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3076b79ddad2'
 SCRIPT_CHARACTER_STATE_PATCHED = '2b235442e1cd3321ecbc9270fae83e193141a2fbb985a0b025a024bfcb45d4a6'
 CHARACTER_TRANSACTION_PATCHED = '0fd42e76273eebb44957df536128ab1a5e166bf84d4d829a4c75a85863955e70'
+CHARACTER_STATE_GETTER_PATCHED = 'a7401a5f7974d156fe2a134265a0998bb1c02ee54b7185380f544a4166da7a49'
 
 
 CHARACTER_TRANSACTION = (
@@ -51,6 +53,24 @@ CHARACTER_TRANSACTION = (
     (Path('vcl/source/app/ITiledRenderable.cxx'),
      '7d41433dcfadeba2e8f6b6a115ffd97e886dadc27724d3ce46b146e50fad1991',
      '859e2ae79aea216267c38e78275e8c5959a13d24ceaf72a0b90d8350ca0c845f'),
+)
+
+CHARACTER_STATE_GETTER = (
+    (Path('include/LibreOfficeKit/LibreOfficeKit.h'),
+     'b64561b8b1a19c7d06d91d52c821c68cf2fcbf0206d1cf0b742b4b0889c8cae4',
+     '4944bcf25cd220eceae04fdb1f982cdd05357aefd10c5f387733ccd00a561be4'),
+    (Path('include/LibreOfficeKit/LibreOfficeKit.hxx'),
+     '33e8b2ae6f520308d5394133d59e6f3d55711940b07ed0597ad7c8230ad306f1',
+     'c0d2979f25cd0c97f455761acc35e5aae3c111b17924b97239dc9bef4e82a8a3'),
+    (Path('include/vcl/ITiledRenderable.hxx'),
+     '7308df3ab5878a0a0070d1e5bd7f29f00bdca505e8eae280a8e85b55072892c0',
+     '4521b91e49da508ff10eefb7467a6df935bae889b66856237e557dd082a876d3'),
+    (Path('sw/inc/unotxdoc.hxx'),
+     '38a085c027557840cae9792b3b6a892abea5988afd8f0226b14d06b8c87041ff',
+     '8bfd8fe1567e389f24894588f45138af8a6e7d2a1ad1c926d9bbe9e322f8df4c'),
+    (Path('vcl/source/app/ITiledRenderable.cxx'),
+     '7d41433dcfadeba2e8f6b6a115ffd97e886dadc27724d3ce46b146e50fad1991',
+     '444976daac317b35f6d4040cac9c85136d4852786da1e9074c0e08a13329c335'),
 )
 
 
@@ -111,7 +131,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
                    height=False, alignment=False, legacy_direction=False, page_style=False,
                    character_state=False, script_character_state=False,
-                   character_transaction=False):
+                   character_transaction=False, character_state_getter=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -133,6 +153,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
         expected.insert(0, (MODEL, MODEL_BASE,
+                            MODEL_CHARACTER_STATE_GETTER_PATCHED
+                            if character_state_getter else
                             MODEL_CHARACTER_TRANSACTION_PATCHED
                             if character_transaction else MODEL_PATCHED))
     if height:
@@ -149,7 +171,10 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         assert character_state
     if character_transaction:
         assert script_character_state
-        expected.extend(CHARACTER_TRANSACTION)
+        expected.extend(CHARACTER_STATE_GETTER
+                        if character_state_getter else CHARACTER_TRANSACTION)
+    if character_state_getter:
+        assert character_transaction
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -158,6 +183,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            CHARACTER_STATE_GETTER_PATCHED if character_state_getter else
                             CHARACTER_TRANSACTION_PATCHED if character_transaction else
                             SCRIPT_CHARACTER_STATE_PATCHED if script_character_state else
                             CHARACTER_STATE_PATCHED if character_state else
