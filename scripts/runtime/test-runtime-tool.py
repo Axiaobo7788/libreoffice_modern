@@ -708,6 +708,10 @@ class ManifestSafety(unittest.TestCase):
             (root / 'loop').symlink_to('loop')
             with self.assertRaisesRegex(ValueError, 'Symlink loop: loop'):
                 runtime.safe_path(root, 'loop')
+            (root / 'missing').symlink_to('absent')
+            with self.assertRaisesRegex(ValueError,
+                                        'Unresolvable manifest path: missing'):
+                runtime.safe_path(root, 'missing')
 
             src = root / 'src-loop'
             dest = root / 'dest-loop'

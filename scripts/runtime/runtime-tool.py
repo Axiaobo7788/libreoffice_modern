@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Linux staging/audit tool. Source runtime is never modified. No release claim."""
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -56,9 +57,13 @@ def safe_path(root, relative):
         raise ValueError(f'Unsafe manifest path: {relative}')
     result = root / p
     try:
-        resolved = result.resolve()
+        resolved = result.resolve(strict=True)
     except RuntimeError as exc:
         raise ValueError(f'Symlink loop: {relative}') from exc
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError(f'Symlink loop: {relative}') from exc
+        raise ValueError(f'Unresolvable manifest path: {relative}') from exc
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f'Escaping symlink: {relative}')
     return result
@@ -68,8 +73,15 @@ def validate_core_libraries(base, label):
     for lib in LOK_CORE_LIBRARIES:
         entry = base / lib
         if entry.exists() or entry.is_symlink():
+            if entry.is_symlink():
+                try:
+                    safe_path(base, lib)
+                except ValueError as exc:
+                    if not isinstance(exc.__cause__, FileNotFoundError):
+                        raise
+                raise ValueError(f'{label} incomplete: {lib}')
             resolved = safe_path(base, lib)
-            if entry.is_symlink() or not resolved.is_file():
+            if not resolved.is_file():
                 raise ValueError(f'{label} incomplete: {lib}')
             existing_core_libs.append(lib)
     if not existing_core_libs:
