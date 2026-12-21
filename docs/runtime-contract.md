@@ -1257,6 +1257,54 @@ are not hidden by the scoped PASS. M1-27 may replace only the common visible fie
 Engine-owned atomic mutation/receipt; it must not restore the removed ABI or sequence unrelated
 frontend commands as a fake transaction. Production promotion remains HUMAN / BLOCKED.
 
+## M1-27 dialog-free Character basics transaction
+
+Patch 0015 adds one bounded unstable-Kit tail operation for the common Writer Character fields:
+font family, font height, bold and italic. It does not recreate JSDialog. Core validates the
+current Writer view/document, document-shell/view/selection readonly state and bounded arguments,
+reads the same script-aware state used by the Formatting toolbar, applies all changed active-script
+items in one `SwWrtShell::SetAttrSet`, then returns schema-1 JSON with a semantic status and
+authoritative readback. Empty/zero/negative arguments mean “leave unchanged”; an identical target
+returns `unchanged` without creating history.
+
+The Modern adapter accepts only typed basic Character data. Before mutation it re-reads the native
+state and requires the document epoch, text-context generation, paragraph, caret, selection type,
+Undo/Redo counts and catalogues to match the prepared target. After the Core call it requires the
+same context, exact readback, `Undo + 1` and cleared Redo for `applied`. A readonly or confirmed
+unchanged receipt preserves history and dirty state. Malformed, stale, late, duplicate or
+helper-loss results fail closed; ambiguous post-call failure conservatively protects unsaved state.
+QML receives no UNO, Sw, Sfx or raw receipt identity. Only the Font tab is enabled in basic mode;
+Font Effects, Position and Asian Layout remain visibly unavailable.
+
+The final tracked source is `fbfa73cde85e753a22de3ec63f4de060324f4485`. The normalized 0015
+patch is `9fb3a528e4b89b5893dc1fe622995f2aa941fb935d609b02a4df4ba92ff8bf32`;
+the final `loktxdoc.cxx` is `0fd42e76273eebb44957df536128ab1a5e166bf84d4d829a4c75a85863955e70`,
+the patched LOK header is `6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c`,
+and `libswlo.so` is `7d7b972e278c5d9307f01f4134af25897615813f25d24d898db6ca1c574662b9`.
+The Modern reader/consumer/tests are `106a2126…` / `2b71b468…` / `f0eb98b7…`; clean stage-06
+manifest is `4bc787890b56d17901fb7d886a01b48a468c74a8e236a2cbafe0371114a35639`.
+
+Direct Kit report `result-direct-06/report.json` (`3bb52f14…`) proves mixed initial state, one
+atomic apply and one Undo unit, identical-target no-op, exact Undo/Redo, applied/undone save/reopen,
+and readonly refusal with unchanged input/history. The registered related CTest was 4/4 PASS and
+Shared Core Smoke report `shared-core-06/report.json` (`3fb7c38d…`) passed all 11 assertions.
+Actual Classic English/Chinese/basic/typed-size/readonly PNG evidence was generated from stage-06
+and inspected. Every run used test-owned offscreen bus/XDG/HOME/profile roots, no compositor or
+Fcitx, no host-bus access and owned-process cleanup.
+
+Negative evidence remains part of the result: the first Core version allowed a readonly mutation
+because it checked only the view/selection veto and omitted `m_pDocShell->IsReadOnly()`; the direct
+test exposed it and the final patch fixed it. The first workflow test crashed after assuming a
+different signal arity; the typed-size diagnostic dereferenced a destroyed QML item; the initial
+stale-generation test raced its own posted key event; stage-04 therefore failed before the test
+synchronized on the authoritative generation transition. Those were corrected as test defects,
+not hidden or converted to retries.
+
+This is a sealed experimental Engine slice, not 26.8 production promotion. Complete Character
+parity, the full M1 differential gate, packaging/release and Human promotion remain NOT RUN /
+PARTIAL / BLOCKED. The next batch must make this additive ABI/capability expectation explicitly
+manifest-bound before adding another primitive.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

@@ -18,20 +18,20 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `d8a9aa03556f900746ec87410bbc41c44691f9d3`
-REMAINDER_AUDIT_SOURCE: `d8a9aa03556f900746ec87410bbc41c44691f9d3`
-ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-27 / ACTIVE — 26.8 dialog-free Character basics transaction`
-NEXT_READY: `READY — 以已封版的 script-aware typed state 为输入，验证「格式 → 字符」常用 Font/Size/Bold/Italic 的最小原子 mutation/receipt 契约；先证明单次 Undo、精确 readback、stale/readonly/helper-loss 语义，再决定 Qt surface。不得恢复 JSDialog ABI 或把 raw UNO 暴露给 QML。`
-VALIDATION_STATUS: `d8a9aa 的 0014 + typed consumer 已在精确 26.8.3.1 stage-10（manifest 818102af…）封版：公开 Kit script-aware writable/readonly/mixed/inactive probe PASS；15 项 character consumer 契约 PASS；Shared Core Smoke 11 个断言项 PASS（保存/只读/重启、命令/剪贴板、真实 Classic 鼠标格式化焦点）。完整强门禁、实验分支 hosted CI、生产 promotion NOT RUN。`
+CURRENT_CHECKPOINT_SOURCE: `fbfa73cde85e753a22de3ec63f4de060324f4485`
+REMAINDER_AUDIT_SOURCE: `fbfa73cde85e753a22de3ec63f4de060324f4485`
+ACTIVE_MILESTONE: `Phase 2 / M2 — Engine RFC 0.1 与版本化边界，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M2-1 / ACTIVE — manifest-bound Engine capability admission`
+NEXT_READY: `READY — 将 M1-25..27 已验证的 state/transaction 能力绑定到一个最小、版本化的 Engine contract/capability identity；先让未带匹配 0013..0015 patch stack 的 26.8 runtime 在任何新增 tail call 前 fail closed，并用 exact manifest、ABI 与负向 runtime pair 验证。不得新增 Writer 功能、generic property bag 或第二套 protocol。`
+VALIDATION_STATUS: `fbfa73c（11cfe34 + working patch 17109f07…）已在精确 26.8.3.1 stage-06（manifest 4bc78789…）封版：0015 Core direct transaction PASS；相关注册 CTest 4/4 PASS；Shared Core Smoke 11 个断言项 PASS；实际 Classic Character basic/typed-size/readonly/en-zh PNG 已生成并检查。完整 M1 差分强门禁、实验分支 hosted CI 与 Production Promotion NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
+最新验证应用 source：`fbfa73cde85e753a22de3ec63f4de060324f4485`
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `d8a9aa0`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。完整交接因实验补丁栈相对上次强验证源的差异仍为 BLOCKED；架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `fbfa73c`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M1-27 已建立受控 Character transaction，但完整交接仍因实验 patch stack 未投产而 BLOCKED；架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -61,7 +61,8 @@ CI_STATUS: `SUCCESS`
 - M1-24 [应用退出与版本](../runtime-contract.md#m1-24-compiled-writer-lifetime-and-capture) 编译版退出错误已消失，DPR 2 下方页面恢复。只读文档对应的运行时名称由会话报告，关于窗口显示 LibreOfficeDev 26.8.3.1。无文档不显示缓存值。
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
-- Remainder：M1-27 只针对正式可见 `Format > Character` 的常用 Font/Size/Bold/Italic，先证明一个 Engine-owned 原子 mutation + correlated receipt 能在 26.8 形成单步 Undo 与精确 readback。若只能依赖 timing、任意 callback 或多条独立 UNO，则保持入口不可用。PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
+- M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
+- Current remainder：M2-1 只建立 patch-stack/capability admission 和 Engine RFC 0.1 的最小可执行边界，使新增 unstable tail API 不再只靠编译期 vtable size 假定。M1 的 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。不存在需要继续枚举 M1-27 Character race 的高信息价值实验。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -130,7 +131,7 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 localized candidate; upstream policy review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M1-27 / dialog-free Character basics transaction
+### Phase 2 Architecture Batch — M1-27 / dialog-free Character basics transaction — SEALED
 
 ```text
 ROOT_CAUSE: Kit 26.8 removed the JSDialog transport, so the visible Format > Character workflow cannot prepare or atomically apply even the common four values now available through M1-26.
@@ -144,6 +145,47 @@ UPSTREAM_TOUCH_SURFACE: Bounded Writer/Kit patch only if stock public APIs canno
 EXPECTED_REBASE_RISK: Moderate: Writer undo grouping, script-specific font slots, mixed-selection preconditions and callback reentrancy require exact tests.
 SUCCESS_CRITERIA: Controlled uniform selection applies one or more changed common fields with one correlated success receipt, exact native readback, one Undo/Redo unit, dirty/save/reopen correctness, readonly/stale/helper-loss refusal and no timing dependency.
 ROLLBACK_CONDITION: Keep the Character entry unavailable on multi-step history, ambiguous target/readback, partial mutation, stale success, timing dependency or wider-than-bounded Core changes.
+```
+
+Evidence source `fbfa73c`: normalized 0015 patch `9fb3a528…`, final
+`loktxdoc.cxx` `0fd42e76…`, patched LOK header `6e28268e…`, `libswlo.so`
+`7d7b972e…`, typed reader `106a2126…`, Modern consumer `2b71b468…`, test overlay
+`f0eb98b7…` and stage-06 manifest `4bc78789…`. Direct report
+`result-direct-06/report.json` is `3bb52f14…`: one atomic apply produced exactly one Undo
+item; repeating the target was `unchanged`; Undo/Redo and applied/undone save/reopen matched;
+readonly returned `readonly` without content or history mutation. The related registered CTest
+was 4/4 PASS and Shared Core Smoke report `shared-core-06/report.json` (`3fb7c38d…`) passed
+Foundation 5/5, commands/clipboard 3/3 and Classic mouse formatting/focus 3/3. All GUI runs used
+test-owned offscreen bus/XDG/HOME/profile roots, no compositor or Fcitx, never addressed the host
+bus and removed every owned process. Final Character PNGs are under the stage-06
+`classic-character-dialog-ui/20261221-135644-b1205de2e7/evidence/design/` root and were inspected.
+Production promotion, complete Character tabs and the full M1 differential gate remain NOT RUN /
+HUMAN / BLOCKED.
+
+```text
+ADDED_CORE_LOC: 266
+ADDED_MODERN_LOC: 341 production + 1,159 test/staging/probe insertions
+REMOVED_MODERN_WORKAROUND_LOC: 0 (the 25.8 historical dialog path remains the frozen oracle)
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1 (class C Modern-specific additive Engine API)
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 0 claimed; bounded localization/rebase review complete, upstream policy review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M2-1 / manifest-bound Engine capability admission
+
+```text
+ROOT_CAUSE: M1-25..27 proved useful additive state and transaction primitives, but the patched 26.8 unstable LOK tail is currently admitted through compile-time layout and staged-file hashes rather than one explicit versioned Engine capability contract.
+HYPOTHESIS: A small manifest-bound capability identity, verified before any additive tail call, can make patched-vs-stock runtime admission deterministic and provide the executable core of Engine RFC 0.1 without a second protocol.
+CURRENT_WORKAROUNDS: Each staged feature records its own patch/header/library hashes; LM_STOCK_LOK26 and LIBREOFFICEKIT_DOCUMENT_HAS prove structure but do not independently express the semantic patch-stack contract expected by the product binary.
+TARGET_PRIMITIVE: Versioned Engine contract/capability identity for the existing character-state and character-transaction slice, bound to exact runtime manifest and ABI/source identities and propagated as typed admission state to the worker.
+EXPECTED_USER_VALUE: Prevent a product built for Modern's 26.8 Engine from calling a stock or partially patched runtime with the same nominal LibreOffice version, while retaining the verified Character workflow.
+EXPECTED_WORKAROUND_DELETION: Replace per-call implicit patch-stack assumptions with one fail-closed admission decision; keep feature-local semantic guards and receipts.
+NON_GOALS: No new Writer command, no generic property bag or RPC redesign, no production promotion, no package release, no Core model/layout/filter change and no Rust host.
+UPSTREAM_TOUCH_SURFACE: Prefer Modern runtime/manifest/adapter code and existing 0013..0015 metadata. Add no Core patch unless evidence proves the runtime cannot report an identity already available to the loader.
+EXPECTED_REBASE_RISK: Low-to-moderate in Modern admission/packaging; high-risk only if the solution changes loaded ABI or helper lifecycle, which raises validation accordingly.
+SUCCESS_CRITERIA: Exact stage-06 is admitted; stock 26.8, missing/partial capability metadata, wrong patch/header/library digest and mismatched ABI are rejected before any new tail call; legacy 25.8 historical validation remains isolated; helper restart cannot retain stale admission; tests prove the negative pairs without timing.
+ROLLBACK_CONDITION: Reject the candidate design if it duplicates RuntimeManifest truth, permits nominal-version-only admission, requires frontend Core identities or broadens the Core patch stack merely to advertise metadata.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
