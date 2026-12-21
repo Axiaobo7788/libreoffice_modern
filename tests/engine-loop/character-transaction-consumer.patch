@@ -1,0 +1,568 @@
+diff --git a/document/DocumentSession.cpp b/document/DocumentSession.cpp
+index 3dc89a4..a63cac2 100644
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -5534,8 +5534,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
+               m_unconfirmedEdits.remove(intent);
+               m_confirmedDirty = m_dirty = true;
+               m_validatedHistoryBoundary = true;
+-              m_dirtyReason =
+-                  "Native Character dialog read-back confirms unsaved formatting";
++              m_dirtyReason = target.value(QStringLiteral("basicMode")).toBool()
++                  ? "Engine Character transaction read-back confirms unsaved formatting"
++                  : "Native Character dialog read-back confirms unsaved formatting";
+               state->error.clear();
+               m_error.clear();
+               if (!savePending())
+@@ -11794,43 +11795,49 @@ bool DocumentSession::updateCharacterFormatWithAsianLayout(
+     // The native dialog reports canonical point text, including for unlisted sizes.
+     const QString value = QString::number(typedFontSizeTenths / 10.0) + " pt";
+     target.insert("fontSize", value);
+-    target.insert("fontSizeIndex", target.value("fontSizes").toStringList().indexOf(value));
++    target.insert("fontSizeIndex", static_cast<int>(
++        target.value("fontSizes").toStringList().indexOf(value)));
+   }
+   const bool preserveNativeSize = typedFontSizeTenths ||
+       (fontSizeIndex == -1 && target.value("fontSizeIndex").toInt() == -1);
+   if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
+       !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
+       (!preserveNativeSize &&
+-       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex)) ||
+-      !setField("caseEffects", "caseEffect", "caseEffectIndex",
+-                caseEffectIndex) ||
+-      !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||
+-      !setField("overlines", "overline", "overlineIndex", overlineIndex) ||
+-      !setField("strikeouts", "strikeout", "strikeoutIndex", strikeoutIndex) ||
+-      !setField("underlines", "underline", "underlineIndex", underlineIndex) ||
+-      !characterFormatDataValid(target))
++       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex)))
+     return reject(tr("Character format selections are outside the native catalogue"));
+-  target.insert("outline", outline);
+-  target.insert("shadow", shadow);
+-  target.insert("hidden", hidden);
+-  target.insert("individualWords", individualWords);
+-  if (positionModeIndex < 0 || positionModeIndex > 2 || rotationIndex < 0 ||
+-      rotationIndex > 2)
+-    return reject(
+-        tr("Character format selections are outside the native catalogue"));
+-  target.insert("positionModeIndex", positionModeIndex);
+-  target.insert("rotationIndex", rotationIndex);
+-  target.insert("pairKerning", pairKerning);
+-  target.insert("noHyphenation", noHyphenation);
+-  if (startBracketIndex < -1 || startBracketIndex > 4 ||
+-      endBracketIndex < -1 || endBracketIndex > 4 ||
+-      twoLines != (startBracketIndex >= 0) ||
+-      twoLines != (endBracketIndex >= 0))
+-    return reject(
+-        tr("Character format selections are outside the native catalogue"));
+-  target.insert("twoLines", twoLines);
+-  target.insert("startBracketIndex", startBracketIndex);
+-  target.insert("endBracketIndex", endBracketIndex);
++  if (!target.value(QStringLiteral("basicMode")).toBool()) {
++    if (!setField("caseEffects", "caseEffect", "caseEffectIndex",
++                  caseEffectIndex) ||
++        !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||
++        !setField("overlines", "overline", "overlineIndex", overlineIndex) ||
++        !setField("strikeouts", "strikeout", "strikeoutIndex",
++                  strikeoutIndex) ||
++        !setField("underlines", "underline", "underlineIndex",
++                  underlineIndex))
++      return reject(
++          tr("Character format selections are outside the native catalogue"));
++    target.insert("outline", outline);
++    target.insert("shadow", shadow);
++    target.insert("hidden", hidden);
++    target.insert("individualWords", individualWords);
++    if (positionModeIndex < 0 || positionModeIndex > 2 || rotationIndex < 0 ||
++        rotationIndex > 2)
++      return reject(
++          tr("Character format selections are outside the native catalogue"));
++    target.insert("positionModeIndex", positionModeIndex);
++    target.insert("rotationIndex", rotationIndex);
++    target.insert("pairKerning", pairKerning);
++    target.insert("noHyphenation", noHyphenation);
++    if (startBracketIndex < -1 || startBracketIndex > 4 ||
++        endBracketIndex < -1 || endBracketIndex > 4 ||
++        twoLines != (startBracketIndex >= 0) ||
++        twoLines != (endBracketIndex >= 0))
++      return reject(
++          tr("Character format selections are outside the native catalogue"));
++    target.insert("twoLines", twoLines);
++    target.insert("startBracketIndex", startBracketIndex);
++    target.insert("endBracketIndex", endBracketIndex);
++  }
+   if (!characterFormatDataValid(target))
+     return reject(
+         tr("Character format selections are outside the native catalogue"));
+diff --git a/engine/LibreOfficeWorker.cpp b/engine/LibreOfficeWorker.cpp
+index 25bce8b..408e360 100644
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -2,6 +2,7 @@
+ #include "KitWordCount.h"
+ #include "KitDocumentProperties.h"
+ #include "KitCharacterState.h"
++#include "KitCharacterTransaction.h"
+ #include "writer/SaveCopyFormat.h"
+
+ #include "engine/writer/DocumentProperties.h"
+@@ -726,6 +727,46 @@ static QByteArray commandCatalogue(LibreOfficeKitDocument *document, const char
+   free(raw);
+   return result;
+ }
++
++#ifdef LM_STOCK_LOK26
++static std::optional<QVariantMap>
++writerCharacterBasicData(LibreOfficeKitDocument *document, QString *error) {
++  if (!document ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, applyWriterCharacterFormat) ||
++      !document->pClass->applyWriterCharacterFormat ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView)) {
++    *error = QStringLiteral(
++        "This Engine does not expose the Writer character transaction");
++    return std::nullopt;
++  }
++  const int view = document->pClass->getView(document);
++  if (view < 0) {
++    *error = QStringLiteral("Writer character transaction has no active view");
++    return std::nullopt;
++  }
++  char *raw = document->pClass->getCommandValues(
++      document, ".uno:WriterCharacterState");
++  const QByteArray stateBytes(raw ? raw : "");
++  free(raw);
++  const auto snapshot = KitCharacterState::fromJson(stateBytes, view, error);
++  if (!snapshot)
++    return std::nullopt;
++  QString catalogueError;
++  auto fontNames = parseFontFamilies(
++      commandCatalogue(document, ".uno:CharFontName"), &catalogueError);
++  if (fontNames.isEmpty()) {
++    *error = catalogueError;
++    return std::nullopt;
++  }
++  const auto data = kitCharacterBasicData(*snapshot, std::move(fontNames), error);
++  if (!characterFormatBasicDataValid(data)) {
++    if (error->isEmpty())
++      *error = QStringLiteral("Writer returned invalid character transaction data");
++    return std::nullopt;
++  }
++  return data;
++}
++#endif
+ static QByteArray initialRulerStateJson(LibreOfficeKitDocument *document) {
+   char *raw = document->pClass->getCommandValues(document, ".uno:RulerState");
+   qsizetype size = 0;
+@@ -12827,6 +12868,45 @@ void LibreOfficeWorker::requestCharacterFormat(
+                                false, error);
+   };
+   auto *state = m_characterFormatState;
++#ifdef LM_STOCK_LOK26
++  if (!ticket || !contextGeneration || state->ticket || state->intent ||
++      bookmarkNavigationConflictPending() || !m_document) {
++    reject("Character format is unavailable for this document context");
++    return;
++  }
++  if (const auto error = characterFormatContextError(
++          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
++    reject(error);
++    return;
++  }
++  const int undoBefore = historyCount(false);
++  const int redoBefore = historyCount(true);
++  const auto paragraphBefore = paragraphSnapshot();
++  const int selectionBefore =
++      m_document->pClass->getSelectionType(m_document.get());
++  auto *const documentBefore = m_document.get();
++  if (undoBefore < 0 || redoBefore < 0) {
++    reject("Character format could not establish native history state");
++    return;
++  }
++  QString error;
++  const auto data = writerCharacterBasicData(documentBefore, &error);
++  const bool stable = data && m_document.get() == documentBefore &&
++      m_epoch == epoch && paragraphSnapshot() == paragraphBefore &&
++      documentBefore->pClass->getA11yCaretPosition(documentBefore) == cursor &&
++      documentBefore->pClass->getSelectionType(documentBefore) ==
++          selectionBefore &&
++      historyCount(false) == undoBefore && historyCount(true) == redoBefore;
++  emit characterFormatResult(
++      epoch, ticket, contextGeneration, stable ? *data : QVariantMap(), stable,
++      historyCount(false) != undoBefore || historyCount(true) != redoBefore,
++      stable ? QString() :
++          (error.isEmpty()
++               ? QStringLiteral(
++                     "The native context changed during Character format preparation")
++               : error));
++  return;
++#else
+   if (!ticket || !contextGeneration || state->ticket || state->intent ||
+       bookmarkNavigationConflictPending() || !m_document ||
+       !lokSupportsJsDialog(m_document.get())) {
+@@ -12856,6 +12936,7 @@ void LibreOfficeWorker::requestCharacterFormat(
+   state->phase = CharacterFormatWorkerState::Phase::Prepare;
+   state->deadline->start(25000);
+   beginCharacterFormatDialog();
++#endif
+ }
+
+ void LibreOfficeWorker::updateCharacterFormat(
+@@ -12868,6 +12949,151 @@ void LibreOfficeWorker::updateCharacterFormat(
+     emit characterFormatUpdateResult(epoch, intent, contextGeneration, {},
+                                      false, true, false, error);
+   };
++#ifdef LM_STOCK_LOK26
++  auto *document = m_document.get();
++  if (!intent || !contextGeneration || !document ||
++      m_characterFormatState->ticket || m_characterFormatState->intent ||
++      !characterFormatBasicDataValid(expected) ||
++      !characterFormatBasicDataValid(target) ||
++      !characterFormatBasicCataloguesEqual(expected, target) ||
++      characterFormatBasicValuesEqual(expected, target) ||
++      bookmarkNavigationConflictPending() ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, applyWriterCharacterFormat) ||
++      !document->pClass->applyWriterCharacterFormat) {
++    reject("Character format requires current typed Engine values");
++    return;
++  }
++  if (const auto error = characterFormatContextError(
++          expectedText, cursor, anchor, epoch); !error.isEmpty()) {
++    reject(error);
++    return;
++  }
++  const int undoBefore = historyCount(false);
++  const int redoBefore = historyCount(true);
++  const auto paragraphBefore = paragraphSnapshot();
++  const int selectionBefore = document->pClass->getSelectionType(document);
++  if (undoBefore < 0 || redoBefore < 0) {
++    reject("Character format could not establish native mutation state");
++    return;
++  }
++  QString error;
++  const auto current = writerCharacterBasicData(document, &error);
++  if (!current || !characterFormatBasicValuesEqual(*current, expected) ||
++      !characterFormatBasicCataloguesEqual(*current, expected) ||
++      paragraphSnapshot() != paragraphBefore ||
++      document->pClass->getA11yCaretPosition(document) != cursor ||
++      document->pClass->getSelectionType(document) != selectionBefore ||
++      historyCount(false) != undoBefore || historyCount(true) != redoBefore) {
++    reject(error.isEmpty()
++               ? QStringLiteral(
++                     "The native Character values changed before mutation")
++               : error);
++    return;
++  }
++
++  QByteArray fontName;
++  const bool nameChanged =
++      expected.value(QStringLiteral("fontName")) !=
++      target.value(QStringLiteral("fontName"));
++  if (nameChanged) {
++    if (target.value(QStringLiteral("fontNameIndex")).toInt() < 0) {
++      reject("Character font family requires an exact native catalogue row");
++      return;
++    }
++    fontName = target.value(QStringLiteral("fontName")).toString().toUtf8();
++  }
++  int heightTwips = 0;
++  const bool sizeChanged =
++      expected.value(QStringLiteral("fontSize")) !=
++      target.value(QStringLiteral("fontSize"));
++  if (sizeChanged) {
++    const auto parsed = character_transaction_detail::pointTwips(
++        target.value(QStringLiteral("fontSize")).toString());
++    if (!parsed) {
++      reject("Character font size requires a valid point value");
++      return;
++    }
++    heightTwips = *parsed;
++  }
++  int bold = -1;
++  int italic = -1;
++  const bool styleChanged =
++      expected.value(QStringLiteral("fontStyle")) !=
++      target.value(QStringLiteral("fontStyle"));
++  if (styleChanged) {
++    const int style = target.value(QStringLiteral("fontStyleIndex")).toInt();
++    if (style < 0 || style > 3) {
++      reject("Character font style requires one exact supported style");
++      return;
++    }
++    bold = style & 1 ? 1 : 0;
++    italic = style & 2 ? 1 : 0;
++  }
++  if (!nameChanged && !sizeChanged && !styleChanged) {
++    reject("Character format values are unchanged");
++    return;
++  }
++
++  char *raw = document->pClass->applyWriterCharacterFormat(
++      document, nameChanged ? fontName.constData() : nullptr, heightTwips,
++      bold, italic);
++  const QByteArray receiptBytes(raw ? raw : "");
++  free(raw);
++  const auto receipt = parseKitCharacterTransactionReceipt(
++      receiptBytes, document->pClass->getView(document), &error);
++  const bool documentStable = m_document.get() == document &&
++      m_epoch == epoch && paragraphSnapshot() == paragraphBefore &&
++      document->pClass->getA11yCaretPosition(document) == cursor &&
++      document->pClass->getSelectionType(document) == selectionBefore;
++  const int undoAfter = historyCount(false);
++  const int redoAfter = historyCount(true);
++  bool updated = false;
++  bool unchanged = false;
++  bool mutationStarted = true;
++  QVariantMap readback;
++  if (receipt) {
++    if (receipt->status == KitCharacterTransactionStatus::Applied &&
++        receipt->readback) {
++      readback = kitCharacterBasicData(
++          *receipt->readback,
++          target.value(QStringLiteral("fontNames")).toStringList(), &error);
++      updated = documentStable && characterFormatBasicValuesEqual(readback, target) &&
++          characterFormatBasicCataloguesEqual(readback, target) &&
++          undoAfter == undoBefore + 1 && redoAfter == 0;
++    } else if (receipt->status == KitCharacterTransactionStatus::ReadOnly) {
++      mutationStarted = false;
++      unchanged = documentStable && undoAfter == undoBefore &&
++          redoAfter == redoBefore;
++      if (error.isEmpty())
++        error = QStringLiteral("Writer became read-only before Character format");
++    } else if (receipt->status == KitCharacterTransactionStatus::Unchanged) {
++      mutationStarted = false;
++      const auto after = writerCharacterBasicData(document, &error);
++      unchanged = documentStable && after &&
++          characterFormatBasicValuesEqual(*after, target) &&
++          undoAfter == undoBefore && redoAfter == redoBefore;
++      if (error.isEmpty())
++        error = QStringLiteral("LibreOffice left Character format unchanged");
++    } else {
++      mutationStarted = receipt->nativeStatus == QStringLiteral("context-changed") ||
++                        receipt->nativeStatus == QStringLiteral("readback-mismatch");
++      if (error.isEmpty())
++        error = QStringLiteral("LibreOffice rejected Character format: %1")
++                    .arg(receipt->nativeStatus);
++    }
++  }
++  if (!updated && !unchanged && error.isEmpty())
++    error = QStringLiteral(
++        "LibreOffice did not confirm Character format; unsaved state remains protected");
++  if (!updated && !mutationStarted)
++    emit editUnchanged(epoch, intent,
++                       "Writer rejected Character format before mutation");
++  emit characterFormatUpdateResult(
++      epoch, intent, contextGeneration, updated ? readback : QVariantMap(),
++      updated, unchanged, mutationStarted, error);
++  refreshTextContext();
++  return;
++#else
+   if (!lokSupportsJsDialog(m_document.get())) {
+     reject(tr("This runtime does not support native dialog events."));
+     return;
+@@ -12908,6 +13134,7 @@ void LibreOfficeWorker::updateCharacterFormat(
+   state->phase = CharacterFormatWorkerState::Phase::Mutate;
+   state->deadline->start(30000);
+   beginCharacterFormatDialog();
++#endif
+ }
+
+ void LibreOfficeWorker::beginCharacterFormatDialog() {
+diff --git a/engine/LokAdapter.h b/engine/LokAdapter.h
+index 19bd39d..6e7f09c 100644
+--- a/engine/LokAdapter.h
++++ b/engine/LokAdapter.h
+@@ -7,7 +7,7 @@
+ namespace lm {
+ #ifdef LM_STOCK_LOK26
+ static_assert(sizeof(LibreOfficeKitClass) == 216);
+-static_assert(sizeof(LibreOfficeKitDocumentClass) == 632);
++static_assert(sizeof(LibreOfficeKitDocumentClass) == 640);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, setAccessibilityState) == 552);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yFocusedParagraph) == 560);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yCaretPosition) == 568);
+diff --git a/engine/writer/formatting/CharacterFormatState.cpp b/engine/writer/formatting/CharacterFormatState.cpp
+index e65bdfa..300a672 100644
+--- a/engine/writer/formatting/CharacterFormatState.cpp
++++ b/engine/writer/formatting/CharacterFormatState.cpp
+@@ -1,4 +1,5 @@
+ #include "CharacterFormatState.h"
++#include "engine/KitCharacterTransaction.h"
+
+ #include <QChar>
+ #include <QJsonArray>
+@@ -449,6 +450,8 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
+ }
+
+ bool characterFormatDataValid(const QVariantMap &data) {
++  if (data.value(QStringLiteral("basicMode")).toBool())
++    return characterFormatBasicDataValid(data);
+   if (data.size() != 46 ||
+       !listValid(data.value("tabLabels").toStringList(), 16) ||
+       data.value("tabLabels").toStringList().size() != 6 ||
+@@ -501,6 +504,9 @@ bool characterFormatDataValid(const QVariantMap &data) {
+
+ bool characterFormatCataloguesEqual(const QVariantMap &left,
+                                     const QVariantMap &right) {
++  if (left.value(QStringLiteral("basicMode")).toBool() ||
++      right.value(QStringLiteral("basicMode")).toBool())
++    return characterFormatBasicCataloguesEqual(left, right);
+   return characterFormatDataValid(left) && characterFormatDataValid(right) &&
+          left.value("fontNames") == right.value("fontNames") &&
+          left.value("fontStyles") == right.value("fontStyles") &&
+@@ -522,6 +528,9 @@ bool characterFormatCataloguesEqual(const QVariantMap &left,
+
+ bool characterFormatValuesEqual(const QVariantMap &left,
+                                 const QVariantMap &right) {
++  if (left.value(QStringLiteral("basicMode")).toBool() ||
++      right.value(QStringLiteral("basicMode")).toBool())
++    return characterFormatBasicValuesEqual(left, right);
+   if (!characterFormatDataValid(left) || !characterFormatDataValid(right))
+     return false;
+   for (const auto key : {"fontName", "fontStyle", "fontSize", "caseEffect",
+@@ -540,7 +549,8 @@ bool characterFormatValuesEqual(const QVariantMap &left,
+ QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
+                                                 const QVariantMap &target) {
+   if (!characterFormatCataloguesEqual(expected, target) ||
+-      characterFormatValuesEqual(expected, target))
++      characterFormatValuesEqual(expected, target) ||
++      expected.value(QStringLiteral("basicMode")).toBool())
+     return {};
+   QList<QByteArray> result;
+   const bool sizeChanged = expected.value("fontSize") != target.value("fontSize");
+diff --git a/qml/components/LmCharacterFormatDialog.qml b/qml/components/LmCharacterFormatDialog.qml
+index 6aa07b1..9088ed3 100644
+--- a/qml/components/LmCharacterFormatDialog.qml
++++ b/qml/components/LmCharacterFormatDialog.qml
+@@ -17,6 +17,7 @@ LmDialog {
+     property var data: ({})
+     property var pageLabels: []
+     property string problem: ""
++    readonly property bool basicMode: data.basicMode === true
+     readonly property string sizeValidationError: fontSize.sizeInputValid ? ""
+         : qsTranslate("LmFontSelector", "Enter 2–999.9 points, with at most one decimal.")
+     title: qsTr("Character")
+@@ -40,44 +41,71 @@ LmDialog {
+     function setPreparedValues(values) {
+         // Reuse identical native tabs between invocations. Recreating the
+         // delegates lets the tab bar restore a stale item during popup focus.
+-        const labels = Array.from(values.tabLabels)
++        const labels = values.basicMode
++            ? [qsTr("Font"), qsTr("Font Effects"), qsTr("Position"),
++               qsTr("Asian Layout")]
++            : Array.from(values.tabLabels)
+         if (pageLabels.length !== labels.length ||
+                 !pageLabels.every((label, index) => label === labels[index]))
+             pageLabels = labels
+         fontName.model = values.fontNames
+-        fontStyle.model = values.fontStyles
++        fontStyle.model = values.basicMode
++            ? [qsTr("Regular"), qsTr("Bold"), qsTr("Italic"),
++               qsTr("Bold Italic")]
++            : values.fontStyles
+         fontSize.model = values.fontSizes
+-        caseEffect.model = values.caseEffects
+-        relief.model = values.reliefs
+-        overline.model = values.overlines
+-        strikeout.model = values.strikeouts
+-        underline.model = values.underlines
+         fontSize.currentIndex = values.fontSizeIndex
+         sizeEditor.text = values.fontSize
+         fontStyle.currentIndex = values.fontStyleIndex
+         fontName.currentIndex = values.fontNameIndex
+-        caseEffect.currentIndex = values.caseEffectIndex
+-        relief.currentIndex = values.reliefIndex
+-        overline.currentIndex = values.overlineIndex
+-        strikeout.currentIndex = values.strikeoutIndex
+-        underline.currentIndex = values.underlineIndex
+-        outline.checked = values.outline
+-        shadow.checked = values.shadow
+-        hidden.checked = values.hidden
+-        individualWords.checked = values.individualWords
+-        normalPosition.checked = values.positionModeIndex === 0
+-        superscriptPosition.checked = values.positionModeIndex === 1
+-        subscriptPosition.checked = values.positionModeIndex === 2
+-        rotation0.checked = values.rotationIndex === 0
+-        rotation90.checked = values.rotationIndex === 1
+-        rotation270.checked = values.rotationIndex === 2
+-        pairKerning.checked = values.pairKerning
+-        noHyphenation.checked = values.noHyphenation
+-        startBracket.model = values.startBrackets
+-        endBracket.model = values.endBrackets
+-        startBracket.currentIndex = values.startBracketIndex
+-        endBracket.currentIndex = values.endBracketIndex
+-        twoLines.checked = values.twoLines
++        if (values.basicMode) {
++            caseEffect.model = []
++            relief.model = []
++            overline.model = []
++            strikeout.model = []
++            underline.model = []
++            startBracket.model = []
++            endBracket.model = []
++            outline.checked = false
++            shadow.checked = false
++            hidden.checked = false
++            individualWords.checked = false
++            normalPosition.checked = true
++            rotation0.checked = true
++            pairKerning.checked = false
++            noHyphenation.checked = false
++            twoLines.checked = false
++            startBracket.currentIndex = -1
++            endBracket.currentIndex = -1
++        } else {
++            caseEffect.model = values.caseEffects
++            relief.model = values.reliefs
++            overline.model = values.overlines
++            strikeout.model = values.strikeouts
++            underline.model = values.underlines
++            caseEffect.currentIndex = values.caseEffectIndex
++            relief.currentIndex = values.reliefIndex
++            overline.currentIndex = values.overlineIndex
++            strikeout.currentIndex = values.strikeoutIndex
++            underline.currentIndex = values.underlineIndex
++            outline.checked = values.outline
++            shadow.checked = values.shadow
++            hidden.checked = values.hidden
++            individualWords.checked = values.individualWords
++            normalPosition.checked = values.positionModeIndex === 0
++            superscriptPosition.checked = values.positionModeIndex === 1
++            subscriptPosition.checked = values.positionModeIndex === 2
++            rotation0.checked = values.rotationIndex === 0
++            rotation90.checked = values.rotationIndex === 1
++            rotation270.checked = values.rotationIndex === 2
++            pairKerning.checked = values.pairKerning
++            noHyphenation.checked = values.noHyphenation
++            startBracket.model = values.startBrackets
++            endBracket.model = values.endBrackets
++            startBracket.currentIndex = values.startBracketIndex
++            endBracket.currentIndex = values.endBracketIndex
++            twoLines.checked = values.twoLines
++        }
+         pageTabs.currentIndex = 0
+         // Set the initial field before showing the prepared popup so a
+         // deferred reset cannot take back focus after the first Tab.
+@@ -91,9 +119,11 @@ LmDialog {
+         fontName.focus = true
+     }
+     function valuesChanged() {
+-        return fontName.currentIndex !== data.fontNameIndex ||
++        const basicsChanged = fontName.currentIndex !== data.fontNameIndex ||
+                 fontStyle.currentIndex !== data.fontStyleIndex ||
+-                !fontSize.unchanged ||
++                !fontSize.unchanged
++        if (basicMode) return basicsChanged
++        return basicsChanged ||
+                 caseEffect.currentIndex !== data.caseEffectIndex ||
+                 relief.currentIndex !== data.reliefIndex ||
+                 overline.currentIndex !== data.overlineIndex ||
+@@ -298,7 +328,8 @@ LmDialog {
+                                                   "characterFormatTabUnavailable-" + index
+                         width: implicitWidth
+                         text: modelData
+-                        enabled: index < 4 && !dialog.waiting
++                        enabled: index < 4 && !dialog.waiting &&
++                                 (!dialog.basicMode || index === 0)
+                         Accessible.name: text
+                         onClicked: dialog.focusCurrentPage()
+                     }

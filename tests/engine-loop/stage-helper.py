@@ -78,10 +78,14 @@ def model_layer(args, meta):
                             legacy_direction=bool(args.legacy_direction),
                             page_style=bool(args.page_style_status),
                             character_state=args.character_state,
-                            script_character_state=args.script_character_state)
+                            script_character_state=args.script_character_state,
+                            character_transaction=args.character_transaction)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
-    return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
+    return library, dict(patch=sha(patch),
+                         source=STAGE['MODEL_CHARACTER_TRANSACTION_PATCHED'
+                                      if args.character_transaction else 'MODEL_PATCHED'],
+                         library=digest,
                          overlay=sha(HERE / 'model-access.patch'), reader=sha(HERE / 'KitModelAccess.h'))
 
 
@@ -156,6 +160,10 @@ def main():
                         help='Resolve Writer character state through the official script-aware slots')
     parser.add_argument('--character-consumer', action='store_true',
                         help='Stage the typed Modern Writer character-state consumer')
+    parser.add_argument('--character-transaction', action='store_true',
+                        help='Use the bounded atomic Writer character-format transaction')
+    parser.add_argument('--character-transaction-consumer', action='store_true',
+                        help='Stage the Modern basic Character dialog transaction consumer')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
                         help='Use the same-source XML security relink for the current system ABI')
     args = parser.parse_args()
@@ -163,6 +171,11 @@ def main():
         parser.error('The bounded XML security relink is only admitted by the character-state stage')
     if args.script_character_state and not args.character_state:
         parser.error('Script-aware character state requires the character-state stage')
+    if args.character_transaction and not args.script_character_state:
+        parser.error('Character transaction requires script-aware character state')
+    if args.character_transaction_consumer and not (
+            args.character_transaction and args.character_consumer):
+        parser.error('Character transaction consumer requires the typed state consumer and Core transaction')
     if args.character_consumer and not (
             args.script_character_state and args.command_context and
             args.clean_restart and args.restart_profile and args.count_consumer and
@@ -231,7 +244,9 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
         counts = dict(source=STAGE['SCRIPT_CHARACTER_STATE_PATCHED'
-                                   if args.script_character_state else
+                                   if args.script_character_state and not args.character_transaction else
+                                   'CHARACTER_TRANSACTION_PATCHED'
+                                   if args.character_transaction else
                                    'CHARACTER_STATE_PATCHED' if args.character_state else
                                    'HEIGHT_PATCHED' if args.font_height else
                                    'PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
@@ -255,7 +270,9 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
         assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
         character_state = dict(core=PAIR['sha'](patch),
-                               source=STAGE['SCRIPT_CHARACTER_STATE_PATCHED'
+                               source=STAGE['CHARACTER_TRANSACTION_PATCHED'
+                                            if args.character_transaction else
+                                            'SCRIPT_CHARACTER_STATE_PATCHED'
                                             if args.script_character_state else
                                             'CHARACTER_STATE_PATCHED'],
                                library=args.count_library)
@@ -264,6 +281,15 @@ def main():
                              / '0014-writer-script-character-state.patch')
             assert PAIR['sha'](script_patch) == 'c1cc22bf1015695728fe42344911f17199c257db5752477da6f7dbe26fd943f4'
             character_state['scriptCore'] = PAIR['sha'](script_patch)
+    if args.character_transaction:
+        patch = ROOT / 'engine/patches/26.8.3.1/0015-writer-character-format-transaction.patch'
+        assert PAIR['sha'](patch) == '9fb3a528e4b89b5893dc1fe622995f2aa941fb935d609b02a4df4ba92ff8bf32'
+        character_transaction = dict(
+            core=PAIR['sha'](patch),
+            source=STAGE['CHARACTER_TRANSACTION_PATCHED'],
+            header='6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c',
+            libraries=dict(office=args.model_build[2], writer=args.count_library,
+                           vcl=args.annotation_vcl, sfx=args.page_style_status))
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -364,12 +390,42 @@ def main():
         shutil.copyfile(reader, src / 'engine/KitCharacterState.h')
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client],
                        cwd=src, check=True)
+    if args.character_transaction_consumer:
+        reader = HERE / 'KitCharacterTransaction.h'
+        client = HERE / 'character-transaction-consumer.patch'
+        character_transaction_consumer = dict(
+            reader=PAIR['sha'](reader), client=PAIR['sha'](client))
+        assert character_transaction_consumer == dict(
+            reader='106a2126507d31c1b12ed79d4a315d809efc455d9062f8db259c84305b6f05f4',
+            client='2b71b468f842185c8853a38e574eb55cdf3a19d18ffb4f22cdb192ccedec2cf3')
+        shutil.copyfile(reader, src / 'engine/KitCharacterTransaction.h')
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client],
+                       cwd=src, check=True)
+        tests = HERE / 'character-transaction-tests.patch'
+        assert PAIR['sha'](tests) == \
+            'f0eb98b7616f42d73d104ed323da57a57aee7a207ac6328e423e869df1c79574'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', tests],
+                       cwd=src, check=True)
+        character_transaction_consumer['tests'] = PAIR['sha'](tests)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
     assert len(headers['files']) == 4
     for file in headers['files']:
         assert PAIR['sha'](lok / file['path']) == file['sha256']
+    if args.character_transaction:
+        core_header = (Path(args.model_build[1]) / 'include/LibreOfficeKit/LibreOfficeKit.h'
+                       ).resolve(strict=True)
+        assert core_header.is_relative_to(Path(args.model_build[1]).resolve(strict=True))
+        assert PAIR['sha'](core_header) == character_transaction['header']
+        target = lok / 'LibreOfficeKit/LibreOfficeKit.h'
+        shutil.copyfile(core_header, target)
+        header, = [item for item in headers['files']
+                   if item['path'] == 'LibreOfficeKit/LibreOfficeKit.h']
+        header['sha256'] = character_transaction['header']
+        with (lok / 'headers.json').open('w') as stream:
+            json.dump(headers, stream, indent=2)
+            stream.write('\n')
     shutil.copytree(pair / 'candidate', runtime)
     assert PAIR['inventory'](runtime) == meta['candidate']
     files = meta['candidate'].copy()
@@ -462,6 +518,10 @@ def main():
         manifest['characterState'] = character_state
     if args.character_consumer:
         manifest['characterConsumer'] = character_consumer
+    if args.character_transaction:
+        manifest['characterTransaction'] = character_transaction
+    if args.character_transaction_consumer:
+        manifest['characterTransactionConsumer'] = character_transaction_consumer
     if args.xmlsec_library:
         manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
@@ -509,6 +569,10 @@ def main():
         identity['characterState'] = character_state
     if args.character_consumer:
         identity['characterConsumer'] = character_consumer
+    if args.character_transaction:
+        identity['characterTransaction'] = character_transaction
+    if args.character_transaction_consumer:
+        identity['characterTransactionConsumer'] = character_transaction_consumer
     if args.xmlsec_library:
         identity['xmlSecurityRelink'] = xmlsec
     with (out / 'identity.json').open('x') as f:

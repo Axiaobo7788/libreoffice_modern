@@ -16,10 +16,12 @@ PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 sha = PAIR['sha']
 # Sorted 26.8.3.1 core archive paths with file digests or verbatim symlink targets.
 TREE = '2b2eb068ed3ddce0766d16665c5539405bc54553a1bf544bc574bd49b3cee6d4'
+TRANSACTION_TREE = '537dd36df5dcbe6852dd5a507d1bcbbfa5a97a8d246cb300e229a6bdc9d91c96'
 PATCHED = 'ed904b2bcd1fc7108d147dc083a6627d88cec746b9c31e0a66c927ab4c8bdaae'
 MODEL = Path('desktop/source/lib/init.cxx')
 MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
 MODEL_PATCHED = '08c4c2dde6747522bb467b91fe513ba5fb7d35428d832461aa0d432496543f6a'
+MODEL_CHARACTER_TRANSACTION_PATCHED = '7b66722a2571e955add97f5648b459ece6e1642079daaf9f59a236be1eef7693'
 COUNTS = Path('sw/source/uibase/uno/loktxdoc.cxx')
 COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
 HEIGHT_PATCHED = 'df965de677d09139abf9b142109d2b866ab29d0f0987470f5e0627dac1785e82'
@@ -27,6 +29,26 @@ PROPERTIES_PATCHED = '97ecbe66340081a23a8daeecca7c09d6b0669eec28518fd0a52ece9ed6
 COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
 CHARACTER_STATE_PATCHED = '4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3076b79ddad2'
 SCRIPT_CHARACTER_STATE_PATCHED = '2b235442e1cd3321ecbc9270fae83e193141a2fbb985a0b025a024bfcb45d4a6'
+CHARACTER_TRANSACTION_PATCHED = '0fd42e76273eebb44957df536128ab1a5e166bf84d4d829a4c75a85863955e70'
+
+
+CHARACTER_TRANSACTION = (
+    (Path('include/LibreOfficeKit/LibreOfficeKit.h'),
+     'b64561b8b1a19c7d06d91d52c821c68cf2fcbf0206d1cf0b742b4b0889c8cae4',
+     '6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c'),
+    (Path('include/LibreOfficeKit/LibreOfficeKit.hxx'),
+     '33e8b2ae6f520308d5394133d59e6f3d55711940b07ed0597ad7c8230ad306f1',
+     '2100fe3886e118a8f5df2c69737da326a60efa24ab66e1fa65d2bbc6106e3f9f'),
+    (Path('include/vcl/ITiledRenderable.hxx'),
+     '7308df3ab5878a0a0070d1e5bd7f29f00bdca505e8eae280a8e85b55072892c0',
+     '554fbe0383be3c781fa2fe5aaa40884ce180801a999b7680e7a75d18d7191db3'),
+    (Path('sw/inc/unotxdoc.hxx'),
+     '38a085c027557840cae9792b3b6a892abea5988afd8f0226b14d06b8c87041ff',
+     '0ee1e3b715d60f245672e7cbe716337839fe954f1fd33a15f54c37777ef81f9e'),
+    (Path('vcl/source/app/ITiledRenderable.cxx'),
+     '7d41433dcfadeba2e8f6b6a115ffd97e886dadc27724d3ce46b146e50fad1991',
+     '859e2ae79aea216267c38e78275e8c5959a13d24ceaf72a0b90d8350ca0c845f'),
+)
 
 
 HISTORY = (
@@ -85,7 +107,8 @@ LEGACY_DIRECTION = (Path('xmloff/source/style/prstylei.cxx'),
 def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
                    height=False, alignment=False, legacy_direction=False, page_style=False,
-                   character_state=False, script_character_state=False):
+                   character_state=False, script_character_state=False,
+                   character_transaction=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -103,10 +126,13 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         fingerprint.update(f'{rel}\0{original}\n'.encode())
         if original != actual:
             changed.append((rel, original, actual))
-    assert fingerprint.hexdigest() == TREE, 'Unexpected pristine archive tree'
+    expected_tree = TRANSACTION_TREE if character_transaction else TREE
+    assert fingerprint.hexdigest() == expected_tree, 'Unexpected pristine archive tree'
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
-        expected.insert(0, (MODEL, MODEL_BASE, MODEL_PATCHED))
+        expected.insert(0, (MODEL, MODEL_BASE,
+                            MODEL_CHARACTER_TRANSACTION_PATCHED
+                            if character_transaction else MODEL_PATCHED))
     if height:
         assert properties
     if alignment:
@@ -119,6 +145,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         assert page_style
     if script_character_state:
         assert character_state
+    if character_transaction:
+        assert script_character_state
+        expected.extend(CHARACTER_TRANSACTION)
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -127,6 +156,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            CHARACTER_TRANSACTION_PATCHED if character_transaction else
                             SCRIPT_CHARACTER_STATE_PATCHED if script_character_state else
                             CHARACTER_STATE_PATCHED if character_state else
                             HEIGHT_PATCHED if height else
@@ -143,7 +173,10 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if annotation:
         assert savepoint
         expected.append(ANNOTATION)
-    assert changed == sorted(expected), 'Unexpected Core source delta'
+    expected = sorted(expected)
+    assert changed == expected, (
+        'Unexpected Core source delta\nactual=' + repr(changed)
+        + '\nexpected=' + repr(expected))
 
 
 def services(source, program, output):
