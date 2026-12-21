@@ -13,7 +13,7 @@
 
 namespace {
 using Doc = LibreOfficeKitDocument;
-enum Phase { Load, Uniform, SelectAll, Mixed, Other, Close, Done };
+enum Phase { Load, Uniform, Cjk, Mixed, Other, Close, Done };
 struct Loop {
     LibreOfficeKit* kit = nullptr;
     Doc* doc = nullptr;
@@ -22,6 +22,7 @@ struct Loop {
     Phase phase = Load;
     bool active = false;
     bool waiting = false;
+    const char* expectedCommand = nullptr;
 } loop;
 
 void log(const QJsonObject& event)
@@ -82,11 +83,13 @@ void callback(int type, const char* raw, void* context)
     if (type != LOK_CALLBACK_UNO_COMMAND_RESULT || !raw)
         return;
     const QJsonObject reply = QJsonDocument::fromJson(raw).object();
-    if (!loop.waiting || reply.value("commandName") != QJsonValue(".uno:SelectAll")
+    if (!loop.waiting || !loop.expectedCommand
+        || reply.value("commandName") != QJsonValue(loop.expectedCommand)
         || reply.value("success") != QJsonValue(true))
         std::_Exit(8);
     log({ { "reply", reply } });
     loop.waiting = false;
+    loop.expectedCommand = nullptr;
 }
 
 void step()
@@ -102,12 +105,20 @@ void step()
         return;
     case Uniform:
         sample(loop.doc, "uniform");
-        loop.phase = SelectAll;
+        loop.phase = Cjk;
         loop.waiting = true;
-        loop.doc->pClass->postUnoCommand(loop.doc, ".uno:SelectAll", nullptr, true);
+        loop.expectedCommand = ".uno:GoToEndOfLine";
+        loop.doc->pClass->postUnoCommand(loop.doc, loop.expectedCommand, nullptr, true);
         return;
-    case SelectAll:
+    case Cjk:
+        // A readonly Writer currently acknowledges GoToEndOfLine without
+        // moving the caret. Record the observed post-command state rather
+        // than treating command success as semantic navigation completion.
+        sample(loop.doc, "afterEnd");
         loop.phase = Mixed;
+        loop.waiting = true;
+        loop.expectedCommand = ".uno:SelectAll";
+        loop.doc->pClass->postUnoCommand(loop.doc, loop.expectedCommand, nullptr, true);
         return;
     case Mixed:
         sample(loop.doc, "mixed");

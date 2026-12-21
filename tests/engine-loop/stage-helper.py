@@ -77,7 +77,8 @@ def model_layer(args, meta):
                             height=args.font_height, alignment=args.physical_alignment,
                             legacy_direction=bool(args.legacy_direction),
                             page_style=bool(args.page_style_status),
-                            character_state=args.character_state)
+                            character_state=args.character_state,
+                            script_character_state=args.script_character_state)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch), source=STAGE['MODEL_PATCHED'], library=digest,
@@ -151,11 +152,22 @@ def main():
                         help='Subscribe to native Writer page style status in the pinned Kit')
     parser.add_argument('--character-state', action='store_true',
                         help='Read merged Writer character state without opening a dialog')
+    parser.add_argument('--script-character-state', action='store_true',
+                        help='Resolve Writer character state through the official script-aware slots')
+    parser.add_argument('--character-consumer', action='store_true',
+                        help='Stage the typed Modern Writer character-state consumer')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
                         help='Use the same-source XML security relink for the current system ABI')
     args = parser.parse_args()
     if args.xmlsec_library and not args.character_state:
         parser.error('The bounded XML security relink is only admitted by the character-state stage')
+    if args.script_character_state and not args.character_state:
+        parser.error('Script-aware character state requires the character-state stage')
+    if args.character_consumer and not (
+            args.script_character_state and args.command_context and
+            args.clean_restart and args.restart_profile and args.count_consumer and
+            args.font_height):
+        parser.error('Character consumer requires the complete guarded character stage')
     if args.character_state and (not args.page_style_status or not args.count_library):
         parser.error('Character state requires the complete page-style Writer stage')
     if args.page_style_status is not None and (
@@ -218,7 +230,9 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['CHARACTER_STATE_PATCHED' if args.character_state else
+        counts = dict(source=STAGE['SCRIPT_CHARACTER_STATE_PATCHED'
+                                   if args.script_character_state else
+                                   'CHARACTER_STATE_PATCHED' if args.character_state else
                                    'HEIGHT_PATCHED' if args.font_height else
                                    'PROPERTIES_PATCHED' if args.properties else 'COUNTS_PATCHED'],
                       library=args.count_library,
@@ -241,8 +255,15 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
         assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
         character_state = dict(core=PAIR['sha'](patch),
-                               source=STAGE['CHARACTER_STATE_PATCHED'],
+                               source=STAGE['SCRIPT_CHARACTER_STATE_PATCHED'
+                                            if args.script_character_state else
+                                            'CHARACTER_STATE_PATCHED'],
                                library=args.count_library)
+        if args.script_character_state:
+            script_patch = (ROOT / 'engine/patches/26.8.3.1'
+                             / '0014-writer-script-character-state.patch')
+            assert PAIR['sha'](script_patch) == 'c1cc22bf1015695728fe42344911f17199c257db5752477da6f7dbe26fd943f4'
+            character_state['scriptCore'] = PAIR['sha'](script_patch)
     out.mkdir(mode=0o700)
     src, runtime = out / 'src', out / 'runtime'
     extract(src, MODERN)
@@ -333,6 +354,16 @@ def main():
         assert PAIR['sha'](test_source) == '33e10f6e0c27527a9d08efdd76b3b8f12beb49253fcf5ce4059a96438b4fa5e7'
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', check], cwd=src, check=True)
         assert PAIR['sha'](test_source) == '9c3f85c5e75c89316f404e3816a134c8c90467c3eb61895c01cb4308024d4d38'
+    if args.character_consumer:
+        reader = HERE / 'KitCharacterState.h'
+        client = HERE / 'character-consumer.patch'
+        character_consumer = dict(reader=PAIR['sha'](reader), client=PAIR['sha'](client))
+        assert character_consumer == dict(
+            reader='b635719c07a1f6206e9ae4bff21100601326929ebc1f3bde36cfb5425cfc458c',
+            client='e07b4a3ab9d7ce7e83580f54874f06a6e53285905ad50ee731f975f24315b8f2')
+        shutil.copyfile(reader, src / 'engine/KitCharacterState.h')
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client],
+                       cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -429,6 +460,8 @@ def main():
         manifest['pageStyleStatus'] = status
     if args.character_state:
         manifest['characterState'] = character_state
+    if args.character_consumer:
+        manifest['characterConsumer'] = character_consumer
     if args.xmlsec_library:
         manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
@@ -474,6 +507,8 @@ def main():
         identity['pageStyleStatus'] = status
     if args.character_state:
         identity['characterState'] = character_state
+    if args.character_consumer:
+        identity['characterConsumer'] = character_consumer
     if args.xmlsec_library:
         identity['xmlSecurityRelink'] = xmlsec
     with (out / 'identity.json').open('x') as f:

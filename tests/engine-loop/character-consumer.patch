@@ -1,0 +1,738 @@
+--- a/commands/CommandRegistry.cpp
++++ b/commands/CommandRegistry.cpp
+@@ -1458,13 +1458,15 @@
+         }
+         continue;
+       }
+-      if (c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
++      if (c->id == "writer.bold" || c->id == "writer.italic" || c->id == "writer.strikeout" || c->id == "writer.superscript" || c->id == "writer.subscript" || c->id == "writer.shadow" || c->id == "writer.outlineFont" || c->id == "writer.bullets" || c->id == "writer.numbering" ||
+           c->id.startsWith("writer.lineSpacing") || c->id.startsWith("writer.align")) {
+         // Official IsActivePayload is a native boolean; do not infer state
+         // from a fixture or optimistically invert it after dispatch.
+-        c->stateObserved = value == "true" || value == "false";
+-        c->value = c->stateObserved ? value : QString();
+-        c->checked = c->stateObserved && value == "true";
++        c->stateObserved = value == "true" || value == "false" ||
++                           value == "mixed";
++        c->indeterminate = value == "mixed";
++        c->value = c->stateObserved && !c->indeterminate ? value : QString();
++        c->checked = c->stateObserved && !c->indeterminate && value == "true";
+         c->enabled = m_session->ready() && !m_session->readOnly() &&
+                      m_session->textContextValid() && c->stateObserved;
+         emit c->stateChanged();
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -23,6 +23,7 @@
+ #include "engine/writer/formatting/ParagraphIndentState.h"
+ #include "engine/writer/formatting/PageColumnsState.h"
+ #include "engine/writer/formatting/CharacterFormatState.h"
++#include "engine/KitCharacterState.h"
+ #include "engine/writer/history/UndoRedoHistory.h"
+ #include <LibreOfficeKit/LibreOfficeKitEnums.h>
+ #include <QClipboard>
+@@ -868,6 +869,17 @@
+   });
+   m_pageColumnsState = new PageColumnsSessionState(this);
+   m_characterFormatState = new CharacterFormatSessionState(this);
++  connect(m_characterFormatState->selectionDeadline, &QTimer::timeout, this,
++          [this] {
++            auto *state = m_characterFormatState;
++            if (!state->selectionTicket)
++              return;
++            state->selectionTicket = state->selectionContextGeneration = 0;
++            state->selectionData.clear();
++            state->selectionError = tr(
++                "Writer character selection state timed out");
++            clearCharacterSelectionState();
++          });
+   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
+   m_indexEntryState->deadline = new QTimer(this);
+   m_indexEntryState->deadline->setSingleShot(true);
+@@ -2756,6 +2768,7 @@
+                 m_characterFormatState->contextGeneration;
+             const auto characterFormatPreparationTicket =
+                 m_characterFormatState->preparationTicket;
++            clearCharacterSelectionState();
+             m_characterFormatState->reset();
+             m_characterFormatState->blocked = true;
+             m_characterFormatState->error = tr(
+@@ -5424,6 +5437,32 @@
+                 epoch, generation, ticket, accepted ? data : QVariantMap(),
+                 accepted, accepted ? QString() : state->error);
+           });
++  connect(m_engine, &LibreOfficeEngine::characterSelectionStateResult, this,
++          [this](quint64 epoch, quint64 ticket, quint64 generation,
++                 const QVariantMap &data, bool success, const QString &error) {
++            auto *state = m_characterFormatState;
++            if (epoch != m_epoch || !ticket ||
++                ticket != state->selectionTicket ||
++                generation != state->selectionContextGeneration)
++              return;
++            state->selectionDeadline->stop();
++            state->selectionTicket = state->selectionContextGeneration = 0;
++            const auto snapshot = KitCharacterState::fromPayload(data);
++            const bool current = generation == m_textContextGeneration &&
++                m_ready && !m_recoveryRequired && textContextValid() &&
++                m_graphicSelectionKnown && !m_graphicSelectionActive;
++            if (success && current && snapshot) {
++              state->selectionData = data;
++              state->selectionError.clear();
++              publishCharacterSelectionState(data);
++            } else {
++              state->selectionData.clear();
++              state->selectionError = error.isEmpty()
++                  ? tr("Writer character selection state is unavailable")
++                  : error;
++              clearCharacterSelectionState();
++            }
++          });
+   connect(m_engine, &LibreOfficeEngine::characterFormatResult, this,
+           [this](quint64 epoch, quint64 ticket, quint64 generation,
+                  const QVariantMap &data, bool success, bool mutationObserved,
+@@ -7039,6 +7078,7 @@
+             if (e != m_epoch)
+               return;
+             emit textContextChanged();
++            requestCharacterSelectionState();
+             if (couldGrow != increaseFontSizeAvailable() ||
+                 couldShrink != decreaseFontSizeAvailable() ||
+                 wasAvailable != imageInsertionAvailable() ||
+@@ -8028,6 +8068,7 @@
+   m_tableDistributeRowsState->resetAll();
+   m_paragraphIndentState->reset();
+   m_pageColumnsState->reset();
++  clearCharacterSelectionState();
+   m_characterFormatState->reset();
+   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
+   m_pendingImageResizeIntent = m_pendingImageResizeGraphicGeneration = 0;
+@@ -11523,6 +11564,86 @@
+       m_graphicSelectionKnown && !m_graphicSelectionActive &&
+       textContextValid() && m_contextNoSelection;
+ }
++void DocumentSession::clearCharacterSelectionState() {
++  emit commandState(QStringLiteral(".uno:CharFontName"),
++                    QStringLiteral("disabled"));
++  emit commandState(QStringLiteral(".uno:FontHeight"),
++                    QStringLiteral("disabled"));
++  emit commandState(QStringLiteral(".uno:Bold"), QStringLiteral("disabled"));
++  emit commandState(QStringLiteral(".uno:Italic"), QStringLiteral("disabled"));
++}
++void DocumentSession::publishCharacterSelectionState(const QVariantMap &data) {
++  const auto snapshot = KitCharacterState::fromPayload(data);
++  if (!snapshot) {
++    clearCharacterSelectionState();
++    return;
++  }
++  const auto textState = [](const auto &field) {
++    if (field.state == CharacterValueState::Mixed)
++      return QString();
++    if (field.state == CharacterValueState::Unavailable || !field.value)
++      return QStringLiteral("disabled");
++    return *field.value;
++  };
++  emit commandState(QStringLiteral(".uno:CharFontName"),
++                    textState(snapshot->fontName));
++  QString height = QStringLiteral("disabled");
++  if (snapshot->fontHeightTwips.state == CharacterValueState::Mixed) {
++    height = QStringLiteral("0");
++  } else if (snapshot->fontHeightTwips.state == CharacterValueState::Uniform &&
++             snapshot->fontHeightTwips.value) {
++    height = QString::number(*snapshot->fontHeightTwips.value / 20.0, 'f', 2);
++    while (height.endsWith(QLatin1Char('0')))
++      height.chop(1);
++    if (height.endsWith(QLatin1Char('.')))
++      height.chop(1);
++  }
++  emit commandState(QStringLiteral(".uno:FontHeight"), height);
++  const auto booleanState = [](const CharacterValue<bool> &field) {
++    if (field.state == CharacterValueState::Mixed)
++      return QStringLiteral("mixed");
++    if (field.state == CharacterValueState::Unavailable || !field.value)
++      return QStringLiteral("disabled");
++    return *field.value ? QStringLiteral("true") : QStringLiteral("false");
++  };
++  emit commandState(QStringLiteral(".uno:Bold"),
++                    booleanState(snapshot->bold));
++  emit commandState(QStringLiteral(".uno:Italic"),
++                    booleanState(snapshot->italic));
++}
++void DocumentSession::requestCharacterSelectionState() {
++  auto *state = m_characterFormatState;
++  if (!m_ready || m_recoveryRequired || !textContextValid() ||
++      !m_graphicSelectionKnown || m_graphicSelectionActive ||
++      !m_textContextGeneration) {
++    state->selectionDeadline->stop();
++    state->selectionTicket = state->selectionContextGeneration = 0;
++    state->selectionData.clear();
++    clearCharacterSelectionState();
++    return;
++  }
++  auto ticket = ++state->nextSelectionTicket;
++  if (!ticket)
++    ticket = ++state->nextSelectionTicket;
++  const auto epoch = m_epoch;
++  const auto generation = m_textContextGeneration;
++  const auto text = m_contextText;
++  const int cursor = m_contextCursor;
++  const int anchor = m_contextAnchor;
++  state->selectionTicket = ticket;
++  state->selectionContextGeneration = generation;
++  state->selectionData.clear();
++  state->selectionError.clear();
++  state->selectionDeadline->start(8000);
++  QMetaObject::invokeMethod(
++      m_engine, [this, text, cursor, anchor, generation, epoch, ticket] {
++        if (epoch != m_epoch || generation != m_textContextGeneration ||
++            ticket != m_characterFormatState->selectionTicket || !m_ready)
++          return;
++        m_engine->requestCharacterSelectionState(
++            text, cursor, anchor, generation, epoch, ticket);
++      });
++}
+ bool DocumentSession::characterFormatAvailable() const {
+   return textMutationContextAvailable() && !m_characterFormatState->blocked &&
+       !characterFormatPending();
+@@ -15698,7 +15819,15 @@
+     m_graphicSelectionKnown = true;
+     m_graphicSelectionActive = active;
+     m_graphicAnchorAsChar = asChar;
+-    if (changedContext) emit changed();
++    if (changedContext) {
++      emit changed();
++      // Text and graphic-selection callbacks are independently ordered.  A
++      // text-context callback that arrived first deliberately failed closed
++      // while the graphic context was unknown; retry the same guarded typed
++      // query now that this boundary is authoritative.  Active graphic
++      // selection takes the normal clear/disable path in the request helper.
++      requestCharacterSelectionState();
++    }
+   }
+   switch (type) {
+   case LOK_CALLBACK_HYPERLINK_CLICKED: {
+--- a/document/DocumentSession.h
++++ b/document/DocumentSession.h
+@@ -1928,6 +1928,9 @@
+                                          quint64 ticket) const;
+   bool beginParagraphIndentUpdate(const QVariantMap &target,
+                                   quint64 preparationTicket);
++  void requestCharacterSelectionState();
++  void publishCharacterSelectionState(const QVariantMap &data);
++  void clearCharacterSelectionState();
+   friend class ::DesignLabTests;
+   friend class ::LogicHardeningTests;
+   friend struct ::lm::test::SessionTestAccess;
+--- a/document/writer/formatting/CharacterFormatSessionState.cpp
++++ b/document/writer/formatting/CharacterFormatSessionState.cpp
+@@ -8,6 +8,8 @@
+     : QObject(parent) {
+   deadline = new QTimer(this);
+   deadline->setSingleShot(true);
++  selectionDeadline = new QTimer(this);
++  selectionDeadline->setSingleShot(true);
+ }
+
+ void CharacterFormatSessionState::reset() {
+@@ -20,6 +22,10 @@
+   dirtyReason.clear();
+   error.clear();
+   blocked = false;
++  selectionDeadline->stop();
++  selectionTicket = selectionContextGeneration = 0;
++  selectionData.clear();
++  selectionError.clear();
+ }
+
+ } // namespace lm
+--- a/document/writer/formatting/CharacterFormatSessionState.h
++++ b/document/writer/formatting/CharacterFormatSessionState.h
+@@ -29,6 +29,13 @@
+   QString error;
+   bool blocked = false;
+   QTimer *deadline = nullptr;
++
++  quint64 nextSelectionTicket = 0;
++  quint64 selectionTicket = 0;
++  quint64 selectionContextGeneration = 0;
++  QVariantMap selectionData;
++  QString selectionError;
++  QTimer *selectionDeadline = nullptr;
+ };
+
+ } // namespace lm
+--- a/engine/EngineProtocol.h
++++ b/engine/EngineProtocol.h
+@@ -217,6 +217,8 @@
+   ListStructureResult,
+   DistributeTableRows,
+   TableDistributeRowsResult,
++  RequestCharacterSelectionState,
++  CharacterSelectionStateResult,
+   ProtocolMessageCount
+ };
+ class EngineChannel : public QObject {
+--- a/engine/LibreOfficeEngine.cpp
++++ b/engine/LibreOfficeEngine.cpp
+@@ -10,6 +10,7 @@
+ #include "SectionActions.h"
+ #include "writer/formatting/ParagraphIndentState.h"
+ #include "writer/formatting/CharacterFormatState.h"
++#include "KitCharacterState.h"
+ #include <QCoreApplication>
+ #include <QCryptographicHash>
+ #include <QDir>
+@@ -516,6 +517,25 @@
+       ? !mutationObserved && error.isEmpty() && characterFormatDataValid(data)
+       : data.isEmpty() && !error.isEmpty();
+ }
++bool characterSelectionStateResultPayloadValid(const QVariantMap &payload) {
++  const bool types =
++      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
++      payload.value("generation").metaType() ==
++          QMetaType::fromType<quint64>() &&
++      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
++      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
++      payload.value("error").metaType() == QMetaType::fromType<QString>();
++  if (!types || !payload.value("ticket").toULongLong() ||
++      !payload.value("generation").toULongLong() ||
++      payload.value("error").toString().size() > 4096)
++    return false;
++  const bool success = payload.value("success").toBool();
++  const auto data = payload.value("data").toMap();
++  const auto error = payload.value("error").toString();
++  return success ? error.isEmpty() &&
++                       KitCharacterState::fromPayload(data).has_value()
++                 : data.isEmpty() && !error.isEmpty();
++}
+ bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload) {
+   const bool types =
+       payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
+@@ -1547,6 +1567,22 @@
+         {"generation", QVariant::fromValue(contextGeneration)},
+         {"ticket", QVariant::fromValue(ticket)}});
+ }
++void LibreOfficeEngine::requestCharacterSelectionState(
++    const QString &expectedText, int cursor, int anchor,
++    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
++  if (epoch != m_epoch || !ticket || !contextGeneration ||
++      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
++      cursor > expectedText.size() || anchor > expectedText.size()) {
++    emit characterSelectionStateResult(
++        epoch, ticket, contextGeneration, {}, false,
++        "Character selection state rejected: stale or invalid context");
++    return;
++  }
++  send(Message::RequestCharacterSelectionState,
++       {{"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
++        {"generation", QVariant::fromValue(contextGeneration)},
++        {"ticket", QVariant::fromValue(ticket)}});
++}
+ void LibreOfficeEngine::updateCharacterFormat(
+     const QVariantMap &expected, const QVariantMap &target,
+     const QString &expectedText, int cursor, int anchor,
+@@ -3009,6 +3045,19 @@
+         p.value("success").toBool(), p.value("mutationObserved").toBool(),
+         p.value("error").toString());
+     break;
++  case Message::CharacterSelectionStateResult:
++    if (!characterSelectionStateResultPayloadValid(p)) {
++      emit characterSelectionStateResult(
++          epoch, p.value("ticket").toULongLong(),
++          p.value("generation").toULongLong(), {}, false,
++          "Malformed Writer character-state result");
++      break;
++    }
++    emit characterSelectionStateResult(
++        epoch, p.value("ticket").toULongLong(),
++        p.value("generation").toULongLong(), p.value("data").toMap(),
++        p.value("success").toBool(), p.value("error").toString());
++    break;
+   case Message::CharacterFormatUpdateResult:
+     if (!characterFormatUpdateResultPayloadValid(p)) {
+       emit characterFormatUpdateResult(
+--- a/engine/LibreOfficeEngine.h
++++ b/engine/LibreOfficeEngine.h
+@@ -48,6 +48,7 @@
+ bool pageColumnsUpdateResultPayloadValid(const QVariantMap &payload);
+ bool characterFormatResultPayloadValid(const QVariantMap &payload);
+ bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload);
++bool characterSelectionStateResultPayloadValid(const QVariantMap &payload);
+ class LibreOfficeEngine : public QObject {
+   Q_OBJECT
+ public:
+@@ -290,6 +291,9 @@
+   void requestCharacterFormat(const QString &expectedText, int cursor,
+                               int anchor, quint64 contextGeneration,
+                               quint64 epoch, quint64 ticket);
++  void requestCharacterSelectionState(const QString &expectedText, int cursor,
++                                      int anchor, quint64 contextGeneration,
++                                      quint64 epoch, quint64 ticket);
+   void updateCharacterFormat(const QVariantMap &expected,
+                              const QVariantMap &target,
+                              const QString &expectedText, int cursor,
+@@ -478,6 +482,10 @@
+                              quint64 contextGeneration, QVariantMap data,
+                              bool success, bool mutationObserved,
+                              QString error);
++  void characterSelectionStateResult(quint64 epoch, quint64 ticket,
++                                     quint64 contextGeneration,
++                                     QVariantMap data, bool success,
++                                     QString error);
+   void characterFormatUpdateResult(
+       quint64 epoch, quint64 intent, quint64 contextGeneration,
+       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -1,6 +1,7 @@
+ #include "LibreOfficeWorker.h"
+ #include "KitWordCount.h"
+ #include "KitDocumentProperties.h"
++#include "KitCharacterState.h"
+ #include "writer/SaveCopyFormat.h"
+
+ #include "engine/writer/DocumentProperties.h"
+@@ -12746,6 +12747,78 @@
+   return {};
+ }
+
++void LibreOfficeWorker::requestCharacterSelectionState(
++    const QString &expectedText, int cursor, int anchor,
++    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
++  const auto reject = [&](const QString &error) {
++    emit characterSelectionStateResult(epoch, ticket, contextGeneration, {},
++                                       false, error);
++  };
++  auto *document = m_document.get();
++  if (!ticket || !contextGeneration || !document || epoch != m_epoch ||
++      m_composing || m_nonTextContext || m_contextNeedsParagraph ||
++      !m_graphicSelectionKnown || m_graphicSelectionActive ||
++      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
++      cursor > expectedText.size() || anchor > expectedText.size() ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getSelectionType) ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yFocusedParagraph) ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getA11yCaretPosition) ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView)) {
++    reject("Character selection state requires the current native text context");
++    return;
++  }
++  const int view = document->pClass->getView(document);
++  char *rawContext = document->pClass->getA11yFocusedParagraph(document);
++  const auto contextBytes = QByteArray(rawContext ? rawContext : "");
++  free(rawContext);
++  const auto context = QJsonDocument::fromJson(contextBytes).object();
++  bool startOk = false;
++  bool endOk = false;
++  const int start = context.value("start").toVariant().toInt(&startOk);
++  const int end = context.value("end").toVariant().toInt(&endOk);
++  const int selection = document->pClass->getSelectionType(document);
++  const bool collapsed = selection == LOK_SELTYPE_NONE && startOk && endOk &&
++      anchor == cursor && ((start == -1 && end == -1) ||
++                           (start == cursor && end == cursor));
++  const bool selected = selection == LOK_SELTYPE_TEXT && startOk && endOk &&
++      start == anchor && end == cursor && anchor != cursor;
++  if (view < 0 || !context.contains("content") ||
++      context.value("content").toString() != expectedText ||
++      document->pClass->getA11yCaretPosition(document) != cursor ||
++      (!collapsed && !selected)) {
++    reject("The native text selection changed before character state capture");
++    return;
++  }
++  const int undoBefore = historyCount(false);
++  const int redoBefore = historyCount(true);
++  if (undoBefore < 0 || redoBefore < 0) {
++    reject("Character selection state could not establish native history");
++    return;
++  }
++  char *raw = document->pClass->getCommandValues(
++      document, ".uno:WriterCharacterState");
++  const auto bytes = QByteArray(raw ? raw : "");
++  free(raw);
++  QString error;
++  const auto state = KitCharacterState::fromJson(bytes, view, &error);
++  rawContext = document->pClass->getA11yFocusedParagraph(document);
++  const auto afterContext = QByteArray(rawContext ? rawContext : "");
++  free(rawContext);
++  const bool stable = m_document.get() == document && m_epoch == epoch &&
++      document->pClass->getView(document) == view &&
++      document->pClass->getA11yCaretPosition(document) == cursor &&
++      document->pClass->getSelectionType(document) == selection &&
++      afterContext == contextBytes && historyCount(false) == undoBefore &&
++      historyCount(true) == redoBefore;
++  if (!state || !stable) {
++    reject(state ? "The native text selection changed during character state capture"
++                 : error);
++    return;
++  }
++  emit characterSelectionStateResult(epoch, ticket, contextGeneration,
++                                     state->payload(), true, {});
++}
++
+ void LibreOfficeWorker::requestCharacterFormat(
+     const QString &expectedText, int cursor, int anchor,
+     quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+--- a/engine/LibreOfficeWorker.h
++++ b/engine/LibreOfficeWorker.h
+@@ -285,6 +285,9 @@
+   void requestCharacterFormat(const QString &expectedText, int cursor,
+                               int anchor, quint64 contextGeneration,
+                               quint64 epoch, quint64 ticket);
++  void requestCharacterSelectionState(const QString &expectedText, int cursor,
++                                      int anchor, quint64 contextGeneration,
++                                      quint64 epoch, quint64 ticket);
+   void updateCharacterFormat(const QVariantMap &expected,
+                              const QVariantMap &target,
+                              const QString &expectedText, int cursor,
+@@ -466,6 +469,10 @@
+                              quint64 contextGeneration, QVariantMap data,
+                              bool success, bool mutationObserved,
+                              QString error);
++  void characterSelectionStateResult(quint64 epoch, quint64 ticket,
++                                     quint64 contextGeneration,
++                                     QVariantMap data, bool success,
++                                     QString error);
+   void characterFormatUpdateResult(
+       quint64 epoch, quint64 intent, quint64 contextGeneration,
+       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
+--- a/engine/worker_main.cpp
++++ b/engine/worker_main.cpp
+@@ -550,6 +550,15 @@
+                 {"mutationObserved", mutationObserved}, {"error", error}});
+         });
+     QObject::connect(
++        worker, &lm::LibreOfficeWorker::characterSelectionStateResult, &app,
++        [&](quint64 e, quint64 ticket, quint64 generation,
++            const QVariantMap &data, bool success, const QString &error) {
++          send(lm::Message::CharacterSelectionStateResult, e,
++               {{"ticket", QVariant::fromValue(ticket)},
++                {"generation", QVariant::fromValue(generation)},
++                {"data", data}, {"success", success}, {"error", error}});
++        });
++    QObject::connect(
+         worker, &lm::LibreOfficeWorker::characterFormatUpdateResult, &app,
+         [&](quint64 e, quint64 intent, quint64 generation,
+             const QVariantMap &data, bool updated, bool unchanged,
+@@ -1541,6 +1550,13 @@
+                     data.value("text").toString(), data.value("cursor").toInt(),
+                     data.value("anchor").toInt(),
+                     data.value("generation").toULongLong(), e,
++                    data.value("ticket").toULongLong());
++                break;
++              case Message::RequestCharacterSelectionState:
++                worker->requestCharacterSelectionState(
++                    data.value("text").toString(), data.value("cursor").toInt(),
++                    data.value("anchor").toInt(),
++                    data.value("generation").toULongLong(), e,
+                     data.value("ticket").toULongLong());
+                 break;
+               case Message::UpdateCharacterFormat:
+--- a/tests/cmake/WriterSuites.cmake
++++ b/tests/cmake/WriterSuites.cmake
+@@ -19,6 +19,7 @@
+     paragraphStyleDeletionWorkflow
+     paragraphStyleRegistryWorkflow
+     nativeSelectionAndTypedArguments
++    authoritativeCharacterSelectionStateGuards
+     mixedScriptFontWorkflow
+     readOnlyRejectsFormatting
+     registryFontWorkflow
+--- a/tests/support/SessionTestAccess.h
++++ b/tests/support/SessionTestAccess.h
+@@ -175,6 +175,10 @@
+   static lm::TableSplitSessionState *&tableSplitState(lm::DocumentSession &s) {
+     return s.m_tableSplitState;
+   }
++  static lm::CharacterFormatSessionState *&characterFormatState(
++      lm::DocumentSession &s) {
++    return s.m_characterFormatState;
++  }
+   static lm::WordCountSessionState &wordCount(lm::DocumentSession &s) {
+     return s.m_wordCount;
+   }
+--- a/tests/writer/WriterCharacterStylesTests.cpp
++++ b/tests/writer/WriterCharacterStylesTests.cpp
+@@ -2,6 +2,7 @@
+ #include "commands/CommandRegistry.h"
+ #include "document/DocumentSession.h"
+ #include "engine/FormattingCatalogue.h"
++#include "engine/KitCharacterState.h"
+ #include "engine/LibreOfficeEngine.h"
+ #include "engine/writer/formatting/CharacterFormatState.h"
+ #include "tests/support/FaultInjection.h"
+@@ -1109,6 +1110,107 @@
+     QTRY_COMPARE(harness.commandStates().value(".uno:CharFontName"), QString("Liberation Mono"));
+     QVERIFY(!session->dirty());
+   }
++  void authoritativeCharacterSelectionStateGuards() {
++    const auto caseName = QString::fromLatin1(QTest::currentTestFunction());
++    QString openError;
++    if (!harness.openOwnedDocument(
++            QStringLiteral("formatting validation.odt"), caseName, 20000,
++            &openError, caseName + QStringLiteral(" 中文 font.odt")))
++      QFAIL(qPrintable(openError));
++    owned = harness.ownedDocumentPath();
++    session = harness.session();
++    commands = harness.commands();
++    auto *family = commands->get("writer.fontName");
++    auto *size = commands->get("writer.fontSize");
++    auto *bold = commands->get("writer.bold");
++    auto *italic = commands->get("writer.italic");
++    QVERIFY(family && size && bold && italic);
++    QTRY_VERIFY_WITH_TIMEOUT(session->textContextValid(), 10000);
++
++    auto *state = lm::test::SessionTestAccess::characterFormatState(*session);
++    auto *engine = lm::test::SessionTestAccess::engine(*session);
++    QVERIFY(state && engine);
++    const auto epoch = session->documentEpoch();
++    const auto generation = session->textContextGeneration();
++    const bool dirty = session->dirty();
++    const bool undo = commands->get("edit.undo")->enabled;
++    const bool redo = commands->get("edit.redo")->enabled;
++    const auto arm = [&](quint64 ticket) {
++      state->selectionTicket = ticket;
++      state->selectionContextGeneration = generation;
++      state->selectionDeadline->start(60000);
++    };
++    const auto uniform = lm::KitCharacterState{
++        7,
++        {lm::CharacterValueState::Uniform,
++         QStringLiteral("Liberation Mono")},
++        {lm::CharacterValueState::Uniform, 370},
++        {lm::CharacterValueState::Uniform, true},
++        {lm::CharacterValueState::Uniform, false}};
++    const auto mixed = lm::KitCharacterState{
++        7,
++        {lm::CharacterValueState::Mixed, std::nullopt},
++        {lm::CharacterValueState::Mixed, std::nullopt},
++        {lm::CharacterValueState::Mixed, std::nullopt},
++        {lm::CharacterValueState::Mixed, std::nullopt}};
++
++    arm(101);
++    emit engine->characterSelectionStateResult(epoch, 101, generation,
++                                                uniform.payload(), true, {});
++    QCOMPARE(family->value, QString("Liberation Mono"));
++    QCOMPARE(size->value, QString("18.5"));
++    QVERIFY(bold->checked && !bold->indeterminate);
++    QVERIFY(!italic->checked && !italic->indeterminate);
++    QCOMPARE(session->dirty(), dirty);
++    QCOMPARE(commands->get("edit.undo")->enabled, undo);
++    QCOMPARE(commands->get("edit.redo")->enabled, redo);
++
++    arm(102);
++    emit engine->characterSelectionStateResult(epoch - 1, 102, generation,
++                                                mixed.payload(), true, {});
++    QCOMPARE(family->value, QString("Liberation Mono"));
++    QCOMPARE(state->selectionTicket, quint64(102));
++    emit engine->characterSelectionStateResult(epoch, 102, generation + 1,
++                                                mixed.payload(), true, {});
++    QCOMPARE(family->value, QString("Liberation Mono"));
++    QCOMPARE(state->selectionTicket, quint64(102));
++    emit engine->characterSelectionStateResult(epoch, 103, generation,
++                                                mixed.payload(), true, {});
++    QCOMPARE(family->value, QString("Liberation Mono"));
++    QCOMPARE(state->selectionTicket, quint64(102));
++
++    emit engine->characterSelectionStateResult(epoch, 102, generation,
++                                                mixed.payload(), true, {});
++    QVERIFY(family->indeterminate && size->indeterminate &&
++            bold->indeterminate && italic->indeterminate);
++    QCOMPARE(family->value, QString());
++    QCOMPARE(size->value, QString());
++    QVERIFY(!state->selectionTicket && !state->selectionDeadline->isActive());
++    QCOMPARE(session->dirty(), dirty);
++
++    arm(104);
++    emit engine->characterSelectionStateResult(
++        epoch, 104, generation, {}, false,
++        QStringLiteral("controlled character-state failure"));
++    QVERIFY(!family->enabled && !size->enabled && !bold->enabled &&
++            !italic->enabled);
++    QVERIFY(state->selectionError.contains("controlled"));
++    QCOMPARE(session->dirty(), dirty);
++
++    arm(105);
++    state->selectionDeadline->start(1);
++    QTRY_VERIFY_WITH_TIMEOUT(!state->selectionDeadline->isActive(), 1000);
++    QVERIFY(!state->selectionTicket &&
++            state->selectionError.contains("timed out"));
++    QVERIFY(!family->enabled && !size->enabled);
++
++    arm(106);
++    lm::test::SessionTestAccess::resetDocument(*session);
++    QVERIFY(!state->selectionTicket && state->selectionData.isEmpty());
++    emit engine->characterSelectionStateResult(epoch, 106, generation,
++                                                uniform.payload(), true, {});
++    QVERIFY(!family->enabled && !size->enabled && !session->dirty());
++  }
+   void formatPaintbrushWorkflow() {
+     open();
+     auto *action = commands->get("writer.formatPaintbrush");
+@@ -1303,12 +1405,25 @@
+   void readOnlyRejectsFormatting() {
+     open("readonly formatting.odt");
+     QVERIFY(session->readOnly());
+-    // Core's LOK serializer emits the same defaults for disabled and mixed
+-    // state. Read-only applicability must come from the document contract.
+-    QTRY_VERIFY(harness.commandStates().contains(".uno:FontHeight"));
+-    QTRY_VERIFY(harness.commandStates().contains(".uno:CharFontName"));
++    auto *size = commands->get("writer.fontSize");
++    auto *family = commands->get("writer.fontName");
++    QVERIFY(size && family);
++    // Read-only controls remain disabled, but the typed selection snapshot is
++    // still authoritative and readable. Wait for that snapshot instead of
++    // accidentally preserving the transient native "disabled" callback seen
++    // during document loading.
++    QTRY_VERIFY(size->stateObserved && family->stateObserved);
++    QTRY_COMPARE(size->value, QString("12"));
++    QTRY_COMPARE(family->value, QString("Liberation Serif"));
++    QVERIFY(!size->enabled && !family->enabled);
++    QTRY_COMPARE(harness.commandStates().value(".uno:FontHeight"),
++                 QString("12"));
++    QTRY_COMPARE(harness.commandStates().value(".uno:CharFontName"),
++                 QString("Liberation Serif"));
+     const auto beforeHeight = harness.commandStates().value(".uno:FontHeight");
+     const auto beforeFamily = harness.commandStates().value(".uno:CharFontName");
++    QVERIFY(!commands->setValue(size->id, "18.5"));
++    QVERIFY(!commands->setValue(family->id, "Liberation Mono"));
+     session->command(".uno:FontHeight", R"({"FontHeight.Height":{"type":"float","value":18.5}})");
+     session->command(".uno:CharFontName", R"({"CharFontName.FamilyName":{"type":"string","value":"Liberation Mono"}})");
+     barrier();
+@@ -1320,7 +1435,8 @@
+             !commands->get("writer.decreaseFontSize")->enabled);
+     QVERIFY(!session->increaseFontSize(session->documentEpoch(),
+                                        session->textContextGeneration()));
+-    QVERIFY(!session->dirty());
++    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
++            !commands->get("edit.redo")->enabled);
+   }
+   void registryFontWorkflow() {
+     open();
+--- a/tests/ui/ClassicCharacterStylesUiTests.cpp
++++ b/tests/ui/ClassicCharacterStylesUiTests.cpp
+@@ -2705,19 +2705,23 @@
+     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+     auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+     QVERIFY(document);
+-    document->forceActiveFocus();
++    const auto pagePoint = document->mapToScene(
++        document->documentToItem(QPointF(1200, 1200))).toPoint();
++    QTest::mouseClick(window, Qt::LeftButton, {}, pagePoint);
+     QTRY_VERIFY(document->hasActiveFocus());
++    for (char c : QByteArray("Typed after formatting"))
++      QTest::keyClick(window, c);
++    QTRY_VERIFY_WITH_TIMEOUT(session->textContextValid(), 10000);
++    QVERIFY(commands->trigger("edit.selectAll"));
++    QTRY_VERIFY_WITH_TIMEOUT(session->textSelectionValid(), 10000);
+     auto *bold = findItem("tool-writer.bold");
+-    QVERIFY(bold && bold->isEnabled());
++    QTRY_VERIFY_WITH_TIMEOUT(bold && bold->isEnabled(), 10000);
+     QSignalSpy dispatched(commands, &lm::CommandRegistry::triggered);
+     click("tool-writer.bold");
+     QCOMPARE(dispatched.size(), 1);
+     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
+     capture("classic-mouse-formatting-focus");
+     QVERIFY2(document->hasActiveFocus(), "Mouse formatting must retain the document typing target");
+-    for (char c : QByteArray("Typed after formatting"))
+-      QTest::keyClick(window, c);
+-    QVERIFY(commands->trigger("edit.selectAll"));
+     QSignalSpy selected(session, &lm::DocumentSession::selectionReady);
+     session->requestSelection();
+     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);

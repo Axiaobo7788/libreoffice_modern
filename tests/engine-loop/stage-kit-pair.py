@@ -15,7 +15,7 @@ ENTRY = runpy.run_path(str(HERE / 'check-entry.py'))
 PAIR = runpy.run_path(str(HERE / 'check-kit-pair.py'))
 sha = PAIR['sha']
 # Sorted 26.8.3.1 core archive paths with file digests or verbatim symlink targets.
-TREE = 'cc6ddb42975f2bebe835e5e894567daa9c63ecbeb17e49b37197d69e875f7c1a'
+TREE = '2b2eb068ed3ddce0766d16665c5539405bc54553a1bf544bc574bd49b3cee6d4'
 PATCHED = 'ed904b2bcd1fc7108d147dc083a6627d88cec746b9c31e0a66c927ab4c8bdaae'
 MODEL = Path('desktop/source/lib/init.cxx')
 MODEL_BASE = '5bc0f9eca29a4706e3cba401c94a2ba376560afbd45bdfe607714a073cb4f9e1'
@@ -26,6 +26,7 @@ HEIGHT_PATCHED = 'df965de677d09139abf9b142109d2b866ab29d0f0987470f5e0627dac1785e
 PROPERTIES_PATCHED = '97ecbe66340081a23a8daeecca7c09d6b0669eec28518fd0a52ece9ed68d5c69'
 COUNTS_PATCHED = '4711ef0cbcdb87f3858412c1db54e5f1d90438701a1fa082202f2f47f25cc11d'
 CHARACTER_STATE_PATCHED = '4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3076b79ddad2'
+SCRIPT_CHARACTER_STATE_PATCHED = '2b235442e1cd3321ecbc9270fae83e193141a2fbb985a0b025a024bfcb45d4a6'
 
 
 HISTORY = (
@@ -84,7 +85,7 @@ LEGACY_DIRECTION = (Path('xmloff/source/style/prstylei.cxx'),
 def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
                    height=False, alignment=False, legacy_direction=False, page_style=False,
-                   character_state=False):
+                   character_state=False, script_character_state=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -116,6 +117,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         expected.append(PAGE_STYLE)
     if character_state:
         assert page_style
+    if script_character_state:
+        assert character_state
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -124,6 +127,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            SCRIPT_CHARACTER_STATE_PATCHED if script_character_state else
                             CHARACTER_STATE_PATCHED if character_state else
                             HEIGHT_PATCHED if height else
                             PROPERTIES_PATCHED if properties else COUNTS_PATCHED))

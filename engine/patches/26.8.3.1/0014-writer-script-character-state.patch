@@ -1,0 +1,41 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -48,6 +48,7 @@
+ #include <docsh.hxx>
+ #include <docstat.hxx>
+ #include <view.hxx>
++#include <basesh.hxx>
+ #include <PostItMgr.hxx>
+ #include <fmtrfmrk.hxx>
+ #include <wrtsh.hxx>
+@@ -1223,20 +1224,26 @@
+     }
+     if (rCommand == ".uno:WriterCharacterState"sv)
+     {
+-        // Read the same merged item set that initializes Writer's Character
+-        // dialog, but do not create a VCL dialog or mutate the document.
+         auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
+         SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
+-        if (!pView || !pShell || pView->GetDocShell() != m_pDocShell
++        auto* pBaseShell = pView ? dynamic_cast<SwBaseShell*>(pView->GetCurShell()) : nullptr;
++        if (!pView || !pShell || !pBaseShell || pView->GetDocShell() != m_pDocShell
+             || &pShell->GetView() != pView)
+             return;
+         const int nView = SfxLokHelper::getView(*pView);
+         if (nView < 0)
+             return;
+
++        // Reuse the exact state method behind Writer's Formatting toolbar.
++        // It resolves the active script (Latin/CJK/CTL) and preserves an
++        // invalid item for a mixed selection. SfxBindings::QueryState cannot
++        // be used here because its dispatcher path collapses that invalid
++        // item to disabled, losing the mixed/unavailable distinction.
+         SfxItemSet aSet(SfxItemSet::makeFixedSfxItemSet<
+-                        RES_CHRATR_BEGIN, RES_CHRATR_END - 1>(pView->GetPool()));
+-        pShell->GetCurAttr(aSet);
++                        RES_CHRATR_FONT, RES_CHRATR_FONTSIZE,
++                        RES_CHRATR_POSTURE, RES_CHRATR_POSTURE,
++                        RES_CHRATR_WEIGHT, RES_CHRATR_WEIGHT>(pView->GetPool()));
++        pBaseShell->GetTextFontCtrlState(aSet);
+         if (SfxViewShell::Current() != pView || SfxLokHelper::getView(*pView) != nView)
+             return;

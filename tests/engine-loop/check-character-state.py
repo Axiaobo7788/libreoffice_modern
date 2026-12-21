@@ -29,7 +29,7 @@ def generate(path):
  xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0">
  <office:font-face-decls>
   <style:font-face style:name="Liberation Serif" svg:font-family="'Liberation Serif'"/>
-  <style:font-face style:name="Liberation Sans" svg:font-family="'Liberation Sans'"/>
+  <style:font-face style:name="Noto Sans CJK SC" svg:font-family="'Noto Sans CJK SC'"/>
  </office:font-face-decls>
  <office:automatic-styles>
   <style:style style:name="P1" style:family="paragraph">
@@ -37,12 +37,12 @@ def generate(path):
     fo:font-weight="normal" fo:font-style="normal"/>
   </style:style>
   <style:style style:name="T2" style:family="text">
-   <style:text-properties style:font-name="Liberation Sans" fo:font-size="16pt"
-    fo:font-weight="bold" fo:font-style="italic"/>
+   <style:text-properties style:font-name-asian="Noto Sans CJK SC" style:font-size-asian="16pt"
+    style:font-weight-asian="bold" style:font-style-asian="italic"/>
   </style:style>
  </office:automatic-styles>
  <office:body><office:text><text:p text:style-name="P1">Alpha <text:span
-  text:style-name="T2">Beta</text:span></text:p></office:text></office:body>
+  text:style-name="T2">中文</text:span></text:p></office:text></office:body>
 </office:document-content>"""
     manifest = f"""<manifest:manifest
  xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
@@ -81,15 +81,16 @@ def verify_log(path, readonly):
     version = rows[0]['version']
     assert version['ProductVersion'] == '26.8' and version['ProductExtension'] == '.3.1'
     assert rows[-1] == {'joined': True}
-    samples = [row for row in rows if row.get('label') in ('uniform', 'mixed', 'other')]
-    assert [row['label'] for row in samples] == ['uniform', 'mixed', 'other']
+    samples = [row for row in rows
+               if row.get('label') in ('uniform', 'afterEnd', 'mixed', 'other')]
+    assert [row['label'] for row in samples] == ['uniform', 'afterEnd', 'mixed', 'other']
     assert all(row['view'] >= 0 for row in samples)
-    assert [(row['undo'], row['redo']) for row in samples] == [(0, 0), (0, 0), (0, 0)]
-    assert [row['access']['modelReadOnly'] for row in samples] == [str(readonly).lower()] * 3
-    uniform, mixed, other = (row['state'] for row in samples)
-    assert uniform['schema'] == mixed['schema'] == other['schema'] == 1
-    assert uniform['viewId'] == mixed['viewId'] == samples[0]['view']
-    assert other['viewId'] == samples[2]['view']
+    assert [(row['undo'], row['redo']) for row in samples] == [(0, 0)] * 4
+    assert [row['access']['modelReadOnly'] for row in samples] == [str(readonly).lower()] * 4
+    uniform, after_end, mixed, other = (row['state'] for row in samples)
+    assert uniform['schema'] == after_end['schema'] == mixed['schema'] == other['schema'] == 1
+    assert uniform['viewId'] == after_end['viewId'] == mixed['viewId'] == samples[0]['view']
+    assert other['viewId'] == samples[3]['view']
     assert uniform == {
         'schema': 1,
         'viewId': samples[0]['view'],
@@ -98,6 +99,19 @@ def verify_log(path, readonly):
         'fontWeight': {'state': 'uniform', 'value': uniform['fontWeight']['value'], 'bold': False},
         'fontPosture': {'state': 'uniform', 'value': uniform['fontPosture']['value'], 'italic': False},
     }
+    expected_after_end = uniform if readonly else {
+        'schema': 1,
+        'viewId': samples[0]['view'],
+        'fontName': {'state': 'uniform', 'value': 'Noto Sans CJK SC'},
+        'fontHeightTwips': {'state': 'uniform', 'value': 320},
+        'fontWeight': {
+            'state': 'uniform', 'value': after_end['fontWeight']['value'], 'bold': True
+        },
+        'fontPosture': {
+            'state': 'uniform', 'value': after_end['fontPosture']['value'], 'italic': True
+        },
+    }
+    assert after_end == expected_after_end
     assert mixed == {
         'schema': 1,
         'viewId': samples[0]['view'],
@@ -106,14 +120,15 @@ def verify_log(path, readonly):
         'fontWeight': {'state': 'mixed'},
         'fontPosture': {'state': 'mixed'},
     }
-    assert other == uniform | {'viewId': samples[2]['view']}
+    assert other == uniform | {'viewId': samples[3]['view']}
     inactive, = [row for row in rows if row.get('label') == 'inactive']
     assert set(inactive) == {'label', 'raw', 'undo', 'redo'}
     assert inactive['label'] == 'inactive' and json.loads(inactive['raw']) == {}
     assert (inactive['undo'], inactive['redo']) == (0, 0)
     assert samples[0]['selectionType'] == 0
-    assert samples[1]['selectionType'] != 0
-    assert samples[2]['selectionType'] == 0
+    assert samples[1]['selectionType'] == 0
+    assert samples[2]['selectionType'] != 0
+    assert samples[3]['selectionType'] == 0
 
 
 def main():
@@ -160,7 +175,7 @@ def main():
     assert inventory == KIT['verify'](stage, args.pin)
     with (out / 'report.json').open('x') as stream:
         json.dump(report, stream, indent=2)
-    print('Verified uniform/mixed/readonly character state with stable history and input SHA')
+    print('Verified script-aware/mixed/readonly character state with stable history and input SHA')
 
 
 if __name__ == '__main__':
