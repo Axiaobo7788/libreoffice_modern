@@ -1,0 +1,30 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -48,0 +49 @@
++#include <UndoManager.hxx>
+@@ -1397 +1398 @@
+-    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("schema", 2);
+@@ -1410,0 +1412,12 @@
++    auto& rUndoManager = pShell->GetDoc()->GetUndoManager();
++    const size_t nUndoBefore = rUndoManager.GetUndoActionCount();
++    const size_t nRedoBefore = rUndoManager.GetRedoActionCount();
++    const auto writeHistory = [&]() {
++        auto aHistory = rJsonWriter.startNode("history");
++        rJsonWriter.put("undoBefore", static_cast<sal_Int64>(nUndoBefore));
++        rJsonWriter.put("undoAfter",
++                        static_cast<sal_Int64>(rUndoManager.GetUndoActionCount()));
++        rJsonWriter.put("redoBefore", static_cast<sal_Int64>(nRedoBefore));
++        rJsonWriter.put("redoAfter",
++                        static_cast<sal_Int64>(rUndoManager.GetRedoActionCount()));
++    };
+@@ -1413,0 +1427 @@
++        writeHistory();
+@@ -1421,0 +1436 @@
++        writeHistory();
+@@ -1457,0 +1473 @@
++        writeHistory();
+@@ -1521,0 +1538 @@
++        writeHistory();
+@@ -1542,0 +1560 @@
++    writeHistory();

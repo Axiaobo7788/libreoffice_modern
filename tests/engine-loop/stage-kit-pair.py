@@ -35,6 +35,7 @@ CHARACTER_STATE_PATCHED = '4099cec81b68efde699d75ff60962409360163b2693c81ddeb4b3
 SCRIPT_CHARACTER_STATE_PATCHED = '2b235442e1cd3321ecbc9270fae83e193141a2fbb985a0b025a024bfcb45d4a6'
 CHARACTER_TRANSACTION_PATCHED = '0fd42e76273eebb44957df536128ab1a5e166bf84d4d829a4c75a85863955e70'
 CHARACTER_STATE_GETTER_PATCHED = 'a7401a5f7974d156fe2a134265a0998bb1c02ee54b7185380f544a4166da7a49'
+CHARACTER_HISTORY_RECEIPT_PATCHED = 'eed7ac0bb61d3ffee6517708acdcc7acd4a8ec4a3d54a3021de8cbd7edcf9baf'
 
 
 CHARACTER_TRANSACTION = (
@@ -131,7 +132,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
                    selected_tab=False, savepoint=False, annotation=False, properties=False,
                    height=False, alignment=False, legacy_direction=False, page_style=False,
                    character_state=False, script_character_state=False,
-                   character_transaction=False, character_state_getter=False):
+                   character_transaction=False, character_state_getter=False,
+                   character_history_receipt=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -175,6 +177,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
                         if character_state_getter else CHARACTER_TRANSACTION)
     if character_state_getter:
         assert character_transaction
+    if character_history_receipt:
+        assert character_state_getter
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -183,6 +187,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            CHARACTER_HISTORY_RECEIPT_PATCHED if character_history_receipt else
                             CHARACTER_STATE_GETTER_PATCHED if character_state_getter else
                             CHARACTER_TRANSACTION_PATCHED if character_transaction else
                             SCRIPT_CHARACTER_STATE_PATCHED if script_character_state else

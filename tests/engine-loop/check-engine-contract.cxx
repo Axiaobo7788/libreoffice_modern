@@ -97,6 +97,22 @@ int main(int argc, char **argv) {
   if (!denied(changed, "capabilities are missing or incompatible"))
     return 16;
 
+  changed = original;
+  incompatibleCapability = contract;
+  capabilities = incompatibleCapability.value("capabilities").toArray();
+  for (qsizetype i = 0; i < capabilities.size(); ++i) {
+    auto capability = capabilities.at(i).toObject();
+    if (capability.value("id") ==
+        QJsonValue("writer.character-format-transaction")) {
+      capability["version"] = 1;
+      capabilities[i] = capability;
+    }
+  }
+  incompatibleCapability["capabilities"] = capabilities;
+  changed["engineContract"] = incompatibleCapability;
+  if (!denied(changed, "capabilities are missing or incompatible"))
+    return 20;
+
   for (const auto &key : {"core", "scriptCore", "library", "source"}) {
     changed = original;
     auto state = changed.value("characterState").toObject();
@@ -129,7 +145,7 @@ int main(int argc, char **argv) {
       return 19;
   }
 
-  for (const auto &key : {"core", "header", "source"}) {
+  for (const auto &key : {"core", "receiptCore", "header", "source"}) {
     changed = original;
     auto transaction = changed.value("characterTransaction").toObject();
     transaction[key] = QString(64, QLatin1Char('0'));

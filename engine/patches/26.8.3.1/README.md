@@ -838,3 +838,39 @@ foreign Kit ABI. The clean ignored `stage-03` evidence has manifest SHA-256
 Rollback by omitting `--engine-contract` and building the matching prior client/runtime pair.
 That rollback also removes admission to the additive 0013..0015 tail; it must not leave the tail
 call sites enabled against a nominally compatible stock or partially patched runtime.
+
+### 0017 — transaction-local Writer history receipt
+
+Apply 0017 only after the reviewed 0016 stage. It does not add another Kit entry or a generic
+transaction framework. The existing `applyWriterCharacterFormat` call now snapshots Writer's
+Undo/Redo counts before and after its bounded mutation while the same Core call still owns the
+Solar mutex, and emits those four counts in schema-2 JSON. `applied` must describe exactly one
+new Undo action and a cleared Redo stack; `unchanged` and `readonly` must preserve both counts.
+
+```bash
+p17="$PWD/engine/patches/26.8.3.1/0017-writer-character-history-receipt.patch"
+test "$(sha256sum "$p17" | cut -d' ' -f1)" = \
+  9c8e06c18365d8c013d4b42037d0f0bcd999165533aa8cce23ff02e44427c876
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p17"
+make -C "$candidate" -f Makefile.gbuild -j3 Library_sw
+test "$(sha256sum "$candidate/instdir/program/libswlo.so" | cut -d' ' -f1)" = \
+  ed6292e33f4822b9f88825331729d975b142baee64070cb4f5c2c34fa631d9f2
+```
+
+Stage the complete 0016 pair with `--character-history-receipt`. The stager upgrades only
+`writer.character-format-transaction` to capability version 2 and binds the exact 0017 patch,
+final Writer source and rebuilt Writer library into the existing manifest. The Modern worker
+continues to guard document identity, epoch, text context, caret, selection, readback, readonly
+and helper lifecycle, but no longer reconstructs this transaction's commit from separate
+post-boundary history queries.
+
+The direct transaction oracle must prove first apply, repeat no-op, Undo, Redo, readonly and
+save/reopen against generated ODT input. Admission must reject the version-1 stage and every
+altered receipt/source/header/library binding before loading Kit. Malformed or impossible history
+counts must fail closed. A count receipt is not a completion contract for physical keys, generic
+UNO dispatch or unrelated Writer operations.
+
+Rollback by reversing only 0017 with zero fuzz, rebuilding `Library_sw`, omitting
+`--character-history-receipt`, and selecting the complete manifest-bound 0016 stage. Do not mix
+the schema-2 client with a schema-1 runtime, and do not use a timing delay or a separately sampled
+Undo count as a substitute.

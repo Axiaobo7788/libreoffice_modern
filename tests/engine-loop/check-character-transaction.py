@@ -53,8 +53,8 @@ def rows(path):
     return [json.loads(line) for line in path.read_bytes().splitlines()]
 
 
-def exact_state(value, view):
-    assert value['schema'] == 1 and value['viewId'] == view
+def exact_state(value, view, schema=1):
+    assert value['schema'] == schema and value['viewId'] == view
     assert value['fontName'] == {'state': 'uniform', 'value': 'Liberation Sans'}
     assert value['fontHeightTwips'] == {'state': 'uniform', 'value': 360}
     assert value['fontWeight']['state'] == 'uniform' and value['fontWeight']['bold'] is True
@@ -91,10 +91,17 @@ def verify_writable(path):
     transactions = [event for event in events if 'transaction' in event]
     assert [event['transaction'] for event in transactions] == ['first', 'repeat']
     first, repeat = (event['receipt'] for event in transactions)
-    assert first['schema'] == repeat['schema'] == 1
+    assert first['schema'] == repeat['schema'] == 2
     assert first['status'] == 'applied' and repeat['status'] == 'unchanged'
-    exact_state(first, view)
-    assert repeat == {'schema': 1, 'viewId': view, 'status': 'unchanged'}
+    assert first['history'] == {
+        'undoBefore': 0, 'undoAfter': 1, 'redoBefore': 0, 'redoAfter': 0}
+    assert repeat['history'] == {
+        'undoBefore': 1, 'undoAfter': 1, 'redoBefore': 0, 'redoAfter': 0}
+    exact_state(first, view, schema=2)
+    assert repeat == {
+        'schema': 2, 'viewId': view, 'status': 'unchanged',
+        'history': {'undoBefore': 1, 'undoAfter': 1,
+                    'redoBefore': 0, 'redoAfter': 0}}
 
 
 def verify_readonly(path):
@@ -105,7 +112,10 @@ def verify_readonly(path):
     assert [(event['undo'], event['redo']) for event in samples.values()] == [(0, 0), (0, 0)]
     assert samples['after']['state'] == samples['before']['state']
     transaction, = [event['receipt'] for event in events if event.get('transaction') == 'first']
-    assert transaction == {'schema': 1, 'viewId': samples['before']['view'], 'status': 'readonly'}
+    assert transaction == {
+        'schema': 2, 'viewId': samples['before']['view'], 'status': 'readonly',
+        'history': {'undoBefore': 0, 'undoAfter': 0,
+                    'redoBefore': 0, 'redoAfter': 0}}
 
 
 def verify_reopen(path, applied):

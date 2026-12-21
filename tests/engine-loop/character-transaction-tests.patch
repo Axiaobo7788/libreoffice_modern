@@ -22,7 +22,7 @@ index bccfaef..472204b 100644
  #include "engine/LibreOfficeEngine.h"
  #include "engine/writer/formatting/CharacterFormatState.h"
  #include "tests/support/FaultInjection.h"
-@@ -120,6 +121,75 @@ private slots:
+@@ -120,6 +121,107 @@ private slots:
      QVERIFY(lm::parseFontFamilies(oversized, &error).isEmpty());
      QVERIFY(!error.isEmpty());
    }
@@ -74,7 +74,7 @@ index bccfaef..472204b 100644
 +                        QVariant::fromValue<qlonglong>(-1));
 +    QVERIFY(!lm::characterFormatBasicDataValid(unlistedSize));
 +
-+    const QByteArray applied = R"({"schema":1,"viewId":5,"status":"applied","fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})";
++    const QByteArray applied = R"({"schema":2,"viewId":5,"status":"applied","history":{"undoBefore":3,"undoAfter":4,"redoBefore":2,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})";
 +    const auto receipt = lm::parseKitCharacterTransactionReceipt(
 +        applied, 5, &error);
 +    QVERIFY2(receipt.has_value(), qPrintable(error));
@@ -83,22 +83,54 @@ index bccfaef..472204b 100644
 +    QCOMPARE(receipt->readback->fontName.value,
 +             std::optional<QString>(QStringLiteral("Liberation Mono")));
 +    QCOMPARE(receipt->readback->fontHeightTwips.value, std::optional<int>(280));
++    QCOMPARE(receipt->undoBefore, 3);
++    QCOMPARE(receipt->undoAfter, 4);
++    QCOMPARE(receipt->redoBefore, 2);
++    QCOMPARE(receipt->redoAfter, 0);
 +    QVERIFY(!lm::parseKitCharacterTransactionReceipt(applied, 4, &error));
 +    QVERIFY(!error.isEmpty());
 +    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
 +        QByteArray(8193, 'x'), 5, &error));
 +    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
-+        R"({"schema":1,"viewId":5,"status":"invalid-request","extra":true})",
++        R"({"schema":2,"viewId":5,"status":"invalid-request","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"extra":true})",
 +        5, &error));
++    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"applied","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})",
++        5, &error));
++    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"readonly","history":{"undoBefore":3,"undoAfter":4,"redoBefore":0,"redoAfter":0}})",
++        5, &error));
++    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"invalid","history":{"undoBefore":3,"undoAfter":4,"redoBefore":0,"redoAfter":0}})",
++        5, &error));
++    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"future-status","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0}})",
++        5, &error));
++    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"readback-mismatch","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})",
++        5, &error));
++    const auto invalidReceipt = lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"invalid","history":{"undoBefore":3,"undoAfter":3,"redoBefore":1,"redoAfter":1}})",
++        5, &error);
++    QVERIFY(invalidReceipt.has_value());
++    QCOMPARE(invalidReceipt->status,
++             lm::KitCharacterTransactionStatus::Rejected);
++    const auto contextChanged = lm::parseKitCharacterTransactionReceipt(
++        R"({"schema":2,"viewId":5,"status":"context-changed","history":{"undoBefore":3,"undoAfter":4,"redoBefore":1,"redoAfter":0}})",
++        5, &error);
++    QVERIFY(contextChanged.has_value());
++    QCOMPARE(contextChanged->status,
++             lm::KitCharacterTransactionStatus::Rejected);
 +    const auto readonly = lm::parseKitCharacterTransactionReceipt(
-+        R"({"schema":1,"viewId":5,"status":"readonly"})", 5, &error);
++        R"({"schema":2,"viewId":5,"status":"readonly","history":{"undoBefore":3,"undoAfter":3,"redoBefore":1,"redoAfter":1}})",
++        5, &error);
 +    QVERIFY(readonly.has_value());
 +    QCOMPARE(readonly->status, lm::KitCharacterTransactionStatus::ReadOnly);
 +  }
    void nativeFontCatalogue() {
      open();
      QVERIFY2(session->fontCatalogueError().isEmpty(), qPrintable(session->fontCatalogueError()));
-@@ -2392,6 +2462,119 @@ private slots:
+@@ -2392,6 +2494,119 @@ private slots:
      QCOMPARE(readonlyFile.readAll(), readonlyBytes);
    }
    void characterFormatDialogWorkflow() {
@@ -218,7 +250,7 @@ index bccfaef..472204b 100644
      open("mixed script formatting.odt");
      auto *action = commands->get("writer.characterDialog");
      QVERIFY(action && action->uno == ".uno:FontDialog" &&
-@@ -2604,7 +2787,13 @@ private slots:
+@@ -2604,7 +2819,13 @@ private slots:
      prepare();
      const auto initial = prepared.last()[3].toMap();
      const auto styles = initial.value("fontStyles").toStringList();
@@ -232,7 +264,7 @@ index bccfaef..472204b 100644
      QVERIFY(bold >= 0 && bold != initial.value("fontStyleIndex").toInt());
      QVERIFY(session->updateCharacterFormat(
          initial.value("fontNameIndex").toInt(), bold, -1,
-@@ -2616,16 +2805,18 @@ private slots:
+@@ -2616,16 +2837,18 @@ private slots:
               QString("18.5 pt"));
      QTRY_VERIFY(commands->get("writer.bold")->checked);
      QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
@@ -252,7 +284,7 @@ index bccfaef..472204b 100644
 
      QSignalSpy saved(session, &lm::DocumentSession::saved);
      session->save();
-@@ -2639,7 +2830,7 @@ private slots:
+@@ -2639,7 +2862,7 @@ private slots:
      QTRY_VERIFY(session->textSelectionValid() && !session->dirty());
      prepare();
      QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
@@ -261,7 +293,7 @@ index bccfaef..472204b 100644
    }
    void shadowAndOutlineStateAndArgumentGuards() {
      auto config = lm::RuntimeConfig::discover();
-@@ -3065,7 +3256,13 @@ private slots:
+@@ -3065,7 +3288,13 @@ private slots:
          preparedData.value("fontName").toString() == QStringLiteral("Liberation Mono");
      const int crashName = crashNames.indexOf(
          alreadyMono ? "Liberation Serif" : "Liberation Mono");

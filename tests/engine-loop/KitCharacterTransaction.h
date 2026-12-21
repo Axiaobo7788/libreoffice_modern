@@ -11,6 +11,7 @@
 #include <QtMath>
 #include <QVariantMap>
 
+#include <limits>
 #include <optional>
 
 namespace lm {
@@ -28,6 +29,10 @@ struct KitCharacterTransactionReceipt {
       KitCharacterTransactionStatus::Rejected;
   std::optional<KitCharacterState> readback;
   QString nativeStatus;
+  int undoBefore = -1;
+  int undoAfter = -1;
+  int redoBefore = -1;
+  int redoAfter = -1;
 };
 
 namespace character_transaction_detail {
@@ -283,37 +288,74 @@ parseKitCharacterTransactionReceipt(const QByteArray &bytes, int expectedView,
   const auto schema = object.value(QStringLiteral("schema"));
   const auto view = object.value(QStringLiteral("viewId"));
   const auto status = object.value(QStringLiteral("status"));
-  if (!schema.isDouble() || schema.toDouble() != 1 ||
+  if (!schema.isDouble() || schema.toDouble() != 2 ||
       !view.isDouble() || view.toDouble() != view.toInt() ||
       view.toInt() != expectedView || !status.isString())
     return fail(QStringLiteral("Writer character transaction identity mismatch"));
 
+  const auto historyValue = object.value(QStringLiteral("history"));
+  if (!historyValue.isObject())
+    return fail(QStringLiteral("Writer character transaction history is missing"));
+  const auto history = historyValue.toObject();
+  if (history.size() != 4)
+    return fail(QStringLiteral("Malformed Writer character transaction history"));
+  const auto historyCount = [&](QStringView name) -> std::optional<int> {
+    const auto value = history.value(name.toString());
+    if (!value.isDouble() || value.toDouble() != value.toInt() ||
+        value.toDouble() < 0 ||
+        value.toDouble() > std::numeric_limits<int>::max())
+      return std::nullopt;
+    return value.toInt();
+  };
+  const auto undoBefore = historyCount(u"undoBefore");
+  const auto undoAfter = historyCount(u"undoAfter");
+  const auto redoBefore = historyCount(u"redoBefore");
+  const auto redoAfter = historyCount(u"redoAfter");
+  if (!undoBefore || !undoAfter || !redoBefore || !redoAfter)
+    return fail(QStringLiteral("Malformed Writer character transaction history"));
+
   KitCharacterTransactionReceipt result;
   result.viewId = view.toInt();
   result.nativeStatus = status.toString();
+  result.undoBefore = *undoBefore;
+  result.undoAfter = *undoAfter;
+  result.redoBefore = *redoBefore;
+  result.redoAfter = *redoAfter;
   if (!character_transaction_detail::safeText(result.nativeStatus))
     return fail(QStringLiteral("Malformed Writer character transaction status"));
-  if (result.nativeStatus == QStringLiteral("unchanged") ||
-      result.nativeStatus == QStringLiteral("readonly")) {
-    if (object.size() != 3)
+  const bool unchanged = result.nativeStatus == QStringLiteral("unchanged");
+  const bool readOnly = result.nativeStatus == QStringLiteral("readonly");
+  const bool invalid = result.nativeStatus == QStringLiteral("invalid");
+  const bool contextChanged =
+      result.nativeStatus == QStringLiteral("context-changed");
+  const bool applied = result.nativeStatus == QStringLiteral("applied");
+  const bool readbackMismatch =
+      result.nativeStatus == QStringLiteral("readback-mismatch");
+  if (!unchanged && !readOnly && !invalid && !contextChanged && !applied &&
+      !readbackMismatch)
+    return fail(QStringLiteral("Unknown Writer character transaction status"));
+
+  if (unchanged || readOnly || invalid) {
+    if (object.size() != 4 || result.undoAfter != result.undoBefore ||
+        result.redoAfter != result.redoBefore)
       return fail(QStringLiteral("Malformed Writer character transaction status"));
-    result.status = result.nativeStatus == QStringLiteral("unchanged")
+    result.status = unchanged
         ? KitCharacterTransactionStatus::Unchanged
-        : KitCharacterTransactionStatus::ReadOnly;
+        : (readOnly ? KitCharacterTransactionStatus::ReadOnly
+                    : KitCharacterTransactionStatus::Rejected);
     if (error)
       error->clear();
     return result;
   }
-  if (result.nativeStatus != QStringLiteral("applied") &&
-      result.nativeStatus != QStringLiteral("readback-mismatch")) {
-    if (object.size() != 3)
+  if (contextChanged) {
+    if (object.size() != 4)
       return fail(QStringLiteral("Malformed Writer character transaction status"));
     result.status = KitCharacterTransactionStatus::Rejected;
     if (error)
       error->clear();
     return result;
   }
-  if (object.size() != 7)
+  if (object.size() != 8)
     return fail(QStringLiteral("Malformed Writer character transaction readback"));
   const auto name = character_state_detail::stringField(
       object.value(QStringLiteral("fontName")));
@@ -325,9 +367,12 @@ parseKitCharacterTransactionReceipt(const QByteArray &bytes, int expectedView,
       object.value(QStringLiteral("fontPosture")), u"italic");
   if (!name || !height || !bold || !italic)
     return fail(QStringLiteral("Malformed Writer character transaction field"));
-  result.status = result.nativeStatus == QStringLiteral("applied")
+  result.status = applied
       ? KitCharacterTransactionStatus::Applied
       : KitCharacterTransactionStatus::Rejected;
+  if (result.undoBefore == std::numeric_limits<int>::max() ||
+      result.undoAfter != result.undoBefore + 1 || result.redoAfter != 0)
+    return fail(QStringLiteral("Writer character transaction history mismatch"));
   result.readback = KitCharacterState{result.viewId, *name, *height, *bold,
                                       *italic};
   if (error)

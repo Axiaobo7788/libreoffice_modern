@@ -207,7 +207,7 @@ index 25bce8b..408e360 100644
  }
 
  void LibreOfficeWorker::updateCharacterFormat(
-@@ -12868,6 +12949,151 @@ void LibreOfficeWorker::updateCharacterFormat(
+@@ -12868,6 +12949,143 @@ void LibreOfficeWorker::updateCharacterFormat(
      emit characterFormatUpdateResult(epoch, intent, contextGeneration, {},
                                       false, true, false, error);
    };
@@ -230,22 +230,15 @@ index 25bce8b..408e360 100644
 +    reject(error);
 +    return;
 +  }
-+  const int undoBefore = historyCount(false);
-+  const int redoBefore = historyCount(true);
 +  const auto paragraphBefore = paragraphSnapshot();
 +  const int selectionBefore = document->pClass->getSelectionType(document);
-+  if (undoBefore < 0 || redoBefore < 0) {
-+    reject("Character format could not establish native mutation state");
-+    return;
-+  }
 +  QString error;
 +  const auto current = writerCharacterBasicData(document, &error);
 +  if (!current || !characterFormatBasicValuesEqual(*current, expected) ||
 +      !characterFormatBasicCataloguesEqual(*current, expected) ||
 +      paragraphSnapshot() != paragraphBefore ||
 +      document->pClass->getA11yCaretPosition(document) != cursor ||
-+      document->pClass->getSelectionType(document) != selectionBefore ||
-+      historyCount(false) != undoBefore || historyCount(true) != redoBefore) {
++      document->pClass->getSelectionType(document) != selectionBefore) {
 +    reject(error.isEmpty()
 +               ? QStringLiteral(
 +                     "The native Character values changed before mutation")
@@ -307,8 +300,6 @@ index 25bce8b..408e360 100644
 +      m_epoch == epoch && paragraphSnapshot() == paragraphBefore &&
 +      document->pClass->getA11yCaretPosition(document) == cursor &&
 +      document->pClass->getSelectionType(document) == selectionBefore;
-+  const int undoAfter = historyCount(false);
-+  const int redoAfter = historyCount(true);
 +  bool updated = false;
 +  bool unchanged = false;
 +  bool mutationStarted = true;
@@ -321,23 +312,24 @@ index 25bce8b..408e360 100644
 +          target.value(QStringLiteral("fontNames")).toStringList(), &error);
 +      updated = documentStable && characterFormatBasicValuesEqual(readback, target) &&
 +          characterFormatBasicCataloguesEqual(readback, target) &&
-+          undoAfter == undoBefore + 1 && redoAfter == 0;
++          receipt->undoAfter == receipt->undoBefore + 1 &&
++          receipt->redoAfter == 0;
 +    } else if (receipt->status == KitCharacterTransactionStatus::ReadOnly) {
 +      mutationStarted = false;
-+      unchanged = documentStable && undoAfter == undoBefore &&
-+          redoAfter == redoBefore;
++      unchanged = documentStable;
 +      if (error.isEmpty())
 +        error = QStringLiteral("Writer became read-only before Character format");
 +    } else if (receipt->status == KitCharacterTransactionStatus::Unchanged) {
 +      mutationStarted = false;
 +      const auto after = writerCharacterBasicData(document, &error);
 +      unchanged = documentStable && after &&
-+          characterFormatBasicValuesEqual(*after, target) &&
-+          undoAfter == undoBefore && redoAfter == redoBefore;
++          characterFormatBasicValuesEqual(*after, target);
 +      if (error.isEmpty())
 +        error = QStringLiteral("LibreOffice left Character format unchanged");
 +    } else {
-+      mutationStarted = receipt->nativeStatus == QStringLiteral("context-changed") ||
++      mutationStarted = receipt->undoAfter != receipt->undoBefore ||
++                        receipt->redoAfter != receipt->redoBefore ||
++                        receipt->nativeStatus == QStringLiteral("context-changed") ||
 +                        receipt->nativeStatus == QStringLiteral("readback-mismatch");
 +      if (error.isEmpty())
 +        error = QStringLiteral("LibreOffice rejected Character format: %1")
@@ -359,7 +351,7 @@ index 25bce8b..408e360 100644
    if (!lokSupportsJsDialog(m_document.get())) {
      reject(tr("This runtime does not support native dialog events."));
      return;
-@@ -12908,6 +13134,7 @@ void LibreOfficeWorker::updateCharacterFormat(
+@@ -12908,6 +13126,7 @@ void LibreOfficeWorker::updateCharacterFormat(
    state->phase = CharacterFormatWorkerState::Phase::Mutate;
    state->deadline->start(30000);
    beginCharacterFormatDialog();
