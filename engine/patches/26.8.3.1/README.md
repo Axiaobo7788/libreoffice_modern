@@ -771,3 +771,39 @@ The verified identities and results are in
 Roll back by reversing only 0013 with zero fuzz, rebuilding `Library_sw`, omitting
 `--character-state` and selecting the complete 0012 stage. The shared gbuild tree must be
 returned to its recorded 0012 source and binary identity after evidence capture.
+
+### 0014 — script-aware Writer character state and typed consumer
+
+Apply 0014 after 0013. It replaces only the four-field reader inside the existing bounded
+query. `SwBaseShell::GetTextFontCtrlState` is Writer's own Formatting-toolbar state method;
+it resolves the active Latin/CJK/CTL slots and preserves invalid items for a mixed selection.
+Do not substitute `SfxBindings::QueryState`: the controlled negative probe showed that its
+dispatcher path collapsed mixed state to disabled.
+
+```bash
+p14="$PWD/engine/patches/26.8.3.1/0014-writer-script-character-state.patch"
+test "$(sha256sum "$p14" | cut -d' ' -f1)" = \
+  c1cc22bf1015695728fe42344911f17199c257db5752477da6f7dbe26fd943f4
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p14"
+make -C "$candidate" -f Makefile.gbuild -j2 Library_sw
+test "$(sha256sum "$candidate/instdir/program/libswlo.so" | cut -d' ' -f1)" = \
+  4d6eaa97aca5b8e70942813780205f4766ef3df1c1a222c19cf17024ae4c3f64
+```
+
+Stage the complete reviewed pair with `--character-state --script-character-state
+--character-consumer`. The last option admits only `KitCharacterState.h` (`b635719c…`) and
+`character-consumer.patch` (`e07b4a3a…`); the latter must apply with zero fuzz. The clean
+stage-10 manifest is `818102af…`. Update the experimental client's generated `KitPairPin.h`
+to that full digest, build only against the matching runtime, and never mix a prior helper or
+manifest into this stage.
+
+The direct probe must cover a Latin caret, a CJK caret, Select All mixed state, readonly state,
+an inactive document, unchanged files and unchanged Undo/Redo. The Modern feature gate must
+cover typed-schema rejection, epoch/context/ticket mismatch, timeout, helper loss/restart,
+readonly publication, mixed indeterminate state and one real Classic mouse formatting/focus
+path. The verified details and preserved negative evidence are in the
+[M1-26 runtime contract](../../../docs/runtime-contract.md#m1-26-script-aware-typed-character-state-consumer).
+
+Rollback by selecting the 0013 stage, omitting all three M1-26 staging options and rebuilding
+the experimental client with the 0013 manifest pin. This does not restore Character JSDialog
+on 26.8 and does not promote the candidate runtime.

@@ -1220,6 +1220,43 @@ the shared gbuild work tree was restored to the 0012 source and binary hashes af
 Modern typed transport, epoch/context publication, helper-loss behavior and any visible
 Character consumer remain M1-26. Production promotion is still HUMAN / BLOCKED.
 
+## M1-26 script-aware typed character-state consumer
+
+M1-25 established a read-only schema, but its direct merged item-set reader did not preserve
+Writer's active-script choice at a CJK caret and an attempted `SfxBindings::QueryState` rewrite
+collapsed a mixed selection to disabled. Patch 0014 (`c1cc22bf…`) therefore calls the same
+`SwBaseShell::GetTextFontCtrlState` method used by Writer's Formatting toolbar. The final
+`loktxdoc.cxx` is `2b235442…`, `libswlo.so` is `4d6eaa97…`, and the direct controlled report is
+`7253a52f…`. Writable CJK state, Latin state, all-four-field mixed state, readonly readability,
+inactive-document refusal, unchanged input SHA and `0/0` history all passed. The command-success
+reply for readonly `GoToEndOfLine` did not move the caret and remains explicit negative evidence;
+the test records observed state instead of treating request acceptance as semantic navigation.
+
+The staged client consumes that schema through a typed Engine message and `KitCharacterState`
+reader; QML receives only existing command states, never `.uno:WriterCharacterState`, Writer item
+IDs or raw JSON. `DocumentSession` correlates document epoch, text-context generation and a
+monotonic ticket, validates the returned view and focused paragraph again, and clears the four
+published states on timeout, malformed data, context invalidation, document reset or helper loss.
+Mixed values publish indeterminate state; unavailable values fail closed; readonly values remain
+readable while the controls stay non-mutating. The client patch is `e07b4a3a…`, reader
+`b635719c…`, and clean stage-10 runtime manifest `818102af…` on exact upstream
+`861effc5289d539f15c4c18d1ba8579ffd78728b`.
+
+The clean 15-function Writer character contract passed in the test-owned private offscreen
+session at `character-consumer-work/runs/feature-06-stage10/`. Shared Core Smoke then passed
+Foundation `5/5`, commands/clipboard `3/3`, and the real Classic mouse Bold/focus path `3/3`;
+the report is `character-consumer-work/results/shared-core-smoke-04-stage10/report.json`.
+Neither run started a compositor or Fcitx or addressed the host bus.
+
+Do not broaden this result to the complete Character dialog. Kit 26.8 has no usable JSDialog
+transport. The adjacent `shadowAndOutlineFontWorkflow` was reproduced after all mutations and its
+request-preparation rejection had `conflict=0`, all transaction fields zero and
+`jsDialogMissing=1`. Preserve the first missing-fixture null dereference, the later full-suite
+timeout, the independent Clear Direct Formatting Undo difference and the JSDialog failure. They
+are not hidden by the scoped PASS. M1-27 may replace only the common visible fields with an
+Engine-owned atomic mutation/receipt; it must not restore the removed ABI or sequence unrelated
+frontend commands as a fake transaction. Production promotion remains HUMAN / BLOCKED.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

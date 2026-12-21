@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-15**。
+状态日期：**2026-12-21**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -18,12 +18,12 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b3cad5a3d9434f44f2fcccfe3b81d392415dce74`
-REMAINDER_AUDIT_SOURCE: `b3cad5a3d9434f44f2fcccfe3b81d392415dce74`
+CURRENT_CHECKPOINT_SOURCE: `d8a9aa03556f900746ec87410bbc41c44691f9d3`
+REMAINDER_AUDIT_SOURCE: `d8a9aa03556f900746ec87410bbc41c44691f9d3`
 ACTIVE_MILESTONE: `Phase 2 / M1 — Writer 输入顺序与 Engine 迁移，PARTIAL，投产 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M1-26 / ACTIVE — Writer character state 的 typed Modern consumer`
-NEXT_READY: `READY — 将已验证的 schema-1 character snapshot 接入 helper/session 的 typed 读取路径，先完成 epoch/view/context、mixed/unavailable、late result 与 helper restart 拒绝，再决定现有「格式 → 字符」可显示的最小子集。`
-VALIDATION_STATUS: `b3cad5a 在精确 26.8.3.1 source 上通过 patch-stack source guard、-Werror 公开 Kit 探针、私有 offscreen 可写/只读/混合选区/非当前文档差分。manifest 37e5c016…；输入 ODT 与另一文档 SHA 均不变，Undo/Redo 均 0。完整强门禁、产品 consumer、实验 CI NOT RUN。`
+CURRENT_PRODUCT_BATCH: `M1-27 / ACTIVE — 26.8 dialog-free Character basics transaction`
+NEXT_READY: `READY — 以已封版的 script-aware typed state 为输入，验证「格式 → 字符」常用 Font/Size/Bold/Italic 的最小原子 mutation/receipt 契约；先证明单次 Undo、精确 readback、stale/readonly/helper-loss 语义，再决定 Qt surface。不得恢复 JSDialog ABI 或把 raw UNO 暴露给 QML。`
+VALIDATION_STATUS: `d8a9aa 的 0014 + typed consumer 已在精确 26.8.3.1 stage-10（manifest 818102af…）封版：公开 Kit script-aware writable/readonly/mixed/inactive probe PASS；15 项 character consumer 契约 PASS；Shared Core Smoke 11 个断言项 PASS（保存/只读/重启、命令/剪贴板、真实 Classic 鼠标格式化焦点）。完整强门禁、实验分支 hosted CI、生产 promotion NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
@@ -31,7 +31,7 @@ CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 SHA。本地 main `0ff48ae` 领先 4 笔。实验与正式分支分离，实验运行时为 26.8.3.1，main 保留 25.8.3.2。完整交接因探针、关键词输入与保存保护相对上次强验证源的差异 BLOCKED，历史缺失文件见下。架构 ACCEPT WITH CONDITIONS，Classic / Writer PARTIAL。
+- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `d8a9aa0`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。完整交接因实验补丁栈相对上次强验证源的差异仍为 BLOCKED；架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -59,8 +59,9 @@ CI_STATUS: `SUCCESS`
 - M1-22 [页样式](../runtime-contract.md#m1-22-writer-page-style-status) Kit 只启用现有状态订阅，同一会话先后显示 FolioA、只读 FolioB 和默认值，原件哈希不变。
 - M1-23 [编译版](../runtime-contract.md#m1-23-compiled-writer) 两档均显示合成 ODT 文字。原始空日志失败、每次 86 条绑定错误和 DPR 2 下半页未绘制均留存。
 - M1-24 [应用退出与版本](../runtime-contract.md#m1-24-compiled-writer-lifetime-and-capture) 编译版退出错误已消失，DPR 2 下方页面恢复。只读文档对应的运行时名称由会话报告，关于窗口显示 LibreOfficeDev 26.8.3.1。无文档不显示缓存值。
-- M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 已用与 Writer Character 对话框同源的 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态。uniform/mixed/readonly 均通过；第二文档成为 current view 后旧文档返回空 JSON；两文档 SHA 与 history 不变。这只是 Engine primitive，没有完成 Modern consumer 或字符修改。
-- Remainder：M1-26 应把该快照通过 typed helper/session 路径交给现有产品面，不向 QML 泄漏 `.uno` 或 Writer 内部 identity。mixed/unavailable、旧 epoch/view/context、late result 和 helper restart 必须 fail closed。另有 PDF 蒙版、隐式 RTL 与分发验证缺口。投产仍需完整强验证及 Human。
+- M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
+- M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
+- Remainder：M1-27 只针对正式可见 `Format > Character` 的常用 Font/Size/Bold/Italic，先证明一个 Engine-owned 原子 mutation + correlated receipt 能在 26.8 形成单步 Undo 与精确 readback。若只能依赖 timing、任意 callback 或多条独立 UNO，则保持入口不可用。PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -95,7 +96,7 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 candidate, policy review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M1-26 / typed character-state consumer
+### Phase 2 Architecture Batch — M1-26 / typed character-state consumer — SEALED
 
 ```text
 ROOT_CAUSE: M1-25 proves authoritative native character state, but it remains a raw experimental Kit query. Modern cannot consume it with epoch/view/context ownership.
@@ -109,6 +110,40 @@ UPSTREAM_TOUCH_SURFACE: Reuse patch 0013 only; no additional Core change unless 
 EXPECTED_REBASE_RISK: Low in Modern transport, moderate at the localized Kit query. Mixed scripts and document switches are the main semantic risks.
 SUCCESS_CRITERIA: Current uniform state reaches the product consumer; mixed/unavailable remains indeterminate; readonly is readable; stale epoch/view/context, late result and helper restart cannot publish another document's state.
 ROLLBACK_CONDITION: Keep the 26.8 Character action unavailable if state aliases across documents, requires timing, mutates history/content or cannot fail closed after helper loss.
+```
+
+Evidence source `d8a9aa0`: 0014 patch `c1cc22bf…`, patched `loktxdoc.cxx`
+`2b235442…`, `libswlo.so` `4d6eaa97…`, typed reader `b635719c…`, staged client
+patch `e07b4a3a…` and stage-10 manifest `818102af…`. The direct Kit report is
+`7253a52f…`; the clean 15-function consumer contract and Shared Core Smoke ran in
+test-owned offscreen sessions with no compositor or Fcitx. The latter passed Foundation 5/5,
+commands/clipboard 3/3 and Classic mouse formatting 3/3. The Character JSDialog remains
+unsupported on 26.8 and is not relabelled as a consumer failure or a restored feature.
+
+```text
+ADDED_CORE_LOC: 12 (0014; 5 replaced)
+ADDED_MODERN_LOC: 442 staged-client insertions (including bounded tests)
+REMOVED_MODERN_WORKAROUND_LOC: 0 (legacy 25.8 path retained as historical regression oracle)
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized candidate; upstream policy review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M1-27 / dialog-free Character basics transaction
+
+```text
+ROOT_CAUSE: Kit 26.8 removed the JSDialog transport, so the visible Format > Character workflow cannot prepare or atomically apply even the common four values now available through M1-26.
+HYPOTHESIS: One bounded Engine-owned mutation for Font/Size/Bold/Italic, correlated to one operation identity and followed by authoritative readback, can replace multiple frontend commands and produce one Writer Undo step without exposing Core identities.
+CURRENT_WORKAROUNDS: The 25.8 historical path opens and parses CharacterPropertiesDialog; existing individual toolbar commands cannot by themselves prove one atomic dialog Apply or one correlated receipt on 26.8.
+TARGET_PRIMITIVE: Versioned CharacterBasics target + current-state precondition + operation receipt/readback, implemented at the narrowest Writer/Kit boundary that can own one undo transaction.
+EXPECTED_USER_VALUE: Restore the common visible Character workflow on the active 26.8 Engine while keeping unsupported tabs/fields explicitly unavailable.
+EXPECTED_WORKAROUND_DELETION: Remove 26.8 dependence on native Character dialog layout for the four verified fields and avoid a frontend sequence of uncorrelated raw UNO mutations.
+NON_GOALS: No full Character dialog parity, no JSDialog ABI restoration, no generic property bag, no QML UNO/Sw/Sfx knowledge and no production promotion.
+UPSTREAM_TOUCH_SURFACE: Bounded Writer/Kit patch only if stock public APIs cannot provide atomic mutation plus receipt; no layout/filter/model rewrite.
+EXPECTED_REBASE_RISK: Moderate: Writer undo grouping, script-specific font slots, mixed-selection preconditions and callback reentrancy require exact tests.
+SUCCESS_CRITERIA: Controlled uniform selection applies one or more changed common fields with one correlated success receipt, exact native readback, one Undo/Redo unit, dirty/save/reopen correctness, readonly/stale/helper-loss refusal and no timing dependency.
+ROLLBACK_CONDITION: Keep the Character entry unavailable on multi-step history, ambiguous target/readback, partial mutation, stale success, timing dependency or wider-than-bounded Core changes.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
