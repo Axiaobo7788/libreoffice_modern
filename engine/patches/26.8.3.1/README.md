@@ -874,3 +874,32 @@ Rollback by reversing only 0017 with zero fuzz, rebuilding `Library_sw`, omittin
 `--character-history-receipt`, and selecting the complete manifest-bound 0016 stage. Do not mix
 the schema-2 client with a schema-1 runtime, and do not use a timing delay or a separately sampled
 Undo count as a substitute.
+
+### 0019 — identity-correlated current Writer field update
+
+Apply 0019 only after the reviewed 0018 current-field identity stage. It adds one unstable-tail
+semantic operation for the existing Writer **Update Selected Field** workflow. The call accepts the
+document-lifetime opaque identity published by 0018 and revalidates that identity under the same
+Solar mutex that performs the update. Its schema-1 receipt reports the native outcome, target
+identity before/after, expansion change, Undo/Redo counts and modified state.
+
+The first bounded implementation supports Writer reference fields only. A reference refresh is
+derived display state: creating a conventional replace-field Undo action for a copy of the same
+field neither recalculates the reference nor survives Writer's automatic reference refresh. The
+localized `DocumentFieldsManager` branch therefore recalculates a selected reference directly and
+requires the existing Undo and Redo counts to remain unchanged. Undo/Redo continues to own the
+underlying referenced-content edit; after Redo the caller must explicitly refresh the derived
+reference again. Other field types fail closed as `unsupported-type` until their own semantic and
+history contracts are proven.
+
+The direct oracle uses a generated ODT with two distinct bookmark references. It proves invalid,
+foreign, absent, different-target and readonly refusal; exact first-target update; immediate paint
+change; no history pollution; Undo/Redo of the source edit; explicit post-Redo refresh; and saved
+ODT content. It runs with `svp`, a private profile and XDG/HOME roots, and a disabled session-bus
+address. No fixed delay, raw `.uno:UpdateSelectedField`, displayed-text identity or generic UNO
+completion heuristic participates in the contract.
+
+Rollback by reversing only 0019 with zero fuzz and rebuilding `Library_sw`, `Library_sofficeapp`
+and `Library_vcl`. A Modern consumer must not call this tail unless its manifest admits the exact
+0019 patch, source/header digests and rebuilt libraries; the existing raw command rejection remains
+in force until that typed consumer and original Classic entry are validated.

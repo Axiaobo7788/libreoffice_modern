@@ -1,0 +1,229 @@
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -1225,0 +1226,2 @@
++static char* doc_updateWriterCurrentField(LibreOfficeKitDocument* pThis,
++                                          const char* pExpectedIdentity);
+@@ -1547,0 +1550 @@
++        m_pDocumentClass->updateWriterCurrentField = doc_updateWriterCurrentField;
+@@ -6989,0 +6993,22 @@
++    return convertOString(aJsonWriter.finishAndGetAsOString());
++}
++
++static char* doc_updateWriterCurrentField(LibreOfficeKitDocument* pThis,
++                                          const char* pExpectedIdentity)
++{
++    comphelper::ProfileZone aZone("doc_updateWriterCurrentField");
++
++    SolarMutexGuard aGuard;
++    SetLastExceptionMsg();
++
++    ITiledRenderable* pDoc = getTiledRenderable(pThis);
++    if (!pDoc)
++    {
++        SetLastExceptionMsg(u"Document doesn't support tiled rendering"_ustr);
++        return nullptr;
++    }
++
++    tools::JsonWriter aJsonWriter;
++    pDoc->updateWriterCurrentField(
++        pExpectedIdentity ? OUString::fromUtf8(pExpectedIdentity) : OUString(),
++        aJsonWriter);
+--- a/include/LibreOfficeKit/LibreOfficeKit.h
++++ b/include/LibreOfficeKit/LibreOfficeKit.h
+@@ -592,0 +593,6 @@
++    /** Updates the current Writer field only when its document-lifetime
++        identity matches pExpectedIdentity. Returns a JSON operation receipt;
++        the returned string must be released with free(). */
++    char* (*updateWriterCurrentField) (LibreOfficeKitDocument* pThis,
++                                       const char* pExpectedIdentity);
++
+--- a/include/LibreOfficeKit/LibreOfficeKit.hxx
++++ b/include/LibreOfficeKit/LibreOfficeKit.hxx
+@@ -378,0 +379,12 @@
++    /** Update the current Writer field after atomically validating its
++     * document-lifetime identity.
++     *
++     * @return a malloc-allocated JSON receipt, or nullptr when unsupported.
++     */
++    char* updateWriterCurrentField(const char* pExpectedIdentity)
++    {
++        if (!LIBREOFFICEKIT_DOCUMENT_HAS(mpDoc, updateWriterCurrentField))
++            return nullptr;
++        return mpDoc->pClass->updateWriterCurrentField(mpDoc, pExpectedIdentity);
++    }
++
+--- a/include/vcl/ITiledRenderable.hxx
++++ b/include/vcl/ITiledRenderable.hxx
+@@ -474,0 +475,7 @@
++
++    /** Updates the current Writer field only when its document-lifetime
++     * identity matches rExpectedIdentity. Non-Writer implementations return
++     * an unsupported receipt.
++     */
++    virtual void updateWriterCurrentField(const OUString& rExpectedIdentity,
++                                          tools::JsonWriter& rJsonWriter);
+--- a/sw/inc/unotxdoc.hxx
++++ b/sw/inc/unotxdoc.hxx
+@@ -512,0 +513,4 @@
++    /// @see vcl::ITiledRenderable::updateWriterCurrentField().
++    void updateWriterCurrentField(const OUString& rExpectedIdentity,
++                                  tools::JsonWriter& rJsonWriter) override;
++
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1444,0 +1445,130 @@
++void SwXTextDocument::updateWriterCurrentField(const OUString& rExpectedIdentity,
++                                               tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++
++    auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++    SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
++    if (!pView || !pShell || pView->GetDocShell() != m_pDocShell
++        || &pShell->GetView() != pView)
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++
++    const int nView = SfxLokHelper::getView(*pView);
++    rJsonWriter.put("viewId", nView);
++    auto& rUndoManager = pShell->GetDoc()->GetUndoManager();
++    const size_t nUndoBefore = rUndoManager.GetUndoActionCount();
++    const size_t nRedoBefore = rUndoManager.GetRedoActionCount();
++    const bool bModifiedBefore = m_pDocShell->IsModified();
++    const auto writeReceipt = [&]() {
++        {
++            auto aHistory = rJsonWriter.startNode("history");
++            rJsonWriter.put("undoBefore", static_cast<sal_Int64>(nUndoBefore));
++            rJsonWriter.put("undoAfter",
++                            static_cast<sal_Int64>(rUndoManager.GetUndoActionCount()));
++            rJsonWriter.put("redoBefore", static_cast<sal_Int64>(nRedoBefore));
++            rJsonWriter.put("redoAfter",
++                            static_cast<sal_Int64>(rUndoManager.GetRedoActionCount()));
++        }
++        {
++            auto aModified = rJsonWriter.startNode("modified");
++            rJsonWriter.put("before", bModifiedBefore);
++            rJsonWriter.put("after", m_pDocShell->IsModified());
++        }
++    };
++
++    if (nView < 0)
++    {
++        rJsonWriter.put("status", "unavailable");
++        writeReceipt();
++        return;
++    }
++    if (rExpectedIdentity.isEmpty()
++        || rExpectedIdentity != OUString::number(rExpectedIdentity.toUInt64()))
++    {
++        rJsonWriter.put("status", "invalid");
++        writeReceipt();
++        return;
++    }
++
++    SwField* pField = pShell->GetCurField();
++    if (!pField)
++    {
++        rJsonWriter.put("status", "none");
++        writeReceipt();
++        return;
++    }
++    SwFormatField* pFormat = pField->GetTyp()->FindFormatForField(pField);
++    if (!pFormat || !pFormat->IsFieldInDoc())
++    {
++        rJsonWriter.put("status", "unavailable");
++        writeReceipt();
++        return;
++    }
++    rtl::Reference<SwXTextField> xField
++        = SwXTextField::CreateXTextField(pShell->GetDoc(), pFormat);
++    if (!xField.is())
++    {
++        rJsonWriter.put("status", "unavailable");
++        writeReceipt();
++        return;
++    }
++
++    const sal_uInt64 nIdentity = getOrCreateWriterFieldIdentity(xField);
++    const OUString aIdentity = OUString::number(nIdentity);
++    rJsonWriter.put("identity", aIdentity);
++    rJsonWriter.put("typeId", static_cast<sal_Int32>(pField->GetTyp()->Which()));
++    if (rExpectedIdentity != aIdentity)
++    {
++        rJsonWriter.put("status", "stale");
++        writeReceipt();
++        return;
++    }
++    if (pField->GetTyp()->Which() != SwFieldIds::GetRef)
++    {
++        rJsonWriter.put("status", "unsupported-type");
++        writeReceipt();
++        return;
++    }
++    if (m_pDocShell->IsReadOnly() || pView->IsLokReadOnlyView()
++        || pShell->HasReadonlySel() || pFormat->IsProtect())
++    {
++        rJsonWriter.put("status", "readonly");
++        writeReceipt();
++        return;
++    }
++
++    const OUString aExpandedBefore = pField->ExpandField(true, nullptr);
++    pShell->UpdateOneField(*pField);
++
++    SwField* pAfter = pShell->GetCurField();
++    SwFormatField* pAfterFormat
++        = pAfter ? pAfter->GetTyp()->FindFormatForField(pAfter) : nullptr;
++    rtl::Reference<SwXTextField> xAfter
++        = pAfterFormat && pAfterFormat->IsFieldInDoc()
++              ? SwXTextField::CreateXTextField(pShell->GetDoc(), pAfterFormat)
++              : nullptr;
++    const sal_uInt64 nIdentityAfter
++        = xAfter.is() ? getOrCreateWriterFieldIdentity(xAfter) : 0;
++    if (!pAfter || !xAfter.is() || nIdentityAfter != nIdentity)
++    {
++        rJsonWriter.put("status", "identity-changed");
++        writeReceipt();
++        return;
++    }
++
++    rJsonWriter.put("identityAfter", OUString::number(nIdentityAfter));
++    const bool bExpandedChanged
++        = pAfter->ExpandField(true, nullptr) != aExpandedBefore;
++    rJsonWriter.put("expandedChanged", bExpandedChanged);
++    const bool bHistoryExact
++        = rUndoManager.GetUndoActionCount() == nUndoBefore
++          && rUndoManager.GetRedoActionCount() == nRedoBefore;
++    rJsonWriter.put("status", bHistoryExact
++                                  ? (bExpandedChanged ? "applied" : "unchanged")
++                                  : "history-mismatch");
++    writeReceipt();
++}
++
+--- a/vcl/source/app/ITiledRenderable.cxx
++++ b/vcl/source/app/ITiledRenderable.cxx
+@@ -98,0 +99,7 @@
++
++void ITiledRenderable::updateWriterCurrentField(const OUString& /*rExpectedIdentity*/,
++                                                tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("status", "unsupported");
++}
+--- a/sw/source/core/doc/DocumentFieldsManager.cxx
++++ b/sw/source/core/doc/DocumentFieldsManager.cxx
+@@ -513,0 +514,12 @@
++        // A reference field refresh changes derived display state rather than
++        // the referenced document content. Replacing it with a copy of itself
++        // neither recalculates the reference nor creates a meaningful undo
++        // snapshot, so update the selected field directly without polluting
++        // the document history.
++        if (pDstField == &rSrcField && nFieldWhich == SwFieldIds::GetRef)
++        {
++            static_cast<SwGetRefField*>(pDstField)->UpdateField(pDstTextField, nullptr);
++            pDstFormatField->ForceUpdateTextNode();
++            return false;
++        }
++
