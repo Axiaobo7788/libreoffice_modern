@@ -1338,6 +1338,38 @@ core entry, and retains fail-closed cleanup. Both failures remain negative evide
 This batch adds no LibreOffice Core patch, Writer command, IPC schema, package or production
 runtime. Production Promotion and the full M1 differential gate remain HUMAN / BLOCKED.
 
+## M3-1 dedicated Writer character-state getter
+
+Source `05ef390` closes the bounded M3 state-boundary cleanup on the exact
+LibreOffice 26.8.3.1 Engine Base. Patch
+`engine/patches/26.8.3.1/0016-writer-character-state-getter.patch`
+(`e32a6b2ad1189b44297560162a937bd2a598f5a3a6662ade2b06ed5bd8ab1238`)
+adds a dedicated `getWriterCharacterState` tail and removes the private
+`getCommandValues(".uno:WriterCharacterState")` special case. The old pseudo-UNO
+query is explicitly tested to return null; the helper no longer owns that private command literal.
+
+The admitted final stage is
+`.local/m1-26.8.3-differential/engine-loop-01/engine-contract-01/stage-05-character-state-getter`
+with manifest `86fc3ca8373faaeeff70878ef2466e8500c167d46ae5b3d2e884aca9db1f0d66`
+and identity `f90ead91ae8762a6e51e73ebcb0ac8a2830a122c21c2987bd54de566177c9530`.
+It declares `writer.character-state` v2 bound to the dedicated getter while the existing
+Character transaction remains v1. Admission rejects old stages, old capability versions,
+wrong patch/source/header/library identities and mutated header inventories before loading Kit.
+
+The direct state report `35ef05912ac2f4fc33771ebb88af849a4e2761b7bfdb9a7c4fca25a3b3df95f6`
+preserves Latin/CJK/CTL, mixed and readonly semantics. The unchanged transaction report
+`6f8fb73ccd9e2d9a7e242cbfa92e3e29b0f519a66cf7e493ac9332da6761f100`
+preserves one-step mutation, Undo/Redo and save/reopen. Seven targeted Character/session/
+validation/Classic tests passed; isolated Shared Core Smoke passed 11/11 with report
+`ad997c6df0f34e69c69902548666c981a9afdcfd1b9b3b9d4af766f87a9995e9`.
+The test-owned sessions used neither Fcitx nor host-bus access.
+
+Negative evidence is retained: the first staged patch had a malformed hunk, the first checker
+link omitted PIC/PIE flags, and patch context whitespace initially failed `git diff --check`.
+Each failed before product acceptance and was corrected without weakening admission or tests.
+This batch does not solve stock threaded ordering and does not authorize Production Promotion;
+26.8.3.1 remains experimental and HUMAN / BLOCKED for promotion.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

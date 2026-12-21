@@ -18,22 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `39fba0fd3159f084cf8a3da1fc91d6cace6d94ad`
-REMAINDER_AUDIT_SOURCE: `39fba0fd3159f084cf8a3da1fc91d6cace6d94ad`
-ACTIVE_MILESTONE: `Phase 2 / M3 — Authoritative Character Formatting State slice，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M3-1 / CONTRACT — dedicated Writer character-state Engine getter`
-NEXT_READY: `READY — 将已验证的 script-aware Character state 从 getCommandValues(".uno:WriterCharacterState") 私有伪 UNO 隧道迁移为 manifest-admitted 的 bounded dedicated Engine tail；复用同一 Writer Core 状态方法与现有 typed reader，删除 helper 的私有命令名知识，并证明 uniform/mixed/readonly/current-view/state-only/history-save 不变量。不得扩成 generic state/property API。`
-VALIDATION_STATUS: `39fba0f 在精确 26.8.3.1 stage-03（manifest 9ff88068…，identity 4dc9c1e3…）完成 M2-1：worker/backend/Foundation/Validation 目标编译 PASS；纯 Qt checker 接纳 exact stage，并拒绝 contract identity/capability/source/patch/header/4-library/header-inventory/旧 stage/ABI 负对照；未加载 Kit。580b6f6 的 Python 3.14 staging symlink 修复由 runtime-tool 25/25 PASS。M1-27 真实 Writer 语义证据仍归 fbfa73c/stage-06；本轮 GUI/Writer workflow、完整 M1 差分强门禁、实验分支 hosted CI 与 Production Promotion NOT RUN。`
+CURRENT_CHECKPOINT_SOURCE: `05ef3901c6e62a1afaf0a4a50c7b394a6a7bd70f`
+REMAINDER_AUDIT_SOURCE: `05ef3901c6e62a1afaf0a4a50c7b394a6a7bd70f`
+ACTIVE_MILESTONE: `Phase 2 / M4 — Operation Receipt / Transaction slice，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M4-1 / CONTRACT — Character transaction-local authoritative history receipt`
+NEXT_READY: `READY — 在现有 applyWriterCharacterFormat 同一 Writer Core 调用和 SolarMutex 作用域内记录 authoritative Undo/Redo before/after counts，将 writer.character-format-transaction manifest capability 升为 v2，并让 worker 删除该事务的跨边界 history reconstruction；继续保留 document/view/context/ticket、stale/late、readonly、readback、save/reopen 与 helper restart 防线。不得扩成 generic receipt framework、物理按键 completion、operation nonce 或新增格式字段。`
+VALIDATION_STATUS: `05ef390 在精确 26.8.3.1 stage-05（manifest 86fc3ca8…，identity f90ead91…）完成 M3-1：dedicated getWriterCharacterState getter 替代私有 .uno:WriterCharacterState 隧道，old pseudo-UNO query 明确返回 null；direct state probe 与既有 transaction probe 均 PASS，7/7 Character/Session/Validation/Classic targeted CTest PASS，Shared Core Smoke 11/11 PASS。admission 接纳 exact stage，并拒绝旧 stage、旧 capability、错误 source/header/library/patch/header inventory；runtime-tool 25/25、handoff 91/91、privacy 423 tracked text files PASS。首次 malformed patch hunk、非 PIC checker link 失败与 patch context whitespace 均保留为负证据并已修复。完整 M1 差分强门禁、实验分支 hosted CI 与 Production Promotion NOT RUN。`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`39fba0fd3159f084cf8a3da1fc91d6cace6d94ad`
+最新验证应用 source：`05ef3901c6e62a1afaf0a4a50c7b394a6a7bd70f`
 
-该 source 的验证范围是 compile/admission；最新真实 Character workflow source 仍为 `fbfa73cde85e753a22de3ec63f4de060324f4485`。
+该 source 已复用并重新通过 M1-26 state 与 M1-27 transaction 真实 Character workflow；其 Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `39fba0f`（尚未 push/hosted CI），与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M2-1 已让完整 0013..0015 stage 通过单一 manifest-bound Engine contract fail closed；它没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 只对应上列 CI SHA。当前实验分支 `codex/m1-stock-lok-reproducer` 在 `05ef390`（本段记录时尚未 push/hosted CI），与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M3-1 已让专用 Character state getter 通过 manifest admission、真实 state/transaction workflow 与隔离 Shared Core Smoke；它没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -64,7 +64,7 @@ CI_STATUS: `SUCCESS`
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
 - M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
-- Current remainder：M3-1 只把 M1-26 已验证的 authoritative Character state 从私有 `.uno` 字符串隧道迁到 manifest-admitted dedicated Engine tail；不增加字段或用户功能。M1 的 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。M2 admission 已封版，不存在需要继续枚举 manifest 变体或 M1-27 Character race 的高信息价值实验。
+- Current remainder：M3-1 已封版；M4-1 只把现有 Character transaction 的 Undo/Redo before/after counts 收进同一 Core call 的 versioned receipt，删除 worker 的跨边界 history reconstruction。它不建立通用回执框架，也不声称解决物理 Tab/threaded ordering。M1 的 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。不存在需要继续枚举 manifest 变体或 M1-27 Character race 的高信息价值实验。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -209,7 +209,7 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 0 (Modern loader/staging boundary only)
 ```
 
-### Phase 2 Architecture Batch — M3-1 / dedicated Writer character-state Engine getter
+### Phase 2 Architecture Batch — M3-1 / dedicated Writer character-state Engine getter — SEALED
 
 ```text
 ROOT_CAUSE: M1-26 made Character state authoritative and typed, but the helper still obtains it through getCommandValues(".uno:WriterCharacterState"); this leaks a private pseudo-UNO command into the Modern Engine adapter while M1-27 mutation already uses a dedicated tail.
@@ -223,6 +223,41 @@ UPSTREAM_TOUCH_SURFACE: Bounded additive LOK/ITiledRenderable/SwXTextDocument ge
 EXPECTED_REBASE_RISK: Low-to-moderate; the public unstable class tail and Writer state method are localized, but ABI/header identity and current-view lifetime require exact negative tests.
 SUCCESS_CRITERIA: Dedicated getter returns byte-for-byte equivalent schema/value semantics for Latin, CJK, mixed, readonly and inactive/current-view cases; helper contains no private state command literal; no history/dirty/save mutation; wrong/partial runtime remains rejected; existing basic Character workflow regressions remain green.
 ROLLBACK_CONDITION: Revert to the sealed M2 stage and keep M3 unshipped if the getter broadens Core knowledge, loses mixed/script state, introduces lifetime ambiguity, requires generic frontend parsing or cannot preserve existing M1-26/27 semantics deterministically.
+```
+
+Evidence source `05ef390`: patch 0016 `e32a6b2…`, stage-05 manifest `86fc3ca8…`,
+identity `f90ead91…`, direct state report `35ef0591…`, direct transaction report
+`6f8fb73c…` and isolated Shared Core Smoke report `ad997c6d…`. The dedicated getter
+preserved the exact script-aware schema while the removed pseudo-UNO query now returns null.
+Seven targeted Character/session/validation/Classic tests and all eleven Shared Core assertions
+passed in test-owned environments without Fcitx or host-bus access. Initial malformed patch,
+non-PIC checker link and patch-context whitespace failures remain negative evidence. Production
+Promotion remains HUMAN / BLOCKED.
+
+```text
+ADDED_CORE_LOC: 109 additions / 60 deletions (net +49; existing state body moved out of the pseudo-command branch)
+ADDED_MODERN_LOC: 11 staged production additions plus bounded admission/probe/staging tests
+REMOVED_MODERN_WORKAROUND_LOC: 4 helper pseudo-command invocation lines and the private command literal
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized candidate; upstream policy review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M4-1 / Character transaction-local authoritative history receipt
+
+```text
+ROOT_CAUSE: applyWriterCharacterFormat returns status and readback, but Modern separately queries Undo/Redo counts before and after the call and reconstructs whether exactly one transaction committed across the Engine boundary.
+HYPOTHESIS: Capturing Undo/Redo counts inside the same Writer Core call and SolarMutex scope, then returning them in a versioned receipt, can make this bounded transaction self-verifying and delete the cross-boundary history reconstruction.
+CURRENT_WORKAROUNDS: The worker performs multiple generic UndoCount/RedoCount queries around the mutation and combines those observations with status/readback after control returns across the boundary.
+TARGET_PRIMITIVE: writer.character-format-transaction v2 receipt carrying authoritative undoBefore/undoAfter/redoBefore/redoAfter from the same Core call, consumed by the existing typed transaction parser.
+EXPECTED_USER_VALUE: Reject ambiguous Character mutations while preserving one-step Undo/Redo and save/reopen correctness without relying on separately sampled history state.
+EXPECTED_WORKAROUND_DELETION: Remove worker critical-path history-count sampling for this Character transaction; retain epoch/context/ticket/readback and external lifecycle guards.
+NON_GOALS: No generic receipt framework, physical key/Tab completion, operation nonce without an asynchronous need, new formatting fields, Classic feature work or Production Promotion.
+UPSTREAM_TOUCH_SURFACE: Localized extension of the existing 0015 Core transaction method/receipt plus typed parser and manifest capability version only.
+EXPECTED_REBASE_RISK: Low-to-moderate; Undo-manager counts are read inside the Writer call and receipt schema changes, without touching document model, layout or filters.
+SUCCESS_CRITERIA: Applied emits exactly undoBefore to undoAfter +1 with redo reset; unchanged/readonly preserve counts; malformed or impossible receipts fail closed; repeat/Undo/Redo/save/reopen/readonly/stale/helper-restart tests remain green; worker no longer samples generic pre/post history for this transaction.
+ROLLBACK_CONDITION: Reject the slice if counts cannot be captured atomically, disagree with real Undo/Redo, broaden the public API, or create false confidence for unrelated key commands.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
