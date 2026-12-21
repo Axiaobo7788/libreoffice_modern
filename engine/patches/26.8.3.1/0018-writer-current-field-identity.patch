@@ -1,0 +1,153 @@
+--- a/include/LibreOfficeKit/LibreOfficeKit.h
++++ b/include/LibreOfficeKit/LibreOfficeKit.h
+@@ -587,0 +588,5 @@
++    /** Returns an authoritative snapshot of the current Writer field with an
++        opaque document-lifetime identity. The returned string must be
++        released with free(). */
++    char* (*getWriterCurrentFieldState) (LibreOfficeKitDocument* pThis);
++
+--- a/include/LibreOfficeKit/LibreOfficeKit.hxx
++++ b/include/LibreOfficeKit/LibreOfficeKit.hxx
+@@ -367,0 +368,11 @@
++    /** Return the current Writer field identity snapshot.
++     *
++     * @return a malloc-allocated JSON snapshot, or nullptr when unsupported.
++     */
++    char* getWriterCurrentFieldState()
++    {
++        if (!LIBREOFFICEKIT_DOCUMENT_HAS(mpDoc, getWriterCurrentFieldState))
++            return nullptr;
++        return mpDoc->pClass->getWriterCurrentFieldState(mpDoc);
++    }
++
+--- a/include/vcl/ITiledRenderable.hxx
++++ b/include/vcl/ITiledRenderable.hxx
+@@ -468,0 +469,6 @@
++
++    /** Returns an authoritative current Writer field snapshot with a
++     * document-lifetime opaque identity. This is intentionally appended to
++     * preserve all pre-existing tiled-renderable virtual slots.
++     */
++    virtual void getWriterCurrentFieldState(tools::JsonWriter& rJsonWriter);
+--- a/vcl/source/app/ITiledRenderable.cxx
++++ b/vcl/source/app/ITiledRenderable.cxx
+@@ -92,0 +93,6 @@
++
++void ITiledRenderable::getWriterCurrentFieldState(tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("status", "unsupported");
++}
+--- a/sw/inc/unotxdoc.hxx
++++ b/sw/inc/unotxdoc.hxx
+@@ -175,0 +176,2 @@
++    sal_uInt64 getOrCreateWriterFieldIdentity(const rtl::Reference<SwXTextField>& xField);
++
+@@ -506,0 +509,3 @@
++
++    /// @see vcl::ITiledRenderable::getWriterCurrentFieldState().
++    void getWriterCurrentFieldState(tools::JsonWriter& rJsonWriter) override;
+--- a/sw/source/uibase/uno/unotxdoc.cxx
++++ b/sw/source/uibase/uno/unotxdoc.cxx
+@@ -284,0 +285,3 @@
++    std::vector<std::pair<rtl::Reference<SwXTextField>, sal_uInt64>>
++        m_WriterFieldIdentities;
++    sal_uInt64 m_NextWriterFieldIdentity = 1;
+@@ -285,0 +289,14 @@
++
++sal_uInt64 SwXTextDocument::getOrCreateWriterFieldIdentity(
++    const rtl::Reference<SwXTextField>& xField)
++{
++    for (const auto& [xKnown, nKnown] : m_pImpl->m_WriterFieldIdentities)
++    {
++        if (xKnown.get() == xField.get())
++            return nKnown;
++    }
++
++    const sal_uInt64 nIdentity = m_pImpl->m_NextWriterFieldIdentity++;
++    m_pImpl->m_WriterFieldIdentities.emplace_back(xField, nIdentity);
++    return nIdentity;
++}
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -61,0 +62 @@
++#include <unofield.hxx>
+@@ -1389,0 +1391,52 @@
++}
++
++void SwXTextDocument::getWriterCurrentFieldState(tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++
++    auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++    SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
++    if (!pView || !pShell || pView->GetDocShell() != m_pDocShell
++        || &pShell->GetView() != pView)
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++    const int nView = SfxLokHelper::getView(*pView);
++    if (nView < 0)
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++
++    SwField* pField = pShell->GetCurField();
++    if (!pField)
++    {
++        rJsonWriter.put("status", "none");
++        rJsonWriter.put("viewId", nView);
++        return;
++    }
++    SwFormatField* pFormat = pField->GetTyp()->FindFormatForField(pField);
++    if (!pFormat || !pFormat->IsFieldInDoc())
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++
++    rtl::Reference<SwXTextField> xField
++        = SwXTextField::CreateXTextField(pShell->GetDoc(), pFormat);
++    if (!xField.is())
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++    const sal_uInt64 nIdentity = getOrCreateWriterFieldIdentity(xField);
++
++    rJsonWriter.put("status", "available");
++    rJsonWriter.put("viewId", nView);
++    rJsonWriter.put("identity", OUString::number(nIdentity));
++    rJsonWriter.put("typeId", static_cast<sal_Int32>(pField->GetTyp()->Which()));
++    rJsonWriter.put("readOnly", m_pDocShell->IsReadOnly()
++                                      || pView->IsLokReadOnlyView()
++                                      || pShell->HasReadonlySel()
++                                      || pFormat->IsProtect());
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -1224,0 +1225 @@
++static char* doc_getWriterCurrentFieldState(LibreOfficeKitDocument* pThis);
+@@ -1545,0 +1547 @@
++        m_pDocumentClass->getWriterCurrentFieldState = doc_getWriterCurrentFieldState;
+@@ -6968,0 +6971,19 @@
++    return convertOString(aJsonWriter.finishAndGetAsOString());
++}
++
++static char* doc_getWriterCurrentFieldState(LibreOfficeKitDocument* pThis)
++{
++    comphelper::ProfileZone aZone("doc_getWriterCurrentFieldState");
++
++    SolarMutexGuard aGuard;
++    SetLastExceptionMsg();
++
++    ITiledRenderable* pDoc = getTiledRenderable(pThis);
++    if (!pDoc)
++    {
++        SetLastExceptionMsg(u"Document doesn't support tiled rendering"_ustr);
++        return nullptr;
++    }
++
++    tools::JsonWriter aJsonWriter;
++    pDoc->getWriterCurrentFieldState(aJsonWriter);

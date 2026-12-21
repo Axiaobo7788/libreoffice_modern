@@ -113,6 +113,22 @@ int main(int argc, char **argv) {
   if (!denied(changed, "capabilities are missing or incompatible"))
     return 20;
 
+  changed = original;
+  incompatibleCapability = contract;
+  capabilities = incompatibleCapability.value("capabilities").toArray();
+  for (qsizetype i = 0; i < capabilities.size(); ++i) {
+    auto capability = capabilities.at(i).toObject();
+    if (capability.value("id") ==
+        QJsonValue("writer.current-field-identity")) {
+      capability["binding"] = "foreign";
+      capabilities[i] = capability;
+    }
+  }
+  incompatibleCapability["capabilities"] = capabilities;
+  changed["engineContract"] = incompatibleCapability;
+  if (!denied(changed, "capabilities are missing or incompatible"))
+    return 21;
+
   for (const auto &key : {"core", "scriptCore", "library", "source"}) {
     changed = original;
     auto state = changed.value("characterState").toObject();
@@ -162,6 +178,29 @@ int main(int argc, char **argv) {
     changed["characterTransaction"] = transaction;
     if (!denied(changed, "character-transaction capability binding mismatch"))
       return 12;
+  }
+
+  changed = original;
+  changed.remove("currentFieldIdentity");
+  if (!denied(changed, "current-field identity binding mismatch"))
+    return 22;
+  for (const auto &key : {"core", "source", "header"}) {
+    changed = original;
+    auto field = changed.value("currentFieldIdentity").toObject();
+    field[key] = QString(64, QLatin1Char('0'));
+    changed["currentFieldIdentity"] = field;
+    if (!denied(changed, "current-field identity binding mismatch"))
+      return 23;
+  }
+  for (const auto &key : {"office", "writer", "vcl"}) {
+    changed = original;
+    auto field = changed.value("currentFieldIdentity").toObject();
+    auto libraries = field.value("libraries").toObject();
+    libraries[key] = QString(64, QLatin1Char('0'));
+    field["libraries"] = libraries;
+    changed["currentFieldIdentity"] = field;
+    if (!denied(changed, "current-field identity binding mismatch"))
+      return 24;
   }
 
   changed = original;

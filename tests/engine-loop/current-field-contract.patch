@@ -1,0 +1,29 @@
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -93 +93 @@
+-  if (entries.size() != 2 || capabilities.size() != 2 ||
++  if (entries.size() != 3 || capabilities.size() != 3 ||
+@@ -97 +97,3 @@
+-          qMakePair(2, QStringLiteral("characterTransaction")))
++          qMakePair(2, QStringLiteral("characterTransaction")) ||
++      capabilities.value("writer.current-field-identity") !=
++          qMakePair(1, QStringLiteral("currentFieldIdentity")))
+@@ -153,0 +156,18 @@
++
++  const auto field = manifest.value("currentFieldIdentity").toObject();
++  const auto fieldLibraries = field.value("libraries").toObject();
++  if (field.isEmpty() ||
++      field.value("core").toString() !=
++          QLatin1String(kitCurrentFieldIdentityPatch) ||
++      field.value("source").toString() != stateSource ||
++      field.value("header").toString() !=
++          QLatin1String(kitCurrentFieldIdentityHeader) ||
++      field.value("header").toString() != header ||
++      fieldLibraries.size() != expectedGetterLibraries.size())
++    return "Writer current-field identity binding mismatch";
++  for (auto it = expectedGetterLibraries.cbegin();
++       it != expectedGetterLibraries.cend(); ++it)
++    if (it.value().isEmpty() ||
++        fieldLibraries.value(it.key()).toString() != it.value())
++      return "Writer current-field identity binding mismatch";
++

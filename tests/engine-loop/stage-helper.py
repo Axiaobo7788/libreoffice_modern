@@ -26,6 +26,7 @@ XMLSEC = 'program/libxsec_xmlsec.so'
 ENGINE_CONTRACT_ID = 'org.libreoffice-modern.engine'
 ENGINE_CONTRACT_VERSION = '0.1'
 ENGINE_CONTRACT_ABI = 'lok26-unstable-tail-v2'
+CURRENT_FIELD_CONTRACT_ABI = 'lok26-unstable-tail-v3'
 
 
 def extract(dst, commit, *paths):
@@ -84,11 +85,14 @@ def model_layer(args, meta):
                             script_character_state=args.script_character_state,
                             character_transaction=args.character_transaction,
                             character_state_getter=args.character_state_getter,
-                            character_history_receipt=args.character_history_receipt)
+                            character_history_receipt=args.character_history_receipt,
+                            current_field_identity=args.current_field_identity)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch),
-                         source=STAGE['MODEL_CHARACTER_STATE_GETTER_PATCHED'
+                         source=STAGE['MODEL_CURRENT_FIELD_IDENTITY_PATCHED'
+                                      if args.current_field_identity else
+                                      'MODEL_CHARACTER_STATE_GETTER_PATCHED'
                                       if args.character_state_getter else
                                       'MODEL_CHARACTER_TRANSACTION_PATCHED'
                                       if args.character_transaction else 'MODEL_PATCHED'],
@@ -175,6 +179,8 @@ def main():
                         help='Use the dedicated manifest-bound Writer character-state getter')
     parser.add_argument('--character-history-receipt', action='store_true',
                         help='Use transaction-local authoritative Writer history counts')
+    parser.add_argument('--current-field-identity', action='store_true',
+                        help='Expose the authoritative current Writer field identity snapshot')
     parser.add_argument('--engine-contract', action='store_true',
                         help='Require the manifest-bound Engine RFC 0.1 capability contract')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
@@ -197,6 +203,9 @@ def main():
     if args.character_history_receipt and not (
             args.character_state_getter and args.engine_contract):
         parser.error('Character history receipt requires the complete Engine contract stage')
+    if args.current_field_identity and not (
+            args.character_history_receipt and args.engine_contract):
+        parser.error('Current-field identity requires the history-receipt Engine stage')
     if args.character_consumer and not (
             args.script_character_state and args.command_context and
             args.clean_restart and args.restart_profile and args.count_consumer and
@@ -265,7 +274,9 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['CHARACTER_HISTORY_RECEIPT_PATCHED'
+        counts = dict(source=STAGE['CURRENT_FIELD_IDENTITY_PATCHED'
+                                   if args.current_field_identity else
+                                   'CHARACTER_HISTORY_RECEIPT_PATCHED'
                                    if args.character_history_receipt else
                                    'SCRIPT_CHARACTER_STATE_PATCHED'
                                    if args.script_character_state and not args.character_transaction else
@@ -296,7 +307,9 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
         assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
         character_state = dict(core=PAIR['sha'](patch),
-                               source=STAGE['CHARACTER_HISTORY_RECEIPT_PATCHED'
+                               source=STAGE['CURRENT_FIELD_IDENTITY_PATCHED'
+                                            if args.current_field_identity else
+                                            'CHARACTER_HISTORY_RECEIPT_PATCHED'
                                             if args.character_history_receipt else
                                             'CHARACTER_STATE_GETTER_PATCHED'
                                             if args.character_state_getter else
@@ -316,11 +329,15 @@ def main():
         assert PAIR['sha'](patch) == '9fb3a528e4b89b5893dc1fe622995f2aa941fb935d609b02a4df4ba92ff8bf32'
         character_transaction = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CHARACTER_HISTORY_RECEIPT_PATCHED'
+            source=STAGE['CURRENT_FIELD_IDENTITY_PATCHED'
+                         if args.current_field_identity else
+                         'CHARACTER_HISTORY_RECEIPT_PATCHED'
                          if args.character_history_receipt else
                          'CHARACTER_STATE_GETTER_PATCHED' if args.character_state_getter else
                          'CHARACTER_TRANSACTION_PATCHED'],
-            header=('4944bcf25cd220eceae04fdb1f982cdd05357aefd10c5f387733ccd00a561be4'
+            header=('0854790df5293f216388ccf0aa43efb8da073ec49bc2f44a6e83af399924fb3b'
+                    if args.current_field_identity else
+                    '4944bcf25cd220eceae04fdb1f982cdd05357aefd10c5f387733ccd00a561be4'
                     if args.character_state_getter else
                     '6e28268efd0ac0239c2572f1a2011f2de20f51781cd99f3b6b7e5cdb2d241f0c'),
             libraries=dict(office=args.model_build[2], writer=args.count_library,
@@ -336,9 +353,20 @@ def main():
         assert PAIR['sha'](patch) == 'e32a6b2ad1189b44297560162a937bd2a598f5a3a6662ade2b06ed5bd8ab1238'
         character_state_getter = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CHARACTER_HISTORY_RECEIPT_PATCHED'
+            source=STAGE['CURRENT_FIELD_IDENTITY_PATCHED'
+                         if args.current_field_identity else
+                         'CHARACTER_HISTORY_RECEIPT_PATCHED'
                          if args.character_history_receipt else
                          'CHARACTER_STATE_GETTER_PATCHED'],
+            header=character_transaction['header'],
+            libraries=dict(office=args.model_build[2], writer=args.count_library,
+                           vcl=args.annotation_vcl))
+    if args.current_field_identity:
+        patch = ROOT / 'engine/patches/26.8.3.1/0018-writer-current-field-identity.patch'
+        assert PAIR['sha'](patch) == 'ae612d966924f24fbeb1f9ba2ff40c6e6d8fb2f6ed1ca24457eedf0d32b4f413'
+        current_field_identity = dict(
+            core=PAIR['sha'](patch),
+            source=STAGE['CURRENT_FIELD_IDENTITY_PATCHED'],
             header=character_transaction['header'],
             libraries=dict(office=args.model_build[2], writer=args.count_library,
                            vcl=args.annotation_vcl))
@@ -364,6 +392,11 @@ def main():
     if args.engine_contract:
         overlays.extend((HERE / 'engine-contract.patch',
                          HERE / 'engine-contract-admission.patch'))
+        if args.current_field_identity:
+            field_contract = HERE / 'current-field-contract.patch'
+            assert PAIR['sha'](field_contract) == \
+                'df87bd1ed59744efad96308b2ac189760ef84b08167e6094d19abce19108f3d0'
+            overlays.append(field_contract)
     if args.model_build:
         overlays.append(HERE / 'model-access.patch')
         shutil.copyfile(HERE / 'KitModelAccess.h', src / 'engine/KitModelAccess.h')
@@ -469,6 +502,12 @@ def main():
         subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', client],
                        cwd=src, check=True)
         character_state_getter['consumer'] = PAIR['sha'](client)
+    if args.current_field_identity:
+        field_consumer = HERE / 'current-field-consumer.patch'
+        assert PAIR['sha'](field_consumer) == \
+            '15f09d1a66d8760fc787c9cc9536b4b31db744403de9f9137550cba2623b07e1'
+        subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i', field_consumer],
+                       cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -586,16 +625,23 @@ def main():
         manifest['characterTransactionConsumer'] = character_transaction_consumer
     if args.character_state_getter:
         manifest['characterStateGetter'] = character_state_getter
+    if args.current_field_identity:
+        manifest['currentFieldIdentity'] = current_field_identity
     if args.engine_contract:
         manifest['engineContract'] = dict(
             schema=1, id=ENGINE_CONTRACT_ID, version=ENGINE_CONTRACT_VERSION,
-            abi=ENGINE_CONTRACT_ABI, baseSourceCommit=meta['pristine'],
+            abi=(CURRENT_FIELD_CONTRACT_ABI if args.current_field_identity
+                 else ENGINE_CONTRACT_ABI),
+            baseSourceCommit=meta['pristine'],
             capabilities=[
                 dict(id='writer.character-state', version=2,
                      binding='characterStateGetter'),
                 dict(id='writer.character-format-transaction',
                      version=2 if args.character_history_receipt else 1,
-                     binding='characterTransaction')])
+                     binding='characterTransaction')]
+            + ([dict(id='writer.current-field-identity', version=1,
+                     binding='currentFieldIdentity')]
+               if args.current_field_identity else []))
     if args.xmlsec_library:
         manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
@@ -608,7 +654,7 @@ def main():
             f.write(
                 f'inline constexpr char kitEngineContractId[] = "{ENGINE_CONTRACT_ID}";\n'
                 f'inline constexpr char kitEngineContractVersion[] = "{ENGINE_CONTRACT_VERSION}";\n'
-                f'inline constexpr char kitEngineContractAbi[] = "{ENGINE_CONTRACT_ABI}";\n'
+                f'inline constexpr char kitEngineContractAbi[] = "{manifest["engineContract"]["abi"]}";\n'
                 f'inline constexpr char kitCharacterStatePatch[] = "{character_state["core"]}";\n'
                 f'inline constexpr char kitScriptCharacterStatePatch[] = "{character_state["scriptCore"]}";\n'
                 f'inline constexpr char kitCharacterStateGetterPatch[] = "{character_state_getter["core"]}";\n'
@@ -616,6 +662,10 @@ def main():
                 f'inline constexpr char kitCharacterTransactionPatch[] = "{character_transaction["core"]}";\n'
                 f'inline constexpr char kitCharacterTransactionReceiptPatch[] = "{character_transaction.get("receiptCore", "")}";\n'
                 f'inline constexpr char kitCharacterTransactionHeader[] = "{character_transaction["header"]}";\n')
+            if args.current_field_identity:
+                f.write(
+                    f'inline constexpr char kitCurrentFieldIdentityPatch[] = "{current_field_identity["core"]}";\n'
+                    f'inline constexpr char kitCurrentFieldIdentityHeader[] = "{current_field_identity["header"]}";\n')
     identity = dict(modern=MODERN, adapter=ADAPTER, pair=args.sha256, manifest=pin,
                     overlay=PAIR['sha'](overlay), stage=PAIR['sha'](Path(__file__)))
     if args.model_build:
@@ -661,6 +711,10 @@ def main():
         identity['characterTransactionConsumer'] = character_transaction_consumer
     if args.character_state_getter:
         identity['characterStateGetter'] = character_state_getter
+    if args.current_field_identity:
+        identity['currentFieldIdentity'] = current_field_identity
+        identity['currentFieldContractOverlay'] = PAIR['sha'](field_contract)
+        identity['currentFieldConsumerOverlay'] = PAIR['sha'](field_consumer)
     if args.engine_contract:
         identity['engineContract'] = manifest['engineContract']
     if args.xmlsec_library:

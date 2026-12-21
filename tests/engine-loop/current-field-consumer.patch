@@ -1,0 +1,17 @@
+--- a/engine/LokAdapter.h
++++ b/engine/LokAdapter.h
+@@ -6,12 +6,13 @@
+ namespace lm {
+ #ifdef LM_STOCK_LOK26
+ static_assert(sizeof(LibreOfficeKitClass) == 216);
+-static_assert(sizeof(LibreOfficeKitDocumentClass) == 648);
++static_assert(sizeof(LibreOfficeKitDocumentClass) == 656);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, setAccessibilityState) == 552);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yFocusedParagraph) == 560);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yCaretPosition) == 568);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, applyWriterCharacterFormat) == 632);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterCharacterState) == 640);
++static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterCurrentFieldState) == 648);
+ inline constexpr bool lokSupportsJsDialog(const LibreOfficeKitDocument *) {
+   return false;
+ }
