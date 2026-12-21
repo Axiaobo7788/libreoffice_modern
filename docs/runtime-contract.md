@@ -1370,6 +1370,41 @@ Each failed before product acceptance and was corrected without weakening admiss
 This batch does not solve stock threaded ordering and does not authorize Production Promotion;
 26.8.3.1 remains experimental and HUMAN / BLOCKED for promotion.
 
+## M4-1 Character transaction-local history receipt
+
+Source `ca10b6e` seals the bounded M4 receipt slice on the exact LibreOffice 26.8.3.1
+Engine Base. Patch `0017-writer-character-history-receipt.patch`
+(`9c8e06c18365d8c013d4b42037d0f0bcd999165533aa8cce23ff02e44427c876`)
+upgrades `writer.character-format-transaction` to schema/capability v2 and records
+Undo/Redo before/after inside the same `SwXTextDocument::applyWriterCharacterFormat`
+call and SolarMutex scope. The patched `loktxdoc.cxx` is `eed7ac0b…` and the built
+`libswlo.so` is `ed6292e3…`. The worker no longer samples generic history counts around
+this mutation; epoch, view/context, ticket, readback, readonly and lifecycle guards remain.
+
+The admitted final stage is `stage-10-character-history-receipt`, with runtime manifest
+`868c51ad48db2194ed851a44d858c6f9d1958470eca146b2f3f69ea0ab23fc10`
+and identity `24984b34093cc29d7ff1c426aa59f587040d1d2d4b282acc68ecac797a3a4394`.
+Exact admission accepts that pair and rejects the previous schema/capability and altered
+patch/source/header/library identities. The direct transaction report
+`5121f9a3aff84d62b7077e16f9b4fb23c2afb52eda79d8efc911d11473cefc61`
+passes applied, unchanged repeat, Undo/Redo, readonly and ODT save/reopen. Targeted CTest
+passed 8/8. Exact-source isolated Shared Core Smoke passed all 11 assertions; report
+`965f013f98ec26d7f78881ea6e10b63f68b9265d679a8ced661e3b6cfefda2a4`
+records `ca10b6e` and a clean tree. The owned offscreen sessions used a private bus/XDG/HOME/
+profile, no compositor or Fcitx, no host-bus observation, and cleaned every owned process.
+
+Negative evidence remains: stage-07/08 had stale patch hunk lengths, stage-09 exposed a
+test variable collision, and the first tracked patch failed `git diff --check` on context
+whitespace before zero-context regeneration and full revalidation. The first exact-source
+smoke invocation passed the stage root instead of its `runtime/` directory, failed closed
+at runtime inventory, and was preserved; the corrected immutable run above passed. A full
+old-stage build also exposes the pre-existing 26.8 staged-header gap for
+`LOK_CALLBACK_JSDIALOG` in one table test; it is not attributed to M4.
+
+This receipt is authoritative only for the existing Character basics transaction. It is not
+a generic operation receipt, physical-key/Tab completion proof or Production Promotion. The
+stock threaded-ordering negative evidence and Human promotion gate remain unchanged.
+
 ## M1 stock differential
 
 **Investigation ACTIVE, production promotion HUMAN / BLOCKED, 2026-12-14.** Experiment `3faa1a8` includes the

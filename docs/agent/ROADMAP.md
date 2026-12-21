@@ -49,10 +49,11 @@ M2    Engine RFC 0.1                                  DONE / SEALED
 M3    Authoritative Character Formatting State slice  DONE / SEALED
       M3-1 Dedicated Writer character-state getter      DONE / SEALED
   ↓
-M4    Operation Receipt / Transaction slice           ACTIVE
-      M4-1 Character transaction-local history receipt CONTRACT
+M4    Operation Receipt / Transaction slice           DONE / SEALED
+      M4-1 Character transaction-local history receipt DONE / SEALED
   ↓
-M5    Stable Object Identity slice                     PLANNED
+M5    Stable Object Identity slice                     ACTIVE
+      M5-1 Current Writer field opaque identity        CONTRACT
   ↓
 M6    Dialog-free semantic operation                   PLANNED
   ↓
@@ -70,6 +71,10 @@ M0-T（commits `538c6ec..33aa49c`）已完成全部测试架构拆分、7 项等
 M1-1 的原版路径否定结论和 M1-2 的 Linux SVP 局部结果已封存。两版公开 Kit 与 M1-3 实验 helper 在普通表格和编号段落的 ODT 保存与重开结果一致。M1-3 补齐原版 Word 过滤器后通过 DOCX 验证，保留初次装配失败。M1-4 已验证首次只读拒绝和异常重启的独立配置，保留旧包误报与模型补丁单独应用时的恢复失败。M1-5 已验证无原生对话框的计数快照，保留撤销回执失败。M1-6 只封存单步历史结果，不改变整体 M4 状态。M1-7 在实验包修复重做后换格双写。M1-8 在 Kit 保留普通连续输入的保存点。M1-9 在单写者路径拒绝按键或文本粘贴前的旧菜单。M1-10 将 M1-5 的计数接回现有窗口。M1-11 补齐批注阅读验证并修复绘制偏移。M1-12 在实验包用受限快照恢复四字段，两个版本验证逗号输入。M1-13 实验包恢复 PDF、EPUB 和 HTML 组件，保留降采样蒙版差分。M1-14 验证导出后能否继续编辑。两版均可立即继续输入。M1-15 已验证移动光标后的字号操作，字符窗口仍有缺口。M1-16 修复字号跨界显示，保留同会话重启预期冲突。M1-17 在同版恢复段落对齐显示。跨版本隐式 RTL 仍有差异。M1-18 显式对齐互读通过，禁止在方向命令后隐式追加编辑。M1-19 仅保留 X 对 25.8 直接段落方向的兼容，否决改动继承样式的 W。M1-20 在 26.8.3.1 的 Y 只对干净崩溃保留锁身份。M1-21 区分选择与重做的模型和状态。M1-21 已区分重做数据和上下文迟到，M1-22 检查页样式状态订阅。M1-22 已恢复页样式订阅，M1-23 验证真实应用与 Kit 配套。M1-23 在 26.8 上启动真实应用并拒绝不匹配清单，M1-24 又修复退出与完整首帧并验证「关于」的 26.8 身份。M1-25 以一个局部 Core query 建立 character snapshot；M1-26 又改用官方 script-aware Formatting-toolbar state method，并通过 typed helper/session consumer 闭合 uniform/mixed/readonly/current-document、stale/loss 与真实 Classic Bold 焦点路径。M1-27 已用一个 Core transaction 闭合常用 Font/Size/Bold/Italic 的原子 mutation、authoritative readback、单步 Undo/Redo、readonly 与 save/reopen，并保留高级 Character 页面的不可用边界；不恢复 JSDialog ABI。M1 由此达到当前 evidence saturation 并封版，完整差分强门禁与 Production Promotion 仍 HUMAN / BLOCKED。M2-1 又把 0013..0015 patch stack 的能力身份绑定到现有 runtime manifest，在任何 additive tail call 前 fail closed；M2/Engine RFC 0.1 的最小可执行 admission boundary 已封版。M3-1 又以 dedicated Writer state getter 删除 M1-26 遗留的私有 `.uno:WriterCharacterState` 隧道，并通过 exact manifest admission、真实 state/transaction workflow 与隔离 Shared Core Smoke 封版。M4 现只激活 Character transaction-local history receipt：把同一 Core 调用内的 Undo/Redo before/after 纳入 versioned receipt，删除 worker 的跨边界 history reconstruction；不扩成通用回执或物理按键 completion。零私有补丁只限定原版对照；active Engine Base 是精确 26.8.3.1，25.8.3.2 仅为历史 oracle。
 
 M1-1 历史证据。M1 已完成精确版本采证、暂存和隔离构建。受控 ODT 已证实 threaded 模式下 Tab 后立即粘贴会非确定性写错单元格，错误在重开后仍存在。独立 stock LOK 已复现。提前验证的单视图空白单元格保护能拒绝同目标已有文本，但重入时可能已写入且无法确认。插表撤销重做后另有焦点通知缺失，文件正确仍保留该失败。两处回执丢失对照均保护未保存状态。显式导航命令的 SDK 布尔结果不能确认物理 Tab。已证实 VCL 回调内的同步粘贴仍可越过它并持久写错。分轮排队的样本写对了 B1，但独立移动也能产生同样的确认，仍缺原按键完成凭据。隔离 helper 已在提交前拒绝请求号替换、旧文档、已知折返导航与过期写入，独立 SDK 试验验证了入队后取消与写入互斥的边界。已验证实验回调的引用释放与关闭顺序，通用文档寿命和按键因果关系仍未闭合。事件泵也会执行额外导航，异步粘贴可能取错剪贴板内容。请求自带文本可保留原文，但直接粘贴会改写 Kit 视图剪贴板。补齐回调上下文后，25.8 Dev 轮询对照写对，26.8 在加载前返回。两者 threaded 对照均重开后仍错。连续粘贴暴露了保存掩盖拒绝与失败回调内可关闭的风险。仅合成表格双请求实验验证了保存前核对两笔写入、第一笔读回后立即保留修改状态。预填 A2 与八个历史快照已独立核验。独立 stock 即时保存还可能早于排队输入，原实验表格三项故障用例停在准备阶段。双段落保护版通过九组表格回归，但 SDK 到达空白 B1 后仍能出现同格输入反序。双回执只覆盖受控路径。独立会话对照确认编辑通知内同步保存会漏存，拒绝这一请求只在实验副本验证。正式包对照确认两版 threaded 均可写错，25.8 unipoll 正常进入首次轮询，26.8 未进入。插表历史后焦点缺失也见于 25.8 正确文件。两版均复现旧撤销请求作用于新编辑。编辑时失效和补读仅有局部效果，列表版本不能替代执行回执。两版均有连续输入跨保存点合并后重做误报未修改的反例，原会话仍保护关闭。表格结构对照吻合，但换版重开仍保留错写，26.8 粘贴会翻转旧文档显式段落方向。快捷键粘贴可在保存期间派发且未写入，单轮队列回调不足以保护保存。保存中观察到禁用粘贴，后继回执无法区分同内容的另一输入。原址保存也可写错并清洁关闭。原址保存后新编辑在 6 例保留未保存保护，先存副本的 25 样本退出 3。保存开始通知能撤销待执行的粘贴，无法阻止本次保存，尚缺存储前的安全拒绝。临时会话的回执保护在原址保存与副本各挡住一次拒绝后的存储，仍未验证一般化。实验中迟到粘贴可清空两类存储失败提示。单独会话对照保留提示，同号请求按保存类型隔离，尚无通用操作回执。连续粘贴在次笔拒绝后可能丢失首笔关闭保护。临时未决标记在撤销时过度保护。双读回对照尚缺逐操作凭据。两笔受控读回已按编号跨过 IPC，负回执一致性与一般顺序仍需验证。首笔回执冲突可放行普通关闭，分支试验已阻断该路径。预填格同样持久错写。单行目标原文与插入点保护仅在实验分支验证。反向 Shift+Tab 错写可重做。实验三笔保存保护通过受控对照，尚无通用顺序保证。发布第三笔时提前存储可在回调中无保护关闭。连续粘贴序号对照保住该边界，非通用回执。无前端反向复现也有两种落盘结果。公有预初始化未恢复 26 首次轮询。142–145 两版首次修订状态可迟到，八次独立重开与开关一致。146–150 两版只读暂不可由 ready 判断，过早粘贴虽确认却未写入。151–154 权限未知时拒绝剪贴板会损失首个快捷键，26.8 SDK 可在单视图样本中较早区分权限。155–160 的当前模型授权对照区分了介质与编辑状态，单视图首笔可用性有界改善，未提供目标确认。候选继续隔离，投产 BLOCKED，主线保留 25.8.3.2。参见[运行时差分](../runtime-contract.md#m1-stock-differential)。
+
+上述长段是按提交顺序保留的历史执行摘要，其中的“当前激活 M4”仅描述原检查点；本文件顶部有序图和
+`STATE.md` 唯一 current-state block 才是当前权威。`ca10b6e` 已封版 M4-1，当前激活 M5-1
+current Writer field opaque identity snapshot，mutation 仍留给 M6。
 
 Phase 2 后续 Architecture Batch 以 repeated workaround/root-cause leverage 为优先级，而不是 UNO/LOK inventory 或 Classic 菜单缺口数量。可见用户工作流仍是语义验收 oracle；成熟 Writer layout/filter/model 默认保护，不因代码古老而进入重写队列。
 
