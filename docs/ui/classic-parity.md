@@ -4756,7 +4756,8 @@ ODF oracle 验证。
 **30/30**、writer-formatting PASS、Architecture Runtime PASS、Shared Core Smoke **11/11**；
 原 Classic DPR1/DPR2 mouse、keyboard、F9、readonly、focus/Accessible 各 **5/5**，report 零 QML
 warning。只读截图中 Fields 保持官方位置但正确禁用。Update All、Update Index、Links、Charts、
-Update Selected Field 与 Page Formatting 仍是可见 disabled reference；它们没有从本次 v1 推定完成，
+Update Selected Field 当时与 Page Formatting 同为可见 disabled reference；前者后来由下文 M6-1
+identity-correlated bounded v1 闭合，后者没有从本次 v1 推定完成，
 完整 Field/Classic/Writer 继续 **PARTIAL**。
 
 ### Tools > Update > Update All / Links — fail-closed PARKED（2026-10-20）
@@ -4775,29 +4776,30 @@ dirty/history 与受控 ODT 字节不变、worker 返回匹配 epoch/intent 的 
 
 **PARKED / RESUME WHEN：**受支持的 public API 能列举全部目标并提供 trust/prompt/result/rollback
 contract，或出现可证明不触及外部资源的独立有界 target set。官方菜单入口继续 disabled reference；
-这条安全边界不把 Index、Charts、Update Selected Field 或完整 field management 宣称完成。
+这条安全边界不把 Index、Charts 或完整 field management 宣称完成；Update Selected Field 的
+后续独立身份相关 bounded v1 见下一节，不能反推 Update All 安全。
 
-### Tools > Update > Update Selected Field — fail-closed PARKED（2026-10-20）
+### Tools > Update > Update Selected Field — identity-correlated bounded v1（2026-12-22）
 
-官方 25.8.3.2 `FN_UPDATE_SEL_FIELD` handler 先读取 cursor 当前 field，再调用 `UpdateOneField`；官方
-document-fields 实现为该操作创建独立 Undo。当前 public LOK 不发布 `.uno:UpdateSelectedField`、
-`.uno:FieldDialog` 或 `.uno:ConvertSelectedField` state/value，因此 Qt 无法确认 cursor 是否仍处于同一个
-field，也不能用菜单位置、选区文字或相邻命令猜测 identity。
+历史 25.8.3.2 preflight 保留两类负证据：generic command receipt 可以在已发生 mutation 时返回
+`success=false`；仅看 Undo count 也不能保证选中 field 的可见值已恢复。因此产品仍不使用
+选区文字、caret 位置、菜单位置或 raw `.uno:UpdateSelectedField` 作为目标/完成判据。
 
-受控双 bookmark-reference 文档的 native preflight 证明该命令确实 mutation：当前 field 从
-`Ref: Old target` 变为 `Ref: NewTarget`，另一个 reference 也立即显示新 target，而 command receipt 为
-`success=false`。Undo count 从 1 增到 2；执行一次 Undo 后 history 变为 undo=1/redo=1，但当前可见 field
-仍为 `Ref: NewTarget`，没有恢复原值。这是阻止产品接入的 P1 history 负证据，不用表面 history count
-或全局 refresh 把它包装成成功。
+Phase 2 source `84d0100d607d11866a99b6d27f1607bc55e7376b` 复用 M5-1 的 document-lifetime opaque
+field identity，并在精确 26.8.3.1 Core 中新增局部 `updateWriterCurrentField` 操作。它在同一
+SolarMutex scope 内校验 expected identity、readonly 和受支持的 bookmark-reference 类型，执行 Writer
+现有 GetRef 更新，并返回 actual identity、typed outcome、history before/after 与 modified before/after。
+清洁文档的单字段 refresh 不制造 dirty；已有 source edit 继续保持 dirty，且 Undo/Redo 只操作该
+source edit。
 
-source `69e1c0ce477406e85e6afa9270ea05b0169d327e` 在 DocumentSession 与 helper 两层拒绝 generic raw
-dispatch；原 Classic 行保持正确 disabled reference，官方数据、顺序和 command identity 未改变。
-exact targeted fields **6/6**、writer-formatting PASS、Shared Core Smoke **11/11**，registered strong
-gate **29/30** 只保留既有 Save As picker。
+原 Tools > Update > Update Selected Field 顺序和 command identity 未改变。菜单项只在 authoritative current
+field state 支持时 enabled；mouse/keyboard 激活、文档 focus 恢复、Accessible name/disabled state、readonly、
+stale popup action、helper disconnect/restart、save/reopen 及 ODT oracle 均已验证。三张 exact-stage PNG 已实际检查，
+enabled 与 readonly disabled 状态可见。generic raw Session/Worker 路径仍 fail closed，不因 typed v1 而放开。
 
-**PARKED / RESUME WHEN：**public LOK 提供稳定 current-field identity/state，且 exact
-update → Undo → Redo 的可见值、dirty/history、readonly 和 save/reopen 契约在 pinned/upstream runtime
-全部通过。此边界不阻塞其它 field 或 Writer 能力。
+本 v1 不等于完整 field management：其他 field type、Field Properties、Convert Field To Text、Update All/
+Links 及 Production Promotion 继续 **PARTIAL / PARKED / HUMAN**。M1 threaded ordering 负证据也未被这个有界语义
+操作解除。
 
 ### Insert > Caption — bounded table + selected-image common v1（2026-10-21）
 

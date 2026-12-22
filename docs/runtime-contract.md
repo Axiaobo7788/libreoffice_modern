@@ -1448,9 +1448,48 @@ standalone admission checker link used an incompatible PIE mode. None was retrie
 without correcting and revalidating the precise cause.
 
 M5 is read-only. It does not execute `.uno:UpdateSelectedField`, enable the Classic action or
-authorize Production Promotion. M6 must atomically validate the expected identity and perform the
-existing Writer update with an operation-local result/history/modified receipt; raw dispatch and
-text/value/caret matching remain prohibited.
+authorize Production Promotion. M6 therefore binds the expected identity and mutation atomically;
+raw dispatch and text/value/caret matching remain prohibited.
+
+## M6-1 identity-correlated Update Selected Field
+
+Source `84d0100d607d11866a99b6d27f1607bc55e7376b` adds the bounded
+`updateWriterCurrentField` unstable Kit tail on exact LibreOffice 26.8.3.1. The operation accepts
+the M5 opaque field identity, resolves and validates that identity while holding the SolarMutex,
+executes Writer's existing single-reference-field update and returns one schema-1 receipt with:
+
+- the active view and actual field identity/type/readonly state;
+- `applied`, `unchanged`, `stale`, `absent`, `unsupported`, `readonly` or `unavailable` outcome;
+- Undo/Redo counts before and after the call;
+- modified state before and after the call.
+
+Only bookmark-reference fields enter the v1 mutation. Other field types fail closed instead of
+guessing update semantics. Writer's existing GetRef calculation is used; the localized Core fix
+updates that selected field without introducing a second Undo action. A clean document temporarily
+suppresses only the update-induced `SetModified`, while an existing source edit remains dirty. The
+typed helper/session path owns epoch, text-context generation, ticket, timeout, stale/late result,
+helper loss/restart and document-switch resets. Generic raw `.uno:UpdateSelectedField` remains
+rejected at both Session and Worker boundaries.
+
+The final stage is `stage-22-current-field-update-final-r5` with manifest
+`63830b54d46643c0d21e2e9eaf5d27cebbf179c06a36f957cc7abb94733d5b9c`, identity
+`9eb2b881c7293b82293188fd6a3ebd35dcdd40b6b807895978b9f39a2f76bd18`, ABI
+`lok26-unstable-tail-v4`, Core patch
+`af220c09ba902762f444942ab6eba7d06cd44ba81a27544e94ee38932a607520` and capability
+`writer.current-field-update` v1. Direct Core report
+`1cc6d8c75acf705c8d58fa305897fc42522afd52f6fe31e290cbb98b159345cb` proves writable and
+readonly boundaries. Isolated contract and fault runs pass the targeted workflow; the real Classic
+Tools > Update > Update Selected Field entry passes mouse and keyboard activation, focus return,
+accessible name/state, readonly disabled state and three inspected PNG captures. Shared Core Smoke
+passes 11/11. Save/reopen ODT oracles verify the source and visible reference through apply,
+Undo and Redo.
+
+Preserved negative evidence includes one rejected partial-pristine staging attempt and two manual
+launcher command-construction failures (missing fixture, then a relative fixture URL crossing into
+the helper). Formal fixture setup plus canonical absolute paths closed those harness mistakes. The
+earlier M1 threaded ordering failures, the unrelated Formula Object failure and Production
+Promotion gate remain unchanged. This slice is not a generic operation transaction or a physical
+key completion contract.
 
 ## M1 stock differential
 

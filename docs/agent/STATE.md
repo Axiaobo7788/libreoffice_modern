@@ -18,22 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
-REMAINDER_AUDIT_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
-ACTIVE_MILESTONE: `Phase 2 / M6 — Dialog-free Semantic Operation slice，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M6-1 / CONTRACT — Identity-correlated Update Selected Field semantic operation`
-NEXT_READY: `READY — 以 M5-1 的 document-lifetime opaque field identity 为前置，在精确 26.8.3.1 Core 核实 Update Selected Field 的现有 Writer 语义，并设计最小 typed operation：同一 SolarMutex scope 内校验 expected identity、执行更新、返回 authoritative identity/result/history/modified receipt；先做 bounded Core preflight，不接回 Classic/QML，不建立通用对象事务框架。`
-VALIDATION_STATUS: `458186b 在精确 26.8.3.1 stage-16（manifest 355059b1…，identity f317a0f5…）封版 M5-1：writer.current-field-identity v1 提供 document-lifetime opaque identity、显式 available/none/unavailable、view/type/readonly 状态；writable/restart/readonly direct report a05945db… PASS，same/different/no-field、cursor round-trip、delete/Undo/Redo recreation、document switch、process restart、history/bytes invariant 均通过；exact admission 正负对 PASS，选定 product/worker/tests 构建成功，targeted CTest 7/7 PASS，隔离 Shared Core Smoke 11/11（report ced1591f…，launcher result 3f0279f3…）PASS，test inventory、privacy 424 tracked text files 与 patch reverse dry-run PASS。full all-target build 在规范化 stage NOT RUN；此前同语义 stage 保留既有 staged-header LOK_CALLBACK_JSDIALOG 编译缺口，不归因 M5。补丁空白规范化、两次错误 libxolo 哈希 fail-closed 与首次 PIE checker link 失败均保留为负证据。实验分支 hosted CI、完整 M1 差分强门禁及 Production Promotion NOT RUN。`
-CI_SOURCE: `458186b29efaac21b5fdf5328c737d6efe157560`
+CURRENT_CHECKPOINT_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
+REMAINDER_AUDIT_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
+ACTIVE_MILESTONE: `Phase 2 / M7 — Engine VCL / Geometry，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M7-1 / CONTRACT — Authoritative visible-page geometry snapshot`
+NEXT_READY: `READY — 从已观察的「视口已滚动至后续页、状态栏仍报告 Page 1」及 ruler/canvas/page 几何分歧出发，在精确 26.8.3.1 Writer layout 做 bounded source preflight：核实能否在同一 SolarMutex 读取 view identity、layout generation、可见文档矩形与相交物理页号/页边界；先证明 first/middle/last/partial-page 及 scroll/zoom 语义，不先写 QML 坐标猜测，不扩成泛用 VCL 对象树。`
+VALIDATION_STATUS: `84d0100 封版 M6-1。精确 26.8.3.1 stage-22：manifest 63830b54…，identity 9eb2b881…，ABI lok26-unstable-tail-v4，writer.current-field-update v1。Core report 1cc6d8c… PASS；identity-correlated applied/unchanged/stale/absent/different/readonly、history/modified、save/reopen 通过。canonical absolute-fixture 隔离 contract 6/6、fault 3/3、Classic mouse/keyboard/focus/A11y/readonly 4/4 PASS；3 张 PNG 已实际检查。Shared Core Smoke 11/11 PASS，report 2d919d0f…；validation-fixtures、handoff 91/91、privacy 426 tracked files、patch dry-run/source identity 与 diff check PASS。r4 完整相关 contract 14 项只保留已知无关 formulaObjectWorkflow 失败，fault 13/13 PASS。两组手工 launcher 命令先后因缺 LM_TEST_DOCUMENT 与相对路径跨 helper 解析失败，已保留负证据并用正式 fixture setup/canonical path 闭合。full all-target build、完整 M1 差分强门禁及 Production Promotion NOT RUN。`
+CI_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
 CI_STATUS: `NOT RUN`
 
-最新验证应用 source：`458186b29efaac21b5fdf5328c737d6efe157560`
+最新验证应用 source：`84d0100d607d11866a99b6d27f1607bc55e7376b`
 
-该 source 复用 M1-26 state / M1-27 transaction，并新增只读字段身份原语；M6 mutation 尚未实现。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
+该 source 复用 M5-1 field identity，并新增 identity-correlated selected-field semantic operation 及现有 Classic 入口；通用 raw `.uno:UpdateSelectedField` 仍 fail closed。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `458186b`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M5-1 已把 current Writer field 的目标身份收进 manifest-bound v1 read snapshot，并通过 direct lifecycle probe、admission、exact-source targeted tests 与隔离 Shared Core Smoke；它没有执行字段更新、解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `84d0100`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M6-1 已在同一 Core 临界区校验 M5 identity、执行 Writer 现有单字段更新并返回 operation-local authoritative receipt；现有 Classic mouse/keyboard 入口已连接 typed path，raw generic dispatch 仍拒绝。它没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -64,7 +64,7 @@ CI_STATUS: `NOT RUN`
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
 - M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
-- Current remainder：M5-1 已封版；不再枚举字段地址、文本、值或坐标匹配。M6-1 只为正式 Classic `Update Selected Field` 建立 identity-correlated semantic operation，先核实现有 Writer 更新语义，再在同一 Core 临界区校验 expected identity 并返回 operation-local receipt；raw `.uno:UpdateSelectedField` 继续拒绝，Classic/QML consumer 留到 primitive 验证之后。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
+- Current remainder：M6-1 已封版；不再为 selected-field update 添加值/文本/光标启发式或通用 transaction framework。M7-1 只针对已观察的 visible-page/ruler/canvas 几何不一致建立最小只读 snapshot；先做 Core layout source preflight，证明同一 view/layout generation 下的可见矩形与物理页边界，不先改 Writer zoom 或用 QML 像素猜测。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -322,7 +322,7 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 localized unstable-tail/read-snapshot candidate; upstream review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M6-1 / Identity-correlated Update Selected Field — CONTRACT
+### Phase 2 Architecture Batch — M6-1 / Identity-correlated Update Selected Field — SEALED
 
 ```text
 ROOT_CAUSE: The visible Classic Update Selected Field action remains disabled because a raw dispatch has neither an expected-target precondition nor authoritative operation-local result/history semantics.
@@ -336,6 +336,56 @@ UPSTREAM_TOUCH_SURFACE: Begin with bounded source/runtime preflight of the exist
 EXPECTED_REBASE_RISK: Moderate around field recreation, no-op updates, readonly/protected fields and history grouping. Identity remains document/process scoped and must fail closed across deletion, document switch or helper restart.
 SUCCESS_CRITERIA: Exact target updates deterministically; stale/absent/different/readonly targets reject without mutation; applied/unchanged outcomes and history/modified receipt match ODT save/reopen; Undo/Redo is one coherent user action; helper/session lifecycle and admission fail closed; the original Classic mouse/keyboard/focus/A11y entry becomes enabled only when authoritative state permits it.
 ROLLBACK_CONDITION: Keep the action disabled and remove the mutation slice if Core cannot bind validation and update atomically, if outcome requires timing/state heuristics, or if common fields cannot preserve deterministic history/save semantics.
+```
+
+Source `84d0100` seals M6-1 on exact LibreOffice 26.8.3.1 / upstream
+`861effc5289d539f15c4c18d1ba8579ffd78728b`. Patch `0019` adds the unstable
+`updateWriterCurrentField` tail. The call validates the expected M5 opaque identity and performs
+the existing Writer reference-field update under one SolarMutex scope, then returns the actual
+identity, typed outcome, history before/after and modified-state evidence. The Core-side clean
+document path suppresses the update-only modified transition without suppressing a real source
+edit, and the GetRef update preserves the native one-entry source-edit Undo/Redo stack.
+
+The admitted stage is `stage-22-current-field-update-final-r5`: manifest
+`63830b54d46643c0d21e2e9eaf5d27cebbf179c06a36f957cc7abb94733d5b9c`, identity
+`9eb2b881c7293b82293188fd6a3ebd35dcdd40b6b807895978b9f39a2f76bd18`, ABI
+`lok26-unstable-tail-v4` and capability `writer.current-field-update` v1. Core report
+`1cc6d8c75acf705c8d58fa305897fc42522afd52f6fe31e290cbb98b159345cb` proves writable and
+readonly fail-closed behavior. Canonical-path isolated contract, fault and Classic UI runs pass;
+the UI evidence contains mouse, keyboard and readonly captures and verifies focus and accessible
+enabled/disabled state. Shared Core Smoke passes 11/11 with report `2d919d0f…`. The r4 full related
+suite keeps the unrelated `formulaObjectWorkflow()` failure visible while all 13 fault cases pass.
+
+Negative evidence remains: one staging attempt used a partial tree as the pristine source and was
+rejected; two manual launcher commands omitted the fixture and then used a relative cross-process
+fixture path. Both failed and remain preserved. Running formal fixture setup and a canonical
+absolute path closed that command-construction defect. This evidence does not erase M1 threaded
+ordering failures or authorize Production Promotion.
+
+```text
+ADDED_CORE_LOC: 211
+ADDED_MODERN_LOC: 461 production/admission additions, 12 production deletions
+REMOVED_MODERN_WORKAROUND_LOC: 0 literal lines; the disabled product path is replaced by typed dispatch while the unsafe raw-command rejection is intentionally retained
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized identity-correlated operation candidate; upstream review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M7-1 / Authoritative visible-page geometry snapshot — CONTRACT
+
+```text
+ROOT_CAUSE: Tile painting, native page-status callbacks and frontend scroll/ruler geometry are not one correlated snapshot; a viewport can show a later physical page while the status surface still reports Page 1, and historical ruler/page captures retain independent one-pixel or allocation discrepancies.
+HYPOTHESIS: Writer layout can expose the active view's visible document rectangle and intersecting physical-page bounds from one SolarMutex-protected layout generation without requiring QML to infer page identity from pixels or callback order.
+CURRENT_WORKAROUNDS: The product combines delayed page-number state, viewport scroll offsets, tile origins and local page/ruler allocation. These sources can describe different layout moments and cannot authoritatively name the visible physical page.
+TARGET_PRIMITIVE: A manifest-bound read-only geometry snapshot containing view identity, layout generation, visible rectangle in document coordinates and the ordered intersecting physical page numbers/bounds; no Writer frame pointer or VCL object identity crosses the Engine boundary.
+EXPECTED_USER_VALUE: Keep page status correct while scrolling and establish one trustworthy basis for page, ruler and canvas allocation before later rendering/input work.
+EXPECTED_WORKAROUND_DELETION: Replace the visible-page status dependency on stale callbacks and remove local page-number inference when the typed consumer is proven; do not delete the existing tile transport in this batch.
+NON_GOALS: No Rendering Transport v2, hit-testing/input rewrite, zoom redesign, generic VCL object tree, Web/Book view redesign, mobile layout or Production Promotion.
+UPSTREAM_TOUCH_SURFACE: Start with pinned Writer layout/view source. If no existing supported snapshot suffices, add one localized read-only unstable Kit tail plus manifest capability and the minimum typed consumer.
+EXPECTED_REBASE_RISK: Moderate around layout invalidation, partial multi-page intersections, zoom, view modes and document switches; no mutation/history risk is acceptable.
+SUCCESS_CRITERIA: Controlled multi-page first/middle/last and partial-page views return the same physical pages and bounds as saved/layout evidence across scroll and zoom; stale view/layout/document results fail closed; readonly, restart and document switch do not alias; the Classic page status consumes only the authoritative snapshot and representative page/ruler/canvas evidence remains warning-free.
+ROLLBACK_CONDITION: Do not expose the primitive if obtaining a snapshot forces re-entrant layout, leaks unstable frame identities, remains dependent on callback timing or cannot distinguish document/view/layout generations.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
@@ -1186,7 +1236,7 @@ checkpoint 覆盖或重跑。
 | PARKED | 直接 PDF 导出的建议文件名和初始名称框焦点 | 固定版预填并选中文档基名；Qt 6.11.2 仅为已存在文件填写名称框，初始焦点在弹窗。两者 Escape 可返回正文。Qt 公开提供独立建议名称及焦点契约，或 Human 同意文件选择器边界变更后恢复。见当前 PDF 索引 |
 | PARKED / P1 native history | Text from File DOCX 扩展 | 已试普通 DOCX、带页眉源及带页眉目标；有页眉的目标原有首段在原生 Undo 后消失，尽管历史条目正常；得到能独立恢复原正文的导入与 Undo 契约后恢复 |
 | PARKED | Export as EPUB options | pinned runtime 忽略 typed JSON；可用的 `layout=fixed` 输出固定版式但移动当前光标到末页；在公开选项可验证且能保留可编辑上下文后恢复 |
-| PARKED / P1 native history | Update Selected Field | public LOK 不发布 current-field identity/state，一次 Undo 不恢复当前可见 field；获得 stable identity 与 exact history/dirty/save contract 后恢复 |
+| RESOLVED bounded v1 / historical P1 retained | Update Selected Field | `69e1c0c` 的 raw public-LOK history failure 继续作为负证据；`84d0100` 以 opaque identity + same-Core-critical-section typed receipt 闭合 bookmark-reference 普通 v1，raw generic dispatch 仍拒绝；其它 field 类型与通用 receipt 未推定完成 |
 | PARTIAL / P3 repository health | Wayland clipboard roundtrip | 历史 Ctrl+C 负证据保留。当前私有 KWin 已有独立进程读回双路纯文本及反向 HTML 保存；其它 compositor、格式与宿主环境仍未验收 |
 | DEFERRED / P2 | 文本与行内图片选区的跨文档粘贴 | 固定版和 Qt 均保存相同像素及行内锚定。Qt 保存多一个尾随空格和一个空段落。在普通使用中复现更实质影响，或取得有界原生格式契约后恢复 |
 | PARKED / P1 native dirty | PDF Options > Selection | 固定版可选 Selection，显式私有目标确实只导出 Alpha。 clean 文档的原生 modified 却变为 true，撤销条目未增加。无目标路径也未收到文件选择器。保留 dirty/历史/身份且可独立验证选区隔离后恢复。见 `.local/pdf-selection-visible-preflight/verification.json` |
