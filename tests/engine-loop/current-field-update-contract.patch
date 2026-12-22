@@ -1,0 +1,49 @@
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -90,13 +90,15 @@
+       return "Engine capability metadata is malformed";
+     capabilities.insert(id, {version, binding});
+   }
+-  if (entries.size() != 3 || capabilities.size() != 3 ||
++  if (entries.size() != 4 || capabilities.size() != 4 ||
+       capabilities.value("writer.character-state") !=
+           qMakePair(2, QStringLiteral("characterStateGetter")) ||
+       capabilities.value("writer.character-format-transaction") !=
+           qMakePair(2, QStringLiteral("characterTransaction")) ||
+       capabilities.value("writer.current-field-identity") !=
+-          qMakePair(1, QStringLiteral("currentFieldIdentity")))
++          qMakePair(1, QStringLiteral("currentFieldIdentity")) ||
++      capabilities.value("writer.current-field-update") !=
++          qMakePair(1, QStringLiteral("currentFieldUpdate")))
+     return "Required Engine capabilities are missing or incompatible";
+
+   const auto state = manifest.value("characterState").toObject();
+@@ -171,6 +173,28 @@
+         fieldLibraries.value(it.key()).toString() != it.value())
+       return "Writer current-field identity binding mismatch";
+
++  const auto update = manifest.value("currentFieldUpdate").toObject();
++  const auto updateLibraries = update.value("libraries").toObject();
++  if (update.isEmpty() ||
++      update.value("core").toString() !=
++          QLatin1String(kitCurrentFieldUpdatePatch) ||
++      update.value("source").toString() != stateSource ||
++      update.value("header").toString() !=
++          QLatin1String(kitCurrentFieldUpdateHeader) ||
++      update.value("header").toString() != header ||
++      updateLibraries.size() != expectedGetterLibraries.size())
++    return "Writer current-field update binding mismatch";
++  for (auto it = expectedGetterLibraries.cbegin();
++       it != expectedGetterLibraries.cend(); ++it)
++    if (it.value().isEmpty() ||
++        updateLibraries.value(it.key()).toString() != it.value())
++      return "Writer current-field update binding mismatch";
++  if (update.value("identityCore").toString() !=
++          QLatin1String(kitCurrentFieldIdentityPatch) ||
++      update.value("identityHeader").toString() !=
++          QLatin1String(kitCurrentFieldIdentityHeader))
++    return "Writer current-field update prerequisite mismatch";
++
+   return {};
+ }
+ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {

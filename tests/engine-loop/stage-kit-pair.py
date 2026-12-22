@@ -39,7 +39,7 @@ CHARACTER_TRANSACTION_PATCHED = '0fd42e76273eebb44957df536128ab1a5e166bf84d4d829
 CHARACTER_STATE_GETTER_PATCHED = 'a7401a5f7974d156fe2a134265a0998bb1c02ee54b7185380f544a4166da7a49'
 CHARACTER_HISTORY_RECEIPT_PATCHED = 'eed7ac0bb61d3ffee6517708acdcc7acd4a8ec4a3d54a3021de8cbd7edcf9baf'
 CURRENT_FIELD_IDENTITY_PATCHED = '8381ff15067268c09e85ce9acbce1633e7fe96a62eaac64526b10eff2a62e48b'
-CURRENT_FIELD_UPDATE_PATCHED = 'f02ef9117ceae9d304e5b69a39c33cffb2ccf94c5fa51d4a5fc77475b8fb00d1'
+CURRENT_FIELD_UPDATE_PATCHED = 'fb0c4865eda736c4ecace9a8ec0e105df0defab4b76cf5d340c7638e7f1aae87'
 
 
 CHARACTER_TRANSACTION = (
@@ -112,9 +112,9 @@ CURRENT_FIELD_UPDATE = (
     (Path('sw/inc/unotxdoc.hxx'),
      '38a085c027557840cae9792b3b6a892abea5988afd8f0226b14d06b8c87041ff',
      '4dfa966ebf726a85cf7bdb5f98cdc4247eaf8d2d798c5279fc4befadfa49e580'),
-    (Path('sw/source/uibase/uno/loktxdoc.cxx'),
+    (Path('sw/source/uibase/uno/unotxdoc.cxx'),
      '944677ce3ed7ec8d1f3936c113c7b8dde3f392aed9590ba77c41e95d6df48e42',
-     'f02ef9117ceae9d304e5b69a39c33cffb2ccf94c5fa51d4a5fc77475b8fb00d1'),
+     '002026944df8d7a4783d031d1781a57a37c539d17bd100d72df0b08befc12200'),
     (Path('vcl/source/app/ITiledRenderable.cxx'),
      '7d41433dcfadeba2e8f6b6a115ffd97e886dadc27724d3ce46b146e50fad1991',
      'd3d179f9a567abaed8f254763a29906eac5a4029aee09b58f2171a080e9a0655'),
@@ -274,18 +274,23 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         + '\nexpected=' + repr(expected))
 
 
-def services(source, program, output):
+def services(source, program, output, allowed=None):
     # Use the upstream Rdb.mk packer on the built office components only.
     # URE components already have their own program/services.rdb.
     tree = ET.Element('list')
     components = {}
     for file in sorted((source / 'workdir/ComponentTarget').rglob('*.component')):
+        relative = str(file.relative_to(source))
+        if allowed is not None and relative not in allowed:
+            continue
         component, = ET.parse(file).getroot()
         uri = component.attrib.get('uri', '')
         if uri.startswith('vnd.sun.star.expand:$LO_LIB_DIR/'):
             assert (program / uri.split('/')[-1]).is_file(), file.name
             ET.SubElement(tree, 'filename').text = str(file)
-            components[str(file.relative_to(source))] = sha(file)
+            components[relative] = sha(file)
+    if allowed is not None:
+        assert components.keys() == allowed
     target = program / 'services/services.rdb'
     target.parent.mkdir(exist_ok=True)
     assert not target.exists(), 'Do not overlay a full registry'
