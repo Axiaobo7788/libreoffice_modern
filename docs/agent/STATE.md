@@ -18,22 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
-REMAINDER_AUDIT_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
-ACTIVE_MILESTONE: `Phase 2 / M7 — Engine VCL / Geometry，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M7-2 / CONTRACT — Visible-page-correlated ruler geometry`
-NEXT_READY: `READY — 以 M7-1 的 authoritative visible-page snapshot 为唯一页身份和页边界基础，对照现有 LOK_CALLBACK_VERTICAL_RULER_UPDATE 的独立时序，证明后续页/部分页/zoom 下 ruler band、zero point 与 canvas page extent 是否仍分叉；若证实，优先在 typed consumer 中关联已有 snapshot，不新增 QML 页号猜测或第二套 Core 几何 API。`
-VALIDATION_STATUS: `49146fb 封版 M7-1。精确 26.8.3.1 stage-27：manifest ff17de64…，stage identity eec26dd4…，ABI lok26-unstable-tail-v5，capability writer.visible-page-geometry v1；Core patch 01f9c8a1… 在实际已编译源上 --fuzz=0 严格逆向 dry-run PASS。Core oracle 实证 first/middle/partial/boundary/last、readonly、Undo/Redo=0 与源文件不变；typed consumer 以 document epoch + monotonic viewport request generation + exact echoed visible rectangle 关联，过期/跨文档/丢失结果 fail closed。stage-27 目标构建 PASS；隔离 offscreen targeted CTest 4/4 PASS（125.03s），private KWin/DBus Shared Core Smoke 11/11 PASS（24.73s，fcitx=null）。代表 PNG 8ddd2907… 已实际检查，Page 4 内容与 Page 4 of 8 状态一致。privacy 428 tracked+untracked text files、Python compile、diff check PASS。首次未带 Human 授权环境的 launcher 在创建任何私有进程前 fail closed，负证据保留。完整 M1 差分强门禁及 Production Promotion NOT RUN。`
-CI_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
+CURRENT_CHECKPOINT_SOURCE: `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
+REMAINDER_AUDIT_SOURCE: `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
+ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M8-1 / CONTRACT — Viewport-correlated render receipt preflight`
+NEXT_READY: `READY — 从 M7 已封版的 authoritative visible/page/print geometry 出发，以现有 tile epoch/revision/ticket、single-flight cancellation 和 late-invalidation pump 为负责任边界，有界证明当前 paint batch 能否与产生它的 exact viewport/layout snapshot 相关联；只在证明缺少语义时设计最小 Engine receipt，不先做 GPU/零拷贝/Rust Host 重写。`
+VALIDATION_STATUS: `841bcbb 封版 M7-2。精确 26.8.3.1 stage-33：manifest a1ad82e1…，stage identity 20b966fc…，ABI lok26-unstable-tail-v5，capability writer.visible-page-geometry v2；0021 patch b208712b… 在实际已编译源上 --fuzz=0 逆向 dry-run PASS。诊断保留 Page 4 viewport / Page 1 ruler callback 分叉；Core oracle 证明 schema-2 first/middle/boundary/last 的 page+print bounds、writable/readonly、Undo/Redo=0 与输入不变，report 329ab64e…。typed consumer 以 authoritative visible page 投影 page band/print area，旧 callback 仅保留 unit；stale/malformed/document switch/helper restart 继续 fail closed。stage-33 目标构建 PASS；隔离 offscreen targeted CTest 4/4 PASS（122.13s），private KWin/DBus Shared Core Smoke 11/11 PASS（23.13s，fcitx=null，report 6e28e2e4…）。DPR1 代表 PNG c106eaeff… 已实际检查，Page 4 内容/status/ruler band 一致，QML warnings=0。未带显式 active-host flag 的 smoke 在创建私有进程前 fail closed，负证据保留。完整 M1 差分强门禁及 Production Promotion NOT RUN。`
+CI_SOURCE: `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
 CI_STATUS: `NOT RUN`
 
-最新验证应用 source：`49146fb67444fd5e19f149e123fbaab7090990b9`
+最新验证应用 source：`841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
 
-该 source 在 M6-1 上新增 authoritative visible-page geometry snapshot，Classic 状态栏不再依赖滚动后可迟到的 `.uno:StatePageNumber` callback。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
+该 source 在 M7-1 上把 authoritative visible-page snapshot 扩展为 page+print geometry，Classic 垂直标尺不再使用独立迟到 callback 的页身份/页高。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `49146fb`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M7-1 已用一次 SolarMutex 下的快照闭合可见矩形、相交物理页边界与官方本地化 page status；Classic 已消费 typed path，过期 generation 及不匹配矩形均拒绝。Core 没有该路径可复用的 layout generation counter，因此关联边界诚实限于 document epoch + request generation + exact visible rectangle，不虚构 Core 代际。这没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `841bcbb`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M7-1/M7-2 已用同一 SolarMutex 快照闭合 visible rectangle、物理 page/print bounds 与 page status；Classic page status 和 vertical ruler 都消费 typed path，过期 generation、不匹配矩形、malformed print bounds 均拒绝。独立 ruler callback 实证可在 Page 4 仍报 Page 1，因此现仅保留其 unit，不再授权页身份/页带/打印区。Core 仍无可复用 layout generation counter，不虚构代际。M7 封版不解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -64,7 +64,7 @@ CI_STATUS: `NOT RUN`
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
 - M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
-- Current remainder：M7-1 已封版；不再使用状态 callback 或 QML 像素推断可见页号，也不伪造不存在的 Core layout generation。M7-2 先验证 vertical ruler 的独立 callback 状态与 M7-1 页边界在后续页/部分页/zoom 下是否真实分叉；只在证实后进行最小 typed-consumer 关联，不开启 Rendering Transport v2。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
+- Current remainder：M7 已封版；不再使用状态/ruler callback 或 QML 像素推断 visible page identity/extent，也不伪造 Core layout generation。Governance Rollover 已选 M8-1：先验证现有 tile epoch/revision/ticket 是否真能把像素与 exact viewport/layout snapshot 相关联，只有高信息负证据才引入最小 Engine receipt。Human 明确要求在本 M7-2 checkpoint 后停止；下次会话从 M8-1 CONTRACT 继续，这不是自治方向耗尽。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -406,7 +406,7 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 localized read-only geometry candidate; upstream review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M7-2 / Visible-page-correlated ruler geometry — CONTRACT
+### Phase 2 Architecture Batch — M7-2 / Visible-page-correlated ruler geometry — SEALED
 
 ```text
 ROOT_CAUSE: M7-1 makes visible page identity and bounds authoritative, but the Classic vertical ruler still consumes an independently timed LOK_CALLBACK_VERTICAL_RULER_UPDATE payload and derives its page band from that callback plus local document origin.
@@ -420,6 +420,42 @@ UPSTREAM_TOUCH_SURFACE: Prefer zero additional Core changes and reuse M7-1. Addi
 EXPECTED_REBASE_RISK: Low to moderate in Modern projection; risks are partial-page visibility, mixed page styles, zoom, document switch and callback invalidation. No timing wait is acceptable.
 SUCCESS_CRITERIA: First/middle/last and partial-page scroll/zoom evidence shows ruler page band aligned to the M7-1 visible page extent; stale/malformed callback data cannot move the ruler to another page; readonly, document switch and helper restart remain safe; representative Classic evidence has no new QML warnings.
 ROLLBACK_CONDITION: Keep the existing read-only ruler path if correlation requires guessed page numbers, fixed delays, fabricated layout generations, duplicated Core geometry or changes Writer document semantics.
+```
+
+Evidence source `841bcbb`: the diagnostic preserved a real Page-4 viewport / Page-1 ruler-callback
+split. Patch `b208712b…` extends the existing snapshot to schema 2 with page-contained absolute
+`printBounds`; no new Kit function-table slot was added. Clean stage-33 binds manifest `a1ad82e1…`,
+identity `20b966fc…`, ABI `lok26-unstable-tail-v5` and capability
+`writer.visible-page-geometry` v2. Direct oracle report `329ab64e…` covers
+first/middle/boundary/last, writable/readonly and unchanged history/input. Targeted CTest passes 4/4
+and isolated Shared Core Smoke passes 11/11 (`6e28e2e4…`, private DBus/KWin, `fcitx=null`). DPR1
+PNG `c106eaeff…` was inspected directly: Page 4 content, `Page 4 of 8` and the vertical ruler band
+agree, with zero QML warnings. The callback remains authoritative only for its ruler unit.
+
+```text
+ADDED_CORE_LOC: 11 additions, 1 deletion
+ADDED_MODERN_LOC: 49 production/admission additions, 5 production/admission deletions
+REMOVED_MODERN_WORKAROUND_LOC: 0 literal lines; callback page identity/extent authority is superseded while its official unit is retained
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized read-only print-bounds extension candidate; upstream review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M8-1 / Viewport-correlated render receipt preflight — CONTRACT
+
+```text
+ROOT_CAUSE: M7 now correlates page status and ruler geometry to one viewport snapshot, while rendered tile batches still cross the helper boundary with only frontend epoch/revision/ticket identity; those fields reject known stale work but do not prove that accepted pixels and M7 geometry describe the same Writer layout moment.
+HYPOTHESIS: A bounded diagnostic can first determine whether the existing single-flight, cancellation, revision and invalidation contract already gives deterministic viewport/layout correlation; only a proven semantic gap warrants one minimal manifest-bound render receipt.
+CURRENT_WORKAROUNDS: DocumentSession cancels on viewport/invalidation churn, keeps one batch in flight, waits for an ACK before reusing the slot and uses a coalesced late-invalidation pump. These safety mechanisms are valuable but are frontend-owned scheduling evidence rather than an authoritative Core layout receipt.
+TARGET_PRIMITIVE: Preflight the existing paint path with exact viewport, page geometry, tile request and invalidation identities; if and only if it cannot correlate an accepted batch, define the smallest Engine-owned render receipt that binds pixels to the authoritative viewport/layout snapshot without leaking Writer frame pointers.
+EXPECTED_USER_VALUE: Keep canvas pixels, page status and rulers mutually consistent during scroll, zoom, reflow and invalidation instead of accepting a visually stale but locally well-ticketed batch.
+EXPECTED_WORKAROUND_DELETION: Candidate deletion is the family of callback-order and late-invalidation heuristics needed only because accepted pixels lack authoritative layout correlation; do not remove single-flight backpressure or bounded cache safety unless evidence proves them redundant.
+NON_GOALS: No GPU scene rewrite, zero-copy claim, tile-size redesign, generic VCL object graph, hit-testing/input rewrite, Rust Engine Host, Hybrid Scene, arbitrary performance tuning or Production Promotion.
+UPSTREAM_TOUCH_SURFACE: Start with zero Core changes and instrumentation of the existing manifest-bound 26.8 stage. One localized additive Core/Kit receipt is allowed only after a deterministic counterexample proves frontend epoch/revision/ticket insufficient.
+EXPECTED_REBASE_RISK: Moderate-to-high around Writer reflow, invalidation ordering and paint lifetimes; low if the preflight proves the current contract sufficient and no primitive is added.
+SUCCESS_CRITERIA: A controlled first/middle/last, partial-page, zoom and edit/reflow matrix either proves exact accepted-batch correlation across normal, stale, cancel, helper-restart and readonly paths, or yields a deterministic oracle that a minimal receipt closes; no sleep/retry/callback-count heuristic is accepted.
+ROLLBACK_CONDITION: Stop or revert the batch if it merely renames frontend tickets, broadens the tile protocol without semantic proof, leaks mutable Core identities, weakens cache/backpressure limits or cannot distinguish stale pixels from a valid later render.
 ```
 <!-- LM_CURRENT_STATE_END -->
 

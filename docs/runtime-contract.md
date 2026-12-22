@@ -3666,3 +3666,36 @@ first/middle/partial/boundary/last、readonly、Undo/Redo 不变及源文件不�
 `8ddd2907789f6780bc947a792068d6a88a31154dab953eec3e026861a39c98c5`。原先 Page 4 画布/
 Page 1 状态的负证据继续保留。M7-1 没有改变文档、history 或 dirty 语义，也不解除
 26.8 Production Promotion 的 Human gate。
+
+## M7-2 visible-page-correlated ruler geometry
+
+M7-2 先保留了一个可重现的负证据：当 authoritative viewport 已位于物理 Page 4 时，
+`LOK_CALLBACK_VERTICAL_RULER_UPDATE` 仍可提供 Page 1 的页高与页偏移。因此该 callback 不再被视为
+visible page identity、page band 或 print area 的权威来源；它只继续提供官方 ruler unit。
+
+精确 `libreoffice-26.8.3.1` / upstream
+`861effc5289d539f15c4c18d1ba8579ffd78728b` 上的 patch
+`b208712b6edb44620911b90d9955485b236897911bbc9fd0446d6958cd7f0585` 将既有
+`getWriterVisiblePageGeometry` 升级为 schema 2：每个相交物理页还返回文档绝对坐标中的
+`printBounds`。该区域必须严格包含于对应 `pageBounds`，页号、页边界、可见交集及请求矩形
+继续按 M7-1 契约校验。没有增加 Kit function-table slot，ABI 仍为
+`lok26-unstable-tail-v5`；manifest-bound capability `writer.visible-page-geometry` 升为 v2。
+
+Modern typed consumer 只接受当前 document epoch、viewport request generation 以及完全匹配的
+visible rectangle。Classic vertical ruler 的 page band 和 print area 由该 authoritative page/print
+geometry 投影；malformed print bounds、stale result、document switch 与 helper restart 全部
+fail closed。不伪造 Core layout generation，也不用 QML 像素或 callback 页高猜测页身份。
+
+封版 source 为 `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`。stage-33 manifest
+`a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d`，stage identity
+`20b966fced3ff4d049be9b36ac9f885265a92060c108825ff4393b5f00f335ff`。直接 Core oracle
+report `329ab64e9cbdbb1902737eed29e7bf4113eab0d1330898659eb355294f7770b7` 覆盖
+first/middle/boundary/last、writable/readonly、Undo/Redo 不变与输入文件不变。相关
+CTest 4/4 PASS；私有 DBus/KWin 的 Shared Core Smoke 11/11 PASS（report
+`6e28e2e4ccc1e375c529b63650018c338291dde826495a96658fc69b7991d124`，`fcitx=null`）。
+代表图 `classic-visible-page-status-scrolled.png` 的 SHA-256 为
+`c106eaeff104e7052aea19eaaea57faa5a82471a56ef31e36068368e54a19bbe`；实际检查显示 Page 4
+内容、`Page 4 of 8` 与垂直标尺页带一致，QML warnings 为 0。
+
+M7-2 是只读 geometry contract，没有改变文档、history、dirty 或 save/reopen 语义。
+完整 M1 差分强门禁未运行，26.8 Production Promotion 仍为 Human / BLOCKED。
