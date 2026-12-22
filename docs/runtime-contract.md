@@ -3640,3 +3640,29 @@ Save/Save As/PDF export 被拒绝，避免把未确认 metadata 包装成已保�
 update rejection、helper kill/restart、runtime language switch 及原 Classic mouse/keyboard/focus/Accessible。
 Title/Subject 写入、custom properties、完整原生 tabs、复杂 metadata 与 Classic pixel parity 未实现；read-only
 展示不能扩大为完整 Document Properties 完成声明。
+
+## M7-1 authoritative visible-page geometry
+
+M7-1 在精确 `libreoffice-26.8.3.1` / upstream
+`861effc5289d539f15c4c18d1ba8579ffd78728b` 上增加只读 unstable-tail
+`getWriterVisiblePageGeometry`。Writer 在一次 SolarMutex 临界区中取得当前 Kit view 的
+LOK visible area、相交的物理页号/完整页边界/交集矩形，并通过现有
+`SwView::StateStatusLine` 生成官方本地化 page-status 文本。`StateStatusLine` 仅在 LOK
+活动时使用 LOK visible area，桌面 VCL 路径保持原行为。跨 Engine 边界不传递
+`SwPageFrame*`、VCL 对象身份或任何可变 Writer frame pointer。
+
+该 Core 路径没有可复用的真实 layout-generation counter。Modern 因此不伪造该字段：
+每次 viewport request 使用单调 generation，session 只接受当前 document epoch、当前 generation
+且 Core 原样回显的 visible rectangle 与请求完全相同的结果。页号必须严格递增，页边界
+必须位于当前 document bounds，intersection 必须精确等于 page bounds 与 visible area
+的交集。过期、跨文档、malformed、helper 断开/重启结果均 fail closed。这个关联边界
+对当前只读 viewport query 已充分，但不得被扩大声明为通用 layout transaction。
+
+审核身份为 patch `01f9c8a1…`、manifest `ff17de64…`、stage identity `eec26dd4…`、
+ABI `lok26-unstable-tail-v5`、capability `writer.visible-page-geometry` v1。Core oracle 覆盖
+first/middle/partial/boundary/last、readonly、Undo/Redo 不变及源文件不变；typed consumer
+相关 CTest 4/4 与隔离 Shared Core Smoke 11/11 通过。代表图
+`classic-visible-page-status-scrolled.png` 显示 Page 4 内容与 `Page 4 of 8` 一致，SHA-256
+`8ddd2907789f6780bc947a792068d6a88a31154dab953eec3e026861a39c98c5`。原先 Page 4 画布/
+Page 1 状态的负证据继续保留。M7-1 没有改变文档、history 或 dirty 语义，也不解除
+26.8 Production Promotion 的 Human gate。

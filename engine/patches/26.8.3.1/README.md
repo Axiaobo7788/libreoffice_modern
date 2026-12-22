@@ -903,3 +903,42 @@ Rollback by reversing only 0019 with zero fuzz and rebuilding `Library_sw`, `Lib
 and `Library_vcl`. A Modern consumer must not call this tail unless its manifest admits the exact
 0019 patch, source/header digests and rebuilt libraries; the existing raw command rejection remains
 in force until that typed consumer and original Classic entry are validated.
+
+### 0020 — authoritative Writer visible-page geometry
+
+Apply 0020 only after the reviewed 0019 stage. It adds the read-only unstable-tail
+`getWriterVisiblePageGeometry` query for the active Kit view. Under one Solar mutex the Writer
+implementation returns the exact LOK visible rectangle, total physical-page count, ordered
+intersecting page numbers with full page bounds and intersections, and the official localized
+page-status text produced by `SwView::StateStatusLine`. No Writer frame or VCL object identity
+crosses the Kit boundary. Desktop VCL status behavior is unchanged; only an active LOK view uses
+its LOK visible area for the status calculation.
+
+```bash
+p20="$PWD/engine/patches/26.8.3.1/0020-writer-visible-page-geometry.patch"
+test "$(sha256sum "$p20" | cut -d' ' -f1)" = \
+  01f9c8a1d9a2496194cc962175d1ef875dcdb574f059142acb008b8825b5c2c9
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p20"
+make -C "$candidate" -f Makefile.gbuild -j3 Library_sw Library_sofficeapp Library_vcl
+```
+
+Stage the complete 0019 pair with `--visible-page-geometry`. The stager upgrades the experimental
+ABI to `lok26-unstable-tail-v5`, publishes capability `writer.visible-page-geometry` version 1,
+and binds the exact patch, final Writer/VCL/Kit source, reader header and rebuilt libraries into
+the existing manifest. The reviewed clean stage has manifest SHA-256
+`ff17de64dee43d44778bd7918433e062d834549664cde7a6200920a1266bf5dd` and staged identity
+`eec26dd48da2729dc8fe6d657c24342302e93f4885b6ec8421f80410e307780f`.
+
+LibreOffice Core exposes no reusable layout-generation counter on this path. The Modern consumer
+must therefore correlate the result with the current document epoch, a monotonic viewport request
+generation and an exact echo of the requested visible rectangle. It must validate ordered page
+numbers, document-contained page bounds and exact visible intersections, and reject stale,
+cross-document, malformed, helper-loss or restart results. It must not invent a Core generation,
+wait for an unrelated callback, or infer a page number from QML pixels.
+
+The direct oracle must cover first, middle, partial/boundary and last-page viewports, readonly,
+unchanged Undo/Redo and unchanged source files. The product consumer must cover stale rectangle,
+document switch, helper disconnect/restart and a real Classic status surface. Roll back by
+reversing only 0020 with zero fuzz, rebuilding the three libraries, omitting
+`--visible-page-geometry`, and selecting the complete manifest-bound 0019 stage. This rollback
+restores the previous callback-owned page status and does not promote the experimental runtime.

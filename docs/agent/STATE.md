@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-21**。
+状态日期：**2026-12-23**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -18,22 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
-REMAINDER_AUDIT_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
+CURRENT_CHECKPOINT_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
+REMAINDER_AUDIT_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
 ACTIVE_MILESTONE: `Phase 2 / M7 — Engine VCL / Geometry，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M7-1 / CONTRACT — Authoritative visible-page geometry snapshot`
-NEXT_READY: `READY — 从已观察的「视口已滚动至后续页、状态栏仍报告 Page 1」及 ruler/canvas/page 几何分歧出发，在精确 26.8.3.1 Writer layout 做 bounded source preflight：核实能否在同一 SolarMutex 读取 view identity、layout generation、可见文档矩形与相交物理页号/页边界；先证明 first/middle/last/partial-page 及 scroll/zoom 语义，不先写 QML 坐标猜测，不扩成泛用 VCL 对象树。`
-VALIDATION_STATUS: `84d0100 封版 M6-1。精确 26.8.3.1 stage-22：manifest 63830b54…，identity 9eb2b881…，ABI lok26-unstable-tail-v4，writer.current-field-update v1。Core report 1cc6d8c… PASS；identity-correlated applied/unchanged/stale/absent/different/readonly、history/modified、save/reopen 通过。canonical absolute-fixture 隔离 contract 6/6、fault 3/3、Classic mouse/keyboard/focus/A11y/readonly 4/4 PASS；3 张 PNG 已实际检查。Shared Core Smoke 11/11 PASS，report 2d919d0f…；validation-fixtures、handoff 91/91、privacy 426 tracked files、patch dry-run/source identity 与 diff check PASS。r4 完整相关 contract 14 项只保留已知无关 formulaObjectWorkflow 失败，fault 13/13 PASS。两组手工 launcher 命令先后因缺 LM_TEST_DOCUMENT 与相对路径跨 helper 解析失败，已保留负证据并用正式 fixture setup/canonical path 闭合。full all-target build、完整 M1 差分强门禁及 Production Promotion NOT RUN。`
-CI_SOURCE: `84d0100d607d11866a99b6d27f1607bc55e7376b`
+CURRENT_PRODUCT_BATCH: `M7-2 / CONTRACT — Visible-page-correlated ruler geometry`
+NEXT_READY: `READY — 以 M7-1 的 authoritative visible-page snapshot 为唯一页身份和页边界基础，对照现有 LOK_CALLBACK_VERTICAL_RULER_UPDATE 的独立时序，证明后续页/部分页/zoom 下 ruler band、zero point 与 canvas page extent 是否仍分叉；若证实，优先在 typed consumer 中关联已有 snapshot，不新增 QML 页号猜测或第二套 Core 几何 API。`
+VALIDATION_STATUS: `49146fb 封版 M7-1。精确 26.8.3.1 stage-27：manifest ff17de64…，stage identity eec26dd4…，ABI lok26-unstable-tail-v5，capability writer.visible-page-geometry v1；Core patch 01f9c8a1… 在实际已编译源上 --fuzz=0 严格逆向 dry-run PASS。Core oracle 实证 first/middle/partial/boundary/last、readonly、Undo/Redo=0 与源文件不变；typed consumer 以 document epoch + monotonic viewport request generation + exact echoed visible rectangle 关联，过期/跨文档/丢失结果 fail closed。stage-27 目标构建 PASS；隔离 offscreen targeted CTest 4/4 PASS（125.03s），private KWin/DBus Shared Core Smoke 11/11 PASS（24.73s，fcitx=null）。代表 PNG 8ddd2907… 已实际检查，Page 4 内容与 Page 4 of 8 状态一致。privacy 428 tracked+untracked text files、Python compile、diff check PASS。首次未带 Human 授权环境的 launcher 在创建任何私有进程前 fail closed，负证据保留。完整 M1 差分强门禁及 Production Promotion NOT RUN。`
+CI_SOURCE: `49146fb67444fd5e19f149e123fbaab7090990b9`
 CI_STATUS: `NOT RUN`
 
-最新验证应用 source：`84d0100d607d11866a99b6d27f1607bc55e7376b`
+最新验证应用 source：`49146fb67444fd5e19f149e123fbaab7090990b9`
 
-该 source 复用 M5-1 field identity，并新增 identity-correlated selected-field semantic operation 及现有 Classic 入口；通用 raw `.uno:UpdateSelectedField` 仍 fail closed。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
+该 source 在 M6-1 上新增 authoritative visible-page geometry snapshot，Classic 状态栏不再依赖滚动后可迟到的 `.uno:StatePageNumber` callback。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `84d0100`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M6-1 已在同一 Core 临界区校验 M5 identity、执行 Writer 现有单字段更新并返回 operation-local authoritative receipt；现有 Classic mouse/keyboard 入口已连接 typed path，raw generic dispatch 仍拒绝。它没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `49146fb`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M7-1 已用一次 SolarMutex 下的快照闭合可见矩形、相交物理页边界与官方本地化 page status；Classic 已消费 typed path，过期 generation 及不匹配矩形均拒绝。Core 没有该路径可复用的 layout generation counter，因此关联边界诚实限于 document epoch + request generation + exact visible rectangle，不虚构 Core 代际。这没有解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
@@ -64,7 +64,7 @@ CI_STATUS: `NOT RUN`
 - M1-25 [Writer character selection snapshot](../runtime-contract.md#m1-25-writer-character-selection-snapshot) 先以 `SwWrtShell::GetCurAttr` 合并 item set 输出 schema-1 只读状态；uniform/mixed/readonly/current-document 与历史/文件不变量通过，但 mixed script 的 active-script 语义在 M1-26 才修正。
 - M1-26 [typed character-state consumer](../runtime-contract.md#m1-26-script-aware-typed-character-state-consumer) 已封版。0014 直接复用官方 Formatting toolbar 的 `SwBaseShell::GetTextFontCtrlState`，不再让 `QueryState` 把 mixed 压成 disabled；helper/session 只传播 typed Font/Size/Bold/Italic，并以 epoch/view/text-context/ticket、timeout、malformed result、helper loss/restart fail closed。只读可读，mixed 为 indeterminate，真实 Classic Bold 鼠标路径保留焦点。26.8 高级 Character JSDialog 仍不可用；相邻 `shadowAndOutlineFontWorkflow` 的唯一拒绝条件实证为 `jsDialogMissing=1`，不是 consumer 事务冲突。原始缺 fixture SIGSEGV、全套 formatting 超时、Clear Direct Formatting Undo 差分和该 JSDialog 失败均保留为负证据。
 - M1-27 [dialog-free Character basics transaction](../runtime-contract.md#m1-27-dialog-free-character-basics-transaction) 已封版。0015 在 active scripts 上以一个 `SwWrtShell::SetAttrSet` 原子应用 Font/Size/Bold/Italic，并返回 authoritative readback；Modern 通过 document epoch、text-context generation、ticket、precondition、history delta 与 receipt fail closed。真实 mixed selection → apply → unchanged repeat → Undo/Redo → save/reopen、readonly、stale generation、helper loss/restart、Classic mouse/keyboard/focus/A11y 与 typed 13.7 pt 均通过。首次 Core 实现漏掉 document-shell readonly veto，direct test 真实观察到 readonly mutation 后修复；首次 workflow SIGSEGV、typed-size test teardown、stale-generation 测试竞态和 stage-04 failure 均作为负证据保留。
-- Current remainder：M6-1 已封版；不再为 selected-field update 添加值/文本/光标启发式或通用 transaction framework。M7-1 只针对已观察的 visible-page/ruler/canvas 几何不一致建立最小只读 snapshot；先做 Core layout source preflight，证明同一 view/layout generation 下的可见矩形与物理页边界，不先改 Writer zoom 或用 QML 像素猜测。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
+- Current remainder：M7-1 已封版；不再使用状态 callback 或 QML 像素推断可见页号，也不伪造不存在的 Core layout generation。M7-2 先验证 vertical ruler 的独立 callback 状态与 M7-1 页边界在后续页/部分页/zoom 下是否真实分叉；只在证实后进行最小 typed-consumer 关联，不开启 Rendering Transport v2。M1 threaded ordering、PDF 蒙版、隐式 RTL 与完整强门禁继续独立 PARKED/NOT RUN；投产仍需 Human。
 
 ### Phase 2 Architecture Batch — M1-25 / Writer character selection snapshot — SEALED
 
@@ -372,20 +372,54 @@ PRIVATE_ENGINE_PATCHES_REMOVED: 0
 UPSTREAMABLE_PATCHES: 1 localized identity-correlated operation candidate; upstream review NOT RUN
 ```
 
-### Phase 2 Architecture Batch — M7-1 / Authoritative visible-page geometry snapshot — CONTRACT
+### Phase 2 Architecture Batch — M7-1 / Authoritative visible-page geometry snapshot — SEALED
 
 ```text
 ROOT_CAUSE: Tile painting, native page-status callbacks and frontend scroll/ruler geometry are not one correlated snapshot; a viewport can show a later physical page while the status surface still reports Page 1, and historical ruler/page captures retain independent one-pixel or allocation discrepancies.
-HYPOTHESIS: Writer layout can expose the active view's visible document rectangle and intersecting physical-page bounds from one SolarMutex-protected layout generation without requiring QML to infer page identity from pixels or callback order.
+HYPOTHESIS: Writer layout can expose the active view's visible document rectangle and intersecting physical-page bounds from one SolarMutex-protected snapshot without requiring QML to infer page identity from pixels or callback order.
 CURRENT_WORKAROUNDS: The product combines delayed page-number state, viewport scroll offsets, tile origins and local page/ruler allocation. These sources can describe different layout moments and cannot authoritatively name the visible physical page.
-TARGET_PRIMITIVE: A manifest-bound read-only geometry snapshot containing view identity, layout generation, visible rectangle in document coordinates and the ordered intersecting physical page numbers/bounds; no Writer frame pointer or VCL object identity crosses the Engine boundary.
+TARGET_PRIMITIVE: A manifest-bound read-only geometry snapshot containing view identity, visible rectangle in document coordinates, ordered intersecting physical page numbers/bounds and official localized page-status text; no Writer frame pointer or VCL object identity crosses the Engine boundary.
 EXPECTED_USER_VALUE: Keep page status correct while scrolling and establish one trustworthy basis for page, ruler and canvas allocation before later rendering/input work.
 EXPECTED_WORKAROUND_DELETION: Replace the visible-page status dependency on stale callbacks and remove local page-number inference when the typed consumer is proven; do not delete the existing tile transport in this batch.
 NON_GOALS: No Rendering Transport v2, hit-testing/input rewrite, zoom redesign, generic VCL object tree, Web/Book view redesign, mobile layout or Production Promotion.
 UPSTREAM_TOUCH_SURFACE: Start with pinned Writer layout/view source. If no existing supported snapshot suffices, add one localized read-only unstable Kit tail plus manifest capability and the minimum typed consumer.
 EXPECTED_REBASE_RISK: Moderate around layout invalidation, partial multi-page intersections, zoom, view modes and document switches; no mutation/history risk is acceptable.
-SUCCESS_CRITERIA: Controlled multi-page first/middle/last and partial-page views return the same physical pages and bounds as saved/layout evidence across scroll and zoom; stale view/layout/document results fail closed; readonly, restart and document switch do not alias; the Classic page status consumes only the authoritative snapshot and representative page/ruler/canvas evidence remains warning-free.
-ROLLBACK_CONDITION: Do not expose the primitive if obtaining a snapshot forces re-entrant layout, leaks unstable frame identities, remains dependent on callback timing or cannot distinguish document/view/layout generations.
+SUCCESS_CRITERIA: Controlled multi-page first/middle/last and partial-page views return the same physical pages and bounds as saved/layout evidence across scroll and zoom; document epoch, monotonic viewport request generation and exact echoed visible rectangle reject stale results; readonly, restart and document switch do not alias; the Classic page status consumes only the authoritative snapshot and representative page evidence remains warning-free.
+ROLLBACK_CONDITION: Do not expose the primitive if obtaining a snapshot forces re-entrant layout, leaks unstable frame identities, remains dependent on callback timing or cannot correlate the exact document/view/request rectangle. A nonexistent Core layout-generation counter must not be fabricated.
+```
+
+Evidence source `49146fb`: exact upstream base `861effc5289d539f15c4c18d1ba8579ffd78728b`,
+patch `01f9c8a1…`, manifest `ff17de64…`, staged identity `eec26dd4…`, ABI
+`lok26-unstable-tail-v5` and capability `writer.visible-page-geometry` v1. Core oracle and
+the typed consumer cover first/middle/partial/boundary/last pages, readonly, stale rectangle,
+helper loss/restart and document switch. Targeted CTest passes 4/4 and isolated Shared Core Smoke
+passes 11/11. Representative PNG `8ddd2907…` shows Page 4 content with `Page 4 of 8`. The
+earlier Page-4/Page-1 mismatch remains preserved as negative evidence.
+
+```text
+ADDED_CORE_LOC: 138 additions, 2 deletions
+ADDED_MODERN_LOC: 277 production/admission additions, 21 production/admission deletions
+REMOVED_MODERN_WORKAROUND_LOC: 0 literal lines; stale page-status callback authority is superseded for the visible-page consumer
+REMOVED_DUPLICATE_TEST_LOC: 0
+PRIVATE_ENGINE_PATCHES_ADDED: 1
+PRIVATE_ENGINE_PATCHES_REMOVED: 0
+UPSTREAMABLE_PATCHES: 1 localized read-only geometry candidate; upstream review NOT RUN
+```
+
+### Phase 2 Architecture Batch — M7-2 / Visible-page-correlated ruler geometry — CONTRACT
+
+```text
+ROOT_CAUSE: M7-1 makes visible page identity and bounds authoritative, but the Classic vertical ruler still consumes an independently timed LOK_CALLBACK_VERTICAL_RULER_UPDATE payload and derives its page band from that callback plus local document origin.
+HYPOTHESIS: Correlating the existing ruler metrics with the authoritative visible-page extent at the typed consumer boundary can remove the remaining visible-page/ruler split without adding another Core geometry primitive.
+CURRENT_WORKAROUNDS: QML combines documentOriginY, callback pageOffsetMm100 and callback pageHeightMm100; the canvas and zoom helpers now use M7-1 page bounds, so these surfaces can still describe different page moments.
+TARGET_PRIMITIVE: One bounded visible-page-correlated ruler projection using the M7-1 page extent for page identity/bounds and existing native ruler metrics only for margins, units and ticks; malformed or uncorrelated state fails closed.
+EXPECTED_USER_VALUE: The ruler band and zero point follow the physical page actually visible on screen instead of a stale callback page while scrolling or zooming.
+EXPECTED_WORKAROUND_DELETION: Remove QML authority over callback page offset/height for visible-page placement; retain the native ruler callback for official margin, unit and tick semantics.
+NON_GOALS: No new Writer mutation, generic VCL object tree, hit-testing rewrite, Rendering Transport v2, horizontal-ruler redesign, Web/Book view expansion or Production Promotion.
+UPSTREAM_TOUCH_SURFACE: Prefer zero additional Core changes and reuse M7-1. Additive Core work is allowed only if evidence proves a missing native ruler semantic that cannot be correlated in the typed consumer.
+EXPECTED_REBASE_RISK: Low to moderate in Modern projection; risks are partial-page visibility, mixed page styles, zoom, document switch and callback invalidation. No timing wait is acceptable.
+SUCCESS_CRITERIA: First/middle/last and partial-page scroll/zoom evidence shows ruler page band aligned to the M7-1 visible page extent; stale/malformed callback data cannot move the ruler to another page; readonly, document switch and helper restart remain safe; representative Classic evidence has no new QML warnings.
+ROLLBACK_CONDITION: Keep the existing read-only ruler path if correlation requires guessed page numbers, fixed delays, fabricated layout generations, duplicated Core geometry or changes Writer document semantics.
 ```
 <!-- LM_CURRENT_STATE_END -->
 
