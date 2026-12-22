@@ -1,0 +1,46 @@
+--- a/engine/RuntimeManifest.cpp
++++ b/engine/RuntimeManifest.cpp
+@@ -90,15 +90,17 @@
+       return "Engine capability metadata is malformed";
+     capabilities.insert(id, {version, binding});
+   }
+-  if (entries.size() != 4 || capabilities.size() != 4 ||
++  if (entries.size() != 5 || capabilities.size() != 5 ||
+       capabilities.value("writer.character-state") !=
+           qMakePair(2, QStringLiteral("characterStateGetter")) ||
+       capabilities.value("writer.character-format-transaction") !=
+           qMakePair(2, QStringLiteral("characterTransaction")) ||
+       capabilities.value("writer.current-field-identity") !=
+           qMakePair(1, QStringLiteral("currentFieldIdentity")) ||
+       capabilities.value("writer.current-field-update") !=
+-          qMakePair(1, QStringLiteral("currentFieldUpdate")))
++          qMakePair(1, QStringLiteral("currentFieldUpdate")) ||
++      capabilities.value("writer.visible-page-geometry") !=
++          qMakePair(1, QStringLiteral("visiblePageGeometry")))
+     return "Required Engine capabilities are missing or incompatible";
+
+   const auto state = manifest.value("characterState").toObject();
+@@ -195,6 +197,23 @@
+           QLatin1String(kitCurrentFieldIdentityHeader))
+     return "Writer current-field update prerequisite mismatch";
+
++  const auto geometry = manifest.value("visiblePageGeometry").toObject();
++  const auto geometryLibraries = geometry.value("libraries").toObject();
++  if (geometry.isEmpty() ||
++      geometry.value("core").toString() !=
++          QLatin1String(kitVisiblePageGeometryPatch) ||
++      geometry.value("source").toString() != stateSource ||
++      geometry.value("header").toString() !=
++          QLatin1String(kitVisiblePageGeometryHeader) ||
++      geometry.value("header").toString() != header ||
++      geometryLibraries.size() != expectedGetterLibraries.size())
++    return "Writer visible-page geometry binding mismatch";
++  for (auto it = expectedGetterLibraries.cbegin();
++       it != expectedGetterLibraries.cend(); ++it)
++    if (it.value().isEmpty() ||
++        geometryLibraries.value(it.key()).toString() != it.value())
++      return "Writer visible-page geometry binding mismatch";
++
+   return {};
+ }
+ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {

@@ -28,6 +28,7 @@ MODEL_CHARACTER_TRANSACTION_PATCHED = '7b66722a2571e955add97f5648b459ece6e164207
 MODEL_CHARACTER_STATE_GETTER_PATCHED = '7950787a62dbe08131e65ca0c9c7e5c60abc66e2f5891873a2eb9dfa83b15ee2'
 MODEL_CURRENT_FIELD_IDENTITY_PATCHED = 'cf939a45a6aa4e9e6c4f0ad856f997d937b27b565c3bc10deb7eecdcc0cbb1e8'
 MODEL_CURRENT_FIELD_UPDATE_PATCHED = '21e03dcbc122a3199747d63beaf1b897503e6aed61d5c5c6b79f11d9f035f678'
+MODEL_VISIBLE_PAGE_GEOMETRY_PATCHED = '2866ccd0b88d5d2d6939288266cbab57a1563f47d630ed184ae034c40e99f0e2'
 COUNTS = Path('sw/source/uibase/uno/loktxdoc.cxx')
 COUNTS_BASE = '9229f45f50bad3ad4c3c6dbbb50acd3f4841ed6b3484845d40bfa11744dc72fd'
 HEIGHT_PATCHED = 'df965de677d09139abf9b142109d2b866ab29d0f0987470f5e0627dac1785e82'
@@ -40,6 +41,7 @@ CHARACTER_STATE_GETTER_PATCHED = 'a7401a5f7974d156fe2a134265a0998bb1c02ee54b7185
 CHARACTER_HISTORY_RECEIPT_PATCHED = 'eed7ac0bb61d3ffee6517708acdcc7acd4a8ec4a3d54a3021de8cbd7edcf9baf'
 CURRENT_FIELD_IDENTITY_PATCHED = '8381ff15067268c09e85ce9acbce1633e7fe96a62eaac64526b10eff2a62e48b'
 CURRENT_FIELD_UPDATE_PATCHED = 'fb0c4865eda736c4ecace9a8ec0e105df0defab4b76cf5d340c7638e7f1aae87'
+VISIBLE_PAGE_GEOMETRY_PATCHED = '7da97e0d9464fc60fa586c0203ef053319198e4d5b291fc19e54f3acd86470b9'
 
 
 CHARACTER_TRANSACTION = (
@@ -123,6 +125,39 @@ CURRENT_FIELD_UPDATE = (
      'b9ab578f0fef61f181928d409a28158f535f0473078816fd976f03a1455a717f'),
 )
 
+VISIBLE_PAGE_GEOMETRY = (
+    (Path('include/LibreOfficeKit/LibreOfficeKit.h'),
+     'b64561b8b1a19c7d06d91d52c821c68cf2fcbf0206d1cf0b742b4b0889c8cae4',
+     '251198cfc783427deb2dcd26f962ef3880cdeb9474e77c5050ac4ded5546b822'),
+    (Path('include/LibreOfficeKit/LibreOfficeKit.hxx'),
+     '33e8b2ae6f520308d5394133d59e6f3d55711940b07ed0597ad7c8230ad306f1',
+     '99fc5333cae75dec26ca726fc0492cf7c7b45dd7c93d9dbd81e18a809f023524'),
+    (Path('include/vcl/ITiledRenderable.hxx'),
+     '7308df3ab5878a0a0070d1e5bd7f29f00bdca505e8eae280a8e85b55072892c0',
+     'e162a629ae43c3d4ef42a6ce8fc8ff34f7d9380917f0937ab1072a2ce31b35cc'),
+    (Path('sw/inc/unotxdoc.hxx'),
+     '38a085c027557840cae9792b3b6a892abea5988afd8f0226b14d06b8c87041ff',
+     'c90e656f5470196570e5d74042e43d107342ca366024e825c8c1ffc377db3432'),
+    (Path('sw/source/uibase/uno/unotxdoc.cxx'),
+     '944677ce3ed7ec8d1f3936c113c7b8dde3f392aed9590ba77c41e95d6df48e42',
+     '002026944df8d7a4783d031d1781a57a37c539d17bd100d72df0b08befc12200'),
+    (Path('sw/inc/viewsh.hxx'),
+     'a207db6911a311d2a012cb8ffa8063c7eb7fb720544e72f0de3a8843a77968dd',
+     '642a281188e9dd7b3af35c74f9bc62769e9026dbfc10679f7c50b83853976e4b'),
+    (Path('sw/source/core/view/viewsh.cxx'),
+     'c465fcf642a0884cce5f3a39fa975ecf3e7a5c41dd0014e24898f5a361d8424d',
+     'eae69c3b317b04dea46f235c054f0acf34bd76b65705fa76601366d014986d48'),
+    (Path('sw/source/uibase/uiview/view2.cxx'),
+     'b4ca816845c22d6cebead8822a90d10c77018897b716df36fdefeda9e9f47c28',
+     '91453a19aec473f0f9be46be00d255b2ae2ed8d38fb20aea23605c6449a9db7c'),
+    (Path('vcl/source/app/ITiledRenderable.cxx'),
+     '7d41433dcfadeba2e8f6b6a115ffd97e886dadc27724d3ce46b146e50fad1991',
+     'f091e0df3ed1fd32455fea464a288ca5bc00aaf397e13bd1926f77e3c1e580ae'),
+    (Path('sw/source/core/doc/DocumentFieldsManager.cxx'),
+     '9c9fe136bddb2014ce605f518a93f47ede3586ab9a4ccc9148850f3124adaf31',
+     'b9ab578f0fef61f181928d409a28158f535f0473078816fd976f03a1455a717f'),
+)
+
 
 HISTORY = (
     (Path('sw/inc/editsh.hxx'),
@@ -183,7 +218,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
                    character_state=False, script_character_state=False,
                    character_transaction=False, character_state_getter=False,
                    character_history_receipt=False, current_field_identity=False,
-                   current_field_update=False):
+                   current_field_update=False, visible_page_geometry=False):
     fingerprint = hashlib.sha256()
     changed = []
     for file in sorted(base.rglob('*')):
@@ -205,8 +240,9 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     expected = [(ENTRY['VCL'], ENTRY['PIN'], PATCHED)]
     if model:
         expected.insert(0, (MODEL, MODEL_BASE,
-                            MODEL_CURRENT_FIELD_UPDATE_PATCHED
-                            if current_field_update else
+                            MODEL_VISIBLE_PAGE_GEOMETRY_PATCHED
+                            if visible_page_geometry else
+                            MODEL_CURRENT_FIELD_UPDATE_PATCHED if current_field_update else
                             MODEL_CURRENT_FIELD_IDENTITY_PATCHED
                             if current_field_identity else
                             MODEL_CHARACTER_STATE_GETTER_PATCHED
@@ -227,7 +263,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         assert character_state
     if character_transaction:
         assert script_character_state
-        expected.extend(CURRENT_FIELD_UPDATE
+        expected.extend(VISIBLE_PAGE_GEOMETRY
+                        if visible_page_geometry else CURRENT_FIELD_UPDATE
                         if current_field_update else CURRENT_FIELD_IDENTITY
                         if current_field_identity else CHARACTER_STATE_GETTER
                         if character_state_getter else CHARACTER_TRANSACTION)
@@ -239,6 +276,8 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
         assert character_history_receipt
     if current_field_update:
         assert current_field_identity
+    if visible_page_geometry:
+        assert current_field_update
     if legacy_direction:
         assert alignment
         expected.append(LEGACY_DIRECTION)
@@ -247,6 +286,7 @@ def verify_sources(base, source, *, model=False, counts=False, history=False,
     if counts:
         assert model
         expected.insert(1, (COUNTS, COUNTS_BASE,
+                            VISIBLE_PAGE_GEOMETRY_PATCHED if visible_page_geometry else
                             CURRENT_FIELD_UPDATE_PATCHED if current_field_update else
                             CURRENT_FIELD_IDENTITY_PATCHED if current_field_identity else
                             CHARACTER_HISTORY_RECEIPT_PATCHED if character_history_receipt else

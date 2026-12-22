@@ -1,0 +1,244 @@
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -1225,6 +1225,7 @@
+ static char* doc_getWriterCurrentFieldState(LibreOfficeKitDocument* pThis);
+ static char* doc_updateWriterCurrentField(LibreOfficeKitDocument* pThis,
+                                           const char* pExpectedIdentity);
++static char* doc_getWriterVisiblePageGeometry(LibreOfficeKitDocument* pThis);
+ static void doc_setClientZoom(LibreOfficeKitDocument* pThis,
+                                     int nTilePixelWidth,
+                                     int nTilePixelHeight,
+@@ -1548,6 +1549,7 @@
+         m_pDocumentClass->getWriterCharacterState = doc_getWriterCharacterState;
+         m_pDocumentClass->getWriterCurrentFieldState = doc_getWriterCurrentFieldState;
+         m_pDocumentClass->updateWriterCurrentField = doc_updateWriterCurrentField;
++        m_pDocumentClass->getWriterVisiblePageGeometry = doc_getWriterVisiblePageGeometry;
+
+         gDocumentClass = m_pDocumentClass;
+     }
+@@ -7015,6 +7017,25 @@
+     return convertOString(aJsonWriter.finishAndGetAsOString());
+ }
+
++static char* doc_getWriterVisiblePageGeometry(LibreOfficeKitDocument* pThis)
++{
++    comphelper::ProfileZone aZone("doc_getWriterVisiblePageGeometry");
++
++    SolarMutexGuard aGuard;
++    SetLastExceptionMsg();
++
++    ITiledRenderable* pDoc = getTiledRenderable(pThis);
++    if (!pDoc)
++    {
++        SetLastExceptionMsg(u"Document doesn't support tiled rendering"_ustr);
++        return nullptr;
++    }
++
++    tools::JsonWriter aJsonWriter;
++    pDoc->getWriterVisiblePageGeometry(aJsonWriter);
++    return convertOString(aJsonWriter.finishAndGetAsOString());
++}
++
+ static void doc_setClientZoom(LibreOfficeKitDocument* pThis, int nTilePixelWidth, int nTilePixelHeight,
+         int nTileTwipWidth, int nTileTwipHeight)
+ {
+--- a/include/LibreOfficeKit/LibreOfficeKit.h
++++ b/include/LibreOfficeKit/LibreOfficeKit.h
+@@ -596,6 +596,11 @@
+     char* (*updateWriterCurrentField) (LibreOfficeKitDocument* pThis,
+                                        const char* pExpectedIdentity);
+
++    /** Returns the current Writer view's visible document rectangle and the
++        intersecting physical page bounds as one atomic JSON snapshot. The
++        returned string must be released with free(). */
++    char* (*getWriterVisiblePageGeometry) (LibreOfficeKitDocument* pThis);
++
+ #endif // defined LOK_USE_UNSTABLE_API || defined LIBO_INTERNAL_ONLY
+ };
+
+--- a/include/LibreOfficeKit/LibreOfficeKit.hxx
++++ b/include/LibreOfficeKit/LibreOfficeKit.hxx
+@@ -388,6 +388,17 @@
+         return mpDoc->pClass->updateWriterCurrentField(mpDoc, pExpectedIdentity);
+     }
+
++    /** Return one atomic snapshot of Writer visible-page geometry.
++     *
++     * @return a malloc-allocated JSON snapshot, or nullptr when unsupported.
++     */
++    char* getWriterVisiblePageGeometry()
++    {
++        if (!LIBREOFFICEKIT_DOCUMENT_HAS(mpDoc, getWriterVisiblePageGeometry))
++            return nullptr;
++        return mpDoc->pClass->getWriterVisiblePageGeometry(mpDoc);
++    }
++
+     /**
+      * Sets the start or end of a text selection.
+      *
+--- a/include/vcl/ITiledRenderable.hxx
++++ b/include/vcl/ITiledRenderable.hxx
+@@ -480,6 +480,11 @@
+     virtual void updateWriterCurrentField(const OUString& rExpectedIdentity,
+                                           tools::JsonWriter& rJsonWriter);
+
++    /** Returns the current Writer view's visible rectangle and intersecting
++     * physical page bounds as one read-only snapshot. Non-Writer
++     * implementations return an unsupported snapshot.
++     */
++    virtual void getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWriter);
+ };
+ } // namespace vcl
+
+--- a/sw/inc/unotxdoc.hxx
++++ b/sw/inc/unotxdoc.hxx
+@@ -514,6 +514,9 @@
+     void updateWriterCurrentField(const OUString& rExpectedIdentity,
+                                   tools::JsonWriter& rJsonWriter) override;
+
++    /// @see vcl::ITiledRenderable::getWriterVisiblePageGeometry().
++    void getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWriter) override;
++
+     /// @see vcl::ITiledRenderable::getViewRenderState().
+     OString getViewRenderState(SfxViewShell* pViewShell = nullptr) override;
+
+--- a/sw/inc/viewsh.hxx
++++ b/sw/inc/viewsh.hxx
+@@ -631,6 +631,8 @@
+     void OnGraphicArrived(const SwRect&);
+
+     void GetFirstLastVisPageNumbers(SwVisiblePageNumbers& rVisiblePageNumbers, const SwView& rView);
++    void GetFirstLastVisPageNumbers(SwVisiblePageNumbers& rVisiblePageNumbers,
++                                    const SwRect& rVisibleArea);
+
+     virtual void dumpAsXml(xmlTextWriterPtr pWriter) const;
+
+--- a/sw/source/core/view/viewsh.cxx
++++ b/sw/source/core/view/viewsh.cxx
+@@ -2963,7 +2963,12 @@
+
+ void SwViewShell::GetFirstLastVisPageNumbers(SwVisiblePageNumbers& rVisiblePageNumbers, const SwView& rView)
+ {
+-    SwRect rViewVisArea(rView.GetVisArea());
++    GetFirstLastVisPageNumbers(rVisiblePageNumbers, SwRect(rView.GetVisArea()));
++}
++
++void SwViewShell::GetFirstLastVisPageNumbers(SwVisiblePageNumbers& rVisiblePageNumbers,
++                                             const SwRect& rViewVisArea)
++{
+     vcl::RenderContext* pRenderContext = GetOut();
+     const SwPageFrame* pPageFrame = Imp()->GetFirstVisPage(pRenderContext);
+     SwRect rPageRect = pPageFrame->getFrameArea();
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1580,6 +1580,80 @@
+     writeReceipt();
+ }
+
++void SwXTextDocument::getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++
++    auto* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
++    SwWrtShell* pShell = m_pDocShell ? m_pDocShell->GetWrtShell() : nullptr;
++    if (!pView || !pShell || pView->GetDocShell() != m_pDocShell
++        || &pShell->GetView() != pView)
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++
++    const int nView = SfxLokHelper::getView(*pView);
++    SwRootFrame* pLayout = pShell->GetLayout();
++    const tools::Rectangle aVisible = pShell->getLOKVisibleArea();
++    rJsonWriter.put("viewId", nView);
++    if (nView < 0 || !pLayout || aVisible.IsEmpty())
++    {
++        rJsonWriter.put("status", aVisible.IsEmpty() ? "no-visible-area" : "unavailable");
++        return;
++    }
++
++    SfxItemSet aStatusSet(pView->GetPool(), FN_STAT_PAGE, FN_STAT_PAGE);
++    pView->StateStatusLine(aStatusSet);
++    const SfxStringListItem* pStatus =
++        aStatusSet.GetItemIfSet(FN_STAT_PAGE, false);
++    if (!pStatus || pStatus->GetList().empty()
++        || pStatus->GetList().front().isEmpty())
++    {
++        rJsonWriter.put("status", "unavailable");
++        return;
++    }
++
++    rJsonWriter.put("status", "ready");
++    rJsonWriter.put("pageCount", static_cast<sal_Int32>(pLayout->GetPageNum()));
++    rJsonWriter.put("pageStatus", pStatus->GetList().front());
++    {
++        auto aNode = rJsonWriter.startNode("visible");
++        rJsonWriter.put("x", aVisible.Left());
++        rJsonWriter.put("y", aVisible.Top());
++        rJsonWriter.put("width", aVisible.GetWidth());
++        rJsonWriter.put("height", aVisible.GetHeight());
++    }
++
++    auto aPages = rJsonWriter.startArray("pages");
++    for (SwFrame* pFrame = pLayout->GetLower(); pFrame; pFrame = pFrame->GetNext())
++    {
++        SwPageFrame* pPage = pFrame->DynCastPageFrame();
++        if (!pPage)
++            continue;
++        const tools::Rectangle aPage = pPage->getFrameArea().SVRect();
++        const tools::Rectangle aIntersection = aPage.GetIntersection(aVisible);
++        if (aIntersection.IsEmpty())
++            continue;
++        auto aPageNode = rJsonWriter.startStruct();
++        rJsonWriter.put("number", static_cast<sal_Int32>(pPage->GetPhyPageNum()));
++        {
++            auto aBounds = rJsonWriter.startNode("bounds");
++            rJsonWriter.put("x", aPage.Left());
++            rJsonWriter.put("y", aPage.Top());
++            rJsonWriter.put("width", aPage.GetWidth());
++            rJsonWriter.put("height", aPage.GetHeight());
++        }
++        {
++            auto aOverlap = rJsonWriter.startNode("intersection");
++            rJsonWriter.put("x", aIntersection.Left());
++            rJsonWriter.put("y", aIntersection.Top());
++            rJsonWriter.put("width", aIntersection.GetWidth());
++            rJsonWriter.put("height", aIntersection.GetHeight());
++        }
++    }
++}
++
+ void SwXTextDocument::applyWriterCharacterFormat(const OUString& rFontName,
+                                                  sal_Int32 nFontHeightTwips,
+                                                  sal_Int32 nBold,
+--- a/sw/source/uibase/uiview/view2.cxx
++++ b/sw/source/uibase/uiview/view2.cxx
+@@ -1811,7 +1811,12 @@
+                 OUString aPageStr;
+
+                 SwVisiblePageNumbers aVisiblePageNumbers;
+-                m_pWrtShell->GetFirstLastVisPageNumbers(aVisiblePageNumbers, m_pWrtShell->GetView());
++                if (comphelper::LibreOfficeKit::isActive())
++                    m_pWrtShell->GetFirstLastVisPageNumbers(
++                        aVisiblePageNumbers, SwRect(m_pWrtShell->getLOKVisibleArea()));
++                else
++                    m_pWrtShell->GetFirstLastVisPageNumbers(
++                        aVisiblePageNumbers, m_pWrtShell->GetView());
+
+                 // convert to strings and define references
+                 OUString sFirstPhy = OUString::number(aVisiblePageNumbers.nFirstPhy);
+--- a/vcl/source/app/ITiledRenderable.cxx
++++ b/vcl/source/app/ITiledRenderable.cxx
+@@ -104,6 +104,11 @@
+     rJsonWriter.put("status", "unsupported");
+ }
+
++void ITiledRenderable::getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWriter)
++{
++    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("status", "unsupported");
++}
+ }
+
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */

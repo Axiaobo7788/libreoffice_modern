@@ -61,3 +61,10 @@
 @@ -8 +8 @@
 -      "f48bd21eb74b0791477f054da186b072e103d642";
 +      "861effc5289d539f15c4c18d1ba8579ffd78728b";
+--- a/tests/writer/WriterTableFormatConvertTests.cpp
++++ b/tests/writer/WriterTableFormatConvertTests.cpp
+@@ -6,0 +7 @@
++#include "engine/LokAdapter.h"
+@@ -615 +616 @@
+-          QVERIFY2(type!=LOK_CALLBACK_JSDIALOG,payload.constData());
++          QVERIFY2(!lm::lokIsJsDialog(type),payload.constData());

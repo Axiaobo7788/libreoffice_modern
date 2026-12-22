@@ -4,6 +4,7 @@
 #include "engine/TableActions.h"
 #define LOK_USE_UNSTABLE_API
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
+#include "engine/LokAdapter.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -612,7 +613,7 @@ private slots:
           const int type=rawCallbacks[i][1].toInt();
           const QByteArray payload=rawCallbacks[i][2].toByteArray();
           QVERIFY2(type!=LOK_CALLBACK_UNO_COMMAND_RESULT,payload.constData());
-          QVERIFY2(type!=LOK_CALLBACK_JSDIALOG,payload.constData());
+          QVERIFY2(!lm::lokIsJsDialog(type),payload.constData());
           if(type==LOK_CALLBACK_STATE_CHANGED)
             QVERIFY2(payload!=".uno:ModifiedStatus=true",payload.constData());
         }

@@ -1,0 +1,460 @@
+diff --git a/document/DocumentSession.cpp b/document/DocumentSession.cpp
+index 0a8e390..3213162 100644
+--- a/document/DocumentSession.cpp
++++ b/document/DocumentSession.cpp
+@@ -2161,6 +2161,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
+             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
+             m_physicalPageCount = m_currentPhysicalPage = 0;
+             m_currentPhysicalPageExtent = {};
++            m_viewportGeneration = 0;
++            m_visiblePageGeometryGeneration = 0;
++            m_requestedVisibleArea = {};
++            m_visiblePageGeometryKnown = false;
++            m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
++            m_visiblePhysicalPageExtent = {};
++            m_visiblePhysicalPages.clear();
++            m_visiblePageStatus.clear();
++            m_visiblePageGeometryError = error;
+             const auto findTicket = m_findTicket;
+             const bool findAll = m_pendingFindAll;
+             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+@@ -3177,6 +3186,96 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
+       emit changed();
+     }
+   });
++  connect(m_engine, &LibreOfficeEngine::visiblePageGeometry, this,
++          [this](quint64 epoch, quint64 generation, int viewId, int count,
++                 const QString &pageStatus, QRectF visible,
++                 const QVariantList &pages,
++                 const QString &error) {
++    if (epoch != m_epoch || !m_ready || !generation ||
++        generation != m_viewportGeneration)
++      return;
++    bool valid = error.isEmpty() && viewId >= 0 && count >= 1 &&
++        count <= 65535 && visible == QRectF(m_requestedVisibleArea) &&
++        !pageStatus.isEmpty() && pageStatus.size() <= 4096 &&
++        pages.size() <= 256;
++    int previous = 0;
++    int primary = 0;
++    QRectF primaryExtent;
++    const QRectF documentBounds(0, 0, m_size.width(), m_size.height());
++    for (const auto &value : pages) {
++      if (!valid || value.metaType() != QMetaType::fromType<QVariantMap>()) {
++        valid = false;
++        break;
++      }
++      const auto page = value.toMap();
++      const auto numberValue = page.value(QStringLiteral("number"));
++      const auto boundsValue = page.value(QStringLiteral("bounds"));
++      const auto intersectionValue =
++          page.value(QStringLiteral("intersection"));
++      const int number = numberValue.toInt();
++      const QRectF bounds = boundsValue.toRectF();
++      const QRectF intersection = intersectionValue.toRectF();
++      const auto bounded = [](const QRectF &rect) {
++        return std::isfinite(rect.x()) && std::isfinite(rect.y()) &&
++            std::isfinite(rect.width()) && std::isfinite(rect.height()) &&
++            rect.x() >= 0 && rect.y() >= 0 && rect.width() > 0 &&
++            rect.height() > 0;
++      };
++      if (page.size() != 3 ||
++          numberValue.metaType() != QMetaType::fromType<int>() ||
++          boundsValue.metaType() != QMetaType::fromType<QRectF>() ||
++          intersectionValue.metaType() != QMetaType::fromType<QRectF>() ||
++          number <= previous || number > count || !bounded(bounds) ||
++          !bounded(intersection) || !documentBounds.contains(bounds) ||
++          !bounds.contains(intersection) || !visible.contains(intersection) ||
++          bounds.intersected(visible) != intersection) {
++        valid = false;
++        break;
++      }
++      if (!primary) {
++        primary = number;
++        primaryExtent = bounds;
++      }
++      previous = number;
++    }
++    if (!error.isEmpty() && error.size() > 4096)
++      valid = false;
++    const bool oldKnown = m_visiblePageGeometryKnown;
++    const int oldCount = m_visiblePhysicalPageCount;
++    const int oldPage = m_visiblePhysicalPage;
++    const auto oldExtent = m_visiblePhysicalPageExtent;
++    const auto oldPages = m_visiblePhysicalPages;
++    const auto oldStatus = m_visiblePageStatus;
++    const auto oldError = m_visiblePageGeometryError;
++    if (valid) {
++      m_visiblePageGeometryKnown = true;
++      m_visiblePageGeometryGeneration = generation;
++      m_visiblePhysicalPageCount = count;
++      m_visiblePhysicalPage = primary;
++      m_visiblePhysicalPageExtent = primaryExtent;
++      m_visiblePhysicalPages = pages;
++      m_visiblePageStatus = pageStatus;
++      m_visiblePageGeometryError.clear();
++    } else {
++      m_visiblePageGeometryKnown = false;
++      m_visiblePageGeometryGeneration = 0;
++      m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
++      m_visiblePhysicalPageExtent = {};
++      m_visiblePhysicalPages.clear();
++      m_visiblePageStatus.clear();
++      m_visiblePageGeometryError = error.isEmpty()
++          ? QStringLiteral("Malformed visible-page geometry result")
++          : error.left(4096);
++    }
++    if (oldKnown != m_visiblePageGeometryKnown ||
++        oldCount != m_visiblePhysicalPageCount ||
++        oldPage != m_visiblePhysicalPage ||
++        oldExtent != m_visiblePhysicalPageExtent ||
++        oldPages != m_visiblePhysicalPages ||
++        oldStatus != m_visiblePageStatus ||
++        oldError != m_visiblePageGeometryError)
++      emit changed();
++  });
+   connect(m_engine, &LibreOfficeEngine::pageNavigationResult, this,
+       [this](quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, const QString &error) {
+     if (epoch != m_epoch || !ticket || ticket != m_pageTicket || m_pageBlocked || !m_ready) return;
+@@ -7939,6 +8038,15 @@ void DocumentSession::resetDocument() {
+   m_nativeEditStateKnown = false;
+   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
+   m_currentPhysicalPageExtent = {};
++  m_viewportGeneration = 0;
++  m_visiblePageGeometryGeneration = 0;
++  m_requestedVisibleArea = {};
++  m_visiblePageGeometryKnown = false;
++  m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
++  m_visiblePhysicalPageExtent = {};
++  m_visiblePhysicalPages.clear();
++  m_visiblePageStatus.clear();
++  m_visiblePageGeometryError.clear();
+   m_pageBlocked = false; m_pageError.clear();
+   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
+   m_pendingFindAll = false;
+@@ -8539,8 +8647,21 @@ void DocumentSession::pumpTiles() {
+   });
+ }
+ void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
+-  QMetaObject::invokeMethod(m_engine, [this, area, pixels, twips] {
+-    m_engine->viewport(area, pixels, twips);
++  if (!m_ready || area.width() <= 0 || area.height() <= 0 ||
++      pixels.width() <= 0 || pixels.height() <= 0 ||
++      twips.width() <= 0 || twips.height() <= 0)
++    return;
++  m_viewportGeneration = ++m_nextViewportGeneration;
++  if (!m_viewportGeneration)
++    m_viewportGeneration = ++m_nextViewportGeneration;
++  m_requestedVisibleArea = area;
++  m_visiblePageGeometryError.clear();
++  const auto epoch = m_epoch;
++  const auto generation = m_viewportGeneration;
++  auto *engine = m_engine;
++  QMetaObject::invokeMethod(engine, [engine, area, pixels, twips, epoch,
++                                     generation] {
++    engine->viewport(area, pixels, twips, epoch, generation);
+   });
+ }
+ void DocumentSession::invalidateGraphicContext() {
+diff --git a/document/DocumentSession.h b/document/DocumentSession.h
+index b8ac757..01baf90 100644
+--- a/document/DocumentSession.h
++++ b/document/DocumentSession.h
+@@ -375,10 +375,23 @@ public:
+   qint64 engineProcessId() const { return m_processId; }
+   bool ready() const { return m_ready; }
+   bool readOnly() const { return m_readOnly; }
+-  int currentPhysicalPage() const { return m_ready ? m_currentPhysicalPage : 0; }
+-  int physicalPageCount() const { return m_ready ? m_physicalPageCount : 0; }
++  int currentPhysicalPage() const {
++    return m_ready ? (m_visiblePageGeometryKnown
++                          ? m_visiblePhysicalPage
++                          : m_currentPhysicalPage)
++                   : 0;
++  }
++  int physicalPageCount() const {
++    return m_ready ? (m_visiblePageGeometryKnown
++                          ? m_visiblePhysicalPageCount
++                          : m_physicalPageCount)
++                   : 0;
++  }
+   QRectF currentPhysicalPageExtent() const {
+-    return m_ready ? m_currentPhysicalPageExtent : QRectF();
++    return m_ready ? (m_visiblePageGeometryKnown
++                          ? m_visiblePhysicalPageExtent
++                          : m_currentPhysicalPageExtent)
++                   : QRectF();
+   }
+   bool pageNavigationPending() const { return m_pageTicket != 0; }
+   QString pageNavigationError() const { return m_pageError; }
+@@ -752,7 +765,11 @@ public:
+   QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
+   quint64 documentEpoch() const { return m_epoch; }
+   QString runtimeVersion() const { return m_version; }
+-  QString pageStatus() const { return m_ready ? m_pageStatus : QString(); }
++  QString pageStatus() const {
++    return m_ready ? (m_visiblePageGeometryKnown ? m_visiblePageStatus
++                                                 : m_pageStatus)
++                   : QString();
++  }
+   QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
+   QString pageStyleName() const {
+     return pageStyleNameObserved() ? m_pageStyleName : QString();
+@@ -1963,6 +1980,15 @@ private:
+   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
+   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
+   QRectF m_currentPhysicalPageExtent;
++  quint64 m_nextViewportGeneration = 0, m_viewportGeneration = 0;
++  quint64 m_visiblePageGeometryGeneration = 0;
++  QRect m_requestedVisibleArea;
++  bool m_visiblePageGeometryKnown = false;
++  int m_visiblePhysicalPageCount = 0, m_visiblePhysicalPage = 0;
++  QRectF m_visiblePhysicalPageExtent;
++  QVariantList m_visiblePhysicalPages;
++  QString m_visiblePageStatus;
++  QString m_visiblePageGeometryError;
+   bool m_pageBlocked = false;
+   QString m_pageError;
+   QTimer *m_pageDeadline = nullptr;
+diff --git a/engine/EngineProtocol.h b/engine/EngineProtocol.h
+index 66e4ed1..c9ce0a5 100644
+--- a/engine/EngineProtocol.h
++++ b/engine/EngineProtocol.h
+@@ -221,6 +221,7 @@ enum class Message : quint16 {
+   CharacterSelectionStateResult,
+   UpdateCurrentField,
+   CurrentFieldUpdateResult,
++  VisiblePageGeometry,
+   ProtocolMessageCount
+ };
+ class EngineChannel : public QObject {
+diff --git a/engine/LibreOfficeEngine.cpp b/engine/LibreOfficeEngine.cpp
+index 33dbcac..c444404 100644
+--- a/engine/LibreOfficeEngine.cpp
++++ b/engine/LibreOfficeEngine.cpp
+@@ -2533,9 +2533,20 @@ void LibreOfficeEngine::saveCopy(const QString &path, quint64 epoch,
+        {{"path", path}, {"format", format},
+         {"request", QVariant::fromValue(request)}});
+ }
+-void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
++void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips,
++                                 quint64 epoch, quint64 generation) {
++  if (epoch != m_epoch || !generation || twips.width() <= 0 ||
++      twips.height() <= 0 || pixels.width() <= 0 ||
++      pixels.height() <= 0 || tileTwips.width() <= 0 ||
++      tileTwips.height() <= 0) {
++    emit visiblePageGeometry(
++        epoch, generation, -1, 0, {}, {}, {},
++        QStringLiteral("The visible-page request has stale or invalid context"));
++    return;
++  }
+   send(Message::Viewport,
+-       {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips}});
++       {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips},
++        {"generation", QVariant::fromValue(generation)}});
+ }
+ void LibreOfficeEngine::replaceTextContext(const QString &expected, int cursor,
+                                            int from, int length,
+@@ -2669,6 +2680,15 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
+                                   p.value("current").toInt(),
+                                   p.value("extent").toRectF());
+     break;
++  case Message::VisiblePageGeometry:
++    emit visiblePageGeometry(epoch, p.value("generation").toULongLong(),
++                             p.value("viewId").toInt(),
++                             p.value("count").toInt(),
++                             p.value("pageStatus").toString(),
++                             p.value("visible").toRectF(),
++                             p.value("pages").toList(),
++                             p.value("error").toString());
++    break;
+   case Message::PageNavigationResult:
+     emit pageNavigationResult(epoch, p.value("ticket").toULongLong(), p.value("page").toInt(),
+          p.value("count").toInt(), p.value("caret").toRectF(), p.value("extent").toRectF(), p.value("error").toString()); break;
+diff --git a/engine/LibreOfficeEngine.h b/engine/LibreOfficeEngine.h
+index 184ded9..d74c2bd 100644
+--- a/engine/LibreOfficeEngine.h
++++ b/engine/LibreOfficeEngine.h
+@@ -347,7 +347,8 @@ public:
+   void exportHtml(const QString &path, quint64 epoch, quint64 request);
+   void saveCopy(const QString &path, quint64 epoch, quint64 request,
+                 const QString &format = QStringLiteral("odt"));
+-  void viewport(QRect twips, QSize pixels, QSize tileTwips);
++  void viewport(QRect twips, QSize pixels, QSize tileTwips,
++                quint64 epoch, quint64 generation);
+   void replaceTextContext(const QString &expected, int cursor, int from,
+                           int length, const QString &commit,
+                           quint64 intent = 0);
+@@ -642,6 +643,9 @@ signals:
+                          QString error);
+   void physicalPageCountChanged(quint64 epoch, int count, int current,
+                                 QRectF extent);
++  void visiblePageGeometry(quint64 epoch, quint64 generation, int viewId,
++                           int count, QString pageStatus, QRectF visible,
++                           QVariantList pages, QString error);
+   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
+   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
+diff --git a/engine/LibreOfficeWorker.cpp b/engine/LibreOfficeWorker.cpp
+index 3dde0e3..5af24e7 100644
+--- a/engine/LibreOfficeWorker.cpp
++++ b/engine/LibreOfficeWorker.cpp
+@@ -4,6 +4,7 @@
+ #include "KitCharacterState.h"
+ #include "KitCharacterTransaction.h"
+ #include "KitCurrentFieldUpdate.h"
++#include "KitVisiblePageGeometry.h"
+ #include "writer/SaveCopyFormat.h"
+
+ #include "engine/writer/DocumentProperties.h"
+@@ -789,6 +790,34 @@ writerCurrentFieldState(LibreOfficeKitDocument *document, QString *error) {
+   free(raw);
+   return parseKitCurrentFieldState(bytes, view, error);
+ }
++
++static std::optional<KitVisiblePageGeometry>
++writerVisiblePageGeometry(LibreOfficeKitDocument *document,
++                          const QRect &expectedVisible, QString *error) {
++  if (!document ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getWriterVisiblePageGeometry) ||
++      !document->pClass->getWriterVisiblePageGeometry ||
++      !LIBREOFFICEKIT_DOCUMENT_HAS(document, getView)) {
++    *error = QStringLiteral(
++        "This Engine does not expose Writer visible-page geometry");
++    return std::nullopt;
++  }
++  const int view = document->pClass->getView(document);
++  long width = 0;
++  long height = 0;
++  document->pClass->getDocumentSize(document, &width, &height);
++  if (view < 0 || width <= 0 || height <= 0 || width > 1000000000 ||
++      height > 1000000000) {
++    *error = QStringLiteral(
++        "Writer visible-page geometry has no bounded active document view");
++    return std::nullopt;
++  }
++  char *raw = document->pClass->getWriterVisiblePageGeometry(document);
++  const QByteArray bytes(raw ? raw : "");
++  free(raw);
++  return parseKitVisiblePageGeometry(bytes, view, expectedVisible,
++                                     QSize(width, height), error);
++}
+ #endif
+ static QByteArray initialRulerStateJson(LibreOfficeKitDocument *document) {
+   char *raw = document->pClass->getCommandValues(document, ".uno:RulerState");
+@@ -14607,13 +14636,32 @@ void LibreOfficeWorker::saveCopy(const QString &path, quint64 epoch,
+           qPrintable(format), nullptr);
+   emit savedCopy(epoch, request, ok);
+ }
+-void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips) {
+-  if (auto *d = m_document.get()) {
+-    d->pClass->setClientZoom(d, pixels.width(), pixels.height(), twips.width(),
+-                             twips.height());
+-    d->pClass->setClientVisibleArea(d, area.x(), area.y(), area.width(),
+-                                    area.height());
+-    publishInitialRulerState();
++void LibreOfficeWorker::viewport(QRect area, QSize pixels, QSize twips,
++                                 quint64 epoch, quint64 generation) {
++  auto *document = m_document.get();
++  const bool valid = document && epoch == m_epoch && generation &&
++      area.width() > 0 && area.height() > 0 && pixels.width() > 0 &&
++      pixels.height() > 0 &&
++      twips.width() > 0 && twips.height() > 0;
++  if (!valid) {
++    emit visiblePageGeometry(
++        epoch, generation, -1, 0, {}, {}, {},
++        QStringLiteral("The visible-page request has stale or invalid context"));
++    return;
++  }
++  document->pClass->setClientZoom(document, pixels.width(), pixels.height(),
++                                  twips.width(), twips.height());
++  document->pClass->setClientVisibleArea(
++      document, area.x(), area.y(), area.width(), area.height());
++  QString error;
++  const auto snapshot = writerVisiblePageGeometry(document, area, &error);
++  if (!snapshot) {
++    emit visiblePageGeometry(epoch, generation, -1, 0, {}, {}, {}, error);
++  } else {
++    emit visiblePageGeometry(epoch, generation, snapshot->viewId,
++                             snapshot->pageCount, snapshot->pageStatus,
++                             snapshot->visible, snapshot->pagePayload(), {});
+   }
++  publishInitialRulerState();
+ }
+ } // namespace lm
+diff --git a/engine/LibreOfficeWorker.h b/engine/LibreOfficeWorker.h
+index 9b05cd8..44a3d75 100644
+--- a/engine/LibreOfficeWorker.h
++++ b/engine/LibreOfficeWorker.h
+@@ -339,7 +339,8 @@ public:
+   void exportHtml(const QString &path, quint64 epoch, quint64 request);
+   void saveCopy(const QString &path, quint64 epoch, quint64 request,
+                 const QString &format = QStringLiteral("odt"));
+-  void viewport(QRect twips, QSize pixels, QSize tileTwips);
++  void viewport(QRect twips, QSize pixels, QSize tileTwips,
++                quint64 epoch, quint64 generation);
+   void refreshTextContext();
+   void replaceTextContext(const QString &expected, int cursor, int from,
+                           int length, const QString &commit,
+@@ -629,6 +630,9 @@ signals:
+                          bool resized, QString error);
+   void physicalPageCountChanged(quint64 epoch, int count, int current,
+                                 QRectF extent);
++  void visiblePageGeometry(quint64 epoch, quint64 generation, int viewId,
++                           int count, QString pageStatus, QRectF visible,
++                           QVariantList pages, QString error);
+   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
+   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
+   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
+diff --git a/engine/LokAdapter.h b/engine/LokAdapter.h
+index a451d61..a17d039 100644
+--- a/engine/LokAdapter.h
++++ b/engine/LokAdapter.h
+@@ -7,7 +7,7 @@
+ namespace lm {
+ #ifdef LM_STOCK_LOK26
+ static_assert(sizeof(LibreOfficeKitClass) == 216);
+-static_assert(sizeof(LibreOfficeKitDocumentClass) == 664);
++static_assert(sizeof(LibreOfficeKitDocumentClass) == 672);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, setAccessibilityState) == 552);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yFocusedParagraph) == 560);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getA11yCaretPosition) == 568);
+@@ -15,6 +15,7 @@ static_assert(offsetof(LibreOfficeKitDocumentClass, applyWriterCharacterFormat)
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterCharacterState) == 640);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterCurrentFieldState) == 648);
+ static_assert(offsetof(LibreOfficeKitDocumentClass, updateWriterCurrentField) == 656);
++static_assert(offsetof(LibreOfficeKitDocumentClass, getWriterVisiblePageGeometry) == 664);
+ inline constexpr bool lokSupportsJsDialog(const LibreOfficeKitDocument *) {
+   return false;
+ }
+diff --git a/engine/worker_main.cpp b/engine/worker_main.cpp
+index 59c9adf..9fe9cee 100644
+--- a/engine/worker_main.cpp
++++ b/engine/worker_main.cpp
+@@ -228,6 +228,17 @@ int main(int argc, char **argv) {
+           send(lm::Message::PhysicalPageCount, e,
+                {{"count", count}, {"current", current}, {"extent", extent}});
+         });
++    QObject::connect(
++        worker, &lm::LibreOfficeWorker::visiblePageGeometry, &app,
++        [&](quint64 e, quint64 generation, int viewId, int count,
++            QString pageStatus, QRectF visible, QVariantList pages,
++            QString error) {
++          send(lm::Message::VisiblePageGeometry, e,
++               {{"generation", QVariant::fromValue(generation)},
++                {"viewId", viewId}, {"count", count},
++                {"pageStatus", pageStatus}, {"visible", visible},
++                {"pages", pages}, {"error", error}});
++        });
+     QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
+         [&](quint64 e, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error) {
+           send(lm::Message::PageNavigationResult, e, {{"ticket", QVariant::fromValue(ticket)},
+@@ -1908,7 +1919,8 @@ int main(int argc, char **argv) {
+               case Message::Viewport:
+                 worker->viewport(data.value("twips").toRect(),
+                                  data.value("pixels").toSize(),
+-                                 data.value("tileTwips").toSize());
++                                 data.value("tileTwips").toSize(), e,
++                                 data.value("generation").toULongLong());
+                 break;
+               case Message::ReplaceContext:
+                 worker->replaceTextContext(

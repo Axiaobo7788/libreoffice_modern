@@ -1,0 +1,362 @@
+diff --git a/tests/cmake/UiSuites.cmake b/tests/cmake/UiSuites.cmake
+index af2c5d4..1d77a34 100644
+--- a/tests/cmake/UiSuites.cmake
++++ b/tests/cmake/UiSuites.cmake
+@@ -50,6 +50,7 @@ lm_register_ctest(
+   TARGET classic-view-sidebar-ui-tests
+   CASES
+     classicStatusBarSegmentLayout
++    classicVisiblePageStatusFollowsViewport
+     classicViewportZoomWorkflow
+     classicStatusBarUsesNativeDocumentState
+     classicSelectionModeWorkflow
+diff --git a/tests/cmake/WriterSuites.cmake b/tests/cmake/WriterSuites.cmake
+index 69f57f6..26e11c5 100644
+--- a/tests/cmake/WriterSuites.cmake
++++ b/tests/cmake/WriterSuites.cmake
+@@ -189,6 +189,7 @@ lm_register_ctest(
+   CASES
+     physicalPageNavigationWorkflow
+     physicalPageNavigationNativeGuards
++    visiblePageGeometryWorkflow
+     literalFindWorkflow
+     regularExpressionFindNavigation
+     literalFindAllWorkflow
+@@ -196,6 +197,7 @@ lm_register_ctest(
+     literalFindNativeGuards
+     physicalPageNavigationSelectedGuards
+     physicalPageGeometryBounds
++    visiblePageGeometryParserAndGenerationGuards
+     literalDiacriticCompatibilityGuard
+     regularExpressionCompatibilityGuard
+     writerViewLayoutWorkflow
+@@ -242,6 +244,7 @@ lm_register_ctest(
+   TARGET writer-search-navigation-fault-tests
+   CASES
+     physicalPageNavigationLifecycle
++    visiblePageGeometryHelperRestart
+     literalFindLifecycle
+     writerViewLayoutFaultRecovery
+     writerSelectionModeFaultRecovery
+diff --git a/tests/support/SessionTestAccess.h b/tests/support/SessionTestAccess.h
+index ddc9205..aadd4dd 100644
+--- a/tests/support/SessionTestAccess.h
++++ b/tests/support/SessionTestAccess.h
+@@ -186,6 +186,24 @@ struct SessionTestAccess {
+   // Search / page / review / text-case / document-properties members.
+   static quint64 &pageTicket(lm::DocumentSession &s) { return s.m_pageTicket; }
+   static int &requestedPage(lm::DocumentSession &s) { return s.m_requestedPage; }
++  static quint64 &viewportGeneration(lm::DocumentSession &s) {
++    return s.m_viewportGeneration;
++  }
++  static quint64 &visiblePageGeometryGeneration(lm::DocumentSession &s) {
++    return s.m_visiblePageGeometryGeneration;
++  }
++  static QRect &requestedVisibleArea(lm::DocumentSession &s) {
++    return s.m_requestedVisibleArea;
++  }
++  static bool &visiblePageGeometryKnown(lm::DocumentSession &s) {
++    return s.m_visiblePageGeometryKnown;
++  }
++  static QVariantList &visiblePhysicalPages(lm::DocumentSession &s) {
++    return s.m_visiblePhysicalPages;
++  }
++  static QString &visiblePageGeometryError(lm::DocumentSession &s) {
++    return s.m_visiblePageGeometryError;
++  }
+   static quint64 &findTicket(lm::DocumentSession &s) { return s.m_findTicket; }
+   static quint64 &literalReplaceIntent(lm::DocumentSession &s) {
+     return s.m_literalReplaceIntent;
+diff --git a/tests/ui/ClassicViewSidebarStatusUiTests.cpp b/tests/ui/ClassicViewSidebarStatusUiTests.cpp
+index 0a943e6..1664099 100644
+--- a/tests/ui/ClassicViewSidebarStatusUiTests.cpp
++++ b/tests/ui/ClassicViewSidebarStatusUiTests.cpp
+@@ -1,5 +1,6 @@
+ // Classic UI view, sidebar, status bar, zoom, language & Wayland full-screen shell.
+ #include "tests/support/ClassicUiHarness.h"
++#include "tests/support/SessionTestAccess.h"
+ #include "document/ModernDocumentView.h"
+ #include "engine/RuntimeManifest.h"
+
+@@ -32,6 +33,7 @@
+ #include <QScopeGuard>
+ #include <QScreen>
+ #include <QTemporaryDir>
++#include <QWheelEvent>
+ #include <QtTest>
+ #include <algorithm>
+ #include <cmath>
+@@ -1441,6 +1443,81 @@ private slots:
+     pressRenderedButton(dialogCancel);
+     QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
+   }
++  void classicVisiblePageStatusFollowsViewport() {
++    configure(0, 1, false, false, "en");
++    window->resize(1440, 900);
++    window->setProperty("layoutMode", 0);
++    window->setProperty("designMode", false);
++    window->setProperty("scaleMode", false);
++    window->setProperty("developmentToolsVisible", false);
++    window->setProperty("classicStatusBarVisible", true);
++    window->setProperty("classicHorizontalRulerVisible", true);
++    window->setProperty("classicVerticalRulerVisible", true);
++    window->setProperty("classicHorizontalScrollbarVisible", true);
++    window->setProperty("classicVerticalScrollbarVisible", true);
++    auto cleanup = qScopeGuard([&] {
++      session->close(true);
++      window->setProperty("classicVerticalRulerVisible", false);
++      window->setProperty("developmentToolsVisible", true);
++      configure(0, 0, false, false, "en");
++      window->resize(1280, 800);
++    });
++
++    session->open(
++        QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
++    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
++                                 session->physicalPageCount() > 1 &&
++                                 !session->verticalRulerGeometry().isEmpty(),
++                             20000);
++    auto *document =
++        window->findChild<lm::ModernDocumentView *>("documentView");
++    auto *scrollbar = findItem("classicDocumentVerticalScrollbar");
++    auto *pageStatus = findItem("statusBarPageDetail");
++    QVERIFY(document && scrollbar && pageStatus && pageStatus->isVisible());
++    document->setZoom(1.0);
++    document->forceActiveFocus();
++    QTRY_VERIFY(document->hasActiveFocus() && scrollbar->isVisible());
++    document->setScrollY(0);
++    QTRY_COMPARE(session->currentPhysicalPage(), 1);
++    QTRY_VERIFY(scrollbar->property("size").toDouble() < 1.0);
++
++    const auto documentCenter = document->mapToScene(
++        QPointF(document->width() / 2, document->height() / 2));
++    QWheelEvent wheel(documentCenter,
++                      window->mapToGlobal(documentCenter.toPoint()), {},
++                      QPoint(0, -7200), Qt::NoButton, Qt::NoModifier,
++                      Qt::NoScrollPhase, false);
++    QGuiApplication::sendEvent(window, &wheel);
++    QTRY_VERIFY(document->scrollY() > 0);
++    QTRY_VERIFY_WITH_TIMEOUT(
++        lm::test::SessionTestAccess::viewportGeneration(*session) > 0, 10000);
++    QTRY_COMPARE_WITH_TIMEOUT(
++        lm::test::SessionTestAccess::visiblePageGeometryGeneration(*session),
++        lm::test::SessionTestAccess::viewportGeneration(*session), 10000);
++    QTRY_VERIFY(session->currentPhysicalPage() > 1);
++    const auto expectedPageStatus =
++        QStringLiteral("Page %1 of %2")
++            .arg(session->currentPhysicalPage())
++            .arg(session->physicalPageCount());
++    QTRY_COMPARE(pageStatus->property("text").toString(),
++                 expectedPageStatus);
++    QTRY_COMPARE(pageStatus->property("text").toString(),
++                 session->pageStatus());
++    auto *pageStatusAccessible =
++        QAccessible::queryAccessibleInterface(pageStatus);
++    QVERIFY(pageStatusAccessible);
++    QTRY_COMPARE(pageStatusAccessible->text(QAccessible::Name),
++                 session->pageStatus());
++    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
++    QVERIFY(!commands->get("edit.undo")->enabled &&
++            !commands->get("edit.redo")->enabled);
++    capture("classic-visible-page-status-scrolled");
++
++    document->setScrollY(0);
++    QTRY_COMPARE(session->currentPhysicalPage(), 1);
++    QTRY_COMPARE(pageStatus->property("text").toString(),
++                 session->pageStatus());
++  }
+   void classicViewVisibilityWorkflow() {
+     configure(0, 1, false, false, "en");
+     window->resize(1440, 900);
+@@ -1844,6 +1921,8 @@ private slots:
+                                  session->physicalPageCount() > 1 &&
+                                  !session->verticalRulerGeometry().isEmpty(),
+                              20000);
++    document->setScrollY(0);
++    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+     const auto initialPageOffset =
+         session->verticalRulerGeometry().value("pageOffsetMm100").toInt();
+     const auto lastPage = session->physicalPageCount();
+diff --git a/tests/writer/WriterSearchNavigationContractTests.cpp b/tests/writer/WriterSearchNavigationContractTests.cpp
+index c61c828..94aa614 100644
+--- a/tests/writer/WriterSearchNavigationContractTests.cpp
++++ b/tests/writer/WriterSearchNavigationContractTests.cpp
+@@ -2,6 +2,7 @@
+ #include "commands/CommandRegistry.h"
+ #include "document/DocumentSession.h"
+ #include "engine/LibreOfficeEngine.h"
++#include "engine/KitVisiblePageGeometry.h"
+ #include "engine/LiteralSearch.h"
+ #include "engine/PageNavigation.h"
+ #include "tests/support/FixturePaths.h"
+@@ -147,6 +148,58 @@ private slots:
+     navigate(1);navigate(8);QVERIFY(!session->dirty());session->close();
+     QFile f(owned);QVERIFY(f.open(QIODevice::ReadOnly));QCOMPARE(f.readAll(),bytes);
+   }
++  void visiblePageGeometryWorkflow() {
++    open("多页 validation.odt");
++    QTRY_COMPARE(session->physicalPageCount(), 8);
++    QFile source(owned);
++    QVERIFY(source.open(QIODevice::ReadOnly));
++    const auto original = source.readAll();
++    source.close();
++    const auto expose = [&](const QRect &area, int page,
++                            const QList<int> &visiblePages) {
++      session->setViewport(area, QSize(256, 256), QSize(3840, 3840));
++      const auto generation =
++          lm::test::SessionTestAccess::viewportGeneration(*session);
++      QTRY_VERIFY_WITH_TIMEOUT(
++          lm::test::SessionTestAccess::visiblePageGeometryGeneration(*session) ==
++                  generation ||
++              !lm::test::SessionTestAccess::visiblePageGeometryError(*session)
++                   .isEmpty(),
++          10000);
++      QVERIFY2(lm::test::SessionTestAccess::visiblePageGeometryKnown(*session),
++               qPrintable(lm::test::SessionTestAccess::visiblePageGeometryError(
++                   *session)));
++      QCOMPARE(session->currentPhysicalPage(), page);
++      QVERIFY(!session->pageStatus().isEmpty());
++      QCOMPARE(lm::test::SessionTestAccess::requestedVisibleArea(*session),
++               area);
++      QList<int> actual;
++      for (const auto &entry :
++           lm::test::SessionTestAccess::visiblePhysicalPages(*session))
++        actual.push_back(entry.toMap().value("number").toInt());
++      QCOMPARE(actual, visiblePages);
++      QVERIFY(session->currentPhysicalPageExtent().contains(QRectF(area)) ||
++              visiblePages.size() > 1);
++      QVERIFY(!session->dirty());
++    };
++    const QRect first(1000, 1000, 4000, 6000);
++    expose(first, 1, {1});
++    const auto staleGeneration =
++        lm::test::SessionTestAccess::viewportGeneration(*session);
++    const auto stalePages =
++        lm::test::SessionTestAccess::visiblePhysicalPages(*session);
++    expose(QRect(1000, 33250, 4000, 6000), 3, {3});
++    emit lm::test::SessionTestAccess::engine(*session)->visiblePageGeometry(
++        session->documentEpoch(), staleGeneration, 0, 8,
++        QStringLiteral("Page 1 of 8"), QRectF(first), stalePages, {});
++    QCoreApplication::processEvents();
++    QCOMPARE(session->currentPhysicalPage(), 3);
++    expose(QRect(1000, 15000, 4000, 3000), 1, {1, 2});
++    expose(QRect(1000, 114000, 4000, 6000), 8, {8});
++    QFile unchanged(owned);
++    QVERIFY(unchanged.open(QIODevice::ReadOnly));
++    QCOMPARE(unchanged.readAll(), original);
++  }
+   void physicalPageNavigationNativeGuards() {
+     auto config=lm::RuntimeConfig::discover();config.profile=harness.workPath()+"/page-native-profile";
+     lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
+@@ -2395,6 +2448,78 @@ private slots:
+     QCOMPARE(owned.currentPhysicalPageExtent(),
+              QRectF(284, 16408, 12240, 15840));
+   }
++  void visiblePageGeometryParserAndGenerationGuards() {
++    const QRect visible(1000, 17000, 4000, 6000);
++    const QByteArray raw = R"({"schema":1,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 2 of 2","visible":{"x":1000,"y":17000,"width":4000,"height":6000},"pages":[{"number":2,"bounds":{"x":284,"y":16408,"width":12240,"height":15840},"intersection":{"x":1000,"y":17000,"width":4000,"height":6000}}]})";
++    QString error;
++    auto parsed = lm::parseKitVisiblePageGeometry(
++        raw, 7, visible, QSize(12808, 32248), &error);
++    QVERIFY2(parsed.has_value(), qPrintable(error));
++    QCOMPARE(parsed->pageCount, 2);
++    QCOMPARE(parsed->pageStatus, QStringLiteral("Page 2 of 2"));
++    QCOMPARE(parsed->pages.size(), 1);
++    QCOMPARE(parsed->pages.first().number, 2);
++    const QRect centeredVisible(-1000, 0, 5000, 6000);
++    const QByteArray centeredRaw = R"({"schema":1,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 1 of 2","visible":{"x":-1000,"y":0,"width":5000,"height":6000},"pages":[{"number":1,"bounds":{"x":284,"y":284,"width":3000,"height":5000},"intersection":{"x":284,"y":284,"width":3000,"height":5000}}]})";
++    parsed = lm::parseKitVisiblePageGeometry(
++        centeredRaw, 7, centeredVisible, QSize(12808, 32248), &error);
++    QVERIFY2(parsed.has_value(), qPrintable(error));
++    QCOMPARE(parsed->visible, QRectF(centeredVisible));
++    QCOMPARE(parsed->pages.first().number, 1);
++    QVERIFY(!lm::parseKitVisiblePageGeometry(
++        raw, 8, visible, QSize(12808, 32248), &error));
++    QVERIFY(!lm::parseKitVisiblePageGeometry(
++        raw, 7, visible.translated(0, 1), QSize(12808, 32248), &error));
++    auto malformed = QJsonDocument::fromJson(raw).object();
++    auto pages = malformed.value("pages").toArray();
++    auto page = pages.first().toObject();
++    auto overlap = page.value("intersection").toObject();
++    overlap.insert("height", 5999);
++    page.insert("intersection", overlap);
++    pages[0] = page;
++    malformed.insert("pages", pages);
++    QVERIFY(!lm::parseKitVisiblePageGeometry(
++        QJsonDocument(malformed).toJson(QJsonDocument::Compact), 7, visible,
++        QSize(12808, 32248), &error));
++    QVERIFY(!lm::parseKitVisiblePageGeometry(
++        QByteArray(262145, 'x'), 7, visible, QSize(12808, 32248), &error));
++
++    auto config = lm::RuntimeConfig::discover();
++    config.profile = harness.workPath() + "/visible-page-generation-profile";
++    lm::DocumentSession owned(config);
++    lm::test::SessionTestAccess::ready(owned) = true;
++    lm::test::SessionTestAccess::epoch(owned) = 9;
++    lm::test::SessionTestAccess::size(owned) = QSize(12808, 32248);
++    emit lm::test::SessionTestAccess::engine(owned)->physicalPageCountChanged(
++        9, 2, 1, QRectF(284, 284, 12240, 15840));
++    lm::test::SessionTestAccess::viewportGeneration(owned) = 12;
++    lm::test::SessionTestAccess::requestedVisibleArea(owned) = visible;
++    const QVariantList payload{QVariantMap{
++        {"number", 2}, {"bounds", QRectF(284, 16408, 12240, 15840)},
++        {"intersection", QRectF(visible)}}};
++    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
++        8, 12, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), payload,
++        {});
++    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
++        9, 11, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), payload,
++        {});
++    QCOMPARE(owned.currentPhysicalPage(), 1);
++    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
++        9, 12, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), payload,
++        {});
++    QCOMPARE(owned.currentPhysicalPage(), 2);
++    QVERIFY(lm::test::SessionTestAccess::visiblePageGeometryKnown(owned));
++    const QVariantList invalid{QVariantMap{
++        {"number", 2}, {"bounds", QRectF(284, 16408, 12240, 15840)},
++        {"intersection", QRectF(1000, 17000, 4000, 5999)}}};
++    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
++        9, 12, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), invalid,
++        {});
++    QVERIFY(!lm::test::SessionTestAccess::visiblePageGeometryKnown(owned));
++    QCOMPARE(owned.currentPhysicalPage(), 1);
++    QVERIFY(!lm::test::SessionTestAccess::visiblePageGeometryError(owned)
++                 .isEmpty());
++  }
+   void literalDiacriticCompatibilityGuard() {
+     openInSession(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+              .dir().filePath("search validation.odt"));
+diff --git a/tests/writer/WriterSearchNavigationFaultTests.cpp b/tests/writer/WriterSearchNavigationFaultTests.cpp
+index 11d9a13..b64a034 100644
+--- a/tests/writer/WriterSearchNavigationFaultTests.cpp
++++ b/tests/writer/WriterSearchNavigationFaultTests.cpp
+@@ -107,6 +107,28 @@ private slots:
+     QVERIFY(!session->dirty() && !session->recoveryRequired() && session->physicalPageCount()==0);
+     session->open(QUrl::fromLocalFile(owned));QTRY_VERIFY_WITH_TIMEOUT(session->ready(),20000);barrier();QTRY_VERIFY(session->pageNavigationAvailable());
+     QVERIFY(session->goToPage(8,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),4,12000);QVERIFY(finished.last()[4].toString().isEmpty());
++#endif
++  }
++  void visiblePageGeometryHelperRestart() {
++#ifdef Q_OS_UNIX
++    open("多页 validation.odt");
++    session->setViewport(QRect(1000, 114000, 4000, 6000),
++                         QSize(256, 256), QSize(3840, 3840));
++    QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), 8, 10000);
++    QVERIFY(!session->dirty());
++    const auto pid = session->engineProcessId();
++    QVERIFY(pid > 0 && ::kill(pid, SIGKILL) == 0);
++    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
++    QCOMPARE(session->currentPhysicalPage(), 0);
++    QCOMPARE(session->physicalPageCount(), 0);
++    QVERIFY(!session->dirty());
++    session->open(QUrl::fromLocalFile(owned));
++    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
++    session->setViewport(QRect(1000, 1000, 4000, 6000), QSize(256, 256),
++                         QSize(3840, 3840));
++    QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), 1, 10000);
++    QCOMPARE(session->physicalPageCount(), 8);
++    QVERIFY(!session->dirty());
+ #endif
+   }
+   void literalReplaceAllCrashRecovery_data() {

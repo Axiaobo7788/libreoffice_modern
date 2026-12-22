@@ -28,6 +28,7 @@ ENGINE_CONTRACT_VERSION = '0.1'
 ENGINE_CONTRACT_ABI = 'lok26-unstable-tail-v2'
 CURRENT_FIELD_CONTRACT_ABI = 'lok26-unstable-tail-v3'
 CURRENT_FIELD_UPDATE_CONTRACT_ABI = 'lok26-unstable-tail-v4'
+VISIBLE_PAGE_GEOMETRY_CONTRACT_ABI = 'lok26-unstable-tail-v5'
 
 
 def extract(dst, commit, *paths):
@@ -91,12 +92,14 @@ def model_layer(args, meta):
                             character_state_getter=args.character_state_getter,
                             character_history_receipt=args.character_history_receipt,
                             current_field_identity=args.current_field_identity,
-                            current_field_update=args.current_field_update)
+                            current_field_update=args.current_field_update,
+                            visible_page_geometry=args.visible_page_geometry)
     patch = ROOT / 'engine/patches/26.8.3.1/0002-kit-model-readonly.patch'
     assert sha(patch) == 'd83bda10fa8fb6415ab38314867ce47ed60cdbd2d948a4a5db50afe743155998'
     return library, dict(patch=sha(patch),
-                         source=STAGE['MODEL_CURRENT_FIELD_UPDATE_PATCHED'
-                                      if args.current_field_update else
+                         source=STAGE['MODEL_VISIBLE_PAGE_GEOMETRY_PATCHED'
+                                      if args.visible_page_geometry else
+                                      'MODEL_CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                                       'MODEL_CURRENT_FIELD_IDENTITY_PATCHED'
                                       if args.current_field_identity else
                                       'MODEL_CHARACTER_STATE_GETTER_PATCHED'
@@ -190,6 +193,8 @@ def main():
                         help='Expose the authoritative current Writer field identity snapshot')
     parser.add_argument('--current-field-update', action='store_true',
                         help='Use the identity-correlated current Writer field semantic operation')
+    parser.add_argument('--visible-page-geometry', action='store_true',
+                        help='Expose the atomic Writer visible-page geometry snapshot')
     parser.add_argument('--engine-contract', action='store_true',
                         help='Require the manifest-bound Engine RFC 0.1 capability contract')
     parser.add_argument('--xmlsec-library', metavar='XSEC_SHA256',
@@ -218,6 +223,9 @@ def main():
     if args.current_field_update and not (
             args.current_field_identity and args.engine_contract):
         parser.error('Current-field update requires the manifest-bound identity stage')
+    if args.visible_page_geometry and not (
+            args.current_field_update and args.engine_contract):
+        parser.error('Visible-page geometry requires the complete current-field Engine stage')
     if args.character_consumer and not (
             args.script_character_state and args.command_context and
             args.clean_restart and args.restart_profile and args.count_consumer and
@@ -286,8 +294,9 @@ def main():
         assert PAIR['sha'](writer) == args.count_library != meta['candidate'][WRITER]
         patch = ROOT / 'engine/patches/26.8.3.1/0003-writer-count-snapshot.patch'
         assert PAIR['sha'](patch) == 'e8de9e15e982deb4a6fd82d5004ae0d4c0cf6a15d84877c18d15f45484c2e93b'
-        counts = dict(source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'
-                                   if args.current_field_update else
+        counts = dict(source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                                   if args.visible_page_geometry else
+                                   'CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                                    'CURRENT_FIELD_IDENTITY_PATCHED'
                                    if args.current_field_identity else
                                    'CHARACTER_HISTORY_RECEIPT_PATCHED'
@@ -321,8 +330,9 @@ def main():
         patch = ROOT / 'engine/patches/26.8.3.1/0013-writer-character-state.patch'
         assert PAIR['sha'](patch) == '1d52f418da47f14c0591e13049806f95a45bf2a69d2622d91f7bfd5ce69d2d1f'
         character_state = dict(core=PAIR['sha'](patch),
-                               source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'
-                                            if args.current_field_update else
+                               source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                                            if args.visible_page_geometry else
+                                            'CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                                             'CURRENT_FIELD_IDENTITY_PATCHED'
                                             if args.current_field_identity else
                                             'CHARACTER_HISTORY_RECEIPT_PATCHED'
@@ -345,15 +355,18 @@ def main():
         assert PAIR['sha'](patch) == '9fb3a528e4b89b5893dc1fe622995f2aa941fb935d609b02a4df4ba92ff8bf32'
         character_transaction = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'
-                         if args.current_field_update else
+            source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                         if args.visible_page_geometry else
+                         'CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                          'CURRENT_FIELD_IDENTITY_PATCHED'
                          if args.current_field_identity else
                          'CHARACTER_HISTORY_RECEIPT_PATCHED'
                          if args.character_history_receipt else
                          'CHARACTER_STATE_GETTER_PATCHED' if args.character_state_getter else
                          'CHARACTER_TRANSACTION_PATCHED'],
-            header=('7ffba51945161905b6f815bd76e0f2a82a0009de9046dfac48ea6bf4e5525761'
+            header=('251198cfc783427deb2dcd26f962ef3880cdeb9474e77c5050ac4ded5546b822'
+                    if args.visible_page_geometry else
+                    '7ffba51945161905b6f815bd76e0f2a82a0009de9046dfac48ea6bf4e5525761'
                     if args.current_field_update else
                     '0854790df5293f216388ccf0aa43efb8da073ec49bc2f44a6e83af399924fb3b'
                     if args.current_field_identity else
@@ -373,8 +386,9 @@ def main():
         assert PAIR['sha'](patch) == 'e32a6b2ad1189b44297560162a937bd2a598f5a3a6662ade2b06ed5bd8ab1238'
         character_state_getter = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'
-                         if args.current_field_update else
+            source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                         if args.visible_page_geometry else
+                         'CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                          'CURRENT_FIELD_IDENTITY_PATCHED'
                          if args.current_field_identity else
                          'CHARACTER_HISTORY_RECEIPT_PATCHED'
@@ -388,8 +402,9 @@ def main():
         assert PAIR['sha'](patch) == 'ae612d966924f24fbeb1f9ba2ff40c6e6d8fb2f6ed1ca24457eedf0d32b4f413'
         current_field_identity = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'
-                         if args.current_field_update else
+            source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                         if args.visible_page_geometry else
+                         'CURRENT_FIELD_UPDATE_PATCHED' if args.current_field_update else
                          'CURRENT_FIELD_IDENTITY_PATCHED'],
             header=character_transaction['header'],
             libraries=dict(office=args.model_build[2], writer=args.count_library,
@@ -400,10 +415,33 @@ def main():
             'af220c09ba902762f444942ab6eba7d06cd44ba81a27544e94ee38932a607520'
         current_field_update = dict(
             core=PAIR['sha'](patch),
-            source=STAGE['CURRENT_FIELD_UPDATE_PATCHED'],
+            source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'
+                         if args.visible_page_geometry else 'CURRENT_FIELD_UPDATE_PATCHED'],
             header=character_transaction['header'],
             identityCore=current_field_identity['core'],
             identityHeader=current_field_identity['header'],
+            libraries=dict(office=args.model_build[2], writer=args.count_library,
+                           vcl=args.annotation_vcl))
+    if args.visible_page_geometry:
+        patch = ROOT / 'engine/patches/26.8.3.1/0020-writer-visible-page-geometry.patch'
+        assert PAIR['sha'](patch) == \
+            '01f9c8a1d9a2496194cc962175d1ef875dcdb574f059142acb008b8825b5c2c9'
+        visible_geometry_reader = HERE / 'KitVisiblePageGeometry.h'
+        visible_geometry_consumer = HERE / 'visible-page-geometry-consumer.patch'
+        visible_geometry_tests = HERE / 'visible-page-geometry-tests.patch'
+        assert PAIR['sha'](visible_geometry_reader) == \
+            'aea12dafd375bde3b513247ce29e0d4fc5ce8d59ac1f29774e2c791a9caf9d46'
+        assert PAIR['sha'](visible_geometry_consumer) == \
+            '740b8677883def6f6acb6c460d8bb594899e8f0d3f9e6c761d0b99f03dc5f7e8'
+        assert PAIR['sha'](visible_geometry_tests) == \
+            '0f38462d6e6d6c0e0b14c4c9e72fc21ea7727680f25ce51c56de6da814d45222'
+        visible_page_geometry = dict(
+            core=PAIR['sha'](patch),
+            source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'],
+            header=character_transaction['header'],
+            reader=PAIR['sha'](visible_geometry_reader),
+            consumer=PAIR['sha'](visible_geometry_consumer),
+            tests=PAIR['sha'](visible_geometry_tests),
             libraries=dict(office=args.model_build[2], writer=args.count_library,
                            vcl=args.annotation_vcl))
     out.mkdir(mode=0o700)
@@ -436,6 +474,9 @@ def main():
         if args.current_field_update:
             field_update_contract = HERE / 'current-field-update-contract.patch'
             overlays.append(field_update_contract)
+        if args.visible_page_geometry:
+            visible_geometry_contract = HERE / 'visible-page-geometry-contract.patch'
+            overlays.append(visible_geometry_contract)
     if args.model_build:
         overlays.append(HERE / 'model-access.patch')
         shutil.copyfile(HERE / 'KitModelAccess.h', src / 'engine/KitModelAccess.h')
@@ -557,6 +598,15 @@ def main():
         subprocess.run(
             ['patch', '--batch', '--fuzz=0', '-p1', '-i', field_update_consumer],
             cwd=src, check=True)
+    if args.visible_page_geometry:
+        shutil.copyfile(visible_geometry_reader,
+                        src / 'engine/KitVisiblePageGeometry.h')
+        subprocess.run(
+            ['patch', '--batch', '--fuzz=0', '-p1', '-i',
+             visible_geometry_consumer], cwd=src, check=True)
+        subprocess.run(
+            ['patch', '--batch', '--fuzz=0', '-p1', '-i',
+             visible_geometry_tests], cwd=src, check=True)
     lok = src / 'engine/lok26'
     headers = json.loads((lok / 'headers.json').read_bytes())
     assert headers['sourceCommit'] == meta['pristine']
@@ -678,11 +728,14 @@ def main():
         manifest['currentFieldIdentity'] = current_field_identity
     if args.current_field_update:
         manifest['currentFieldUpdate'] = current_field_update
+    if args.visible_page_geometry:
+        manifest['visiblePageGeometry'] = visible_page_geometry
     if args.engine_contract:
         manifest['engineContract'] = dict(
             schema=1, id=ENGINE_CONTRACT_ID, version=ENGINE_CONTRACT_VERSION,
-            abi=(CURRENT_FIELD_UPDATE_CONTRACT_ABI
-                 if args.current_field_update else
+            abi=(VISIBLE_PAGE_GEOMETRY_CONTRACT_ABI
+                 if args.visible_page_geometry else
+                 CURRENT_FIELD_UPDATE_CONTRACT_ABI if args.current_field_update else
                  CURRENT_FIELD_CONTRACT_ABI if args.current_field_identity
                  else ENGINE_CONTRACT_ABI),
             baseSourceCommit=meta['pristine'],
@@ -697,7 +750,10 @@ def main():
                if args.current_field_identity else [])
             + ([dict(id='writer.current-field-update', version=1,
                      binding='currentFieldUpdate')]
-               if args.current_field_update else []))
+               if args.current_field_update else [])
+            + ([dict(id='writer.visible-page-geometry', version=1,
+                     binding='visiblePageGeometry')]
+               if args.visible_page_geometry else []))
     if args.xmlsec_library:
         manifest['xmlSecurityRelink'] = xmlsec
     raw = json.dumps(manifest, sort_keys=True).encode()
@@ -726,6 +782,10 @@ def main():
                 f.write(
                     f'inline constexpr char kitCurrentFieldUpdatePatch[] = "{current_field_update["core"]}";\n'
                     f'inline constexpr char kitCurrentFieldUpdateHeader[] = "{current_field_update["header"]}";\n')
+            if args.visible_page_geometry:
+                f.write(
+                    f'inline constexpr char kitVisiblePageGeometryPatch[] = "{visible_page_geometry["core"]}";\n'
+                    f'inline constexpr char kitVisiblePageGeometryHeader[] = "{visible_page_geometry["header"]}";\n')
     identity = dict(modern=MODERN, adapter=ADAPTER, pair=args.sha256, manifest=pin,
                     overlay=PAIR['sha'](overlay), stage=PAIR['sha'](Path(__file__)))
     if args.model_build:
@@ -781,6 +841,14 @@ def main():
             field_update_contract)
         identity['currentFieldUpdateConsumerOverlay'] = PAIR['sha'](
             field_update_consumer)
+    if args.visible_page_geometry:
+        identity['visiblePageGeometry'] = visible_page_geometry
+        identity['visiblePageGeometryContractOverlay'] = PAIR['sha'](
+            visible_geometry_contract)
+        identity['visiblePageGeometryConsumerOverlay'] = PAIR['sha'](
+            visible_geometry_consumer)
+        identity['visiblePageGeometryTestOverlay'] = PAIR['sha'](
+            visible_geometry_tests)
     if args.engine_contract:
         identity['engineContract'] = manifest['engineContract']
     if args.xmlsec_library:
