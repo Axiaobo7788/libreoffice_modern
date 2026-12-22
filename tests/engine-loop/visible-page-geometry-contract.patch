@@ -16,11 +16,11 @@
 -          qMakePair(1, QStringLiteral("currentFieldUpdate")))
 +          qMakePair(1, QStringLiteral("currentFieldUpdate")) ||
 +      capabilities.value("writer.visible-page-geometry") !=
-+          qMakePair(1, QStringLiteral("visiblePageGeometry")))
++          qMakePair(2, QStringLiteral("visiblePageGeometry")))
      return "Required Engine capabilities are missing or incompatible";
 
    const auto state = manifest.value("characterState").toObject();
-@@ -195,6 +197,23 @@
+@@ -195,6 +197,25 @@
            QLatin1String(kitCurrentFieldIdentityHeader))
      return "Writer current-field update prerequisite mismatch";
 
@@ -29,6 +29,8 @@
 +  if (geometry.isEmpty() ||
 +      geometry.value("core").toString() !=
 +          QLatin1String(kitVisiblePageGeometryPatch) ||
++      geometry.value("rulerCore").toString() !=
++          QLatin1String(kitVisiblePageRulerPatch) ||
 +      geometry.value("source").toString() != stateSource ||
 +      geometry.value("header").toString() !=
 +          QLatin1String(kitVisiblePageGeometryHeader) ||

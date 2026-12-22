@@ -424,19 +424,23 @@ def main():
                            vcl=args.annotation_vcl))
     if args.visible_page_geometry:
         patch = ROOT / 'engine/patches/26.8.3.1/0020-writer-visible-page-geometry.patch'
+        ruler_patch = ROOT / 'engine/patches/26.8.3.1/0021-writer-visible-page-print-bounds.patch'
         assert PAIR['sha'](patch) == \
             '01f9c8a1d9a2496194cc962175d1ef875dcdb574f059142acb008b8825b5c2c9'
+        assert PAIR['sha'](ruler_patch) == \
+            'b208712b6edb44620911b90d9955485b236897911bbc9fd0446d6958cd7f0585'
         visible_geometry_reader = HERE / 'KitVisiblePageGeometry.h'
         visible_geometry_consumer = HERE / 'visible-page-geometry-consumer.patch'
         visible_geometry_tests = HERE / 'visible-page-geometry-tests.patch'
         assert PAIR['sha'](visible_geometry_reader) == \
-            'aea12dafd375bde3b513247ce29e0d4fc5ce8d59ac1f29774e2c791a9caf9d46'
+            '190575d316f4bda5505ea0a54db940323f87f76ea6370ad2a381ca1eaf76845b'
         assert PAIR['sha'](visible_geometry_consumer) == \
-            '740b8677883def6f6acb6c460d8bb594899e8f0d3f9e6c761d0b99f03dc5f7e8'
+            '767e1e958e847d9e47492f5090408cc7292bc897c930e45c7847c750bb8948ba'
         assert PAIR['sha'](visible_geometry_tests) == \
-            '0f38462d6e6d6c0e0b14c4c9e72fc21ea7727680f25ce51c56de6da814d45222'
+            '5ce9bf73fe26fe35be495eed40f41c7fc85128d180c6dc00cdfca6ab7babeeef'
         visible_page_geometry = dict(
             core=PAIR['sha'](patch),
+            rulerCore=PAIR['sha'](ruler_patch),
             source=STAGE['VISIBLE_PAGE_GEOMETRY_PATCHED'],
             header=character_transaction['header'],
             reader=PAIR['sha'](visible_geometry_reader),
@@ -476,6 +480,8 @@ def main():
             overlays.append(field_update_contract)
         if args.visible_page_geometry:
             visible_geometry_contract = HERE / 'visible-page-geometry-contract.patch'
+            assert PAIR['sha'](visible_geometry_contract) == \
+                '0f746651f61f6a39948b3c4fca058e5aec15ab8f393f4eebfd97c323a6568135'
             overlays.append(visible_geometry_contract)
     if args.model_build:
         overlays.append(HERE / 'model-access.patch')
@@ -751,7 +757,7 @@ def main():
             + ([dict(id='writer.current-field-update', version=1,
                      binding='currentFieldUpdate')]
                if args.current_field_update else [])
-            + ([dict(id='writer.visible-page-geometry', version=1,
+            + ([dict(id='writer.visible-page-geometry', version=2,
                      binding='visiblePageGeometry')]
                if args.visible_page_geometry else []))
     if args.xmlsec_library:
@@ -785,6 +791,7 @@ def main():
             if args.visible_page_geometry:
                 f.write(
                     f'inline constexpr char kitVisiblePageGeometryPatch[] = "{visible_page_geometry["core"]}";\n'
+                    f'inline constexpr char kitVisiblePageRulerPatch[] = "{visible_page_geometry["rulerCore"]}";\n'
                     f'inline constexpr char kitVisiblePageGeometryHeader[] = "{visible_page_geometry["header"]}";\n')
     identity = dict(modern=MODERN, adapter=ADAPTER, pair=args.sha256, manifest=pin,
                     overlay=PAIR['sha'](overlay), stage=PAIR['sha'](Path(__file__)))

@@ -942,3 +942,40 @@ document switch, helper disconnect/restart and a real Classic status surface. Ro
 reversing only 0020 with zero fuzz, rebuilding the three libraries, omitting
 `--visible-page-geometry`, and selecting the complete manifest-bound 0019 stage. This rollback
 restores the previous callback-owned page status and does not promote the experimental runtime.
+
+### 0021 — visible-page print bounds for ruler correlation
+
+Apply 0021 only after 0020. The first M7-2 diagnostic preserved a real split: after scrolling to
+physical page 4, the authoritative visible-page snapshot reported page 4 while the independently
+timed `LOK_CALLBACK_VERTICAL_RULER_UPDATE` payload still described page 1. The callback cannot be
+used as the page-identity or page-extent authority. It remains useful for the official ruler unit,
+but page-specific margin placement also needs the visible page's print area from the same layout
+snapshot as its full page bounds.
+
+0021 upgrades only the existing `writer.visible-page-geometry` JSON schema from 1 to 2 and adds an
+absolute `printBounds` rectangle to each intersecting page. It obtains the existing Writer page
+frame print area under the same Solar mutex and does not expose a frame pointer, add a second query,
+mutate the document or change the unstable-tail function-table layout:
+
+```bash
+p21="$PWD/engine/patches/26.8.3.1/0021-writer-visible-page-print-bounds.patch"
+test "$(sha256sum "$p21" | cut -d' ' -f1)" = \
+  b208712b6edb44620911b90d9955485b236897911bbc9fd0446d6958cd7f0585
+patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$p21"
+make -C "$candidate" -f Makefile.gbuild -j3 Library_sw
+```
+
+The staged contract keeps ABI `lok26-unstable-tail-v5` and raises capability
+`writer.visible-page-geometry` to version 2. The typed consumer validates each print rectangle as a
+positive rectangle contained by its page. It projects page offset/height and printable top/bottom
+from the first authoritative visible page; only the native ruler `unit` remains callback-owned.
+Malformed, stale, cross-document, helper-loss and restart results continue to fail closed. No fixed
+delay or unrelated callback transition participates in the correlation.
+
+The reviewed stage has manifest SHA-256
+`a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d` and identity SHA-256
+`20b966fced3ff4d049be9b36ac9f885265a92060c108825ff4393b5f00f335ff`. Its direct oracle covers
+first/middle/boundary/last and writable/read-only access with unchanged history and input; the
+product contract covers stale state, document switch, helper restart and the real Classic ruler.
+Roll back by reversing 0021 with zero fuzz, rebuilding `Library_sw`, restoring capability version 1
+and selecting the complete manifest-bound 0020 stage. Production Promotion remains Human-gated.

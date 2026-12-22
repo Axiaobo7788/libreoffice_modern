@@ -86,7 +86,7 @@ index 0a943e6..1664099 100644
  #include <QtTest>
  #include <algorithm>
  #include <cmath>
-@@ -1441,6 +1443,81 @@ private slots:
+@@ -1441,6 +1443,100 @@ private slots:
      pressRenderedButton(dialogCancel);
      QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
    }
@@ -142,6 +142,25 @@ index 0a943e6..1664099 100644
 +        lm::test::SessionTestAccess::visiblePageGeometryGeneration(*session),
 +        lm::test::SessionTestAccess::viewportGeneration(*session), 10000);
 +    QTRY_VERIFY(session->currentPhysicalPage() > 1);
++    const auto scrolledRuler = session->verticalRulerGeometry();
++    QVERIFY(scrolledRuler.value("authoritative").toBool());
++    const auto scrolledPage = session->currentPhysicalPageExtent();
++    const auto visiblePages =
++        lm::test::SessionTestAccess::visiblePhysicalPages(*session);
++    QVERIFY(!visiblePages.isEmpty());
++    const auto printBounds =
++        visiblePages.first().toMap().value("printBounds").toRectF();
++    QVERIFY(scrolledPage.contains(printBounds));
++    constexpr double twipsPerMm100 = 1440.0 / 2540.0;
++    const auto twips = [&](const char *key) {
++      return scrolledRuler.value(key).toLongLong() * twipsPerMm100;
++    };
++    QVERIFY(qAbs(twips("pageOffsetMm100") - scrolledPage.top()) <= 1.0);
++    QVERIFY(qAbs(twips("pageHeightMm100") - scrolledPage.height()) <= 1.0);
++    QVERIFY(qAbs(twips("topOffsetMm100") -
++                 (printBounds.top() - scrolledPage.top())) <= 1.0);
++    QVERIFY(qAbs(twips("margin2Mm100") - printBounds.height()) <= 1.0);
++    QCOMPARE(scrolledRuler.value("margin1Mm100").toLongLong(), 0);
 +    const auto expectedPageStatus =
 +        QStringLiteral("Page %1 of %2")
 +            .arg(session->currentPhysicalPage())
@@ -248,13 +267,13 @@ index c61c828..94aa614 100644
    void physicalPageNavigationNativeGuards() {
      auto config=lm::RuntimeConfig::discover();config.profile=harness.workPath()+"/page-native-profile";
      lm::LibreOfficeEngine native(config,std::make_shared<std::atomic<quint64>>(0));
-@@ -2395,6 +2448,78 @@ private slots:
+@@ -2395,6 +2448,93 @@ private slots:
      QCOMPARE(owned.currentPhysicalPageExtent(),
               QRectF(284, 16408, 12240, 15840));
    }
 +  void visiblePageGeometryParserAndGenerationGuards() {
 +    const QRect visible(1000, 17000, 4000, 6000);
-+    const QByteArray raw = R"({"schema":1,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 2 of 2","visible":{"x":1000,"y":17000,"width":4000,"height":6000},"pages":[{"number":2,"bounds":{"x":284,"y":16408,"width":12240,"height":15840},"intersection":{"x":1000,"y":17000,"width":4000,"height":6000}}]})";
++    const QByteArray raw = R"({"schema":2,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 2 of 2","visible":{"x":1000,"y":17000,"width":4000,"height":6000},"pages":[{"number":2,"bounds":{"x":284,"y":16408,"width":12240,"height":15840},"printBounds":{"x":1418,"y":17542,"width":9972,"height":13572},"intersection":{"x":1000,"y":17000,"width":4000,"height":6000}}]})";
 +    QString error;
 +    auto parsed = lm::parseKitVisiblePageGeometry(
 +        raw, 7, visible, QSize(12808, 32248), &error);
@@ -263,8 +282,10 @@ index c61c828..94aa614 100644
 +    QCOMPARE(parsed->pageStatus, QStringLiteral("Page 2 of 2"));
 +    QCOMPARE(parsed->pages.size(), 1);
 +    QCOMPARE(parsed->pages.first().number, 2);
++    QCOMPARE(parsed->pages.first().printBounds,
++             QRectF(1418, 17542, 9972, 13572));
 +    const QRect centeredVisible(-1000, 0, 5000, 6000);
-+    const QByteArray centeredRaw = R"({"schema":1,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 1 of 2","visible":{"x":-1000,"y":0,"width":5000,"height":6000},"pages":[{"number":1,"bounds":{"x":284,"y":284,"width":3000,"height":5000},"intersection":{"x":284,"y":284,"width":3000,"height":5000}}]})";
++    const QByteArray centeredRaw = R"({"schema":2,"status":"ready","viewId":7,"pageCount":2,"pageStatus":"Page 1 of 2","visible":{"x":-1000,"y":0,"width":5000,"height":6000},"pages":[{"number":1,"bounds":{"x":284,"y":284,"width":3000,"height":5000},"printBounds":{"x":500,"y":500,"width":2500,"height":4000},"intersection":{"x":284,"y":284,"width":3000,"height":5000}}]})";
 +    parsed = lm::parseKitVisiblePageGeometry(
 +        centeredRaw, 7, centeredVisible, QSize(12808, 32248), &error);
 +    QVERIFY2(parsed.has_value(), qPrintable(error));
@@ -285,6 +306,17 @@ index c61c828..94aa614 100644
 +    QVERIFY(!lm::parseKitVisiblePageGeometry(
 +        QJsonDocument(malformed).toJson(QJsonDocument::Compact), 7, visible,
 +        QSize(12808, 32248), &error));
++    malformed = QJsonDocument::fromJson(raw).object();
++    pages = malformed.value("pages").toArray();
++    page = pages.first().toObject();
++    auto printing = page.value("printBounds").toObject();
++    printing.insert("height", 16000);
++    page.insert("printBounds", printing);
++    pages[0] = page;
++    malformed.insert("pages", pages);
++    QVERIFY(!lm::parseKitVisiblePageGeometry(
++        QJsonDocument(malformed).toJson(QJsonDocument::Compact), 7, visible,
++        QSize(12808, 32248), &error));
 +    QVERIFY(!lm::parseKitVisiblePageGeometry(
 +        QByteArray(262145, 'x'), 7, visible, QSize(12808, 32248), &error));
 +
@@ -300,6 +332,7 @@ index c61c828..94aa614 100644
 +    lm::test::SessionTestAccess::requestedVisibleArea(owned) = visible;
 +    const QVariantList payload{QVariantMap{
 +        {"number", 2}, {"bounds", QRectF(284, 16408, 12240, 15840)},
++        {"printBounds", QRectF(1418, 17542, 9972, 13572)},
 +        {"intersection", QRectF(visible)}}};
 +    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
 +        8, 12, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), payload,
@@ -315,6 +348,7 @@ index c61c828..94aa614 100644
 +    QVERIFY(lm::test::SessionTestAccess::visiblePageGeometryKnown(owned));
 +    const QVariantList invalid{QVariantMap{
 +        {"number", 2}, {"bounds", QRectF(284, 16408, 12240, 15840)},
++        {"printBounds", QRectF(1418, 17542, 9972, 13572)},
 +        {"intersection", QRectF(1000, 17000, 4000, 5999)}}};
 +    emit lm::test::SessionTestAccess::engine(owned)->visiblePageGeometry(
 +        9, 12, 7, 2, QStringLiteral("Page 2 of 2"), QRectF(visible), invalid,

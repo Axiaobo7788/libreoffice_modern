@@ -65,7 +65,7 @@ def intersect(left, right):
 
 def verify_geometry(event, pages, expected_status):
     geometry = event['geometry']
-    assert geometry['schema'] == 1 and geometry['status'] == 'ready'
+    assert geometry['schema'] == 2 and geometry['status'] == 'ready'
     assert set(geometry) == {
         'schema', 'status', 'viewId', 'pageCount', 'pageStatus', 'visible', 'pages'
     }
@@ -74,14 +74,28 @@ def verify_geometry(event, pages, expected_status):
     assert geometry['pageStatus'] == expected_status
     assert geometry['visible'] == event['requested']
     expected = []
+    print_bounds = {}
     for number, bounds in enumerate(pages, 1):
         overlap = intersect(bounds, event['requested'])
         if overlap:
-            expected.append({'number': number, 'bounds': bounds,
-                             'intersection': overlap})
-    assert geometry['pages'] == expected
+            actual = geometry['pages'][len(expected)]
+            assert set(actual) == {
+                'number', 'bounds', 'printBounds', 'intersection'
+            }
+            assert actual['number'] == number
+            assert actual['bounds'] == bounds
+            assert actual['intersection'] == overlap
+            printing = actual['printBounds']
+            assert printing['width'] > 0 and printing['height'] > 0
+            assert printing['x'] >= bounds['x']
+            assert printing['y'] >= bounds['y']
+            assert printing['x'] + printing['width'] <= bounds['x'] + bounds['width']
+            assert printing['y'] + printing['height'] <= bounds['y'] + bounds['height']
+            print_bounds[number] = printing
+            expected.append(actual)
+    assert len(geometry['pages']) == len(expected)
     assert event['undo'] == event['redo'] == 0
-    return [page['number'] for page in expected]
+    return [page['number'] for page in expected], print_bounds
 
 
 def verify(events):
@@ -93,16 +107,18 @@ def verify(events):
     samples = {event['stage']: event for event in events if 'stage' in event}
     assert list(samples) == ['initial', 'first', 'middle', 'boundary', 'last']
     initial = samples['initial']
-    assert initial['geometry']['schema'] == 1
+    assert initial['geometry']['schema'] == 2
     assert initial['geometry']['status'] == 'no-visible-area'
     assert initial['geometry']['viewId'] == document['viewId']
     assert set(initial['geometry']) == {'schema', 'status', 'viewId'}
     assert initial['undo'] == initial['redo'] == 0
-    assert verify_geometry(samples['first'], pages, 'Page 1 of 4') == [1]
-    assert verify_geometry(samples['middle'], pages, 'Page 3 of 4') == [3]
-    assert verify_geometry(samples['boundary'], pages,
-                           'Pages 1 and 2 of 4') == [1, 2]
-    assert verify_geometry(samples['last'], pages, 'Page 4 of 4') == [4]
+    first, first_print = verify_geometry(samples['first'], pages, 'Page 1 of 4')
+    middle, _ = verify_geometry(samples['middle'], pages, 'Page 3 of 4')
+    boundary, boundary_print = verify_geometry(
+        samples['boundary'], pages, 'Pages 1 and 2 of 4')
+    last, _ = verify_geometry(samples['last'], pages, 'Page 4 of 4')
+    assert first == [1] and middle == [3] and boundary == [1, 2] and last == [4]
+    assert first_print[1] == boundary_print[1]
     assert len({json.dumps(event['readOnly'], sort_keys=True) for event in samples.values()}) == 1
     assert events[-1] == {'joined': True}
     return samples['initial']['readOnly']
@@ -169,8 +185,9 @@ def main():
     assert sha(source) == source_hash
     with (root / 'report.json').open('x') as stream:
         json.dump(report, stream, indent=2)
-    print('Verified atomic visible-page geometry for first/middle/boundary/last '
-          'areas, writable/read-only access, clean history and unchanged input')
+    print('Verified atomic visible-page and print geometry for '
+          'first/middle/boundary/last areas, writable/read-only access, '
+          'clean history and unchanged input')
 
 
 if __name__ == '__main__':

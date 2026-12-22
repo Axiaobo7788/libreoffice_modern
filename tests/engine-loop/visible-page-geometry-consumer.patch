@@ -18,7 +18,7 @@ index 0a8e390..3213162 100644
              const auto findTicket = m_findTicket;
              const bool findAll = m_pendingFindAll;
              m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
-@@ -3177,6 +3186,96 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
+@@ -3177,6 +3186,101 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
        emit changed();
      }
    });
@@ -46,10 +46,13 @@ index 0a8e390..3213162 100644
 +      const auto page = value.toMap();
 +      const auto numberValue = page.value(QStringLiteral("number"));
 +      const auto boundsValue = page.value(QStringLiteral("bounds"));
++      const auto printBoundsValue =
++          page.value(QStringLiteral("printBounds"));
 +      const auto intersectionValue =
 +          page.value(QStringLiteral("intersection"));
 +      const int number = numberValue.toInt();
 +      const QRectF bounds = boundsValue.toRectF();
++      const QRectF printBounds = printBoundsValue.toRectF();
 +      const QRectF intersection = intersectionValue.toRectF();
 +      const auto bounded = [](const QRectF &rect) {
 +        return std::isfinite(rect.x()) && std::isfinite(rect.y()) &&
@@ -57,12 +60,14 @@ index 0a8e390..3213162 100644
 +            rect.x() >= 0 && rect.y() >= 0 && rect.width() > 0 &&
 +            rect.height() > 0;
 +      };
-+      if (page.size() != 3 ||
++      if (page.size() != 4 ||
 +          numberValue.metaType() != QMetaType::fromType<int>() ||
 +          boundsValue.metaType() != QMetaType::fromType<QRectF>() ||
++          printBoundsValue.metaType() != QMetaType::fromType<QRectF>() ||
 +          intersectionValue.metaType() != QMetaType::fromType<QRectF>() ||
 +          number <= previous || number > count || !bounded(bounds) ||
-+          !bounded(intersection) || !documentBounds.contains(bounds) ||
++          !bounded(printBounds) || !bounded(intersection) ||
++          !documentBounds.contains(bounds) || !bounds.contains(printBounds) ||
 +          !bounds.contains(intersection) || !visible.contains(intersection) ||
 +          bounds.intersected(visible) != intersection) {
 +        valid = false;
@@ -115,6 +120,43 @@ index 0a8e390..3213162 100644
    connect(m_engine, &LibreOfficeEngine::pageNavigationResult, this,
        [this](quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, const QString &error) {
      if (epoch != m_epoch || !ticket || ticket != m_pageTicket || m_pageBlocked || !m_ready) return;
+@@ -7727,12 +7848,35 @@ QVariantMap DocumentSession::verticalRulerGeometry() const {
+   if (!m_ready || !m_verticalRuler.valid)
+     return {};
+   const auto &ruler = m_verticalRuler;
++  if (m_visiblePageGeometryKnown && !m_visiblePhysicalPages.isEmpty()) {
++    const auto primary = m_visiblePhysicalPages.first().toMap();
++    const QRectF bounds = primary.value(QStringLiteral("bounds")).toRectF();
++    const QRectF printBounds =
++        primary.value(QStringLiteral("printBounds")).toRectF();
++    if (bounds.isValid() && printBounds.isValid() &&
++        bounds.contains(printBounds)) {
++      const auto toMm100 = [](double twips) {
++        return qRound64(twips * 2540.0 / 1440.0);
++      };
++      return {
++          {QStringLiteral("pageHeightMm100"), toMm100(bounds.height())},
++          {QStringLiteral("pageOffsetMm100"), toMm100(bounds.top())},
++          {QStringLiteral("topOffsetMm100"),
++           toMm100(printBounds.top() - bounds.top())},
++          {QStringLiteral("margin1Mm100"), 0},
++          {QStringLiteral("margin2Mm100"), toMm100(printBounds.height())},
++          {QStringLiteral("unit"), ruler.unit},
++          {QStringLiteral("authoritative"), true},
++      };
++    }
++  }
+   return {{QStringLiteral("pageHeightMm100"), ruler.pageWidthMm100},
+           {QStringLiteral("pageOffsetMm100"), ruler.pageOffsetMm100},
+           {QStringLiteral("topOffsetMm100"), ruler.leftOffsetMm100},
+           {QStringLiteral("margin1Mm100"), ruler.margin1Mm100},
+           {QStringLiteral("margin2Mm100"), ruler.margin2Mm100},
+-          {QStringLiteral("unit"), ruler.unit}};
++          {QStringLiteral("unit"), ruler.unit},
++          {QStringLiteral("authoritative"), false}};
+ }
+ bool DocumentSession::canOpenDroppedWriterDocument(const QUrl &url) const {
+   if (!url.isLocalFile() || !url.authority().isEmpty())
 @@ -7939,6 +8038,15 @@ void DocumentSession::resetDocument() {
    m_nativeEditStateKnown = false;
    m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;

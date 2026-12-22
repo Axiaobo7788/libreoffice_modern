@@ -1,0 +1,29 @@
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1588 +1588 @@ void SwXTextDocument::getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWrite
+-    rJsonWriter.put("schema", 1);
++    rJsonWriter.put("schema", 2);
+@@ -1635,6 +1635,9 @@ void SwXTextDocument::getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWrite
+         if (!pPage)
+             continue;
+         const tools::Rectangle aPage = pPage->getFrameArea().SVRect();
++        SwRect aPrintArea = pPage->getFramePrintArea();
++        aPrintArea.Pos() += pPage->getFrameArea().Pos();
++        const tools::Rectangle aPrint = aPrintArea.SVRect();
+         const tools::Rectangle aIntersection = aPage.GetIntersection(aVisible);
+         if (aIntersection.IsEmpty())
+             continue;
+@@ -1648,6 +1651,13 @@ void SwXTextDocument::getWriterVisiblePageGeometry(tools::JsonWriter& rJsonWrite
+             rJsonWriter.put("width", aPage.GetWidth());
+             rJsonWriter.put("height", aPage.GetHeight());
+         }
++        {
++            auto aPrintBounds = rJsonWriter.startNode("printBounds");
++            rJsonWriter.put("x", aPrint.Left());
++            rJsonWriter.put("y", aPrint.Top());
++            rJsonWriter.put("width", aPrint.GetWidth());
++            rJsonWriter.put("height", aPrint.GetHeight());
++        }
+         {
+             auto aOverlap = rJsonWriter.startNode("intersection");
+             rJsonWriter.put("x", aIntersection.Left());

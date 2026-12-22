@@ -16,6 +16,7 @@ namespace lm {
 struct KitVisiblePage {
   int number = 0;
   QRectF bounds;
+  QRectF printBounds;
   QRectF intersection;
 };
 
@@ -33,6 +34,7 @@ struct KitVisiblePageGeometry {
       result.push_back(QVariantMap{
           {QStringLiteral("number"), page.number},
           {QStringLiteral("bounds"), page.bounds},
+          {QStringLiteral("printBounds"), page.printBounds},
           {QStringLiteral("intersection"), page.intersection},
       });
     }
@@ -107,7 +109,7 @@ parseKitVisiblePageGeometry(const QByteArray &bytes, int expectedView,
   const auto visible = visible_page_geometry_detail::rect(
       object.value(QStringLiteral("visible")), true);
   const auto pageArray = object.value(QStringLiteral("pages"));
-  if (object.size() != 7 || !schema || *schema != 1 || !status.isString() ||
+  if (object.size() != 7 || !schema || *schema != 2 || !status.isString() ||
       status.toString() != QStringLiteral("ready") || !view ||
       *view != expectedView || !count || *count < 1 || *count > 65535 ||
       !pageStatus.isString() || pageStatus.toString().isEmpty() ||
@@ -132,16 +134,21 @@ parseKitVisiblePageGeometry(const QByteArray &bytes, int expectedView,
         page.value(QStringLiteral("number")));
     const auto bounds = visible_page_geometry_detail::rect(
         page.value(QStringLiteral("bounds")));
+    const auto printBounds = visible_page_geometry_detail::rect(
+        page.value(QStringLiteral("printBounds")));
     const auto intersection = visible_page_geometry_detail::rect(
         page.value(QStringLiteral("intersection")));
-    if (page.size() != 3 || !number || *number <= previousPage ||
-        *number > result.pageCount || !bounds || !intersection ||
+    if (page.size() != 4 || !number || *number <= previousPage ||
+        *number > result.pageCount || !bounds || !printBounds ||
+        !intersection ||
         !visible_page_geometry_detail::inside(*bounds, documentBounds) ||
+        !visible_page_geometry_detail::inside(*printBounds, *bounds) ||
         !visible_page_geometry_detail::inside(*intersection, *bounds) ||
         !visible_page_geometry_detail::inside(*intersection, result.visible) ||
         bounds->intersected(result.visible) != *intersection)
       return fail(QStringLiteral("Malformed Writer visible-page geometry"));
-    result.pages.push_back({*number, *bounds, *intersection});
+    result.pages.push_back(
+        {*number, *bounds, *printBounds, *intersection});
     previousPage = *number;
   }
   if (error)
