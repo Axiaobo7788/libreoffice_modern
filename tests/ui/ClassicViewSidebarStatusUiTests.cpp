@@ -1483,6 +1483,12 @@ private slots:
                                   qRound(logicalRegion.y() * dpr)),
                            QSize(qRound(logicalRegion.width() * dpr),
                                  qRound(logicalRegion.height() * dpr)));
+    const auto tileCrop = [&](const QImage &tile) {
+      auto crop = tile.copy(tileRegion).convertToFormat(QImage::Format_RGB32);
+      // Core provides device pixels without Qt's DPR metadata.
+      crop.setDevicePixelRatio(dpr);
+      return crop;
+    };
     const auto frameCrop = [&] {
       const auto frame = window->screen()->grabWindow(window->winId()).toImage();
       const auto scene = document->mapToScene(
@@ -1513,7 +1519,9 @@ private slots:
     });
     window->update();
     QTRY_VERIFY(!displayed.isNull());
+    QCOMPARE(displayed.devicePixelRatio(), dpr);
     const auto initial = displayed;
+    QCOMPARE(initial, tileCrop(originalTile));
 
     // First prove normalization and verify that this scroll reuses the grid.
     const auto paintCount = session->paintRequests();
@@ -1579,11 +1587,11 @@ private slots:
     QCOMPARE(document->scrollY(), 16.0);
     QTRY_COMPARE(Access::visiblePageGeometryGeneration(*session),
                  Access::viewportGeneration(*session));
-    traceFrames = false;
     const auto settledTile = session->tile(workingTile.key);
     QVERIFY(settledTile != originalTile);
-    const auto expectedFrame = settledTile.copy(tileRegion).convertToFormat(QImage::Format_RGB32);
+    const auto expectedFrame = tileCrop(settledTile);
     QTRY_COMPARE_WITH_TIMEOUT(displayed, expectedFrame, 10000);
+    traceFrames = false;
     const auto settledFrame = displayed;
 
     // Suspend the viewport consumer so the fresh key cannot reuse its cache.
@@ -1597,7 +1605,7 @@ private slots:
     QCOMPARE(settledTile, oracle);
     QVERIFY(initial.save(evidence + "/m8-same-grid-before.png"));
     QVERIFY(settledFrame.save(evidence + "/m8-same-grid-after.png"));
-    QCOMPARE(settledFrame, oracle.copy(tileRegion).convertToFormat(QImage::Format_RGB32));
+    QCOMPARE(settledFrame, tileCrop(oracle));
   }
   void classicVisiblePageStatusFollowsViewport() {
     configure(0, 1, false, false, "en");
