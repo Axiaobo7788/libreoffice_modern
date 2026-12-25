@@ -109,6 +109,28 @@ private slots:
     QVERIFY(session->goToPage(8,session->documentEpoch()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),4,12000);QVERIFY(finished.last()[4].toString().isEmpty());
 #endif
   }
+  void visiblePageGeometryHelperRestart() {
+#ifdef Q_OS_UNIX
+    open("多页 validation.odt");
+    session->setViewport(QRect(1000, 114000, 4000, 6000),
+                         QSize(256, 256), QSize(3840, 3840));
+    QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), 8, 10000);
+    QVERIFY(!session->dirty());
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0 && ::kill(pid, SIGKILL) == 0);
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready(), 10000);
+    QCOMPARE(session->currentPhysicalPage(), 0);
+    QCOMPARE(session->physicalPageCount(), 0);
+    QVERIFY(!session->dirty());
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    session->setViewport(QRect(1000, 1000, 4000, 6000), QSize(256, 256),
+                         QSize(3840, 3840));
+    QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), 1, 10000);
+    QCOMPARE(session->physicalPageCount(), 8);
+    QVERIFY(!session->dirty());
+#endif
+  }
   void literalReplaceAllCrashRecovery_data() {
     QTest::addColumn<bool>("selectionOnly");
     QTest::newRow("document") << false;

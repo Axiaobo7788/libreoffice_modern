@@ -24,9 +24,30 @@ def inspect(path: Path) -> tuple[str, str]:
         path, len(starts), len(ends), len(refs))
     assert refs[0].get(f"{{{TEXT}}}reference-format") == "text", path
 
-    # The controlled fixture keeps the range in one paragraph with no nested
-    # nodes. ElementTree exposes its text after bookmark-start as tail text.
-    target = (starts[0].tail or "").strip()
+    # Writer may normalize edited text inside the bookmark into nested spans.
+    # Read all text between the named start/end markers in document order;
+    # relying on bookmark-start.tail would silently truncate such content.
+    collecting = False
+    target_parts: list[str] = []
+
+    def collect(node: ET.Element) -> None:
+        nonlocal collecting
+        if (node.tag == f"{{{TEXT}}}bookmark-start" and
+                node.get(f"{{{TEXT}}}name") == TARGET):
+            collecting = True
+        elif (node.tag == f"{{{TEXT}}}bookmark-end" and
+              node.get(f"{{{TEXT}}}name") == TARGET):
+            collecting = False
+            return
+        if collecting and node.text:
+            target_parts.append(node.text)
+        for child in node:
+            collect(child)
+            if collecting and child.tail:
+                target_parts.append(child.tail)
+
+    collect(root)
+    target = "".join(target_parts).strip()
     reference = "".join(refs[0].itertext()).strip()
     return target, reference
 

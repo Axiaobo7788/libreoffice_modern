@@ -1,6 +1,7 @@
 // Classic UI character formatting, fonts, styles & Character dialog workflows.
 #include "tests/support/ClassicUiHarness.h"
 #include "document/ModernDocumentView.h"
+#include "engine/KitCharacterTransaction.h"
 #include "engine/RuntimeManifest.h"
 
 #include <QAbstractItemModel>
@@ -2705,19 +2706,23 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
     auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
     QVERIFY(document);
-    document->forceActiveFocus();
+    const auto pagePoint = document->mapToScene(
+        document->documentToItem(QPointF(1200, 1200))).toPoint();
+    QTest::mouseClick(window, Qt::LeftButton, {}, pagePoint);
     QTRY_VERIFY(document->hasActiveFocus());
+    for (char c : QByteArray("Typed after formatting"))
+      QTest::keyClick(window, c);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textContextValid(), 10000);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_VERIFY_WITH_TIMEOUT(session->textSelectionValid(), 10000);
     auto *bold = findItem("tool-writer.bold");
-    QVERIFY(bold && bold->isEnabled());
+    QTRY_VERIFY_WITH_TIMEOUT(bold && bold->isEnabled(), 10000);
     QSignalSpy dispatched(commands, &lm::CommandRegistry::triggered);
     click("tool-writer.bold");
     QCOMPARE(dispatched.size(), 1);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 10000);
     capture("classic-mouse-formatting-focus");
     QVERIFY2(document->hasActiveFocus(), "Mouse formatting must retain the document typing target");
-    for (char c : QByteArray("Typed after formatting"))
-      QTest::keyClick(window, c);
-    QVERIFY(commands->trigger("edit.selectAll"));
     QSignalSpy selected(session, &lm::DocumentSession::selectionReady);
     session->requestSelection();
     QTRY_VERIFY_WITH_TIMEOUT(!selected.isEmpty(), 10000);
@@ -2811,6 +2816,109 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 1, 20000);
     QVERIFY2(prepared.last()[4].toBool(),
              qPrintable(prepared.last()[5].toString()));
+
+#ifdef LM_STOCK_LOK26
+    {
+    auto *dialog = window->findChild<QObject *>("characterFormatDialog");
+    auto *fontName = findItem("characterFormatFontName");
+    auto *fontStyle = findItem("characterFormatFontStyle");
+    auto *fontSize = findItem("characterFormatFontSize");
+    auto *fontTab = findItem("characterFormatTabFont");
+    auto *effectsTab = findItem("characterFormatTabEffects");
+    auto *positionTab = findItem("characterFormatTabPosition");
+    auto *asianTab = findItem("characterFormatTabAsianLayout");
+    auto *apply = findItem("characterFormatApply");
+    auto *cancel = findItem("characterFormatCancel");
+    QVERIFY(dialog && fontName && fontStyle && fontSize && fontTab &&
+            effectsTab && positionTab && asianTab && apply && cancel);
+    QTRY_VERIFY(dialog->property("visible").toBool());
+    QVERIFY(dialog->property("basicMode").toBool());
+    QTRY_VERIFY(fontName->hasActiveFocus());
+    accessible = QAccessible::queryAccessibleInterface(fontName);
+    QVERIFY(accessible && accessible->state().focused &&
+            !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Font family"));
+    for (auto *advancedTab : {effectsTab, positionTab, asianTab}) {
+      QVERIFY(advancedTab->isVisible() && !advancedTab->isEnabled());
+      auto *tabAccessible = QAccessible::queryAccessibleInterface(advancedTab);
+      QVERIFY(tabAccessible && tabAccessible->state().disabled);
+    }
+    QVERIFY(fontTab->isVisible() && fontTab->isEnabled());
+    capture("classic-character-basic-dialog");
+
+    // Escape is a no-op and restores the document focus before the keyboard
+    // entry is exercised independently.
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QCOMPARE(updated.size(), 0);
+    const auto shortcutTriggerCount = triggered.size();
+    QTest::keyClick(window, Qt::Key_C, Qt::AltModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), 2, 20000);
+    QVERIFY2(prepared.last()[4].toBool(),
+             qPrintable(prepared.last()[5].toString()));
+    QTRY_VERIFY(dialog->property("visible").toBool() &&
+                fontName->hasActiveFocus());
+    QCOMPARE(triggered.size(), shortcutTriggerCount + 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.characterDialog"));
+
+    const auto values = prepared.last()[3].toMap();
+    QVERIFY(lm::characterFormatBasicDataValid(values));
+    const auto names = values.value("fontNames").toStringList();
+    const auto styles = values.value("fontStyles").toStringList();
+    const auto sizes = values.value("fontSizes").toStringList();
+    QVERIFY(names.size() > 1 && styles.size() == 4 && sizes.size() > 1);
+    const int targetName = (values.value("fontNameIndex").toInt() + 1) %
+                           names.size();
+    const int targetStyle = (values.value("fontStyleIndex").toInt() + 1) %
+                            styles.size();
+    const int targetSize = (values.value("fontSizeIndex").toInt() + 1) %
+                           sizes.size();
+    fontName->setProperty("currentIndex", targetName);
+    fontStyle->setProperty("currentIndex", targetStyle);
+    fontSize->setProperty("currentIndex", targetSize);
+    QTRY_VERIFY(apply->isEnabled());
+    QVERIFY(uiLanguage->setLocale("zh_CN"));
+    QTRY_COMPARE(dialog->property("title").toString(),
+                 QString::fromUtf8("字符"));
+    accessible = QAccessible::queryAccessibleInterface(fontName);
+    QVERIFY(accessible);
+    QTRY_COMPARE(accessible->text(QAccessible::Name),
+                 QString::fromUtf8("字体系列"));
+    capture("classic-character-basic-dialog-zh");
+    QVERIFY(uiLanguage->setLocale("en"));
+    QTRY_COMPARE(dialog->property("title").toString(), QString("Character"));
+    QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+    QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
+    QVERIFY2(updated.last()[4].toBool(),
+             qPrintable(updated.last()[5].toString()));
+    const auto readback = updated.last()[3].toMap();
+    QVERIFY(lm::characterFormatBasicDataValid(readback));
+    QCOMPARE(readback.value("fontName").toString(), names.at(targetName));
+    QCOMPARE(readback.value("fontStyle").toString(), styles.at(targetStyle));
+    QCOMPARE(readback.value("fontSize").toString(), sizes.at(targetSize));
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+
+    session->open(QUrl::fromLocalFile(readonly), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    QTRY_VERIFY(!session->characterFormatAvailable() && !action->enabled);
+    entry = openEntry();
+    QVERIFY(entry && !entry->isEnabled());
+    accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name), QString("Character..."));
+    QCOMPARE(prepared.size(), 2);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+    capture("classic-character-basic-readonly");
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    return;
+    }
+#endif
 
     auto *dialog = window->findChild<QObject *>("characterFormatDialog");
     auto *fontName = findItem("characterFormatFontName");
@@ -3169,6 +3277,11 @@ private slots:
     QVERIFY(!session->dirty());
     capture("classic-character-typed-size");
     QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(!updated.isEmpty() ||
+                                 !session->characterFormatError().isEmpty(),
+                             30000);
+    QVERIFY2(session->characterFormatError().isEmpty(),
+             qPrintable(session->characterFormatError()));
     QTRY_COMPARE_WITH_TIMEOUT(updated.size(), 1, 30000);
     QVERIFY2(updated.last()[4].toBool(), qPrintable(updated.last()[5].toString()));
     QCOMPARE(updated.last()[3].toMap().value("fontSize").toString(), QString("13.7 pt"));

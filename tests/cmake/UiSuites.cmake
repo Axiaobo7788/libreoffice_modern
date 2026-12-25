@@ -50,6 +50,7 @@ lm_register_ctest(
   TARGET classic-view-sidebar-ui-tests
   CASES
     classicStatusBarSegmentLayout
+    classicVisiblePageStatusFollowsViewport
     classicViewportZoomWorkflow
     classicStatusBarUsesNativeDocumentState
     classicSelectionModeWorkflow
@@ -430,6 +431,7 @@ lm_register_ctest(
     classicFixedDateFieldWorkflow
     classicTitleFieldWorkflow
     classicFieldUpdateWorkflow
+    classicSelectedFieldUpdateWorkflow
     classicSpecialCharacterWorkflow
     classicFormulaObjectWorkflow
   MODE OFFSCREEN_PRIVATE

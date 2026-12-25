@@ -1,5 +1,6 @@
 // Classic UI view, sidebar, status bar, zoom, language & Wayland full-screen shell.
 #include "tests/support/ClassicUiHarness.h"
+#include "tests/support/SessionTestAccess.h"
 #include "document/ModernDocumentView.h"
 #include "engine/RuntimeManifest.h"
 
@@ -32,6 +33,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QTemporaryDir>
+#include <QWheelEvent>
 #include <QtTest>
 #include <algorithm>
 #include <cmath>
@@ -1441,6 +1443,100 @@ private slots:
     pressRenderedButton(dialogCancel);
     QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
   }
+  void classicVisiblePageStatusFollowsViewport() {
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    window->setProperty("classicStatusBarVisible", true);
+    window->setProperty("classicHorizontalRulerVisible", true);
+    window->setProperty("classicVerticalRulerVisible", true);
+    window->setProperty("classicHorizontalScrollbarVisible", true);
+    window->setProperty("classicVerticalScrollbarVisible", true);
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("classicVerticalRulerVisible", false);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    session->open(
+        QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() &&
+                                 session->physicalPageCount() > 1 &&
+                                 !session->verticalRulerGeometry().isEmpty(),
+                             20000);
+    auto *document =
+        window->findChild<lm::ModernDocumentView *>("documentView");
+    auto *scrollbar = findItem("classicDocumentVerticalScrollbar");
+    auto *pageStatus = findItem("statusBarPageDetail");
+    QVERIFY(document && scrollbar && pageStatus && pageStatus->isVisible());
+    document->setZoom(1.0);
+    document->forceActiveFocus();
+    QTRY_VERIFY(document->hasActiveFocus() && scrollbar->isVisible());
+    document->setScrollY(0);
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+    QTRY_VERIFY(scrollbar->property("size").toDouble() < 1.0);
+
+    const auto documentCenter = document->mapToScene(
+        QPointF(document->width() / 2, document->height() / 2));
+    QWheelEvent wheel(documentCenter,
+                      window->mapToGlobal(documentCenter.toPoint()), {},
+                      QPoint(0, -7200), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QGuiApplication::sendEvent(window, &wheel);
+    QTRY_VERIFY(document->scrollY() > 0);
+    QTRY_VERIFY_WITH_TIMEOUT(
+        lm::test::SessionTestAccess::viewportGeneration(*session) > 0, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(
+        lm::test::SessionTestAccess::visiblePageGeometryGeneration(*session),
+        lm::test::SessionTestAccess::viewportGeneration(*session), 10000);
+    QTRY_VERIFY(session->currentPhysicalPage() > 1);
+    const auto scrolledRuler = session->verticalRulerGeometry();
+    QVERIFY(scrolledRuler.value("authoritative").toBool());
+    const auto scrolledPage = session->currentPhysicalPageExtent();
+    const auto visiblePages =
+        lm::test::SessionTestAccess::visiblePhysicalPages(*session);
+    QVERIFY(!visiblePages.isEmpty());
+    const auto printBounds =
+        visiblePages.first().toMap().value("printBounds").toRectF();
+    QVERIFY(scrolledPage.contains(printBounds));
+    constexpr double twipsPerMm100 = 1440.0 / 2540.0;
+    const auto twips = [&](const char *key) {
+      return scrolledRuler.value(key).toLongLong() * twipsPerMm100;
+    };
+    QVERIFY(qAbs(twips("pageOffsetMm100") - scrolledPage.top()) <= 1.0);
+    QVERIFY(qAbs(twips("pageHeightMm100") - scrolledPage.height()) <= 1.0);
+    QVERIFY(qAbs(twips("topOffsetMm100") -
+                 (printBounds.top() - scrolledPage.top())) <= 1.0);
+    QVERIFY(qAbs(twips("margin2Mm100") - printBounds.height()) <= 1.0);
+    QCOMPARE(scrolledRuler.value("margin1Mm100").toLongLong(), 0);
+    const auto expectedPageStatus =
+        QStringLiteral("Page %1 of %2")
+            .arg(session->currentPhysicalPage())
+            .arg(session->physicalPageCount());
+    QTRY_COMPARE(pageStatus->property("text").toString(),
+                 expectedPageStatus);
+    QTRY_COMPARE(pageStatus->property("text").toString(),
+                 session->pageStatus());
+    auto *pageStatusAccessible =
+        QAccessible::queryAccessibleInterface(pageStatus);
+    QVERIFY(pageStatusAccessible);
+    QTRY_COMPARE(pageStatusAccessible->text(QAccessible::Name),
+                 session->pageStatus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(!commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
+    capture("classic-visible-page-status-scrolled");
+
+    document->setScrollY(0);
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
+    QTRY_COMPARE(pageStatus->property("text").toString(),
+                 session->pageStatus());
+  }
   void classicViewVisibilityWorkflow() {
     configure(0, 1, false, false, "en");
     window->resize(1440, 900);
@@ -1844,6 +1940,8 @@ private slots:
                                  session->physicalPageCount() > 1 &&
                                  !session->verticalRulerGeometry().isEmpty(),
                              20000);
+    document->setScrollY(0);
+    QTRY_COMPARE(session->currentPhysicalPage(), 1);
     const auto initialPageOffset =
         session->verticalRulerGeometry().value("pageOffsetMm100").toInt();
     const auto lastPage = session->physicalPageCount();

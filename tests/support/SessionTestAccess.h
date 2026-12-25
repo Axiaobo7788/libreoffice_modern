@@ -175,6 +175,10 @@ struct SessionTestAccess {
   static lm::TableSplitSessionState *&tableSplitState(lm::DocumentSession &s) {
     return s.m_tableSplitState;
   }
+  static lm::CharacterFormatSessionState *&characterFormatState(
+      lm::DocumentSession &s) {
+    return s.m_characterFormatState;
+  }
   static lm::WordCountSessionState &wordCount(lm::DocumentSession &s) {
     return s.m_wordCount;
   }
@@ -182,6 +186,24 @@ struct SessionTestAccess {
   // Search / page / review / text-case / document-properties members.
   static quint64 &pageTicket(lm::DocumentSession &s) { return s.m_pageTicket; }
   static int &requestedPage(lm::DocumentSession &s) { return s.m_requestedPage; }
+  static quint64 &viewportGeneration(lm::DocumentSession &s) {
+    return s.m_viewportGeneration;
+  }
+  static quint64 &visiblePageGeometryGeneration(lm::DocumentSession &s) {
+    return s.m_visiblePageGeometryGeneration;
+  }
+  static QRect &requestedVisibleArea(lm::DocumentSession &s) {
+    return s.m_requestedVisibleArea;
+  }
+  static bool &visiblePageGeometryKnown(lm::DocumentSession &s) {
+    return s.m_visiblePageGeometryKnown;
+  }
+  static QVariantList &visiblePhysicalPages(lm::DocumentSession &s) {
+    return s.m_visiblePhysicalPages;
+  }
+  static QString &visiblePageGeometryError(lm::DocumentSession &s) {
+    return s.m_visiblePageGeometryError;
+  }
   static quint64 &findTicket(lm::DocumentSession &s) { return s.m_findTicket; }
   static quint64 &literalReplaceIntent(lm::DocumentSession &s) {
     return s.m_literalReplaceIntent;

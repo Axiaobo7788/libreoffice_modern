@@ -792,6 +792,173 @@ private slots:
       capture("classic-field-update-readonly");
     }
   }
+  void classicSelectedFieldUpdateWorkflow_data() {
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("keyboard");
+    QTest::newRow("update-selected-field-menu-mouse")
+        << QString("menu-mouse") << false;
+    QTest::newRow("update-selected-field-menu-keyboard")
+        << QString("menu-keyboard") << true;
+  }
+  void classicSelectedFieldUpdateWorkflow() {
+    QFETCH(QString, mode);
+    QFETCH(bool, keyboard);
+    configure(0, 0, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    const auto fixture = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+                             .dir().filePath("field update validation.odt");
+    const auto source =
+        temporary.path() + "/UI selected field " + mode + ".odt";
+    QVERIFY(QFile::copy(fixture, source));
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto original = bytes(source);
+    QVERIFY(!original.isEmpty());
+    auto cleanup = qScopeGuard([&] {
+      if (QTest::currentTestFailed())
+        capture("selected-field-update-failure-" + mode);
+      if (auto *menu = window->findChild<QObject *>("classicReferenceMenu"))
+        QMetaObject::invokeMethod(menu, "close");
+      session->close(true);
+      configure(0, 0, false, false, "en");
+      window->resize(1440, 900);
+    });
+    session->open(QUrl::fromLocalFile(source));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    auto *document = findItem("documentView");
+    QVERIFY(document);
+    const auto moveToReference = [&] {
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_Left);
+      QTRY_VERIFY_WITH_TIMEOUT(session->currentFieldUpdateAvailable(), 10000);
+    };
+    moveToReference();
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+
+    auto *action = commands->get("writer.updateSelectedField");
+    QTRY_VERIFY(action && action->uno == ".uno:UpdateSelectedField" &&
+                action->enabled && !action->checkable &&
+                !action->requiresValue);
+    QSignalSpy triggered(commands, &lm::CommandRegistry::triggered);
+    QSignalSpy finished(
+        session, &lm::DocumentSession::currentFieldUpdateFinished);
+    const auto findCurrentEntry = [&](const QString &name) {
+      auto *list = findItem("classicMenuEntries");
+      QQuickItem *entry = nullptr;
+      if (!list)
+        return entry;
+      for (int i = 0; i < list->property("count").toInt() && !entry; ++i) {
+        list->setProperty("currentIndex", i);
+        QCoreApplication::processEvents();
+        auto *candidate = list->property("currentItem").value<QQuickItem *>();
+        if (candidate && candidate->objectName() == name)
+          entry = candidate;
+      }
+      return entry;
+    };
+    const auto openUpdateMenu = [&](QQuickItem *&entry) {
+      if (auto *top = findItem("classic-menu-8"); top && top->isVisible())
+        pressRenderedButton(top);
+      else {
+        pressRenderedButton(findItem("classicCollapsedMenu"));
+        QQuickItem *tools = nullptr;
+        QTRY_VERIFY((tools = findItem(
+                         "classic-menu-entry-.uno:ToolsMenu")) &&
+                    tools->isVisible());
+        pressRenderedButton(tools);
+      }
+      auto *submenu = findCurrentEntry("classic-menu-entry-.uno:UpdateMenu");
+      QVERIFY(submenu && submenu->isVisible() && submenu->isEnabled());
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      entry = nullptr;
+      QTRY_VERIFY((entry = findCurrentEntry(
+                       "classic-menu-entry-writer.updateSelectedField")) &&
+                  entry->isVisible());
+    };
+
+    QQuickItem *entry = nullptr;
+    openUpdateMenu(entry);
+    auto *accessible = QAccessible::queryAccessibleInterface(entry);
+    QVERIFY(accessible && !accessible->state().disabled);
+    QCOMPARE(accessible->text(QAccessible::Name),
+             QString("Update Selected Field"));
+    capture("classic-selected-field-update-" + mode);
+    if (keyboard) {
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+    } else {
+      pressRenderedButton(entry);
+    }
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[2].toBool() != finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QCOMPARE(triggered.size(), 1);
+    QCOMPARE(triggered.last()[0].toString(),
+             QString("writer.updateSelectedField"));
+    QTRY_VERIFY(document->hasActiveFocus());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(bytes(source), original);
+
+    if (!keyboard) {
+      // The deferred menu action is captured against this document epoch. A
+      // document switch before popup-close dispatch must discard it.
+      moveToReference();
+      openUpdateMenu(entry);
+      auto *chrome = findItem("classicChrome");
+      QVERIFY(chrome);
+      const auto beforeStale = triggered.size();
+      const auto item = scriptVariant(entry->property("modelData"));
+      QVERIFY(QMetaObject::invokeMethod(chrome, "activate",
+                                        Q_ARG(QVariant, item)));
+      const auto alternate =
+          QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+              .dir().filePath("mixed script formatting.odt");
+      session->open(QUrl::fromLocalFile(alternate));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      QTest::qWait(50);
+      QCOMPARE(triggered.size(), beforeStale);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(source), original);
+
+      const auto readonly =
+          QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+              .dir().filePath("readonly field update.odt");
+      const auto readonlyBytes = bytes(readonly);
+      QVERIFY(!readonlyBytes.isEmpty());
+      session->open(QUrl::fromLocalFile(readonly));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+      document->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
+      QTest::keyClick(window, Qt::Key_Left);
+      QTRY_VERIFY(!action->enabled &&
+                  !session->currentFieldUpdateAvailable());
+      openUpdateMenu(entry);
+      QVERIFY(!entry->isEnabled());
+      accessible = QAccessible::queryAccessibleInterface(entry);
+      QVERIFY(accessible && accessible->state().disabled);
+      const auto beforeReadonly = triggered.size();
+      pressRenderedButton(entry);
+      auto *list = findItem("classicMenuEntries");
+      QVERIFY(list);
+      list->forceActiveFocus();
+      QTest::keyClick(window, Qt::Key_Return);
+      QTest::keyClick(window, Qt::Key_Space);
+      QCOMPARE(triggered.size(), beforeReadonly);
+      QVERIFY(!session->dirty());
+      QCOMPARE(bytes(readonly), readonlyBytes);
+      capture("classic-selected-field-update-readonly");
+    }
+  }
   void classicSpecialCharacterWorkflow_data() {
     QTest::addColumn<QString>("mode");
     QTest::addColumn<int>("activation");

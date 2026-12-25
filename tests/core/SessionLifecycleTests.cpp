@@ -583,6 +583,28 @@ private slots:
     QVERIFY(!session->dirty() && !session->wordCountPending() &&
             !lm::test::SessionTestAccess::wordCount(*session).liveTicket);
   }
+  void kitCountIncludesResolvedAnnotations() {
+    const auto fixtures = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    for (bool locked : {false, true}) {
+      openInSession(fixtures.filePath(locked ? "readonly comment navigation.odt"
+                                             : "comment navigation.odt"));
+      barrier();
+      QTRY_VERIFY_WITH_TIMEOUT(session->wordCountAvailable(), 10000);
+      QCOMPARE(session->readOnly(), locked);
+      const auto epoch = session->documentEpoch();
+      const auto context = session->textContextGeneration();
+      QSignalSpy result(session, &lm::DocumentSession::wordCountFinished);
+      QVERIFY(session->requestWordCount(epoch, context));
+      QTRY_COMPARE_WITH_TIMEOUT(result.size(), 1, 10000);
+      QVERIFY2(result.first()[4].toBool(), qPrintable(result.first()[5].toString()));
+      // Three office:annotation elements, including one resolved range.
+      QCOMPARE(result.first()[3].toMap().value("comments").toString(), QString("3"));
+      QCOMPARE(session->documentEpoch(), epoch);
+      QCOMPARE(session->textContextGeneration(), context);
+      QVERIFY(!session->dirty() && !session->recoveryRequired());
+      QVERIFY(!commands->get("edit.undo")->enabled && !commands->get("edit.redo")->enabled);
+    }
+  }
   void wordCountRequestIsReadOnlyContextBoundAndSingleFlight() {
     openInSession(QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir().filePath(
         "mixed script formatting.odt"));
@@ -707,7 +729,7 @@ private slots:
     session->requestSelection();
     QTRY_VERIFY_WITH_TIMEOUT(!selection.isEmpty(), 10000);
 
-    key(1028 | 0x2000); // Ctrl+End.
+    key(1028 | 0x2000); // Ctrl+Home (css::awt::Key::HOME).
     session->key(LOK_KEYEVENT_KEYINPUT, 'R', 0);
     barrier();
     QTRY_VERIFY(session->dirty());
@@ -762,11 +784,20 @@ private slots:
     QTRY_VERIFY(!commands->get("edit.undo")->enabled &&
                 !commands->get("edit.redo")->enabled);
 
-    key(1028 | 0x2000); // Ctrl+End.
+    key(1028 | 0x2000); // Ctrl+Home (css::awt::Key::HOME).
+    // Snapshot on the signal itself. Returning from the event pump can
+    // deliver a later context change and hide an out-of-order projection.
+    QString observed;
+    QObject observer;
+    connect(session, &lm::DocumentSession::selectionReady, &observer,
+            [&](const QString &) { observed = session->surroundingText(); });
+    const auto original = session->surroundingText();
     session->paste("R");
     barrier();
     const auto afterEdit = session->surroundingText();
     QVERIFY(afterEdit.contains("R"));
+    QCOMPARE(afterEdit, QStringLiteral("R") + original);
+    QCOMPARE(observed, afterEdit);
     QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
 
     session->command(".uno:Repeat");
@@ -780,10 +811,12 @@ private slots:
 
     QVERIFY(commands->trigger("edit.undo"));
     barrier();
+    QCOMPARE(observed, original);
     QVERIFY(session->surroundingText() != afterEdit);
     QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
+    QCOMPARE(observed, afterEdit);
     QCOMPARE(session->surroundingText(), afterEdit);
 
     session->save();
@@ -876,11 +909,22 @@ private slots:
     QTRY_VERIFY(action->enabled && special->enabled);
     QCOMPARE(commands->pasteSpecialFormats(),
              (QStringList{"html", "plain"}));
+    QString paragraphAtReply;
+    bool validAtReply = false;
+    QObject observer;
+    connect(session, &lm::DocumentSession::selectionReady, &observer,
+            [&](const QString &text) {
+              paragraphAtReply = session->surroundingText();
+              validAtReply = session->textSelectionValid() &&
+                  text.contains("Alpha") && text.contains("Beta");
+            });
     QVERIFY(commands->trigger("edit.selectAll"));
     barrier();
+    QVERIFY(validAtReply);
     QVERIFY(session->textSelectionValid());
     QVERIFY(commands->trigger("edit.pasteUnformatted"));
     barrier();
+    QCOMPARE(paragraphAtReply, plain);
     QTRY_COMPARE(session->surroundingText(), plain);
     QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
     savePhase("applied");

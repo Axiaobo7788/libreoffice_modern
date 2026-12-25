@@ -23,6 +23,7 @@
 #include "engine/writer/formatting/ParagraphIndentState.h"
 #include "engine/writer/formatting/PageColumnsState.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
+#include "engine/KitCharacterState.h"
 #include "engine/writer/history/UndoRedoHistory.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QClipboard>
@@ -868,6 +869,17 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   });
   m_pageColumnsState = new PageColumnsSessionState(this);
   m_characterFormatState = new CharacterFormatSessionState(this);
+  connect(m_characterFormatState->selectionDeadline, &QTimer::timeout, this,
+          [this] {
+            auto *state = m_characterFormatState;
+            if (!state->selectionTicket)
+              return;
+            state->selectionTicket = state->selectionContextGeneration = 0;
+            state->selectionData.clear();
+            state->selectionError = tr(
+                "Writer character selection state timed out");
+            clearCharacterSelectionState();
+          });
   m_indexEntryState = std::make_unique<IndexEntrySessionState>();
   m_indexEntryState->deadline = new QTimer(this);
   m_indexEntryState->deadline->setSingleShot(true);
@@ -875,6 +887,21 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   m_thesaurusState = new ThesaurusSessionState(this);
   m_hyperlinkState = new HyperlinkSessionState(this);
   m_referenceState = new ReferenceSessionState(this);
+  m_currentFieldUpdateState = new CurrentFieldUpdateSessionState(this);
+  connect(m_currentFieldUpdateState->deadline, &QTimer::timeout, this,
+          [this] {
+            if (!m_currentFieldUpdateState->ticket)
+              return;
+            const auto epoch = m_epoch;
+            const auto generation = m_currentFieldUpdateState->generation;
+            const auto problem = tr(
+                "Update Selected Field timed out; reopen before retrying");
+            m_currentFieldUpdateState->finish(problem, true);
+            m_error = problem;
+            emit changed();
+            emit currentFieldUpdateFinished(epoch, generation, false, false,
+                                            problem);
+          });
   connect(m_indexEntryState->deadline, &QTimer::timeout, this, [this] {
     if (!m_indexEntryState->intent)
       return;
@@ -2134,6 +2161,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             m_pageDeadline->stop(); m_pageTicket = 0; m_pageBlocked = true; m_pageError = error;
             m_physicalPageCount = m_currentPhysicalPage = 0;
             m_currentPhysicalPageExtent = {};
+            m_viewportGeneration = 0;
+            m_visiblePageGeometryGeneration = 0;
+            m_requestedVisibleArea = {};
+            m_visiblePageGeometryKnown = false;
+            m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
+            m_visiblePhysicalPageExtent = {};
+            m_visiblePhysicalPages.clear();
+            m_visiblePageStatus.clear();
+            m_visiblePageGeometryError = error;
             const auto findTicket = m_findTicket;
             const bool findAll = m_pendingFindAll;
             m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
@@ -2539,6 +2575,11 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const auto referenceGeneration = m_referenceState->contextGeneration;
             const auto referenceTarget = m_referenceState->target;
             m_referenceState->failDisconnected(error);
+            const auto currentFieldUpdateTicket =
+                m_currentFieldUpdateState->ticket;
+            const auto currentFieldUpdateGeneration =
+                m_currentFieldUpdateState->generation;
+            m_currentFieldUpdateState->failDisconnected(error);
             const auto commentIntent = m_pendingCommentIntent;
             const auto commentGeneration = m_pendingCommentContextGeneration;
             const auto commentText = m_pendingCommentText;
@@ -2756,6 +2797,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_characterFormatState->contextGeneration;
             const auto characterFormatPreparationTicket =
                 m_characterFormatState->preparationTicket;
+            clearCharacterSelectionState();
             m_characterFormatState->reset();
             m_characterFormatState->blocked = true;
             m_characterFormatState->error = tr(
@@ -3062,6 +3104,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             if (referenceIntent)
               emit referenceInsertionFinished(epoch, referenceGeneration,
                                                referenceTarget, false, error);
+            if (currentFieldUpdateTicket)
+              emit currentFieldUpdateFinished(
+                  epoch, currentFieldUpdateGeneration, false, false, error);
             if (commentIntent)
               emit commentInsertionFinished(epoch, commentGeneration,
                                             commentText, commentAuthor, false,
@@ -3140,6 +3185,101 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
       m_currentPhysicalPageExtent = extent;
       emit changed();
     }
+  });
+  connect(m_engine, &LibreOfficeEngine::visiblePageGeometry, this,
+          [this](quint64 epoch, quint64 generation, int viewId, int count,
+                 const QString &pageStatus, QRectF visible,
+                 const QVariantList &pages,
+                 const QString &error) {
+    if (epoch != m_epoch || !m_ready || !generation ||
+        generation != m_viewportGeneration)
+      return;
+    bool valid = error.isEmpty() && viewId >= 0 && count >= 1 &&
+        count <= 65535 && visible == QRectF(m_requestedVisibleArea) &&
+        !pageStatus.isEmpty() && pageStatus.size() <= 4096 &&
+        pages.size() <= 256;
+    int previous = 0;
+    int primary = 0;
+    QRectF primaryExtent;
+    const QRectF documentBounds(0, 0, m_size.width(), m_size.height());
+    for (const auto &value : pages) {
+      if (!valid || value.metaType() != QMetaType::fromType<QVariantMap>()) {
+        valid = false;
+        break;
+      }
+      const auto page = value.toMap();
+      const auto numberValue = page.value(QStringLiteral("number"));
+      const auto boundsValue = page.value(QStringLiteral("bounds"));
+      const auto printBoundsValue =
+          page.value(QStringLiteral("printBounds"));
+      const auto intersectionValue =
+          page.value(QStringLiteral("intersection"));
+      const int number = numberValue.toInt();
+      const QRectF bounds = boundsValue.toRectF();
+      const QRectF printBounds = printBoundsValue.toRectF();
+      const QRectF intersection = intersectionValue.toRectF();
+      const auto bounded = [](const QRectF &rect) {
+        return std::isfinite(rect.x()) && std::isfinite(rect.y()) &&
+            std::isfinite(rect.width()) && std::isfinite(rect.height()) &&
+            rect.x() >= 0 && rect.y() >= 0 && rect.width() > 0 &&
+            rect.height() > 0;
+      };
+      if (page.size() != 4 ||
+          numberValue.metaType() != QMetaType::fromType<int>() ||
+          boundsValue.metaType() != QMetaType::fromType<QRectF>() ||
+          printBoundsValue.metaType() != QMetaType::fromType<QRectF>() ||
+          intersectionValue.metaType() != QMetaType::fromType<QRectF>() ||
+          number <= previous || number > count || !bounded(bounds) ||
+          !bounded(printBounds) || !bounded(intersection) ||
+          !documentBounds.contains(bounds) || !bounds.contains(printBounds) ||
+          !bounds.contains(intersection) || !visible.contains(intersection) ||
+          bounds.intersected(visible) != intersection) {
+        valid = false;
+        break;
+      }
+      if (!primary) {
+        primary = number;
+        primaryExtent = bounds;
+      }
+      previous = number;
+    }
+    if (!error.isEmpty() && error.size() > 4096)
+      valid = false;
+    const bool oldKnown = m_visiblePageGeometryKnown;
+    const int oldCount = m_visiblePhysicalPageCount;
+    const int oldPage = m_visiblePhysicalPage;
+    const auto oldExtent = m_visiblePhysicalPageExtent;
+    const auto oldPages = m_visiblePhysicalPages;
+    const auto oldStatus = m_visiblePageStatus;
+    const auto oldError = m_visiblePageGeometryError;
+    if (valid) {
+      m_visiblePageGeometryKnown = true;
+      m_visiblePageGeometryGeneration = generation;
+      m_visiblePhysicalPageCount = count;
+      m_visiblePhysicalPage = primary;
+      m_visiblePhysicalPageExtent = primaryExtent;
+      m_visiblePhysicalPages = pages;
+      m_visiblePageStatus = pageStatus;
+      m_visiblePageGeometryError.clear();
+    } else {
+      m_visiblePageGeometryKnown = false;
+      m_visiblePageGeometryGeneration = 0;
+      m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
+      m_visiblePhysicalPageExtent = {};
+      m_visiblePhysicalPages.clear();
+      m_visiblePageStatus.clear();
+      m_visiblePageGeometryError = error.isEmpty()
+          ? QStringLiteral("Malformed visible-page geometry result")
+          : error.left(4096);
+    }
+    if (oldKnown != m_visiblePageGeometryKnown ||
+        oldCount != m_visiblePhysicalPageCount ||
+        oldPage != m_visiblePhysicalPage ||
+        oldExtent != m_visiblePhysicalPageExtent ||
+        oldPages != m_visiblePhysicalPages ||
+        oldStatus != m_visiblePageStatus ||
+        oldError != m_visiblePageGeometryError)
+      emit changed();
   });
   connect(m_engine, &LibreOfficeEngine::pageNavigationResult, this,
       [this](quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, const QString &error) {
@@ -3444,9 +3584,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
   connect(m_engine, &LibreOfficeEngine::undoRedoHistory, this,
           [this](quint64 epoch, quint64 generation,
                  const QStringList &undo, const QStringList &redo,
-                 const QString &error) {
+                 const QString &error, quint64 afterInput) {
             if (epoch != m_epoch || !m_ready || !generation ||
-                generation <= m_undoRedoHistoryGeneration)
+                afterInput != m_historyInput || generation <= m_undoRedoHistoryGeneration)
               return;
             bool labelsValid = undo.size() <= MaximumUndoRedoHistoryEntries &&
                 redo.size() <= MaximumUndoRedoHistoryEntries;
@@ -3469,6 +3609,7 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                                  : undo.isEmpty() && redo.isEmpty());
             m_undoHistory = valid && error.isEmpty() ? undo : QStringList();
             m_redoHistory = valid && error.isEmpty() ? redo : QStringList();
+            m_historyInputPending = false;
             m_undoRedoHistoryGeneration = generation;
             m_undoRedoHistoryError = valid
                 ? error : tr("Malformed Undo/Redo history");
@@ -5423,6 +5564,32 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 epoch, generation, ticket, accepted ? data : QVariantMap(),
                 accepted, accepted ? QString() : state->error);
           });
+  connect(m_engine, &LibreOfficeEngine::characterSelectionStateResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 const QVariantMap &data, bool success, const QString &error) {
+            auto *state = m_characterFormatState;
+            if (epoch != m_epoch || !ticket ||
+                ticket != state->selectionTicket ||
+                generation != state->selectionContextGeneration)
+              return;
+            state->selectionDeadline->stop();
+            state->selectionTicket = state->selectionContextGeneration = 0;
+            const auto snapshot = KitCharacterState::fromPayload(data);
+            const bool current = generation == m_textContextGeneration &&
+                m_ready && !m_recoveryRequired && textContextValid() &&
+                m_graphicSelectionKnown && !m_graphicSelectionActive;
+            if (success && current && snapshot) {
+              state->selectionData = data;
+              state->selectionError.clear();
+              publishCharacterSelectionState(data);
+            } else {
+              state->selectionData.clear();
+              state->selectionError = error.isEmpty()
+                  ? tr("Writer character selection state is unavailable")
+                  : error;
+              clearCharacterSelectionState();
+            }
+          });
   connect(m_engine, &LibreOfficeEngine::characterFormatResult, this,
           [this](quint64 epoch, quint64 ticket, quint64 generation,
                  const QVariantMap &data, bool success, bool mutationObserved,
@@ -5494,8 +5661,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
               m_unconfirmedEdits.remove(intent);
               m_confirmedDirty = m_dirty = true;
               m_validatedHistoryBoundary = true;
-              m_dirtyReason =
-                  "Native Character dialog read-back confirms unsaved formatting";
+              m_dirtyReason = target.value(QStringLiteral("basicMode")).toBool()
+                  ? "Engine Character transaction read-back confirms unsaved formatting"
+                  : "Native Character dialog read-back confirms unsaved formatting";
               state->error.clear();
               m_error.clear();
               if (!savePending())
@@ -5763,6 +5931,30 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             emit changed();
             emit fieldsUpdateFinished(epoch,
                                       refreshed && problem.isEmpty(), problem);
+          });
+  connect(m_engine, &LibreOfficeEngine::currentFieldUpdateResult, this,
+          [this](quint64 epoch, quint64 ticket, quint64 generation,
+                 bool updated, bool unchanged, const QString &error) {
+            if (epoch != m_epoch ||
+                !m_currentFieldUpdateState->matches(ticket, generation))
+              return;
+            const bool valid = error.size() <= 4096 &&
+                ((updated != unchanged && error.isEmpty()) ||
+                 (!updated && !unchanged && !error.isEmpty()));
+            const auto problem = valid
+                ? error
+                : QStringLiteral("Malformed Writer current-field update result");
+            const bool blocked = problem.startsWith("Malformed") ||
+                problem.contains("timed out") ||
+                problem.contains("violated");
+            m_currentFieldUpdateState->finish(problem, blocked);
+            m_error = problem;
+            if (updated && problem.isEmpty())
+              invalidate();
+            emit changed();
+            emit currentFieldUpdateFinished(
+                epoch, generation, updated && problem.isEmpty(),
+                unchanged && problem.isEmpty(), problem);
           });
   connect(m_engine, &LibreOfficeEngine::tableOfContentsRemovalResult, this,
           [this](quint64 epoch, quint64 intent, quint64 generation,
@@ -6913,6 +7105,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const bool wasTextToTableAvailable = textToTableAvailable();
             const bool wasTextSortAvailable = textSortAvailable();
             const bool wasTableSortAvailable = tableSortAvailable();
+            const auto previousGeneration = m_textContextGeneration;
+            const bool couldGrow = increaseFontSizeAvailable();
+            const bool couldShrink = decreaseFontSizeAvailable();
             const bool wasTableDistributeRowsAvailable =
                 tableDistributeRowsAvailable();
             const bool wasPlainTextContentControlAvailable =
@@ -6928,6 +7123,12 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
             const quint64 previousTableGeneration = m_tableContextGeneration;
             const bool previousTableMultiRowSelected =
                 m_tableDistributeRowsState->multiRowSelected;
+            const bool previousCurrentFieldUpdateAvailable =
+                currentFieldUpdateAvailable();
+            const bool previousCurrentFieldObserved =
+                m_currentFieldUpdateState->observedAvailable &&
+                m_currentFieldUpdateState->observedGeneration ==
+                    m_textContextGeneration;
             m_contextText = content;
             m_contextCursor = cursor;
             bool startOk = false, endOk = false;
@@ -6953,6 +7154,8 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                              cursor <= m_contextText.size() &&
                              m_contextAnchor >= 0 &&
                              m_contextAnchor <= m_contextText.size();
+            const bool currentFieldObserved =
+                object.value("currentFieldUpdateAvailable").isBool();
             // A caret-only observation can start a whole-document Find, but
             // provides no paragraph or selection for an editing operation.
             m_searchCaretAvailable = object.value("searchCaretAvailable").toBool() &&
@@ -6987,8 +7190,29 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 previousNativeTextSelection != m_nativeTextSelectionActive ||
                 previousTableGeneration != m_tableContextGeneration ||
                 previousTableMultiRowSelected !=
-                    m_tableDistributeRowsState->multiRowSelected)
+                    m_tableDistributeRowsState->multiRowSelected ||
+                previousCurrentFieldObserved !=
+                    (currentFieldObserved &&
+                     object.value("currentFieldUpdateAvailable").toBool()))
               ++m_textContextGeneration;
+            m_currentFieldUpdateState->observe(
+                currentFieldObserved &&
+                    object.value("currentFieldUpdateAvailable").toBool(),
+                m_textContextGeneration);
+            // A caret can cross a run before the next coalesced status.
+            // Use the current view's read for display, never for edit receipts.
+            const int height = object.value("fontHeightTwips").toInt(-1);
+            const bool uniform = m_contextValid && height > 0 && height <= 200000 &&
+                                 m_fontHeightKnown && m_fontHeightPoints > 0;
+            const double points = height / 20.0;
+            const bool crossedRun = uniform && !m_pendingFontSizeStepIntent &&
+                previousGeneration != m_textContextGeneration &&
+                std::abs(points - m_fontHeightPoints) >= 0.025;
+            if (crossedRun)
+              m_fontHeightPoints = points;
+            m_fontHeightContextGeneration =
+                uniform && std::abs(points - m_fontHeightPoints) < 0.025
+                    ? m_textContextGeneration : 0;
             if ((m_pendingTextToTableCaptureTicket &&
                  m_pendingTextToTableCaptureGeneration !=
                      m_textContextGeneration) ||
@@ -7016,8 +7240,15 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 m_findMatchRegularExpression = false;
               }
             }
+            if (crossedRun && e == m_epoch && m_fontHeightPoints == points)
+              emit commandState(QStringLiteral(".uno:FontHeight"), QString::number(points));
+            if (e != m_epoch)
+              return;
             emit textContextChanged();
-            if (wasAvailable != imageInsertionAvailable() ||
+            requestCharacterSelectionState();
+            if (couldGrow != increaseFontSizeAvailable() ||
+                couldShrink != decreaseFontSizeAvailable() ||
+                wasAvailable != imageInsertionAvailable() ||
                 wasFindAvailable != findAvailable() ||
                 hadDocumentSearchContext != documentSearchContextAvailable() ||
                 wasPageAvailable != pageNavigationAvailable() ||
@@ -7031,7 +7262,9 @@ DocumentSession::DocumentSession(RuntimeConfig config, QObject *parent)
                 wasTableDistributeRowsAvailable !=
                     tableDistributeRowsAvailable() ||
                 wasPlainTextContentControlAvailable !=
-                    plainTextContentControlAvailable())
+                    plainTextContentControlAvailable() ||
+                previousCurrentFieldUpdateAvailable !=
+                    currentFieldUpdateAvailable())
               emit changed();
           });
   connect(m_engine, &LibreOfficeEngine::graphicContext, this,
@@ -7486,7 +7719,7 @@ DocumentSession::~DocumentSession() {
   ++m_epoch;
   ++*m_latest;
   QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown,
-                            Qt::BlockingQueuedConnection);
+                            Qt::BlockingQueuedConnection, false);
   m_thread.quit();
   m_thread.wait();
 }
@@ -7494,12 +7727,35 @@ QVariantMap DocumentSession::verticalRulerGeometry() const {
   if (!m_ready || !m_verticalRuler.valid)
     return {};
   const auto &ruler = m_verticalRuler;
+  if (m_visiblePageGeometryKnown && !m_visiblePhysicalPages.isEmpty()) {
+    const auto primary = m_visiblePhysicalPages.first().toMap();
+    const QRectF bounds = primary.value(QStringLiteral("bounds")).toRectF();
+    const QRectF printBounds =
+        primary.value(QStringLiteral("printBounds")).toRectF();
+    if (bounds.isValid() && printBounds.isValid() &&
+        bounds.contains(printBounds)) {
+      const auto toMm100 = [](double twips) {
+        return qRound64(twips * 2540.0 / 1440.0);
+      };
+      return {
+          {QStringLiteral("pageHeightMm100"), toMm100(bounds.height())},
+          {QStringLiteral("pageOffsetMm100"), toMm100(bounds.top())},
+          {QStringLiteral("topOffsetMm100"),
+           toMm100(printBounds.top() - bounds.top())},
+          {QStringLiteral("margin1Mm100"), 0},
+          {QStringLiteral("margin2Mm100"), toMm100(printBounds.height())},
+          {QStringLiteral("unit"), ruler.unit},
+          {QStringLiteral("authoritative"), true},
+      };
+    }
+  }
   return {{QStringLiteral("pageHeightMm100"), ruler.pageWidthMm100},
           {QStringLiteral("pageOffsetMm100"), ruler.pageOffsetMm100},
           {QStringLiteral("topOffsetMm100"), ruler.leftOffsetMm100},
           {QStringLiteral("margin1Mm100"), ruler.margin1Mm100},
           {QStringLiteral("margin2Mm100"), ruler.margin2Mm100},
-          {QStringLiteral("unit"), ruler.unit}};
+          {QStringLiteral("unit"), ruler.unit},
+          {QStringLiteral("authoritative"), false}};
 }
 bool DocumentSession::canOpenDroppedWriterDocument(const QUrl &url) const {
   if (!url.isLocalFile() || !url.authority().isEmpty())
@@ -7640,10 +7896,15 @@ void DocumentSession::stop(bool discardChanges) {
   m_restartAfterStop.clear();
   m_restartCreateWriter = false;
   // resetDocument emits signals; block reopen reentry before those observers run.
+  // Discard permits reading the on-disk version, not reclaiming its lock
+  // after uncertain edits. Capture the decision before reset clears it.
+  const bool cleanRestart = m_lifecycle == Crashed && !m_dirty &&
+      !m_recoveryRequired && !savePending() && !copyPending() && !exportPending();
   m_explicitStop = true;
   m_lifecycle = Closing;
   resetDocument();
-  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown);
+  QMetaObject::invokeMethod(m_engine, &LibreOfficeEngine::shutdown,
+                            Qt::AutoConnection, cleanRestart);
   emit changed();
 }
 void DocumentSession::resetDocument() {
@@ -7687,6 +7948,8 @@ void DocumentSession::resetDocument() {
   m_undoHistory.clear();
   m_redoHistory.clear();
   m_undoRedoHistoryGeneration = 0;
+  m_historyInput = 0;
+  m_historyInputPending = false;
   m_undoRedoHistoryError.clear();
   m_visible.clear();
   m_flight.clear();
@@ -7744,6 +8007,7 @@ void DocumentSession::resetDocument() {
   m_sectionState->resetAll();
   m_hyperlinkState->resetAll();
   m_referenceState->resetAll();
+  m_currentFieldUpdateState->resetAll();
   m_commentEnabled = m_commentPending = m_commentBlocked = false;
   m_pendingCommentIntent = m_pendingCommentContextGeneration = 0;
   m_pendingCommentText.clear(); m_pendingCommentAuthor.clear();
@@ -7802,6 +8066,15 @@ void DocumentSession::resetDocument() {
   m_nativeEditStateKnown = false;
   m_pageDeadline->stop(); m_pageTicket = 0; m_requestedPage = m_physicalPageCount = m_currentPhysicalPage = 0;
   m_currentPhysicalPageExtent = {};
+  m_viewportGeneration = 0;
+  m_visiblePageGeometryGeneration = 0;
+  m_requestedVisibleArea = {};
+  m_visiblePageGeometryKnown = false;
+  m_visiblePhysicalPageCount = m_visiblePhysicalPage = 0;
+  m_visiblePhysicalPageExtent = {};
+  m_visiblePhysicalPages.clear();
+  m_visiblePageStatus.clear();
+  m_visiblePageGeometryError.clear();
   m_pageBlocked = false; m_pageError.clear();
   m_findDeadline->stop(); m_findTicket = 0; m_pendingFindText.clear();
   m_pendingFindAll = false;
@@ -7997,6 +8270,7 @@ void DocumentSession::resetDocument() {
   m_tableDistributeRowsState->resetAll();
   m_paragraphIndentState->reset();
   m_pageColumnsState->reset();
+  clearCharacterSelectionState();
   m_characterFormatState->reset();
   m_graphicGeneration = m_pendingWrapIntent = 0; m_pendingWrapCommand.clear();
   m_pendingImageResizeIntent = m_pendingImageResizeGraphicGeneration = 0;
@@ -8401,8 +8675,21 @@ void DocumentSession::pumpTiles() {
   });
 }
 void DocumentSession::setViewport(QRect area, QSize pixels, QSize twips) {
-  QMetaObject::invokeMethod(m_engine, [this, area, pixels, twips] {
-    m_engine->viewport(area, pixels, twips);
+  if (!m_ready || area.width() <= 0 || area.height() <= 0 ||
+      pixels.width() <= 0 || pixels.height() <= 0 ||
+      twips.width() <= 0 || twips.height() <= 0)
+    return;
+  m_viewportGeneration = ++m_nextViewportGeneration;
+  if (!m_viewportGeneration)
+    m_viewportGeneration = ++m_nextViewportGeneration;
+  m_requestedVisibleArea = area;
+  m_visiblePageGeometryError.clear();
+  const auto epoch = m_epoch;
+  const auto generation = m_viewportGeneration;
+  auto *engine = m_engine;
+  QMetaObject::invokeMethod(engine, [engine, area, pixels, twips, epoch,
+                                     generation] {
+    engine->viewport(area, pixels, twips, epoch, generation);
   });
 }
 void DocumentSession::invalidateGraphicContext() {
@@ -8860,7 +9147,7 @@ void DocumentSession::command(const QString &uno, const QByteArray &args) {
   }
   if (lowered == ".uno:updateselectedfield") {
     m_error = tr(
-        "Update Selected Field requires a verified current-field identity and Undo/Redo contract");
+        "Use the typed Update Selected Field API; the raw command is unavailable");
     emit changed();
     return;
   }
@@ -9351,6 +9638,7 @@ void DocumentSession::key(int type, int character, int code, quint64 navigationT
   QMetaObject::invokeMethod(m_engine, [this, type, character, code, intent = *input, navigationTicket, epoch] {
     m_engine->key(type, character, code, intent, navigationTicket, epoch);
   });
+  expectHistoryAfter(*input);
 }
 void DocumentSession::mouse(int type, QPoint p, int count, int buttons,
                             int modifiers) {
@@ -9431,6 +9719,7 @@ void DocumentSession::paste(const QString &text) {
       m_engine->paste(text.toUtf8(), "text/plain;charset=utf-8", epoch,
                       intent);
     });
+    expectHistoryAfter(*input);
   }
 }
 void DocumentSession::pasteClipboard() {
@@ -9462,6 +9751,7 @@ void DocumentSession::pasteClipboard() {
       m_engine, [this, bytes, mime, epoch, intent = *input] {
         m_engine->paste(bytes, mime, epoch, intent);
       });
+  expectHistoryAfter(*input);
 }
 bool DocumentSession::pasteImageClipboard(quint64 expectedEpoch) {
   return pastePngClipboard(expectedEpoch, true);
@@ -9521,6 +9811,7 @@ bool DocumentSession::pastePlainClipboard(quint64 expectedEpoch) {
   QMetaObject::invokeMethod(m_engine, [this, bytes, expectedEpoch, intent = *input] {
     m_engine->paste(bytes, "text/plain;charset=utf-8", expectedEpoch, intent);
   });
+  expectHistoryAfter(*input);
   return true;
 }
 void DocumentSession::cancelImageCopy() {
@@ -11488,6 +11779,86 @@ bool DocumentSession::pageColumnsAvailable() const {
       m_graphicSelectionKnown && !m_graphicSelectionActive &&
       textContextValid() && m_contextNoSelection;
 }
+void DocumentSession::clearCharacterSelectionState() {
+  emit commandState(QStringLiteral(".uno:CharFontName"),
+                    QStringLiteral("disabled"));
+  emit commandState(QStringLiteral(".uno:FontHeight"),
+                    QStringLiteral("disabled"));
+  emit commandState(QStringLiteral(".uno:Bold"), QStringLiteral("disabled"));
+  emit commandState(QStringLiteral(".uno:Italic"), QStringLiteral("disabled"));
+}
+void DocumentSession::publishCharacterSelectionState(const QVariantMap &data) {
+  const auto snapshot = KitCharacterState::fromPayload(data);
+  if (!snapshot) {
+    clearCharacterSelectionState();
+    return;
+  }
+  const auto textState = [](const auto &field) {
+    if (field.state == CharacterValueState::Mixed)
+      return QString();
+    if (field.state == CharacterValueState::Unavailable || !field.value)
+      return QStringLiteral("disabled");
+    return *field.value;
+  };
+  emit commandState(QStringLiteral(".uno:CharFontName"),
+                    textState(snapshot->fontName));
+  QString height = QStringLiteral("disabled");
+  if (snapshot->fontHeightTwips.state == CharacterValueState::Mixed) {
+    height = QStringLiteral("0");
+  } else if (snapshot->fontHeightTwips.state == CharacterValueState::Uniform &&
+             snapshot->fontHeightTwips.value) {
+    height = QString::number(*snapshot->fontHeightTwips.value / 20.0, 'f', 2);
+    while (height.endsWith(QLatin1Char('0')))
+      height.chop(1);
+    if (height.endsWith(QLatin1Char('.')))
+      height.chop(1);
+  }
+  emit commandState(QStringLiteral(".uno:FontHeight"), height);
+  const auto booleanState = [](const CharacterValue<bool> &field) {
+    if (field.state == CharacterValueState::Mixed)
+      return QStringLiteral("mixed");
+    if (field.state == CharacterValueState::Unavailable || !field.value)
+      return QStringLiteral("disabled");
+    return *field.value ? QStringLiteral("true") : QStringLiteral("false");
+  };
+  emit commandState(QStringLiteral(".uno:Bold"),
+                    booleanState(snapshot->bold));
+  emit commandState(QStringLiteral(".uno:Italic"),
+                    booleanState(snapshot->italic));
+}
+void DocumentSession::requestCharacterSelectionState() {
+  auto *state = m_characterFormatState;
+  if (!m_ready || m_recoveryRequired || !textContextValid() ||
+      !m_graphicSelectionKnown || m_graphicSelectionActive ||
+      !m_textContextGeneration) {
+    state->selectionDeadline->stop();
+    state->selectionTicket = state->selectionContextGeneration = 0;
+    state->selectionData.clear();
+    clearCharacterSelectionState();
+    return;
+  }
+  auto ticket = ++state->nextSelectionTicket;
+  if (!ticket)
+    ticket = ++state->nextSelectionTicket;
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  state->selectionTicket = ticket;
+  state->selectionContextGeneration = generation;
+  state->selectionData.clear();
+  state->selectionError.clear();
+  state->selectionDeadline->start(8000);
+  QMetaObject::invokeMethod(
+      m_engine, [this, text, cursor, anchor, generation, epoch, ticket] {
+        if (epoch != m_epoch || generation != m_textContextGeneration ||
+            ticket != m_characterFormatState->selectionTicket || !m_ready)
+          return;
+        m_engine->requestCharacterSelectionState(
+            text, cursor, anchor, generation, epoch, ticket);
+      });
+}
 bool DocumentSession::characterFormatAvailable() const {
   return textMutationContextAvailable() && !m_characterFormatState->blocked &&
       !characterFormatPending();
@@ -11638,43 +12009,49 @@ bool DocumentSession::updateCharacterFormatWithAsianLayout(
     // The native dialog reports canonical point text, including for unlisted sizes.
     const QString value = QString::number(typedFontSizeTenths / 10.0) + " pt";
     target.insert("fontSize", value);
-    target.insert("fontSizeIndex", target.value("fontSizes").toStringList().indexOf(value));
+    target.insert("fontSizeIndex", static_cast<int>(
+        target.value("fontSizes").toStringList().indexOf(value)));
   }
   const bool preserveNativeSize = typedFontSizeTenths ||
       (fontSizeIndex == -1 && target.value("fontSizeIndex").toInt() == -1);
   if (!setField("fontNames", "fontName", "fontNameIndex", fontNameIndex) ||
       !setField("fontStyles", "fontStyle", "fontStyleIndex", fontStyleIndex) ||
       (!preserveNativeSize &&
-       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex)) ||
-      !setField("caseEffects", "caseEffect", "caseEffectIndex",
-                caseEffectIndex) ||
-      !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||
-      !setField("overlines", "overline", "overlineIndex", overlineIndex) ||
-      !setField("strikeouts", "strikeout", "strikeoutIndex", strikeoutIndex) ||
-      !setField("underlines", "underline", "underlineIndex", underlineIndex) ||
-      !characterFormatDataValid(target))
+       !setField("fontSizes", "fontSize", "fontSizeIndex", fontSizeIndex)))
     return reject(tr("Character format selections are outside the native catalogue"));
-  target.insert("outline", outline);
-  target.insert("shadow", shadow);
-  target.insert("hidden", hidden);
-  target.insert("individualWords", individualWords);
-  if (positionModeIndex < 0 || positionModeIndex > 2 || rotationIndex < 0 ||
-      rotationIndex > 2)
-    return reject(
-        tr("Character format selections are outside the native catalogue"));
-  target.insert("positionModeIndex", positionModeIndex);
-  target.insert("rotationIndex", rotationIndex);
-  target.insert("pairKerning", pairKerning);
-  target.insert("noHyphenation", noHyphenation);
-  if (startBracketIndex < -1 || startBracketIndex > 4 ||
-      endBracketIndex < -1 || endBracketIndex > 4 ||
-      twoLines != (startBracketIndex >= 0) ||
-      twoLines != (endBracketIndex >= 0))
-    return reject(
-        tr("Character format selections are outside the native catalogue"));
-  target.insert("twoLines", twoLines);
-  target.insert("startBracketIndex", startBracketIndex);
-  target.insert("endBracketIndex", endBracketIndex);
+  if (!target.value(QStringLiteral("basicMode")).toBool()) {
+    if (!setField("caseEffects", "caseEffect", "caseEffectIndex",
+                  caseEffectIndex) ||
+        !setField("reliefs", "relief", "reliefIndex", reliefIndex) ||
+        !setField("overlines", "overline", "overlineIndex", overlineIndex) ||
+        !setField("strikeouts", "strikeout", "strikeoutIndex",
+                  strikeoutIndex) ||
+        !setField("underlines", "underline", "underlineIndex",
+                  underlineIndex))
+      return reject(
+          tr("Character format selections are outside the native catalogue"));
+    target.insert("outline", outline);
+    target.insert("shadow", shadow);
+    target.insert("hidden", hidden);
+    target.insert("individualWords", individualWords);
+    if (positionModeIndex < 0 || positionModeIndex > 2 || rotationIndex < 0 ||
+        rotationIndex > 2)
+      return reject(
+          tr("Character format selections are outside the native catalogue"));
+    target.insert("positionModeIndex", positionModeIndex);
+    target.insert("rotationIndex", rotationIndex);
+    target.insert("pairKerning", pairKerning);
+    target.insert("noHyphenation", noHyphenation);
+    if (startBracketIndex < -1 || startBracketIndex > 4 ||
+        endBracketIndex < -1 || endBracketIndex > 4 ||
+        twoLines != (startBracketIndex >= 0) ||
+        twoLines != (endBracketIndex >= 0))
+      return reject(
+          tr("Character format selections are outside the native catalogue"));
+    target.insert("twoLines", twoLines);
+    target.insert("startBracketIndex", startBracketIndex);
+    target.insert("endBracketIndex", endBracketIndex);
+  }
   if (!characterFormatDataValid(target))
     return reject(
         tr("Character format selections are outside the native catalogue"));
@@ -13560,6 +13937,48 @@ bool DocumentSession::updateFields(quint64 expectedEpoch) {
       [this, epoch, intent] { m_engine->updateFields(epoch, intent); });
   return true;
 }
+bool DocumentSession::updateCurrentField(
+    quint64 expectedEpoch, quint64 expectedContextGeneration) {
+  const auto reject = [&](const QString &reason) {
+    m_currentFieldUpdateState->error = m_error = reason;
+    emit changed();
+    return false;
+  };
+  if (expectedEpoch != m_epoch ||
+      expectedContextGeneration != m_textContextGeneration ||
+      !currentFieldUpdateAvailable())
+    return reject(tr(
+        "Update Selected Field requires the current supported writable field"));
+
+  const auto epoch = m_epoch;
+  const auto generation = m_textContextGeneration;
+  const auto text = m_contextText;
+  const int cursor = m_contextCursor;
+  const int anchor = m_contextAnchor;
+  const auto ticket = m_currentFieldUpdateState->begin(generation);
+  m_error.clear();
+  emit changed();
+  if (epoch != m_epoch || generation != m_textContextGeneration ||
+      ticket != m_currentFieldUpdateState->ticket || !m_ready || m_readOnly ||
+      !m_contextNoSelection) {
+    if (epoch == m_epoch && ticket == m_currentFieldUpdateState->ticket) {
+      const auto problem = tr(
+          "The selected field changed before it could be updated");
+      m_currentFieldUpdateState->finish(problem, false);
+      m_error = problem;
+      emit changed();
+    }
+    return false;
+  }
+  m_currentFieldUpdateState->deadline->start(16000);
+  QMetaObject::invokeMethod(
+      m_engine,
+      [this, text, cursor, anchor, generation, epoch, ticket] {
+        m_engine->updateCurrentField(text, cursor, anchor, generation, epoch,
+                                     ticket);
+      });
+  return true;
+}
 bool DocumentSession::removeTableOfContents(
     quint64 expectedEpoch, quint64 expectedContextGeneration) {
   const auto reject = [&](const QString &reason) {
@@ -14488,9 +14907,20 @@ bool DocumentSession::setSelectionMode(int mode, quint64 expectedEpoch) {
   });
   return true;
 }
+// Record dispatch order, not numeric intent order. Direct observers can
+// submit another input while markEdited publishes a reservation.
+void DocumentSession::expectHistoryAfter(quint64 intent) {
+  if (!intent)
+    return;
+  m_historyInput = intent;
+  m_historyInputPending = true;
+  emit changed();
+}
 bool DocumentSession::applyUndoRedoHistory(
     const QString &commandId, int steps, quint64 expectedEpoch,
     quint64 expectedGeneration) {
+  if (m_publishingEdit)
+    return false;
   const auto reject = [&](const QString &reason) {
     m_error = reason;
     emit changed();
@@ -15652,7 +16082,15 @@ void DocumentSession::handleCallback(int type, const QByteArray &payload) {
     m_graphicSelectionKnown = true;
     m_graphicSelectionActive = active;
     m_graphicAnchorAsChar = asChar;
-    if (changedContext) emit changed();
+    if (changedContext) {
+      emit changed();
+      // Text and graphic-selection callbacks are independently ordered.  A
+      // text-context callback that arrived first deliberately failed closed
+      // while the graphic context was unknown; retry the same guarded typed
+      // query now that this boundary is authoritative.  Active graphic
+      // selection takes the normal clear/disable path in the request helper.
+      requestCharacterSelectionState();
+    }
   }
   switch (type) {
   case LOK_CALLBACK_HYPERLINK_CLICKED: {

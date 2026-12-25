@@ -51,6 +51,38 @@ class HistoryInvariantTests : public QObject {
 private slots:
   void initTestCase() { QVERIFY(harness.isValid()); }
   void cleanup() { resetSession(); }
+  void lateHistoryAfterNewerInput() {
+    auto config = lm::RuntimeConfig::discover();
+    config.profile = harness.workPath() + "/history-input-profile";
+    lm::DocumentSession owned(config);
+    using Access = lm::test::SessionTestAccess;
+    Access::ready(owned) = true;
+    Access::epoch(owned) = 17;
+    auto *engine = Access::engine(owned);
+    emit engine->undoRedoHistory(17, 4, {"Paste"}, {}, {});
+    QVERIFY(owned.undoRedoHistoryKnown());
+    owned.key(LOK_KEYEVENT_KEYINPUT, 'b', 513);
+    const auto first = Access::editGeneration(owned);
+    QVERIFY(first);
+    QVERIFY(!owned.undoRedoHistoryKnown());
+    owned.key(LOK_KEYEVENT_KEYINPUT, 'b', 513);
+    const auto second = Access::editGeneration(owned);
+    QVERIFY(second > first);
+    // Higher delivery generations, identical labels, different input.
+    emit engine->undoRedoHistory(17, 5, {"Paste"}, {}, {});
+    emit engine->undoRedoHistory(17, 6, {"Typing", "Paste"}, {}, {}, first);
+    emit engine->undoRedoHistory(16, 7, {"Typing", "Paste"}, {}, {}, second);
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(4));
+    QVERIFY(!owned.undoRedoHistoryKnown());
+    QVERIFY(!owned.applyUndoRedoHistory("edit.undo", 1, 17, 6));
+    QCOMPARE(Access::editGeneration(owned), second);
+    emit engine->undoRedoHistory(17, 8, {"Typing", "Paste"}, {}, {}, second);
+    QVERIFY(owned.undoRedoHistoryKnown());
+    emit engine->undoRedoHistory(17, 9, {"Paste"}, {}, {}, first);
+    QCOMPARE(owned.undoRedoHistoryGeneration(), quint64(8));
+    QCOMPARE(owned.undoHistory().size(), 2);
+    QVERIFY(owned.dirty());
+  }
   void undoRedoHistoryCatalogueGuards() {
     auto config = lm::RuntimeConfig::discover();
     config.profile = harness.workPath() + "/undo-redo-history-profile";

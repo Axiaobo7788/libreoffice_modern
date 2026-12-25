@@ -1,4 +1,5 @@
 #include "RuntimeManifest.h"
+#include "KitPairPin.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDirIterator>
@@ -12,31 +13,225 @@
 #include <QSet>
 #include <QSysInfo>
 namespace lm {
+namespace {
+bool isSha256(const QString &value) {
+  if (value.size() != 64)
+    return false;
+  for (const auto c : value)
+    if (!c.isDigit() && (c < QLatin1Char('a') || c > QLatin1Char('f')))
+      return false;
+  return true;
+}
+QString fileDigest(const QJsonObject &manifest, const QString &path) {
+  QString result;
+  for (const auto &entry : manifest.value("files").toArray()) {
+    const auto item = entry.toObject();
+    if (item.value("path").toString() != path)
+      continue;
+    if (!result.isEmpty())
+      return {};
+    result = item.value("sha256").toString();
+  }
+  return isSha256(result) ? result : QString();
+}
+QString headerDigest(const QJsonObject &manifest, const QString &path) {
+  QString result;
+  for (const auto &entry :
+       manifest.value("headers").toObject().value("files").toArray()) {
+    const auto item = entry.toObject();
+    if (item.value("path").toString() != path)
+      continue;
+    if (!result.isEmpty())
+      return {};
+    result = item.value("sha256").toString();
+  }
+  return isSha256(result) ? result : QString();
+}
+} // namespace
 bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
-  return buildId == QLatin1String(validatedBuild) ||
-         buildId == QLatin1String(validatedReleaseBuild);
+  return buildId == QLatin1String(validatedBuild);
 }
 QString RuntimeManifest::validateVersion(const QByteArray &version) {
+  // This copied helper verifies the pinned manifest before loading Kit.
+  // Tarball builds have a present but empty BuildId, never an upstream Git ID.
   const auto o = QJsonDocument::fromJson(version).object();
-  if (!isValidatedBuild(o.value("BuildId").toString()) ||
-      o.value("ProductVersion").toString() != "25.8")
-    return "LOK ABI incompatible: this helper is built for LibreOffice "
-           "25.8.3.2 commits 8ca8d55c or f48bd21 only; runtime requires its "
-           "matching helper/headers";
+  if (o.value("ProductName") != QJsonValue("LibreOfficeDev") ||
+      o.value("ProductVersion") != QJsonValue("26.8") ||
+      o.value("ProductExtension") != QJsonValue(".3.1") ||
+      o.value("BuildId") != QJsonValue(""))
+    return "Unexpected experimental Kit version";
   return {};
 }
-QString RuntimeManifest::verify(const QString &root, bool required) {
+QString RuntimeManifest::validateEngineContract(const QJsonObject &manifest) {
+  const auto value = manifest.value("engineContract");
+  if (!value.isObject())
+    return "Engine contract is required";
+  const auto contract = value.toObject();
+  if (contract.value("schema").toInt() != 1 ||
+      contract.value("id").toString() != QLatin1String(kitEngineContractId) ||
+      contract.value("version").toString() !=
+          QLatin1String(kitEngineContractVersion) ||
+      contract.value("abi").toString() != QLatin1String(kitEngineContractAbi) ||
+      contract.value("baseSourceCommit").toString() !=
+          QLatin1String(validatedBuild))
+    return "Engine contract identity mismatch";
+
+  QHash<QString, QPair<int, QString>> capabilities;
+  const auto entries = contract.value("capabilities").toArray();
+  for (const auto &entry : entries) {
+    if (!entry.isObject())
+      return "Engine capability metadata is malformed";
+    const auto capability = entry.toObject();
+    const auto id = capability.value("id").toString();
+    const auto version = capability.value("version").toInt();
+    const auto binding = capability.value("binding").toString();
+    if (id.isEmpty() || version <= 0 || binding.isEmpty() ||
+        capabilities.contains(id))
+      return "Engine capability metadata is malformed";
+    capabilities.insert(id, {version, binding});
+  }
+  if (entries.size() != 5 || capabilities.size() != 5 ||
+      capabilities.value("writer.character-state") !=
+          qMakePair(2, QStringLiteral("characterStateGetter")) ||
+      capabilities.value("writer.character-format-transaction") !=
+          qMakePair(2, QStringLiteral("characterTransaction")) ||
+      capabilities.value("writer.current-field-identity") !=
+          qMakePair(1, QStringLiteral("currentFieldIdentity")) ||
+      capabilities.value("writer.current-field-update") !=
+          qMakePair(1, QStringLiteral("currentFieldUpdate")) ||
+      capabilities.value("writer.visible-page-geometry") !=
+          qMakePair(2, QStringLiteral("visiblePageGeometry")))
+    return "Required Engine capabilities are missing or incompatible";
+
+  const auto state = manifest.value("characterState").toObject();
+  const auto getter = manifest.value("characterStateGetter").toObject();
+  const auto transaction = manifest.value("characterTransaction").toObject();
+  const auto stateSource = state.value("source").toString();
+  const auto writerDigest = fileDigest(manifest, "program/libswlo.so");
+  if (state.isEmpty() || !isSha256(stateSource) || writerDigest.isEmpty() ||
+      stateSource != QLatin1String(kitCharacterStateSource) ||
+      state.value("core").toString() != QLatin1String(kitCharacterStatePatch) ||
+      state.value("scriptCore").toString() !=
+          QLatin1String(kitScriptCharacterStatePatch) ||
+      state.value("library").toString() != writerDigest)
+    return "Writer character-state capability binding mismatch";
+
+  const auto header = headerDigest(
+      manifest, "LibreOfficeKit/LibreOfficeKit.h");
+  const auto getterLibraries = getter.value("libraries").toObject();
+  const QHash<QString, QString> expectedGetterLibraries{
+      {"office", fileDigest(manifest, "program/libsofficeapp.so")},
+      {"writer", writerDigest},
+      {"vcl", fileDigest(manifest, "program/libvcllo.so")}};
+  if (getter.isEmpty() || header.isEmpty() ||
+      getter.value("core").toString() !=
+          QLatin1String(kitCharacterStateGetterPatch) ||
+      getter.value("source").toString() != stateSource ||
+      getter.value("header").toString() != header ||
+      getterLibraries.size() != expectedGetterLibraries.size())
+    return "Writer character-state getter binding mismatch";
+  for (auto it = expectedGetterLibraries.cbegin();
+       it != expectedGetterLibraries.cend(); ++it)
+    if (it.value().isEmpty() ||
+        getterLibraries.value(it.key()).toString() != it.value())
+      return "Writer character-state getter binding mismatch";
+
+  const auto libraries = transaction.value("libraries").toObject();
+  const QHash<QString, QString> expectedLibraries{
+      {"office", fileDigest(manifest, "program/libsofficeapp.so")},
+      {"writer", writerDigest},
+      {"vcl", fileDigest(manifest, "program/libvcllo.so")},
+      {"sfx", fileDigest(manifest, "program/libsfxlo.so")}};
+  if (transaction.isEmpty() || header.isEmpty() ||
+      transaction.value("core").toString() !=
+          QLatin1String(kitCharacterTransactionPatch) ||
+      transaction.value("receiptCore").toString() !=
+          QLatin1String(kitCharacterTransactionReceiptPatch) ||
+      transaction.value("header").toString() !=
+          QLatin1String(kitCharacterTransactionHeader) ||
+      transaction.value("header").toString() != header ||
+      transaction.value("source").toString() != stateSource ||
+      libraries.size() != expectedLibraries.size())
+    return "Writer character-transaction capability binding mismatch";
+  for (auto it = expectedLibraries.cbegin(); it != expectedLibraries.cend();
+       ++it)
+    if (it.value().isEmpty() || libraries.value(it.key()).toString() != it.value())
+      return "Writer character-transaction capability binding mismatch";
+
+  const auto field = manifest.value("currentFieldIdentity").toObject();
+  const auto fieldLibraries = field.value("libraries").toObject();
+  if (field.isEmpty() ||
+      field.value("core").toString() !=
+          QLatin1String(kitCurrentFieldIdentityPatch) ||
+      field.value("source").toString() != stateSource ||
+      field.value("header").toString() !=
+          QLatin1String(kitCurrentFieldIdentityHeader) ||
+      field.value("header").toString() != header ||
+      fieldLibraries.size() != expectedGetterLibraries.size())
+    return "Writer current-field identity binding mismatch";
+  for (auto it = expectedGetterLibraries.cbegin();
+       it != expectedGetterLibraries.cend(); ++it)
+    if (it.value().isEmpty() ||
+        fieldLibraries.value(it.key()).toString() != it.value())
+      return "Writer current-field identity binding mismatch";
+
+  const auto update = manifest.value("currentFieldUpdate").toObject();
+  const auto updateLibraries = update.value("libraries").toObject();
+  if (update.isEmpty() ||
+      update.value("core").toString() !=
+          QLatin1String(kitCurrentFieldUpdatePatch) ||
+      update.value("source").toString() != stateSource ||
+      update.value("header").toString() !=
+          QLatin1String(kitCurrentFieldUpdateHeader) ||
+      update.value("header").toString() != header ||
+      updateLibraries.size() != expectedGetterLibraries.size())
+    return "Writer current-field update binding mismatch";
+  for (auto it = expectedGetterLibraries.cbegin();
+       it != expectedGetterLibraries.cend(); ++it)
+    if (it.value().isEmpty() ||
+        updateLibraries.value(it.key()).toString() != it.value())
+      return "Writer current-field update binding mismatch";
+  if (update.value("identityCore").toString() !=
+          QLatin1String(kitCurrentFieldIdentityPatch) ||
+      update.value("identityHeader").toString() !=
+          QLatin1String(kitCurrentFieldIdentityHeader))
+    return "Writer current-field update prerequisite mismatch";
+
+  const auto geometry = manifest.value("visiblePageGeometry").toObject();
+  const auto geometryLibraries = geometry.value("libraries").toObject();
+  if (geometry.isEmpty() ||
+      geometry.value("core").toString() !=
+          QLatin1String(kitVisiblePageGeometryPatch) ||
+      geometry.value("rulerCore").toString() !=
+          QLatin1String(kitVisiblePageRulerPatch) ||
+      geometry.value("source").toString() != stateSource ||
+      geometry.value("header").toString() !=
+          QLatin1String(kitVisiblePageGeometryHeader) ||
+      geometry.value("header").toString() != header ||
+      geometryLibraries.size() != expectedGetterLibraries.size())
+    return "Writer visible-page geometry binding mismatch";
+  for (auto it = expectedGetterLibraries.cbegin();
+       it != expectedGetterLibraries.cend(); ++it)
+    if (it.value().isEmpty() ||
+        geometryLibraries.value(it.key()).toString() != it.value())
+      return "Writer visible-page geometry binding mismatch";
+
+  return {};
+}
+QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
   const QFileInfo manifestInfo(root + "/manifest.json");
   if (manifestInfo.isSymLink())
     return "Runtime manifest cannot be a symlink";
   if (!manifestInfo.exists())
-    return required ? "Bundled runtime manifest is required" : QString();
+    return "Experimental Kit manifest required";
   if (!manifestInfo.isFile())
     return "Runtime manifest cannot be read";
   QFile f(root + "/manifest.json");
   if (!f.open(QIODevice::ReadOnly))
     return "Runtime manifest cannot be read";
   const auto bytes = f.readAll();
+  if (QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != kitManifestPin)
+    return "Experimental Kit manifest pin mismatch";
   const auto o = QJsonDocument::fromJson(bytes).object();
   if (o.value("schema").toInt() != 1 ||
       o.value("architecture").toString() !=
@@ -45,6 +240,9 @@ QString RuntimeManifest::verify(const QString &root, bool required) {
       o.value("files").toArray().isEmpty())
     return "Runtime manifest schema/architecture/validated Core commit "
            "mismatch";
+  if (const auto error = validateEngineContract(o); !error.isEmpty())
+    return error;
+
   // Hash once per immutable installation per process, before loading native
   // code. Manifest changes invalidate this cache. Writable live-install changes
   // are unsupported; staging verification checks the complete directory again.

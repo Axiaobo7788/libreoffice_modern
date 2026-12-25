@@ -85,6 +85,7 @@ void WordCountWorkerState::reset() {
   deadline->stop();
   phase = Phase::Opening;
   ticket = contextGeneration = windowId = 0;
+  snapshotView = -1;
   undoBefore = redoBefore = -1;
   data.clear();
   wantLive = responseSent = dialogClosed = finishQueued = false;

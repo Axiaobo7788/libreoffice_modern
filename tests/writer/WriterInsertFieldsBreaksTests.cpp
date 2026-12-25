@@ -265,60 +265,28 @@ private slots:
   void initTestCase() { QVERIFY(harness.isValid()); }
   void cleanup() { resetSession(); owned.clear(); }
   void unsafeFieldUpdateRawDispatchRejected() {
-    open("field update validation.odt");
-    QFile baseline(owned);
-    QVERIFY(baseline.open(QIODevice::ReadOnly));
-    const auto baselineBytes = baseline.readAll();
-    baseline.close();
+    // Session-layer typed-only guards are deliberately verified without
+    // opening another helper. Native worker guards are exercised by the
+    // adjacent raw-dispatch case in its single already-owned helper.
+    createEmptySession("field-update-raw-session-guard");
     QSignalSpy results(session, &lm::DocumentSession::commandResult);
 
-    session->command(".uno:UpdateSelectedField");
-    QVERIFY(session->error().contains("current-field identity"));
-    QVERIFY(session->ready() && !session->dirty() &&
-            !session->dirtyStateUnknown());
-    QCOMPARE(results.size(), 0);
-    session->command(".uno:UpdateAll");
-    QVERIFY(session->error().contains("separately verified typed APIs"));
-    QVERIFY(session->ready() && !session->dirty() &&
-            !session->dirtyStateUnknown());
-    QCOMPARE(results.size(), 0);
-    session->command(".uno:UpdateAllLinks");
-    QVERIFY(session->error().contains("external-link refresh"));
-    QVERIFY(session->ready() && !session->dirty() &&
-            !session->dirtyStateUnknown());
-    QCOMPARE(results.size(), 0);
-
-    auto config = lm::RuntimeConfig::discover();
-    config.profile = harness.workPath() + "/update-all-native-profile";
-    lm::LibreOfficeEngine native(
-        config, std::make_shared<std::atomic<quint64>>(0));
-    QSignalSpy opened(&native, &lm::LibreOfficeEngine::opened);
-    QSignalSpy unchanged(&native, &lm::LibreOfficeEngine::editUnchanged);
-    QSignalSpy shutdown(&native, &lm::LibreOfficeEngine::shutdownComplete);
-    native.open(owned, 79);
-    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 20000);
-    native.command(".uno:UpdateSelectedField", {}, 992);
-    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 1, 10000);
-    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
-    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(992));
-    QVERIFY(unchanged.last()[2].toString().contains("current-field identity"));
-    native.command(".uno:UpdateAll", {}, 993);
-    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 2, 10000);
-    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
-    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(993));
-    QVERIFY(unchanged.last()[2].toString().contains("verified typed APIs"));
-    native.command(".uno:UpdateAllLinks", {}, 994);
-    QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), 3, 10000);
-    QCOMPARE(unchanged.last()[0].toULongLong(), quint64(79));
-    QCOMPARE(unchanged.last()[1].toULongLong(), quint64(994));
-    QVERIFY(unchanged.last()[2].toString().contains("external-link refresh"));
-    native.shutdown();
-    QTRY_COMPARE_WITH_TIMEOUT(shutdown.size(), 1, 10000);
-    QVERIFY(shutdown.last()[0].toBool());
-
-    QFile unchangedFile(owned);
-    QVERIFY(unchangedFile.open(QIODevice::ReadOnly));
-    QCOMPARE(unchangedFile.readAll(), baselineBytes);
+    const QList<QPair<QString, QString>> commands{
+        {QStringLiteral(".uno:UpdateSelectedField"),
+         QStringLiteral("typed Update Selected Field API")},
+        {QStringLiteral(".uno:UpdateAll"),
+         QStringLiteral("separately verified typed APIs")},
+        {QStringLiteral(".uno:UpdateAllLinks"),
+         QStringLiteral("external-link refresh")},
+    };
+    for (const auto &[uno, reason] : commands) {
+      session->command(uno);
+      QVERIFY2(session->error().contains(reason),
+               qPrintable(uno + ": " + session->error()));
+      QVERIFY(!session->ready() && !session->dirty() &&
+              !session->dirtyStateUnknown());
+      QCOMPARE(results.size(), 0);
+    }
   }
   void untypedContentControlRawDispatchRejected() {
     open("blank validation.odt");
@@ -345,7 +313,6 @@ private slots:
               !session->dirtyStateUnknown());
       QCOMPARE(results.size(), 0);
     }
-
     auto config = lm::RuntimeConfig::discover();
     config.profile = harness.workPath() + "/content-control-raw-native-profile";
     lm::LibreOfficeEngine native(
@@ -362,6 +329,23 @@ private slots:
       QCOMPARE(unchanged.last()[0].toULongLong(), quint64(83));
       QCOMPARE(unchanged.last()[1].toULongLong(), intent);
       QVERIFY2(unchanged.last()[2].toString().contains("verified typed API"),
+               qPrintable(uno + ": " + unchanged.last()[2].toString()));
+      ++intent;
+    }
+    const QList<QPair<QString, QString>> nativeFieldCommands{
+        {QStringLiteral(".uno:UpdateSelectedField"),
+         QStringLiteral("typed identity-correlated API")},
+        {QStringLiteral(".uno:UpdateAll"),
+         QStringLiteral("verified typed APIs")},
+        {QStringLiteral(".uno:UpdateAllLinks"),
+         QStringLiteral("external-link refresh")},
+    };
+    for (const auto &[uno, reason] : nativeFieldCommands) {
+      native.command(uno, {}, intent);
+      QTRY_COMPARE_WITH_TIMEOUT(unchanged.size(), int(intent - 1199), 10000);
+      QCOMPARE(unchanged.last()[0].toULongLong(), quint64(83));
+      QCOMPARE(unchanged.last()[1].toULongLong(), intent);
+      QVERIFY2(unchanged.last()[2].toString().contains(reason),
                qPrintable(uno + ": " + unchanged.last()[2].toString()));
       ++intent;
     }
@@ -404,6 +388,8 @@ private slots:
       session->key(LOK_KEYEVENT_KEYUP, 0, 1027 | 0x1000);
     }
     barrier(); // Five native Shift+Right events select exactly "Alpha".
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectedText(),
+                              QStringLiteral("Alpha"), 10000);
     QTRY_VERIFY(session->textSelectionValid() &&
                 session->anchorPosition() != session->cursorPosition());
     QTRY_VERIFY(session->plainTextContentControlAvailable() && action->enabled);
@@ -419,7 +405,8 @@ private slots:
     QVERIFY(commands->trigger(action->id));
     QVERIFY(!session->insertPlainTextContentControl(epoch, generation));
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
-    QVERIFY(finished.last()[2].toBool());
+    QVERIFY2(finished.last()[2].toBool(),
+             qPrintable(finished.last()[3].toString()));
     QVERIFY2(finished.last()[3].toString().isEmpty(),
              qPrintable(finished.last()[3].toString()));
     QVERIFY(session->dirty() && !session->dirtyStateUnknown());
@@ -2323,6 +2310,156 @@ private slots:
     session->close(true);
     QCOMPARE(bytes(readonly), readonlyBytes);
   }
+  void currentFieldUpdateWorkflow() {
+    open("field update validation.odt");
+    QVERIFY(session && commands);
+    const auto bytes = [](const QString &path) {
+      QFile file(path);
+      return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    const auto verify = [&](const QString &path, const QString &target,
+                            const QString &reference) {
+      QProcess oracle;
+      oracle.start(
+          QStringLiteral(LM_PYTHON_EXECUTABLE),
+          {QStringLiteral(LM_TEST_SCRIPTS "/verify_field_update.py"), path,
+           "--target", target, "--reference", reference});
+      QVERIFY(oracle.waitForFinished(10000));
+      QVERIFY2(oracle.exitStatus() == QProcess::NormalExit &&
+                   oracle.exitCode() == 0,
+               oracle.readAllStandardError().constData());
+    };
+    const auto moveToReference = [&] {
+      session->command(".uno:GoToEndOfDoc");
+      barrier();
+      key(1026); // Left enters the final reference field.
+      barrier();
+      QTRY_VERIFY_WITH_TIMEOUT(session->currentFieldUpdateAvailable(), 10000);
+    };
+    auto *action = commands->get("writer.updateSelectedField");
+    QVERIFY(action && action->uno == ".uno:UpdateSelectedField" &&
+            !action->checkable && !action->requiresValue);
+    QSignalSpy finished(session,
+                        &lm::DocumentSession::currentFieldUpdateFinished);
+    QSignalSpy saved(session, &lm::DocumentSession::saved);
+    const auto sourceBytes = bytes(owned);
+    QVERIFY(!sourceBytes.isEmpty());
+
+    moveToReference();
+    QVERIFY(action->enabled && !action->stateObserved &&
+            !session->dirty() && !session->dirtyStateUnknown());
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    QVERIFY(!session->updateCurrentField(epoch - 1, generation));
+    QVERIFY(!session->updateCurrentField(epoch, generation - 1));
+    QVERIFY(!session->dirty());
+
+    QVERIFY(commands->trigger("writer.updateSelectedField"));
+    QVERIFY(session->currentFieldUpdatePending() && !action->enabled);
+    QVERIFY(!session->updateCurrentField(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 10000);
+    QVERIFY2(finished.last()[2].toBool() != finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QVERIFY(!session->currentFieldUpdatePending() &&
+            !session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(bytes(owned), sourceBytes);
+
+    // A real text selection invalidates the current-field request context.
+    key(1026 | 0x1000);
+    barrier();
+    QTRY_VERIFY(!session->currentFieldUpdateAvailable());
+    QVERIFY(!session->updateCurrentField(
+        session->documentEpoch(), session->textContextGeneration()));
+    key(1027);
+    barrier();
+    QTRY_VERIFY(session->currentFieldUpdateAvailable());
+
+    // Make exactly one ordinary edit to the bookmark source. Updating its
+    // displayed reference must not create a second Undo entry or mark a clean
+    // document dirty by itself.
+    session->command(".uno:GoToStartOfDoc");
+    barrier();
+    key(1027); // Right moves inside the controlled bookmark text.
+    barrier();
+    session->key(LOK_KEYEVENT_KEYINPUT, 'Z', 0);
+    session->key(LOK_KEYEVENT_KEYUP, 'Z', 0);
+    barrier();
+    QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    moveToReference();
+    QVERIFY(commands->trigger("writer.updateSelectedField"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 10000);
+    QVERIFY2(finished.last()[2].toBool() != finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    QVERIFY(session->dirty() && !session->dirtyStateUnknown());
+
+    const auto savePhase = [&](const QString &phase, const QString &target,
+                               const QString &reference) {
+      const auto count = saved.size();
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), count + 1, 10000);
+      QVERIFY(saved.last()[0].toBool() && !session->dirty());
+      const auto path = harness.workPath() +
+          QStringLiteral("/current-field-%1.odt").arg(phase);
+      QVERIFY(QFile::copy(owned, path));
+      const auto evidence = formattingEvidenceDir();
+      if (!evidence.isEmpty()) {
+        QVERIFY(QDir().mkpath(evidence));
+        const auto durable = QDir(evidence).filePath(
+            QStringLiteral("current-field-%1.odt").arg(phase));
+        QFile::remove(durable);
+        QVERIFY(QFile::copy(path, durable));
+      }
+      verify(path, target, reference);
+    };
+    savePhase("applied", "NZewTarget", "NZewTarget");
+
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_VERIFY_WITH_TIMEOUT(!commands->get("edit.undo")->enabled &&
+                                 commands->get("edit.redo")->enabled,
+                             10000);
+    moveToReference();
+    QVERIFY(commands->trigger("writer.updateSelectedField"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 3, 10000);
+    QVERIFY2(finished.last()[2].toBool() != finished.last()[3].toBool(),
+             qPrintable(finished.last()[4].toString()));
+    savePhase("undo", "NewTarget", "NewTarget");
+
+    QVERIFY(commands->trigger("edit.redo"));
+    barrier();
+    moveToReference();
+    QVERIFY(commands->trigger("writer.updateSelectedField"));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 4, 10000);
+    QVERIFY(finished.last()[2].toBool() || finished.last()[3].toBool());
+    savePhase("redo", "NZewTarget", "NZewTarget");
+
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    verify(owned, "NZewTarget", "NZewTarget");
+
+    const auto readonly =
+        QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT"))
+            .dir().filePath("readonly field update.odt");
+    const auto readonlyBytes = bytes(readonly);
+    QVERIFY(!readonlyBytes.isEmpty());
+    session->open(QUrl::fromLocalFile(readonly));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly(), 20000);
+    session->command(".uno:GoToEndOfDoc");
+    barrier();
+    key(1026);
+    barrier();
+    QTRY_VERIFY(!session->currentFieldUpdateAvailable() && !action->enabled);
+    QVERIFY(!session->updateCurrentField(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(!commands->trigger("writer.updateSelectedField"));
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    session->close(true);
+    QCOMPARE(bytes(readonly), readonlyBytes);
+  }
   void formulaObjectWorkflow() {
     open("mixed script formatting.odt");
     key(1028 | 0x2000); // Ctrl+Home: controlled collapsed insertion cursor.
@@ -2665,6 +2802,84 @@ private slots:
     session->close();
     QCOMPARE(protectedClose.size(), 1);
     session->close(true);
+#endif
+  }
+  void currentFieldUpdateFaultRecovery() {
+#ifdef Q_OS_UNIX
+    open("field update validation.odt");
+    const auto moveToReference = [&] {
+      session->command(".uno:GoToEndOfDoc");
+      barrier();
+      key(1026);
+      barrier();
+      QTRY_VERIFY_WITH_TIMEOUT(session->currentFieldUpdateAvailable(), 10000);
+    };
+    moveToReference();
+    QFile source(owned);
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const auto sourceBytes = source.readAll();
+    source.close();
+    QSignalSpy finished(session,
+                        &lm::DocumentSession::currentFieldUpdateFinished);
+
+    const auto firstPid = session->engineProcessId();
+    QVERIFY(firstPid > 0 && ::kill(firstPid, SIGSTOP) == 0);
+    auto resume = qScopeGuard([firstPid] { ::kill(firstPid, SIGCONT); });
+    QVERIFY(session->updateCurrentField(
+        session->documentEpoch(), session->textContextGeneration()));
+    QVERIFY(session->currentFieldUpdatePending() && !session->dirty());
+    QVERIFY(::kill(firstPid, SIGKILL) == 0);
+    resume.dismiss();
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 !session->currentFieldUpdatePending(),
+                             10000);
+    QCOMPARE(finished.size(), 1);
+    QVERIFY(!finished.last()[2].toBool() &&
+            !finished.last()[3].toBool() &&
+            !finished.last()[4].toString().isEmpty());
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown() &&
+            !session->recoveryRequired());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), sourceBytes);
+    source.close();
+
+    const auto recovered = harness.workPath() +
+        QStringLiteral("/current field recovery.odt");
+    QVERIFY(QFile::copy(owned, recovered));
+    session->open(QUrl::fromLocalFile(recovered), true);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    moveToReference();
+    QVERIFY(session->engineProcessId() > 0 &&
+            session->engineProcessId() != firstPid);
+    QVERIFY(!session->dirty() && !session->recoveryRequired());
+
+    const auto secondPid = session->engineProcessId();
+    QVERIFY(secondPid > 0 && ::kill(secondPid, SIGSTOP) == 0);
+    auto secondResume =
+        qScopeGuard([secondPid] { ::kill(secondPid, SIGCONT); });
+    QVERIFY(session->updateCurrentField(
+        session->documentEpoch(), session->textContextGeneration()));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 2, 18000);
+    QVERIFY(!finished.last()[2].toBool() &&
+            !finished.last()[3].toBool() &&
+            finished.last()[4].toString().contains("timed out"));
+    QVERIFY(!session->currentFieldUpdatePending() &&
+            !session->currentFieldUpdateAvailable() && !session->dirty());
+    QVERIFY(::kill(secondPid, SIGCONT) == 0);
+    secondResume.dismiss();
+    QTest::qWait(2500);
+    QCOMPARE(finished.size(), 2); // Late result is ticket/generation stale.
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QCOMPARE(source.readAll(), sourceBytes);
+    source.close();
+
+    session->open(QUrl::fromLocalFile(recovered));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    barrier();
+    moveToReference();
+    QVERIFY(!session->dirty() && session->currentFieldUpdateAvailable());
 #endif
   }
   void formulaObjectCrashRecovery() {

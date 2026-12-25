@@ -29,6 +29,13 @@ public:
   QString error;
   bool blocked = false;
   QTimer *deadline = nullptr;
+
+  quint64 nextSelectionTicket = 0;
+  quint64 selectionTicket = 0;
+  quint64 selectionContextGeneration = 0;
+  QVariantMap selectionData;
+  QString selectionError;
+  QTimer *selectionDeadline = nullptr;
 };
 
 } // namespace lm

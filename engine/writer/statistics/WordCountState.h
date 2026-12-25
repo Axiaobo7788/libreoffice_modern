@@ -33,6 +33,7 @@ public:
   quint64 ticket = 0;
   quint64 contextGeneration = 0;
   quint64 windowId = 0;
+  int snapshotView = -1;
   int undoBefore = -1;
   int redoBefore = -1;
   QVariantMap data;

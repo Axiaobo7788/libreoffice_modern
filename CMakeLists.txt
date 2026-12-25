@@ -4,9 +4,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Quick QuickControls2 Network LinguistTools)
 find_package(LibArchive REQUIRED)
-# Unstable Kit struct offsets must match the validated runtime. The host's
-# 26.8 headers place a timezone function at 25.8's accessibility slot.
-set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok25")
+# The development ABI is pinned to the controlled 26.8 Engine pair.
+# Historical 25.8 builds use the reference checkout and its matching headers.
+set(LOK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine/lok26")
+add_compile_definitions(LM_STOCK_LOK26=1)
 qt_standard_project_setup(REQUIRES 6.10)
 
 # The client and helper use the same contracts but retain their own Qt link
@@ -54,6 +55,7 @@ add_library(lm_backend STATIC
  engine/ImageActions.h
  ${LM_SHARED_ENGINE_SOURCES}
  document/DocumentSession.cpp document/writer/bookmarks/BookmarkSessionState.cpp document/writer/sections/SectionSessionState.cpp document/writer/formatting/CharacterFormatSessionState.cpp document/writer/formatting/PageColumnsSessionState.cpp document/writer/formatting/ParagraphIndentSessionState.cpp document/writer/formatting/TableSplitSessionState.cpp document/writer/formatting/TableDistributeRowsSessionState.cpp document/writer/formatting/ListStructureSessionState.cpp document/writer/images/ImageAlignSessionState.cpp document/writer/images/ImageArrangeSessionState.cpp document/writer/indexes/IndexEntrySessionState.cpp document/writer/links/HyperlinkSessionState.cpp document/writer/references/ReferenceSessionState.cpp document/writer/proofreading/SpellingSessionState.cpp document/writer/proofreading/ThesaurusSessionState.cpp document/writer/view/ViewLayoutSessionState.cpp document/writer/view/SelectionModeSessionState.cpp document/writer/view/OnlineAutoFormatSessionState.cpp document/writer/review/RedlineDecisionSessionState.cpp document/ModernDocumentView.cpp
+ document/writer/references/CurrentFieldUpdateSessionState.cpp
  document/writer/ruler/HorizontalRulerState.cpp
  document/DocumentInputAdapter.cpp document/DocumentAccessible.cpp
  commands/CommandRegistry.cpp commands/CommandSearchModel.cpp models/StressModels.cpp

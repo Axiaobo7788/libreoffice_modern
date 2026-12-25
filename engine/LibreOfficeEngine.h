@@ -48,6 +48,7 @@ bool pageColumnsResultPayloadValid(const QVariantMap &payload);
 bool pageColumnsUpdateResultPayloadValid(const QVariantMap &payload);
 bool characterFormatResultPayloadValid(const QVariantMap &payload);
 bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload);
+bool characterSelectionStateResultPayloadValid(const QVariantMap &payload);
 class LibreOfficeEngine : public QObject {
   Q_OBJECT
 public:
@@ -57,7 +58,7 @@ public:
   void open(const QString &path, quint64 epoch);
   void createWriter(quint64 epoch);
   void close(quint64 epoch);
-  void shutdown();
+  void shutdown(bool cleanRestart = false);
   void paint(const QList<TileRequest> &requests, quint64 epoch, quint64 ticket,
              quint64 revision);
   void cancelPaint(quint64 ticket);
@@ -290,11 +291,17 @@ public:
   void requestCharacterFormat(const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 ticket);
+  void requestCharacterSelectionState(const QString &expectedText, int cursor,
+                                      int anchor, quint64 contextGeneration,
+                                      quint64 epoch, quint64 ticket);
   void updateCharacterFormat(const QVariantMap &expected,
                              const QVariantMap &target,
                              const QString &expectedText, int cursor,
                              int anchor, quint64 contextGeneration,
                              quint64 epoch, quint64 intent);
+  void updateCurrentField(const QString &expectedText, int cursor, int anchor,
+                          quint64 contextGeneration, quint64 epoch,
+                          quint64 ticket);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -340,7 +347,8 @@ public:
   void exportHtml(const QString &path, quint64 epoch, quint64 request);
   void saveCopy(const QString &path, quint64 epoch, quint64 request,
                 const QString &format = QStringLiteral("odt"));
-  void viewport(QRect twips, QSize pixels, QSize tileTwips);
+  void viewport(QRect twips, QSize pixels, QSize tileTwips,
+                quint64 epoch, quint64 generation);
   void replaceTextContext(const QString &expected, int cursor, int from,
                           int length, const QString &commit,
                           quint64 intent = 0);
@@ -478,10 +486,17 @@ signals:
                              quint64 contextGeneration, QVariantMap data,
                              bool success, bool mutationObserved,
                              QString error);
+  void characterSelectionStateResult(quint64 epoch, quint64 ticket,
+                                     quint64 contextGeneration,
+                                     QVariantMap data, bool success,
+                                     QString error);
   void characterFormatUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
+  void currentFieldUpdateResult(quint64 epoch, quint64 ticket,
+                                quint64 contextGeneration, bool updated,
+                                bool unchanged, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -489,7 +504,8 @@ signals:
   void bookmarkCatalogue(quint64 epoch, quint64 generation,
                          QStringList names, QString error);
   void undoRedoHistory(quint64 epoch, quint64 generation,
-                       QStringList undo, QStringList redo, QString error);
+                       QStringList undo, QStringList redo, QString error,
+                       quint64 afterInput = 0);
   void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
                                 quint64 generation, QString confirmation,
                                 int physicalPage, QRectF caret, QString error);
@@ -627,6 +643,9 @@ signals:
                          QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current,
                                 QRectF extent);
+  void visiblePageGeometry(quint64 epoch, quint64 generation, int viewId,
+                           int count, QString pageStatus, QRectF visible,
+                           QVariantList pages, QString error);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,

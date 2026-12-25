@@ -16,6 +16,7 @@
 #include "writer/images/ImageClipboardState.h"
 #include "writer/links/HyperlinkSessionState.h"
 #include "writer/references/ReferenceSessionState.h"
+#include "writer/references/CurrentFieldUpdateSessionState.h"
 #include "writer/proofreading/SpellingSessionState.h"
 #include "writer/proofreading/ThesaurusSessionState.h"
 #include "writer/ruler/HorizontalRulerState.h"
@@ -145,6 +146,9 @@ class DocumentSession : public QObject {
   Q_PROPERTY(bool specialCharacterAvailable READ specialCharacterAvailable NOTIFY changed)
   Q_PROPERTY(bool specialCharacterPending READ specialCharacterPending NOTIFY changed)
   Q_PROPERTY(QString specialCharacterError READ specialCharacterError NOTIFY changed)
+  Q_PROPERTY(bool currentFieldUpdateAvailable READ currentFieldUpdateAvailable NOTIFY changed)
+  Q_PROPERTY(bool currentFieldUpdatePending READ currentFieldUpdatePending NOTIFY changed)
+  Q_PROPERTY(QString currentFieldUpdateError READ currentFieldUpdateError NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsAvailable READ tableOfContentsAvailable NOTIFY changed)
   Q_PROPERTY(bool tableOfContentsPending READ tableOfContentsPending NOTIFY changed)
   Q_PROPERTY(QString tableOfContentsError READ tableOfContentsError NOTIFY changed)
@@ -371,10 +375,23 @@ public:
   qint64 engineProcessId() const { return m_processId; }
   bool ready() const { return m_ready; }
   bool readOnly() const { return m_readOnly; }
-  int currentPhysicalPage() const { return m_ready ? m_currentPhysicalPage : 0; }
-  int physicalPageCount() const { return m_ready ? m_physicalPageCount : 0; }
+  int currentPhysicalPage() const {
+    return m_ready ? (m_visiblePageGeometryKnown
+                          ? m_visiblePhysicalPage
+                          : m_currentPhysicalPage)
+                   : 0;
+  }
+  int physicalPageCount() const {
+    return m_ready ? (m_visiblePageGeometryKnown
+                          ? m_visiblePhysicalPageCount
+                          : m_physicalPageCount)
+                   : 0;
+  }
   QRectF currentPhysicalPageExtent() const {
-    return m_ready ? m_currentPhysicalPageExtent : QRectF();
+    return m_ready ? (m_visiblePageGeometryKnown
+                          ? m_visiblePhysicalPageExtent
+                          : m_currentPhysicalPageExtent)
+                   : QRectF();
   }
   bool pageNavigationPending() const { return m_pageTicket != 0; }
   QString pageNavigationError() const { return m_pageError; }
@@ -492,6 +509,23 @@ public:
     return m_pendingSpecialCharacterIntent != 0;
   }
   QString specialCharacterError() const { return m_specialCharacterError; }
+  bool currentFieldUpdateAvailable() const {
+    return m_ready && m_nativeEditStateKnown && !m_readOnly &&
+        !m_viewReadOnly && !m_recoveryRequired && m_contextValid &&
+        m_contextNoSelection && !m_graphicSelectionActive &&
+        !currentFieldUpdatePending() && !m_currentFieldUpdateState->blocked &&
+        m_currentFieldUpdateState->observedAvailable &&
+        m_currentFieldUpdateState->observedGeneration ==
+            m_textContextGeneration &&
+        !exclusiveDocumentOperationPending() && !savePending() &&
+        !exportPending();
+  }
+  bool currentFieldUpdatePending() const {
+    return m_currentFieldUpdateState->ticket != 0;
+  }
+  QString currentFieldUpdateError() const {
+    return m_currentFieldUpdateState->error;
+  }
   bool tableOfContentsAvailable() const {
     return m_ready && m_nativeEditStateKnown && !m_readOnly &&
         !m_viewReadOnly && !m_recoveryRequired && m_tableOfContentsEnabled &&
@@ -686,7 +720,7 @@ public:
         m_characterStyleCatalogueError.isEmpty() && !m_characterStyles.isEmpty();
   }
   bool undoRedoHistoryKnown() const {
-    return m_ready && m_undoRedoHistoryGeneration &&
+    return m_ready && m_undoRedoHistoryGeneration && !m_historyInputPending &&
         m_undoRedoHistoryError.isEmpty();
   }
   QStringList undoHistory() const {
@@ -731,7 +765,11 @@ public:
   QUrl documentUrl() const { return m_path.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_path); }
   quint64 documentEpoch() const { return m_epoch; }
   QString runtimeVersion() const { return m_version; }
-  QString pageStatus() const { return m_ready ? m_pageStatus : QString(); }
+  QString pageStatus() const {
+    return m_ready ? (m_visiblePageGeometryKnown ? m_visiblePageStatus
+                                                 : m_pageStatus)
+                   : QString();
+  }
   QString wordCountStatus() const { return m_ready ? m_wordCountStatus : QString(); }
   QString pageStyleName() const {
     return pageStyleNameObserved() ? m_pageStyleName : QString();
@@ -869,6 +907,8 @@ public:
   Q_INVOKABLE bool updateTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool updateFields(quint64 expectedEpoch);
+  Q_INVOKABLE bool updateCurrentField(
+      quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool removeTableOfContents(
       quint64 expectedEpoch, quint64 expectedContextGeneration);
   Q_INVOKABLE bool editTableOfContents(
@@ -1896,6 +1936,9 @@ signals:
                                      quint64 contextGeneration,
                                      bool updated, QString error);
   void fieldsUpdateFinished(quint64 epoch, bool refreshed, QString error);
+  void currentFieldUpdateFinished(quint64 epoch,
+                                  quint64 contextGeneration, bool updated,
+                                  bool unchanged, QString error);
   void tableOfContentsRemovalFinished(quint64 epoch,
                                       quint64 contextGeneration,
                                       bool removed, QString error);
@@ -1928,12 +1971,24 @@ private:
                                          quint64 ticket) const;
   bool beginParagraphIndentUpdate(const QVariantMap &target,
                                   quint64 preparationTicket);
+  void requestCharacterSelectionState();
+  void publishCharacterSelectionState(const QVariantMap &data);
+  void clearCharacterSelectionState();
   friend class ::DesignLabTests;
   friend class ::LogicHardeningTests;
   friend struct ::lm::test::SessionTestAccess;
   quint64 m_nextPageTicket = 0, m_pageTicket = 0;
   int m_requestedPage = 0, m_physicalPageCount = 0, m_currentPhysicalPage = 0;
   QRectF m_currentPhysicalPageExtent;
+  quint64 m_nextViewportGeneration = 0, m_viewportGeneration = 0;
+  quint64 m_visiblePageGeometryGeneration = 0;
+  QRect m_requestedVisibleArea;
+  bool m_visiblePageGeometryKnown = false;
+  int m_visiblePhysicalPageCount = 0, m_visiblePhysicalPage = 0;
+  QRectF m_visiblePhysicalPageExtent;
+  QVariantList m_visiblePhysicalPages;
+  QString m_visiblePageStatus;
+  QString m_visiblePageGeometryError;
   bool m_pageBlocked = false;
   QString m_pageError;
   QTimer *m_pageDeadline = nullptr;
@@ -2253,6 +2308,7 @@ private:
   QString m_pendingNoteCommand;
   HyperlinkSessionState *m_hyperlinkState = nullptr;
   ReferenceSessionState *m_referenceState = nullptr;
+  CurrentFieldUpdateSessionState *m_currentFieldUpdateState = nullptr;
   bool m_commentEnabled = false, m_commentPending = false;
   bool m_commentBlocked = false;
   quint64 m_pendingCommentIntent = 0;
@@ -2438,6 +2494,9 @@ private:
   quint64 m_paragraphStyleCatalogueGeneration = 0;
   QStringList m_undoHistory, m_redoHistory;
   quint64 m_undoRedoHistoryGeneration = 0;
+  quint64 m_historyInput = 0;
+  bool m_historyInputPending = false;
+  void expectHistoryAfter(quint64 intent);
   QString m_undoRedoHistoryError;
   QSize m_size;
   // The public callback uses the same geometry keys for each axis.

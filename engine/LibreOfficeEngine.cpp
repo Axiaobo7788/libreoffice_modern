@@ -10,6 +10,7 @@
 #include "SectionActions.h"
 #include "writer/formatting/ParagraphIndentState.h"
 #include "writer/formatting/CharacterFormatState.h"
+#include "KitCharacterState.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -516,6 +517,25 @@ bool characterFormatResultPayloadValid(const QVariantMap &payload) {
       ? !mutationObserved && error.isEmpty() && characterFormatDataValid(data)
       : data.isEmpty() && !error.isEmpty();
 }
+bool characterSelectionStateResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("data").metaType() == QMetaType::fromType<QVariantMap>() &&
+      payload.value("success").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool success = payload.value("success").toBool();
+  const auto data = payload.value("data").toMap();
+  const auto error = payload.value("error").toString();
+  return success ? error.isEmpty() &&
+                       KitCharacterState::fromPayload(data).has_value()
+                 : data.isEmpty() && !error.isEmpty();
+}
 bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload) {
   const bool types =
       payload.value("intent").metaType() == QMetaType::fromType<quint64>() &&
@@ -541,6 +561,25 @@ bool characterFormatUpdateResultPayloadValid(const QVariantMap &payload) {
     return !mutationStarted && !error.isEmpty() && data.isEmpty();
   return mutationStarted && !error.isEmpty() && data.isEmpty();
 }
+bool currentFieldUpdateResultPayloadValid(const QVariantMap &payload) {
+  const bool types =
+      payload.value("ticket").metaType() == QMetaType::fromType<quint64>() &&
+      payload.value("generation").metaType() ==
+          QMetaType::fromType<quint64>() &&
+      payload.value("updated").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("unchanged").metaType() == QMetaType::fromType<bool>() &&
+      payload.value("error").metaType() == QMetaType::fromType<QString>();
+  if (!types || payload.size() != 6 ||
+      !payload.value("ticket").toULongLong() ||
+      !payload.value("generation").toULongLong() ||
+      payload.value("error").toString().size() > 4096)
+    return false;
+  const bool updated = payload.value("updated").toBool();
+  const bool unchanged = payload.value("unchanged").toBool();
+  const auto error = payload.value("error").toString();
+  return (updated != unchanged && error.isEmpty()) ||
+      (!updated && !unchanged && !error.isEmpty());
+}
 LibreOfficeEngine::LibreOfficeEngine(
     RuntimeConfig c, std::shared_ptr<std::atomic<quint64>> latest)
     : m_config(std::move(c)), m_latest(std::move(latest)) {}
@@ -556,9 +595,14 @@ void LibreOfficeEngine::start() {
     emit failed(m_epoch, "Cannot create isolated profile parent");
     return;
   }
-  m_profile =
-      std::make_unique<QTemporaryDir>(m_config.profile + "/helper-XXXXXX");
-  if (!m_profile->isValid()) {
+  // A crashed peer can leave a Writer lock tied to its installation URL.
+  // Never borrow a parent, another session's URL or any old profile data.
+  if (!m_profile)
+    m_profile = std::make_unique<QTemporaryDir>(m_config.profile + "/helper-XXXXXX");
+  if (!m_profile->isValid() || QFileInfo(m_profile->path()).isSymLink() ||
+      !QDir(m_profile->path()).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot |
+                                      QDir::Hidden | QDir::System) ||
+      !QDir(m_profile->path()).mkdir("installation")) {
     emit failed(m_epoch, "Cannot create unique helper profile");
     return;
   }
@@ -608,7 +652,7 @@ void LibreOfficeEngine::start() {
   env.remove("URE_BOOTSTRAP");
   env.insert("LM_ENGINE_ENDPOINT", path);
   env.insert("LM_LO_RUNTIME", m_config.root);
-  env.insert("LM_LO_PROFILE", m_profile->path());
+  env.insert("LM_LO_PROFILE", m_profile->filePath("installation"));
   env.insert("LM_RUNTIME_REQUIRE_MANIFEST",
              m_config.requireManifest ? "1" : "0");
   env.remove("LM_LO_DICTIONARY_EXTENSION");
@@ -729,7 +773,7 @@ void LibreOfficeEngine::close(quint64 epoch) {
   else
     emit closed(epoch);
 }
-void LibreOfficeEngine::shutdown() {
+void LibreOfficeEngine::shutdown(bool cleanRestart) {
   // A bounded exit wait processes MetaCalls. A destructor or repeated stop
   // may reach this function while that wait is active; only its outer owner
   // may delete the process/channel/profile and report completion.
@@ -759,6 +803,9 @@ void LibreOfficeEngine::shutdown() {
   }
   if (!m_stopped)
     qWarning() << "LOK helper did not acknowledge resource shutdown";
+  const bool crashed = !m_stopped && m_process &&
+      m_process->state() == QProcess::NotRunning &&
+      m_process->exitStatus() == QProcess::CrashExit;
   delete m_channel;
   m_channel = nullptr;
   delete m_socket;
@@ -769,9 +816,20 @@ void LibreOfficeEngine::shutdown() {
   m_process = nullptr;
   m_pending.clear();
   m_imageReplacementSnapshot.reset();
-  // Only the unique directory owned by this helper is removed, after its
-  // process has stopped. Never delete an arbitrary configured parent/profile.
-  m_profile.reset();
+  // Retire the dead child's installation inside this session's private
+  // directory. Only its empty namespace can survive an abnormal exit.
+  bool retired = false;
+  if (cleanRestart && crashed && m_profile && m_profile->isValid() &&
+      !QFileInfo(m_profile->path()).isSymLink()) {
+    const QFileInfo previous(m_profile->filePath("installation"));
+    if (previous.isDir() && !previous.isSymLink()) {
+      QTemporaryDir disposal(m_profile->filePath("retired-XXXXXX"));
+      retired = disposal.isValid() &&
+          QDir().rename(previous.filePath(), disposal.filePath("old"));
+    }
+  }
+  if (!retired)
+    m_profile.reset();
   emit shutdownComplete(m_stopped);
 }
 void LibreOfficeEngine::paint(const QList<TileRequest> &requests, quint64 epoch,
@@ -1528,6 +1586,22 @@ void LibreOfficeEngine::requestCharacterFormat(
         {"generation", QVariant::fromValue(contextGeneration)},
         {"ticket", QVariant::fromValue(ticket)}});
 }
+void LibreOfficeEngine::requestCharacterSelectionState(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket || !contextGeneration ||
+      expectedText.size() > 65536 || cursor < 0 || anchor < 0 ||
+      cursor > expectedText.size() || anchor > expectedText.size()) {
+    emit characterSelectionStateResult(
+        epoch, ticket, contextGeneration, {}, false,
+        "Character selection state rejected: stale or invalid context");
+    return;
+  }
+  send(Message::RequestCharacterSelectionState,
+       {{"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
+}
 void LibreOfficeEngine::updateCharacterFormat(
     const QVariantMap &expected, const QVariantMap &target,
     const QString &expectedText, int cursor, int anchor,
@@ -1551,6 +1625,22 @@ void LibreOfficeEngine::updateCharacterFormat(
         {"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
         {"generation", QVariant::fromValue(contextGeneration)},
         {"intent", QVariant::fromValue(intent)}});
+}
+void LibreOfficeEngine::updateCurrentField(
+    const QString &expectedText, int cursor, int anchor,
+    quint64 contextGeneration, quint64 epoch, quint64 ticket) {
+  if (epoch != m_epoch || !ticket || !contextGeneration ||
+      expectedText.size() > 65536 || cursor < 0 || anchor != cursor ||
+      cursor > expectedText.size()) {
+    emit currentFieldUpdateResult(
+        epoch, ticket, contextGeneration, false, false,
+        "Update Selected Field rejected: stale or invalid document context");
+    return;
+  }
+  send(Message::UpdateCurrentField,
+       {{"text", expectedText}, {"cursor", cursor}, {"anchor", anchor},
+        {"generation", QVariant::fromValue(contextGeneration)},
+        {"ticket", QVariant::fromValue(ticket)}});
 }
 void LibreOfficeEngine::insertPlainTextContentControl(
     const QString &text, int cursor, int anchor,
@@ -2443,9 +2533,20 @@ void LibreOfficeEngine::saveCopy(const QString &path, quint64 epoch,
        {{"path", path}, {"format", format},
         {"request", QVariant::fromValue(request)}});
 }
-void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips) {
+void LibreOfficeEngine::viewport(QRect twips, QSize pixels, QSize tileTwips,
+                                 quint64 epoch, quint64 generation) {
+  if (epoch != m_epoch || !generation || twips.width() <= 0 ||
+      twips.height() <= 0 || pixels.width() <= 0 ||
+      pixels.height() <= 0 || tileTwips.width() <= 0 ||
+      tileTwips.height() <= 0) {
+    emit visiblePageGeometry(
+        epoch, generation, -1, 0, {}, {}, {},
+        QStringLiteral("The visible-page request has stale or invalid context"));
+    return;
+  }
   send(Message::Viewport,
-       {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips}});
+       {{"twips", twips}, {"pixels", pixels}, {"tileTwips", tileTwips},
+        {"generation", QVariant::fromValue(generation)}});
 }
 void LibreOfficeEngine::replaceTextContext(const QString &expected, int cursor,
                                            int from, int length,
@@ -2578,6 +2679,15 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit physicalPageCountChanged(epoch, p.value("count").toInt(),
                                   p.value("current").toInt(),
                                   p.value("extent").toRectF());
+    break;
+  case Message::VisiblePageGeometry:
+    emit visiblePageGeometry(epoch, p.value("generation").toULongLong(),
+                             p.value("viewId").toInt(),
+                             p.value("count").toInt(),
+                             p.value("pageStatus").toString(),
+                             p.value("visible").toRectF(),
+                             p.value("pages").toList(),
+                             p.value("error").toString());
     break;
   case Message::PageNavigationResult:
     emit pageNavigationResult(epoch, p.value("ticket").toULongLong(), p.value("page").toInt(),
@@ -2990,6 +3100,19 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("success").toBool(), p.value("mutationObserved").toBool(),
         p.value("error").toString());
     break;
+  case Message::CharacterSelectionStateResult:
+    if (!characterSelectionStateResultPayloadValid(p)) {
+      emit characterSelectionStateResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), {}, false,
+          "Malformed Writer character-state result");
+      break;
+    }
+    emit characterSelectionStateResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("data").toMap(),
+        p.value("success").toBool(), p.value("error").toString());
+    break;
   case Message::CharacterFormatUpdateResult:
     if (!characterFormatUpdateResultPayloadValid(p)) {
       emit characterFormatUpdateResult(
@@ -3003,6 +3126,19 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
         p.value("generation").toULongLong(), p.value("data").toMap(),
         p.value("updated").toBool(), p.value("unchanged").toBool(),
         p.value("mutationStarted").toBool(), p.value("error").toString());
+    break;
+  case Message::CurrentFieldUpdateResult:
+    if (!currentFieldUpdateResultPayloadValid(p)) {
+      emit currentFieldUpdateResult(
+          epoch, p.value("ticket").toULongLong(),
+          p.value("generation").toULongLong(), false, false,
+          "Malformed Writer current-field update result");
+      break;
+    }
+    emit currentFieldUpdateResult(
+        epoch, p.value("ticket").toULongLong(),
+        p.value("generation").toULongLong(), p.value("updated").toBool(),
+        p.value("unchanged").toBool(), p.value("error").toString());
     break;
   case Message::TableSelectionResult:
     emit tableSelectionResult(epoch, p.value("ticket").toULongLong(),
@@ -3024,7 +3160,8 @@ void LibreOfficeEngine::receive(Message type, const QVariantMap &p) {
     emit undoRedoHistory(epoch, p.value("generation").toULongLong(),
                          p.value("undo").toStringList(),
                          p.value("redo").toStringList(),
-                         p.value("error").toString());
+                         p.value("error").toString(),
+                         p.value("afterInput").toULongLong());
     break;
   case Message::BookmarkNavigationResult:
     emit bookmarkNavigationResult(

@@ -19,6 +19,7 @@ lm_register_ctest(
     paragraphStyleDeletionWorkflow
     paragraphStyleRegistryWorkflow
     nativeSelectionAndTypedArguments
+    authoritativeCharacterSelectionStateGuards
     mixedScriptFontWorkflow
     readOnlyRejectsFormatting
     registryFontWorkflow
@@ -57,6 +58,7 @@ lm_register_ctest(
   NAME writer-character-textcase-dialog-contract
   TARGET writer-character-styles-tests
   CASES
+    characterTransactionPayloadGuards
     textCaseWorkflow
     textCaseExtendedModesWorkflow
     specialCharacterWorkflow
@@ -187,6 +189,7 @@ lm_register_ctest(
   CASES
     physicalPageNavigationWorkflow
     physicalPageNavigationNativeGuards
+    visiblePageGeometryWorkflow
     literalFindWorkflow
     regularExpressionFindNavigation
     literalFindAllWorkflow
@@ -194,6 +197,7 @@ lm_register_ctest(
     literalFindNativeGuards
     physicalPageNavigationSelectedGuards
     physicalPageGeometryBounds
+    visiblePageGeometryParserAndGenerationGuards
     literalDiacriticCompatibilityGuard
     regularExpressionCompatibilityGuard
     writerViewLayoutWorkflow
@@ -240,6 +244,7 @@ lm_register_ctest(
   TARGET writer-search-navigation-fault-tests
   CASES
     physicalPageNavigationLifecycle
+    visiblePageGeometryHelperRestart
     literalFindLifecycle
     writerViewLayoutFaultRecovery
     writerSelectionModeFaultRecovery
@@ -359,6 +364,7 @@ lm_register_ctest(
     titleFieldWorkflow
     noteNativeGuards
     fieldUpdateWorkflow
+    currentFieldUpdateWorkflow
     formulaObjectWorkflow
   MODE WORKER_PRIVATE
   EVIDENCE_CLASS CONTRACT
@@ -406,6 +412,7 @@ lm_register_ctest(
     titleFieldCrashRecovery
     fieldUpdateCrashRecovery
     fieldUpdateLateResult
+    currentFieldUpdateFaultRecovery
     formulaObjectCrashRecovery
   MODE WORKER_PRIVATE
   EVIDENCE_CLASS FAULT

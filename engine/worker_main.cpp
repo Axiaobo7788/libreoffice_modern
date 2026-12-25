@@ -228,6 +228,17 @@ int main(int argc, char **argv) {
           send(lm::Message::PhysicalPageCount, e,
                {{"count", count}, {"current", current}, {"extent", extent}});
         });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::visiblePageGeometry, &app,
+        [&](quint64 e, quint64 generation, int viewId, int count,
+            QString pageStatus, QRectF visible, QVariantList pages,
+            QString error) {
+          send(lm::Message::VisiblePageGeometry, e,
+               {{"generation", QVariant::fromValue(generation)},
+                {"viewId", viewId}, {"count", count},
+                {"pageStatus", pageStatus}, {"visible", visible},
+                {"pages", pages}, {"error", error}});
+        });
     QObject::connect(worker, &lm::LibreOfficeWorker::pageNavigationResult, &app,
         [&](quint64 e, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error) {
           send(lm::Message::PageNavigationResult, e, {{"ticket", QVariant::fromValue(ticket)},
@@ -550,6 +561,15 @@ int main(int argc, char **argv) {
                 {"mutationObserved", mutationObserved}, {"error", error}});
         });
     QObject::connect(
+        worker, &lm::LibreOfficeWorker::characterSelectionStateResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation,
+            const QVariantMap &data, bool success, const QString &error) {
+          send(lm::Message::CharacterSelectionStateResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"data", data}, {"success", success}, {"error", error}});
+        });
+    QObject::connect(
         worker, &lm::LibreOfficeWorker::characterFormatUpdateResult, &app,
         [&](quint64 e, quint64 intent, quint64 generation,
             const QVariantMap &data, bool updated, bool unchanged,
@@ -560,6 +580,16 @@ int main(int argc, char **argv) {
                 {"data", data}, {"updated", updated},
                 {"unchanged", unchanged},
                 {"mutationStarted", mutationStarted}, {"error", error}});
+        });
+    QObject::connect(
+        worker, &lm::LibreOfficeWorker::currentFieldUpdateResult, &app,
+        [&](quint64 e, quint64 ticket, quint64 generation, bool updated,
+            bool unchanged, const QString &error) {
+          send(lm::Message::CurrentFieldUpdateResult, e,
+               {{"ticket", QVariant::fromValue(ticket)},
+                {"generation", QVariant::fromValue(generation)},
+                {"updated", updated}, {"unchanged", unchanged},
+                {"error", error}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::tableSelectionResult, &app,
         [&](quint64 e, quint64 ticket, bool selected, const QString &error) {
@@ -583,9 +613,10 @@ int main(int argc, char **argv) {
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::undoRedoHistory, &app,
         [&](quint64 e, quint64 generation, const QStringList &undo,
-            const QStringList &redo, const QString &error) {
+            const QStringList &redo, const QString &error, quint64 afterInput) {
           send(lm::Message::UndoRedoHistory, e,
                {{"generation", QVariant::fromValue(generation)},
+                {"afterInput", QVariant::fromValue(afterInput)},
                 {"undo", undo}, {"redo", redo}, {"error", error}});
         });
     QObject::connect(worker, &lm::LibreOfficeWorker::bookmarkNavigationResult,
@@ -1542,6 +1573,13 @@ int main(int argc, char **argv) {
                     data.value("generation").toULongLong(), e,
                     data.value("ticket").toULongLong());
                 break;
+              case Message::RequestCharacterSelectionState:
+                worker->requestCharacterSelectionState(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
+                break;
               case Message::UpdateCharacterFormat:
                 worker->updateCharacterFormat(
                     data.value("expected").toMap(), data.value("target").toMap(),
@@ -1549,6 +1587,13 @@ int main(int argc, char **argv) {
                     data.value("anchor").toInt(),
                     data.value("generation").toULongLong(), e,
                     data.value("intent").toULongLong());
+                break;
+              case Message::UpdateCurrentField:
+                worker->updateCurrentField(
+                    data.value("text").toString(), data.value("cursor").toInt(),
+                    data.value("anchor").toInt(),
+                    data.value("generation").toULongLong(), e,
+                    data.value("ticket").toULongLong());
                 break;
               case Message::SelectTable:
                 worker->selectTable(data.value("uno").toString(), data.value("text").toString(), data.value("cursor").toInt(),
@@ -1874,7 +1919,8 @@ int main(int argc, char **argv) {
               case Message::Viewport:
                 worker->viewport(data.value("twips").toRect(),
                                  data.value("pixels").toSize(),
-                                 data.value("tileTwips").toSize());
+                                 data.value("tileTwips").toSize(), e,
+                                 data.value("generation").toULongLong());
                 break;
               case Message::ReplaceContext:
                 worker->replaceTextContext(

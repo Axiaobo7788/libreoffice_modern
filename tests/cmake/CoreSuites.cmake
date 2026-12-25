@@ -92,6 +92,7 @@ lm_register_ctest(
     documentStatusStateIsBoundedAndDocumentLocal
     documentPropertiesRequestIsContextBoundAndSingleFlight
     liveWordCountSchemaAndSessionRejectStaleUpdates
+    kitCountIncludesResolvedAnnotations
     wordCountRequestIsReadOnlyContextBoundAndSingleFlight
     personalProfileAfterConfigRelocation
     nativeReadOnlyFileIsVisible

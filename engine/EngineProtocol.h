@@ -217,6 +217,11 @@ enum class Message : quint16 {
   ListStructureResult,
   DistributeTableRows,
   TableDistributeRowsResult,
+  RequestCharacterSelectionState,
+  CharacterSelectionStateResult,
+  UpdateCurrentField,
+  CurrentFieldUpdateResult,
+  VisiblePageGeometry,
   ProtocolMessageCount
 };
 class EngineChannel : public QObject {

@@ -17,8 +17,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
-struct _LibreOfficeKit;
-struct _LibreOfficeKitDocument;
+#include <LibreOfficeKit/LibreOfficeKit.h>
 class QTimer;
 class QTemporaryFile;
 namespace lm {
@@ -286,11 +285,17 @@ public:
   void requestCharacterFormat(const QString &expectedText, int cursor,
                               int anchor, quint64 contextGeneration,
                               quint64 epoch, quint64 ticket);
+  void requestCharacterSelectionState(const QString &expectedText, int cursor,
+                                      int anchor, quint64 contextGeneration,
+                                      quint64 epoch, quint64 ticket);
   void updateCharacterFormat(const QVariantMap &expected,
                              const QVariantMap &target,
                              const QString &expectedText, int cursor,
                              int anchor, quint64 contextGeneration,
                              quint64 epoch, quint64 intent);
+  void updateCurrentField(const QString &expectedText, int cursor, int anchor,
+                          quint64 contextGeneration, quint64 epoch,
+                          quint64 ticket);
   void selectTable(const QString &uno, const QString &expectedText, int cursor, int row, int column,
                    int rows, int columns, quint64 contextGeneration,
                    quint64 epoch, quint64 ticket);
@@ -334,7 +339,8 @@ public:
   void exportHtml(const QString &path, quint64 epoch, quint64 request);
   void saveCopy(const QString &path, quint64 epoch, quint64 request,
                 const QString &format = QStringLiteral("odt"));
-  void viewport(QRect twips, QSize pixels, QSize tileTwips);
+  void viewport(QRect twips, QSize pixels, QSize tileTwips,
+                quint64 epoch, quint64 generation);
   void refreshTextContext();
   void replaceTextContext(const QString &expected, int cursor, int from,
                           int length, const QString &commit,
@@ -467,10 +473,17 @@ signals:
                              quint64 contextGeneration, QVariantMap data,
                              bool success, bool mutationObserved,
                              QString error);
+  void characterSelectionStateResult(quint64 epoch, quint64 ticket,
+                                     quint64 contextGeneration,
+                                     QVariantMap data, bool success,
+                                     QString error);
   void characterFormatUpdateResult(
       quint64 epoch, quint64 intent, quint64 contextGeneration,
       QVariantMap data, bool updated, bool unchanged, bool mutationStarted,
       QString error);
+  void currentFieldUpdateResult(quint64 epoch, quint64 ticket,
+                                quint64 contextGeneration, bool updated,
+                                bool unchanged, QString error);
   void tableSelectionResult(quint64 epoch, quint64 ticket, bool selected,
                             QString error);
   void bookmarkInsertionResult(quint64 epoch, quint64 intent, QString name,
@@ -478,7 +491,8 @@ signals:
   void bookmarkCatalogue(quint64 epoch, quint64 generation,
                          QStringList names, QString error);
   void undoRedoHistory(quint64 epoch, quint64 generation,
-                       QStringList undo, QStringList redo, QString error);
+                       QStringList undo, QStringList redo, QString error,
+                       quint64 afterInput);
   void bookmarkNavigationResult(quint64 epoch, quint64 ticket, QString name,
                                 quint64 generation, QString confirmation,
                                 int physicalPage, QRectF caret, QString error);
@@ -616,6 +630,9 @@ signals:
                          bool resized, QString error);
   void physicalPageCountChanged(quint64 epoch, int count, int current,
                                 QRectF extent);
+  void visiblePageGeometry(quint64 epoch, quint64 generation, int viewId,
+                           int count, QString pageStatus, QRectF visible,
+                           QVariantList pages, QString error);
   void pageNavigationResult(quint64 epoch, quint64 ticket, int page, int count, QRectF caret, QRectF extent, QString error);
   void literalSearchResult(quint64 epoch, quint64 ticket, bool found, QString selected, QRectF rectangle, QString error);
   void literalFindAllResult(quint64 epoch, quint64 ticket, int count,
@@ -834,6 +851,7 @@ private:
   bool m_sortDirectionObserved = false;
   bool m_sortFinishQueued = false;
   QTimer *m_sortDeadline = nullptr;
+  void scheduleCountSnapshot();
   void receiveWordCountDialog(const QByteArray &payload);
   void finishWordCount(const QString &error = {});
   void cancelWordCountDialog();
@@ -1175,10 +1193,10 @@ private:
   int m_noteSelectionUtf8Bytes = 0;
   bool m_noteReceipt = false;
   struct OfficeDelete {
-    void operator()(_LibreOfficeKit *) const;
+    void operator()(LibreOfficeKit *) const;
   };
   struct DocumentDelete {
-    void operator()(_LibreOfficeKitDocument *) const;
+    void operator()(LibreOfficeKitDocument *) const;
   };
   struct CallbackContext {
     LibreOfficeWorker *engine;
@@ -1198,8 +1216,8 @@ private:
   static int poll(void *context, int timeoutUs);
   static void wake(void *context);
   RuntimeConfig m_config;
-  std::unique_ptr<_LibreOfficeKit, OfficeDelete> m_office;
-  std::unique_ptr<_LibreOfficeKitDocument, DocumentDelete> m_document;
+  std::unique_ptr<LibreOfficeKit, OfficeDelete> m_office;
+  std::unique_ptr<LibreOfficeKitDocument, DocumentDelete> m_document;
   QString m_documentPath;
   std::vector<std::unique_ptr<CallbackContext>> m_contexts;
   std::shared_ptr<std::atomic<quint64>> m_latest;
@@ -1210,6 +1228,8 @@ private:
   bool m_contextRefreshPending = false;
   bool m_undoRedoHistoryRefreshPending = false;
   quint64 m_undoRedoHistoryGeneration = 0;
+  quint64 m_historyInput = 0;
+  void finishHistoryInput(quint64 intent);
   bool m_composing = false;
   bool m_nonTextContext = false;
   bool m_graphicSelectionKnown = false, m_graphicSelectionActive = false;
@@ -1220,6 +1240,7 @@ private:
   };
   std::optional<PointerMenu> m_pointerMenu;
   bool m_textContextKnown = false;
+  quint64 m_lastCurrentFieldUpdateTicket = 0;
   bool m_tableFocusObserved = false;
   QSet<QString> m_tableCommandsEnabled;
   bool m_contextNeedsParagraph = false;

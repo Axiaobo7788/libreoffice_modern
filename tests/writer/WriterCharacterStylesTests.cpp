@@ -2,6 +2,8 @@
 #include "commands/CommandRegistry.h"
 #include "document/DocumentSession.h"
 #include "engine/FormattingCatalogue.h"
+#include "engine/KitCharacterState.h"
+#include "engine/KitCharacterTransaction.h"
 #include "engine/LibreOfficeEngine.h"
 #include "engine/writer/formatting/CharacterFormatState.h"
 #include "tests/support/FaultInjection.h"
@@ -118,6 +120,107 @@ private slots:
     const auto oversized = QJsonDocument(QJsonObject{{"commandName", ".uno:CharFontName"}, {"FontNames", many}}).toJson();
     QVERIFY(lm::parseFontFamilies(oversized, &error).isEmpty());
     QVERIFY(!error.isEmpty());
+  }
+  void characterTransactionPayloadGuards() {
+    using State = lm::CharacterValueState;
+    QString error;
+    const auto uniform = lm::KitCharacterState{
+        5,
+        {State::Uniform, QStringLiteral("Liberation Serif")},
+        {State::Uniform, 240},
+        {State::Uniform, false},
+        {State::Uniform, true}};
+    const auto data = lm::kitCharacterBasicData(
+        uniform, {QStringLiteral("Liberation Serif"),
+                  QStringLiteral("Liberation Mono")}, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY(lm::characterFormatBasicDataValid(data));
+    QCOMPARE(data.value("fontNameIndex").toInt(), 0);
+    QCOMPARE(data.value("fontSize").toString(), QStringLiteral("12 pt"));
+    QCOMPARE(data.value("fontStyle").toString(), QStringLiteral("italic"));
+    QCOMPARE(data.value("fontStyleIndex").toInt(), 2);
+
+    const auto mixed = lm::KitCharacterState{
+        5,
+        {State::Mixed, std::nullopt}, {State::Mixed, std::nullopt},
+        {State::Mixed, std::nullopt}, {State::Mixed, std::nullopt}};
+    const auto mixedData = lm::kitCharacterBasicData(
+        mixed, {QStringLiteral("Liberation Serif")}, &error);
+    QVERIFY(lm::characterFormatBasicDataValid(mixedData));
+    QCOMPARE(mixedData.value("fontNameIndex").toInt(), -1);
+    QCOMPARE(mixedData.value("fontStyleIndex").toInt(), -1);
+    QCOMPARE(mixedData.value("fontSizeIndex").toInt(), -1);
+
+    auto invalid = data;
+    invalid.insert(QStringLiteral("viewId"), 6);
+    QVERIFY(!lm::characterFormatBasicCataloguesEqual(data, invalid));
+    invalid = data;
+    invalid.insert(QStringLiteral("fontStyle"), QStringLiteral("Bold"));
+    QVERIFY(!lm::characterFormatBasicDataValid(invalid));
+    invalid = data;
+    invalid.insert(QStringLiteral("fontSize"), QStringLiteral("12.001 pt"));
+    invalid.insert(QStringLiteral("fontSizeIndex"), -1);
+    QVERIFY(!lm::characterFormatBasicDataValid(invalid));
+    auto unlistedSize = data;
+    unlistedSize.insert(QStringLiteral("fontSize"), QStringLiteral("13.7 pt"));
+    unlistedSize.insert(QStringLiteral("fontSizeIndex"), -1);
+    QVERIFY(lm::characterFormatBasicDataValid(unlistedSize));
+    unlistedSize.insert(QStringLiteral("fontSizeIndex"),
+                        QVariant::fromValue<qlonglong>(-1));
+    QVERIFY(!lm::characterFormatBasicDataValid(unlistedSize));
+
+    const QByteArray applied = R"({"schema":2,"viewId":5,"status":"applied","history":{"undoBefore":3,"undoAfter":4,"redoBefore":2,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})";
+    const auto receipt = lm::parseKitCharacterTransactionReceipt(
+        applied, 5, &error);
+    QVERIFY2(receipt.has_value(), qPrintable(error));
+    QCOMPARE(receipt->status, lm::KitCharacterTransactionStatus::Applied);
+    QVERIFY(receipt->readback.has_value());
+    QCOMPARE(receipt->readback->fontName.value,
+             std::optional<QString>(QStringLiteral("Liberation Mono")));
+    QCOMPARE(receipt->readback->fontHeightTwips.value, std::optional<int>(280));
+    QCOMPARE(receipt->undoBefore, 3);
+    QCOMPARE(receipt->undoAfter, 4);
+    QCOMPARE(receipt->redoBefore, 2);
+    QCOMPARE(receipt->redoAfter, 0);
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(applied, 4, &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        QByteArray(8193, 'x'), 5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"invalid-request","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"extra":true})",
+        5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"applied","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})",
+        5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"readonly","history":{"undoBefore":3,"undoAfter":4,"redoBefore":0,"redoAfter":0}})",
+        5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"invalid","history":{"undoBefore":3,"undoAfter":4,"redoBefore":0,"redoAfter":0}})",
+        5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"future-status","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0}})",
+        5, &error));
+    QVERIFY(!lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"readback-mismatch","history":{"undoBefore":3,"undoAfter":3,"redoBefore":0,"redoAfter":0},"fontName":{"state":"uniform","value":"Liberation Mono"},"fontHeightTwips":{"state":"uniform","value":280},"fontWeight":{"state":"uniform","bold":true},"fontPosture":{"state":"uniform","italic":false}})",
+        5, &error));
+    const auto invalidReceipt = lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"invalid","history":{"undoBefore":3,"undoAfter":3,"redoBefore":1,"redoAfter":1}})",
+        5, &error);
+    QVERIFY(invalidReceipt.has_value());
+    QCOMPARE(invalidReceipt->status,
+             lm::KitCharacterTransactionStatus::Rejected);
+    const auto contextChanged = lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"context-changed","history":{"undoBefore":3,"undoAfter":4,"redoBefore":1,"redoAfter":0}})",
+        5, &error);
+    QVERIFY(contextChanged.has_value());
+    QCOMPARE(contextChanged->status,
+             lm::KitCharacterTransactionStatus::Rejected);
+    const auto readonly = lm::parseKitCharacterTransactionReceipt(
+        R"({"schema":2,"viewId":5,"status":"readonly","history":{"undoBefore":3,"undoAfter":3,"redoBefore":1,"redoAfter":1}})",
+        5, &error);
+    QVERIFY(readonly.has_value());
+    QCOMPARE(readonly->status, lm::KitCharacterTransactionStatus::ReadOnly);
   }
   void nativeFontCatalogue() {
     open();
@@ -1109,6 +1212,107 @@ private slots:
     QTRY_COMPARE(harness.commandStates().value(".uno:CharFontName"), QString("Liberation Mono"));
     QVERIFY(!session->dirty());
   }
+  void authoritativeCharacterSelectionStateGuards() {
+    const auto caseName = QString::fromLatin1(QTest::currentTestFunction());
+    QString openError;
+    if (!harness.openOwnedDocument(
+            QStringLiteral("formatting validation.odt"), caseName, 20000,
+            &openError, caseName + QStringLiteral(" 中文 font.odt")))
+      QFAIL(qPrintable(openError));
+    owned = harness.ownedDocumentPath();
+    session = harness.session();
+    commands = harness.commands();
+    auto *family = commands->get("writer.fontName");
+    auto *size = commands->get("writer.fontSize");
+    auto *bold = commands->get("writer.bold");
+    auto *italic = commands->get("writer.italic");
+    QVERIFY(family && size && bold && italic);
+    QTRY_VERIFY_WITH_TIMEOUT(session->textContextValid(), 10000);
+
+    auto *state = lm::test::SessionTestAccess::characterFormatState(*session);
+    auto *engine = lm::test::SessionTestAccess::engine(*session);
+    QVERIFY(state && engine);
+    const auto epoch = session->documentEpoch();
+    const auto generation = session->textContextGeneration();
+    const bool dirty = session->dirty();
+    const bool undo = commands->get("edit.undo")->enabled;
+    const bool redo = commands->get("edit.redo")->enabled;
+    const auto arm = [&](quint64 ticket) {
+      state->selectionTicket = ticket;
+      state->selectionContextGeneration = generation;
+      state->selectionDeadline->start(60000);
+    };
+    const auto uniform = lm::KitCharacterState{
+        7,
+        {lm::CharacterValueState::Uniform,
+         QStringLiteral("Liberation Mono")},
+        {lm::CharacterValueState::Uniform, 370},
+        {lm::CharacterValueState::Uniform, true},
+        {lm::CharacterValueState::Uniform, false}};
+    const auto mixed = lm::KitCharacterState{
+        7,
+        {lm::CharacterValueState::Mixed, std::nullopt},
+        {lm::CharacterValueState::Mixed, std::nullopt},
+        {lm::CharacterValueState::Mixed, std::nullopt},
+        {lm::CharacterValueState::Mixed, std::nullopt}};
+
+    arm(101);
+    emit engine->characterSelectionStateResult(epoch, 101, generation,
+                                                uniform.payload(), true, {});
+    QCOMPARE(family->value, QString("Liberation Mono"));
+    QCOMPARE(size->value, QString("18.5"));
+    QVERIFY(bold->checked && !bold->indeterminate);
+    QVERIFY(!italic->checked && !italic->indeterminate);
+    QCOMPARE(session->dirty(), dirty);
+    QCOMPARE(commands->get("edit.undo")->enabled, undo);
+    QCOMPARE(commands->get("edit.redo")->enabled, redo);
+
+    arm(102);
+    emit engine->characterSelectionStateResult(epoch - 1, 102, generation,
+                                                mixed.payload(), true, {});
+    QCOMPARE(family->value, QString("Liberation Mono"));
+    QCOMPARE(state->selectionTicket, quint64(102));
+    emit engine->characterSelectionStateResult(epoch, 102, generation + 1,
+                                                mixed.payload(), true, {});
+    QCOMPARE(family->value, QString("Liberation Mono"));
+    QCOMPARE(state->selectionTicket, quint64(102));
+    emit engine->characterSelectionStateResult(epoch, 103, generation,
+                                                mixed.payload(), true, {});
+    QCOMPARE(family->value, QString("Liberation Mono"));
+    QCOMPARE(state->selectionTicket, quint64(102));
+
+    emit engine->characterSelectionStateResult(epoch, 102, generation,
+                                                mixed.payload(), true, {});
+    QVERIFY(family->indeterminate && size->indeterminate &&
+            bold->indeterminate && italic->indeterminate);
+    QCOMPARE(family->value, QString());
+    QCOMPARE(size->value, QString());
+    QVERIFY(!state->selectionTicket && !state->selectionDeadline->isActive());
+    QCOMPARE(session->dirty(), dirty);
+
+    arm(104);
+    emit engine->characterSelectionStateResult(
+        epoch, 104, generation, {}, false,
+        QStringLiteral("controlled character-state failure"));
+    QVERIFY(!family->enabled && !size->enabled && !bold->enabled &&
+            !italic->enabled);
+    QVERIFY(state->selectionError.contains("controlled"));
+    QCOMPARE(session->dirty(), dirty);
+
+    arm(105);
+    state->selectionDeadline->start(1);
+    QTRY_VERIFY_WITH_TIMEOUT(!state->selectionDeadline->isActive(), 1000);
+    QVERIFY(!state->selectionTicket &&
+            state->selectionError.contains("timed out"));
+    QVERIFY(!family->enabled && !size->enabled);
+
+    arm(106);
+    lm::test::SessionTestAccess::resetDocument(*session);
+    QVERIFY(!state->selectionTicket && state->selectionData.isEmpty());
+    emit engine->characterSelectionStateResult(epoch, 106, generation,
+                                                uniform.payload(), true, {});
+    QVERIFY(!family->enabled && !size->enabled && !session->dirty());
+  }
   void formatPaintbrushWorkflow() {
     open();
     auto *action = commands->get("writer.formatPaintbrush");
@@ -1303,12 +1507,25 @@ private slots:
   void readOnlyRejectsFormatting() {
     open("readonly formatting.odt");
     QVERIFY(session->readOnly());
-    // Core's LOK serializer emits the same defaults for disabled and mixed
-    // state. Read-only applicability must come from the document contract.
-    QTRY_VERIFY(harness.commandStates().contains(".uno:FontHeight"));
-    QTRY_VERIFY(harness.commandStates().contains(".uno:CharFontName"));
+    auto *size = commands->get("writer.fontSize");
+    auto *family = commands->get("writer.fontName");
+    QVERIFY(size && family);
+    // Read-only controls remain disabled, but the typed selection snapshot is
+    // still authoritative and readable. Wait for that snapshot instead of
+    // accidentally preserving the transient native "disabled" callback seen
+    // during document loading.
+    QTRY_VERIFY(size->stateObserved && family->stateObserved);
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_COMPARE(family->value, QString("Liberation Serif"));
+    QVERIFY(!size->enabled && !family->enabled);
+    QTRY_COMPARE(harness.commandStates().value(".uno:FontHeight"),
+                 QString("12"));
+    QTRY_COMPARE(harness.commandStates().value(".uno:CharFontName"),
+                 QString("Liberation Serif"));
     const auto beforeHeight = harness.commandStates().value(".uno:FontHeight");
     const auto beforeFamily = harness.commandStates().value(".uno:CharFontName");
+    QVERIFY(!commands->setValue(size->id, "18.5"));
+    QVERIFY(!commands->setValue(family->id, "Liberation Mono"));
     session->command(".uno:FontHeight", R"({"FontHeight.Height":{"type":"float","value":18.5}})");
     session->command(".uno:CharFontName", R"({"CharFontName.FamilyName":{"type":"string","value":"Liberation Mono"}})");
     barrier();
@@ -1320,7 +1537,8 @@ private slots:
             !commands->get("writer.decreaseFontSize")->enabled);
     QVERIFY(!session->increaseFontSize(session->documentEpoch(),
                                        session->textContextGeneration()));
-    QVERIFY(!session->dirty());
+    QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled &&
+            !commands->get("edit.redo")->enabled);
   }
   void registryFontWorkflow() {
     open();
@@ -1390,6 +1608,83 @@ private slots:
     QVERIFY(!commands->setValue(size->id, "12"));
     QVERIFY(!commands->setValue(family->id, "Liberation Serif"));
     QVERIFY(!session->dirty());
+  }
+  void fontSizeAfterCaretMotion() {
+    open();
+    auto *size = commands->get("writer.fontSize");
+    auto *grow = commands->get("writer.increaseFontSize");
+    auto *shrink = commands->get("writer.decreaseFontSize");
+    QVERIFY(size && grow && shrink);
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_COMPARE(session->cursorPosition(), 0);
+    QTRY_VERIFY(grow->enabled && shrink->enabled);
+    for (int i = 1; i <= 3; ++i) {
+      const auto before = session->textContextGeneration();
+      key(1027); // Right inside Alpha
+      barrier();
+      QTRY_COMPARE(session->cursorPosition(), i);
+      QVERIFY(session->textContextGeneration() > before);
+      QVERIFY(!session->increaseFontSize(session->documentEpoch(), before));
+      QTRY_VERIFY(grow->enabled && shrink->enabled);
+      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    }
+    QSignalSpy done(session, &lm::DocumentSession::fontSizeStepFinished);
+    QVERIFY(commands->trigger(grow->id));
+    QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 10000);
+    QVERIFY2(done.last()[4].toBool(), qPrintable(done.last()[5].toString()));
+    QTRY_COMPARE(size->value, QString("14"));
+    QTRY_VERIFY(session->dirty() && commands->get("edit.undo")->enabled);
+    QVERIFY(commands->trigger("edit.undo"));
+    barrier();
+    QTRY_COMPARE(size->value, QString("12"));
+    QTRY_VERIFY(!session->dirty() && commands->get("edit.redo")->enabled);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    barrier();
+    QTRY_VERIFY(size->indeterminate && !grow->enabled && !shrink->enabled);
+  }
+  void fontSizeAtSavedRunBoundary() {
+    open();
+    auto *size = commands->get("writer.fontSize");
+    auto *grow = commands->get("writer.increaseFontSize");
+    auto *shrink = commands->get("writer.decreaseFontSize");
+    QVERIFY(size && grow && shrink);
+    QTRY_COMPARE(size->value, QString("12"));
+    for (int i = 0; i < 3; ++i)
+      key(1027);
+    for (int i = 0; i < 3; ++i)
+      key(1026 | 0x1000); // Select Alp backwards.
+    QTRY_COMPARE(session->cursorPosition(), 0);
+    QTRY_COMPARE(session->anchorPosition(), 3);
+    QTRY_VERIFY(grow->enabled && shrink->enabled);
+    QSignalSpy done(session, &lm::DocumentSession::fontSizeStepFinished);
+    QVERIFY(commands->trigger(grow->id));
+    QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 10000);
+    QVERIFY2(done.last()[4].toBool(), qPrintable(done.last()[5].toString()));
+    QTRY_COMPARE(size->value, QString("14"));
+    QSignalSpy saved(session, &lm::DocumentSession::saved);
+    session->save();
+    QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 10000);
+    QVERIFY(saved.last()[0].toBool() && !session->dirty());
+    if (const auto dir = formattingEvidenceDir(); !dir.isEmpty()) {
+      QVERIFY(QDir().mkpath(dir));
+      QVERIFY(QFile::copy(owned, dir + "/height-range.odt"));
+    }
+    const auto previous = session->documentEpoch();
+    session->open(QUrl::fromLocalFile(owned));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->documentEpoch() != previous, 20000);
+    QTRY_COMPARE(size->value, QString("14"));
+    QTRY_VERIFY(grow->enabled && shrink->enabled);
+    key(1028 | 0x2000);
+    for (int position : {1, 2, 3, 4, 5, 4, 3, 2}) {
+      const auto generation = session->textContextGeneration();
+      key(position > session->cursorPosition() ? 1027 : 1026);
+      QTRY_COMPARE(session->cursorPosition(), position);
+      // The new text context itself must carry the new size.
+      QCOMPARE(size->value, position <= 3 ? QString("14") : QString("12"));
+      QVERIFY(grow->enabled && shrink->enabled);
+      QVERIFY(!session->decreaseFontSize(session->documentEpoch(), generation));
+      QVERIFY(!session->dirty() && !commands->get("edit.undo")->enabled);
+    }
   }
   void fontSizeStepWorkflow() {
     open();
@@ -2199,6 +2494,119 @@ private slots:
     QCOMPARE(readonlyFile.readAll(), readonlyBytes);
   }
   void characterFormatDialogWorkflow() {
+#ifdef LM_STOCK_LOK26
+    {
+      open("mixed script formatting.odt");
+      auto *action = commands->get("writer.characterDialog");
+      QVERIFY(action && action->uno == ".uno:FontDialog" &&
+              !action->checkable && !action->requiresValue);
+      key(1028 | 0x2000); // Ctrl+Home.
+      key(1027);          // Enter the first paragraph with a collapsed caret.
+      QTRY_VERIFY(session->characterFormatAvailable() && action->enabled);
+
+      QSignalSpy prepared(session,
+                          &lm::DocumentSession::characterFormatPrepared);
+      QSignalSpy updated(session,
+                         &lm::DocumentSession::characterFormatUpdated);
+      QVariantMap preparedData;
+      quint64 preparationTicket = 0;
+      const auto prepare = [&]() {
+        const auto count = prepared.size();
+        QTRY_VERIFY_WITH_TIMEOUT(session->characterFormatAvailable(), 10000);
+        QVERIFY(session->requestCharacterFormat(
+            session->documentEpoch(), session->textContextGeneration()));
+        QTRY_COMPARE_WITH_TIMEOUT(prepared.size(), count + 1, 20000);
+        QVERIFY2(prepared.last()[4].toBool(),
+                 qPrintable(prepared.last()[5].toString()));
+        preparedData = prepared.last()[3].toMap();
+        preparationTicket = prepared.last()[2].toULongLong();
+        QVERIFY(preparationTicket &&
+                lm::characterFormatBasicDataValid(preparedData));
+      };
+      prepare();
+      const auto initial = preparedData;
+      const auto names = initial.value("fontNames").toStringList();
+      const auto styles = initial.value("fontStyles").toStringList();
+      const auto sizes = initial.value("fontSizes").toStringList();
+      const auto targetNameValue = initial.value("fontName").toString() ==
+                                           QStringLiteral("Liberation Mono")
+          ? QStringLiteral("Liberation Serif")
+          : QStringLiteral("Liberation Mono");
+      const auto targetStyleValue = initial.value("fontStyle").toString() ==
+                                            QStringLiteral("bold")
+          ? QStringLiteral("regular") : QStringLiteral("bold");
+      const auto targetSizeValue = initial.value("fontSize").toString() ==
+                                           QStringLiteral("14 pt")
+          ? QStringLiteral("12 pt") : QStringLiteral("14 pt");
+      const int targetName = names.indexOf(targetNameValue);
+      const int targetStyle = styles.indexOf(targetStyleValue);
+      const int targetSize = sizes.indexOf(targetSizeValue);
+      QVERIFY(targetName >= 0 && targetStyle >= 0 && targetSize >= 0);
+
+      QVERIFY(!session->updateCharacterFormat(
+          targetName, targetStyle, targetSize, session->documentEpoch(),
+          session->textContextGeneration(), preparationTicket + 1));
+      QVERIFY(!session->dirty());
+      const auto preparedGeneration = session->textContextGeneration();
+      key(1027); // Invalidate the prepared text-context generation.
+      QTRY_VERIFY(session->textContextGeneration() != preparedGeneration);
+      QVERIFY(!session->updateCharacterFormat(
+          targetName, targetStyle, targetSize, session->documentEpoch(),
+          preparedGeneration, preparationTicket));
+      QVERIFY(!session->dirty());
+      prepare();
+
+      const auto updateCount = updated.size();
+      QVERIFY(session->updateCharacterFormat(
+          targetName, targetStyle, targetSize, session->documentEpoch(),
+          session->textContextGeneration(), preparationTicket));
+      QVERIFY(session->characterFormatPending() && session->dirty() &&
+              !session->characterFormatAvailable());
+      QSignalSpy blockedSave(session, &lm::DocumentSession::saved);
+      session->save();
+      QCOMPARE(blockedSave.size(), 1);
+      QVERIFY(!blockedSave.last()[0].toBool());
+      QTRY_COMPARE_WITH_TIMEOUT(updated.size(), updateCount + 1, 30000);
+      QVERIFY2(updated.last()[4].toBool(),
+               qPrintable(updated.last()[5].toString()));
+      const auto applied = updated.last()[3].toMap();
+      QVERIFY(lm::characterFormatBasicDataValid(applied));
+      QCOMPARE(applied.value("fontName").toString(), targetNameValue);
+      QCOMPARE(applied.value("fontStyle").toString(), targetStyleValue);
+      QCOMPARE(applied.value("fontSize").toString(), targetSizeValue);
+      QVERIFY(session->dirty() && !session->dirtyStateUnknown() &&
+              !session->recoveryRequired());
+
+      session->command(".uno:Undo");
+      barrier();
+      prepare();
+      for (const auto *key : {"fontName", "fontStyle", "fontSize"})
+        QCOMPARE(preparedData.value(QLatin1StringView(key)),
+                 initial.value(QLatin1StringView(key)));
+      session->command(".uno:Redo");
+      barrier();
+      prepare();
+      QCOMPARE(preparedData.value("fontName").toString(), targetNameValue);
+      QCOMPARE(preparedData.value("fontStyle").toString(), targetStyleValue);
+      QCOMPARE(preparedData.value("fontSize").toString(), targetSizeValue);
+
+      QSignalSpy saved(session, &lm::DocumentSession::saved);
+      session->save();
+      QTRY_COMPARE_WITH_TIMEOUT(saved.size(), 1, 20000);
+      QCOMPARE(saved.last().size(), 1);
+      QVERIFY(saved.last()[0].toBool());
+      QVERIFY(!session->dirty());
+      session->open(QUrl::fromLocalFile(owned));
+      QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+      barrier();
+      prepare();
+      QCOMPARE(preparedData.value("fontName").toString(), targetNameValue);
+      QCOMPARE(preparedData.value("fontStyle").toString(), targetStyleValue);
+      QCOMPARE(preparedData.value("fontSize").toString(), targetSizeValue);
+      QVERIFY(!session->dirty());
+    }
+    return;
+#endif
     open("mixed script formatting.odt");
     auto *action = commands->get("writer.characterDialog");
     QVERIFY(action && action->uno == ".uno:FontDialog" &&
@@ -2411,7 +2819,13 @@ private slots:
     prepare();
     const auto initial = prepared.last()[3].toMap();
     const auto styles = initial.value("fontStyles").toStringList();
+#ifdef LM_STOCK_LOK26
+    const auto bold = styles.indexOf("bold");
+    const auto boldIdentity = QStringLiteral("bold");
+#else
     const auto bold = styles.indexOf("Bold");
+    const auto boldIdentity = QStringLiteral("Bold");
+#endif
     QVERIFY(bold >= 0 && bold != initial.value("fontStyleIndex").toInt());
     QVERIFY(session->updateCharacterFormat(
         initial.value("fontNameIndex").toInt(), bold, -1,
@@ -2423,16 +2837,18 @@ private slots:
              QString("18.5 pt"));
     QTRY_VERIFY(commands->get("writer.bold")->checked);
     QTRY_VERIFY(session->dirty() && !session->dirtyStateUnknown());
+    QTRY_VERIFY(commands->get("edit.undo")->enabled);
     QVERIFY(commands->trigger("edit.undo"));
     barrier();
     prepare();
     QCOMPARE(prepared.last()[3].toMap().value("fontStyle"),
              initial.value("fontStyle"));
+    QTRY_VERIFY(commands->get("edit.redo")->enabled);
     QVERIFY(commands->trigger("edit.redo"));
     barrier();
     prepare();
     QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
-             QString("Bold"));
+             boldIdentity);
 
     QSignalSpy saved(session, &lm::DocumentSession::saved);
     session->save();
@@ -2446,7 +2862,7 @@ private slots:
     QTRY_VERIFY(session->textSelectionValid() && !session->dirty());
     prepare();
     QCOMPARE(prepared.last()[3].toMap().value("fontStyle").toString(),
-             QString("Bold"));
+             boldIdentity);
   }
   void shadowAndOutlineStateAndArgumentGuards() {
     auto config = lm::RuntimeConfig::discover();
@@ -2872,7 +3288,13 @@ private slots:
         preparedData.value("fontName").toString() == QStringLiteral("Liberation Mono");
     const int crashName = crashNames.indexOf(
         alreadyMono ? "Liberation Serif" : "Liberation Mono");
+#ifdef LM_STOCK_LOK26
+    const int crashStyle = crashStyles.indexOf(
+        preparedData.value("fontStyle").toString() == QStringLiteral("bold")
+            ? "regular" : "bold");
+#else
     const int crashStyle = crashStyles.indexOf(alreadyMono ? "Regular" : "Bold");
+#endif
     const int crashSize = crashSizes.indexOf(alreadyMono ? "12 pt" : "14 pt");
     QVERIFY(crashName >= 0 && crashStyle >= 0 && crashSize >= 0);
     const auto pid = session->engineProcessId();

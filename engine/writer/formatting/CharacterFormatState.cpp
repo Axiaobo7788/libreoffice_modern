@@ -1,4 +1,5 @@
 #include "CharacterFormatState.h"
+#include "engine/KitCharacterTransaction.h"
 
 #include <QChar>
 #include <QJsonArray>
@@ -449,6 +450,8 @@ QVariantMap characterFormatDialogData(const QJsonObject &dialog,
 }
 
 bool characterFormatDataValid(const QVariantMap &data) {
+  if (data.value(QStringLiteral("basicMode")).toBool())
+    return characterFormatBasicDataValid(data);
   if (data.size() != 46 ||
       !listValid(data.value("tabLabels").toStringList(), 16) ||
       data.value("tabLabels").toStringList().size() != 6 ||
@@ -501,6 +504,9 @@ bool characterFormatDataValid(const QVariantMap &data) {
 
 bool characterFormatCataloguesEqual(const QVariantMap &left,
                                     const QVariantMap &right) {
+  if (left.value(QStringLiteral("basicMode")).toBool() ||
+      right.value(QStringLiteral("basicMode")).toBool())
+    return characterFormatBasicCataloguesEqual(left, right);
   return characterFormatDataValid(left) && characterFormatDataValid(right) &&
          left.value("fontNames") == right.value("fontNames") &&
          left.value("fontStyles") == right.value("fontStyles") &&
@@ -522,6 +528,9 @@ bool characterFormatCataloguesEqual(const QVariantMap &left,
 
 bool characterFormatValuesEqual(const QVariantMap &left,
                                 const QVariantMap &right) {
+  if (left.value(QStringLiteral("basicMode")).toBool() ||
+      right.value(QStringLiteral("basicMode")).toBool())
+    return characterFormatBasicValuesEqual(left, right);
   if (!characterFormatDataValid(left) || !characterFormatDataValid(right))
     return false;
   for (const auto key : {"fontName", "fontStyle", "fontSize", "caseEffect",
@@ -540,7 +549,8 @@ bool characterFormatValuesEqual(const QVariantMap &left,
 QList<QByteArray> characterFormatDialogActions(const QVariantMap &expected,
                                                 const QVariantMap &target) {
   if (!characterFormatCataloguesEqual(expected, target) ||
-      characterFormatValuesEqual(expected, target))
+      characterFormatValuesEqual(expected, target) ||
+      expected.value(QStringLiteral("basicMode")).toBool())
     return {};
   QList<QByteArray> result;
   const bool sizeChanged = expected.value("fontSize") != target.value("fontSize");

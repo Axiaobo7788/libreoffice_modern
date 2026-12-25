@@ -17,6 +17,7 @@ LmDialog {
     property var data: ({})
     property var pageLabels: []
     property string problem: ""
+    readonly property bool basicMode: data.basicMode === true
     readonly property string sizeValidationError: fontSize.sizeInputValid ? ""
         : qsTranslate("LmFontSelector", "Enter 2–999.9 points, with at most one decimal.")
     title: qsTr("Character")
@@ -40,44 +41,71 @@ LmDialog {
     function setPreparedValues(values) {
         // Reuse identical native tabs between invocations. Recreating the
         // delegates lets the tab bar restore a stale item during popup focus.
-        const labels = Array.from(values.tabLabels)
+        const labels = values.basicMode
+            ? [qsTr("Font"), qsTr("Font Effects"), qsTr("Position"),
+               qsTr("Asian Layout")]
+            : Array.from(values.tabLabels)
         if (pageLabels.length !== labels.length ||
                 !pageLabels.every((label, index) => label === labels[index]))
             pageLabels = labels
         fontName.model = values.fontNames
-        fontStyle.model = values.fontStyles
+        fontStyle.model = values.basicMode
+            ? [qsTr("Regular"), qsTr("Bold"), qsTr("Italic"),
+               qsTr("Bold Italic")]
+            : values.fontStyles
         fontSize.model = values.fontSizes
-        caseEffect.model = values.caseEffects
-        relief.model = values.reliefs
-        overline.model = values.overlines
-        strikeout.model = values.strikeouts
-        underline.model = values.underlines
         fontSize.currentIndex = values.fontSizeIndex
         sizeEditor.text = values.fontSize
         fontStyle.currentIndex = values.fontStyleIndex
         fontName.currentIndex = values.fontNameIndex
-        caseEffect.currentIndex = values.caseEffectIndex
-        relief.currentIndex = values.reliefIndex
-        overline.currentIndex = values.overlineIndex
-        strikeout.currentIndex = values.strikeoutIndex
-        underline.currentIndex = values.underlineIndex
-        outline.checked = values.outline
-        shadow.checked = values.shadow
-        hidden.checked = values.hidden
-        individualWords.checked = values.individualWords
-        normalPosition.checked = values.positionModeIndex === 0
-        superscriptPosition.checked = values.positionModeIndex === 1
-        subscriptPosition.checked = values.positionModeIndex === 2
-        rotation0.checked = values.rotationIndex === 0
-        rotation90.checked = values.rotationIndex === 1
-        rotation270.checked = values.rotationIndex === 2
-        pairKerning.checked = values.pairKerning
-        noHyphenation.checked = values.noHyphenation
-        startBracket.model = values.startBrackets
-        endBracket.model = values.endBrackets
-        startBracket.currentIndex = values.startBracketIndex
-        endBracket.currentIndex = values.endBracketIndex
-        twoLines.checked = values.twoLines
+        if (values.basicMode) {
+            caseEffect.model = []
+            relief.model = []
+            overline.model = []
+            strikeout.model = []
+            underline.model = []
+            startBracket.model = []
+            endBracket.model = []
+            outline.checked = false
+            shadow.checked = false
+            hidden.checked = false
+            individualWords.checked = false
+            normalPosition.checked = true
+            rotation0.checked = true
+            pairKerning.checked = false
+            noHyphenation.checked = false
+            twoLines.checked = false
+            startBracket.currentIndex = -1
+            endBracket.currentIndex = -1
+        } else {
+            caseEffect.model = values.caseEffects
+            relief.model = values.reliefs
+            overline.model = values.overlines
+            strikeout.model = values.strikeouts
+            underline.model = values.underlines
+            caseEffect.currentIndex = values.caseEffectIndex
+            relief.currentIndex = values.reliefIndex
+            overline.currentIndex = values.overlineIndex
+            strikeout.currentIndex = values.strikeoutIndex
+            underline.currentIndex = values.underlineIndex
+            outline.checked = values.outline
+            shadow.checked = values.shadow
+            hidden.checked = values.hidden
+            individualWords.checked = values.individualWords
+            normalPosition.checked = values.positionModeIndex === 0
+            superscriptPosition.checked = values.positionModeIndex === 1
+            subscriptPosition.checked = values.positionModeIndex === 2
+            rotation0.checked = values.rotationIndex === 0
+            rotation90.checked = values.rotationIndex === 1
+            rotation270.checked = values.rotationIndex === 2
+            pairKerning.checked = values.pairKerning
+            noHyphenation.checked = values.noHyphenation
+            startBracket.model = values.startBrackets
+            endBracket.model = values.endBrackets
+            startBracket.currentIndex = values.startBracketIndex
+            endBracket.currentIndex = values.endBracketIndex
+            twoLines.checked = values.twoLines
+        }
         pageTabs.currentIndex = 0
         // Set the initial field before showing the prepared popup so a
         // deferred reset cannot take back focus after the first Tab.
@@ -91,9 +119,11 @@ LmDialog {
         fontName.focus = true
     }
     function valuesChanged() {
-        return fontName.currentIndex !== data.fontNameIndex ||
+        const basicsChanged = fontName.currentIndex !== data.fontNameIndex ||
                 fontStyle.currentIndex !== data.fontStyleIndex ||
-                !fontSize.unchanged ||
+                !fontSize.unchanged
+        if (basicMode) return basicsChanged
+        return basicsChanged ||
                 caseEffect.currentIndex !== data.caseEffectIndex ||
                 relief.currentIndex !== data.reliefIndex ||
                 overline.currentIndex !== data.overlineIndex ||
@@ -298,7 +328,8 @@ LmDialog {
                                                   "characterFormatTabUnavailable-" + index
                         width: implicitWidth
                         text: modelData
-                        enabled: index < 4 && !dialog.waiting
+                        enabled: index < 4 && !dialog.waiting &&
+                                 (!dialog.basicMode || index === 0)
                         Accessible.name: text
                         onClicked: dialog.focusCurrentPage()
                     }
