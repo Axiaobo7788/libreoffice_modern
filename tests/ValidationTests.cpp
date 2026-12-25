@@ -4,6 +4,7 @@
 #include "models/RecentDocuments.h"
 #include "models/StressModels.h"
 #include "tests/GuiTestIsolation.h"
+#include "tests/support/SessionTestAccess.h"
 #include "ui/UiLanguageController.h"
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <QAccessible>
@@ -169,6 +170,21 @@ class ValidationTests : public QObject {
     return value.metaType() == QMetaType::fromType<QJSValue>()
                ? value.value<QJSValue>().toVariant()
                : value;
+  }
+  bool visiblePageContainsCaret(int number) const {
+    using Access = lm::test::SessionTestAccess;
+    if (session->caret().height() <= 0 ||
+        !Access::visiblePageGeometryKnown(*session) ||
+        Access::visiblePageGeometryGeneration(*session) !=
+            Access::viewportGeneration(*session))
+      return false;
+    for (const auto &entry : Access::visiblePhysicalPages(*session)) {
+      const auto page = entry.toMap();
+      if (page.value("number").toInt() == number)
+        return page.value("intersection").toRectF().contains(
+            session->caret().center());
+    }
+    return false;
   }
 private slots:
   void initTestCase() {
@@ -405,7 +421,9 @@ private slots:
     view->forceActiveFocus();
     QTRY_VERIFY(view->hasActiveFocus() && session->physicalPageCount() > 1);
     QTest::keyClick(window, Qt::Key_End, Qt::ControlModifier);
-    QTRY_COMPARE(session->currentPhysicalPage(), session->physicalPageCount());
+    // Writer's status follows the first visible page. Ctrl+End must put the
+    // caret on the last one even when the viewport also includes its predecessor.
+    QTRY_VERIFY(visiblePageContainsCaret(session->physicalPageCount()));
     QTRY_VERIFY(rulerMatchesNativePage());
     QTest::keyClick(window, Qt::Key_Home, Qt::ControlModifier);
     QTRY_COMPARE(session->currentPhysicalPage(), 1);
@@ -693,7 +711,7 @@ private slots:
     QVERIFY(navigator->setProperty("targetPage", targetPage));
     QTest::mouseClick(floating, Qt::LeftButton, Qt::NoModifier,
                       go->mapToScene({go->width() / 2, go->height() / 2}).toPoint());
-    QTRY_COMPARE(session->currentPhysicalPage(), targetPage);
+    QTRY_VERIFY(visiblePageContainsCaret(targetPage));
     QTest::keyClick(floating, Qt::Key_F5);
     QTRY_VERIFY(!floating->isVisible());
     QTRY_COMPARE(QGuiApplication::focusWindow(), window);
@@ -793,7 +811,7 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(navigated.size(), 1, 12000);
     QVERIFY2(navigated.last()[4].toString().isEmpty(),
              qPrintable(navigated.last()[4].toString()));
-    QTRY_COMPARE(session->currentPhysicalPage(), 8);
+    QTRY_VERIFY(visiblePageContainsCaret(8));
     QTRY_VERIFY_WITH_TIMEOUT(
         view->boundingRect().contains(view->caretItemRectangle().center()),
         3000);

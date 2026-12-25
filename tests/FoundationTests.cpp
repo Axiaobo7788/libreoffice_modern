@@ -213,8 +213,12 @@ private slots:
       QTRY_COMPARE_WITH_TIMEOUT(selected.size(), from + 1, 10000);
     };
 
-    owned.open(QUrl::fromLocalFile(document));
+    // The shared session already has document open in another helper.
+    const auto protectedSource = work.path() + "/new-writer-protected-source.odt";
+    QVERIFY(QFile::copy(document, protectedSource));
+    owned.open(QUrl::fromLocalFile(protectedSource));
     QTRY_VERIFY_WITH_TIMEOUT(owned.ready(), 20000);
+    QVERIFY(!owned.readOnly());
     owned.paste("protected");
     QTRY_VERIFY(owned.dirty());
     const auto protectedEpoch = owned.documentEpoch();
