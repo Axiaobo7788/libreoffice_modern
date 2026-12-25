@@ -8,6 +8,8 @@ Start with [README](README.md#start-here). After fetching, use the checked-out l
 [STATE](docs/agent/STATE.md) for its validation scope. A new clone can recover Git history, decisions
 and recorded evidence identities. Treat missing local runtime or raw evidence as unavailable and
 rebuild or recheck it for the intended source.
+Use the [Linux recovery entry](docs/validation-development.md#fresh-linux-environment-and-handoff-assets)
+to fetch the archival refs, verify a transferred Kit and build in a new directory.
 
 ## Product and architecture contract
 

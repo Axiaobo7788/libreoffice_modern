@@ -70,6 +70,11 @@ export filters come from the matched Kit. The preview still requires compatible
 host system libraries and fonts. Clean-host and redistribution qualification
 remain open.
 
+The [Linux handoff assets](validation-development.md#fresh-linux-environment-and-handoff-assets)
+carry the verified Kit separately from Modern and Qt. The inventory records required ELF
+symbol versions and the host SONAMEs observed on the reference system. Verify both the
+archive checksum and the Kit on the receiving machine before running Writer.
+
 Run [the relocation probe](runtime-contract.md#repeatable-staging-and-relocation)
 through the test-owned offscreen launcher to verify a real Writer frame and
 both loaded library sets after moving to a new path. The evidence directory

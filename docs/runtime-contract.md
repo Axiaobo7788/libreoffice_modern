@@ -22,9 +22,12 @@ the [retained replay reference](../engine/patches/26.8.3.1/README.md#development
 A rebuild with a different manifest requires a separately verified pin update. Production
 Promotion, Windows packaging and release have their own gates.
 
-The legacy `scripts/runtime/runtime-tool.py` staging and packaging flow describes the 25.8
-reference. Use it with the reference checkout. The 26.8 development pair uses the artifact
-assembly and admission steps in the pinned Core patch stack above.
+For the current pair, `scripts/runtime/runtime-tool.py verify` checks the exact manifest,
+complete file inventory and Linux dependencies. `package-dev` assembles a preview from the
+same Kit without rewriting the manifest. The historical `stage` and `package` commands
+belong to the 25.8 reference. The [handoff flow](validation-development.md#fresh-linux-environment-and-handoff-assets)
+documents archive recovery and host ABI checks. Use the pinned Core patch stack above for
+source replay and historical component assembly.
 
 The direct Modern development checkpoint `856559dd123bdd85bcba14f37c6e4c62f20928d8`
 compiled and ran against the reviewed pair. The Core patch replay reproduced all 26 affected

@@ -1031,6 +1031,17 @@ class ApplicationIdentityTests(unittest.TestCase):
             self.assertEqual(audit.split_identity_base(
                 root, source, {'testHarnessHead': harness}, errors), harness)
             self.assertEqual(errors, [])
+            fresh_errors = []
+            missing = audit.latest_evidence(
+                root, '最新验证记录：`missing.json`', source, fresh_errors, False)
+            self.assertEqual(audit.split_identity_base(
+                root, source, missing, fresh_errors, harness), harness)
+            self.assertEqual(missing['status'], 'PARTIAL')
+            self.assertEqual(fresh_errors, [])
+            self.assertEqual(audit.split_identity_base(
+                root, source, {'status': 'VERIFIED', 'testHarnessHead': source},
+                fresh_errors, harness), source)
+            self.assertRegex(fresh_errors[0], 'differs from the local evidence')
 
     def test_split_harness_base_rejects_product_changes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1048,6 +1059,10 @@ class ApplicationIdentityTests(unittest.TestCase):
             errors = []
             self.assertEqual(audit.split_identity_base(
                 root, source, {'testHarnessHead': harness}, errors), source)
+            self.assertRegex(errors[0], 'non-test changes')
+            errors.clear()
+            self.assertEqual(audit.split_identity_base(
+                root, source, {'status': 'PARTIAL'}, errors, harness), source)
             self.assertRegex(errors[0], 'non-test changes')
 
     def test_formatting_registration_allows_only_non_shortening_timeout(self):
@@ -1413,6 +1428,18 @@ class CurrentStateTests(unittest.TestCase):
         other = 'f' * 40
         errors = self.check(self.state(REMAINDER_AUDIT_SOURCE=other))[1]
         self.assertTrue(any('conflict' in error for error in errors))
+
+    def test_tracked_test_harness_is_an_exact_checkpoint_ref(self):
+        values, errors = self.check(self.state(TEST_HARNESS_SOURCE=self.source))
+        self.assertEqual(errors, [])
+        self.assertEqual(values['TEST_HARNESS_SOURCE'], self.source)
+        for value in (self.source[:7], 'f' * 40):
+            with self.subTest(value=value):
+                self.assertTrue(self.check(self.state(TEST_HARNESS_SOURCE=value))[1])
+        duplicate = self.state(TEST_HARNESS_SOURCE=self.source).replace(
+            audit.CURRENT_STATE_END,
+            f'TEST_HARNESS_SOURCE: `{self.source}`\n{audit.CURRENT_STATE_END}')
+        self.assertTrue(self.check(duplicate)[1])
 
     def test_older_verified_source_may_precede_current_checkpoint(self):
         subprocess.run(['git', '-c', 'user.name=Recovery test', '-c',

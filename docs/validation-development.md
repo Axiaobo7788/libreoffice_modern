@@ -450,8 +450,8 @@ production/build/resource/test changes, failed current CTest, damaged images, an
 
 [Static quality 工作流](../.github/workflows/static-quality.yml) 仅检查 tracked 文档、
 固定资源身份、恢复失败路径与实际 Mermaid 语法。无需私人 runtime、桌面或上传资产。
-2026-10-11 本地等价执行 VERIFIED；GitHub Actions **NOT RUN**，不以 YAML 解析或
-本地成功代替 hosted 验收。
+2026-10-11 的本地等价执行当时未运行 hosted CI。当前提交的 hosted 结果以 GitHub
+Actions 上对应的 exact HEAD 为准。
 
 ```sh
 python3 scripts/agent/check-handoff.py --static-only
@@ -472,18 +472,117 @@ node scripts/agent/check-mermaid.mjs .local/agent-diagram-tools/node_modules \
 | 原生官方 UI 控制面 / 实机 | 官方六按钮状态、scale 校准、物理 DPI、读屏、Vulkan、其他 OS | 当前原生控制面禁用；相应项目 NOT RUN，不能用软件截图声称通过 |
 | 正式发行环境 | clean Core build、依赖/许可/打包/迁移恢复 | 当前 Dev runtime 的成功不闭合发行条件 |
 
-新目录先按 AGENTS 读取 Git/STATE；显式 fetch 后复核远端引用。ignored `.local/`
-截图/runtime/日志不随 clone 分发，普通完整恢复检查应报告缺证据 PARTIAL，严格
-`--require-local-evidence` 应失败；静态门禁仍可独立执行。准备匹配 runtime 后从
-新的 `out/migration-verification` configure/build，记录当次源码 SHA，再运行串行
-完整回归和 Publisher dry-run。保存新 run 目录，不覆盖失败日志或把旧 source
-结果当新源码 PASS；仅 Markdown 的后续提交可由恢复脚本验证应用 diff 未变化。
+新环境使用下节的恢复入口。保存新 run 目录，保留原始失败日志和各自的源码身份。
+根据实际变更选用验证预算，Publisher 与完整矩阵属于相应的验证门禁。
 
 完整结果与未解除条件见 [Foundation status](foundation-status.md)；组件场景与
 截图复现见 [Design Lab guide](ui/design-lab-development.md)。正式默认 discovery
 要求 bundled manifest，未知 Core build 不能借显式开发 override 绕过 ABI 校验。
 打包入口、哈希与依赖审查、移动测试见 [Runtime contract](runtime-contract.md)。
 即使使用显式 `--allow-unresolved` 完成本机 Writer 实验，也不能宣称可发行。
+
+## Fresh Linux environment and handoff assets
+
+### Git 恢复
+
+优先完整克隆 `main` 所在的仓库。恢复还需要归档和证据分支的远端引用。使用
+single-branch clone 时显式获取这两个引用和历史 checkpoint 标签。
+
+```sh
+git fetch origin
+git fetch origin \
+  refs/heads/archive/flutter-prototype:refs/remotes/origin/archive/flutter-prototype \
+  refs/heads/ui-previews:refs/remotes/origin/ui-previews \
+  tag checkpoint/lo25-writer-reference tag checkpoint/lo26-stock-ordering \
+  tag checkpoint/lo26-m7-overlay
+git status --short --branch
+git rev-parse HEAD
+python3 scripts/agent/check-handoff.py --static-only
+python3 scripts/agent/check-handoff.py
+```
+
+浅克隆先取回完整祖先历史。读取 [AGENTS](../AGENTS.md)、[STATE](agent/STATE.md) 与
+[ROADMAP](agent/ROADMAP.md) 恢复当前任务。Git 保留 Modern、helper、匹配的 LOK
+headers、Core 补丁、测试源码和已记录的结论。测试文档可用 `scripts/generate-fixtures.py`
+重新生成。有测试源码检查点时，恢复工具会核对其祖先关系和 tests-only 差异。
+缺本机原始证据的正常结果是 **PARTIAL**。`--require-local-evidence` 仅用于需要完整原件的法证审计。
+精简交接证据独立校验，不能填充或代替原始 `.local/` 索引。
+
+### Linux 工具链
+
+应用需要 C++20、CMake ≥ 3.24、Ninja、Qt ≥ 6.10 的 Core、Gui、Quick、
+QuickControls2、Network、LinguistTools，以及 libarchive 开发库。测试增加 Qt Test、
+Qt DBus 和 Python ≥ 3.11。运行时校验需要 GNU binutils、`ldd`、GNU tar 和 zstd。
+参考环境为 Manjaro Linux x86_64、GCC 16.2.1、CMake 4.5.1、Ninja 1.13.2、Qt 6.12.1、
+libarchive 3.8.11、glibc 2.44。版本清单随交接资产保留，由接收环境选择匹配的 SDK。
+
+离屏验证使用 `dbus-daemon`、`dbus-monitor` 和 util-linux 的 `setpriv`，
+由仓库脚本创建测试专用的 bus、XDG、HOME 和 profile。Wayland 另需已验证支持 virtual
+模式的 KWin 和 Qt Wayland 插件。参考字体为 Liberation Serif 与简体中文回退 Droid Sans，
+使用 fontconfig 和 UTF-8 locale。可用 `fc-match 'Liberation Serif'` 和
+`fc-match ':lang=zh-cn'` 检查接收端字体。字体变化会影响像素基线。宿主桌面与原生
+Fcitx 授权不随资产交接。机器如有活动桌面，遵循 [隔离授权契约](#shared-core-smoke-and-resource-isolation)。
+
+### 受控 Kit 与证据
+
+从授权的私有交接渠道取得资产。每个目录有独立 `SHA256SUMS`。先与可信交付记录核对
+归档摘要，再检查解包后的逐文件哈希和 ABI。
+
+| 资产 | 用途与边界 |
+| --- | --- |
+| `lo-modern-26.8.3.1-stage33-linux-x86_64.tar.zst` 和 `kit-inventory.json` | 当前 Kit 的精确副本。资产索引记录字节数、SHA-256、Core 来源、每个文件、ELF 需求和参考机解析到的 SONAME。二进制含历史编译路径，仅在明确批准目标与访问范围后提供。 |
+| `m8-handoff-evidence.tar.zst` | 精选可迁移 M8 证据，包含生成的 ODT、画布 crop、时间序列、独立探针源码及保留失败的定位。完整原始工作区日志、隔离 token、聊天与旧构建树留在本机。 |
+| 官方 Core archive 或重建的 Kit | [固定来源、补丁顺序和实际 configure 参数](../engine/patches/26.8.3.1/README.md#development-base-and-replay) 可从 Git 取得。保留的原始 tarball 可按需另行交接。重建出的二进制需重新验证身份。 |
+
+Kit 本身的已测 ELF 引用最高达 `GLIBC_2.38`、`GLIBCXX_3.4.32` 与
+`CXXABI_1.3.13`。参考机依赖审计解析到 ICU 78、`libxml2.so.16` 和
+`libxmlsec1-nss.so.10313` 等 SONAME。满足符号版本只是必要条件。接收环境须通过完整依赖
+审计并实际打开文档。缺依赖时应选择相容的 Linux 环境，或另行重建并验收完整配对；
+系统 LibreOffice、改写 manifest 或混用库均不符合当前 admission。
+
+```sh
+# 在持有归档和 SHA256SUMS 的目录中先验证归档摘要。
+sha256sum -c SHA256SUMS
+
+# 回到 Modern 仓库根目录。以新建的解包目录避免覆盖任何已有 Kit。
+mkdir -p .local
+kit_root=$(mktemp -d "$PWD/.local/imported-kit.XXXXXXXX")
+tar --zstd --no-same-owner --delay-directory-restore \
+  -xf "$asset_dir/lo-modern-26.8.3.1-stage33-linux-x86_64.tar.zst" -C "$kit_root"
+kit="$kit_root/runtime"
+python3 scripts/runtime/runtime-tool.py verify "$kit"
+
+cmake -S . -B out/handoff -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build out/handoff --parallel 2 --target \
+  libreoffice-modern rendering-invalidation-tests classic-view-sidebar-ui-tests
+cmake --install out/handoff --prefix "$PWD/.local/handoff-installed"
+python3 scripts/generate-fixtures.py "$PWD/.local/handoff-fixtures"
+```
+
+提前将 `asset_dir` 设为已校验的 Kit 资产目录的绝对路径。
+正常人工启动见 [Writer preview](#phase-2-local-writer-preview)。
+在没有活动宿主会话的 Linux 环境，可用下列命令验证安装后的真实 Writer 画布。
+未打包的安装使用系统 Qt，helper 仍校验运行时 pin。此预览命令只移除要求审计 bundled Qt
+的环境覆盖。用 [打包流程](platform-compatibility.md#linux-development-preview)
+生成携带 Qt 的目录时，保留其额外的实际 Qt 装载审计。
+
+```sh
+evidence=$(mktemp -d "$PWD/.local/handoff-render.XXXXXXXX")
+cp "$PWD/.local/handoff-fixtures/多页 validation.odt" "$evidence/多页 validation.odt"
+python3 scripts/test/run-isolated-gui-tests.py --offscreen \
+  --owned-base "$PWD/.local/handoff-isolation" --timeout 60 -- \
+  env -u LM_RUNTIME_REQUIRE_MANIFEST "$PWD/.local/handoff-installed/libreoffice-modern" \
+    --runtime "$kit" --smoke-output "$evidence/writer.png" \
+    "$evidence/多页 validation.odt"
+```
+
+每次启动使用独占文档副本。交接验证中，同时用生产窗口和 UI 套件打开同一份受控
+ODT 时曾观察到只读画面。该记录保留，恢复流程使用独占副本。
+
+记录新环境的 Git、Qt、runtime manifest、实际结果和未执行项。当前 M8 的 helper/cache
+合约与画布 oracle 分属 `core-rendering-contract`、`core-rendering-fault` 和
+`classic-view-status-ui`。从 [STATE 的 NEXT_READY](agent/STATE.md#唯一-authoritative-current-state)
+选择定向检查。当前 Linux 验证与两平台已通过的编译预检都保留各自的证据范围。
 
 ## v2 editing and invalidation evidence
 

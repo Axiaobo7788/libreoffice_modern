@@ -43,6 +43,50 @@ overlay and its negative control import by SHA. `checkpoint/lo26-m7-overlay`
 preserves the final overlay-era source lineage. The tags contain source and
 evidence identities. The runtime binaries remain local artifacts.
 
+### Retained Linux build settings
+
+The [official source archive](https://download.documentfoundation.org/libreoffice/src/26.8.3/libreoffice-26.8.3.1.tar.xz)
+is identified by the SHA-256 above. A matching archive is also retained locally for
+offline recovery. Use a space-free Core work directory. The recorded stage-33
+Linux x86-64 Core build used GCC 16.2.1, GNU Make, binutils, pkg-config, Python,
+Perl, Bison, Flex and gperf. The configuration used system development libraries
+including ICU 78.3, libxml2, libxslt, NSS/NSPR, xmlsec with the NSS backend,
+fontconfig, FreeType, HarfBuzz and the document-filter libraries. LibreOffice's
+`download.lst` pins sources for enabled bundled dependencies. Let configure
+report missing development packages on the receiving host.
+
+The following flags come from the retained Core configure log. The four
+stage-33 Writer, VCL, Office, and XML export libraries match that build tree
+byte for byte. Database connectivity uses its upstream default with the
+three unneeded SDBC drivers disabled. The earlier entry-only configuration
+that disabled database connectivity cannot build the complete Writer pair.
+
+```sh
+./configure \
+  --disable-gui --enable-headless --without-help --without-java --without-fonts \
+  --with-galleries=no --with-theme=colibre --disable-skia --disable-dbus \
+  --disable-gtk3 --disable-kf6 --disable-qt6 --disable-avmedia \
+  --disable-mariadb-sdbc --disable-report-builder --disable-pdfium --disable-poppler \
+  --disable-libcmis --disable-coinmp --disable-lpsolve --disable-sdremote --disable-ldap \
+  --disable-odk --disable-zxing --disable-scripting --disable-cups --disable-dconf \
+  --disable-gio --disable-extensions --disable-firebird-sdbc --disable-postgresql-sdbc \
+  --disable-online-update --disable-werror --disable-optimized --without-doxygen \
+  --with-parallelism=3 --with-system-libs --disable-eot --disable-xmlhelp --disable-gpgmepp \
+  --without-system-cppunit --without-system-libwpg --without-system-libebook \
+  --without-system-mythes --without-system-box2d --without-system-libfixmath \
+  --without-system-boost --without-system-fast-float --without-system-frozen \
+  --without-system-dragonbox --without-system-mdds --without-system-orcus \
+  --without-system-zxcvbn --without-system-quickjs --without-system-afdko \
+  --without-system-odbc --without-system-sane --without-system-epoxy --disable-pdfimport
+```
+
+Use the component and assembly instructions below when rebuilding Core.
+The transition to a different toolchain or library set can change the final
+binary and manifest. A full clean Core binary rebuild was not part of the
+handoff. The exact development Kit is recovered via the
+[Linux handoff assets](../../../docs/validation-development.md#fresh-linux-environment-and-handoff-assets).
+Changing its pin requires independent ABI, runtime, and document verification.
+
 ## Historical entry differential
 
 [The stock probe](../../../tests/stock-lok/README.md) observed a return

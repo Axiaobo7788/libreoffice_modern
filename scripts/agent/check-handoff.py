@@ -177,6 +177,14 @@ def check_current_state(root, state, errors):
         else:
             values[key] = matches[0]
 
+    harness_fields = re.findall(r'^TEST_HARNESS_SOURCE:[ \t]*(.*)$', current, re.M)
+    if harness_fields:
+        match = re.fullmatch(r'`([a-f0-9]{40})`', harness_fields[0])
+        if len(harness_fields) != 1 or not match:
+            errors.append('STATE TEST_HARNESS_SOURCE must be one exact commit SHA')
+        else:
+            values['TEST_HARNESS_SOURCE'] = match.group(1)
+
     verified = re.findall(r'^\u6700\u65b0\u9a8c\u8bc1\u5e94\u7528 source\uff1a`([a-f0-9]{40})`$', current, re.M)
     if len(verified) != 1:
         errors.append('STATE current section must contain exactly one verified application source')
@@ -198,6 +206,11 @@ def check_current_state(root, state, errors):
         if subprocess.run(['git', 'merge-base', '--is-ancestor', verified_source,
                            checkpoint], cwd=root, capture_output=True).returncode != 0:
             errors.append('STATE verified application source is not an ancestor of the current checkpoint')
+    if 'TEST_HARNESS_SOURCE' in values and 'CURRENT_CHECKPOINT_SOURCE' in values:
+        if subprocess.run(['git', 'merge-base', '--is-ancestor', values['TEST_HARNESS_SOURCE'],
+                           values['CURRENT_CHECKPOINT_SOURCE']], cwd=root,
+                          capture_output=True).returncode != 0:
+            errors.append('STATE test harness is not contained in the current checkpoint')
 
     for key in ('CURRENT_CHECKPOINT_SOURCE', 'CI_SOURCE'):
         value = values.get(key)
@@ -1249,9 +1262,14 @@ def application_paths(paths):
         p in VISUAL_QUALIFICATION_TOOLS)]
 
 
-def split_identity_base(root, source, evidence, errors):
-    """Accept a separately validated test harness without hiding product changes."""
-    harness = evidence.get('testHarnessHead')
+def split_identity_base(root, source, evidence, errors, declared_harness=None):
+    """Check the test-only Git boundary independently of local evidence availability."""
+    evidence_harness = evidence.get('testHarnessHead')
+    if declared_harness and (evidence_harness or evidence.get('status') == 'VERIFIED'):
+        if evidence_harness != declared_harness:
+            errors.append('STATE test harness differs from the local evidence identity')
+            return source
+    harness = evidence_harness or declared_harness
     if not harness:
         return source
     if (subprocess.run(['git', 'merge-base', '--is-ancestor', source, harness], cwd=root,
@@ -1451,7 +1469,8 @@ def main():
     evidence = latest_evidence(ROOT, state, source, errors, args.require_local_evidence)
     comparison_source = validation_maintenance_base(ROOT, source, evidence, errors)
     if comparison_source == source:
-        comparison_source = split_identity_base(ROOT, source, evidence, errors)
+        comparison_source = split_identity_base(
+            ROOT, source, evidence, errors, current_state.get('TEST_HARNESS_SOURCE'))
     if comparison_source == source:
         comparison_source = validation_registration_base(ROOT, source, evidence, errors)
     changes = git(ROOT, 'diff', '--name-only', comparison_source).splitlines()

@@ -20,13 +20,14 @@ Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
-REMAINDER_AUDIT_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
+CURRENT_CHECKPOINT_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
+REMAINDER_AUDIT_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
+TEST_HARNESS_SOURCE: `2837a82769b241e5404a5ad62a97532b4b67f494`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
 NEXT_READY: `READY — 在 helper 传输中退出并恢复的既有故障样本上，用已验证的帧取证区分旧文档的残留画面和恢复后真正发布的瓦片。保持故障证明与正常 UI suite 分开，沿用相同几何的独立像素 oracle。`
 VALIDATION_STATUS: `Linux 26.8.3.1 开发包迁移后打开真实 ODT，Qt 与 Kit 实际加载审计通过。Windows x64/macOS arm64 原生构建、安装及 Qt 启动预检 2/2。Shared Core Smoke 11/11，runtime 工具 27/27。初次 CTest 两个既有负样本已对照复现，修正测试后两个注册套件均通过。M8 同网格 DPR1/2 各 4/4；跨 epoch 两个画布探针均匹配独立新瓦片。完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
-CI_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
+CI_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
@@ -34,11 +35,25 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/desktop-portability.9vXEm6Cx/checkpoint.json`。
 桌面预览维护已回到 M8。开发基线沿用 `841bcbb` 的 stage-33 manifest 与二进制 runtime。
 Windows 源码修复后的 Linux app/helper 与已迁移包逐字节相同。
-[恢复检查点 exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781846652) 为 SUCCESS。
+[交接前检查点 exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51782423437) 为 SUCCESS。
 上一应用 checkpoint `856559dd` 的 ODT Tab→粘贴、Core 逐字节重放与 DPR1/2 图片／字段证据仍按原 source 保存在
 `.local/development-baseline-26/m8-verified.7jNXVZ3z/verification.json`。
 M8-1 的独立 Kit、真实 helper/cache 观测及尚未验证的画布呈现边界见
 [M8-1 运行时证据](../runtime-contract.md#m8-1-same-geometry-render-preflight)。
+
+### Devin 交接
+
+本机 Codex 的产品开发在本次交接后暂停，由 Devin 接续上方 M8 的 READY 工作。
+从[新环境恢复入口](../validation-development.md#fresh-linux-environment-and-handoff-assets)
+开始。已在同一 Linux 主机的远端新克隆中编译、安装、解包并核验配套 Kit，
+重跑真实 Writer 启动、定向渲染及跨文档画布探针。Core 源码零模糊重放与保留的
+构建树 26/26 文件一致。此交接未重建 Core 二进制，也未验证 Devin 的实际主机。
+
+本机交接索引为 `.local/devin-handoff.FnwFK974/ASSET-INDEX.json`，本轮实测见同目录的
+`restore-report.json`。Kit 及精选证据分别校验，
+历史原始证据继续保存在原路径。Kit 含编译路径，限经明确批准的私有交接。
+旧基线 worktree 的 benchmark 源码及其未提交 CMake 补丁已另存入小型证据包，
+旧 checkout 的工作区保留原状。
 
 ### 26.8 迁移与平台交付
 
