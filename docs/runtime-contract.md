@@ -2772,7 +2772,7 @@ actual Qt mappings as well as the helper's LO mappings.
 
 ELF executables use `$ORIGIN/lib` RUNPATH. The helper receives a fresh pre-exec
 `LD_LIBRARY_PATH` of only its chosen runtime `program` and application `lib`;
-it does not append the caller's path and removes LD_PRELOAD/UNO_PATH/bootstrap
+it does not append the caller's path and removes LD_PRELOAD/LD_AUDIT/UNO_PATH/bootstrap
 injection. Bootstrap URLs are percent-encoded for Unicode/spaces. Each helper
 gets a unique temporary profile outside the runtime/personal profile.
 
@@ -3808,3 +3808,25 @@ passes including setup and cleanup. The contract log SHA-256 is
 The observer sees cache publication. It still takes a separate Writer canvas
 check to correlate an actual frame swap and same-grid scrolling with those
 images. These two orderings provide no evidence for adding an Engine receipt yet.
+
+The next test reads the window backing store at `frameSwapped` in the isolated
+Qt software offscreen session. It uses an unedited 16-pixel scroll to establish
+reuse of the same tile grid without another paint, then interleaves that scroll
+with an actual Writer paste. The settled frame crop must match the pixels of an
+independently requested fresh tile, with device scale accounted for separately.
+This prevents a screenshot-triggered fresh render from masquerading as the
+previously displayed frame.
+
+At test harness `2837a82769b241e5404a5ad62a97532b4b67f494`, the two exact-scale
+runs passed. Each observed one original-pixel frame after the edited paragraph
+was reported, while the tile cache had already evicted the old image. Once
+the cache contained the updated image, the captured frames matched the edited
+pixels. The prior DPR2 comparison failed on image metadata, comparing the
+backing-store image tagged DPR2 with raw Core pixels tagged DPR1. The corrected
+oracle asserts the backing-store DPR and compares the same device pixels with no
+tolerance. Raw traces, both scale captures, and that failed comparison remain in
+`.local/desktop-portability.9vXEm6Cx/checkpoint.json`.
+
+This sample distinguishes delayed presentation from stale tile acceptance for
+the same-grid edit. It provides no reason to add an Engine receipt yet. The next
+boundary is the real frame during a document-epoch switch with a paint in flight.

@@ -88,9 +88,9 @@ callback 的页身份/页带。Governance Rollover 已激活 M8-1，先验证 ti
 
 接下来的验收依赖分三条记录：
 
-- **渲染**：[M8-1 的单瓦片重叠操作对照](../runtime-contract.md#m8-1-same-geometry-render-preflight)已验证正常输入与局部缓存收敛。下一项比较实际画布的帧顺序和同网格滚动复用。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
+- **渲染**：[M8-1 的单瓦片与真实帧对照](../runtime-contract.md#m8-1-same-geometry-render-preflight)已验证同网格滚动复用及文本修改后的像素收敛。下一项检查旧瓦片仍在传输时的跨文档画布呈现。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
 - **正式引擎切换**：锁定候选应用、helper、Core 补丁和 manifest，在同一候选上闭合输入顺序、保存重开、Undo/Redo 与恢复等差分强门禁，再提交 Human 投产决定。保留 [M1 原版负证据](../runtime-contract.md#m1-stock-differential) 作为对照。
-- **Windows**：先验证 [原生 helper 运行与部署](../platform-compatibility.md#windows-preview-and-release-gates)，再考虑 Windows 预览包。Windows Release 仍待平台验收。
+- **桌面部署**：Linux 26.8 开发预览已验证同机迁移、实际加载身份与真实 Writer 画布。Windows/macOS 使用[按需原生构建预检](../platform-compatibility.md#windows-and-macos-build-preflight)，待配对 Kit、原生 helper 轮询和加载审计闭合后再验证 Writer 与干净机器部署。
 
 Phase 2 后续 Architecture Batch 以 repeated workaround/root-cause leverage 为优先级，而不是 UNO/LOK inventory 或 Classic 菜单缺口数量。可见用户工作流仍是语义验收 oracle；成熟 Writer layout/filter/model 默认保护，不因代码古老而进入重写队列。
 
