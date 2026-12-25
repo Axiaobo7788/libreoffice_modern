@@ -380,6 +380,8 @@ def package_application(build, dest, qtpaths, pinned):
         raise ValueError('qtpaths6 unavailable')
     qml = Path(subprocess.check_output([qtpaths, '--query', 'QT_INSTALL_QML'], text=True).strip())
     plugins = Path(subprocess.check_output([qtpaths, '--query', 'QT_INSTALL_PLUGINS'], text=True).strip())
+    qt_libraries = Path(subprocess.check_output(
+        [qtpaths, '--query', 'QT_INSTALL_LIBS'], text=True).strip()).resolve()
     # Baseline staging deliberately includes QtQuick/QtQml import families to
     # cover lazy dialog/Controls imports. Clean CI should use qmlimportscanner.
     for name in ('QtQuick', 'QtQml'):
@@ -406,13 +408,16 @@ def package_application(build, dest, qtpaths, pinned):
     needed = set()
     # Include Qt libraries used by plugins and QML plugins, not just executable.
     for p in list(dest.rglob('*.so')) + [dest / 'libreoffice-modern', dest / 'lm-lok-worker']:
-        output = subprocess.run(['ldd', str(p)], env=loader_environment(),
+        output = subprocess.run(['ldd', str(p)], env=loader_environment(qt_libraries),
                                 text=True, capture_output=True, check=False).stdout
         for line in output.splitlines():
             if ' => /' in line:
                 target = line.strip().split(' => ', 1)[1].rsplit(' (', 1)[0]
-                if Path(target).name.startswith('libQt6'):
-                    needed.add(Path(target))
+                library = Path(target)
+                if library.name.startswith('libQt6'):
+                    if not library.resolve().is_relative_to(qt_libraries):
+                        raise ValueError(f'{p.name}: Qt library is outside the selected kit: {library.name}')
+                    needed.add(library)
     for p in needed:
         copy_file(p.resolve(), lib / p.name)
     (dest / 'qt.conf').write_text('[Paths]\nPrefix=.\nLibraries=lib\nPlugins=plugins\nQmlImports=qml\n')
