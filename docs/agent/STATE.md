@@ -27,7 +27,7 @@ ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Produ
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
 NEXT_READY: `READY — 继续 M8-1 非首屏/缩放的编辑、重排与可见页几何交错，并补 stale/cancel、readonly 场景的像素 oracle；保留反例，不因首屏重排与静态页界通过就引入 Core receipt 或封版。`
 VALIDATION_STATUS: `Ubuntu 22.04 x86_64 原生 Clang 18、官方归档及零模糊 21 补丁构建 Writer/Kit；manifest 4269f5bb…，217 文件 / 86 ELF 依赖，runtime-tool verify PASS，真实 classic-view-rendering-fault 私有 offscreen 2 次 PASS（初次帧信号时序失败已保留）；runtime 工具 27/27，验证计划 16/16。历史 Linux/Windows/macOS 验证仍按原身份保存，不冒充新宿主重验。非首屏编辑/重排故障画布、完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
-CI_SOURCE: `8ac71842`
+CI_SOURCE: `8ac71842033374cbfbec1dbb2dd58f3a8243f48f`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
