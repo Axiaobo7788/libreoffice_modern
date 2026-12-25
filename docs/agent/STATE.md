@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-25**。
+状态日期：**2026-12-26**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -20,20 +20,29 @@ Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
-REMAINDER_AUDIT_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
+CURRENT_CHECKPOINT_SOURCE: `05fbe7ebace3e206a9b6844f6c54de1b97118fd3`
+REMAINDER_AUDIT_SOURCE: `05fbe7ebace3e206a9b6844f6c54de1b97118fd3`
 TEST_HARNESS_SOURCE: `2837a82769b241e5404a5ad62a97532b4b67f494`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
-NEXT_READY: `READY — 在 helper 传输中退出并恢复的既有故障样本上，用已验证的帧取证区分旧文档的残留画面和恢复后真正发布的瓦片。保持故障证明与正常 UI suite 分开，沿用相同几何的独立像素 oracle。`
-VALIDATION_STATUS: `Linux 26.8.3.1 开发包迁移后打开真实 ODT，Qt 与 Kit 实际加载审计通过。Windows x64/macOS arm64 原生构建、安装及 Qt 启动预检 2/2。Shared Core Smoke 11/11，runtime 工具 27/27。初次 CTest 两个既有负样本已对照复现，修正测试后两个注册套件均通过。M8 同网格 DPR1/2 各 4/4；跨 epoch 两个画布探针均匹配独立新瓦片。完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
+NEXT_READY: `READY — 在已验证的原生 26.8 Writer runtime 上扩展 M8-1 视口/瓦片取证至非首屏（中间页及末页）与缩放组合；仍以可复现的独立新瓦片和帧像素证明，不因 helper 单一故障样本通过就封版或引入新的 Core receipt。`
+VALIDATION_STATUS: `Ubuntu 22.04 x86_64 原生 Clang 18、官方归档及零模糊 21 补丁构建 Writer/Kit；manifest 4269f5bb…，217 文件 / 86 ELF 依赖，runtime-tool verify PASS，真实 classic-view-rendering-fault 私有 offscreen 2 次 PASS（初次帧信号时序失败已保留）；runtime 工具 27/27，验证计划 16/16。历史 Linux/Windows/macOS 验证仍按原身份保存，不冒充新宿主重验。非首屏/缩放故障画布、完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
 CI_SOURCE: `b8e2763e9e2c563426199e6b25a4f25672229918`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
 
 最新验证记录：`.local/desktop-portability.9vXEm6Cx/checkpoint.json`。
-桌面预览维护已回到 M8。开发基线沿用 `841bcbb` 的 stage-33 manifest 与二进制 runtime。
+最新原生宿主验证：`.local/native-kit-26.8.3.1/attestation.json`（源码归档 SHA-256
+`83006a81…`、源码树 `cc6ddb42…`、配置 `53a9854e…`、ELF 报告 `330ae5b0…`、manifest
+`4269f5bb57a6473adb99065f44e28a90313f9bb8fa7e29c9e48eab7e4b015437`）。
+`classic-view-rendering-fault` 在 suite-owned private offscreen 中于该 Kit 通过两次：
+`.local/isolated-gui/classic-view-rendering-fault/20261225-170246-871de66b34/` 及
+`.local/isolated-gui/classic-view-rendering-fault/20261225-170345-697ff0f980/` 的 `result.json`；最初在 `.local/native-kit-26.8.3.1/classic-view-rendering-fault.log`
+留下 ready 后帧信号空集的失败，已修正断言观测的实际恢复 epoch 并触发新帧，旧像素拒绝条件未减弱。
+`stage-native-kit.py` 只生成 ignored 开发 Kit，不是生产包或人类批准的 Production Promotion。
+
+桌面预览维护已回到 M8。原交接基线使用 `841bcbb` 的 stage-33 manifest；当前 Ubuntu 宿主已改用上述原生 manifest 和自建 Kit。
 Windows 源码修复后的 Linux app/helper 与已迁移包逐字节相同。
 [交接前检查点 exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51782423437) 为 SUCCESS。
 上一应用 checkpoint `856559dd` 的 ODT Tab→粘贴、Core 逐字节重放与 DPR1/2 图片／字段证据仍按原 source 保存在
