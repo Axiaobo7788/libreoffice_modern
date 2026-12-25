@@ -1610,6 +1610,40 @@ private slots:
     QVERIFY(initial.save(evidence + "/m8-same-grid-before.png"));
     QVERIFY(settledFrame.save(evidence + "/m8-same-grid-after.png"));
     QCOMPARE(settledFrame, tileCrop(oracle));
+
+    document->setSession(session);
+    const auto pageCountBeforeReflow = session->physicalPageCount();
+    const auto revisionBeforeReflow = session->revision();
+    const auto viewportBeforeReflow = Access::viewportGeneration(*session);
+    const auto frameBeforeReflow = displayed;
+    QStringList lines;
+    for (int line = 0; line < 60; ++line)
+      lines.append(QString("Controlled Writer reflow line %1. 中文验证。 ").arg(line).repeated(4));
+    session->paste(lines.join('\n'));
+    QTRY_VERIFY_WITH_TIMEOUT(session->revision() > revisionBeforeReflow &&
+                                 session->physicalPageCount() > pageCountBeforeReflow &&
+                                 Access::viewportGeneration(*session) >= viewportBeforeReflow &&
+                                 Access::visiblePageGeometryGeneration(*session) ==
+                                     Access::viewportGeneration(*session) &&
+                                 document->visibleTilesReady() &&
+                                 session->pendingTileCount() == 0,
+                             20000);
+    QCOMPARE(keys(), grid);
+    const auto reflowedTile = session->tile(workingTile.key);
+    QVERIFY(!reflowedTile.isNull());
+    QVERIFY(reflowedTile != settledTile);
+    window->update();
+    QTRY_VERIFY_WITH_TIMEOUT(!displayed.isNull() && displayed != frameBeforeReflow,
+                             10000);
+    QTRY_COMPARE_WITH_TIMEOUT(displayed, tileCrop(reflowedTile), 10000);
+    const auto reflowedFrame = displayed;
+    document->setSession(nullptr);
+    auto reflowOracle = workingTile;
+    reflowOracle.key.prepend("writer-reflow-oracle/");
+    session->setVisibleTiles({reflowOracle});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(reflowOracle.key).isNull(), 10000);
+    QCOMPARE(session->tile(reflowOracle.key), reflowedTile);
+    QVERIFY(reflowedFrame.save(evidence + "/m8-reflow-after.png"));
   }
   void classicNonFirstPageZoomFrameMatchesFreshTile() {
     using Access = lm::test::SessionTestAccess;
