@@ -1,5 +1,17 @@
 # LibreOffice Modern — Agent entry
 
+LibreOffice Modern builds a modern desktop UI for LibreOffice, starting with Writer. The Qt
+application owns presentation and interaction. The isolated LibreOfficeKit helper runs Core, which
+owns the document model, editing, layout, and formats.
+
+Start with [README](README.md#start-here). After fetching, use the checked-out line's
+[STATE](docs/agent/STATE.md) for its validation scope. For the engine workstream, read
+[the experimental line's STATE](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/STATE.md)
+before scheduling work from a default-branch checkout. An older `main` milestone snapshot does
+not reset that workstream. A new clone can recover Git history, decisions and recorded evidence
+identities. Treat missing local runtime or raw evidence as unavailable and rebuild or recheck it
+for the intended source.
+
 ## Product and architecture contract
 
 The project is now in **Phase 2 — LibreOffice Engine Modernization**.

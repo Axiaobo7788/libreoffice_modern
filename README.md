@@ -1,36 +1,44 @@
 # LibreOffice Modern
 
-A Qt 6 / Qt Quick (QML) and C++ office frontend backed by LibreOffice document semantics. The project has entered **Phase 2 — LibreOffice Engine Modernization** and remains **not yet a complete Writer replacement or a redistributable release**.
+**A modern desktop interface for LibreOffice, starting with Writer.** LibreOffice Modern builds the user interface in Qt 6, Qt Quick/QML and C++. LibreOffice Core still owns document editing, layout, rendering, and file formats through a separate LibreOfficeKit helper.
 
-## Build
+Writer is the current product focus. The 25.8.3.2 Classic interface is the frozen Phase 1 reference. Phase 2 uses a versioned engine boundary to reduce UI-side workarounds while preserving document behavior. Writer remains partial, and Linux is the platform with runtime evidence. [Platform support and packaging](docs/platform-compatibility.md)
 
-The build requires Qt 6.10+, CMake 3.24+, C++20, Ninja and the libarchive development library. Actual document rendering requires the validated LibreOffice runtime and matching LOK headers. The UI Design Lab can run without a runtime.
+## Start here
+
+| Goal | Entry point |
+| --- | --- |
+| Find the product baseline | [Default branch `main`](https://github.com/Axiaobo7788/libreoffice_modern/tree/main) uses the pinned 25.8.3.2 helper. Read its [branch status](https://github.com/Axiaobo7788/libreoffice_modern/blob/main/docs/agent/STATE.md). |
+| Find the latest engine progress | The [Phase 2 status](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/STATE.md), [roadmap](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/ROADMAP.md), and [Core patch provenance](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/engine/patches/26.8.3.1/README.md) live on `codex/m1-stock-lok-reproducer`. Its patched 26.8.3.1 runtime is experimental. |
+| Take over as a contributor or agent | Read [AGENTS.md](AGENTS.md), then the status for the line you are working on. Check the current Git refs and [recovery guide](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery). |
+| See Writer and the UI evidence | Read the [Classic reference](docs/ui/classic-reference.md), [parity report](docs/ui/classic-parity.md), and [selected screenshots](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). |
+
+A Git clone contains the source, command coverage, and recorded decisions. Locally built engines, profiles, and raw validation evidence may be absent on a new machine. The Phase 2 status records the tested source, runtime identities, and remaining gates. To read it directly from a default checkout without switching branches:
 
 ```sh
-cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build out/validation -j4
-scripts/run-design-lab.sh
-ctest --test-dir out/validation --output-on-failure -j1
+git fetch origin
+git show origin/codex/m1-stock-lok-reproducer:docs/agent/STATE.md | sed -n '1,55p'
+python3 scripts/agent/check-handoff.py --static-only
 ```
 
-Full instructions and limitations: [Development guide](docs/validation-development.md), [Foundation status](docs/foundation-status.md), [Runtime contract](docs/runtime-contract.md), and [Classic reference](docs/ui/classic-reference.md). Writer 25.8.3.2 Classic is now the **feature-frozen Phase 1 conformance/reference baseline**. The active direction is Phase 2 Engine Modernization: establish a cleaner versioned frontend↔Core boundary while preserving LibreOffice's mature Writer semantics, layout and format compatibility. See [Current state](docs/agent/STATE.md) for the sole authoritative active Architecture Batch and current validation identity, and [Dependency roadmap](docs/agent/ROADMAP.md) for ordered Phase 2 milestone status and dependencies (historical M0-T test-architecture refactoring is sealed).
+## Build and preview on Linux
 
-For a staged Linux build, see [Phase 2 local Writer preview](docs/validation-development.md#phase-2-local-writer-preview). [Platform compatibility](docs/platform-compatibility.md) tracks the Windows preview and release gates.
+Install Qt 6.10 or newer with Quick, Quick Controls 2, Network and Linguist Tools, a C++20 compiler, CMake 3.24 or newer, Ninja, and the libarchive development package. From the repository root:
 
-Agent entry: [AGENTS.md](AGENTS.md) → [Current state](docs/agent/STATE.md) → [Dependency roadmap](docs/agent/ROADMAP.md) and [Autonomy protocol](docs/agent/AUTONOMY.md). `main` is the formal Qt development branch; PR #1 is merged. Flutter is retained in `archive/flutter-prototype`, and `ui-previews` remains independent visual evidence. Daily development defaults to `main`; [Git convergence](docs/agent/git-governance.md) preserves the integration and historical audit records. Recheck Git for current identities. [Portable quality checks](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery) have run successfully on GitHub Actions; consult the current HEAD's checks separately from local runtime validation.
+```sh
+cmake -S . -B out/preview -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build out/preview --target libreoffice-modern --parallel 2
+env LM_BUILD_DIR=out/preview scripts/run-design-lab.sh
+```
 
-The Qt foundation's historical acceptance is described in [Integration review v2](docs/integration-review-v2.md): bounded tile transport, convergent visible caching, guarded editing, and an [official Writer Classic reference](docs/ui/classic-reference.md). [Layout, skin and density](docs/ui/layout-system.md) are independent. The existing registry remains the authority for live commands; reference fixtures are labeled and unavailable commands disabled.
+Design Lab opens the UI fixtures without a LibreOffice runtime. For real Writer documents, use the runtime whose version, headers and manifest match the built helper. Setup and platform-specific tests are in the [development guide](docs/validation-development.md) and [runtime contract](docs/runtime-contract.md). If you have a staged 26.8 build, see the [fish launch example](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/validation-development.md#phase-2-local-writer-preview).
 
-Reproducible [UI evidence publishing](docs/ui/evidence-publishing.md) runs the existing Design Lab matrix and controlled live Writer captures, then publishes selected PNGs and a manifest to the independent [`ui-previews` branch](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). Full tests and evidence capture require the verified runtime even though the interactive fixture lab can open without one. Use `LM_BUILD_DIR=out/migration-verification` to select the fresh verification build.
+## Source map
 
-## Sources
+- [`main.cpp`](main.cpp) and [`qml/`](qml/) own the desktop entry point, shell and controls.
+- [`engine/`](engine/) owns the helper, IPC and runtime admission.
+- [`document/`](document/) bridges document state, editing, input, rendering and accessibility.
+- [`commands/CommandRegistry.cpp`](commands/CommandRegistry.cpp) routes enabled commands. The [coverage inventory](docs/ui/command-coverage.csv) identifies their tested scope.
+- [`tests/`](tests/) and [`scripts/`](scripts/) own validation and tooling.
 
-- `main.cpp`: desktop application entry
-- `engine/`: LibreOfficeKit helper, runtime and protocol
-- `document/`: document session, rendering, input and accessibility
-- `commands/`, `models/`: command registry and lazy data models
-- `qml/`: Qt Quick shell and semantic components
-- `tests/`: C++/Qt tests
-- `scripts/`, `docs/`: validation, packaging and documentation
-
-The Flutter/Dart technical prototype is preserved on [`archive/flutter-prototype`](https://github.com/Axiaobo7788/libreoffice_modern/tree/archive/flutter-prototype). The old Qt architecture checkpoints remain in Git history. This branch has **ACCEPT WITH CONDITIONS** status, not a complete application or release.
+The [Flutter prototype](https://github.com/Axiaobo7788/libreoffice_modern/tree/archive/flutter-prototype) is archived. The [integration review](docs/integration-review-v2.md) records the Qt foundation and its acceptance conditions.

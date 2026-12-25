@@ -38,6 +38,16 @@ CI_STATUS: `NOT RUN`
 | 正式迁移 | **M1 PARTIAL / PROMOTION HUMAN / BLOCKED**。原版 threaded 的错误单元格落盘反例仍有效。候选的完整差分强门禁、编辑顺序与存储不变量的投产验证仍待闭合，正式切换需要 Human 决定。 |
 | Windows | **NOT RUN / 未产出包**。现有程序和 runtime 验证覆盖 Linux，Windows helper 首次轮询、DLL 装载和 Writer 保存重开仍需实测。见[平台验收顺序](../platform-compatibility.md#windows-preview-and-release-gates)。 |
 
+### 从新克隆恢复 M7 检查点
+
+Git 中的 [M7-2 运行时契约](../runtime-contract.md#m7-2-visible-page-correlated-ruler-geometry)记录了
+应用 source、Core 补丁、stage-33 manifest、测试范围和证据 SHA-256。
+[补丁与构建顺序](../../engine/patches/26.8.3.1/README.md#0021--visible-page-print-bounds-for-ruler-correlation)
+给出匹配的 Core 输入，[几何 oracle](../../tests/engine-loop/check-visible-page-geometry.py)
+和 [staging 入口](../../tests/engine-loop/stage-helper.py)均在 Git 中。
+新机器没有原始报告时仍可恢复结论、边界和下一步。需要复跑时，先重建或取得与应用及 helper
+配对的候选，再记录该机器的新结果。
+
 ### Current Remainder Audit
 
 - 实验 checkpoint `a8d20aa` 的 hosted CI 为 NOT RUN，远端 `main` 的静态结果有独立身份。M7-1/M7-2 从同一 SolarMutex 快照取得可见矩形、物理页／打印区域及页码状态。Core 无可复用的 layout generation，消费者使用当前 document epoch、请求 generation 与精确可见矩形。此前 Page 4 视口收到 Page 1 标尺回调的证据仍保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
