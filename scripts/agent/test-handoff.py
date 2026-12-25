@@ -1319,6 +1319,26 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(advances[0]['actual'], self.tip)
 
+    def test_experimental_development_ref_follows_only_contained_fast_forward(self):
+        self.converge()
+        branch = 'codex/m1-stock-lok-reproducer'
+        ref = 'origin/' + branch
+        self.refs.append(branch)
+        self.state = self.state.replace('活动开发引用：`origin/main`', f'活动开发引用：`{ref}`')
+        self.state += f'\n| {ref} | `{self.base}` |'
+        self.run_git('update-ref', 'refs/remotes/' + ref, self.tip)
+        errors, advances = self.check()
+        self.assertEqual(errors, [])
+        self.assertEqual([(row['ref'], row['actual']) for row in advances], [(ref, self.tip)])
+
+        other = audit.git(self.root, '-c', 'user.name=Recovery test', '-c',
+                          'user.email=recovery@example.invalid', 'commit-tree',
+                          'HEAD^{tree}', '-p', self.base, '-m', 'competing experiment')
+        self.run_git('update-ref', 'refs/remotes/' + ref, other)
+        errors, advances = self.check()
+        self.assertTrue(errors)
+        self.assertEqual(advances, [])
+
     def test_uncontained_competitive_update_rejected(self):
         other = audit.git(self.root, '-c', 'user.name=Recovery test', '-c',
                           'user.email=recovery@example.invalid', 'commit-tree',

@@ -1261,11 +1261,12 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 `main` 是 Qt 6 / Qt Quick / C++ / isolated LibreOfficeKit Writer 正式开发主线；
 `archive/flutter-prototype` 是 Flutter 最终归档；`ui-previews` 是独立 orphan 视觉证据分支。
 架构状态继续 **ACCEPT WITH CONDITIONS**，Classic / Writer 整体继续 **PARTIAL**。
-活动开发引用：`origin/main`
+活动开发引用：`origin/codex/m1-stock-lok-reproducer`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `f20e06f64cabb0b732e6ad166077c3d63574d5f7` |
+| origin/main | `28bf83cdc3c1c9359576d907adac632227f5bb41` |
+| origin/codex/m1-stock-lok-reproducer | `855c2d053f27a6a6deb03955772934e596b4bc2d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

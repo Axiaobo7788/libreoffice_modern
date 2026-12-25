@@ -120,9 +120,12 @@ def check_snapshot(root, state, errors, fast_forwards=None):
         errors.append('STATE contains duplicate audited remote refs')
     active_refs = re.findall(r'^活动开发引用：`(origin/[^`\n]+)`$', state, re.M)
     active = active_refs[0] if len(active_refs) == 1 else None
-    if active_refs and (active not in refs or active not in
-                        {'origin/main', 'origin/refactor/promote-qt-root'}):
-        errors.append('STATE active development ref must identify one audited main or historical Qt ref')
+    development_refs = {
+        'origin/main', 'origin/refactor/promote-qt-root',
+        'origin/codex/m1-stock-lok-reproducer',
+    }
+    if active_refs and (active not in refs or active not in development_refs):
+        errors.append('STATE active development ref must identify one audited development line')
         active = None
     for ref, recorded in rows:
         try:
