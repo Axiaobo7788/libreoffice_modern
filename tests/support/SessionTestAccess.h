@@ -189,6 +189,9 @@ struct SessionTestAccess {
   static quint64 &viewportGeneration(lm::DocumentSession &s) {
     return s.m_viewportGeneration;
   }
+  static const QList<TileRequest> &visibleTiles(const lm::DocumentSession &s) {
+    return s.m_visible;
+  }
   static quint64 &visiblePageGeometryGeneration(lm::DocumentSession &s) {
     return s.m_visiblePageGeometryGeneration;
   }

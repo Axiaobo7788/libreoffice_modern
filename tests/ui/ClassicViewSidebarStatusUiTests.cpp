@@ -22,6 +22,7 @@
 #include <QLocale>
 #include <QMetaEnum>
 #include <QPointer>
+#include <QPixmap>
 #include <QProcess>
 #include <QQmlComponent>
 #include <QQmlIncubator>
@@ -1442,6 +1443,161 @@ private slots:
              QString::fromUtf8("适合宽度"));
     pressRenderedButton(dialogCancel);
     QTRY_VERIFY(!zoomDialogPopup->property("visible").toBool());
+  }
+  void classicSameGridScrollShowsEditedPixels() {
+    using Access = lm::test::SessionTestAccess;
+    QVERIFY(QGuiApplication::platformName() == "offscreen");
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    window->contentItem()->forceActiveFocus();
+    document->setZoom(1.0);
+    document->setScrollY(0);
+    QTRY_VERIFY(!document->hasActiveFocus());
+    QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady(), 15000);
+
+    const auto requests = Access::visibleTiles(*session);
+    const auto first = std::find_if(requests.begin(), requests.end(), [](const auto &tile) {
+      return tile.twips.topLeft() == QPoint(0, 0);
+    });
+    QVERIFY(first != requests.end());
+    const auto workingTile = *first;
+    const auto dpr = window->devicePixelRatio();
+    // Inside page one, excluding the caret and the tile edges.
+    const QRect logicalRegion(92, 70, 132, 75);
+    const QRect tileRegion(QPoint(qRound(logicalRegion.x() * dpr),
+                                  qRound(logicalRegion.y() * dpr)),
+                           QSize(qRound(logicalRegion.width() * dpr),
+                                 qRound(logicalRegion.height() * dpr)));
+    const auto frameCrop = [&] {
+      const auto frame = window->screen()->grabWindow(window->winId()).toImage();
+      const auto scene = document->mapToScene(
+          document->documentToItem(workingTile.twips.topLeft()) + logicalRegion.topLeft());
+      const QRect region(QPoint(qRound(scene.x() * dpr), qRound(scene.y() * dpr)),
+                         tileRegion.size());
+      return frame.rect().contains(region)
+                 ? frame.copy(region).convertToFormat(QImage::Format_RGB32)
+                 : QImage();
+    };
+    const auto keys = [&] {
+      QStringList result;
+      for (const auto &tile : Access::visibleTiles(*session))
+        result.append(tile.key);
+      return result;
+    };
+    const auto grid = keys();
+    const auto originalTile = session->tile(workingTile.key);
+    QVERIFY(!originalTile.isNull());
+    QImage displayed;
+    int frames = 0;
+    QObject observer;
+    connect(window, &QQuickWindow::frameSwapped, &observer, [&] {
+      // The software offscreen screen reads the window's painted backing
+      // store. QQuickWindow::grabWindow() could render a newer scene.
+      displayed = frameCrop();
+      ++frames;
+    });
+    window->update();
+    QTRY_VERIFY(!displayed.isNull());
+    const auto initial = displayed;
+
+    // First prove normalization and verify that this scroll reuses the grid.
+    const auto paintCount = session->paintRequests();
+    const auto firstViewport = Access::viewportGeneration(*session);
+    const auto beforeScroll = frames;
+    document->setScrollY(16);
+    QTRY_VERIFY(Access::viewportGeneration(*session) > firstViewport);
+    QTRY_VERIFY(frames > beforeScroll && displayed == initial);
+    QCOMPARE(keys(), grid);
+    QCOMPARE(session->paintRequests(), paintCount);
+    document->setScrollY(0);
+    QTRY_VERIFY(document->visibleTilesReady());
+    QCOMPARE(keys(), grid);
+
+    QElapsedTimer timer;
+    timer.start();
+    QJsonArray events;
+    const QString marker = "Rendered marker for scrolling and edits ";
+    bool observedEdit = false;
+    bool traceFrames = false;
+    const auto record = [&](const QString &name) {
+      const auto cached = session->tile(workingTile.key);
+      const auto cache = cached.isNull() ? "missing" :
+                         cached == originalTile ? "original" : "changed";
+      events.append(QJsonObject{{"event", name}, {"ns", timer.nsecsElapsed()},
+                                {"cache", cache},
+                                {"dpr", dpr},
+                                {"revision", qint64(session->revision())},
+                                {"viewport", qint64(Access::viewportGeneration(*session))},
+                                {"scrollY", document->scrollY()},
+                                {"nativeEditObserved", observedEdit}});
+    };
+    const auto printTrace = qScopeGuard([&] {
+      qInfo().noquote() << QJsonDocument(events).toJson(QJsonDocument::Compact);
+    });
+    connect(window, &QQuickWindow::frameSwapped, &observer, [&] {
+      if (!traceFrames)
+        return;
+      if (displayed.isNull())
+        record("missing-frame");
+      else
+        record(displayed == initial ? "old-content-frame" : "changed-frame");
+    });
+    connect(session, &lm::DocumentSession::tilesChanged, &observer, [&] {
+      if (traceFrames)
+        record("cache-updated");
+    });
+    connect(session, &lm::DocumentSession::textContextChanged, &observer, [&] {
+      if (!observedEdit && session->surroundingText().startsWith(marker)) {
+        observedEdit = true;
+        record("native-edited-paragraph");
+      }
+    });
+
+    traceFrames = true;
+    record("paste-issued");
+    session->paste(marker);
+    document->setScrollY(16);
+    record("scroll-issued");
+    QTRY_VERIFY_WITH_TIMEOUT(observedEdit && document->visibleTilesReady(), 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(!displayed.isNull() && displayed != initial, 10000);
+    QCOMPARE(keys(), grid);
+    QCOMPARE(document->scrollY(), 16.0);
+    QTRY_COMPARE(Access::visiblePageGeometryGeneration(*session),
+                 Access::viewportGeneration(*session));
+    traceFrames = false;
+    const auto settledTile = session->tile(workingTile.key);
+    QVERIFY(settledTile != originalTile);
+    const auto expectedFrame = settledTile.copy(tileRegion).convertToFormat(QImage::Format_RGB32);
+    QTRY_COMPARE_WITH_TIMEOUT(displayed, expectedFrame, 10000);
+    const auto settledFrame = displayed;
+
+    // Suspend the viewport consumer so the fresh key cannot reuse its cache.
+    document->setSession(nullptr);
+    auto restoreSession = qScopeGuard([&] { document->setSession(session); });
+    auto fresh = workingTile;
+    fresh.key.prepend("writer-canvas-oracle/");
+    session->setVisibleTiles({fresh});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(fresh.key).isNull(), 10000);
+    const auto oracle = session->tile(fresh.key);
+    QCOMPARE(settledTile, oracle);
+    QVERIFY(initial.save(evidence + "/m8-same-grid-before.png"));
+    QVERIFY(settledFrame.save(evidence + "/m8-same-grid-after.png"));
+    QCOMPARE(settledFrame, oracle.copy(tileRegion).convertToFormat(QImage::Format_RGB32));
   }
   void classicVisiblePageStatusFollowsViewport() {
     configure(0, 1, false, false, "en");

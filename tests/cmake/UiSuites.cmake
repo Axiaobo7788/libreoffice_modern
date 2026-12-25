@@ -51,6 +51,7 @@ lm_register_ctest(
   CASES
     classicStatusBarSegmentLayout
     classicVisiblePageStatusFollowsViewport
+    classicSameGridScrollShowsEditedPixels
     classicViewportZoomWorkflow
     classicStatusBarUsesNativeDocumentState
     classicSelectionModeWorkflow
