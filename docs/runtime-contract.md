@@ -22,6 +22,20 @@ the [retained replay reference](../engine/patches/26.8.3.1/README.md#development
 A rebuild with a different manifest requires a separately verified pin update. Production
 Promotion, Windows packaging and release have their own gates.
 
+The legacy `scripts/runtime/runtime-tool.py` staging and packaging flow describes the 25.8
+reference. Use it with the reference checkout. The 26.8 development pair uses the artifact
+assembly and admission steps in the pinned Core patch stack above.
+
+The direct Modern development checkpoint `856559dd123bdd85bcba14f37c6e4c62f20928d8`
+compiled and ran against the reviewed pair. The Core patch replay reproduced all 26 affected
+source files byte for byte. The ODF oracle checked both the ordinary table and numbered
+paragraph variants of Tab followed immediately by paste. The saved and reopened files each
+matched their separate expected cell contents. Shared Core Smoke passed 11/11. Writer opened
+the controlled document at DPR 1 and 2, with the selected-field workflow verified at both scales.
+The first replay failures and the first incomplete command projection are retained in the
+[current evidence index](agent/STATE.md#唯一-authoritative-current-state). This checkpoint
+does not include a fresh Core binary rebuild or the full M1 production gate.
+
 ## Identity and ABI
 
 `RuntimeConfig` is the locator; `RuntimeManifest` checks schema, CPU architecture,
@@ -3730,14 +3744,13 @@ after pixel digests differed while every schema-2 geometry field remained equal
 across both paint sequences. No native tile invalidation was observed in the
 recorded paste-to-paint window. The input ODT was byte-identical afterwards.
 
-With stage-33 sources and runtime staged together, a Linux reproduction from the
-repository root is:
+With the reviewed stage-33 runtime, a Linux reproduction from the repository root is:
 
 ```bash
-# stage points to the reviewed M7-2 stage, with src/engine/lok26 and runtime/.
+# stage points to the reviewed M7-2 stage, with its runtime/ directory.
 probe_run=$(mktemp -d "$PWD/.local/m8-native.XXXXXX")
 read -r -a qt_core_flags <<< "$(pkg-config --cflags --libs Qt6Core)"
-c++ -std=c++20 -O2 -fPIC -I "$stage/src/engine/lok26" \
+c++ -std=c++20 -O2 -fPIC -I engine/lok26 \
   tests/engine-loop/kit-visible-page-geometry.cxx "${qt_core_flags[@]}" -ldl \
   -o "$probe_run/kit-geometry"
 python3 tests/engine-loop/check-visible-page-geometry.py "$stage/runtime/program" \
