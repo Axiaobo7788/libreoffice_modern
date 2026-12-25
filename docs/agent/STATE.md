@@ -18,20 +18,22 @@ Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `dd558150b676ba62fce2a9be63b2a28fd4fff16f`
-REMAINDER_AUDIT_SOURCE: `dd558150b676ba62fce2a9be63b2a28fd4fff16f`
+CURRENT_CHECKPOINT_SOURCE: `6b8003874fb4fabbe37f70eb030c4d285584d0b5`
+REMAINDER_AUDIT_SOURCE: `6b8003874fb4fabbe37f70eb030c4d285584d0b5`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
-CURRENT_PRODUCT_BATCH: `M8-1 / CONTRACT — Viewport-correlated render receipt preflight`
-NEXT_READY: `READY — 从 M7 已封版的 authoritative visible/page/print geometry 出发，以现有 tile epoch/revision/ticket、single-flight cancellation 和 late-invalidation pump 为负责任边界，有界证明当前 paint batch 能否与产生它的 exact viewport/layout snapshot 相关联；只在证明缺少语义时设计最小 Engine receipt，不先做 GPU/零拷贝/Rust Host 重写。`
+CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
+NEXT_READY: `READY — 在真实 helper/session 路径，对同一可见 tile 的 edit、invalidation、ticket/revision、接受与呈现加有界顺序证据。用全新 tile key 得到独立像素对照；区分短暂旧像素、合法的同网格滚动缓存复用和最终收敛。只有前端现有栅栏无法区分时再设计 Engine receipt。`
 VALIDATION_STATUS: `841bcbb 封版 M7-2。精确 26.8.3.1 stage-33：manifest a1ad82e1…，stage identity 20b966fc…，ABI lok26-unstable-tail-v5，capability writer.visible-page-geometry v2；0021 patch b208712b… 在实际已编译源上 --fuzz=0 逆向 dry-run PASS。诊断保留 Page 4 viewport / Page 1 ruler callback 分叉；Core oracle 证明 schema-2 first/middle/boundary/last 的 page+print bounds、writable/readonly、Undo/Redo=0 与输入不变，report 329ab64e…。typed consumer 以 authoritative visible page 投影 page band/print area，旧 callback 仅保留 unit；stale/malformed/document switch/helper restart 继续 fail closed。stage-33 目标构建 PASS；隔离 offscreen targeted CTest 4/4 PASS（122.13s），private KWin/DBus Shared Core Smoke 11/11 PASS（23.13s，fcitx=null，report 6e28e2e4…）。DPR1 代表 PNG c106eaeff… 已实际检查，Page 4 内容/status/ruler band 一致，QML warnings=0。未带显式 active-host flag 的 smoke 在创建私有进程前 fail closed，负证据保留。完整 M1 差分强门禁及 Production Promotion NOT RUN。`
-CI_SOURCE: `8a83c6e33768f4065c2ad4f05c4b4960877e5b8c`
+CI_SOURCE: `0274016a126e1b7381f2c5db804c12ad5148c1fd`
 CI_STATUS: `SUCCESS`
 
-最新验证应用 source：`dd558150b676ba62fce2a9be63b2a28fd4fff16f`
+最新验证应用 source：`6b8003874fb4fabbe37f70eb030c4d285584d0b5`
 
-此 source 相对 M7 的应用验证仅追加根 CMake 声明整理。同一新 build 目录在前后生成的
+应用相对 M7 仅追加根 CMake 声明整理。同一新 build 目录在前后生成的
 compile database、应用及 helper 的 Ninja 命令逐字节相同，122 项本机 CTest 注册及属性完全一致。
 M7 运行时结果继续绑定 `841bcbb` 的 stage-33。本次维护未重新编译应用或运行 GUI/CTest。
+随后 M8-1 新编译的独立 Kit 探针及链接 stage-33 原有 backend 的隔离回归按
+[M8-1 运行时证据](../runtime-contract.md#m8-1-same-geometry-render-preflight)记录。
 
 ### 26.8 迁移与平台交付
 
@@ -55,9 +57,9 @@ Git 中的 [M7-2 运行时契约](../runtime-contract.md#m7-2-visible-page-corre
 ### Current Remainder Audit
 
 - Project Health Maintenance 已收尾。恢复检查识别实际实验开发引用；非开发引用仍需精确核对，实验线 CI 已启用并通过首轮。主线当前默认 25.8.3.2，正式迁移仍需完整差分和 Human。
-- M7 已封版，回到 M8-1。先区分同一视口几何下的像素变化与现有 IPC 对迟到结果的处理，再决定是否需要 Engine receipt。M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。既有 REVIEW_PENDING 边界保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
+- M7 已封版。M8-1 原生对照中，真实编辑让同一 tile 像素改变，schema-2 几何完全相同，第二次 paint 返回前未观察到 native tile invalidation。隔离 helper 的已有用例证明当前失效、取消与重建路径可收敛。逐批首帧与短暂旧像素仍需直接证据。M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。既有 REVIEW_PENDING 边界保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
 
-### Phase 2 Architecture Batch — M8-1 / Viewport-correlated render receipt preflight — CONTRACT
+### Phase 2 Architecture Batch — M8-1 / Viewport-correlated render receipt preflight — DOING
 
 ```text
 ROOT_CAUSE: M7 now correlates page status and ruler geometry to one viewport snapshot, while rendered tile batches still cross the helper boundary with only frontend epoch/revision/ticket identity; those fields reject known stale work but do not prove that accepted pixels and M7 geometry describe the same Writer layout moment.

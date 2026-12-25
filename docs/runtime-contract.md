@@ -3699,3 +3699,50 @@ CTest 4/4 PASS；私有 DBus/KWin 的 Shared Core Smoke 11/11 PASS（report
 
 M7-2 是只读 geometry contract，没有改变文档、history、dirty 或 save/reopen 语义。
 完整 M1 差分强门禁未运行，26.8 Production Promotion 仍为 Human / BLOCKED。
+
+## M8-1 same-geometry render preflight
+
+The [native probe](../tests/engine-loop/kit-visible-page-geometry.cxx) and its
+[driver](../tests/engine-loop/check-visible-page-geometry.py) at
+`6b8003874fb4fabbe37f70eb030c4d285584d0b5` ran against the M7-2 stage-33 manifest
+`a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d`.
+On the first page of a generated Writer document, one paste changed the Undo
+count from 0 to 1. Two identical paints before the edit matched each other.
+Two identical paints after the edit also matched each other. The before and
+after pixel digests differed while every schema-2 geometry field remained equal
+across both paint sequences. No native tile invalidation was observed in the
+recorded paste-to-paint window. The input ODT was byte-identical afterwards.
+
+With stage-33 sources and runtime staged together, a Linux reproduction from the
+repository root is:
+
+```bash
+# stage points to the reviewed M7-2 stage, with src/engine/lok26 and runtime/.
+probe_run=$(mktemp -d "$PWD/.local/m8-native.XXXXXX")
+read -r -a qt_core_flags <<< "$(pkg-config --cflags --libs Qt6Core)"
+c++ -std=c++20 -O2 -fPIC -I "$stage/src/engine/lok26" \
+  tests/engine-loop/kit-visible-page-geometry.cxx "${qt_core_flags[@]}" -ldl \
+  -o "$probe_run/kit-geometry"
+python3 tests/engine-loop/check-visible-page-geometry.py "$stage/runtime/program" \
+  "$probe_run/kit-geometry" "$probe_run/comparison" \
+  --compare-paint-manifest a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d
+```
+
+The old geometry-only mode and readonly control passed. A mismatched manifest
+was refused before creating the run directory. The first probe link failed with
+Qt's protected-symbol copy relocation. Building with `-fPIC` resolved it.
+Comparison report SHA-256 is
+`bfd42323a8b0cf62a18ac21a2cfe2a3c6ec2624a648808c165862d53a2a640d9`, with raw
+events `3aa89f7e078623f45306de647c02e5c509f9349620063b595e85aeb812d90bb8`.
+Both remain under the ignored `.local/m8-render-preflight.ZDUtFd/` run.
+
+Existing helper regressions were linked from the sealed stage-33 backend and
+test-support archives with the unchanged rendering test source. In separate
+private offscreen runs, large viewport cancellation, both reflow rows,
+rapid edits plus zoom and helper death during transfer passed. The normal
+and fault Qt Test logs were 6/6 and 3/3 including setup and cleanup, with
+SHA-256 `97a7b0b906fbd166cd83ad72a4b92102121ea4debf2a10b02ec5c197953f51ee`
+and `70d6192e850a49259d075a1ef78f0a2fc7130905faef4554a411b8a839f62e52`.
+The contract runs compared settled pixels with a fresh paint. M8-1 still
+needs per-batch evidence of what reached the canvas before convergence.
+Geometry equality alone cannot identify a rendered content revision.

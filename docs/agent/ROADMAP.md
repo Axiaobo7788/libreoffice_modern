@@ -66,7 +66,7 @@ M7    Engine VCL / Geometry                            DONE / SEALED
       M7-2 Visible-page-correlated ruler geometry      DONE / SEALED
   ↓
 M8    Rendering Transport v2                           ACTIVE
-      M8-1 Viewport-correlated render receipt preflight CONTRACT
+      M8-1 Viewport-correlated render receipt preflight DOING
   ↓
 M9    Rust Engine Host                                 FUTURE
   ↓
@@ -88,7 +88,7 @@ callback 的页身份/页带。Governance Rollover 已激活 M8-1，先验证 ti
 
 接下来的验收依赖分三条记录：
 
-- **渲染**：M8-1 目前为 CONTRACT。先在已验证的 26.8 候选上，跟踪滚动、缩放和重排时视口、页几何、tile 接受及失效顺序。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
+- **渲染**：M8-1 已启动。[原生像素对照](../runtime-contract.md#m8-1-same-geometry-render-preflight)证实页几何相同仍可产生不同 tile，隔离 helper 的相关用例也验证最终收敛。下一步跟踪滚动、缩放和重排中逐批接受及失效顺序，区分合法缓存复用和短暂旧像素。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
 - **正式引擎切换**：锁定候选应用、helper、Core 补丁和 manifest，在同一候选上闭合输入顺序、保存重开、Undo/Redo 与恢复等差分强门禁，再提交 Human 投产决定。保留 [M1 原版负证据](../runtime-contract.md#m1-stock-differential) 作为对照。
 - **Windows**：先验证 [原生 helper 运行与部署](../platform-compatibility.md#windows-preview-and-release-gates)，再考虑 Windows 预览包。Windows Release 仍待平台验收。
 
