@@ -597,7 +597,8 @@ Rectangle {
             font.pixelSize: LmTheme.smallSize
             horizontalPadding: 2
             verticalPadding: 0
-            Layout.preferredWidth: LmTheme.density === 2 ? 48 : 35
+            Layout.preferredWidth: Math.max(LmTheme.density === 2 ? 48 : 35,
+                                            Math.ceil(implicitContentWidth + leftPadding + rightPadding))
             Layout.minimumWidth: Layout.preferredWidth
             Layout.maximumWidth: Layout.preferredWidth
             Layout.preferredHeight: root.statusControlHeight

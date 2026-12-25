@@ -68,6 +68,19 @@ lm_register_ctest(
   EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
 
 lm_register_ctest(
+  NAME classic-view-page-zoom-rendering
+  TARGET classic-view-sidebar-ui-tests
+  CASES classicNonFirstPageZoomFrameMatchesFreshTile
+  MODE OFFSCREEN_PRIVATE
+  EVIDENCE_CLASS CONTRACT
+  DOMAIN CORE_RENDERING
+  SCHEDULING CAN_PARALLEL
+  LAUNCHER_TIMEOUT 120
+  CTEST_TIMEOUT 150
+  FIXTURES_REQUIRED documents
+  EXTRA_ENV "LM_TEST_DOCUMENT=${LM_CONTROLLED_DOCUMENT}")
+
+lm_register_ctest(
   NAME classic-view-rendering-fault
   TARGET classic-view-sidebar-ui-tests
   CASES classicHelperRecoveryFrameMatchesFreshTile

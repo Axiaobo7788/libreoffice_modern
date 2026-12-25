@@ -1611,6 +1611,106 @@ private slots:
     QVERIFY(settledFrame.save(evidence + "/m8-same-grid-after.png"));
     QCOMPARE(settledFrame, tileCrop(oracle));
   }
+  void classicNonFirstPageZoomFrameMatchesFreshTile() {
+    using Access = lm::test::SessionTestAccess;
+    QVERIFY(QGuiApplication::platformName() == "offscreen");
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    session->open(QUrl::fromLocalFile(qEnvironmentVariable("LM_TEST_DOCUMENT")));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->physicalPageCount() >= 3,
+                             20000);
+    window->contentItem()->forceActiveFocus();
+    QVERIFY(!document->hasActiveFocus());
+    const int middlePage = (session->physicalPageCount() + 1) / 2;
+    const int lastPage = session->physicalPageCount();
+    const qreal dpr = window->devicePixelRatio();
+    QImage previousFrame;
+    for (const auto [page, zoom] : {std::pair{middlePage, 1.0},
+                                    std::pair{middlePage, 1.25},
+                                    std::pair{lastPage, 1.0},
+                                    std::pair{lastPage, 1.25}}) {
+      document->setZoom(zoom);
+      const auto pageHeight = session->documentSize().height() /
+                              session->physicalPageCount();
+      document->setScrollY((page - 1) * pageHeight * zoom / 15.0 + 80);
+      QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), page, 15000);
+      const auto extent = session->currentPhysicalPageExtent();
+      QVERIFY(extent.isValid());
+      QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady() &&
+                                   session->pendingTileCount() == 0 &&
+                                   Access::visiblePageGeometryGeneration(*session) ==
+                                       Access::viewportGeneration(*session) &&
+                                   session->currentPhysicalPage() == page,
+                               15000);
+      const QSize cropSize(qRound(48 * dpr), qRound(48 * dpr));
+      const QRect tileCropRect(QPoint(qRound(64 * dpr), qRound(64 * dpr)), cropSize);
+      const auto tiles = Access::visibleTiles(*session);
+      const auto selected = std::find_if(tiles.begin(), tiles.end(), [&](const auto &tile) {
+        const auto local = document->documentToItem(tile.twips.topLeft()) +
+                           QPointF(64, 64);
+        const auto image = session->tile(tile.key);
+        if (!extent.contains(tile.twips.center()) || local.x() < 16 ||
+            local.x() + 48 >= document->width() || local.y() < 16 ||
+            local.y() + 48 >= document->height() ||
+            !image.rect().contains(tileCropRect))
+          return false;
+        const auto crop = image.copy(tileCropRect).convertToFormat(QImage::Format_RGB32);
+        for (int y = 0; y < crop.height(); ++y)
+          for (int x = 0; x < crop.width(); ++x)
+            if (qGray(crop.pixel(x, y)) < 230)
+              return true;
+        return false;
+      });
+      QVERIFY(selected != tiles.end());
+      const auto tile = *selected;
+      const auto cached = session->tile(tile.key);
+      QVERIFY(!cached.isNull());
+      const auto local = document->documentToItem(tile.twips.topLeft()) +
+                         QPointF(64, 64);
+      const auto scene = document->mapToScene(local);
+      const QRect frameCropRect(QPoint(qRound(scene.x() * dpr),
+                                      qRound(scene.y() * dpr)), cropSize);
+      QImage displayed;
+      QMetaObject::Connection frameConnection = connect(window, &QQuickWindow::frameSwapped,
+          document, [&] {
+            const auto frame = window->screen()->grabWindow(window->winId()).toImage();
+            displayed = frame.rect().contains(frameCropRect)
+                ? frame.copy(frameCropRect).convertToFormat(QImage::Format_RGB32)
+                : QImage();
+          });
+      window->update();
+      QTRY_VERIFY_WITH_TIMEOUT(!displayed.isNull(), 10000);
+      auto expected = cached.copy(tileCropRect).convertToFormat(QImage::Format_RGB32);
+      expected.setDevicePixelRatio(dpr);
+      if (!previousFrame.isNull())
+        QVERIFY(expected != previousFrame);
+      QCOMPARE(displayed, expected);
+      previousFrame = displayed;
+      disconnect(frameConnection);
+
+      document->setSession(nullptr);
+      auto fresh = tile;
+      fresh.key.prepend("m8-page-zoom-oracle/");
+      session->setVisibleTiles({fresh});
+      QTRY_VERIFY_WITH_TIMEOUT(!session->tile(fresh.key).isNull(), 10000);
+      QCOMPARE(session->tile(fresh.key), cached);
+      document->setSession(session);
+      QVERIFY(displayed.save(evidence + QString("/m8-page-%1-zoom-%2.png")
+                                      .arg(page).arg(qRound(zoom * 100))));
+    }
+  }
   void classicHelperRecoveryFrameMatchesFreshTile() {
 #ifndef Q_OS_UNIX
     QSKIP("Helper process fault injection requires Unix signals");
