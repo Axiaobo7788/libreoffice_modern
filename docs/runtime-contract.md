@@ -3751,6 +3751,9 @@ M7-2 是只读 geometry contract，没有改变文档、history、dirty 或 save
 
 ## M8-1 same-geometry render preflight
 
+Ubuntu 22.04 原生 26.8.3.1 manifest `4269f5bb57a6473adb99065f44e28a90313f9bb8fa7e29c9e48eab7e4b015437` 的 bounded 后续：`classic-view-page-zoom-rendering` 在受控 8 页文档的第 4、8 页，以 100%、125% 缩放分别在 DPR1/2 对照帧像素、带墨迹缓存瓦片与独立新 key 重绘，4 个情形每个 DPR 均 PASS。渲染样本在 `.local/isolated-gui/m8-page-zoom-final-dpr1/20261225-172045-46f451ac02/` 和 `.local/isolated-gui/m8-page-zoom-rendering-dpr2/20261225-172017-7299b38e78/`。初次用 `goToPage` 但无文本上下文的拒绝、DPR2 像素一致而元数据不一致时断言失败及退出 SIGSEGV 均保留在同系列失败目录；后续按真实滚动定位并将 Core 图像 DPR 元数据归一后通过。现有 zoom 工作流曾揭示 300% 标签裁切，内容宽度布局后独立 private offscreen 通过。此处仅证明静态中/末页的像素收敛，不证明跨编辑/重排或部分可见页的因果回执。
+
+
 The [native probe](../tests/engine-loop/kit-visible-page-geometry.cxx) and its
 [driver](../tests/engine-loop/check-visible-page-geometry.py) at
 `6b8003874fb4fabbe37f70eb030c4d285584d0b5` ran against the M7-2 stage-33 manifest
