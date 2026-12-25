@@ -124,7 +124,33 @@ def verify(events):
     return samples['initial']['readOnly']
 
 
-def exercise(program, probe, source, root, mode):
+def verify_paint_comparison(events):
+    comparison = [event for event in events if 'paint' in event or 'renderProbePasteAccepted' in event]
+    before, paste, after = comparison
+    assert before['paint'] == 'before-edit' and after['paint'] == 'after-edit'
+    assert paste == {'renderProbePasteAccepted': True}
+    assert before['undo'] == before['redo'] == after['redo'] == 0 and after['undo'] == 1
+    for sample in (before, after):
+        assert len(sample['pixels']) == 64 and sample['pixels'] == sample['repeatPixels']
+    reference = before['geometryBeforePaint']
+    assert reference['status'] == 'ready' and reference['pageStatus'] == 'Page 1 of 4'
+    assert reference['visible'] == events[1]['document']['pages'][0]
+    assert before['geometryAfterPaint'] == after['geometryBeforePaint'] == after['geometryAfterPaint'] == reference
+    assert before['pixels'] != after['pixels']
+    paste_enter = events.index({'renderProbeBoundary': 'paste-enter'})
+    paste_return = events.index(paste)
+    paint_enter = events.index({'renderProbeBoundary': 'paint-after-enter'})
+    paint_return = events.index(after)
+    assert paste_enter < paste_return < paint_enter < paint_return
+    return {'before': before['pixels'], 'after': after['pixels'], 'unchangedGeometry': True,
+            'history': [before['undo'], after['undo']],
+            'invalidationEventIndices': [i for i, event in enumerate(events)
+                                         if 'tileInvalidation' in event],
+            'pasteEnterIndex': paste_enter, 'pasteReturnIndex': paste_return,
+            'paintEnterIndex': paint_enter, 'paintReturnIndex': paint_return}
+
+
+def exercise(program, probe, source, root, mode, *, compare_paint=False):
     run = root / mode
     run.mkdir()
     owned = run / 'input.odt'
@@ -138,6 +164,9 @@ def exercise(program, probe, source, root, mode):
                VCL_HIDE_WINDOWS='1', SAL_DISABLE_OPENCL='1',
                OOO_DISABLE_RECOVERY='1', DBUS_SESSION_BUS_ADDRESS='disabled:',
                URE_BOOTSTRAP=(program / 'fundamentalrc').as_uri())
+    if compare_paint:
+        assert mode == 'writable'
+        env['LM_RENDER_PROBE_COMPARE_PAINT'] = '1'
     for key in ('HOME', 'TMPDIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME',
                 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR'):
         (run / key).mkdir(mode=0o700)
@@ -148,11 +177,16 @@ def exercise(program, probe, source, root, mode):
                                 stdout=stdout, stderr=stderr)
     assert result.returncode == 0, (result.returncode, (run / 'stderr').read_text())
     assert not (run / 'stderr').read_bytes()
-    access = verify(rows(run / 'events.jsonl'))
+    events = rows(run / 'events.jsonl')
+    access = verify(events)
+    assert access['modelReadOnly'] == ('true' if mode == 'readonly' else 'false')
     assert sha(owned) == source_hash
-    return {'exit': result.returncode, 'events': sha(run / 'events.jsonl'),
-            'stderr': sha(run / 'stderr'), 'input': source_hash,
-            'access': access}
+    record = {'exit': result.returncode, 'events': sha(run / 'events.jsonl'),
+              'stderr': sha(run / 'stderr'), 'input': source_hash,
+              'access': access}
+    if compare_paint:
+        record['paintComparison'] = verify_paint_comparison(events)
+    return record
 
 
 def main():
@@ -160,12 +194,26 @@ def main():
     parser.add_argument('program', type=Path)
     parser.add_argument('probe', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--compare-paint-manifest', metavar='SHA256',
+                        help='Also compare native pixels before and after an edit on this pinned stage')
     args = parser.parse_args()
     root = args.out.resolve()
     local = Path(__file__).resolve().parents[2] / '.local'
     if (not __debug__ or root.exists() or not root.is_relative_to(local.resolve())
             or not args.program.resolve().is_dir() or not args.probe.resolve().is_file()):
         parser.error('Use active assertions, a fresh .local output and reviewed runtime/probe')
+    program = args.program.resolve()
+    libraries = ('libsofficeapp.so', 'libswlo.so', 'libvcllo.so')
+    runtime_libraries = {name: sha(program / name) for name in libraries}
+    if args.compare_paint_manifest:
+        manifest = program.parent / 'manifest.json'
+        if not manifest.is_file() or sha(manifest) != args.compare_paint_manifest:
+            parser.error('Paint comparison requires the exact reviewed runtime manifest')
+        metadata = json.loads(manifest.read_bytes())
+        files = {entry['path']: entry['sha256'] for entry in metadata['files']}
+        if (metadata['engineContract']['abi'] != 'lok26-unstable-tail-v5'
+                or any(files.get(f'program/{name}') != runtime_libraries[name] for name in libraries)):
+            parser.error('Paint comparison requires the matching v5 Core libraries')
     root.mkdir(mode=0o700)
     source = root / 'source.odt'
     generate(source)
@@ -174,20 +222,21 @@ def main():
         'source': source_hash,
         'probe': sha(args.probe.resolve()),
         'driver': sha(Path(__file__)),
-        'runtimeLibraries': {
-            name: sha(args.program.resolve() / name)
-            for name in ('libsofficeapp.so', 'libswlo.so', 'libvcllo.so')},
-        'writable': exercise(args.program.resolve(), args.probe.resolve(), source,
-                             root, 'writable'),
-        'readonly': exercise(args.program.resolve(), args.probe.resolve(), source,
-                             root, 'readonly'),
+        'runtimeLibraries': runtime_libraries,
+        'writable': exercise(program, args.probe.resolve(), source, root, 'writable',
+                             compare_paint=bool(args.compare_paint_manifest)),
+        'readonly': exercise(program, args.probe.resolve(), source, root, 'readonly'),
     }
+    if args.compare_paint_manifest:
+        report['manifest'] = args.compare_paint_manifest
     assert sha(source) == source_hash
     with (root / 'report.json').open('x') as stream:
         json.dump(report, stream, indent=2)
     print('Verified atomic visible-page and print geometry for '
           'first/middle/boundary/last areas, writable/read-only access, '
           'clean history and unchanged input')
+    if args.compare_paint_manifest:
+        print('Different stable tile bytes with identical native page geometry after one edit')
 
 
 if __name__ == '__main__':

@@ -1,10 +1,12 @@
 // Public Kit only. Verify the Writer visible-page geometry snapshot contract.
 #include <QByteArray>
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStringList>
 #define LOK_USE_UNSTABLE_API
+#include <LibreOfficeKit/LibreOfficeKitEnums.h>
 #include <LibreOfficeKit/LibreOfficeKitInit.h>
 #include <algorithm>
 #include <cstdio>
@@ -23,7 +25,7 @@ struct Rect {
     int height = 0;
 };
 
-enum Phase { Load, Middle, Boundary, Last, Close, Done };
+enum Phase { Load, Middle, Boundary, Last, PaintBeforeEdit, PaintAfterEdit, Close, Done };
 
 struct Loop {
     LibreOfficeKit* kit = nullptr;
@@ -31,12 +33,20 @@ struct Loop {
     int owner = 0;
     Phase phase = Load;
     bool active = false;
+    bool comparePaint = false;
+    bool tracePaintEvents = false;
     QList<Rect> pages;
 } loop;
 
 void log(const QJsonObject& event)
 {
     std::puts(QJsonDocument(event).toJson(QJsonDocument::Compact).constData());
+}
+
+void traceInvalidation(int type, const char* payload, void*)
+{
+    if (loop.tracePaintEvents && type == LOK_CALLBACK_INVALIDATE_TILES)
+        log({ { "tileInvalidation", QString::fromUtf8(payload ? payload : "") } });
 }
 
 int count(const char* command)
@@ -145,6 +155,27 @@ void expose(const char* stage, const Rect& area)
     sample(stage, &area);
 }
 
+QByteArray paintDigest(const Rect& area)
+{
+    constexpr int width = 384;
+    constexpr int height = 512;
+    QByteArray pixels(width * height * 4, '\0');
+    loop.doc->pClass->paintTile(loop.doc, reinterpret_cast<unsigned char*>(pixels.data()),
+                               width, height, area.x, area.y, area.width, area.height);
+    return QCryptographicHash::hash(pixels, QCryptographicHash::Sha256).toHex();
+}
+
+void samplePaint(const char* phase, const Rect& area)
+{
+    const auto geometryBeforePaint = geometry();
+    const auto pixels = paintDigest(area);
+    const auto repeat = paintDigest(area);
+    log({ { "paint", phase }, { "geometryBeforePaint", geometryBeforePaint },
+          { "geometryAfterPaint", geometry() }, { "pixels", QString::fromLatin1(pixels) },
+          { "repeatPixels", QString::fromLatin1(repeat) }, { "undo", count(".uno:UndoCount") },
+          { "redo", count(".uno:RedoCount") } });
+}
+
 void step()
 {
     switch (loop.phase) {
@@ -152,6 +183,8 @@ void step()
         loop.doc = loop.kit->pClass->documentLoad(loop.kit, std::getenv("INPUT"));
         if (!loop.doc || loop.doc->pClass->nSize != sizeof(LibreOfficeKitDocumentClass))
             std::_Exit(9);
+        if (loop.comparePaint)
+            loop.doc->pClass->registerCallback(loop.doc, traceInvalidation, nullptr);
         loop.doc->pClass->initializeForRendering(loop.doc, "{}");
         long width = 0;
         long height = 0;
@@ -182,6 +215,30 @@ void step()
         return;
     case Last:
         expose("last", inner(loop.pages.last()));
+        loop.phase = loop.comparePaint ? PaintBeforeEdit : Close;
+        return;
+    case PaintBeforeEdit: {
+        const Rect area = loop.pages.first();
+        loop.doc->pClass->setClientVisibleArea(loop.doc, area.x, area.y, area.width, area.height);
+        samplePaint("before-edit", area);
+        // The worker also registers before rendering initialization. Limit the
+        // trace to the edit and subsequent owner-loop turns.
+        loop.tracePaintEvents = true;
+        constexpr char text[] = "Visible tile edit ";
+        log({ { "renderProbeBoundary", "paste-enter" } });
+        const bool pasted = loop.doc->pClass->paste(
+            loop.doc, "text/plain;charset=utf-8", text, sizeof(text) - 1);
+        log({ { "renderProbePasteAccepted", pasted } });
+        if (!pasted)
+            std::_Exit(16);
+        loop.phase = PaintAfterEdit;
+        return;
+    }
+    case PaintAfterEdit:
+        // Use the same exact tile and viewport without waiting on an unrelated
+        // callback. The driver checks that a real edit changed native history.
+        log({ { "renderProbeBoundary", "paint-after-enter" } });
+        samplePaint("after-edit", loop.pages.first());
         loop.phase = Close;
         return;
     case Close:
@@ -218,6 +275,7 @@ int main()
     if (std::strcmp(std::getenv("SAL_USE_VCLPLUGIN"), "svp")
         || std::strcmp(std::getenv("SAL_LOK_OPTIONS"), "unipoll"))
         return 2;
+    loop.comparePaint = std::getenv("LM_RENDER_PROBE_COMPARE_PAINT") != nullptr;
     std::setbuf(stdout, nullptr);
     std::thread([] {
         loop.owner = gettid();
