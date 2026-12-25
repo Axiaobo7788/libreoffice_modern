@@ -1,4 +1,4 @@
-inline constexpr char kitManifestPin[] = "a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d";
+inline constexpr char kitManifestPin[] = "4269f5bb57a6473adb99065f44e28a90313f9bb8fa7e29c9e48eab7e4b015437";
 inline constexpr char kitEngineContractId[] = "org.libreoffice-modern.engine";
 inline constexpr char kitEngineContractVersion[] = "0.1";
 inline constexpr char kitEngineContractAbi[] = "lok26-unstable-tail-v5";

@@ -1710,6 +1710,8 @@ private slots:
     recoveredEpoch = session->documentEpoch();
     QVERIFY(recoveredEpoch != oldEpoch);
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QVERIFY(session->documentEpoch() >= recoveredEpoch);
+    recoveredEpoch = session->documentEpoch();
     QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady(), 15000);
 
     const auto newTiles = Access::visibleTiles(*session);
@@ -1724,10 +1726,13 @@ private slots:
     QVERIFY(!recoveredTile.isNull());
     const auto expectedFrame = tileCrop(recoveredTile);
     QVERIFY(expectedFrame != oldFrame);
+    window->update();
+    QTRY_VERIFY_WITH_TIMEOUT(!recoveredFrames.isEmpty(), 10000);
     QTRY_COMPARE_WITH_TIMEOUT(displayed, expectedFrame, 10000);
-    QVERIFY(!recoveredFrames.isEmpty());
-    for (const auto &frame : recoveredFrames)
+    for (const auto &frame : recoveredFrames) {
+      QVERIFY2(!frame.isNull(), "Ready new epoch published an empty frame");
       QVERIFY2(frame != oldFrame, "Old document pixels reached a ready new epoch");
+    }
     const auto settledFrame = displayed;
 
     document->setSession(nullptr);

@@ -28,6 +28,8 @@ jobs:
           python3 scripts/agent/test-validation-plan.py
           python3 scripts/test/test-isolated-gui-launcher.py
           python3 scripts/runtime/test-runtime-tool.py
+          python3 scripts/runtime/test-stage-native-kit.py
+          bash -n scripts/runtime/configure-native-core.sh
           python3 -m py_compile scripts/runtime/relocation-test.py
           python3 scripts/test/verify-test-inventory.py --strict-normal-fault
           python3 -m py_compile scripts/agent/run-core-smoke.py

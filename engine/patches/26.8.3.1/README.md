@@ -87,6 +87,49 @@ handoff. The exact development Kit is recovered via the
 [Linux handoff assets](../../../docs/validation-development.md#fresh-linux-environment-and-handoff-assets).
 Changing its pin requires independent ABI, runtime, and document verification.
 
+### Ubuntu 22.04 native development recovery
+
+On Ubuntu 22.04, GCC 11 is below the 26.8 build minimum. Use Clang 18 and
+Python 3.12+ on `PATH`. The host's md4c, xmlsec, HarfBuzz and graphite
+packages do not satisfy this Core configuration; the native configure script
+uses the upstream bundled versions and records its exact choices in
+`config_host.mk`. Resolve missing development headers through the system
+package manager; let `make fetch` retrieve checksummed upstream external
+sources from `download.lst`. Keep pristine and patched trees independent,
+following the zero-fuzz replay above.
+
+```sh
+candidate="$PWD/.local/core-26.8.3.1/candidate/libreoffice-26.8.3.1"
+# First put a Python 3.12+ environment on PATH. The Core checkout is already
+# replayed from the verified archive; do not run configure on the pristine tree.
+scripts/runtime/configure-native-core.sh "$candidate"
+make -C "$candidate" fetch
+# Use the component targets below with -j2 -l2 on a two-CPU host.
+# Prevent archive builds nested under Modern from inheriting its Git BuildId.
+export GIT_CEILING_DIRECTORIES="$PWD"
+```
+
+The generated `program/versionrc` must contain exactly one empty `buildid=`
+line (source-archive convention), **not** a Modern commit. An empty BuildId
+alone is not provenance: the native staging tool rechecks the pristine tree,
+complete patch surface, upstream archive SHA-256, built LOK headers, configured
+version, required Writer services, all staged file digests and ELF dependencies.
+Stage into a new ignored directory only after the component builds complete:
+
+```sh
+python3 scripts/runtime/test-stage-native-kit.py
+python3 scripts/runtime/stage-native-kit.py \
+  .local/core-26.8.3.1/libreoffice-26.8.3.1.tar.xz \
+  .local/core-26.8.3.1/pristine/libreoffice-26.8.3.1 \
+  "$candidate" .local/native-kit-26.8.3.1
+```
+
+The output includes a manifest, source/config/patch and ELF dependency
+attestation, but it does **not** change the Modern Engine's immutable
+`kitManifestPin`. Verify the new manifest and its admission checks before
+pinning the new digest and rebuilding the helper; no native build constitutes
+Production Promotion or a distributable package.
+
 ## Historical entry differential
 
 [The stock probe](../../../tests/stock-lok/README.md) observed a return
