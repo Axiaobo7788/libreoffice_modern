@@ -27,10 +27,11 @@ class NativeStageIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory) / 'archive'
             archive.write_bytes(b'not the pinned upstream archive')
-            dest = stage['ROOT'] / '.local' / f'native-stage-negative-{uuid.uuid4().hex}'
-            with patch.object(stage['platform'], 'machine', return_value='x86_64'):
-                with self.assertRaisesRegex(ValueError, 'source archive SHA-256 mismatch'):
-                    stage['stage'](archive, Path(directory), Path(directory) / 'candidate', dest)
+            dest = Path(directory) / '.local' / f'native-stage-negative-{uuid.uuid4().hex}'
+            with patch.dict(stage['stage'].__globals__, ROOT=Path(directory)):
+                with patch.object(stage['platform'], 'machine', return_value='x86_64'):
+                    with self.assertRaisesRegex(ValueError, 'source archive SHA-256 mismatch'):
+                        stage['stage'](archive, Path(directory), Path(directory) / 'candidate', dest)
             self.assertFalse(dest.exists())
 
 

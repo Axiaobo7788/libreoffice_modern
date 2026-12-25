@@ -44,13 +44,13 @@ def validate_build_identity(versionrc, config):
 
 
 def stage(archive, pristine, built, dest):
-    local = (ROOT / '.local').resolve(strict=True)
-    if dest.exists() or dest.is_symlink() or not dest.resolve().is_relative_to(local) or dest.resolve() == local:
-        raise ValueError('Use an absent destination under the ignored .local directory')
     if platform.machine() != 'x86_64':
         raise ValueError('Native Kit requires x86_64')
     if digest(archive) != SOURCE_SHA256:
         raise ValueError('Official source archive SHA-256 mismatch')
+    local = (ROOT / '.local').resolve(strict=True)
+    if dest.exists() or dest.is_symlink() or not dest.resolve().is_relative_to(local) or dest.resolve() == local:
+        raise ValueError('Use an absent destination under the ignored .local directory')
     if pristine.resolve() == built.resolve():
         raise ValueError('Pristine and patched source trees must be independent')
     flags = dict.fromkeys('''model counts history selected_tab savepoint annotation
