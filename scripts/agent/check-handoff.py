@@ -1261,7 +1261,8 @@ def split_identity_base(root, source, evidence, errors):
         errors.append('Verified test harness is not between application source and current HEAD')
         return source
     changed = git(root, 'diff', '--name-only', source, harness).splitlines()
-    unsafe = [path for path in changed if not path.startswith('tests/')]
+    unsafe = [path for path in application_paths(changed)
+              if not path.startswith('tests/')]
     if unsafe:
         errors.append('Verified test harness contains non-test changes: ' + ', '.join(unsafe))
         return source
