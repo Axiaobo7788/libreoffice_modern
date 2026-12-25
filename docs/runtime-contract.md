@@ -3776,3 +3776,20 @@ and `70d6192e850a49259d075a1ef78f0a2fc7130905faef4554a411b8a839f62e52`.
 The contract runs compared settled pixels with a fresh paint. M8-1 still
 needs per-batch evidence of what reached the canvas before convergence.
 Geometry equality alone cannot identify a rendered content revision.
+
+The direct-build regression at test harness `df9681da7f6442b0817298f948614be2e25c65d9`
+queues paint and paste in both orders for one visible tile. It records the
+helper ticket/revision, invalidation, native paragraph observation, and image
+publication to the visible cache on a monotonic clock. In the paint-first case,
+revision 2 published the old image before the updated paragraph was observed.
+In the edit-first case, the old ticket returned an empty batch after
+invalidation. Neither case published the pre-edit image after the new
+paragraph was observed. Both reached revision 4, matched a fresh-key pixel
+oracle, and retained the same authoritative visible geometry.
+
+The rendering contract and fault registrations passed, with 18 and 4 Qt Test
+passes including setup and cleanup. The contract log SHA-256 is
+`be053c8ba4ea19bbefab2c26a4c9d8a0b0b6cfec519a6f1ac8a4fbf3c02ee361`.
+The observer sees cache publication. It still takes a separate Writer canvas
+check to correlate an actual frame swap and same-grid scrolling with those
+images. These two orderings provide no evidence for adding an Engine receipt yet.

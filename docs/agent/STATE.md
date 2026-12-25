@@ -20,21 +20,22 @@ Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `856559dd123bdd85bcba14f37c6e4c62f20928d8`
-REMAINDER_AUDIT_SOURCE: `856559dd123bdd85bcba14f37c6e4c62f20928d8`
+CURRENT_CHECKPOINT_SOURCE: `df9681da7f6442b0817298f948614be2e25c65d9`
+REMAINDER_AUDIT_SOURCE: `df9681da7f6442b0817298f948614be2e25c65d9`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
-NEXT_READY: `READY — 在真实 helper/session 路径，对同一可见 tile 的 edit、invalidation、ticket/revision、接受与呈现加有界顺序证据。用全新 tile key 得到独立像素对照；区分短暂旧像素、合法的同网格滚动缓存复用和最终收敛。只有前端现有栅栏无法区分时再设计 Engine receipt。`
-VALIDATION_STATUS: `26.8.3.1 直接开发源码构建、stage-33 runtime 准入、Core 26 个变更文件逐字节重放、Shared Core Smoke 11/11、ODT Tab→粘贴独立保存重开 4/4、DPR1/2 真实 Writer 图片和字段交互通过。完整生产差分矩阵、Windows、native Fcitx 与 Production Promotion NOT RUN。`
-CI_SOURCE: `28bf83cdc3c1c9359576d907adac632227f5bb41`
+NEXT_READY: `READY — 在真实 Writer 画布观察一次同网格滚动并交错重绘。将 frame swap 的像素与当前视口和独立新 tile 对照，区分合法复用、缓存已更新但旧帧仍在显示、以及真正接受了旧瓦片。只有当前栅栏不能解释实证差异时再设计 Engine receipt。`
+VALIDATION_STATUS: `26.8.3.1 直接开发源码构建、stage-33 runtime 准入、Core 26 个变更文件逐字节重放、Shared Core Smoke 11/11、ODT Tab→粘贴独立保存重开 4/4、DPR1/2 真实 Writer 图片和字段交互通过。单瓦片重叠编辑的两个顺序与故障 suite 在独立 test harness 通过，注册 CTest 3/3。完整生产差分矩阵、Windows、native Fcitx 与 Production Promotion NOT RUN。`
+CI_SOURCE: `cd3879030da8068340fd91860118ce4b6a6a6b04`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`856559dd123bdd85bcba14f37c6e4c62f20928d8`
 
-最新验证记录：`.local/development-baseline-26/verified.MhC05Y8c/verification.json`。
+最新验证记录：`.local/development-baseline-26/m8-verified.7jNXVZ3z/verification.json`。
 M7 运行时结果仍绑定 `841bcbb` 的 stage-33。开发基线使用同一 manifest 与二进制 runtime，
-直接从仓库根目录编译 Modern。上方 CI 身份是已观察的上一远端检查点，本次合入需要核对新 HEAD。
-M8-1 独立 Kit 探针与历史 helper 运行结果见 [M8-1 运行时证据](../runtime-contract.md#m8-1-same-geometry-render-preflight)。
+直接从仓库根目录编译 Modern。开发基线 [exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51764822894) 为 SUCCESS。
+M8-1 的独立 Kit、真实 helper/cache 观测及尚未验证的画布呈现边界见
+[M8-1 运行时证据](../runtime-contract.md#m8-1-same-geometry-render-preflight)。
 
 ### 26.8 迁移与平台交付
 
@@ -57,8 +58,11 @@ Git 中的 [M7-2 运行时契约](../runtime-contract.md#m7-2-visible-page-corre
 
 ### Current Remainder Audit
 
-- Project Health Maintenance 已收尾。26.8 开发基线直接构建，25.8.3.2 开发源码由历史 tag 保留。正式投产仍需完整差分和 Human。
-- M7 已封版。M8-1 原生对照中，真实编辑让同一 tile 像素改变，schema-2 几何完全相同，第二次 paint 返回前未观察到 native tile invalidation。隔离 helper 的已有用例证明当前失效、取消与重建路径可收敛。逐批首帧与短暂旧像素仍需直接证据。M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。既有 REVIEW_PENDING 边界保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
+- 26.8 开发基线已直接构建。三个临时远端分支已退休，历史源码保留在三个 checkpoint tag。
+  `agent/private-gui-autonomy` 仍供开放的 Draft PR #3 使用。正式投产仍需完整差分和 Human。
+- M8-1 两种交错顺序均收敛到相同视口的新瓦片像素。当前证据到可见缓存为止。
+  画布帧与同网格滚动复用仍为 READY。M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。
+  既有 REVIEW_PENDING 边界保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
 
 ### Phase 2 Architecture Batch — M8-1 / Viewport-correlated render receipt preflight — DOING
 
@@ -1278,7 +1282,7 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
-| origin/main | `28bf83cdc3c1c9359576d907adac632227f5bb41` |
+| origin/main | `cd3879030da8068340fd91860118ce4b6a6a6b04` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 
