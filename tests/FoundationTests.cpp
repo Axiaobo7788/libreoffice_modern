@@ -25,6 +25,17 @@
 #include <sys/stat.h>
 #endif
 
+namespace lm::test {
+struct RuntimeManifestAccess {
+  static QString verifyInventory(const QString &root) {
+    QFile file(root + "/manifest.json");
+    if (!file.open(QIODevice::ReadOnly))
+      return file.errorString();
+    return RuntimeManifest::verifyInventory(root, file.readAll());
+  }
+};
+} // namespace lm::test
+
 class FoundationTests : public QObject {
   Q_OBJECT
   QTemporaryDir work;
@@ -441,6 +452,8 @@ private slots:
     owned.close(); QTRY_VERIFY(!owned.ready()); QVERIFY(!action->enabled);
   }
   void manifestIntegrityAndCache() {
+    const auto config = lm::RuntimeConfig::discover();
+    QVERIFY2(config.validate().isEmpty(), qPrintable(config.validate()));
     const auto root = work.path() + "/manifest runtime";
     QVERIFY(QDir().mkpath(root + "/program"));
     QFile library(root + "/program/libsofficeapp.so");
@@ -462,20 +475,22 @@ private slots:
                                       {"sha256", QString::fromLatin1(hash)}}}}})
             .toJson());
     manifest.close();
-    QVERIFY(lm::RuntimeManifest::verify(root, true).isEmpty());
+    QVERIFY(lm::RuntimeManifest::verify(root, true).contains("pin mismatch"));
+    QVERIFY(lm::RuntimeManifest::verify(root, false).contains("pin mismatch"));
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(root).isEmpty());
     QVERIFY(
-        lm::RuntimeManifest::verify(root, true).isEmpty()); // Cached content
+        lm::test::RuntimeManifestAccess::verifyInventory(root).isEmpty()); // Cached content
     QFile hidden(root + "/.unlisted-injection");
     QVERIFY(hidden.open(QIODevice::WriteOnly));
     hidden.write("not in manifest");
     hidden.close();
-    QVERIFY(lm::RuntimeManifest::verify(root, true).contains("Unmanifested"));
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(root).contains("Unmanifested"));
     QVERIFY(hidden.remove());
     QVERIFY(library.open(QIODevice::WriteOnly));
     library.write("tampered library with changed size");
     library.close();
     QVERIFY(
-        lm::RuntimeManifest::verify(root, true).contains("SHA256 mismatch"));
+        lm::test::RuntimeManifestAccess::verifyInventory(root).contains("SHA256 mismatch"));
   }
   void runtimeDualBuildContract() {
     auto writeFile = [](const QString &path, const QByteArray &data) {
@@ -515,7 +530,8 @@ private slots:
               .toJson()));
     };
 
-    // 1. Positive dual-build RuntimeConfig::validate() + RuntimeManifest::verify()
+    // 1. Exercise both layouts at the filesystem layer. Neither synthetic
+    // manifest is eligible for admission to the 26.8 Engine.
     const auto splitRoot = work.path() + "/dual-split-runtime";
     createRuntime(splitRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libsofficeapp.so");
@@ -523,33 +539,34 @@ private slots:
     splitConfig.root = splitRoot;
     splitConfig.profile = work.path() + "/dual-split-profile";
     splitConfig.requireManifest = true;
-    QVERIFY2(splitConfig.validate().isEmpty(),
+    QVERIFY2(splitConfig.validate().contains("pin mismatch"),
              qPrintable(splitConfig.validate()));
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(splitRoot).isEmpty());
 
     const auto mergedRoot = work.path() + "/dual-merged-runtime";
-    createRuntime(mergedRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(mergedRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     lm::RuntimeConfig mergedConfig;
     mergedConfig.root = mergedRoot;
     mergedConfig.profile = work.path() + "/dual-merged-profile";
     mergedConfig.requireManifest = true;
-    QVERIFY2(mergedConfig.validate().isEmpty(),
+    QVERIFY2(mergedConfig.validate().contains("pin mismatch"),
              qPrintable(mergedConfig.validate()));
-    QVERIFY2(lm::RuntimeManifest::verify(mergedRoot, true).isEmpty(),
-             qPrintable(lm::RuntimeManifest::verify(mergedRoot, true)));
+    QVERIFY2(lm::test::RuntimeManifestAccess::verifyInventory(mergedRoot).isEmpty(),
+             qPrintable(lm::test::RuntimeManifestAccess::verifyInventory(mergedRoot)));
 
     // 2. Negative RuntimeConfig::validate() missing both core libraries,
     // directory-named core libs, directory-named config files, file-named share,
     // and escaping/broken core-lib symlinks even with requireManifest=false.
     const auto incompleteRoot = work.path() + "/dual-incomplete-runtime";
-    createRuntime(incompleteRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(incompleteRoot, lm::RuntimeManifest::validatedBuild,
                   QString());
     lm::RuntimeConfig incompleteConfig;
     incompleteConfig.root = incompleteRoot;
     incompleteConfig.profile = work.path() + "/dual-incomplete-profile";
     incompleteConfig.requireManifest = true;
     QVERIFY(incompleteConfig.validate().contains("Runtime incomplete:"));
-    QVERIFY(lm::RuntimeManifest::verify(incompleteRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(incompleteRoot)
                 .contains("missing core LibreOffice library"));
 
     for (const auto *fakeCoreDir :
@@ -557,7 +574,7 @@ private slots:
       const auto dirCoreRoot =
           work.path() + QString("/dual-dir-core-") +
           QFileInfo(QString::fromLatin1(fakeCoreDir)).fileName();
-      createRuntime(dirCoreRoot, lm::RuntimeManifest::validatedReleaseBuild,
+      createRuntime(dirCoreRoot, lm::RuntimeManifest::validatedBuild,
                     QString());
       QVERIFY(QDir().mkpath(dirCoreRoot + '/' + fakeCoreDir));
       lm::RuntimeConfig cfg;
@@ -567,12 +584,12 @@ private slots:
       QVERIFY(cfg.validate().contains("Runtime incomplete:"));
       cfg.requireManifest = false;
       QVERIFY(cfg.validate().contains("Runtime incomplete:"));
-      QVERIFY(lm::RuntimeManifest::verify(dirCoreRoot, true)
+      QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(dirCoreRoot)
                   .contains("missing core LibreOffice library"));
     }
 
     const auto badRcRoot = work.path() + "/dual-dir-fundamentalrc";
-    createRuntime(badRcRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(badRcRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(QFile::remove(badRcRoot + "/program/fundamentalrc"));
     QVERIFY(QDir().mkpath(badRcRoot + "/program/fundamentalrc"));
@@ -583,7 +600,7 @@ private slots:
     QVERIFY(badRcConfig.validate().contains("Runtime incomplete: program/fundamentalrc"));
 
     const auto fileShareRoot = work.path() + "/dual-file-share";
-    createRuntime(fileShareRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(fileShareRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(QDir(fileShareRoot + "/share").removeRecursively());
     QVERIFY(writeFile(fileShareRoot + "/share", "not a directory"));
@@ -597,7 +614,7 @@ private slots:
     const auto outsideLib = work.path() + "/outside-libmergedlo.so";
     QVERIFY(writeFile(outsideLib, "outside core lib"));
     const auto escapingCoreRoot = work.path() + "/dual-escaping-core";
-    createRuntime(escapingCoreRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(escapingCoreRoot, lm::RuntimeManifest::validatedBuild,
                   QString());
     QVERIFY(QFile::link(outsideLib, escapingCoreRoot + "/program/libmergedlo.so"));
     lm::RuntimeConfig escapingCoreConfig;
@@ -609,7 +626,7 @@ private slots:
     const auto symlinkShareRoot = work.path() + "/dual-symlink-share";
     const auto outsideShare = work.path() + "/outside-share";
     QVERIFY(QDir().mkpath(outsideShare));
-    createRuntime(symlinkShareRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(symlinkShareRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(QDir(symlinkShareRoot + "/share").removeRecursively());
     QVERIFY(QFile::link(outsideShare, symlinkShareRoot + "/share"));
@@ -629,7 +646,7 @@ private slots:
       const auto &shadowLib = pair.second;
       const auto tag = QFileInfo(shadowLib).fileName();
       const auto commit = validLib.endsWith("libmergedlo.so")
-                              ? lm::RuntimeManifest::validatedReleaseBuild
+                              ? lm::RuntimeManifest::validatedBuild
                               : lm::RuntimeManifest::validatedBuild;
 
       // Empty directory at sibling core-lib path (B1.8a & mirror).
@@ -643,7 +660,7 @@ private slots:
       QVERIFY(shadowDirCfg.validate().contains("Runtime incomplete: " + shadowLib));
       shadowDirCfg.requireManifest = false;
       QVERIFY(shadowDirCfg.validate().contains("Runtime incomplete: " + shadowLib));
-      QVERIFY(lm::RuntimeManifest::verify(shadowDirRoot, true)
+      QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(shadowDirRoot)
                   .contains("Runtime incomplete: " + shadowLib));
 
       // Escaping symlink at sibling core-lib path (B1.8b/c).
@@ -657,13 +674,13 @@ private slots:
       QVERIFY(shadowEscCfg.validate().contains("Runtime incomplete: " + shadowLib));
       shadowEscCfg.requireManifest = true;
       QVERIFY(shadowEscCfg.validate().contains("Runtime incomplete: " + shadowLib));
-      QVERIFY(lm::RuntimeManifest::verify(shadowEscRoot, true)
+      QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(shadowEscRoot)
                   .contains("Runtime incomplete: " + shadowLib));
     }
 
     // Broken symlink and FIFO at sibling core-lib path.
     const auto shadowBrokenRoot = work.path() + "/dual-shadow-broken-soffice";
-    createRuntime(shadowBrokenRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(shadowBrokenRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(QFile::link("missing-target.so",
                         shadowBrokenRoot + "/program/libsofficeapp.so"));
@@ -676,11 +693,11 @@ private slots:
     shadowBrokenCfg.requireManifest = true;
     QVERIFY(shadowBrokenCfg.validate().contains(
         "Runtime incomplete: program/libsofficeapp.so"));
-    QVERIFY(lm::RuntimeManifest::verify(shadowBrokenRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(shadowBrokenRoot)
                 .contains("Runtime incomplete: program/libsofficeapp.so"));
 
     const auto shadowFifoRoot = work.path() + "/dual-shadow-fifo-soffice";
-    createRuntime(shadowFifoRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(shadowFifoRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     const auto shadowFifoPath = shadowFifoRoot + "/program/libsofficeapp.so";
     QCOMPARE(::mkfifo(shadowFifoPath.toLocal8Bit().constData(), 0600), 0);
@@ -693,11 +710,11 @@ private slots:
     shadowFifoCfg.requireManifest = true;
     QVERIFY(shadowFifoCfg.validate().contains(
         "Runtime incomplete: program/libsofficeapp.so"));
-    QVERIFY(lm::RuntimeManifest::verify(shadowFifoRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(shadowFifoRoot)
                 .contains("Runtime incomplete: program/libsofficeapp.so"));
 
-    // Symlinked runtime root with real program/ and regular core lib + manifest
-    // must remain accepted (leaf isSymLink() checks only the file itself).
+    // The inventory accepts a symlinked root with ordinary child paths.
+    // The synthetic manifest remains ineligible for Engine admission.
     const auto symlinkedRootLink = work.path() + "/dual-symlinked-merged-root";
     std::filesystem::create_symlink(mergedRoot.toStdString(),
                                     symlinkedRootLink.toStdString());
@@ -705,10 +722,10 @@ private slots:
     symlinkedRootCfg.root = symlinkedRootLink;
     symlinkedRootCfg.profile = work.path() + "/dual-symlinked-merged-profile";
     symlinkedRootCfg.requireManifest = true;
-    QVERIFY2(symlinkedRootCfg.validate().isEmpty(),
+    QVERIFY2(symlinkedRootCfg.validate().contains("pin mismatch"),
              qPrintable(symlinkedRootCfg.validate()));
-    QVERIFY2(lm::RuntimeManifest::verify(symlinkedRootLink, true).isEmpty(),
-             qPrintable(lm::RuntimeManifest::verify(symlinkedRootLink, true)));
+    QVERIFY2(lm::test::RuntimeManifestAccess::verifyInventory(symlinkedRootLink).isEmpty(),
+             qPrintable(lm::test::RuntimeManifestAccess::verifyInventory(symlinkedRootLink)));
 
     // Manifested internal core-library symlinks must fail closed across
     // RuntimeConfig::validate(req=true/false) and RuntimeManifest::verify()
@@ -731,7 +748,7 @@ private slots:
     const QByteArray evilPayload("synthetic share evil library");
     // (a) Dual-core: valid libmergedlo.so + manifested libsofficeapp.so -> ../share/evil.so
     const auto intCoreDualRoot = work.path() + "/dual-internal-core-sym-dual";
-    createRuntime(intCoreDualRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(intCoreDualRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(writeFile(intCoreDualRoot + "/share/evil.so", evilPayload));
     std::filesystem::create_symlink(
@@ -749,13 +766,13 @@ private slots:
     intCoreDualCfg.requireManifest = false;
     QVERIFY(intCoreDualCfg.validate().contains(
         "Runtime incomplete: program/libsofficeapp.so"));
-    QVERIFY(lm::RuntimeManifest::verify(intCoreDualRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(intCoreDualRoot)
                 .contains("Runtime incomplete: program/libsofficeapp.so"));
 
     // (b) Single-core: manifested program/libmergedlo.so -> ../share/evil.so
     const auto intCoreSingleRoot =
         work.path() + "/dual-internal-core-sym-single";
-    createRuntime(intCoreSingleRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(intCoreSingleRoot, lm::RuntimeManifest::validatedBuild,
                   QString());
     QVERIFY(writeFile(intCoreSingleRoot + "/share/evil.so", evilPayload));
     std::filesystem::create_symlink(
@@ -773,14 +790,14 @@ private slots:
     intCoreSingleCfg.requireManifest = false;
     QVERIFY(intCoreSingleCfg.validate().contains(
         "Runtime incomplete: program/libmergedlo.so"));
-    QVERIFY(lm::RuntimeManifest::verify(intCoreSingleRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(intCoreSingleRoot)
                 .contains("Runtime incomplete: program/libmergedlo.so"));
 
     // (c) Sibling non-ELF symlink: manifested program/libsofficeapp.so -> fundamentalrc
     const auto intCoreSiblingRoot =
         work.path() + "/dual-internal-core-sym-fundamentalrc";
     createRuntime(intCoreSiblingRoot,
-                  lm::RuntimeManifest::validatedReleaseBuild,
+                  lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     std::filesystem::create_symlink(
         "fundamentalrc",
@@ -796,35 +813,35 @@ private slots:
     intCoreSiblingCfg.requireManifest = false;
     QVERIFY(intCoreSiblingCfg.validate().contains(
         "Runtime incomplete: program/libsofficeapp.so"));
-    QVERIFY(lm::RuntimeManifest::verify(intCoreSiblingRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(intCoreSiblingRoot)
                 .contains("Runtime incomplete: program/libsofficeapp.so"));
 
     // (d) Warm-cache invalidation when a core library is swapped to an internal symlink
     const auto warmCoreSymRoot = work.path() + "/dual-warm-cache-core-sym";
-    createRuntime(warmCoreSymRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(warmCoreSymRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     QVERIFY(writeFile(warmCoreSymRoot + "/share/evil.so", evilPayload));
     appendManifestEntry(warmCoreSymRoot, "share/evil.so", evilPayload);
-    QVERIFY2(lm::RuntimeManifest::verify(warmCoreSymRoot, true).isEmpty(),
-             qPrintable(lm::RuntimeManifest::verify(warmCoreSymRoot, true)));
-    QVERIFY2(lm::RuntimeManifest::verify(warmCoreSymRoot, true).isEmpty(),
-             qPrintable(lm::RuntimeManifest::verify(warmCoreSymRoot, true)));
+    QVERIFY2(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot).isEmpty(),
+             qPrintable(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot)));
+    QVERIFY2(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot).isEmpty(),
+             qPrintable(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot)));
     std::filesystem::create_symlink(
         "../share/evil.so",
         (warmCoreSymRoot + "/program/libsofficeapp.so").toStdString());
-    QVERIFY(lm::RuntimeManifest::verify(warmCoreSymRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot)
                 .contains("Runtime incomplete: program/libsofficeapp.so"));
     QVERIFY(QFile::remove(warmCoreSymRoot + "/program/libsofficeapp.so"));
     QVERIFY(QFile::remove(warmCoreSymRoot + "/program/libmergedlo.so"));
     std::filesystem::create_symlink(
         "../share/evil.so",
         (warmCoreSymRoot + "/program/libmergedlo.so").toStdString());
-    QVERIFY(lm::RuntimeManifest::verify(warmCoreSymRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(warmCoreSymRoot)
                 .contains("Runtime incomplete: program/libmergedlo.so"));
 
     // (e) Symlinked root manifest.json (escaping, internal, broken) must fail closed
     const auto symManifestRoot = work.path() + "/dual-symlink-manifest";
-    createRuntime(symManifestRoot, lm::RuntimeManifest::validatedReleaseBuild,
+    createRuntime(symManifestRoot, lm::RuntimeManifest::validatedBuild,
                   "program/libmergedlo.so");
     const auto outsideManifest = work.path() + "/outside-manifest.json";
     QVERIFY(QFile::copy(symManifestRoot + "/manifest.json", outsideManifest));
@@ -856,39 +873,38 @@ private slots:
     const auto wrongCommitRoot = work.path() + "/dual-wrong-commit";
     createRuntime(wrongCommitRoot, QString(40, QLatin1Char('0')),
                   "program/libmergedlo.so");
-    QVERIFY(lm::RuntimeManifest::verify(wrongCommitRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(wrongCommitRoot)
                 .contains("validated Core commit"));
 
     QVERIFY(writeFile(mergedRoot + "/.hidden-extra", "unlisted"));
-    QVERIFY(lm::RuntimeManifest::verify(mergedRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(mergedRoot)
                 .contains("Unmanifested"));
     QVERIFY(QFile::remove(mergedRoot + "/.hidden-extra"));
 
     QVERIFY(writeFile(mergedRoot + "/program/libmergedlo.so",
                       "tampered merged core library"));
-    QVERIFY(lm::RuntimeManifest::verify(mergedRoot, true)
+    QVERIFY(lm::test::RuntimeManifestAccess::verifyInventory(mergedRoot)
                 .contains("SHA256 mismatch"));
 
-    // 4. Positive & negative RuntimeManifest::validateVersion()
+    // 4. The admitted build identity and the version reported by a tarball
+    // runtime are distinct. Released or stock 25.8/26.8 builds must fail.
     QVERIFY(lm::RuntimeManifest::isValidatedBuild(
         lm::RuntimeManifest::validatedBuild));
-    QVERIFY(lm::RuntimeManifest::isValidatedBuild(
-        lm::RuntimeManifest::validatedReleaseBuild));
+    QVERIFY(!lm::RuntimeManifest::isValidatedBuild(
+        "8ca8d55c161d602844f5428fa4b58097424e324e"));
     QVERIFY(!lm::RuntimeManifest::isValidatedBuild(QString(40, QLatin1Char('0'))));
     QVERIFY(lm::RuntimeManifest::validateVersion(
-                R"({"ProductVersion":"25.8","BuildId":"f48bd21eb74b0791477f054da186b072e103d642"})")
+                R"({"ProductName":"LibreOfficeDev","ProductVersion":"26.8","ProductExtension":".3.1","BuildId":""})")
                 .isEmpty());
-    QVERIFY(lm::RuntimeManifest::validateVersion(
-                R"({"ProductName":"LibreOffice","ProductVersion":"25.8","ProductExtension":".3.2","BuildId":"8ca8d55c161d602844f5428fa4b58097424e324e"})")
-                .isEmpty());
-    QVERIFY(lm::RuntimeManifest::validateVersion(
-                R"({"ProductVersion":"25.8","BuildId":"0000000000000000000000000000000000000000"})")
-                .contains("LOK ABI incompatible"));
-    QVERIFY(lm::RuntimeManifest::validateVersion(
-                R"({"ProductVersion":"26.8","BuildId":"8ca8d55c161d602844f5428fa4b58097424e324e"})")
-                .contains("LOK ABI incompatible"));
-    QVERIFY(lm::RuntimeManifest::validateVersion("{}")
-                .contains("LOK ABI incompatible"));
+    for (const auto *foreign : {
+             R"({"ProductVersion":"25.8","BuildId":"f48bd21eb74b0791477f054da186b072e103d642"})",
+             R"({"ProductName":"LibreOffice","ProductVersion":"25.8","ProductExtension":".3.2","BuildId":"8ca8d55c161d602844f5428fa4b58097424e324e"})",
+             R"({"ProductName":"LibreOfficeDev","ProductVersion":"26.8","ProductExtension":".3.1","BuildId":"861effc5289d539f15c4c18d1ba8579ffd78728b"})",
+             R"({"ProductName":"LibreOfficeDev","ProductVersion":"26.8","ProductExtension":".3.1"})",
+             "{}"}) {
+      QVERIFY(lm::RuntimeManifest::validateVersion(foreign)
+                  .contains("Unexpected Kit version"));
+    }
 
     // 5. Positive & negative RuntimeManifest::validateLoadedLibraryMaps()
     const auto mapsMergedRoot = work.path() + "/maps-merged-root";

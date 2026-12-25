@@ -52,14 +52,14 @@ bool RuntimeManifest::isValidatedBuild(const QString &buildId) {
   return buildId == QLatin1String(validatedBuild);
 }
 QString RuntimeManifest::validateVersion(const QByteArray &version) {
-  // This copied helper verifies the pinned manifest before loading Kit.
+  // The helper verifies the pinned manifest before loading Kit.
   // Tarball builds have a present but empty BuildId, never an upstream Git ID.
   const auto o = QJsonDocument::fromJson(version).object();
   if (o.value("ProductName") != QJsonValue("LibreOfficeDev") ||
       o.value("ProductVersion") != QJsonValue("26.8") ||
       o.value("ProductExtension") != QJsonValue(".3.1") ||
       o.value("BuildId") != QJsonValue(""))
-    return "Unexpected experimental Kit version";
+    return "Unexpected Kit version for the pinned Engine";
   return {};
 }
 QString RuntimeManifest::validateEngineContract(const QJsonObject &manifest) {
@@ -223,7 +223,7 @@ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
   if (manifestInfo.isSymLink())
     return "Runtime manifest cannot be a symlink";
   if (!manifestInfo.exists())
-    return "Experimental Kit manifest required";
+    return "Pinned Kit manifest required";
   if (!manifestInfo.isFile())
     return "Runtime manifest cannot be read";
   QFile f(root + "/manifest.json");
@@ -231,7 +231,15 @@ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
     return "Runtime manifest cannot be read";
   const auto bytes = f.readAll();
   if (QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex() != kitManifestPin)
-    return "Experimental Kit manifest pin mismatch";
+    return "Kit manifest pin mismatch";
+  if (const auto error = validateEngineContract(QJsonDocument::fromJson(bytes).object());
+      !error.isEmpty())
+    return error;
+  return verifyInventory(root, bytes);
+}
+
+QString RuntimeManifest::verifyInventory(const QString &root,
+                                         const QByteArray &bytes) {
   const auto o = QJsonDocument::fromJson(bytes).object();
   if (o.value("schema").toInt() != 1 ||
       o.value("architecture").toString() !=
@@ -240,9 +248,6 @@ QString RuntimeManifest::verify(const QString &root, bool /*required*/) {
       o.value("files").toArray().isEmpty())
     return "Runtime manifest schema/architecture/validated Core commit "
            "mismatch";
-  if (const auto error = validateEngineContract(o); !error.isEmpty())
-    return error;
-
   // Hash once per immutable installation per process, before loading native
   // code. Manifest changes invalidate this cache. Writable live-install changes
   // are unsupported; staging verification checks the complete directory again.
