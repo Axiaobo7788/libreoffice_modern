@@ -58,8 +58,11 @@ jobs:
           brew list --versions qtbase qtdeclarative qttools qtsvg libarchive
           clang++ --version
           cmake --version
+          qt_components="$(brew --prefix qtdeclarative)/lib/cmake;$(brew --prefix qttools)/lib/cmake;$(brew --prefix qtsvg)/lib/cmake"
           cmake -S . -B out/desktop -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$(brew --prefix qtdeclarative);$(brew --prefix qttools);$(brew --prefix qtsvg);$(brew --prefix libarchive)"
+            -DQt6_ROOT="$(brew --prefix qtbase)" \
+            -DQT_ADDITIONAL_PACKAGES_PREFIX_PATH="$qt_components" \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix libarchive)"
           cmake --build out/desktop --parallel 2
           cmake --install out/desktop --prefix out/installed
           test -x out/installed/libreoffice-modern
