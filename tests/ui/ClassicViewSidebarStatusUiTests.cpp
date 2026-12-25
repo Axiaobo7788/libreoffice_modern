@@ -1644,6 +1644,47 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(!session->tile(reflowOracle.key).isNull(), 10000);
     QCOMPARE(session->tile(reflowOracle.key), reflowedTile);
     QVERIFY(reflowedFrame.save(evidence + "/m8-reflow-after.png"));
+
+    document->setSession(session);
+    session->close(true);
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto readonlyPath = temporary.path() + "/render readonly.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("readonly multi-page.odt"), readonlyPath));
+    session->open(QUrl::fromLocalFile(readonlyPath));
+    document->setZoom(1.0);
+    document->setScrollY(0);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready() && session->readOnly() &&
+                                 document->visibleTilesReady(), 20000);
+    const auto readonlyRequests = Access::visibleTiles(*session);
+    const auto readonlyFirst = std::find_if(readonlyRequests.begin(),
+        readonlyRequests.end(), [](const auto &tile) {
+          return tile.twips.topLeft() == QPoint(0, 0);
+        });
+    QVERIFY(readonlyFirst != readonlyRequests.end());
+    const auto readonlyTile = *readonlyFirst;
+    const auto readonlyPixels = session->tile(readonlyTile.key);
+    QVERIFY(!readonlyPixels.isNull());
+    const auto readonlyExpected = tileCrop(readonlyPixels);
+    window->update();
+    QTRY_COMPARE_WITH_TIMEOUT(displayed, readonlyExpected, 10000);
+    const auto readonlyRevision = session->revision();
+    const auto readonlyPageCount = session->physicalPageCount();
+    const auto beforeRejectedFrame = frames;
+    session->paste("Rejected Writer readonly mutation");
+    window->update();
+    QTRY_VERIFY_WITH_TIMEOUT(frames > beforeRejectedFrame, 10000);
+    QCOMPARE(session->revision(), readonlyRevision);
+    QCOMPARE(session->physicalPageCount(), readonlyPageCount);
+    QVERIFY(!session->dirty() && !session->dirtyStateUnknown());
+    QCOMPARE(displayed, readonlyExpected);
+    const auto readonlyFrame = displayed;
+    document->setSession(nullptr);
+    auto readonlyOracle = readonlyTile;
+    readonlyOracle.key.prepend("writer-readonly-oracle/");
+    session->setVisibleTiles({readonlyOracle});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(readonlyOracle.key).isNull(), 10000);
+    QCOMPARE(session->tile(readonlyOracle.key), readonlyPixels);
+    QVERIFY(readonlyFrame.save(evidence + "/m8-readonly-after-rejected-edit.png"));
   }
   void classicNonFirstPageZoomFrameMatchesFreshTile() {
     using Access = lm::test::SessionTestAccess;
