@@ -88,7 +88,7 @@ callback 的页身份/页带。Governance Rollover 已激活 M8-1，先验证 ti
 
 接下来的验收依赖分三条记录：
 
-- **渲染**：[M8-1 的单瓦片与真实帧对照](../runtime-contract.md#m8-1-same-geometry-render-preflight)已验证同网格滚动复用及文本修改后的像素收敛。下一项检查旧瓦片仍在传输时的跨文档画布呈现。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
+- **渲染**：[M8-1 的单瓦片与真实帧对照](../runtime-contract.md#m8-1-same-geometry-render-preflight)已验证同网格滚动复用、编辑后像素收敛及跨文档切换。下一项检查 helper 传输中退出和恢复后的画布。只有现有契约无法解释可复现结果时，才设计最小 Engine receipt。
 - **正式引擎切换**：锁定候选应用、helper、Core 补丁和 manifest，在同一候选上闭合输入顺序、保存重开、Undo/Redo 与恢复等差分强门禁，再提交 Human 投产决定。保留 [M1 原版负证据](../runtime-contract.md#m1-stock-differential) 作为对照。
 - **桌面部署**：Linux 26.8 开发预览已验证同机迁移、实际加载身份与真实 Writer 画布。Windows/macOS 使用[按需原生构建预检](../platform-compatibility.md#windows-and-macos-build-preflight)，待配对 Kit、原生 helper 轮询和加载审计闭合后再验证 Writer 与干净机器部署。
 

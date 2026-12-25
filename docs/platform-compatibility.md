@@ -7,8 +7,8 @@ C++/Qt boundaries, but other platforms have open engineering gates.
 |---|---|---|
 | Linux Wayland/KDE/AMD | Implemented with limitations; real LO helper/input/rendering and two GPU/DPR configurations | Clean host baseline, complete deps, physical seat/candidate popup and screen-reader/device acceptance |
 | Linux X11/other compositors | Not run | Native focus/clipboard/IME and renderer/deployment tests |
-| Windows | Native UCRT64 build preflight; Writer runtime and deployment NOT RUN | Compatible helper event loop and runtime/DLL audit, Qt Quick deployment, Windows document and input validation |
-| macOS | Native Homebrew Qt build preflight; Writer runtime and deployment NOT RUN | Mach-O loaded image audit, app bundle helper/resource layout, signing, Cocoa input and accessibility |
+| Windows | Hosted UCRT64 x64 build, install and Qt startup PASS. Writer runtime and deployment NOT RUN | Compatible helper event loop and runtime/DLL audit, Qt Quick deployment, Windows document and input validation |
+| macOS | Hosted arm64 build, install and Qt startup PASS. Writer runtime and deployment NOT RUN | Mach-O loaded image audit, app bundle helper/resource layout, signing, Cocoa input and accessibility |
 | Android | NOT RUN — TOOLCHAIN UNAVAILABLE | Qt Android kit + architecture-matched Core/runtime, Activity/service lifecycle, app sandbox/URI documents, virtual keyboard/gesture/device validation |
 | iOS | Not run — toolchain unavailable | iOS deployment/LO build, UIKit IME/VoiceOver and process isolation feasibility; spawning desktop helper cannot be assumed available |
 
@@ -84,6 +84,15 @@ builds and installs both targets with tests disabled, and invokes the installed
 desktop binary's Qt offscreen help path on the runner. The jobs use the runner's
 Qt SDK and do not load a LibreOffice runtime. Build preflight, native Writer
 validation and clean-machine deployment have separate evidence.
+
+The [hosted checkpoint](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781049538)
+at `e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba` passed on both platforms with Qt 6.12.1.
+Windows used GNU 16.2.0 UCRT64 and macOS used AppleClang 17.0.0 on arm64. Both
+installed the app and helper, then ran the installed app with `--help`.
+The [first run](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51780198463)
+preserves the Windows SDK `near` collision and the macOS split-package QtQuick
+lookup failure. The follow-up uses a neutral C++ variable name and supplies
+Qt's component-prefix list explicitly for the separate Homebrew modules.
 
 ## Windows preview and release gates
 

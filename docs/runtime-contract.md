@@ -3828,5 +3828,15 @@ tolerance. Raw traces, both scale captures, and that failed comparison remain in
 `.local/desktop-portability.9vXEm6Cx/checkpoint.json`.
 
 This sample distinguishes delayed presentation from stale tile acceptance for
-the same-grid edit. It provides no reason to add an Engine receipt yet. The next
-boundary is the real frame during a document-epoch switch with a paint in flight.
+the same-grid edit. A separate local probe at
+`82ddfe06f3826d1493009553a0586ef36efc4465` then loaded two generated ODTs with
+identical page extents and different first headings. It queued one old paint
+and immediately opened the second document. Both DPR1 and DPR2 cleared the
+old pending request and produced a new-epoch frame matching an independent
+paint. Neither run observed original pixels in a frame after the new document
+became ready. The probe, fixture pair, timestamps, and before/after crops are
+indexed in the same local checkpoint. The diagnostic remains local.
+
+The samples provide no reason to add an Engine receipt yet. The next boundary
+is the actual displayed frame when the helper exits during paint and Writer
+recovers in a new epoch.

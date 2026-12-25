@@ -20,13 +20,13 @@ Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `2837a82769b241e5404a5ad62a97532b4b67f494`
-REMAINDER_AUDIT_SOURCE: `2837a82769b241e5404a5ad62a97532b4b67f494`
+CURRENT_CHECKPOINT_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
+REMAINDER_AUDIT_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
-NEXT_READY: `READY — 用现有帧取证覆盖跨文档 epoch 的采样。在旧页面瓦片仍在传输时切至几何相同、内容不同的受控 ODT，核对新文档首个稳定画面和独立新瓦片；区分上一文档的已显示帧与错误发布的旧 epoch 内容。`
-VALIDATION_STATUS: `Linux 26.8.3.1 开发包改名迁移后打开真实 ODT 并输出画布 PNG，Qt 与 Kit 实际加载审计通过。Shared Core Smoke 11/11，runtime 工具 27/27。选中 CTest 起初 11/13，两个失败在维护前 stage-33 复现，修正测试后两个注册套件均通过。M8 同网格滚动 DPR1/2 各 4/4，稳定像素等于独立新瓦片。完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
-CI_SOURCE: `e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
+NEXT_READY: `READY — 在 helper 传输中退出并恢复的既有故障样本上，用已验证的帧取证区分旧文档的残留画面和恢复后真正发布的瓦片。保持故障证明与正常 UI suite 分开，沿用相同几何的独立像素 oracle。`
+VALIDATION_STATUS: `Linux 26.8.3.1 开发包迁移后打开真实 ODT，Qt 与 Kit 实际加载审计通过。Windows x64/macOS arm64 原生构建、安装及 Qt 启动预检 2/2。Shared Core Smoke 11/11，runtime 工具 27/27。初次 CTest 两个既有负样本已对照复现，修正测试后两个注册套件均通过。M8 同网格 DPR1/2 各 4/4；跨 epoch 两个画布探针均匹配独立新瓦片。完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
+CI_SOURCE: `82ddfe06f3826d1493009553a0586ef36efc4465`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
@@ -34,7 +34,7 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/desktop-portability.9vXEm6Cx/checkpoint.json`。
 桌面预览维护已回到 M8。开发基线沿用 `841bcbb` 的 stage-33 manifest 与二进制 runtime。
 Windows 源码修复后的 Linux app/helper 与已迁移包逐字节相同。
-[部署源码 exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781049338) 为 SUCCESS。
+[恢复检查点 exact-head Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781846652) 为 SUCCESS。
 上一应用 checkpoint `856559dd` 的 ODT Tab→粘贴、Core 逐字节重放与 DPR1/2 图片／字段证据仍按原 source 保存在
 `.local/development-baseline-26/m8-verified.7jNXVZ3z/verification.json`。
 M8-1 的独立 Kit、真实 helper/cache 观测及尚未验证的画布呈现边界见
@@ -48,7 +48,7 @@ M8-1 的独立 Kit、真实 helper/cache 观测及尚未验证的画布呈现边
 | 25.8.3.2 差分参考 | `checkpoint/lo25-writer-reference` 指向原 `main` 的 `28bf83c`，保留完整历史 Modern 源码、`engine/lok25` 与相配的构建规则。该 SHA 的 [Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51711027825) 为 SUCCESS。 |
 | Production Promotion | **M1 PARTIAL / PROMOTION HUMAN / BLOCKED**。原版 threaded 的错误单元格落盘反例仍有效。候选的完整差分强门禁、编辑顺序与存储不变量的投产验证仍待闭合。 |
 | Linux 开发预览 | **VERIFIED / 同一 Linux 主机迁移**。新路径含中文和空格，三次清单重验一致，Writer PNG 与加载日志保存在 ignored evidence。见[构建和部署](../platform-compatibility.md#linux-development-preview)。 |
-| Windows / macOS | [首轮托管预检](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51780198463) 暴露 Windows SDK `near` 宏和 Homebrew Qt 子包查找问题。已提交修复并调度[复核](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781049538)。原生 Kit、首次轮询、加载审计和 Writer 文档操作仍未验收。 |
+| Windows / macOS | **VERIFIED / 原生构建、安装和 Qt 启动预检**。经修正 SDK 宏冲突和 Homebrew Qt 子包查找后，[托管任务 2/2 SUCCESS](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51781049538)。原生 Writer runtime 保持 BLOCKED，恢复条件为取得匹配的原生 Kit 并闭合首次轮询、加载审计和文档验证。 |
 
 ### 从新克隆恢复 M7 检查点
 
@@ -66,7 +66,8 @@ Git 中的 [M7-2 运行时契约](../runtime-contract.md#m7-2-visible-page-corre
   `agent/private-gui-autonomy` 仍供开放的 Draft PR #3 使用。正式投产仍需完整差分和 Human。
 - M8-1 两种交错顺序均收敛到相同视口的新瓦片像素。同网格滚动与编辑交错时，在 DPR1/2 均观察到旧缓存
   已撤销后仍显示一个已提交旧帧，后续稳定画面与独立新瓦片一致。当前证据支持检查画布发布时序，尚无新增 Engine receipt 的依据。
-  跨文档 epoch 呈现为 READY。M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。
+  相同几何的跨文档切换在 DPR1/2 均撤销旧在途请求，稳定画面等于新瓦片。还有 helper 故障后的真实画布、不同页面及缩放组合需要验证。
+  M1 threaded 顺序、PDF 蒙版、隐式 RTL 与完整强门禁仍 PARKED / NOT RUN。
   既有 REVIEW_PENDING 边界保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
 - 部署验证复现了两个早于本次维护的回归门禁。导航用例改以当前可见几何内的光标落点判断目标页；
   Foundation 新建保护用例已改用独占可写副本。两个注册套件均重验成功，保留原始 CTest 和 stage-33 对照失败。
