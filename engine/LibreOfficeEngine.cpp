@@ -644,10 +644,13 @@ void LibreOfficeEngine::start() {
   auto env = QProcessEnvironment::systemEnvironment();
   // The loader reads this before exec. Never inherit a second LO build or
   // an injected preload into the helper; Qt deployment libraries are separate.
+#ifdef Q_OS_LINUX
   env.insert("LD_LIBRARY_PATH",
              m_config.root +
                  "/program:" + QCoreApplication::applicationDirPath() + "/lib");
   env.remove("LD_PRELOAD");
+  env.remove("LD_AUDIT");
+#endif
   env.remove("UNO_PATH");
   env.remove("URE_BOOTSTRAP");
   env.insert("LM_ENGINE_ENDPOINT", path);
@@ -686,8 +689,11 @@ void LibreOfficeEngine::start() {
                       .arg(code)
                       .arg(status == QProcess::CrashExit ? "crash" : "normal"));
           });
-  m_process->start(QCoreApplication::applicationDirPath() + "/lm-lok-worker",
-                   {});
+  auto workerPath = QCoreApplication::applicationDirPath() + "/lm-lok-worker";
+#ifdef Q_OS_WIN
+  workerPath += ".exe";
+#endif
+  m_process->start(workerPath, {});
   QTimer::singleShot(10000, m_process, [this] {
     if (m_process && !m_channel && !m_stopping) {
       emit failed(m_epoch, "LOK helper connection timed out");

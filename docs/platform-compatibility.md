@@ -1,4 +1,4 @@
-# Platform compatibility — Foundation v1
+# Desktop platform compatibility and deployment
 
 Linux desktop is the verified implementation platform; the architecture retains
 C++/Qt boundaries, but other platforms have open engineering gates.
@@ -7,8 +7,8 @@ C++/Qt boundaries, but other platforms have open engineering gates.
 |---|---|---|
 | Linux Wayland/KDE/AMD | Implemented with limitations; real LO helper/input/rendering and two GPU/DPR configurations | Clean host baseline, complete deps, physical seat/candidate popup and screen-reader/device acceptance |
 | Linux X11/other compositors | Not run | Native focus/clipboard/IME and renderer/deployment tests |
-| Windows | NOT RUN / no preview package | Native toolchain, compatible helper event loop and runtime/DLL audit, Qt Quick deployment, Windows document and input validation |
-| macOS | Not run — toolchain unavailable | App bundle Frameworks/Resources helper location, signing/hardened runtime, macdeployqt, Cocoa IME/VoiceOver, entitlements/process policy |
+| Windows | Native UCRT64 build preflight; Writer runtime and deployment NOT RUN | Compatible helper event loop and runtime/DLL audit, Qt Quick deployment, Windows document and input validation |
+| macOS | Native Homebrew Qt build preflight; Writer runtime and deployment NOT RUN | Mach-O loaded image audit, app bundle helper/resource layout, signing, Cocoa input and accessibility |
 | Android | NOT RUN — TOOLCHAIN UNAVAILABLE | Qt Android kit + architecture-matched Core/runtime, Activity/service lifecycle, app sandbox/URI documents, virtual keyboard/gesture/device validation |
 | iOS | Not run — toolchain unavailable | iOS deployment/LO build, UIKit IME/VoiceOver and process isolation feasibility; spawning desktop helper cannot be assumed available |
 
@@ -22,13 +22,11 @@ No hard requirement for one GPU backend is placed in product QML. Font fallback
 uses Qt/system fonts; Chinese/English captures verify the current host, not a
 portable packaged font set. A licensed font/dependency policy is still required.
 
-Linux loader audit and staging scripts are isolated in RuntimeManifest's
-Q_OS_LINUX block and scripts/runtime. `$ORIGIN`, ELF/ldd/readelf, Arch package
-license harvesting and /proc metrics are Linux-specific; they are not portable
-release implementations. RuntimeConfig currently discovers Linux program .so/rc
-layout; future per-platform locator/deployer must provide matching layouts without
-changing document/presentation ownership. Helper executable suffix/location must
-be resolved on Windows/macOS rather than assuming the Linux binary name.
+Linux loader audit uses ELF, `$ORIGIN`, `/proc/self/maps`, `ldd` and `readelf`.
+Runtime admission refuses Writer Core on other platforms until their matched
+native layouts and loaded-module audits exist. In the flat CMake install, the
+helper is a sibling executable, with `.exe` on Windows. This layout also keeps
+the application independent of the future macOS app bundle structure.
 
 File API uses QUrl/QFileInfo/QDir and encoded bootstrap URLs. Unicode/space names,
 relative project cwd and moved absolute package roots have tests. Only local-file
@@ -48,6 +46,45 @@ platform file dialogs/integration can use Qt native boundaries where available,
 while large document command chrome remains semantic Lm components. Dynamically
 mixing native global styles is not a validated theme switch. See theme-architecture.
 
+## Linux development preview
+
+With a build and its Qt SDK installed, set `LM_KIT` to the verified 26.8.3.1
+runtime and `LM_QTPATHS` to `qtpaths` from the build's actual Qt kit.
+
+```sh
+cmake --build out/preview --target libreoffice-modern --parallel 2
+cmake --install out/preview --prefix .local/desktop-app
+python3 scripts/runtime/runtime-tool.py package-dev \
+  --source "$LM_KIT" --build .local/desktop-app \
+  --qtpaths "$LM_QTPATHS" --dest .local/desktop-preview
+python3 scripts/runtime/runtime-tool.py verify-package .local/desktop-preview
+.local/desktop-preview/launch
+```
+
+The bundle copies the exact Kit manifest and payload, both executables, Qt
+libraries, Quick imports and plugins, and local launch configuration. The
+launcher ignores inherited Kit/profile, Qt import/plugin and Linux loader
+overrides. Writer uses a separate application data profile outside the runtime.
+Qt image plugins are limited to the listed Qt formats. LibreOffice import and
+export filters come from the matched Kit. The preview still requires compatible
+host system libraries and fonts. Clean-host and redistribution qualification
+remain open.
+
+Run [the relocation probe](runtime-contract.md#repeatable-staging-and-relocation)
+through the test-owned offscreen launcher to verify a real Writer frame and
+both loaded library sets after moving to a new path. The evidence directory
+stays outside the package, which is hashed again after shutdown.
+
+## Windows and macOS build preflight
+
+Run the manually dispatched [Desktop build preflight](../.github/workflows/desktop-build.yml)
+on a source checkpoint that changes these build inputs. Choose Windows, macOS
+or both. It records the source, native compiler, Qt and libarchive versions,
+builds and installs both targets with tests disabled, and invokes the installed
+desktop binary's Qt offscreen help path on the runner. The jobs use the runner's
+Qt SDK and do not load a LibreOffice runtime. Build preflight, native Writer
+validation and clean-machine deployment have separate evidence.
+
 ## Windows preview and release gates
 
 The Linux candidate uses the repository's patched and manifest-bound
@@ -55,8 +92,9 @@ LibreOffice 26.8.3.1. The entry fix in
 [`0001-linux-kit-unipoll-entry.patch`](../engine/patches/26.8.3.1/0001-linux-kit-unipoll-entry.patch)
 is guarded for Linux. The current helper queues the first Writer load until the
 Kit loop polls. A native Windows preflight must establish that callback and
-clean shutdown with the selected Windows Core and matching headers. Windows
-compilation, first poll, and Writer document operations remain **NOT RUN**.
+clean shutdown with the selected Windows Core and matching headers. The same
+first-poll requirement applies to macOS with its native execution mode. Both
+platforms lack native Writer runtime qualification.
 
 1. On a Windows x64 runner, establish the pinned Core/DLL identity, init/first
    poll, and clean stop using an isolated profile and a generated document.

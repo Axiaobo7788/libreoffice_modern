@@ -62,8 +62,10 @@ QString auditBundledQt() {
   if (loaded.isEmpty())
     return "No bundled Qt mappings found";
   qInfo().noquote() << "Validated Qt mappings:" << loaded.values().join('\n');
-#endif
   return {};
+#else
+  return "Native bundled Qt mapping audit is unavailable on this platform";
+#endif
 }
 } // namespace
 int main(int argc, char **argv) {

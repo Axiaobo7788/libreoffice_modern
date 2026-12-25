@@ -1,0 +1,67 @@
+name: Desktop build preflight
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Native toolchain to check
+        type: choice
+        options: [both, Windows, macOS]
+        default: both
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: inputs.platform != 'macOS'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-libarchive
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-qt6-svg
+      - name: Configure, build and install native targets
+        shell: msys2 {0}
+        run: |
+          git rev-parse HEAD
+          pacman -Q mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-libarchive
+          g++ --version
+          cmake --version
+          cmake -S . -B out/desktop -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          cmake --build out/desktop --parallel 2
+          cmake --install out/desktop --prefix out/installed
+          test -f out/installed/libreoffice-modern.exe
+          test -f out/installed/lm-lok-worker.exe
+          QT_QPA_PLATFORM=offscreen out/installed/libreoffice-modern.exe --help
+  macos:
+    if: inputs.platform != 'Windows'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install native Qt and archive development dependencies
+        run: brew install ninja qtbase qtdeclarative qttools qtsvg libarchive
+      - name: Configure, build and install native targets
+        run: |
+          git rev-parse HEAD
+          uname -m
+          brew list --versions qtbase qtdeclarative qttools qtsvg libarchive
+          clang++ --version
+          cmake --version
+          cmake -S . -B out/desktop -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$(brew --prefix qtdeclarative);$(brew --prefix qttools);$(brew --prefix qtsvg);$(brew --prefix libarchive)"
+          cmake --build out/desktop --parallel 2
+          cmake --install out/desktop --prefix out/installed
+          test -x out/installed/libreoffice-modern
+          test -x out/installed/lm-lok-worker
+          QT_QPA_PLATFORM=offscreen out/installed/libreoffice-modern --help

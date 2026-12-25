@@ -20,6 +20,7 @@ VALIDATED_SOURCE_COMMITS = (
     'f48bd21eb74b0791477f054da186b072e103d642',
     '8ca8d55c161d602844f5428fa4b58097424e324e',
 )
+KIT_ROOT = Path(__file__).resolve().parents[2] / 'engine'
 BUILDID_LINE_RE = re.compile(r'\Abuildid=([0-9a-f]{40})\Z')
 ANY_BUILDID_RE = re.compile(r'^\s*buildid\s*=', re.IGNORECASE)
 SECTION_HEADER_RE = re.compile(r'\A\[([^\[\]\r\n]+)\]\Z')
@@ -117,8 +118,7 @@ def dependencies(root):
     root_resolved = root.resolve()
     program_dir = (root / 'program').resolve()
     seen_targets = set()
-    env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'program'))
-    env.pop('LD_PRELOAD', None)
+    env = loader_environment(root / 'program')
     for p in sorted((root / 'program').glob('*')):
         if p.is_symlink():
             sym_target = safe_path(root, p.relative_to(root).as_posix()).resolve()
@@ -168,6 +168,14 @@ def copy_file(source, target):
     subprocess.run(['cp', '--reflink=auto', '--preserve=mode,timestamps', str(source), str(target)], check=True)
     return str(target)
 
+def loader_environment(library_path=None):
+    env = dict(os.environ)
+    for name in ('LD_LIBRARY_PATH', 'LD_PRELOAD', 'LD_AUDIT'):
+        env.pop(name, None)
+    if library_path is not None:
+        env['LD_LIBRARY_PATH'] = str(library_path)
+    return env
+
 def install_dictionary_extension(source, runtime_root):
     """Copy the pinned English dictionary extension into a staged runtime."""
     if source is None:
@@ -189,8 +197,7 @@ def install_dictionary_extension(source, runtime_root):
 
 def application_dependencies(root):
     """Audit packaged application/Qt ELF objects, retaining host dependencies."""
-    env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'lib'))
-    env.pop('LD_PRELOAD', None)
+    env = loader_environment(root / 'lib')
     reports, errors = [], []
     for path in sorted(root.rglob('*')):
         if not path.is_file() or path.is_relative_to(root / 'runtime') or not is_elf(path):
@@ -201,6 +208,12 @@ def application_dependencies(root):
         relative = path.relative_to(root).as_posix()
         if 'not found' in result.stdout or result.returncode:
             errors.append(relative + ': ' + result.stdout + result.stderr)
+        for line in result.stdout.splitlines():
+            name, sep, target = line.strip().partition(' => ')
+            if sep and name.startswith('libQt6') and target.startswith('/'):
+                found = Path(target.rsplit(' (', 1)[0]).resolve()
+                if not found.is_relative_to(root / 'lib'):
+                    raise ValueError(f'{relative}: Qt dependency outside package: {name}')
         dynamic = subprocess.run(['readelf', '-d', str(path)], text=True, capture_output=True, check=True).stdout
         reports.append(dict(file=relative, ldd=result.stdout, warnings=result.stderr,
                             rpath=[line.strip() for line in dynamic.splitlines() if 'RPATH' in line or 'RUNPATH' in line]))
@@ -296,7 +309,10 @@ def verify(root, allow_unresolved=False):
         raise ValueError('Runtime manifest cannot be a symlink')
     if not manifest_path.is_file():
         raise ValueError('Runtime manifest is missing or not a regular file')
-    manifest = json.loads(manifest_path.read_text())
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw)
+    if manifest.get('engineContract') is not None:
+        return verify_pinned_runtime(root, raw, manifest, allow_unresolved)
     source_commit = manifest.get('sourceCommit')
     if source_commit not in VALIDATED_SOURCE_COMMITS:
         raise ValueError(f'Unsupported runtime sourceCommit: {source_commit}')
@@ -319,6 +335,26 @@ def verify(root, allow_unresolved=False):
                 dependenciesResolved=not unresolved_errors,
                 unresolvedDependencies=unresolved_errors)
 
+def verify_pinned_runtime(root, raw, manifest, allow_unresolved=False):
+    pin_file = (KIT_ROOT / 'KitPairPin.h').read_text(encoding='utf-8')
+    pin = re.search(r'^inline constexpr char kitManifestPin\[\] = "([0-9a-f]{64})";$',
+                    pin_file, re.MULTILINE)
+    if not pin or hashlib.sha256(raw).hexdigest() != pin.group(1):
+        raise ValueError('Kit manifest pin mismatch')
+    validate_core_libraries(root, 'Runtime')
+    # The candidate manifest contains regular files only. Adapt the in-memory
+    # records to the common inventory checker without rewriting the pin.
+    count = verify_files(root, {
+        **manifest, 'files': [{**entry, 'type': 'file'} for entry in manifest['files']],
+    })
+    reports, unresolved, mixed = dependencies(root)
+    if mixed or (unresolved and not allow_unresolved):
+        raise ValueError('\n'.join(mixed + unresolved))
+    return dict(verified=True, files=count, dependenciesChecked=len(reports),
+                manifestSha256=pin.group(1), sourceCommit=manifest['sourceCommit'],
+                cleanCIArtifact=False, dependenciesResolved=not unresolved,
+                unresolvedDependencies=unresolved)
+
 def verify_package(root, allow_unresolved=False):
     root = root.resolve()
     manifest_path = root / 'package-manifest.json'
@@ -336,17 +372,10 @@ def verify_package(root, allow_unresolved=False):
                 runtime=verify(root / 'runtime/libreoffice', allow_unresolved),
                 cleanCIArtifact=False)
 
-def package(args):
-    dest = args.dest.absolute()
-    if dest.exists():
-        raise ValueError('Package destination must not exist')
-    if dest.resolve().is_relative_to(args.source.resolve()):
-        raise ValueError('Package destination must be outside the source runtime')
-    dest.mkdir(parents=True)
+def package_application(build, dest, qtpaths, pinned):
     # Executables have $ORIGIN/lib RUNPATH; qt.conf keeps imports/plugins local.
     for name in ('libreoffice-modern', 'lm-lok-worker'):
-        copy_file(args.build / name, dest / name)
-    qtpaths = shutil.which('qtpaths6') or ('/usr/lib/qt6/bin/qtpaths6' if Path('/usr/lib/qt6/bin/qtpaths6').exists() else shutil.which('qtpaths'))
+        copy_file(build / name, dest / name)
     if not qtpaths:
         raise ValueError('qtpaths6 unavailable')
     qml = Path(subprocess.check_output([qtpaths, '--query', 'QT_INSTALL_QML'], text=True).strip())
@@ -355,15 +384,30 @@ def package(args):
     # cover lazy dialog/Controls imports. Clean CI should use qmlimportscanner.
     for name in ('QtQuick', 'QtQml'):
         shutil.copytree(qml / name, dest / 'qml' / name, symlinks=False, copy_function=copy_file)
-    for name in ('platforms', 'wayland-shell-integration', 'wayland-graphics-integration-client', 'platforminputcontexts', 'imageformats', 'platformthemes'):
+    for name in ('platforms', 'wayland-shell-integration', 'wayland-graphics-integration-client',
+                 'platforminputcontexts', 'platformthemes'):
         if (plugins / name).exists():
             shutil.copytree(plugins / name, dest / 'plugins' / name, symlinks=False, copy_function=copy_file)
+    images = plugins / 'imageformats'
+    if images.is_dir():
+        target = dest / 'plugins/imageformats'
+        target.mkdir()
+        if pinned:
+            # Bundle the Qt formats independent of optional third-party KDE plugins.
+            # Writer's document filters come from the separately verified Kit.
+            for name in ('gif', 'ico', 'jpeg', 'svg', 'tga', 'tiff', 'wbmp', 'webp'):
+                plugin = images / f'libq{name}.so'
+                if plugin.is_file():
+                    copy_file(plugin, target / plugin.name)
+        else:
+            shutil.copytree(images, target, dirs_exist_ok=True, copy_function=copy_file)
     lib = dest / 'lib'
     lib.mkdir()
     needed = set()
     # Include Qt libraries used by plugins and QML plugins, not just executable.
     for p in list(dest.rglob('*.so')) + [dest / 'libreoffice-modern', dest / 'lm-lok-worker']:
-        output = subprocess.run(['ldd', str(p)], text=True, capture_output=True, check=False).stdout
+        output = subprocess.run(['ldd', str(p)], env=loader_environment(),
+                                text=True, capture_output=True, check=False).stdout
         for line in output.splitlines():
             if ' => /' in line:
                 target = line.strip().split(' => ', 1)[1].rsplit(' (', 1)[0]
@@ -374,31 +418,79 @@ def package(args):
     (dest / 'qt.conf').write_text('[Paths]\nPrefix=.\nLibraries=lib\nPlugins=plugins\nQmlImports=qml\n')
     # app code discovers its bundled runtime. Inherited developer overrides are
     # removed by this entry point; helper also sanitizes dynamic loader env.
-    (dest / 'launch').write_text('#!/bin/sh\nset -eu\napp_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nunset LM_LO_RUNTIME LM_LO_PROFILE LM_LO_DICTIONARY_EXTENSION LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH\nexport LD_LIBRARY_PATH="$app_dir/lib"\nexport LM_RUNTIME_REQUIRE_MANIFEST=1\nexec "$app_dir/libreoffice-modern" "$@"\n')
+    (dest / 'launch').write_text("""#!/bin/sh
+set -eu
+app_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+case "$app_dir" in *:*|*';'*) echo "Unsupported loader separator in installation path" >&2; exit 2;; esac
+unset LM_LO_RUNTIME LM_LO_PROFILE LM_LO_DICTIONARY_EXTENSION LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+export LD_LIBRARY_PATH="$app_dir/lib"
+export LM_RUNTIME_REQUIRE_MANIFEST=1
+exec "$app_dir/libreoffice-modern" "$@"
+""")
     (dest / 'launch').chmod(0o755)
-    args.dest = dest / 'runtime/libreoffice'
-    stage(args)
     notices = dest / 'licenses'
     notices.mkdir()
     shutil.copy2(Path(__file__).with_name('redistribution-notes.md'), notices / 'redistribution-notes.md')
     # Capture host package provenance/licenses for bundled Qt objects. Preserve
     # omissions explicitly; this development package is not release cleared.
     package_names = set()
-    for p in needed:
-        result = subprocess.run(['pacman', '-Qoq', str(p.resolve())], text=True, capture_output=True)
-        if result.returncode == 0:
-            package_names.add(result.stdout.strip())
+    if shutil.which('pacman'):
+        for p in needed:
+            result = subprocess.run(['pacman', '-Qoq', str(p.resolve())], text=True, capture_output=True)
+            if result.returncode == 0:
+                package_names.add(result.stdout.strip())
     for name in package_names:
         info = subprocess.run(['pacman', '-Qi', name], capture_output=True, text=True).stdout
         (notices / (name + '.package.txt')).write_text(info)
         license_dir = Path('/usr/share/licenses') / name
         if license_dir.exists():
             shutil.copytree(license_dir, notices / name, dirs_exist_ok=True)
-    reports, errors = application_dependencies(dest)
-    if errors and not args.allow_unresolved:
-        raise ValueError('\n'.join(errors))
-    (dest / 'package-manifest.json').write_text(json.dumps(dict(schema=1, platform='linux', architecture=platform.machine(), qtVersion=subprocess.check_output([qtpaths, '--qt-version'], text=True).strip(), cleanCIArtifact=False, redistributableReviewComplete=False, applicationDependencies=reports, applicationUnresolvedDependencies=errors, hostDependencies='glibc, GPU/window system and non-Qt dependencies retained; audit required on release image', files=inventory(dest, ('package-manifest.json',))), indent=2) + '\n')
-    print(json.dumps(dict(package=str(dest), qtLibraries=len(needed), cleanCIArtifact=False)))
+    return len(needed)
+
+def package(args):
+    if sys.platform != 'linux':
+        raise ValueError('The preview bundle builder requires Linux ELF tooling')
+    source, dest = args.source.resolve(), args.dest.absolute()
+    build = args.build.resolve()
+    if dest.exists() or dest.is_symlink():
+        raise ValueError('Package destination must not exist')
+    if any(dest.resolve().is_relative_to(root) for root in (source, build)):
+        raise ValueError('Package destination must be outside the input trees')
+    pinned = args.command == 'package-dev'
+    if pinned:
+        runtime = verify(source, args.allow_unresolved)
+        if 'manifestSha256' not in runtime:
+            raise ValueError('Development packaging requires the pinned 26.8 Kit')
+    qtpaths = (args.qtpaths if pinned else None) or shutil.which('qtpaths6')
+    if not qtpaths and Path('/usr/lib/qt6/bin/qtpaths6').is_file():
+        qtpaths = '/usr/lib/qt6/bin/qtpaths6'
+    dest.mkdir(parents=True)
+    try:
+        count = package_application(build, dest, qtpaths, pinned)
+        runtime_dest = dest / 'runtime/libreoffice'
+        if pinned:
+            shutil.copytree(source, runtime_dest, copy_function=copy_file)
+        else:
+            stage(argparse.Namespace(**{**vars(args), 'dest': runtime_dest}))
+        reports, errors = application_dependencies(dest)
+        if errors and not args.allow_unresolved:
+            raise ValueError('\n'.join(errors))
+        manifest = dict(schema=1, platform='linux', architecture=platform.machine(),
+                        qtVersion=subprocess.check_output([qtpaths, '--qt-version'], text=True).strip(),
+                        cleanCIArtifact=False, redistributableReviewComplete=False,
+                        applicationELFsChecked=len(reports), applicationDependenciesResolved=not errors,
+                        hostDependencies='System libraries remain required',
+                        files=inventory(dest, ('package-manifest.json',)))
+        (dest / 'package-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        verify_package(dest, args.allow_unresolved)
+    except Exception:
+        # The verified Kit can be read-only. Only make directories created
+        # by this invocation writable so cleanup can remove its own copies.
+        for directory, _, _ in os.walk(dest):
+            Path(directory).chmod(0o700)
+        shutil.rmtree(dest)
+        raise
+    print(json.dumps(dict(package=str(dest), qtLibraries=count, cleanCIArtifact=False)))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -420,11 +512,19 @@ def main():
         p = sub.add_parser(command)
         p.add_argument('root', type=Path)
         p.add_argument('--allow-unresolved', action='store_true')
+    preview = sub.add_parser('package-dev', help='Assemble the exact pinned 26.8 Linux developer preview')
+    preview.add_argument('--source', type=Path, required=True)
+    preview.add_argument('--dest', type=Path, required=True)
+    preview.add_argument('--build', type=Path, required=True)
+    preview.add_argument('--qtpaths', required=True, help='qtpaths from the application build Qt kit')
+    preview.add_argument('--allow-unresolved', action='store_true')
     args = parser.parse_args()
     if args.command == 'verify':
         print(json.dumps(verify(args.root, args.allow_unresolved)))
     elif args.command == 'verify-package':
         print(json.dumps(verify_package(args.root, args.allow_unresolved)))
+    elif args.command in ('package', 'package-dev'):
+        package(args)
     else:
         globals()[args.command](args)
 

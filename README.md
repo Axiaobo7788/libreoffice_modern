@@ -10,6 +10,7 @@ Writer is the current product focus. The 25.8.3.2 Classic interface is the froze
 | --- | --- |
 | Find the development baseline | `main` builds Modern directly from tracked source against the controlled LibreOffice **26.8.3.1** Engine ABI. See [current state](docs/agent/STATE.md) and the [roadmap](docs/agent/ROADMAP.md). |
 | Recover a matching Engine | Follow the [26.8 development runtime contract](docs/runtime-contract.md#26-development-runtime) and [version-pinned Core patch stack](engine/patches/26.8.3.1/README.md). |
+| Make a relocatable Linux preview or check a native build | Follow [desktop deployment](docs/platform-compatibility.md#linux-development-preview) and the [Windows and macOS preflight](docs/platform-compatibility.md#windows-and-macos-build-preflight). |
 | Take over as a contributor or agent | Read [AGENTS.md](AGENTS.md), fetch the actual refs, and follow the [recovery guide](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery). |
 | See Writer and the UI evidence | Read the [Classic reference](docs/ui/classic-reference.md), [parity report](docs/ui/classic-parity.md), and [selected screenshots](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). |
 

@@ -34,11 +34,15 @@ RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
   if (c.root.isEmpty()) {
     c.root = QCoreApplication::applicationDirPath() + "/runtime/libreoffice";
     c.requireManifest = true;
+#ifdef Q_OS_LINUX
     if (!QFileInfo::exists(c.root) && allowSystem) {
       c.root = "/usr/lib/libreoffice";
       c.systemFallback = true;
       c.requireManifest = false;
     }
+#else
+    Q_UNUSED(allowSystem)
+#endif
   }
   c.root = QDir(c.root).absolutePath();
   c.requireManifest |=
@@ -63,6 +67,9 @@ RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
   return c;
 }
 QString RuntimeConfig::validate() const {
+#ifndef Q_OS_LINUX
+  return "Native LibreOffice runtime loading has not been qualified on this platform";
+#endif
   const QFileInfo rootInfo(root);
   const auto canonicalRoot =
       rootInfo.isDir() ? rootInfo.canonicalFilePath() : QString();

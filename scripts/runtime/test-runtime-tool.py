@@ -14,6 +14,42 @@ spec = importlib.util.spec_from_file_location('runtime_tool', Path(__file__).wit
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 class ManifestSafety(unittest.TestCase):
+    def test_pinned_kit_manifest_is_never_rewritten_or_waived(self):
+        with tempfile.TemporaryDirectory() as directory:
+            temporary = Path(directory)
+            root = temporary / 'runtime'
+            core = 'program/libsofficeapp.so'
+            self._create_synthetic_runtime(root, 'synthetic', core)
+            manifest = root / 'manifest.json'
+            original = json.dumps(dict(schema=runtime.SCHEMA, architecture=platform.machine(),
+                                       sourceCommit='synthetic', engineContract={},
+                                       files=[{k: entry[k] for k in ('path', 'sha256')}
+                                              for entry in runtime.inventory(root)]))
+            manifest.write_text(original)
+            pin = runtime.sha(manifest)
+            (temporary / 'KitPairPin.h').write_text(
+                f'inline constexpr char kitManifestPin[] = "{pin}";\n')
+            with patch.object(runtime, 'KIT_ROOT', temporary):
+                self.assertEqual(runtime.verify(root)['manifestSha256'], pin)
+                self.assertEqual(manifest.read_text(), original)
+                manifest.write_text(original + '\n')
+                with self.assertRaisesRegex(ValueError, 'Kit manifest pin mismatch'):
+                    runtime.verify(root, allow_unresolved=True)
+                manifest.write_text(original)
+                (root / core).write_bytes(b'changed contents')
+                with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                    runtime.verify(root, allow_unresolved=True)
+
+    def test_package_loader_audit_never_accepts_host_qt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'app').write_bytes(b'\x7fELFfixture')
+            result = subprocess.CompletedProcess(
+                ['ldd'], 0, 'libQt6Core.so.6 => /usr/lib/libQt6Core.so.6 (0x01)\n', '')
+            with patch.object(runtime.subprocess, 'run', return_value=result):
+                with self.assertRaisesRegex(ValueError, 'Qt dependency outside package'):
+                    runtime.application_dependencies(root)
+
     def _create_synthetic_runtime(self, root, build_id, core_lib):
         (root / 'program').mkdir(parents=True)
         (root / 'share').mkdir(parents=True)

@@ -375,8 +375,7 @@ QString RuntimeManifest::validateLoadedLibraries(const QString &root,
 #else
   Q_UNUSED(root)
   Q_UNUSED(paths)
-  // Platform loader audits must be implemented before non-Linux release.
-  return {};
+  return "Native LibreOffice library mapping audit is unavailable on this platform";
 #endif
 }
 } // namespace lm

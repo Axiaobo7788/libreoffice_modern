@@ -2794,7 +2794,25 @@ unsupported. These hashes identify content; they are not signed authenticity.
 
 ## Repeatable staging and relocation
 
-From repository root, use explicit source/destination arguments:
+For current 26.8 development packaging, use [the Linux preview flow](platform-compatibility.md#linux-development-preview).
+`package-dev` verifies the compiled Kit pin and copies the manifest byte-for-byte.
+The relocation probe generates its own Writer fixture and requires private
+offscreen isolation. From a checkout with authorization for that isolation:
+
+```sh
+python3 scripts/test/run-isolated-gui-tests.py --offscreen \
+  --owned-base .local/deployment-tests --suite-name desktop-relocation --timeout 240 -- \
+  python3 scripts/runtime/relocation-test.py --package .local/desktop-preview \
+    --destination '.local/移动安装 relocation' --output .local/desktop-relocation-evidence
+```
+
+When the runner inherits an active desktop session, the existing
+[GUI isolation authorization](validation-development.md) also applies. The
+probe preserves separate inventory audits before the move, after the move and
+after launching Writer. Both actual loaded-library audits and the rendered PNG
+must pass.
+
+The 25.8 reference checkout retains the historical staging and packaging recipe:
 
 ```sh
 python3 scripts/runtime/runtime-tool.py stage \
@@ -2805,9 +2823,6 @@ python3 scripts/runtime/runtime-tool.py verify .local/my-runtime/libreoffice
 python3 scripts/runtime/runtime-tool.py package \
   --source "$LM_LO_RUNTIME" --build out/validation --dest .local/my-package \
   --version 25.8.3.2.0 --provenance 'Describe actual source/build provenance'
-python3 scripts/runtime/relocation-test.py --package .local/my-package \
-  --destination '.local/移动安装 relocation' \
-  --document '.local/ctest/fixtures/多页 validation.odt'
 ```
 
 Destinations must not exist; no overwrite/delete of arbitrary paths. Copies use
@@ -2821,9 +2836,9 @@ Strict audit currently fails for this historical installation: optional Java
 `libofficebean.so` needs libjawt, and Python loaders need libpython3.13. The host's
 other Python version is not substituted. Complete application/plugin audit also
 found the host KDE JPEG-XR image plugin missing `libjxrglue.so.0`; this is retained
-as an unresolved dependency, not silently removed or labeled release-ready. `--allow-unresolved` is an explicit
-**development experiment** that preserves these errors in the manifest and
-reports dependenciesResolved=false; `verify-package` hashes all executables,
+as an unresolved dependency in the historical evidence. `--allow-unresolved`
+is an explicit development experiment. Verification reports
+`dependenciesResolved=false` and the unresolved dependencies. `verify-package` hashes all executables,
 Qt libraries/plugins/QML, notices and the runtime manifest, and re-audits both
 application and runtime ELF dependencies; it does not qualify a release. No existing
 LO features or failed dependencies are silently removed. A local Writer
