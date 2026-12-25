@@ -21,6 +21,17 @@ with ZipFile(args.output/'多页 validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('content.xml', content)
     z.writestr('META-INF/manifest.xml', manifest)
 
+# Same page geometry and tile grid, but different page-one text pixels for
+# the helper-restart frame oracle.
+recovery_content = content.replace(
+    'Architecture validation — page 1', 'Architecture rendering! — page 1'
+).replace('real document tile rendering. Page 1',
+          'fresh document tile painting. Page 1')
+with ZipFile(args.output/'helper recovery rendering.odt', 'w', ZIP_DEFLATED) as z:
+    z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)
+    z.writestr('content.xml', recovery_content)
+    z.writestr('META-INF/manifest.xml', manifest)
+
 # Empty Writer fixture for no-op editing tests, owned by this repository.
 with ZipFile(args.output/'blank validation.odt', 'w', ZIP_DEFLATED) as z:
     z.writestr('mimetype', 'application/vnd.oasis.opendocument.text', compress_type=ZIP_STORED)

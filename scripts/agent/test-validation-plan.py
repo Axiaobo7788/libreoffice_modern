@@ -300,6 +300,7 @@ class PlannerTests(unittest.TestCase):
             'writer-image-guards-contract', 'writer-image-guards-fault',
             'classic-shell-chrome-ui',
             'classic-view-sidebar-ui', 'classic-view-status-ui',
+            'classic-view-rendering-fault',
             'classic-fullscreen-ui',
             'classic-lifecycle-files-ui', 'classic-start-center-clipboard-ui',
             'classic-export-metadata-ui', 'classic-export-pdf-options-ui',

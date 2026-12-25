@@ -38,6 +38,10 @@
 #include <QtTest>
 #include <algorithm>
 #include <cmath>
+#ifdef Q_OS_UNIX
+#include <signal.h>
+#include <unistd.h>
+#endif
 
 QString designLabSourceCommit(); // Implemented by the build-generated unit.
 
@@ -1606,6 +1610,137 @@ private slots:
     QVERIFY(initial.save(evidence + "/m8-same-grid-before.png"));
     QVERIFY(settledFrame.save(evidence + "/m8-same-grid-after.png"));
     QCOMPARE(settledFrame, tileCrop(oracle));
+  }
+  void classicHelperRecoveryFrameMatchesFreshTile() {
+#ifndef Q_OS_UNIX
+    QSKIP("Helper process fault injection requires Unix signals");
+#else
+    using Access = lm::test::SessionTestAccess;
+    QVERIFY(QGuiApplication::platformName() == "offscreen");
+    configure(0, 1, false, false, "en");
+    window->resize(1440, 900);
+    window->setProperty("layoutMode", 0);
+    window->setProperty("designMode", false);
+    window->setProperty("scaleMode", false);
+    window->setProperty("developmentToolsVisible", false);
+    auto cleanup = qScopeGuard([&] {
+      session->close(true);
+      window->setProperty("developmentToolsVisible", true);
+      configure(0, 0, false, false, "en");
+      window->resize(1280, 800);
+    });
+
+    const auto fixtureDir = QFileInfo(qEnvironmentVariable("LM_TEST_DOCUMENT")).dir();
+    const auto firstPath = temporary.path() + "/m8-before-restart.odt";
+    const auto secondPath = temporary.path() + "/m8-after-restart.odt";
+    QVERIFY(QFile::copy(fixtureDir.filePath("多页 validation.odt"), firstPath));
+    QVERIFY(QFile::copy(fixtureDir.filePath("helper recovery rendering.odt"),
+                        secondPath));
+    auto *document = window->findChild<lm::ModernDocumentView *>("documentView");
+    QVERIFY(document);
+    session->open(QUrl::fromLocalFile(firstPath));
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    document->setZoom(1.0);
+    document->setScrollY(0);
+    window->contentItem()->forceActiveFocus();
+    QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady(), 15000);
+
+    const auto initialTiles = Access::visibleTiles(*session);
+    const auto first = std::find_if(initialTiles.begin(), initialTiles.end(),
+                                    [](const auto &tile) {
+                                      return tile.twips.topLeft() == QPoint(0, 0);
+                                    });
+    QVERIFY(first != initialTiles.end());
+    const auto initialRequest = *first;
+    const auto dpr = window->devicePixelRatio();
+    const QRect logicalRegion(92, 70, 132, 75);
+    const QRect tileRegion(QPoint(qRound(logicalRegion.x() * dpr),
+                                  qRound(logicalRegion.y() * dpr)),
+                           QSize(qRound(logicalRegion.width() * dpr),
+                                 qRound(logicalRegion.height() * dpr)));
+    const auto tileCrop = [&](const QImage &tile) {
+      auto crop = tile.copy(tileRegion).convertToFormat(QImage::Format_RGB32);
+      crop.setDevicePixelRatio(dpr);
+      return crop;
+    };
+    const auto frameCrop = [&] {
+      const auto frame = window->screen()->grabWindow(window->winId()).toImage();
+      const auto scene = document->mapToScene(
+          document->documentToItem(initialRequest.twips.topLeft()) +
+          logicalRegion.topLeft());
+      const QRect region(QPoint(qRound(scene.x() * dpr), qRound(scene.y() * dpr)),
+                         tileRegion.size());
+      return frame.rect().contains(region)
+                 ? frame.copy(region).convertToFormat(QImage::Format_RGB32)
+                 : QImage();
+    };
+    const auto firstTile = session->tile(initialRequest.key);
+    QVERIFY(!firstTile.isNull());
+    QImage displayed;
+    quint64 recoveredEpoch = 0;
+    QList<QImage> recoveredFrames;
+    QObject observer;
+    connect(window, &QQuickWindow::frameSwapped, &observer, [&] {
+      displayed = frameCrop();
+      if (recoveredEpoch && session->ready() &&
+          session->documentEpoch() == recoveredEpoch)
+        recoveredFrames.append(displayed);
+    });
+    window->update();
+    QTRY_VERIFY_WITH_TIMEOUT(!displayed.isNull(), 10000);
+    QCOMPARE(displayed, tileCrop(firstTile));
+    const auto oldFrame = displayed;
+    const auto oldEpoch = session->documentEpoch();
+
+    const auto pid = session->engineProcessId();
+    QVERIFY(pid > 0);
+    QVERIFY(::kill(pid_t(pid), SIGSTOP) == 0);
+    bool stopped = true;
+    auto releaseHelper = qScopeGuard([&] {
+      if (stopped)
+        ::kill(pid_t(pid), SIGKILL);
+    });
+    Access::invalidate(*session, "EMPTY");
+    QTRY_VERIFY_WITH_TIMEOUT(session->pendingTileCount() > 0, 10000);
+    QVERIFY(::kill(pid_t(pid), SIGKILL) == 0);
+    stopped = false;
+    QTRY_VERIFY_WITH_TIMEOUT(!session->ready() &&
+                                 session->pendingTileCount() == 0, 10000);
+    session->open(QUrl::fromLocalFile(secondPath));
+    recoveredEpoch = session->documentEpoch();
+    QVERIFY(recoveredEpoch != oldEpoch);
+    QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 20000);
+    QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady(), 15000);
+
+    const auto newTiles = Access::visibleTiles(*session);
+    const auto second = std::find_if(newTiles.begin(), newTiles.end(),
+                                     [](const auto &tile) {
+                                       return tile.twips.topLeft() == QPoint(0, 0);
+                                     });
+    QVERIFY(second != newTiles.end());
+    QCOMPARE(second->twips, initialRequest.twips);
+    QCOMPARE(second->pixels, initialRequest.pixels);
+    const auto recoveredTile = session->tile(second->key);
+    QVERIFY(!recoveredTile.isNull());
+    const auto expectedFrame = tileCrop(recoveredTile);
+    QVERIFY(expectedFrame != oldFrame);
+    QTRY_COMPARE_WITH_TIMEOUT(displayed, expectedFrame, 10000);
+    QVERIFY(!recoveredFrames.isEmpty());
+    for (const auto &frame : recoveredFrames)
+      QVERIFY2(frame != oldFrame, "Old document pixels reached a ready new epoch");
+    const auto settledFrame = displayed;
+
+    document->setSession(nullptr);
+    auto restoreSession = qScopeGuard([&] { document->setSession(session); });
+    auto fresh = *second;
+    fresh.key.prepend("m8-recovered-frame-oracle/");
+    session->setVisibleTiles({fresh});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(fresh.key).isNull(), 10000);
+    QCOMPARE(recoveredTile, session->tile(fresh.key));
+    QCOMPARE(settledFrame, tileCrop(session->tile(fresh.key)));
+    QVERIFY(oldFrame.save(evidence + "/m8-helper-before.png"));
+    QVERIFY(settledFrame.save(evidence + "/m8-helper-after.png"));
+#endif
   }
   void classicVisiblePageStatusFollowsViewport() {
     configure(0, 1, false, false, "en");
