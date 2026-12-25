@@ -11,7 +11,9 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 
 Human 当前方向（2026-12-05）：项目正式从 Phase 1 Classic replication 转入 **Phase 2 LibreOffice Engine Modernization**。Phase 1 Writer 25.8.3.2 Classic 现为 FEATURE-FROZEN / regression-maintained 的历史 conformance/reference baseline；既有 PASS / PARTIAL / PARKED / negative evidence 全部保留，不改写为 Phase 2 证据。Phase 2 的长期方向是把反复出现在 Qt/DocumentSession/worker 的 LibreOffice workaround 下沉为更明确的 Engine contract，并保持 Writer 文档语义、layout 与格式兼容资产。
 
-Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对照。受控 Core 候选与对照分开保存，允许并行修复现有 Modern 工作流。投产或切换正式基线仍需 Human。
+Human 已接受 M0-T。2026-12-06 的零私有补丁约束限定于 M1 原版对照。受控 Core 候选与对照分开保存。
+Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候选收敛为 `main` 开发基线。
+正式 Production Promotion 和 Release 保留独立 Human 门禁。
 
 后续 Engine 调查可继续参考 current/upstream LibreOffice 与 matching Collabora Office/Online，但 Collabora 仍仅作工程证据，不作为产品语义权威或自动 runtime/engine 替代。
 
@@ -39,9 +41,9 @@ M7 运行时结果继续绑定 `841bcbb` 的 stage-33。本次维护未重新编
 
 | 范围 | 已核实状态 |
 | --- | --- |
-| 正式 `main` | 远端 `28bf83c` 的默认构建仍用 `engine/lok25`，匹配 LibreOffice 25.8.3.2。对 Phase 2，它也继续作为历史 Classic 及差分对照。该远端 SHA 的 [Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51711027825) 为 SUCCESS。 |
-| 26.8.3.1 Linux 实验线 | `codex/m1-stock-lok-reproducer` 的受控 Core 补丁候选已进入真实 Writer，M7 在应用 source `841bcbb` 有封版证据。2026-12-24 的独立启动使用已有 stage-26 程序和配套 manifest `79849d14…`，成功打开合成 ODT 并显示表格及中英文正文。截图 `.local/writer-launch-preview.s89a71/writer-classic.png`（`6c81fbfb…`）只覆盖启动、打开与首帧，stage-33 的 M7-2 验证身份见上方。参见[本地预览](../validation-development.md#phase-2-local-writer-preview)。 |
-| 正式迁移 | **M1 PARTIAL / PROMOTION HUMAN / BLOCKED**。原版 threaded 的错误单元格落盘反例仍有效。候选的完整差分强门禁、编辑顺序与存储不变量的投产验证仍待闭合，正式切换需要 Human 决定。 |
+| 26.8.3.1 开发基线 | 从仓库根目录构建 Modern，helper 使用 `engine/lok26` 和 stage-33 的配套 manifest。保留之前独立的 stage-26 启动截图 `.local/writer-launch-preview.s89a71/writer-classic.png`（`6c81fbfb…`），其 manifest 为 `79849d14…`，覆盖启动、打开与首帧。参见[本地预览](../validation-development.md#phase-2-local-writer-preview)。 |
+| 25.8.3.2 差分参考 | `checkpoint/lo25-writer-reference` 指向原 `main` 的 `28bf83c`，保留完整历史 Modern 源码、`engine/lok25` 与相配的构建规则。该 SHA 的 [Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/51711027825) 为 SUCCESS。 |
+| Production Promotion | **M1 PARTIAL / PROMOTION HUMAN / BLOCKED**。原版 threaded 的错误单元格落盘反例仍有效。候选的完整差分强门禁、编辑顺序与存储不变量的投产验证仍待闭合。 |
 | Windows | **NOT RUN / 未产出包**。现有程序和 runtime 验证覆盖 Linux，Windows helper 首次轮询、DLL 装载和 Writer 保存重开仍需实测。见[平台验收顺序](../platform-compatibility.md#windows-preview-and-release-gates)。 |
 
 ### 从新克隆恢复 M7 检查点
@@ -1273,12 +1275,11 @@ Superscript/Subscript、Clear Direct Formatting、Grow/Shrink 与 Font Color。F
 `main` 是 Qt 6 / Qt Quick / C++ / isolated LibreOfficeKit Writer 正式开发主线；
 `archive/flutter-prototype` 是 Flutter 最终归档；`ui-previews` 是独立 orphan 视觉证据分支。
 架构状态继续 **ACCEPT WITH CONDITIONS**，Classic / Writer 整体继续 **PARTIAL**。
-活动开发引用：`origin/codex/m1-stock-lok-reproducer`
+活动开发引用：`origin/main`
 
 | 长期独立引用 | 本 checkpoint 已观察 HEAD |
 | --- | --- |
 | origin/main | `28bf83cdc3c1c9359576d907adac632227f5bb41` |
-| origin/codex/m1-stock-lok-reproducer | `855c2d053f27a6a6deb03955772934e596b4bc2d` |
 | origin/archive/flutter-prototype | `56e05c2398e96569ac41e5e29dd7725253abb5cf` |
 | origin/ui-previews | `516f245e99dee107fbb0ea828658020de1ce5980` |
 

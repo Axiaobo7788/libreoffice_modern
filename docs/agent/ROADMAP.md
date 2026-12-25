@@ -7,7 +7,7 @@
 Phase 1：Writer 25.8.3.2 Classic Frontend Replacement Validation  
 状态：**FEATURE-FROZEN / regression-maintained / historical conformance baseline**
 
-下列序列描述 **Phase 2 实验线**。正式 `main` 仍采用 25.8.3.2，当前版本和验证身份以
+下列序列描述 **Phase 2 开发主线**。默认开发构建使用受控 26.8.3.1；25.8.3.2 保留为差分对照。当前版本和验证身份以
 [STATE](STATE.md) 为准。
 
 Phase 2 当前执行序列：

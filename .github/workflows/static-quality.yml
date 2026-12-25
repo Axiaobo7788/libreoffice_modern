@@ -2,7 +2,7 @@ name: Static quality
 on:
   pull_request:
   push:
-    branches: [main, codex/m1-stock-lok-reproducer]
+    branches: [main]
 permissions:
   contents: read
 jobs:

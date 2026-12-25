@@ -15,9 +15,9 @@ Qt GuiPrivate 仅用于可选的 fcitx 平台插件注入测试，应用和 rend
 
 ```bash
 cmake -S . -B out/validation -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build out/validation -j4
+cmake --build out/validation --parallel 2
 
-# 选择通过本轮验证的 LibreOfficeDev 25.8.3.2 runtime 根目录。
+# 选择与当前源码 manifest pin 一致的受控 LibreOfficeDev 26.8.3.1 runtime 根目录。
 # 使用实际路径替换下面的示例；路径包含中文和空格也可。
 export LM_LO_RUNTIME='/path/to/validated/instdir'
 scripts/run-validation.sh
@@ -29,10 +29,9 @@ out/validation/libreoffice-modern --runtime "$LM_LO_RUNTIME" \
 ```
 
 `LM_LO_RUNTIME` / `--runtime` 指向含 `program/`、`share/` 的 runtime 根目录。
-默认只寻找可执行文件旁的 `runtime/libreoffice`。开发者必须显式指定
-`--allow-system-runtime` 才会回退到系统目录；这台机器的 26.8.0.3 在
-`unipoll` 模式下失败，不能作为当前完整验证的合格 runtime。
-不能把“目录完整”当作事件循环、输入和退出行为兼容的证明。
+默认寻找可执行文件旁的 `runtime/libreoffice`。开发构建要求匹配的 manifest
+并在加载 Core 前拒绝未知 runtime。配对规则及 25.8.3.2 对照身份见
+[运行时契约](runtime-contract.md#26-development-runtime)。
 
 默认 profile 是应用自己的 AppLocalDataLocation/lok-profile。
 `LM_LO_PROFILE` 可覆盖为另一个专用目录；校验拒绝个人 LibreOffice 配置目录、
@@ -60,19 +59,19 @@ virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用
 
 ### Phase 2 local Writer preview
 
-如果本机保留了 stage-26 的应用、helper 和配套 runtime，可以从**仓库根目录**
-在 fish 中启动已验证能打开受控 ODT 的 Linux 26.8.3.1 实验构建：
+从**仓库根目录**直接构建 Modern。使用本地保存的配套 runtime 时，
+也可以把下例的 `/path/to/verified/runtime` 替换为 stage-33 下的 `runtime`。
+在 fish 中运行：
 
 ```fish
-set -l stage "$PWD/.local/m1-26.8.3-differential/engine-loop-01/engine-contract-01/stage-26-visible-page-geometry-consumer-02"
+set -l runtime /path/to/verified/runtime
 env -u LM_RUNTIME_REQUIRE_MANIFEST \
     LM_LO_PROFILE="$PWD/.local/manual-writer-preview-profile" \
-    "$stage/build/libreoffice-modern" --runtime "$stage/runtime"
+    out/validation/libreoffice-modern --runtime "$runtime"
 ```
 
 默认新建空白文档。要打开示例，可在命令后追加受控 ODT 路径。该构建使用系统 Qt，
-应用和 helper 仍按内置的实验 manifest pin 校验配套 Core。应用、helper、runtime 三者
-来自同一 stage。新 clone 不包含这组 ignored 构建产物。候选构建、补丁和验证身份见
+helper 仍按内置 manifest pin 校验 Core。新 clone 不包含配套二进制。候选构建、补丁和验证身份见
 [26.8 补丁栈说明](../engine/patches/26.8.3.1/README.md)及 [STATE](agent/STATE.md)。
 试用时请使用示例文档或文档副本。
 

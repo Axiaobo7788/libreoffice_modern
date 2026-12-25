@@ -1,15 +1,32 @@
-# Runtime contract — Foundation v1
+# Runtime contract
 
 Status: **Implemented with limitations**. The release architecture locates a
 bundled runtime, but this host-built experiment is not a clean CI release.
 
-Phase 2 development uses the isolated 26.8.3.1 Kit with its matching headers and manifest. The following identity applies to the production baseline only.
+## 26 development runtime
+
+`main` builds directly with [pinned Kit headers](../engine/lok26/headers.json)
+and the controlled 26.8.3.1 Engine, based on LibreOffice Core commit
+`861effc5289d539f15c4c18d1ba8579ffd78728b` with [patches 0001–0021](../engine/patches/26.8.3.1/README.md).
+The Linux x86-64 development pair uses ABI `lok26-unstable-tail-v5` and the
+[M7-2 manifest](#m7-2-visible-page-correlated-ruler-geometry)
+`a1ad82e16506d4375dc1996fa183472c74054080cb8a517574ad4a1d85a4784d`.
+The helper checks the complete manifest pin, Engine capabilities, file hashes and installation
+contents before loading Core. It checks the actual Kit version and library mappings on startup.
+The default runtime search is relative to the application. A developer can also specify the
+matching runtime with `--runtime` or `LM_LO_RUNTIME`. The same admission checks apply.
+
+A plain Git clone can build Modern without a Core binary or a generated Modern overlay.
+For editing, use a copy of the reviewed runtime or reconstruct it with the pinned Core inputs and
+the [retained replay reference](../engine/patches/26.8.3.1/README.md#development-base-and-replay).
+A rebuild with a different manifest requires a separately verified pin update. Production
+Promotion, Windows packaging and release have their own gates.
 
 ## Identity and ABI
 
 `RuntimeConfig` is the locator; `RuntimeManifest` checks schema, CPU architecture,
 Core build ID, relative paths, SHA256 and actual Linux loaded-library paths.
-The production helper on main is pinned to LibreOffice **25.8.3.2**, source tag
+The historical helper at `checkpoint/lo25-writer-reference` is pinned to LibreOffice **25.8.3.2**, source tag
 `libreoffice-25.8.3.2`, accepting the two validated builds with identical
 `engine/lok25` headers and zero C++/LOK/Writer source delta: the official
 signed release build `8ca8d55c161d602844f5428fa4b58097424e324e`

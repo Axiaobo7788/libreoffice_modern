@@ -8,17 +8,15 @@ Writer is the current product focus. The 25.8.3.2 Classic interface is the froze
 
 | Goal | Entry point |
 | --- | --- |
-| Find the product baseline | [Default branch `main`](https://github.com/Axiaobo7788/libreoffice_modern/tree/main) uses the pinned 25.8.3.2 helper. Read its [branch status](https://github.com/Axiaobo7788/libreoffice_modern/blob/main/docs/agent/STATE.md). |
-| Find the latest engine progress | The [Phase 2 status](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/STATE.md), [roadmap](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/ROADMAP.md), and [Core patch provenance](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/engine/patches/26.8.3.1/README.md) live on `codex/m1-stock-lok-reproducer`. Its patched 26.8.3.1 runtime is experimental. |
-| Take over as a contributor or agent | Read [AGENTS.md](AGENTS.md), then the status for the line you are working on. Check the current Git refs and [recovery guide](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery). |
+| Find the development baseline | `main` builds Modern directly from tracked source against the controlled LibreOffice **26.8.3.1** Engine ABI. See [current state](docs/agent/STATE.md) and the [roadmap](docs/agent/ROADMAP.md). |
+| Recover a matching Engine | Follow the [26.8 development runtime contract](docs/runtime-contract.md#26-development-runtime) and [version-pinned Core patch stack](engine/patches/26.8.3.1/README.md). |
+| Take over as a contributor or agent | Read [AGENTS.md](AGENTS.md), fetch the actual refs, and follow the [recovery guide](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery). |
 | See Writer and the UI evidence | Read the [Classic reference](docs/ui/classic-reference.md), [parity report](docs/ui/classic-parity.md), and [selected screenshots](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). |
 
-A Git clone contains the source, command coverage, and recorded decisions. Locally built engines, profiles, and raw validation evidence may be absent on a new machine. The Phase 2 status records the tested source, runtime identities, and remaining gates. To read it without switching branches, explicitly fetch the experimental branch. This also works in a shallow single-branch checkout:
-
-```sh
-git fetch --no-tags origin refs/heads/codex/m1-stock-lok-reproducer &&
-  git show FETCH_HEAD:docs/agent/STATE.md | sed -n '1,55p'
-```
+A Git clone contains the source, command coverage and recorded decisions. Engine binaries,
+profiles and raw evidence are local artifacts. `main` is the development line. Formal production
+acceptance and release remain Human decisions. The `checkpoint/lo25-writer-reference` tag
+retains the matching application source for 25.8.3.2 differential runs.
 
 The recovery checker needs commit history. If the checkout is shallow, run `git fetch --unshallow origin` before the static check:
 
@@ -36,7 +34,9 @@ cmake --build out/preview --target libreoffice-modern --parallel 2
 env LM_BUILD_DIR=out/preview scripts/run-design-lab.sh
 ```
 
-Design Lab opens the UI fixtures without a LibreOffice runtime. For real Writer documents, use the runtime whose version, headers and manifest match the built helper. Setup and platform-specific tests are in the [development guide](docs/validation-development.md) and [runtime contract](docs/runtime-contract.md). If you have a staged 26.8 build, see the [fish launch example](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/validation-development.md#phase-2-local-writer-preview).
+Design Lab opens UI fixtures without an Engine. For real Writer documents, run the same binary
+with `--runtime` pointing at the matching manifest-bound 26.8 directory. See the
+[fish launch example](docs/validation-development.md#phase-2-local-writer-preview).
 
 ## Source map
 

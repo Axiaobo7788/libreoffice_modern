@@ -1,10 +1,34 @@
-# Isolated Linux Kit experiments
+# LibreOffice 26.8.3.1 Core patch stack
 
-The production application build, production runtime manifest and
-stock reproducer do not consume this directory. Use the official
+## Development base and replay
+
+The development build on `main` compiles Modern directly, using its tracked
+headers and manifest pin. The Core patches supply the bounded Engine changes
+behind that pin. For a separate Core build use the official
 `libreoffice-26.8.3.1` core archive, commit
 `861effc5289d539f15c4c18d1ba8579ffd78728b`, archive SHA-256
 `83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28`.
+
+Verify the archive, extract a pristine reference, and apply `0001` through
+`0021` in filename order to a separate Core build tree. A failed patch is a stop
+for that tree. Use the component and runtime assembly steps below to recover
+the pair. The existing staging tools preserve the exact historical overlay
+replay when needed. Daily Modern builds start at the repository root.
+
+For historical replay from a shallow or single-branch clone, fetch these
+checkpoints explicitly:
+
+```sh
+git fetch origin tag checkpoint/lo25-writer-reference \
+  tag checkpoint/lo26-stock-ordering tag checkpoint/lo26-m7-overlay
+```
+
+`checkpoint/lo26-stock-ordering` preserves `3faa1a8`, which the historical
+overlay and its negative control import by SHA. `checkpoint/lo26-m7-overlay`
+preserves the final overlay-era source lineage. The tags contain source and
+evidence identities. The runtime binaries remain local artifacts.
+
+## Historical entry differential
 
 [The stock probe](../../../tests/stock-lok/README.md) observed a return
 without a poll. Kit calls InitVCL before lo_runLoop registers its callbacks,

@@ -61,8 +61,10 @@ P0 data loss, privacy/security failure, original-file corruption, or severe cras
 Track recurring maintenance costs when they affect an active workflow. Prefer removing duplicate
 build declarations or extracting a confirmed domain owner as part of that work. When experiment
 assembly becomes a recurring build dependency, compare the direct source and generated build
-graph against the sealed stage and retain its replay inputs. Keep runtime promotion and its
-evidence gate separate. Rank discretionary cleanup alongside product work by concrete benefit.
+graph against the sealed stage and retain its replay inputs. Development-baseline integration
+uses the verified scope of the candidate, safety and key runtime checks. Production Promotion
+and release require separate Human acceptance. Rank discretionary cleanup alongside product
+work by concrete benefit.
 
 Phase 2 scheduling is root-cause/leverage driven rather than Classic command-count driven.
 

@@ -5,12 +5,9 @@ application owns presentation and interaction. The isolated LibreOfficeKit helpe
 owns the document model, editing, layout, and formats.
 
 Start with [README](README.md#start-here). After fetching, use the checked-out line's
-[STATE](docs/agent/STATE.md) for its validation scope. For the engine workstream, read
-[the experimental line's STATE](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/STATE.md)
-before scheduling work from a default-branch checkout. An older `main` milestone snapshot does
-not reset that workstream. A new clone can recover Git history, decisions and recorded evidence
-identities. Treat missing local runtime or raw evidence as unavailable and rebuild or recheck it
-for the intended source.
+[STATE](docs/agent/STATE.md) for its validation scope. A new clone can recover Git history, decisions
+and recorded evidence identities. Treat missing local runtime or raw evidence as unavailable and
+rebuild or recheck it for the intended source.
 
 ## Product and architecture contract
 
@@ -166,7 +163,7 @@ provenance.
 
 ## Git, evidence, and permission contract
 
-`main` is the Qt/QML/C++/LibreOfficeKit development line. `archive/flutter-prototype` is the final Flutter archive. `ui-previews` is the independent orphan visual-evidence branch. Daily autonomous work MUST use `main`; temporary branches/worktrees are reserved for hazardous experiments, large refactors, or explicit PR work.
+`main` is the active Qt/QML/C++/LibreOfficeKit development line. A verified development-baseline change requires relevant parity, correctness and runtime safety evidence. Formal Production Promotion and release retain their Human gates. `archive/flutter-prototype` is the final Flutter archive. `ui-previews` is the independent orphan visual-evidence branch. Daily autonomous work MUST use `main`; temporary branches/worktrees are reserved for hazardous experiments, large refactors, or explicit PR work.
 
 Validated work MAY be fast-forward pushed to `main` after relevant validation, sensitive-content review, final diff review, a fresh fetch, and a competition check. Agents MUST NOT force-push, rewrite history, overwrite unknown changes, delete tags or unknown assets, publish a Release, reopen PR #1, or create a duplicate migration PR. A non-fast-forward, unknown competing commit, or permission conflict MUST stop only the affected remote write.
 
