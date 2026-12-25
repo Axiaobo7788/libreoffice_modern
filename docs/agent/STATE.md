@@ -20,14 +20,14 @@ Human 已授权将通过等价、安全和关键运行时验证的 26.8.3.1 候�
 ## 唯一 authoritative current state
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `15a71a3ec20a1fc735349cc39947aca2104e86a6`
-REMAINDER_AUDIT_SOURCE: `15a71a3ec20a1fc735349cc39947aca2104e86a6`
+CURRENT_CHECKPOINT_SOURCE: `b837a1fc55810b2eac7ba2ed8c9e57a91af07d5d`
+REMAINDER_AUDIT_SOURCE: `b837a1fc55810b2eac7ba2ed8c9e57a91af07d5d`
 TEST_HARNESS_SOURCE: `2837a82769b241e5404a5ad62a97532b4b67f494`
 ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Production Promotion 继续 HUMAN / BLOCKED`
 CURRENT_PRODUCT_BATCH: `M8-1 / DOING — Viewport-correlated render receipt preflight`
-NEXT_READY: `READY — 继续 M8-1 首/中/末页的编辑/重排与缩放交错：用原生 Kit 比较真实帧、独立新瓦片和同一代几何；保留失败反例，不因静态中/末页及页界通过就引入 Core receipt 或封版。`
+NEXT_READY: `READY — 继续 M8-1 非首屏/缩放的编辑、重排与可见页几何交错，并补 stale/cancel、readonly 场景的像素 oracle；保留反例，不因首屏重排与静态页界通过就引入 Core receipt 或封版。`
 VALIDATION_STATUS: `Ubuntu 22.04 x86_64 原生 Clang 18、官方归档及零模糊 21 补丁构建 Writer/Kit；manifest 4269f5bb…，217 文件 / 86 ELF 依赖，runtime-tool verify PASS，真实 classic-view-rendering-fault 私有 offscreen 2 次 PASS（初次帧信号时序失败已保留）；runtime 工具 27/27，验证计划 16/16。历史 Linux/Windows/macOS 验证仍按原身份保存，不冒充新宿主重验。非首屏编辑/重排故障画布、完整生产差分、两平台 Writer runtime、干净机器部署与 native Fcitx NOT RUN。`
-CI_SOURCE: `3ca18846177accbbe59a1c860adabaf294b64147`
+CI_SOURCE: `8ac71842`
 CI_STATUS: `SUCCESS`
 
 最新验证应用 source：`e22b2a81820f5dbe79f9d6c5eb5f9d34b645c6ba`
@@ -42,6 +42,7 @@ CI_STATUS: `SUCCESS`
 留下 ready 后帧信号空集的失败，已修正断言观测的实际恢复 epoch 并触发新帧，旧像素拒绝条件未减弱。
 `stage-native-kit.py` 只生成 ignored 开发 Kit，不是生产包或人类批准的 Production Promotion。
 原生 Kit 上的中间页（4/8）与末页（8/8）在 100%、125% 缩放、DPR1/2 的 private offscreen 取证：真实帧非空、与带墨迹缓存瓦片逐像素一致，且独立新 key 重绘与缓存一致；相邻情形不接受上一帧。DPR1 `.local/isolated-gui/m8-page-zoom-final-dpr1/20261225-172045-46f451ac02/`，DPR2 `.local/isolated-gui/m8-page-zoom-rendering-dpr2/20261225-172017-7299b38e78/` 均 PASS；原生缩放状态栏在 300% 首次裁切，改为按内容宽度布局后 `.local/isolated-gui/m8-page-zoom-fix/20261225-171055-62d7e9f747/` PASS。最初页面导航前置条件不足和 DPR2 比较图像 DPR 元数据不一致的失败证据保留于同系列 `20261225-171305-b193ddd015/`、`20261225-171828-bc3b981bb0/`；后者失败退出时 Qt SIGSEGV，修正图像元数据后通过，未把它记作 Core 崩溃。同一套件后续扩展至第 3/4 页边界同时可见：DPR1 `.local/isolated-gui/m8-page-boundary-dpr1/20261225-173328-8e20d93274/`、DPR2 `.local/isolated-gui/m8-page-boundary-dpr2/20261225-173313-849b95d50c/` 在 100% 与 125% 下均 PASS，验证两页的原生几何相邻与第 4 页带墨迹瓦片的屏幕帧、新 key 重绘一致。最初 DPR2 截图的物理输出高度 900 像素，取样落在截图外引发断言失败及退出 SIGSEGV；原始失败留在 `m8-page-boundary-dpr2/20261225-172502-bfe59c0f8b/`、`20261225-172708-efc5a85707/`、`20261225-172916-7048239fd2/`、`20261225-173114-7fa886fb53/`，最终调整页界取样到有效截图范围且未削弱逐像素断言。该矩阵只覆盖静态页与页界取样，尚未证明编辑/重排交错的因果相关性。
+首屏同网格编辑回归延伸至 60 行受控粘贴造成物理页数增加的真实 Writer 重排：要求 revision 前进、可见几何代际收敛、旧帧拒绝、当前缓存瓦片与屏幕帧逐像素相同及独立新 key 绘制相同；DPR1 `.local/isolated-gui/m8-reflow-dpr1/20261225-173610-575dba4756/`、DPR2 `.local/isolated-gui/m8-reflow-dpr2/20261225-173621-8eaeb6efe2/` 均 PASS。重排后 runtime-tool verify 仍为 manifest `4269f5bb…`、217 文件 / 86 依赖 PASS；这不证明中/末页编辑交错或异步 stale/cancel 的全矩阵相关性。
 
 
 桌面预览维护已回到 M8。原交接基线使用 `841bcbb` 的 stage-33 manifest；当前 Ubuntu 宿主已改用上述原生 manifest 和自建 Kit。
