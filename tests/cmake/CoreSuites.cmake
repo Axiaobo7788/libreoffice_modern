@@ -53,6 +53,7 @@ lm_register_ctest(
     regionalCacheEviction
     realInvalidationMatchesFreshPaint
     rapidEditsAndZoomMatchFreshPaint
+    sameViewportEditDuringPaint
   MODE WORKER_PRIVATE
   EVIDENCE_CLASS CONTRACT
   DOMAIN CORE_RENDERING

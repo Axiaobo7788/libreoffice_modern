@@ -16,6 +16,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QtTest>
 #include <cmath>
@@ -524,6 +525,112 @@ private slots:
     QTest::qWait(100);
     QCOMPARE(session->paintRequests(), requests);
     QCOMPARE(session->pendingTileCount(), 0);
+  }
+  void sameViewportEditDuringPaint_data() {
+    QTest::addColumn<bool>("editFirst");
+    QTest::newRow("paint-then-edit") << false;
+    QTest::newRow("edit-then-paint") << true;
+  }
+  void sameViewportEditDuringPaint() {
+    QFETCH(bool, editFirst);
+    using Access = lm::test::SessionTestAccess;
+    openInSession(qEnvironmentVariable("LM_TEST_DOCUMENT"));
+    session->key(LOK_KEYEVENT_KEYINPUT, 0, 1028 | 0x2000); // Ctrl+Home
+    barrier();
+    const QRect area(0, 0, 7200, 4800);
+    const QSize pixels(480, 320);
+    const lm::TileRequest original{"same-viewport-before", area, pixels};
+    const lm::TileRequest overlapping{"same-viewport-overlap", area, pixels};
+    const lm::TileRequest oracle{"same-viewport-oracle", area, pixels};
+    const auto settled = [&](const lm::TileRequest &tile) {
+      return !session->tile(tile.key).isNull() && session->pendingTileCount() == 0;
+    };
+    session->setViewport(area, pixels, area.size());
+    session->setVisibleTiles({original});
+    QTRY_VERIFY_WITH_TIMEOUT(settled(original), 10000);
+    QTRY_VERIFY(Access::visiblePageGeometryKnown(*session));
+    const auto pages = Access::visiblePhysicalPages(*session);
+    const auto before = session->tile(original.key);
+    const auto epoch = session->documentEpoch();
+    const auto beforeRevision = session->revision();
+    const QString marker = "Same viewport render receipt ";
+
+    QElapsedTimer clock;
+    clock.start();
+    QJsonArray events;
+    const auto trace = qScopeGuard([&] {
+      qInfo().noquote() << QJsonDocument(events).toJson(QJsonDocument::Compact);
+    });
+    const auto record = [&](const QString &name, QJsonObject event = {}) {
+      event.insert("event", name);
+      event.insert("sequence", events.size());
+      event.insert("ns", clock.nsecsElapsed());
+      event.insert("epoch", qint64(session->documentEpoch()));
+      event.insert("revision", qint64(session->revision()));
+      events.append(event);
+    };
+    QObject observer;
+    connect(Access::engine(*session), &lm::LibreOfficeEngine::tiles, &observer,
+            [&](quint64 replyEpoch, quint64 ticket, quint64 revision,
+                const lm::TileBatch &batch, double) {
+              record("helper-reply", {{"replyEpoch", qint64(replyEpoch)},
+                                      {"ticket", qint64(ticket)},
+                                      {"replyRevision", qint64(revision)},
+                                      {"tiles", batch.size()}});
+            });
+    connect(session, &lm::DocumentSession::tileInvalidationObserved, &observer,
+            [&](const QByteArray &payload, bool regional, int evicted) {
+              record("invalidation", {{"global", !regional},
+                                      {"payload", QString::fromUtf8(payload)},
+                                      {"evicted", evicted}});
+            });
+    bool sawEditContext = false;
+    bool publishedOldPixelsAfterEdit = false;
+    connect(session, &lm::DocumentSession::tilesChanged, &observer, [&] {
+      const auto offered = session->tile(overlapping.key);
+      if (!offered.isNull()) {
+        const bool matchesBefore = offered == before;
+        publishedOldPixelsAfterEdit |= sawEditContext && matchesBefore;
+        record("visible-cache-published", {{"matchesBefore", matchesBefore}});
+      }
+    });
+    connect(session, &lm::DocumentSession::textContextChanged, &observer, [&] {
+      if (sawEditContext || !session->surroundingText().startsWith(marker))
+        return;
+      sawEditContext = true;
+      record("edited-paragraph-observed");
+    });
+
+    const auto queueEdit = [&] {
+      record("edit-queued");
+      session->paste(marker);
+    };
+    if (editFirst)
+      queueEdit();
+    session->setVisibleTiles({overlapping});
+    QCOMPARE(session->pendingTileCount(), 1);
+    record("paint-queued");
+    if (!editFirst)
+      queueEdit();
+    barrier();
+    QTRY_VERIFY(sawEditContext);
+    QTRY_VERIFY_WITH_TIMEOUT(session->dirty() && !session->dirtyStateUnknown(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(session->revision() > beforeRevision, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(settled(overlapping), 10000);
+    const auto presented = session->tile(overlapping.key);
+    record("overlap-settled");
+    session->setViewport(area, pixels, area.size());
+    const auto viewport = Access::viewportGeneration(*session);
+    session->setVisibleTiles({oracle});
+    QTRY_VERIFY_WITH_TIMEOUT(settled(oracle), 10000);
+    QTRY_COMPARE(Access::visiblePageGeometryGeneration(*session), viewport);
+    record("oracle-settled");
+    QVERIFY(Access::visiblePageGeometryKnown(*session));
+    QCOMPARE(Access::visiblePhysicalPages(*session), pages);
+    QCOMPARE(session->documentEpoch(), epoch);
+    QVERIFY(session->tile(oracle.key) != before);
+    QVERIFY(!publishedOldPixelsAfterEdit);
+    QCOMPARE(presented, session->tile(oracle.key));
   }
   void stalledSendBackpressure() {
     BlockedWire wire;
