@@ -1671,6 +1671,7 @@ private slots:
     const int lastPage = session->physicalPageCount();
     const qreal dpr = window->devicePixelRatio();
     QImage previousFrame;
+    QImage middlePageFrame;
     for (const auto [page, zoom, boundary] : {
              std::tuple{middlePage, 1.0, false},
              std::tuple{middlePage, 1.25, false},
@@ -1745,6 +1746,8 @@ private slots:
         QVERIFY(expected != previousFrame);
       QCOMPARE(displayed, expected);
       previousFrame = displayed;
+      if (page == middlePage && zoom == 1.0 && !boundary)
+        middlePageFrame = displayed;
       disconnect(frameConnection);
 
       document->setSession(nullptr);
@@ -1758,6 +1761,82 @@ private slots:
                                       .arg(page).arg(qRound(zoom * 100))
                                       .arg(boundary ? "-boundary" : "")));
     }
+
+    QTRY_VERIFY_WITH_TIMEOUT(session->pageNavigationAvailable(), 10000);
+    QVERIFY(session->goToPage(middlePage, session->documentEpoch()));
+    QTRY_VERIFY_WITH_TIMEOUT(!session->pageNavigationPending(), 15000);
+    QVERIFY2(session->pageNavigationError().isEmpty(),
+             qPrintable(session->pageNavigationError()));
+    const auto originalPageCount = session->physicalPageCount();
+    const auto originalRevision = session->revision();
+    QStringList lines;
+    for (int line = 0; line < 60; ++line)
+      lines.append(QString("Controlled Writer page shift %1. 中文验证。 ").arg(line).repeated(4));
+    session->paste(lines.join('\n'));
+    QTRY_VERIFY_WITH_TIMEOUT(session->revision() > originalRevision &&
+                                 session->physicalPageCount() > originalPageCount,
+                             20000);
+    document->setZoom(1.0);
+    const auto pageHeight = session->documentSize().height() /
+                            session->physicalPageCount();
+    document->setScrollY((middlePage - 1) * pageHeight / 15.0 + 80);
+    QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady() &&
+                                 session->pendingTileCount() == 0 &&
+                                 session->currentPhysicalPage() == middlePage &&
+                                 Access::visiblePageGeometryGeneration(*session) ==
+                                     Access::viewportGeneration(*session),
+                             15000);
+    const auto extent = session->currentPhysicalPageExtent();
+    QVERIFY(extent.isValid());
+    const QSize cropSize(qRound(48 * dpr), qRound(48 * dpr));
+    const QRect tileCropRect(QPoint(qRound(64 * dpr), qRound(64 * dpr)), cropSize);
+    const auto tiles = Access::visibleTiles(*session);
+    const auto selected = std::find_if(tiles.begin(), tiles.end(), [&](const auto &tile) {
+      const auto local = document->documentToItem(tile.twips.topLeft()) + QPointF(64, 64);
+      const auto scene = document->mapToScene(local);
+      const auto image = session->tile(tile.key);
+      if (!extent.contains(tile.twips.center()) || local.x() < 16 ||
+          local.x() + 48 >= document->width() || local.y() < 16 ||
+          local.y() + 48 >= document->height() || scene.x() < 0 || scene.y() < 0 ||
+          scene.x() + 48 >= window->width() || scene.y() + 48 >= window->height() ||
+          !image.rect().contains(tileCropRect))
+        return false;
+      const auto crop = image.copy(tileCropRect).convertToFormat(QImage::Format_RGB32);
+      for (int y = 0; y < crop.height(); ++y)
+        for (int x = 0; x < crop.width(); ++x)
+          if (qGray(crop.pixel(x, y)) < 230)
+            return true;
+      return false;
+    });
+    QVERIFY(selected != tiles.end());
+    const auto tile = *selected;
+    const auto cached = session->tile(tile.key);
+    const auto scene = document->mapToScene(
+        document->documentToItem(tile.twips.topLeft()) + QPointF(64, 64));
+    const QRect frameCropRect(QPoint(qRound(scene.x() * dpr), qRound(scene.y() * dpr)),
+                              cropSize);
+    QImage displayed;
+    const auto frameConnection = connect(window, &QQuickWindow::frameSwapped,
+        document, [&] {
+          const auto frame = window->screen()->grabWindow(window->winId()).toImage();
+          displayed = frame.rect().contains(frameCropRect)
+              ? frame.copy(frameCropRect).convertToFormat(QImage::Format_RGB32)
+              : QImage();
+        });
+    window->update();
+    QTRY_VERIFY_WITH_TIMEOUT(!displayed.isNull(), 10000);
+    auto expected = cached.copy(tileCropRect).convertToFormat(QImage::Format_RGB32);
+    expected.setDevicePixelRatio(dpr);
+    QVERIFY(expected != middlePageFrame);
+    QCOMPARE(displayed, expected);
+    disconnect(frameConnection);
+    document->setSession(nullptr);
+    auto fresh = tile;
+    fresh.key.prepend("m8-page-reflow-oracle/");
+    session->setVisibleTiles({fresh});
+    QTRY_VERIFY_WITH_TIMEOUT(!session->tile(fresh.key).isNull(), 10000);
+    QCOMPARE(session->tile(fresh.key), cached);
+    QVERIFY(displayed.save(evidence + "/m8-page-4-after-reflow.png"));
   }
   void classicHelperRecoveryFrameMatchesFreshTile() {
 #ifndef Q_OS_UNIX
