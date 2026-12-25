@@ -58,6 +58,12 @@ P0 data loss, privacy/security failure, original-file corruption, or severe cras
 
 ## Scheduling and anti-bias rules
 
+Track recurring maintenance costs when they affect an active workflow. Prefer removing duplicate
+build declarations or extracting a confirmed domain owner as part of that work. When experiment
+assembly becomes a recurring build dependency, compare the direct source and generated build
+graph against the sealed stage and retain its replay inputs. Keep runtime promotion and its
+evidence gate separate. Rank discretionary cleanup alongside product work by concrete benefit.
+
 Phase 2 scheduling is root-cause/leverage driven rather than Classic command-count driven.
 
 Before implementation, an Architecture Batch MUST define:

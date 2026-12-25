@@ -94,6 +94,12 @@ callback 的页身份/页带。Governance Rollover 已激活 M8-1，先验证 ti
 
 Phase 2 后续 Architecture Batch 以 repeated workaround/root-cause leverage 为优先级，而不是 UNO/LOK inventory 或 Classic 菜单缺口数量。可见用户工作流仍是语义验收 oracle；成熟 Writer layout/filter/model 默认保护，不因代码古老而进入重写队列。
 
+### Project Health Maintenance（2026-12-25）
+
+- **已验证**：实验线加入 push 静态 CI，恢复核对识别实验引用并继续拒绝未包含的竞争更新。STATE 的活跃契约在封版历史之前。CMake 将客户端和 helper 共用源码收敛到一个列表，保留各自的编译和链接配置，前后生成的命令与测试注册等价。
+- **后续有界源码收敛**：stage-33 仍从五个固定 Git 提交取材，再拼装 Modern overlays、匹配的 runtime 和编译指纹。优先比较可直编实验源码与已封版 stage 的源文件及构建图；逐步迁入已经验证的能力和各自测试。保持历史重放路线、独立 profile、manifest admission 与 25.8 对照。只有同一输入的运行时差分验证通过后才切换实验构建入口。
+- **按触及领域维护**：`DocumentSession` / `LibreOfficeWorker` 已有若干 owning state；新增同类事务时优先落入这些领域。UI 菜单、对话框、快捷键和焦点整理按可复现工作流推进。Engine IPC 的共享变更由 M8 证据决定，现有几何与 tile 字段先保持其语义范围。Classic parity 与 command coverage 继续作为历史验收和能力索引。
+
 状态来自 [STATE](STATE.md) 索引的实际报告，不使用百分比。DONE 只代表节点中
 写明的有界成果完成；IN PROGRESS 表示已部分实现，可能当前暂停；BLOCKED
 需要新证据、环境或决策；PLANNED 尚未实现。箭头表示后项验收所需的前置，
