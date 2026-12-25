@@ -1,38 +1,24 @@
 # 项目依赖与进度
 
-## Phase 2 active roadmap（2026-12-13）
+## main 的 Phase 2 入口（2026-12-25）
 
 当前 active direction 已从 Classic command/surface completion 转为 **LibreOffice Engine Modernization**。下方原 Classic 大图继续保留，作为 Phase 1 已验证能力、PARTIAL/PARKED 边界和历史依赖图；它不再是自治 Agent 的默认任务生成器。
 
 Phase 1：Writer 25.8.3.2 Classic Frontend Replacement Validation  
 状态：**FEATURE-FROZEN / regression-maintained / historical conformance baseline**
 
-Phase 2 当前执行序列：
+下表记录 `main` 上的基线及投产门禁。Engine 的执行顺序、进度与依赖见
+[实验线路线图](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/ROADMAP.md)。
+迁移结论由 [main 状态](STATE.md) 与实验候选的精确证据共同界定。
 
 ```text
 M0-T  Test Architecture Refactor                      DONE (33aa49c / SEALED)
   ↓
 M0    Classic evidence freeze / transition seal       DONE (2df5dd3 + M0-T equivalence seal)
   ↓
-M1    Stock LibreOffice 26.8.3 migration              ACTIVE / HUMAN
-  ↓
-M2    Engine RFC 0.1                                  PLANNED
-  ↓
-M3    Authoritative Character Formatting State slice  PLANNED
-  ↓
-M4    Operation Receipt / Transaction slice           PLANNED
-  ↓
-M5    Stable Object Identity slice                     PLANNED
-  ↓
-M6    Dialog-free semantic operation                   PLANNED
-  ↓
-M7    Engine VCL / Geometry                            FUTURE
-  ↓
-M8    Rendering Transport v2                           FUTURE
-  ↓
-M9    Rust Engine Host                                 FUTURE
-  ↓
-M10   Hybrid Scene experiment                          FUTURE
+M1    Stock ordering comparison                        NEGATIVE / SEALED
+      Patched 26.8.3.1 production promotion            HUMAN / BLOCKED
+      Engine architecture work                         see experimental roadmap
 ```
 
 M0-T（commits `538c6ec..33aa49c`）已完成全部测试架构拆分、7 项等价验证（`607/607` pre-split 槽位与 `96/96` `_data` 映射、`0` orphan、`17 -> 44` 测试可执行文件、`43 -> 124` CTest、最大单测文件 `28,592 -> 3,386 LOC`、最大 CTest watchdog `2,400s -> 390s`、normal/fault 严格分离、保留既有负证据、suite-owned 不可变证据路径与实测 `-j2` 并行）、独立 Reviewer `APPROVE` 与 Adversarial Challenger `CONFIRM_CORRECT` 签字及治理封版；生产头文件仅增 8 行窄 `friend struct` 测试访问声明（`document/DocumentSession.h` +4、`engine/LibreOfficeEngine.h` +4），零产品行为、runtime baseline（历史固定 TDF 25.8.3.2 `8ca8d55c`）或 Core 语义变更。Human 已于 2026-12-06 审阅并接受 M0-T 封版检查点，解除此前的 M1 前停止边界并授权 Phase 2 持续自治；永久 `GOVERNANCE_ROLLOVER` 生命周期（`READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION`）已落盘，`docs/agent/STATE.md` 为唯一权威可变指针，本文件（`docs/agent/ROADMAP.md`）维护有序里程碑状态与依赖。现已激活 **M1（Stock LibreOffice 26.8.3 Migration）**（`ACTIVE`；官方精确上游身份已解析为 `libreoffice-26.8.3.1` / commit `861effc5289d539f15c4c18d1ba8579ffd78728b`，`UPSTREAM_TOUCH_SURFACE = 0 private semantic patches`，25.8.3.2 保留为历史 conformance/differential baseline）。

@@ -2,7 +2,12 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-13**。
+状态日期：**2026-12-25**。
+
+此页记录默认分支 `main` 的 25.8.3.2 基线与投产门禁。跨会话恢复 Phase 2 开发时，先读
+[`codex/m1-stock-lok-reproducer` 上的 STATE](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/STATE.md)
+与其[路线图](https://github.com/Axiaobo7788/libreoffice_modern/blob/codex/m1-stock-lok-reproducer/docs/agent/ROADMAP.md)。
+该分支保存 26.8.3.1 实验源码、候选契约与验证身份。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -11,29 +16,30 @@ session bus/Fcitx 或扩大执行风险边界仍需新的 Human 边界处理；�
 
 Human 当前方向（2026-12-05）：项目正式从 Phase 1 Classic replication 转入 **Phase 2 LibreOffice Engine Modernization**。Phase 1 Writer 25.8.3.2 Classic 现为 FEATURE-FROZEN / regression-maintained 的历史 conformance/reference baseline；既有 PASS / PARTIAL / PARKED / negative evidence 全部保留，不改写为 Phase 2 证据。Phase 2 的长期方向是把反复出现在 Qt/DocumentSession/worker 的 LibreOffice workaround 下沉为更明确的 Engine contract，并保持 Writer 文档语义、layout 与格式兼容资产。
 
-Human 当前执行边界（2026-12-06 更新）：Human 已审阅并接受已封版的 **M0-T Test Architecture Refactor** 检查点（此前“完成 M0-T 并在进入 M1 前停止”的旧边界已满足并解除），正式授权 Phase 2 持续自治 Engine Modernization：每个有界 Architecture Batch 封版后按永久生命周期 `READY → CONTRACT → DOING → VERIFY → SEALED → GOVERNANCE_ROLLOVER → NEXT_BATCH_SELECTION` 滚动治理并继续高杠杆有界批次，直至触发真实 Human 门禁或硬停止边界；本文件（`docs/agent/STATE.md`）是唯一权威可变指针，`docs/agent/ROADMAP.md` 维护有序里程碑与依赖，长期治理文档（`AGENTS.md` / `AUTONOMY.md` / `README.md`）仅保留耐久规则。现已正式激活 **M1 — Stock LibreOffice 26.8.3 Migration**（`UPSTREAM_TOUCH_SURFACE = 0 private semantic patches`；既有 LibreOffice 25.8.3.2 证据完整保留为历史 conformance/differential baseline，严禁改标为 M1 证据）。
+Human 已接受 2026-12-06 的 M0-T 封版并授权 Phase 2 工程工作。下面的 M1 原版契约记录
+当时的零私有补丁对照条件；后续独立候选的 Core 补丁以实验线的契约和精确版本验证为准。
+正式基线切换保留 Human 门禁。
 
 后续 Engine 调查可继续参考 current/upstream LibreOffice 与 matching Collabora Office/Online，但 Collabora 仍仅作工程证据，不作为产品语义权威或自动 runtime/engine 替代。
 
-## 唯一 authoritative current state
+## main 分支状态
 
 <!-- LM_CURRENT_STATE_BEGIN -->
-CURRENT_CHECKPOINT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
-REMAINDER_AUDIT_SOURCE: `fe8d54f64f6ce9bfc71b5f475a190b8c4589122a`
-ACTIVE_MILESTONE: `Phase 2 / M1 — Stock LibreOffice 26.8.3 Migration`
-CURRENT_PRODUCT_BATCH: `M1-1 / ACTIVE / HUMAN — exact stock 26.8.3.1 differential candidate quarantined, no promotion`
-NEXT_READY: `HUMAN — 受控落盘调查已结束，等待决定是否另行授权纯 LOK 最小复现及按键完成契约调查。禁止投产或进入 M2。`
-VALIDATION_STATUS: `M1 PARTIAL / NEW_BLOCKER — prior contract 12/12, fault 6/6, table 5/6. Original threaded helper persisted wrong-cell data in 3 of 4 immediate probes. Main remains 25.8.3.2. Historical M0-T SEALED, local evidence PARTIAL.`
+CURRENT_CHECKPOINT_SOURCE: `0ff48ae7a38b025d403b06dbe73a3566d9d1b8d5`
+REMAINDER_AUDIT_SOURCE: `0ff48ae7a38b025d403b06dbe73a3566d9d1b8d5`
+ACTIVE_MILESTONE: `main 25.8.3.2 baseline maintenance / 26.8 Production Promotion HUMAN / BLOCKED`
+CURRENT_PRODUCT_BATCH: `M1 promotion boundary on main. Active Engine work is tracked on codex/m1-stock-lok-reproducer.`
+NEXT_READY: `Engine development follows the experimental branch STATE. For main, promotion requires complete candidate differential validation and Human approval.`
+VALIDATION_STATUS: `Main remains pinned to 25.8.3.2. Historical M0-T SEALED, local raw evidence may be PARTIAL. M1 stock comparison: contract 12/12, fault 6/6, table 5/6; wrong-cell content persisted in 3 of 4 original threaded immediate probes. Experimental seals have separate source and runtime identities.`
 CI_SOURCE: `f20e06f64cabb0b732e6ad166077c3d63574d5f7`
 CI_STATUS: `SUCCESS`
 
 ### Current Remainder Audit
 
-- 远端治理已进入 M1。上述 CI 只属于恢复时的远端提交；本地未推送 checkpoint 和实验分支 hosted CI 均为 NOT RUN。
-- 实验仅存本机 `codex/m1-stock26-ordering` 的 `3faa1a8c4057b8809344ec7639169b7936656d57`（含工具 `6746c8e`）。`main` 在 `5eef34e` 恢复与 `f20e06f` 完全相同的树，防止将新运行时与旧 helper 配套。实验构建的应用和 helper 已撤销执行位，勿启动或打包。
-- **DOCUMENT CORRECTNESS = HUMAN，M1 PRODUCTION PROMOTION = BLOCKED**。同一实验 helper 和受控 ODT 下，Tab 后立即粘贴四次均返回成功，三次写错 A1、一次写对 B1。解包、重开逐格读取和再次保存一致。写对时焦点缓存也可能仍为 A1。当前调用顺序不足以保证写入目标，Core 内部交错和上游责任尚未证实。RESUME WHEN：Human 另行授权下一步。禁止以延时或重试放行。见[运行时差分](../runtime-contract.md#m1-stock-differential)及本机 `.local/m1-26.8.3-differential/differential-index.json` 的 `cellOrdering`。
-- M1 尚欠操作顺序、缺失 JSDialog 的 15 项差分、完整分波与 PARKED 重测。M2 依赖 M1 封版。Classic 冻结，常规复核 REVIEW_DEFERRED，未取得本次独立签字。下方历史风险及恢复条件仍保留。
-- 下方为主线历史应用证据。本机没有 M0-T、Phase 1 冻结的两个 verification.json，也没有封版机的 TDF 25.8.3.2。现存 Dev f48bd21 仅限对照。
+- 上述 hosted CI 绑定 `CI_SOURCE`；新检查点请核对其自身运行结果。历史应用和原始报告可用性分开记录。
+- 原版试验 `3faa1a8` 在 [codex/m1-stock26-ordering](https://github.com/Axiaobo7788/libreoffice_modern/tree/codex/m1-stock26-ordering)。它的装配、顺序和负证据保留在[运行时差分](../runtime-contract.md#m1-stock-differential)。`main` 在 `5eef34e` 恢复 25.8 配套。原版错写样本禁止用于个人文档。
+- `Tab → paste` 的错误已通过 ODT 解包和重开证实，属于原版 threaded 调用顺序的持久错写风险。投产恢复条件是锁定候选通过编辑顺序、保存重开和完整差分门禁，再经 Human 审批。独立实验开发可继续。
+- 可恢复的实验封版锚点是 [M7-2 checkpoint](https://github.com/Axiaobo7788/libreoffice_modern/blob/a8d20aa8e742f00cb737d613a5958cd344fc33c6/docs/runtime-contract.md#m7-2-visible-page-correlated-ruler-geometry)，对应应用 source `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`。该记录附上精确 Core 和 runtime 身份，M8-1 的执行顺序由实验线 STATE 维护。
 
 最新验证应用 source：`33aa49c829eb1644f568b642bee9ce8d971a8f4a`
 
@@ -42,7 +48,7 @@ CI_STATUS: `SUCCESS`
 最新验证记录：`.local/m0t-equivalence/verification.json`。
 前一 Phase 1 冻结基线验证：`.local/classic-table-toolbar-preflight/exact/verification.json`。
 
-### Phase 2 Architecture Batch — M1 Stock LibreOffice 26.8.3 Migration（ACTIVE / HUMAN，原始契约）
+### 历史契约 — M1 Stock LibreOffice 26.8.3 Migration（原版对照）
 
 ```text
 ROOT_CAUSE:
