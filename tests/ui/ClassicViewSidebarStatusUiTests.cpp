@@ -1637,23 +1637,36 @@ private slots:
     const int lastPage = session->physicalPageCount();
     const qreal dpr = window->devicePixelRatio();
     QImage previousFrame;
-    for (const auto [page, zoom] : {std::pair{middlePage, 1.0},
-                                    std::pair{middlePage, 1.25},
-                                    std::pair{lastPage, 1.0},
-                                    std::pair{lastPage, 1.25}}) {
+    for (const auto [page, zoom, boundary] : {
+             std::tuple{middlePage, 1.0, false},
+             std::tuple{middlePage, 1.25, false},
+             std::tuple{lastPage, 1.0, false},
+             std::tuple{lastPage, 1.25, false},
+             std::tuple{middlePage, 1.0, true},
+             std::tuple{middlePage, 1.25, true}}) {
       document->setZoom(zoom);
       const auto pageHeight = session->documentSize().height() /
                               session->physicalPageCount();
-      document->setScrollY((page - 1) * pageHeight * zoom / 15.0 + 80);
-      QTRY_COMPARE_WITH_TIMEOUT(session->currentPhysicalPage(), page, 15000);
-      const auto extent = session->currentPhysicalPageExtent();
-      QVERIFY(extent.isValid());
+      document->setScrollY((page - 1) * pageHeight * zoom / 15.0 +
+                           (boundary ? -document->height() / 12 : 80));
       QTRY_VERIFY_WITH_TIMEOUT(document->visibleTilesReady() &&
                                    session->pendingTileCount() == 0 &&
                                    Access::visiblePageGeometryGeneration(*session) ==
                                        Access::viewportGeneration(*session) &&
-                                   session->currentPhysicalPage() == page,
+                                   session->currentPhysicalPage() ==
+                                       (boundary ? page - 1 : page),
                                15000);
+      const auto visiblePages = Access::visiblePhysicalPages(*session);
+      QVERIFY(!visiblePages.isEmpty());
+      if (boundary) {
+        QVERIFY(visiblePages.size() >= 2);
+        QCOMPARE(visiblePages.first().toMap().value("number").toInt(), page - 1);
+        QCOMPARE(visiblePages.last().toMap().value("number").toInt(), page);
+      }
+      const auto extent = boundary
+          ? visiblePages.last().toMap().value("bounds").toRectF()
+          : session->currentPhysicalPageExtent();
+      QVERIFY(extent.isValid());
       const QSize cropSize(qRound(48 * dpr), qRound(48 * dpr));
       const QRect tileCropRect(QPoint(qRound(64 * dpr), qRound(64 * dpr)), cropSize);
       const auto tiles = Access::visibleTiles(*session);
@@ -1707,8 +1720,9 @@ private slots:
       QTRY_VERIFY_WITH_TIMEOUT(!session->tile(fresh.key).isNull(), 10000);
       QCOMPARE(session->tile(fresh.key), cached);
       document->setSession(session);
-      QVERIFY(displayed.save(evidence + QString("/m8-page-%1-zoom-%2.png")
-                                      .arg(page).arg(qRound(zoom * 100))));
+      QVERIFY(displayed.save(evidence + QString("/m8-page-%1-zoom-%2%3.png")
+                                      .arg(page).arg(qRound(zoom * 100))
+                                      .arg(boundary ? "-boundary" : "")));
     }
   }
   void classicHelperRecoveryFrameMatchesFreshTile() {
