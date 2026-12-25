@@ -68,7 +68,8 @@ RuntimeConfig RuntimeConfig::discover(const QString &explicitRoot,
 }
 QString RuntimeConfig::validate() const {
 #ifndef Q_OS_LINUX
-  return "Native LibreOffice runtime loading has not been qualified on this platform";
+  return QCoreApplication::translate(
+      "RuntimeConfig", "Native LibreOffice runtime loading is unavailable on this platform");
 #endif
   const QFileInfo rootInfo(root);
   const auto canonicalRoot =

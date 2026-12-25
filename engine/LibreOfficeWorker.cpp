@@ -9193,10 +9193,10 @@ void LibreOfficeWorker::goToRedline(const QString &id,
   m_redlineNavigationDeadline->start(10000);
   document->pClass->postUnoCommand(document, ".uno:NextTrackedChange",
                                    arguments.constData(), true);
-  const auto near = target.adjusted(-1, -1, 1, 1);
+  const auto selectionBounds = target.adjusted(-1, -1, 1, 1);
   if (m_currentRedlineId == id && m_nativeTextSelection.height() > 0 &&
-      near.contains(m_nativeTextSelection.topLeft()) &&
-      near.contains(m_nativeTextSelection.bottomRight()))
+      selectionBounds.contains(m_nativeTextSelection.topLeft()) &&
+      selectionBounds.contains(m_nativeTextSelection.bottomRight()))
     QMetaObject::invokeMethod(this, [this, epoch, ticket] {
       enqueue([this, epoch, ticket] {
         if (m_epoch == epoch && m_redlineNavigationTicket == ticket)
@@ -9214,7 +9214,7 @@ void LibreOfficeWorker::finishRedlineNavigation(const QString &failure) {
   const auto target = m_redlineNavigationTarget;
   QString error = failure;
   if (error.isEmpty()) {
-    const auto near = target.adjusted(-1, -1, 1, 1);
+    const auto selectionBounds = target.adjusted(-1, -1, 1, 1);
     if (!m_document || generation != m_redlineCatalogueGeneration ||
         m_redlineNavigationUndoBefore < 0 ||
         m_redlineNavigationRedoBefore < 0 ||
@@ -9222,8 +9222,8 @@ void LibreOfficeWorker::finishRedlineNavigation(const QString &failure) {
         historyCount(true) != m_redlineNavigationRedoBefore)
       error = "Tracked-change navigation changed document history unexpectedly";
     else if (m_currentRedlineId != id || m_nativeTextSelection.height() <= 0 ||
-             !near.contains(m_nativeTextSelection.topLeft()) ||
-             !near.contains(m_nativeTextSelection.bottomRight()))
+             !selectionBounds.contains(m_nativeTextSelection.topLeft()) ||
+             !selectionBounds.contains(m_nativeTextSelection.bottomRight()))
       error = "LibreOffice did not select the requested tracked change";
   }
   m_redlineNavigationTicket = m_redlineNavigationGeneration = 0;
@@ -9297,11 +9297,11 @@ void LibreOfficeWorker::decideRedline(const QString &id,
       return reject("Reject but Track supports only tracked insertions and deletions");
     if (moveToNext) {
       const auto target = redlineNavigationTarget(found->toMap());
-      const auto near = target.adjusted(-1, -1, 1, 1);
+      const auto selectionBounds = target.adjusted(-1, -1, 1, 1);
       if (target.height() <= 0 || m_currentRedlineId != id ||
           m_nativeTextSelection.height() <= 0 ||
-          !near.contains(m_nativeTextSelection.topLeft()) ||
-          !near.contains(m_nativeTextSelection.bottomRight()))
+          !selectionBounds.contains(m_nativeTextSelection.topLeft()) ||
+          !selectionBounds.contains(m_nativeTextSelection.bottomRight()))
         return reject("Accept or reject and move requires the current native revision selection");
     }
   }
