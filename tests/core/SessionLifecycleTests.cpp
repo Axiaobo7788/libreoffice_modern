@@ -994,6 +994,7 @@ private slots:
     QVERIFY(commands->setValue("writer.fontSize", "18.5")); barrier();
     for (const auto *id : {"writer.bold", "writer.italic", "writer.underline"}) {
       QTRY_COMPARE(harness.commandStates().value(commands->get(id)->uno), QString("false"));
+      QTRY_VERIFY2(commands->get(id)->enabled, id);
       QVERIFY(!commands->get(id)->checked);
       QVERIFY(commands->trigger(id)); barrier();
       QTRY_COMPARE(harness.commandStates().value(commands->get(id)->uno), QString("true"));

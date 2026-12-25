@@ -1826,8 +1826,10 @@ private slots:
     resetText("Command state");
     view->forceActiveFocus();
     QSignalSpy states(session.get(), &lm::DocumentSession::commandState);
-    commands->trigger("edit.selectAll");
-    commands->trigger("writer.bold");
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectedText(), QString("Command state"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->enabled, 5000);
+    QVERIFY(commands->trigger("writer.bold"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 5000);
     QTest::keyClick(window, Qt::Key_I, Qt::ControlModifier);
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.italic")->checked, 5000);
@@ -1901,13 +1903,14 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(session->ready(), 10000);
     QTRY_VERIFY_WITH_TIMEOUT(session->firstTileMs() >= 0, 10000);
     resetText("Bold bootstrap");
-    commands->trigger("edit.selectAll");
-    QTest::qWait(100);
+    QVERIFY(commands->trigger("edit.selectAll"));
+    QTRY_COMPARE_WITH_TIMEOUT(session->selectedText(), QString("Bold bootstrap"), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->enabled, 5000);
     if (commands->get("writer.bold")->checked) {
-      commands->trigger("writer.bold");
+      QVERIFY(commands->trigger("writer.bold"));
       QTRY_VERIFY_WITH_TIMEOUT(!commands->get("writer.bold")->checked, 5000);
     }
-    commands->trigger("writer.bold");
+    QVERIFY(commands->trigger("writer.bold"));
     QTRY_VERIFY_WITH_TIMEOUT(commands->get("writer.bold")->checked, 5000);
     saved.clear();
     const auto boldPath =
