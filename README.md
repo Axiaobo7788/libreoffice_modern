@@ -13,11 +13,16 @@ Writer is the current product focus. The 25.8.3.2 Classic interface is the froze
 | Take over as a contributor or agent | Read [AGENTS.md](AGENTS.md), then the status for the line you are working on. Check the current Git refs and [recovery guide](docs/validation-development.md#portable-quality-gates-and-fresh-directory-recovery). |
 | See Writer and the UI evidence | Read the [Classic reference](docs/ui/classic-reference.md), [parity report](docs/ui/classic-parity.md), and [selected screenshots](https://github.com/Axiaobo7788/libreoffice_modern/tree/ui-previews). |
 
-A Git clone contains the source, command coverage, and recorded decisions. Locally built engines, profiles, and raw validation evidence may be absent on a new machine. The Phase 2 status records the tested source, runtime identities, and remaining gates. To read it directly from a default checkout without switching branches:
+A Git clone contains the source, command coverage, and recorded decisions. Locally built engines, profiles, and raw validation evidence may be absent on a new machine. The Phase 2 status records the tested source, runtime identities, and remaining gates. To read it without switching branches, explicitly fetch the experimental branch. This also works in a shallow single-branch checkout:
 
 ```sh
-git fetch origin
-git show origin/codex/m1-stock-lok-reproducer:docs/agent/STATE.md | sed -n '1,55p'
+git fetch --no-tags origin refs/heads/codex/m1-stock-lok-reproducer &&
+  git show FETCH_HEAD:docs/agent/STATE.md | sed -n '1,55p'
+```
+
+The recovery checker needs commit history. If the checkout is shallow, run `git fetch --unshallow origin` before the static check:
+
+```sh
 python3 scripts/agent/check-handoff.py --static-only
 ```
 
