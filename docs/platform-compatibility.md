@@ -7,7 +7,7 @@ C++/Qt boundaries, but other platforms have open engineering gates.
 |---|---|---|
 | Linux Wayland/KDE/AMD | Implemented with limitations; real LO helper/input/rendering and two GPU/DPR configurations | Clean host baseline, complete deps, physical seat/candidate popup and screen-reader/device acceptance |
 | Linux X11/other compositors | Not run | Native focus/clipboard/IME and renderer/deployment tests |
-| Windows | Not run — toolchain unavailable | Pinned Win runtime/DLL locator, helper suffix/process audit, windeployqt, TSF IME, crash fixture, path/long-path/Unicode checks |
+| Windows | NOT RUN / no preview package | Native toolchain, compatible helper event loop and runtime/DLL audit, Qt Quick deployment, Windows document and input validation |
 | macOS | Not run — toolchain unavailable | App bundle Frameworks/Resources helper location, signing/hardened runtime, macdeployqt, Cocoa IME/VoiceOver, entitlements/process policy |
 | Android | NOT RUN — TOOLCHAIN UNAVAILABLE | Qt Android kit + architecture-matched Core/runtime, Activity/service lifecycle, app sandbox/URI documents, virtual keyboard/gesture/device validation |
 | iOS | Not run — toolchain unavailable | iOS deployment/LO build, UIKit IME/VoiceOver and process isolation feasibility; spawning desktop helper cannot be assumed available |
@@ -47,3 +47,24 @@ System Native remains a target skin/deployment feasibility investigation:
 platform file dialogs/integration can use Qt native boundaries where available,
 while large document command chrome remains semantic Lm components. Dynamically
 mixing native global styles is not a validated theme switch. See theme-architecture.
+
+## Windows preview and release gates
+
+The Linux candidate uses the repository's patched and manifest-bound
+LibreOffice 26.8.3.1. The entry fix in
+[`0001-linux-kit-unipoll-entry.patch`](../engine/patches/26.8.3.1/0001-linux-kit-unipoll-entry.patch)
+is guarded for Linux. The current helper queues the first Writer load until the
+Kit loop polls. A native Windows preflight must establish that callback and
+clean shutdown with the selected Windows Core and matching headers. Windows
+compilation, first poll, and Writer document operations remain **NOT RUN**.
+
+1. On a Windows x64 runner, establish the pinned Core/DLL identity, init/first
+   poll, and clean stop using an isolated profile and a generated document.
+2. Qualify the app and helper with the matching DLL/bootstrap layout and
+   loaded-module provenance audit. Deploy Qt Quick plugins and dependencies
+   with [windeployqt](https://doc.qt.io/qt-6.10/windows-deployment.html), then test
+   the relocated app on a Windows machine without the development Qt SDK.
+3. Verify create, open, edit, save and reopen against independent ODT contents.
+   Include Unicode paths, readonly and helper failure. Release qualification
+   additionally requires the platform input/accessibility and redistributable
+   dependency gates in [runtime contract](runtime-contract.md#license-and-release-gates).

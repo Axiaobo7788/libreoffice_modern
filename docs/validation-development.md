@@ -58,6 +58,24 @@ virtual Wayland / Fcitx 与隔离 XDG config/data/cache 下串行执行，并用
 不等于物理显示器或共享桌面长期稳定性验收。当前精确源码、日志和隔离 runner 在 STATE
 的 ignored evidence 索引；runner 未进入 CI，也没有声称新 clone 自动具备这套 GUI 环境。
 
+### Phase 2 local Writer preview
+
+如果本机保留了 stage-26 的应用、helper 和配套 runtime，可以从**仓库根目录**
+在 fish 中启动已验证能打开受控 ODT 的 Linux 26.8.3.1 实验构建：
+
+```fish
+set -l stage "$PWD/.local/m1-26.8.3-differential/engine-loop-01/engine-contract-01/stage-26-visible-page-geometry-consumer-02"
+env -u LM_RUNTIME_REQUIRE_MANIFEST \
+    LM_LO_PROFILE="$PWD/.local/manual-writer-preview-profile" \
+    "$stage/build/libreoffice-modern" --runtime "$stage/runtime"
+```
+
+默认新建空白文档。要打开示例，可在命令后追加受控 ODT 路径。该构建使用系统 Qt，
+应用和 helper 仍按内置的实验 manifest pin 校验配套 Core。应用、helper、runtime 三者
+来自同一 stage。新 clone 不包含这组 ignored 构建产物。候选构建、补丁和验证身份见
+[26.8 补丁栈说明](../engine/patches/26.8.3.1/README.md)及 [STATE](agent/STATE.md)。
+试用时请使用示例文档或文档副本。
+
 ## Validation budget and function-level execution
 
 The normative budget is defined by [AUTONOMY](agent/AUTONOMY.md#validation-budget).

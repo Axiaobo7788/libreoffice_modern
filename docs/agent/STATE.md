@@ -2,7 +2,7 @@
 
 `AUTONOMOUS_DEVELOPMENT: ENABLED`。本文件是恢复入口，只保存唯一当前状态、最近验证指针和仍在生效的
 PARKED / DEFERRED 边界；完整历史在 Git 历史、领域文档和 ignored `.local/` evidence 中。
-状态日期：**2026-12-23**。
+状态日期：**2026-12-25**。
 
 安全边界：`SAFE SOURCE DEVELOPMENT: ACTIVE`。宿主桌面、宿主 session bus 和宿主 Fcitx 不是自动化目标。
 Human 已授权持续 `private-gui-autonomy`：仓库 test-owned `--offscreen` / `--gui-only` 可在现有隔离契约下
@@ -24,16 +24,23 @@ ACTIVE_MILESTONE: `Phase 2 / M8 — Rendering Transport v2，ACTIVE；26.8 Produ
 CURRENT_PRODUCT_BATCH: `M8-1 / CONTRACT — Viewport-correlated render receipt preflight`
 NEXT_READY: `READY — 从 M7 已封版的 authoritative visible/page/print geometry 出发，以现有 tile epoch/revision/ticket、single-flight cancellation 和 late-invalidation pump 为负责任边界，有界证明当前 paint batch 能否与产生它的 exact viewport/layout snapshot 相关联；只在证明缺少语义时设计最小 Engine receipt，不先做 GPU/零拷贝/Rust Host 重写。`
 VALIDATION_STATUS: `841bcbb 封版 M7-2。精确 26.8.3.1 stage-33：manifest a1ad82e1…，stage identity 20b966fc…，ABI lok26-unstable-tail-v5，capability writer.visible-page-geometry v2；0021 patch b208712b… 在实际已编译源上 --fuzz=0 逆向 dry-run PASS。诊断保留 Page 4 viewport / Page 1 ruler callback 分叉；Core oracle 证明 schema-2 first/middle/boundary/last 的 page+print bounds、writable/readonly、Undo/Redo=0 与输入不变，report 329ab64e…。typed consumer 以 authoritative visible page 投影 page band/print area，旧 callback 仅保留 unit；stale/malformed/document switch/helper restart 继续 fail closed。stage-33 目标构建 PASS；隔离 offscreen targeted CTest 4/4 PASS（122.13s），private KWin/DBus Shared Core Smoke 11/11 PASS（23.13s，fcitx=null，report 6e28e2e4…）。DPR1 代表 PNG c106eaeff… 已实际检查，Page 4 内容/status/ruler band 一致，QML warnings=0。未带显式 active-host flag 的 smoke 在创建私有进程前 fail closed，负证据保留。完整 M1 差分强门禁及 Production Promotion NOT RUN。`
-CI_SOURCE: `841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
+CI_SOURCE: `a8d20aa8e742f00cb737d613a5958cd344fc33c6`
 CI_STATUS: `NOT RUN`
 
 最新验证应用 source：`841bcbbd3c1053cfb865ef8f10fb3f125edf7565`
 
-该 source 在 M7-1 上把 authoritative visible-page snapshot 扩展为 page+print geometry，Classic 垂直标尺不再使用独立迟到 callback 的页身份/页高。Engine Base 仍是实验性 26.8.3.1，未获得 Production Promotion。
+### 26.8 迁移与平台交付
+
+| 范围 | 已核实状态 |
+| --- | --- |
+| 正式 `main` | 远端 `f20e06f` 的默认构建仍用 `engine/lok25`，匹配 LibreOffice 25.8.3.2。对 Phase 2，它也继续作为历史 Classic 及差分对照。该远端 SHA 的 [Static quality](https://github.com/Axiaobo7788/libreoffice_modern/actions/runs/47652615744) 为 SUCCESS。 |
+| 26.8.3.1 Linux 实验线 | `codex/m1-stock-lok-reproducer` 的受控 Core 补丁候选已进入真实 Writer，M7 在应用 source `841bcbb` 有封版证据。2026-12-24 的独立启动使用已有 stage-26 程序和配套 manifest `79849d14…`，成功打开合成 ODT 并显示表格及中英文正文。截图 `.local/writer-launch-preview.s89a71/writer-classic.png`（`6c81fbfb…`）只覆盖启动、打开与首帧，stage-33 的 M7-2 验证身份见上方。参见[本地预览](../validation-development.md#phase-2-local-writer-preview)。 |
+| 正式迁移 | **M1 PARTIAL / PROMOTION HUMAN / BLOCKED**。原版 threaded 的错误单元格落盘反例仍有效。候选的完整差分强门禁、编辑顺序与存储不变量的投产验证仍待闭合，正式切换需要 Human 决定。 |
+| Windows | **NOT RUN / 未产出包**。现有程序和 runtime 验证覆盖 Linux，Windows helper 首次轮询、DLL 装载和 Writer 保存重开仍需实测。见[平台验收顺序](../platform-compatibility.md#windows-preview-and-release-gates)。 |
 
 ### Current Remainder Audit
 
-- 远端 main 的静态 CI 不覆盖当前实验 source；当前 checkpoint hosted CI 为 NOT RUN。实验分支 `codex/m1-stock-lok-reproducer` 的产品 source 为 `841bcbb`，与正式 main 分离；26.8.3.1 是 active experimental Engine Base，25.8.3.2 仅保留为 Phase 1 历史 conformance/differential oracle。M7-1/M7-2 已用同一 SolarMutex 快照闭合 visible rectangle、物理 page/print bounds 与 page status；Classic page status 和 vertical ruler 都消费 typed path，过期 generation、不匹配矩形、malformed print bounds 均拒绝。独立 ruler callback 实证可在 Page 4 仍报 Page 1，因此现仅保留其 unit，不再授权页身份/页带/打印区。Core 仍无可复用 layout generation counter，不虚构代际。M7 封版不解除完整差分或 Production Promotion gate。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL，Production Promotion HUMAN / BLOCKED。
+- 实验 checkpoint `a8d20aa` 的 hosted CI 为 NOT RUN，远端 `main` 的静态结果有独立身份。M7-1/M7-2 从同一 SolarMutex 快照取得可见矩形、物理页／打印区域及页码状态。Core 无可复用的 layout generation，消费者使用当前 document epoch、请求 generation 与精确可见矩形。此前 Page 4 视口收到 Page 1 标尺回调的证据仍保留。架构 ACCEPT WITH CONDITIONS，Writer PARTIAL。
 - M1-1 只封存否定结论。原版 26.8.3.1 threaded 的操作顺序不满足生产要求。原版 unipoll 未进入轮询。相同 XML、目标与权限无法证明按键因果。禁止重放不确定写入。证据见[差分](../runtime-contract.md#m1-stock-differential)及本地索引 permissionOrder、permissionFence、tabListContext。
 - VCL 入口局部验证与 26.8 自建 Kit 对照均只有候选进入首次 poll。保留原版探针 SIGSEGV、编译超时、三套不完整运行时的空引用、崩溃和信息栏异常。M1-2 仅封存 Linux SVP 入口、受控文档与退出，见[运行时证据](../runtime-contract.md#m1-2-isolated-experiments)。
 - 两版 Kit 的 16 份 ODT 与实验 helper 的四份结果都区分换格和列表缩进。保留旧前缀判据失败与数据库禁用链接失败。见[实际 helper](../runtime-contract.md#m1-3-modern-helper-differential)及 `engine-loop-01/helper-01/`。只读文件权限迟到在 unipoll 仍能复现，锁定副本均未写入。装配、首次编辑权限和缺失的 JSDialog 分开判断，暂不建设通用回执。
