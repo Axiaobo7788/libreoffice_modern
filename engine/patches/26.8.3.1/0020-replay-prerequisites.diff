@@ -1,0 +1,19 @@
+--- a/include/vcl/ITiledRenderable.hxx
++++ b/include/vcl/ITiledRenderable.hxx
+@@ -481,0 +482 @@
++
+--- a/vcl/source/app/ITiledRenderable.cxx
++++ b/vcl/source/app/ITiledRenderable.cxx
+@@ -105,0 +106 @@
++
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -36,2 +36,4 @@
+ #include <sfx2/viewfrm.hxx>
++#include <svl/itemset.hxx>
++#include <svl/slstitm.hxx>
+ #include <editeng/editids.hrc>
+@@ -48,2 +50,3 @@
+ #include <doc.hxx>
++#include <cmdid.h>
+ #include <UndoManager.hxx>

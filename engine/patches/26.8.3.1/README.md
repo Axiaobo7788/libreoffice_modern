@@ -9,11 +9,26 @@ behind that pin. For a separate Core build use the official
 `861effc5289d539f15c4c18d1ba8579ffd78728b`, archive SHA-256
 `83006a81376988d04a73eaa4dcf44f6f12774a81fd763726406a831905a9de28`.
 
-Verify the archive, extract a pristine reference, and apply `0001` through
-`0021` in filename order to a separate Core build tree. A failed patch is a stop
-for that tree. Use the component and runtime assembly steps below to recover
-the pair. The existing staging tools preserve the exact historical overlay
-replay when needed. Daily Modern builds start at the repository root.
+Verify the archive and extract a pristine reference. In a separate Core build
+tree, apply the numbered patches in order with zero fuzz. Apply the replay
+prerequisites between 0019 and 0020. They restore the two blank lines in the
+verified VCL inputs and the three Writer includes used by the compiled candidate.
+The numbered patches and their manifest-bound digests are unchanged.
+
+```sh
+set -eu
+patches="$PWD/engine/patches/26.8.3.1"
+for change in "$patches"/[0-9][0-9][0-9][0-9]-*.patch; do
+    if [ "${change##*/}" = 0020-writer-visible-page-geometry.patch ]; then
+        patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$patches/0020-replay-prerequisites.diff"
+    fi
+    patch -d "$candidate" -p1 --batch --forward --fuzz=0 < "$change"
+done
+```
+
+A failed patch is a stop for that tree. Use the component and runtime assembly
+steps below to recover the pair. The existing staging tools preserve exact
+historical overlay replay. Daily Modern builds start at the repository root.
 
 For historical replay from a shallow or single-branch clone, fetch these
 checkpoints explicitly:
